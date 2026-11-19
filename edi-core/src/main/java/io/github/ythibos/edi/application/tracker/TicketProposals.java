@@ -16,6 +16,7 @@ import io.github.ythibos.edi.adapter.store.RuleFirings;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.TicketProposalStore;
 import io.github.ythibos.edi.adapter.tracker.TrackerUnavailable;
+import io.github.ythibos.edi.application.decision.OvertakenDecisions;
 import io.github.ythibos.edi.application.decision.RaiseDecision;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.Tracker;
@@ -55,6 +56,7 @@ public class TicketProposals {
     private final TaskStore tasks;
     private final DecisionStore decisions;
     private final RaiseDecision raiseDecision;
+    private final OvertakenDecisions overtaken;
     private final EventLog events;
     private final RuleFirings firings;
     private final ProjectRegistry registry;
@@ -62,12 +64,14 @@ public class TicketProposals {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public TicketProposals(TicketProposalStore proposals, TaskStore tasks, DecisionStore decisions, RaiseDecision raiseDecision, EventLog events,
-            RuleFirings firings, ProjectRegistry registry, Trackers trackers, Clock clock, TransactionTemplate transaction) {
+    public TicketProposals(TicketProposalStore proposals, TaskStore tasks, DecisionStore decisions, RaiseDecision raiseDecision,
+            OvertakenDecisions overtaken, EventLog events, RuleFirings firings, ProjectRegistry registry, Trackers trackers, Clock clock,
+            TransactionTemplate transaction) {
         this.proposals = proposals;
         this.tasks = tasks;
         this.decisions = decisions;
         this.raiseDecision = raiseDecision;
+        this.overtaken = overtaken;
         this.events = events;
         this.firings = firings;
         this.registry = registry;
@@ -237,6 +241,8 @@ public class TicketProposals {
         Decision answered = open.answered(answer);
         decisions.save(answered);
         events.record(new DecisionAnswered(open.task(), answered.number(), answer), actor, answer.answeredAt());
+        overtaken.settleTheFlagsOn(answered);
+        overtaken.flagTheOpenOnesNamedBy(answered);
         return answered.number();
     }
 

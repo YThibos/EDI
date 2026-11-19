@@ -19,6 +19,7 @@ import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.Citation;
 import io.github.ythibos.edi.domain.decision.AnswerChannel;
 import io.github.ythibos.edi.domain.decision.Decision;
+import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
@@ -29,6 +30,8 @@ import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskState;
 import io.github.ythibos.edi.domain.tracker.TicketDetails;
 import io.github.ythibos.edi.domain.tracker.TicketSettlement;
+import io.github.ythibos.edi.domain.wake.WakeKind;
+import io.github.ythibos.edi.testing.Cards;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.TrackerFixtures;
 
@@ -136,6 +139,27 @@ class ClosingATicketDecisionTest {
 
         assertThat(keyed.task().intake().workKey()).isEqualTo(WorkKey.parse("GDN-3"));
         assertThat(keyed.closedDecision()).isNull();
+    }
+
+    @Test
+    void keyingATaskSettlesTheWakeAnotherAnswerRaisedAboutItsTicketDecision() {
+        DecisionNumber ticketDecision = home.decisions().ofTask(LAMPS).orElseThrow().number();
+        home.addTask().add(TrackerFixtures.ship("weed-beds", "garden", "Weed the beds", null), Actor.PRIMARY);
+        DecisionNumber naming = home.raiseDecision().raise(TaskReference.parse("weed-beds"), Cards.card("Does this settle " + ticketDecision + "?"),
+                Actor.PRIMARY);
+        home.answerDecision().answer(new TaskReference.ByDecision(naming), new GivenAnswer(naming + " A", new OptionKey('A'), "", AnswerChannel.CHAT),
+                Actor.PRIMARY);
+        int beforeTheKey = maybeOvertakenWakes();
+        CallingSession session = session("It books on SVC-2.");
+
+        home.keyTask().key(THE_LAMPS, WorkKey.parse("SVC-2"), new Citation.Verbatim("It books on SVC-2."), session, Actor.PRIMARY);
+
+        assertThat(beforeTheKey).isEqualTo(1);
+        assertThat(maybeOvertakenWakes()).isZero();
+    }
+
+    private int maybeOvertakenWakes() {
+        return (int) home.wakes().unacknowledged().stream().filter(queued -> queued.wake().kind() == WakeKind.MAYBE_OVERTAKEN).count();
     }
 
     private CallingSession session(String typed) {

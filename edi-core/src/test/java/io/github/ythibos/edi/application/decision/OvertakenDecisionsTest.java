@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -96,26 +97,42 @@ class OvertakenDecisionsTest {
     @Test
     void raisesTheWakeAgainAtEverySessionStartOfThePrimaryUntilTheNamedDecisionIsClosed() {
         answerTheSecond('B');
+        long raisedByTheAnswer = maybeOvertakenWakeNumbers().getFirst();
 
         startThePrimarySession(SessionSource.LAUNCH);
-        int afterTheLaunch = maybeOvertakenWakes().size();
+        startThePrimarySession(SessionSource.RESTART);
+        List<Long> afterTheRestart = maybeOvertakenWakeNumbers();
         closeTheFirstAsOvertaken();
         startThePrimarySession(SessionSource.RESTART);
 
-        assertThat(afterTheLaunch).isEqualTo(2);
+        assertThat(afterTheRestart).singleElement().satisfies(raisedAgain -> assertThat(raisedAgain).isGreaterThan(raisedByTheAnswer));
         assertThat(maybeOvertakenWakes()).isEmpty();
+    }
+
+    @Test
+    void raisesOneWakeForEachAnswerThatNamesTheStillOpenDecision() {
+        answerTheSecond('B');
+        answer(raiseOnTheFitting(namingIn("This builds on D1.", "Go on")), 'A');
+
+        startThePrimarySession(SessionSource.LAUNCH);
+
+        assertThat(maybeOvertakenWakes()).extracting(Wake::detail).map(detail -> detail.substring(0, detail.indexOf(" names it")))
+                .containsExactlyInAnyOrder("D1 is still open, and the answer to D2", "D1 is still open, and the answer to D3");
     }
 
     @Test
     void raisesTheWakeNoMoreOnceTheNamedDecisionIsKeptOpenDespiteThatAnswer() {
         answerTheSecond('B');
+        startThePrimarySession(SessionSource.LAUNCH);
 
         Decision kept = home.overtakenDecisions().keepOpen(first, second, Actor.PRIMARY);
-        startThePrimarySession(SessionSource.LAUNCH);
+        int afterTheKeep = maybeOvertakenWakes().size();
+        startThePrimarySession(SessionSource.RESTART);
 
         assertThat(kept.isOpen()).isTrue();
         assertThat(home.decisions().open()).extracting(Decision::number).containsExactly(first);
-        assertThat(maybeOvertakenWakes()).hasSize(1);
+        assertThat(afterTheKeep).isZero();
+        assertThat(maybeOvertakenWakes()).isEmpty();
         assertThat(home.eventTypesOf(LAMP_RESEARCH)).endsWith("DecisionKeptOpen");
     }
 
@@ -189,7 +206,15 @@ class OvertakenDecisionsTest {
     }
 
     private List<Wake> maybeOvertakenWakes() {
-        return home.wakes().unacknowledged().stream().map(QueuedWake::wake).filter(wake -> wake.kind() == WakeKind.MAYBE_OVERTAKEN).toList();
+        return maybeOvertakenQueue().map(QueuedWake::wake).toList();
+    }
+
+    private List<Long> maybeOvertakenWakeNumbers() {
+        return maybeOvertakenQueue().map(QueuedWake::number).toList();
+    }
+
+    private Stream<QueuedWake> maybeOvertakenQueue() {
+        return home.wakes().unacknowledged().stream().filter(queued -> queued.wake().kind() == WakeKind.MAYBE_OVERTAKEN);
     }
 
     private static DecisionCard namingIn(String context, String secondOption) {

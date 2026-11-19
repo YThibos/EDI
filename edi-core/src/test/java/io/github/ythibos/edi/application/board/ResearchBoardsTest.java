@@ -149,12 +149,20 @@ class ResearchBoardsTest {
     void refusesToArmABoardThatNamesAnOpenDecisionItDoesNotBind() throws IOException {
         Files.writeString(boardFile, "<!doctype html>\n<form data-lavish-question=\"close\"><p>Close " + decision + " as overtaken?</p></form>\n");
 
-        assertThatThrownBy(() -> arm(boardFile)).isInstanceOf(Refusal.class)
-                .hasMessage("The board names open decisions this round does not bind: " + decision + "; arm it with --bind " + decision
-                        + " and leave them out of --questions, so the captain's answer on this board reaches them, or take their numbers off the board and "
-                        + "report the proposal to EDI with edi status needs-decision --key <question>.");
+        assertThatThrownBy(() -> arm(boardFile)).isInstanceOf(Refusal.class).hasMessage(namedButUnbound());
         assertThat(home.boards().listening()).isEmpty();
         assertThat(home.eventTypesOf(SCOUT)).doesNotContain("BoardArmed");
+    }
+
+    @Test
+    void refusesToPostARoundWhoseBoardNowNamesAnOpenDecisionItDoesNotBind() throws IOException {
+        Board armed = armQuietly(boardFile);
+        Files.writeString(boardFile, "<!doctype html>\n<form data-lavish-question=\"close\"><p>Close " + decision + " as overtaken?</p></form>\n");
+
+        assertThatThrownBy(() -> home.postBoardRound().post(boardFile, BoardRounds.LINK, 1, Actor.PRIMARY)).isInstanceOf(Refusal.class)
+                .hasMessage(namedButUnbound());
+        assertThat(home.boards().get(armed.id())).contains(armed);
+        assertThat(home.eventTypesOf(SCOUT)).doesNotContain("BoardRoundPosted");
     }
 
     @Test
@@ -556,6 +564,12 @@ class ResearchBoardsTest {
     private void answerInChat() {
         home.answerDecision().answer(new TaskReference.ByDecision(decision), new GivenAnswer(decision + " A", new OptionKey('A'), "", AnswerChannel.CHAT),
                 Actor.PRIMARY);
+    }
+
+    private String namedButUnbound() {
+        return "The board names open decisions this round does not bind: " + decision + "; only its scout's edi board arm --bind " + decision
+                + " binds them, with them left out of --questions, so the captain's answer on this board reaches them; otherwise take their numbers off "
+                + "the board and report the proposal to EDI with edi status needs-decision --key <question>.";
     }
 
     private InboxMessage message(int number) {

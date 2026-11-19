@@ -49,7 +49,10 @@ public class OvertakenDecisions {
     }
 
     public void flagEveryOneStillWaiting() {
-        transaction.executeWithoutResult(_ -> decisions.all().stream().filter(not(Decision::isOpen)).forEach(this::flagTheOpenOnesNamedBy));
+        transaction.executeWithoutResult(_ -> {
+            wakes.settleEvery(WakeKind.MAYBE_OVERTAKEN, clock.now());
+            decisions.all().stream().filter(not(Decision::isOpen)).forEach(this::flagTheOpenOnesNamedBy);
+        });
     }
 
     public Decision keepOpen(DecisionNumber open, DecisionNumber despite, Actor actor) {
@@ -60,6 +63,7 @@ public class OvertakenDecisions {
             decisions.requireNumbered(despite);
             decisions.keepOpenDespite(open, despite, now);
             events.record(new DecisionKeptOpen(kept.task(), open, despite), actor, now);
+            settleTheFlagsOn(kept);
             return kept;
         });
     }

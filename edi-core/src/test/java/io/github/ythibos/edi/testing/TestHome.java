@@ -78,6 +78,7 @@ import io.github.ythibos.edi.application.access.ConsoleHandOffs;
 import io.github.ythibos.edi.application.access.OpenConsole;
 import io.github.ythibos.edi.application.authority.CaptainsWordEvidence;
 import io.github.ythibos.edi.application.board.ArmBoard;
+import io.github.ythibos.edi.application.board.BoardDecisionNames;
 import io.github.ythibos.edi.application.board.PostBoardRound;
 import io.github.ythibos.edi.application.board.BoardListeners;
 import io.github.ythibos.edi.application.board.BoardRoundsQuery;
@@ -479,8 +480,8 @@ public final class TestHome {
     }
 
     public TicketProposals ticketProposals() {
-        return new TicketProposals(ticketProposals, tasks, decisions, raiseDecision(), events, ruleFirings, registry, trackers(), clock,
-                transaction);
+        return new TicketProposals(ticketProposals, tasks, decisions, raiseDecision(), overtakenDecisions(), events, ruleFirings, registry, trackers(),
+                clock, transaction);
     }
 
     public KeyTask keyTask() {
@@ -1122,11 +1123,15 @@ public final class TestHome {
     }
 
     public ArmBoard armBoard() {
-        return new ArmBoard(home, tasks, decisions, boards, events, raiseDecision(), boardListeners(), clock, transaction);
+        return new ArmBoard(home, tasks, decisions, boards, events, raiseDecision(), boardListeners(), boardDecisionNames(), clock, transaction);
     }
 
     public PostBoardRound postBoardRound() {
-        return new PostBoardRound(boards, events, clock, transaction);
+        return new PostBoardRound(boards, events, boardDecisionNames(), clock, transaction);
+    }
+
+    public BoardDecisionNames boardDecisionNames() {
+        return new BoardDecisionNames(decisions);
     }
 
     public BoardRoundsQuery boardRounds() {

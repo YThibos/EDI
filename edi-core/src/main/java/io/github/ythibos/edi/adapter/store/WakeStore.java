@@ -96,6 +96,13 @@ public class WakeStore {
                 .param("task", task.value()), at);
     }
 
+    public void settleEvery(WakeKind kind, Instant at) {
+        store.sql("update wake set acknowledged_at = :at, offered_to = null where acknowledged_at is null and kind = :kind")
+                .param("at", Columns.text(at))
+                .param("kind", kind.word())
+                .update();
+    }
+
     public void settleEvery(WakeKind kind, TaskId task, Instant at) {
         store.sql("update wake set acknowledged_at = :at, offered_to = null where acknowledged_at is null and kind = :kind and task_id = :task")
                 .param("at", Columns.text(at))

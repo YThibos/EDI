@@ -43,7 +43,7 @@ The link is the one `lavish-axi` printed when the scout opened the board, and th
 A decision the board asks is a card on `--card`, in the format `edi decision raise` takes, with `question` naming the board question that answers it: the form's `data-lavish-question`, whose answer data is `{question, answer}`.
 EDI raises the card on the scout's task and binds it to the board when it is armed, so the captain's choice there is his word for it, promote included ([research-boards](decisions/research-boards.md)).
 `--bind D58,D59` binds decisions the primary raised already, which the board names by number.
-A board whose text names an open decision by its D number must bind it, so a proposal about that decision, such as closing it as overtaken, is answered where EDI holds it; the arm is refused otherwise, naming the decisions to bind ([research-boards](decisions/research-boards.md)).
+A board whose text names an open decision by its D number must bind it, so a proposal about that decision, such as closing it as overtaken, is answered where EDI holds it; the arm is refused otherwise, naming the decisions to bind, and so is `edi board post`, which cannot bind them ([research-boards](decisions/research-boards.md)).
 The count leaves out the card and the decisions the board binds, which wait as one line each under the board while it listens.
 The board and every decision it binds wait on the captain as one item: they count once in the decision zone's header, and the sitrep page shows them on the board's row alone, never again as a decision card of their own.
 The board waits in the decision zone of the report, the sitrep page and the return brief until a round of the captain's answers arrives; arming it again posts a new round.

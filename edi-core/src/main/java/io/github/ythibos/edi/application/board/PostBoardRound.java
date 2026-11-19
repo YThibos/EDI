@@ -22,12 +22,14 @@ public class PostBoardRound {
 
     private final BoardStore boards;
     private final EventLog events;
+    private final BoardDecisionNames decisionNames;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public PostBoardRound(BoardStore boards, EventLog events, Clock clock, TransactionTemplate transaction) {
+    public PostBoardRound(BoardStore boards, EventLog events, BoardDecisionNames decisionNames, Clock clock, TransactionTemplate transaction) {
         this.boards = boards;
         this.events = events;
+        this.decisionNames = decisionNames;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -37,6 +39,7 @@ public class PostBoardRound {
             Instant now = clock.now();
             Board listening = listeningAt(file);
             Board posted = listening.posted(new BoardRound(link, questions, listening.bindings()));
+            decisionNames.requireEveryOpenDecisionItNamesBound(posted);
             boards.update(posted);
             events.record(new BoardRoundPosted(posted.task(), posted.id(), posted.link(), posted.openQuestions()), actor, now);
             return posted;

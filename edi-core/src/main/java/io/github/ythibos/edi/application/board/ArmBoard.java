@@ -9,7 +9,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -47,11 +46,12 @@ public class ArmBoard {
     private final EventLog events;
     private final RaiseDecision raiseDecision;
     private final BoardListeners listeners;
+    private final BoardDecisionNames decisionNames;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public ArmBoard(EdiHome home, TaskStore tasks, DecisionStore decisions, BoardStore boards, EventLog events, RaiseDecision raiseDecision,
-            BoardListeners listeners, Clock clock, TransactionTemplate transaction) {
+            BoardListeners listeners, BoardDecisionNames decisionNames, Clock clock, TransactionTemplate transaction) {
         this.home = home;
         this.tasks = tasks;
         this.decisions = decisions;
@@ -59,6 +59,7 @@ public class ArmBoard {
         this.events = events;
         this.raiseDecision = raiseDecision;
         this.listeners = listeners;
+        this.decisionNames = decisionNames;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -79,7 +80,7 @@ public class ArmBoard {
         Board armed = listening
                 .map(earlier -> postedAgain(earlier, task, raised))
                 .orElseGet(() -> boards.arm(task.id(), board, raised, now));
-        requireEveryOpenDecisionItNamesBound(armed);
+        decisionNames.requireEveryOpenDecisionItNamesBound(armed);
         events.record(new BoardArmed(task.id(), armed.id(), armed.file(), armed.bound()), Actor.worker(worker), now);
         return armed;
     }
@@ -155,32 +156,6 @@ public class ArmBoard {
 
     private List<BoardBinding> openBindingsOf(Board listening) {
         return listening.bindings().stream().filter(binding -> decisions.get(binding.decision()).isOpen()).toList();
-    }
-
-    private void requireEveryOpenDecisionItNamesBound(Board armed) {
-        List<DecisionNumber> unbound = openDecisionsNamedOn(armed).stream().filter(not(armed.bound()::contains)).toList();
-        if (!unbound.isEmpty()) {
-            String numbers = unbound.stream().map(DecisionNumber::toString).collect(Collectors.joining(","));
-            throw new Refusal(Rule.NAMED_DECISION_BOUND, "The board names open decisions this round does not bind: " + numbers + "; arm it with --bind "
-                    + numbers + " and leave them out of --questions, so the captain's answer on this board reaches them, or take their numbers off the "
-                    + "board and report the proposal to EDI with edi status needs-decision --key <question>.");
-        }
-    }
-
-    private List<DecisionNumber> openDecisionsNamedOn(Board armed) {
-        return DecisionNumber.namedIn(textOf(Path.of(armed.file()))).stream()
-                .flatMap(named -> decisions.numbered(named).stream())
-                .filter(Decision::isOpen)
-                .map(Decision::number)
-                .toList();
-    }
-
-    private static String textOf(Path board) {
-        try {
-            return Files.readString(board);
-        } catch (IOException unreadable) {
-            throw new Refusal(Rule.BOARD_FILE, board + " cannot be read: " + unreadable.getMessage());
-        }
     }
 
     private static Path realPathOf(Path path) {
