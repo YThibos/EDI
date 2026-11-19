@@ -34,11 +34,12 @@ public class AnswerDecision {
     private final DependantTasks dependants;
     private final DecisionReleases releases;
     private final SteerWorker steering;
+    private final OvertakenDecisions overtaken;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public AnswerDecision(TaskStore tasks, DecisionStore decisions, EventLog events, TicketProposals proposals, DependantTasks dependants,
-            DecisionReleases releases, SteerWorker steering, Clock clock, TransactionTemplate transaction) {
+            DecisionReleases releases, SteerWorker steering, OvertakenDecisions overtaken, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.decisions = decisions;
         this.events = events;
@@ -46,6 +47,7 @@ public class AnswerDecision {
         this.dependants = dependants;
         this.releases = releases;
         this.steering = steering;
+        this.overtaken = overtaken;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -60,13 +62,21 @@ public class AnswerDecision {
         Instant now = clock.now();
         Task task = tasks.get(reference);
         proposals.requireAChoiceIn(task.id(), given.option());
+        requireAKnownOvertaker(given);
         Decision decided = decisionOf(reference, task).answered(given.recordedAt(now));
         decisions.save(decided);
         events.record(new DecisionAnswered(task.id(), decided.number(), decided.answer()), actor, now);
+        overtaken.flagTheOpenOnesNamedBy(decided);
         Task released = releases.released(task, actor, now);
         releaseTheDependantsOfADoneTask(released);
         recordTheDone(released, actor, now);
         return new RecordedAnswer(decided, released, steering.carryTheAnswerOf(decided, actor));
+    }
+
+    private void requireAKnownOvertaker(GivenAnswer given) {
+        if (given.overtakenBy() != null) {
+            decisions.requireNumbered(given.overtakenBy());
+        }
     }
 
     private Decision decisionOf(TaskReference reference, Task task) {

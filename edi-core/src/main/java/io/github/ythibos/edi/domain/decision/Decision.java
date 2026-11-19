@@ -34,7 +34,12 @@ public record Decision(DecisionNumber number, TaskId task, DecisionCard card, In
 
     public Decision answered(CaptainAnswer captainsAnswer) {
         requireOpen();
+        requireOvertakenByAnother(captainsAnswer);
         return new Decision(number, task, card, raisedAt, captainsAnswer);
+    }
+
+    public List<DecisionNumber> othersItsAnswerNames() {
+        return DecisionNumber.namedIn(answeredWording()).stream().filter(named -> !named.equals(number)).toList();
     }
 
     public void requireOpen() {
@@ -61,6 +66,9 @@ public record Decision(DecisionNumber number, TaskId task, DecisionCard card, In
 
     public String answerForItsWorker() {
         List<String> lines = new ArrayList<>(List.of("Answer to " + number + " " + card.title()));
+        if (answer.closesAsOvertaken()) {
+            lines.add("Closed as overtaken by " + answer.overtakenBy());
+        }
         if (answer.choosesAnOption()) {
             lines.add("Chosen: option " + answer.option() + ", " + card.optionOf(answer.option()).text());
         }
@@ -73,6 +81,16 @@ public record Decision(DecisionNumber number, TaskId task, DecisionCard card, In
 
     public CaptainHold holdOnItsTask() {
         return new CaptainHold(HoldKind.DECISION, number + " " + card.title(), HoldUntil.captainsWord(), raisedAt);
+    }
+
+    private void requireOvertakenByAnother(CaptainAnswer captainsAnswer) {
+        if (number.equals(captainsAnswer.overtakenBy())) {
+            throw new Refusal(Rule.OVERTAKEN_BY_ANOTHER, number + " cannot be overtaken by itself; name the decision whose answer settled it.");
+        }
+    }
+
+    private String answeredWording() {
+        return answer.choosesAnOption() ? card.statement() + "\n" + card.optionOf(answer.option()).text() : card.statement();
     }
 
     private String alreadyAnswered() {

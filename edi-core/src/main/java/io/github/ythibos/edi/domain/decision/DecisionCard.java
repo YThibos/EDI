@@ -49,6 +49,10 @@ public record DecisionCard(String title, String context, List<DecisionOption> op
         return options.stream().anyMatch(option -> option.key().equals(chosen) && option.authorises(act));
     }
 
+    public String statement() {
+        return String.join("\n", title, context, recommendation.why());
+    }
+
     public String wording() {
         return String.join("\n", Stream.concat(Stream.of(title, context, recommendation.why()), options.stream().map(DecisionOption::text)).toList());
     }

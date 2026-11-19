@@ -16,6 +16,7 @@ import io.github.ythibos.edi.application.worker.SteerWorker;
 import io.github.ythibos.edi.application.worker.StopWorker;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.board.BoardBinding;
+import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.plan.Plan;
 import io.github.ythibos.edi.domain.status.StatusKey;
@@ -37,6 +38,7 @@ import io.github.ythibos.edi.web.Confirmation.Dispatched;
 import io.github.ythibos.edi.web.Confirmation.DraftDelivered;
 import io.github.ythibos.edi.web.Confirmation.Dropped;
 import io.github.ythibos.edi.web.Confirmation.Held;
+import io.github.ythibos.edi.web.Confirmation.KeptOpen;
 import io.github.ythibos.edi.web.Confirmation.Keyed;
 import io.github.ythibos.edi.web.Confirmation.MergedWorkFollowedUp;
 import io.github.ythibos.edi.web.Confirmation.Noted;
@@ -94,6 +96,8 @@ class ConfirmationText implements TextPresenter<Confirmation> {
             case BoardArmed armed -> boardArmed(armed.board());
             case BoardRoundPosted posted -> "Posted a new round on the research board " + posted.board().file() + " for " + posted.board().task() + ";"
                     + whatTheSitrepPutsBeforeTheCaptain(posted.board());
+            case KeptOpen kept -> "Kept " + kept.decision().number() + " open despite the answer to " + kept.despite()
+                    + "; it waits on the captain, and the answer to " + kept.despite() + " no longer raises it.";
             case RecheckAsked asked -> "You asked for a re-check of " + asked.number() + " against reality; it stays open until it is answered.";
             case CaptainHeard heard -> captainHeard(heard);
             case Promoted promoted -> "Promoted the scout " + promoted.promoted().scout() + " to the ship " + promoted.promoted().ship().id()
@@ -223,10 +227,17 @@ class ConfirmationText implements TextPresenter<Confirmation> {
     }
 
     private static String answerRecorded(Answered answered) {
-        String option = answered.decision().answer().choosesAnOption() ? " (option " + answered.decision().answer().option() + ")" : "";
+        String option = chosenOf(answered.decision().answer());
         String outcome = answered.task().isDone() ? " is done." : " is " + answered.task().state().word() + " again.";
         return "Recorded the answer to " + answered.decision().number() + option + "; " + answered.task().id() + outcome + ticketOf(answered)
                 + carriedOf(answered);
+    }
+
+    private static String chosenOf(CaptainAnswer answer) {
+        if (answer.closesAsOvertaken()) {
+            return " (overtaken by " + answer.overtakenBy() + ")";
+        }
+        return answer.choosesAnOption() ? " (option " + answer.option() + ")" : "";
     }
 
     private static String ticketOf(Answered answered) {

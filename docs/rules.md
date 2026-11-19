@@ -47,6 +47,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `task.dispatched` | `LaunchWorker`, `WorkerContext`, `WorkerDetailQuery`, `WorkerLookup`, `WrittenBriefQuery` | A task's worker, brief and copy exist only once it is dispatched. |
 | `decision.answered-once` | `ArmBoard`, `Decision` | A decision is answered once, and a new question is a new decision. |
 | `decision.captain-voice` | `CaptainVoice` | What reaches the captain speaks in outcomes, not in internal labels (I-22). |
+| `decision.overtaken-by-another` | `Decision` | A decision closes as overtaken only by another decision, on the captain's words. |
 | `decision.ticket-choice` | `TicketProposal`, `TicketProposals` | The captain's ticket choice is one of the options offered. |
 | `dispatch.waits-met` | `DispatchTask` | A task is dispatched only once each task it waits for is merged or landed, as its wait names. |
 | `dispatch.one-project` | `AdoptForkTask`, `DispatchTask` | A worker works in the isolated copy of exactly one project. |
@@ -91,6 +92,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `board.own-task-board` | `ArmBoard` | A worker arms boards for its own task only. |
 | `board.file` | `ArmBoard`, `BoardRoundsQuery`, `PostBoardRound` | A research board is an existing file in its task's directory, armed once. |
 | `board.open-card` | `ArmBoard` | A board round answers a decision that waits on the captain only with that very card. |
+| `board.named-decision-bound` | `ArmBoard` | A board that names an open decision binds it, so the captain's answer there reaches it. |
 | `board.round-shape` | `BoardRound` | A board round names its link and puts a question or a decision before the captain. |
 | `board.listening` | `Board` | A round is posted only to a board that still listens. |
 | `board.answer` | `SettleBoardAnswers` | A board's answer settles a decision only when it answers that decision's card. |

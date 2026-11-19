@@ -146,6 +146,42 @@ class ResearchBoardsTest {
     }
 
     @Test
+    void refusesToArmABoardThatNamesAnOpenDecisionItDoesNotBind() throws IOException {
+        Files.writeString(boardFile, "<!doctype html>\n<form data-lavish-question=\"close\"><p>Close " + decision + " as overtaken?</p></form>\n");
+
+        assertThatThrownBy(() -> arm(boardFile)).isInstanceOf(Refusal.class)
+                .hasMessage("The board names open decisions this round does not bind: " + decision + "; arm it with --bind " + decision
+                        + " and leave them out of --questions, so the captain's answer on this board reaches them, or take their numbers off the board and "
+                        + "report the proposal to EDI with edi status needs-decision --key <question>.");
+        assertThat(home.boards().listening()).isEmpty();
+        assertThat(home.eventTypesOf(SCOUT)).doesNotContain("BoardArmed");
+    }
+
+    @Test
+    void armsABoardThatBindsEveryOpenDecisionItNamesWhateverElseItNumbers() throws IOException {
+        Files.writeString(boardFile, "<!doctype html>\n<p>Close " + decision + " as overtaken? D99 and SD1 are not decisions.</p>\n");
+
+        Board armed = armQuietly(boardFile, decision);
+
+        assertThat(armed.bound()).containsExactly(decision);
+    }
+
+    @Test
+    void takesTheBoardOutOfTheDecisionZoneOnceItsOnlyDecisionIsClosedAsOvertaken() {
+        armQuietly(boardFile, decision);
+        DecisionNumber overtaker = home.raiseDecision().raise(new TaskReference.ById(SCOUT), Cards.card("Which lantern?"), Actor.PRIMARY);
+        home.answerDecision().answer(new TaskReference.ByDecision(overtaker), new GivenAnswer(overtaker + " A", new OptionKey('A'), "", AnswerChannel.CHAT),
+                Actor.PRIMARY);
+        int boardsWaitingBefore = home.fleetSnapshot().snapshot().waiting().boards().size();
+
+        home.answerDecision().answer(new TaskReference.ByDecision(decision),
+                GivenAnswer.overtakenBy(overtaker, "the lantern answer settles it", "", AnswerChannel.CHAT), Actor.PRIMARY);
+
+        assertThat(boardsWaitingBefore).isEqualTo(1);
+        assertThat(home.fleetSnapshot().snapshot().waiting().isEmpty()).isTrue();
+    }
+
+    @Test
     void passesARoundToTheWorkersInboxAndRecordsTheBoundAnswerAsTheCaptainsWord() {
         Board board = armQuietly(boardFile, decision);
         BoardPrompt choice = new BoardPrompt("3", "choice", decision + ": option=B", decision + ": option=B", "section#s2 > form",

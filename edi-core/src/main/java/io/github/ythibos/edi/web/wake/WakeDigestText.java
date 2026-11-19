@@ -101,6 +101,7 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
                     + " lists its steers, so carry the answer to its work unless a steer quoting it is already there.";
             case RECHECK_ASKED -> wake.task() + ": the captain asks to re-check " + wake.detail()
                     + "; verify the latest state against reality, then close it with evidence or keep it open with a note.";
+            case MAYBE_OVERTAKEN -> wake.task() + ": " + wake.detail() + "; until it is answered, closed or kept, I raise this again at every session start.";
             case BOARD_ANSWERED -> wake.task() + ": the captain answered on " + wake.detail() + "; its worker has them in its inbox.";
             case BOARD_ANSWER_REFUSED -> wake.task() + ": a board answer to " + wake.detail();
         };

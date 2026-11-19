@@ -18,6 +18,7 @@ Research and design scouts talk with the captain on a Lavish board in the EDI sk
 3. The scout runs `edi board arm <board.html> --task <task> --link <url> --questions <n> --card <card.json>`, naming the link, how many other questions the round puts before the captain (`0` when it asks only the card), and the card.
    You raise the card on the scout's task, bind it to the board under its question, and print its D number.
 4. `--bind D58,D59` binds decisions the primary already raised, on the scout's task or another, that the board also answers; the board names them by number.
+   A board that names an open decision by its D number binds it, a proposal to close it as overtaken included, and leaves it out of `--questions`; you refuse to arm one that does not.
 5. Your core listens to the board and restarts its listener if it stops; nobody else polls it.
 6. The board waits in the captain's decision zone with its link and question count until a round of his answers arrives, with its card and every decision it binds as one line each beneath it, because the captain answers them on the board.
 7. After posting a new round of questions on the board, arm it again with the new count, so the board waits on the captain once more; the board keeps the card bound under its question while it is open, so `--card` may be left out, and is left out once the card is answered.

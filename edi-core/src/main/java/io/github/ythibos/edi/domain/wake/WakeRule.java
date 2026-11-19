@@ -20,6 +20,8 @@ import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.CloneRefreshed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ContextLimitReached;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionAnswered;
+import io.github.ythibos.edi.domain.event.DomainEvent.DecisionKeptOpen;
+import io.github.ythibos.edi.domain.event.DomainEvent.DecisionMaybeOvertaken;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionRaised;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionRoundClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.DeclaredWaitEnded;
@@ -137,6 +139,7 @@ public final class WakeRule {
             case DecisionAnswered answered -> wake(WakeKind.DECISION_ANSWERED, answered, null,
                     answered.number() + " in the " + answered.answer().channel().word() + ": " + answered.answer().verbatim());
             case RecheckAsked asked -> wake(WakeKind.RECHECK_ASKED, asked, null, recheckOf(asked));
+            case DecisionMaybeOvertaken maybe -> wake(WakeKind.MAYBE_OVERTAKEN, maybe, null, overtakingOf(maybe));
             case BoardAnswered answered -> wake(WakeKind.BOARD_ANSWERED, answered, null, roundOf(answered));
             case BoardAnswerRefused refused -> wake(WakeKind.BOARD_ANSWER_REFUSED, refused, null, refused.number() + ": " + refused.because());
             case TaskAdded _, TaskNoted _, TaskHeld _, TaskReleased _, TaskDone _, StageChanged _, DispatchDeferred _,
@@ -147,7 +150,7 @@ public final class WakeRule {
                     ChangeAppliedToCaptain _, TaskCleanedUp _, TaskCostRecorded _, TaskCostRecounted _, PipelineRunSeen _, PipelineRunFinished _,
                     TicketCreated _, TicketChoiceRefused _, TicketAddedToSprint _, TicketLinked _, TicketTransitioned _, ResearchQueuedFirst _,
                     ReviewCounted _, BoardArmed _, BoardRoundPosted _, BoardClosed _, BoardRetired _, CaptainSaid _, ScoutPromoted _, SlicePlanned _, TaskDropped _,
-                    WorkDiscarded _, TaskImported _, TaskAdopted _ -> Optional.empty();
+                    WorkDiscarded _, TaskImported _, TaskAdopted _, DecisionKeptOpen _ -> Optional.empty();
         };
     }
 
@@ -163,6 +166,12 @@ public final class WakeRule {
 
     private static String recheckOf(RecheckAsked asked) {
         return asked.note().isEmpty() ? asked.number().toString() : asked.number() + " (\"" + asked.note() + "\")";
+    }
+
+    private static String overtakingOf(DecisionMaybeOvertaken maybe) {
+        return maybe.number() + " is still open, and the answer to " + maybe.namedBy() + " names it: if that answer settled it, edi decision answer "
+                + maybe.number() + " --overtaken-by " + maybe.namedBy() + " closes it on the captain's words; otherwise edi decision keep " + maybe.number()
+                + " --despite " + maybe.namedBy() + " keeps it open";
     }
 
     private static String roundOf(BoardAnswered answered) {

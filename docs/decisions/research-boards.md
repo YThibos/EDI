@@ -13,6 +13,7 @@ Only the scout knows the board's link and how many questions a round asks, and a
 ## Decision
 
 A scout runs `edi board arm <html> --task <id> --link <url> --questions <n> [--card <card.json>] [--bind D..]`; `ArmBoard` refuses a file outside the task's directory, another task's worker, a decision that is not open, and a round with neither a question, a card nor a bound decision; arming a listening board again posts a new round.
+It also refuses a board whose file names an open decision by its D number that the round, with what it carries forward, does not bind (`DecisionNumber.namedIn`, `Rule.NAMED_DECISION_BOUND`), so a proposal about another decision, such as closing it as overtaken, never lives only in a plain board question ([captain-decisions](captain-decisions.md)).
 `--card` is the decision card the round puts before the captain, in the card format of `edi decision raise` plus `question`, the board question that answers it; `ArmBoard` raises it on the board's own task as the arming worker through `RaiseDecision`, in the transaction that arms the round, checks it in the captain's voice, and binds the decision under that question (`BoardCard`, `BoardRound.withItsCardRaisedAs`, `BoardBinding`, `board_decision.question` from migration `V11__board_questions.sql`).
 A card is refused without a question, when an answered decision of its task already carries its title (`DecisionCard.asksTheSameAs`), whatever else the card changes, or when it differs from its task's open decision and that decision is not bound to this board under that question, so a scout never asks an answered question again or replaces a card the primary raised; each refusal names its fix.
 Arming a listening board again keeps every binding of a still-open decision it already holds, under its question, even when the round leaves `--card` out or binds that decision again by number (`BoardRound.carryingForward`).
@@ -44,6 +45,8 @@ The core raising the card makes raising and binding one step a scout can take, s
 - Letting a worker run `edi decision raise` - binding would still be a second step, and a worker could raise cards on any task.
 - Having the scout write the D number into the board after arming - the board is open in the captain's browser by then, and a forgotten edit loses the answer.
 - Applying a board answer to a card the primary raises afterwards - the captain chose among the options the board showed, which need not be the card's.
+- Binding every open decision the board names by itself - a decision named in passing would leave its round for a board that does not ask it, without the scout knowing.
+- Reading only the board's questions for D numbers - no element marks a question, so the whole file is read.
 - Foreseeing settlement's refusals when the round arrives - a second copy of the rules that drifts from the one that decides.
 - Taking only an identical card as already answered - a scout that added evidence to an answered card's context raised it again as a new decision.
 - Taking an answered binding under the same board question as already answered - a scout may reuse a question name for a new question in a later round, and a binding is gone once a round arms without it.
@@ -54,6 +57,7 @@ The core raising the card makes raising and binding one step a scout can take, s
 - Good: a choice the captain makes on a scout's board is his word for the card it answers, promote included, and he never retypes it in chat.
 - Bad: one `lavish-axi poll` runs per listening board, a message starting with a bound decision's number answers it, and a scout that forgets to arm a new round leaves it out of the zone.
 - Bad: a follow-up question on a scout's task needs a title of its own.
+- Bad: a board that mentions an open decision in passing must still bind it, which puts that decision under the board until it is answered.
 - Bad: a task has one open decision at a time, so a board raises at most one open card of its own task, and a decision drawn on a board without `--card` is a question EDI does not hold.
 
 ## When to revisit
@@ -67,3 +71,4 @@ When Lavish offers JSON output, reports a board's unanswered prompts itself or m
 - 22/10/2026: a verification scout's close-out card, never raised or bound, made the captain retype his board choice in chat, so `edi board arm --card` raises and binds the card, the board's question answers it, and settlement tells the scout of every refused answer (EDI-40).
 - 26/10/2026: a scout re-armed its board with an answered card whose context it had extended, which raised a duplicate decision, so a card is answered when an answered decision of its task carries its title (EDI-51).
 - 03/11/2026: two steers had existed only to ask a scout whether every answer had arrived, since a round's full text lived only in its inbox, so `edi board show` reads the rounds without consuming them (EDI-66).
+- 19/11/2026: a follow-up board proposed closing another decision as overtaken in a plain question the captain left unanswered, and that decision kept waiting on him, so a board that names an open decision must bind it (EDI-273).

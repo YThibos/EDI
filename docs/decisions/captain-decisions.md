@@ -25,6 +25,9 @@ A turn of the primary cannot end while an answered decision leaves the question 
 The open decisions are the decisions without an answer, and every report surface draws its decision zone from those rows ([fleet-snapshot](fleet-snapshot.md)).
 Every channel answers through `AnswerDecision`: the primary as `CHAT`, the captain's console session as `CONSOLE` and a bound board as `board`, both as `Actor.CAPTAIN` (`Caller.answeringChannel`); an answer from anyone but the primary wakes the primary with the verbatim text.
 An option chosen in the console without typed words is recorded as the option's key and text, such as `A: The simple way`.
+A decision another decision's answer settled is closed as overtaken by it on the captain's words: `edi decision answer D12 --overtaken-by D13` records his words verbatim with no option and the overtaking decision as `CaptainAnswer.overtakenBy`, kept in `decision.overtaken_by` from migration `V32__a_decision_overtaken_by_another.sql`, releases the task like any answer, and `edi decision list` shows "Closed as overtaken by D13"; a decision is never overtaken by itself (`Decision.answered`).
+Every answer is read for the D numbers its card and its chosen option name (`Decision.othersItsAnswerNames`, `DecisionNumber.namedIn`), and each open decision named records `DecisionMaybeOvertaken` as the core, which wakes the primary naming both decisions and the two ways out (`OvertakenDecisions`).
+The primary keeps such a decision open with `edi decision keep D12 --despite D13`, stored in `decision_kept_open` and recorded as `DecisionKeptOpen`; until the decision is answered, closed as overtaken or kept, every start of the session holding the primary role records the wake again.
 Reconcile posts `/api/decisions/{D}/recheck`, which only the console session may call: `AskForARecheck` records `RecheckAsked` and wakes the primary, and the decision stays open.
 An answer from the chat must have been typed by the captain in the current exchange ([captains-word](captains-word.md)), and a decision that proposes a ticket books it on the answer ([trackers-and-time-booking](trackers-and-time-booking.md)).
 
@@ -34,6 +37,7 @@ One primitive cannot drift into two states: no held task waits on a decision tha
 A refused raise rolls back its transaction, so a number is consumed only by a decision that exists ([store](store.md)).
 One use case for every channel keeps the verbatim record, the option check, the ticket choice and the release identical however the captain answers.
 An answer that reaches the waiting worker in the answer's own call cannot be forgotten, as one was on 4 November 2026, when a worker sat idle for over an hour and a half on an answer recorded but never sent.
+On 13 November 2026 the option the captain chose on one decision took over another decision, which stayed open and counted as needing him in every report of the next day, because nothing linked the two; reading the D numbers where the card and the chosen option write them catches that link, a wake raised again at every session start cannot be lost as one turn's slip was, and only the captain's words close the overtaken decision.
 
 ## Alternatives rejected
 
@@ -45,6 +49,10 @@ An answer that reaches the waiting worker in the answer's own call cannot be for
 - Linking each decision to the key of the worker question it was raised for - it needs a store migration, while a question the worker asked no later than the decision was raised is the one the decision settles.
 - Resolving whichever question the worker has open when the answer comes - an unrelated question asked after the decision was raised, such as a pipeline gate, would be closed by an answer that does not answer it.
 - A console-only answer use case, or Reconcile as a special answer - two places enforcing I-20, or a re-check that closes the decision.
+- Closing a named decision by itself when an answer names it - a card may name a decision without settling it, and a decision closes only on the captain's words.
+- Reading every option of the answered card for D numbers - an option the captain passed over settles nothing.
+- Recording the overtaking in the interpretation alone - neither the list nor the worker's steer could name the decision that overtook it.
+- Keeping a named decision open only on the captain's words - keeping it leaves it before him in every report, which asks nothing new of him.
 
 ## Consequences
 
@@ -52,6 +60,8 @@ An answer that reaches the waiting worker in the answer's own call cannot be for
 - Good: an answered decision is never reopened or rewritten, and a follow-up question shows under its own number.
 - Good: the primary no longer carries each answer by hand with a separate steer naming the gate's key.
 - Bad: a question the worker asked after the decision was raised stays open even when the answer settles it, so the primary resolves it with its own steer.
+- Good: a decision an answer overtook leaves the digest, the return brief, the turn report, the sitrep and the console as soon as the captain says so, with a board that held nothing else open.
+- Bad: a card that names an open decision only in passing wakes the primary at every session start until it keeps that decision.
 - Bad: a refused ticket choice comes back under a new number, so the captain sees two numbers for one ticket question.
 
 ## When to revisit
@@ -65,3 +75,4 @@ When a task genuinely needs two open decisions at once.
 - 22/10/2026: raising on a task whose decision was answered had silently replaced the answered card and reopened its number, so a task keeps every decision, a card raised after an answer gets a new number, and a decision named by number resolves to exactly that one (EDI-40).
 - 09/11/2026: a card gained its urgent flag, and a running ship's decision without it waits for its round (EDI-96).
 - 13/11/2026: an answer started to reach the task's worker waiting on a question as a steer in the answer's own call, resolving the worker's question only when it was asked no later than the decision was raised, after the primary carried about fifteen answers by hand on 9 November 2026 (EDI-241).
+- 19/11/2026: an open decision another answer had overtaken counted as needing the captain for a day, so an answer naming an open decision wakes the primary at every session start until that decision is closed as overtaken on the captain's words or kept (EDI-273).

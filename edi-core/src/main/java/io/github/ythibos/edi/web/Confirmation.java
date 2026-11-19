@@ -85,6 +85,9 @@ public sealed interface Confirmation {
     record BoardRoundPosted(Board board) implements Confirmation {
     }
 
+    record KeptOpen(Decision decision, DecisionNumber despite) implements Confirmation {
+    }
+
     record RecheckAsked(DecisionNumber number) implements Confirmation {
     }
 
