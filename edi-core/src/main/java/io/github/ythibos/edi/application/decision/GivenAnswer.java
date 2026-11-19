@@ -13,10 +13,6 @@ public record GivenAnswer(String verbatim, OptionKey option, String interpretati
         this(verbatim, option, interpretation, channel, null);
     }
 
-    public static GivenAnswer overtakenBy(DecisionNumber overtaker, String verbatim, String interpretation, AnswerChannel channel) {
-        return new GivenAnswer(verbatim, null, interpretation, channel, overtaker);
-    }
-
     CaptainAnswer recordedAt(Instant at) {
         return new CaptainAnswer(verbatim, option, interpretation, at, channel, overtakenBy);
     }

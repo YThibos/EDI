@@ -66,6 +66,7 @@ public class AnswerDecision {
         Decision decided = decisionOf(reference, task).answered(given.recordedAt(now));
         decisions.save(decided);
         events.record(new DecisionAnswered(task.id(), decided.number(), decided.answer()), actor, now);
+        overtaken.settleTheFlagsOn(decided);
         overtaken.flagTheOpenOnesNamedBy(decided);
         Task released = releases.released(task, actor, now);
         releaseTheDependantsOfADoneTask(released);

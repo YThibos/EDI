@@ -175,7 +175,7 @@ class ResearchBoardsTest {
         int boardsWaitingBefore = home.fleetSnapshot().snapshot().waiting().boards().size();
 
         home.answerDecision().answer(new TaskReference.ByDecision(decision),
-                GivenAnswer.overtakenBy(overtaker, "the lantern answer settles it", "", AnswerChannel.CHAT), Actor.PRIMARY);
+                new GivenAnswer("the lantern answer settles it", null, "", AnswerChannel.CHAT, overtaker), Actor.PRIMARY);
 
         assertThat(boardsWaitingBefore).isEqualTo(1);
         assertThat(home.fleetSnapshot().snapshot().waiting().isEmpty()).isTrue();

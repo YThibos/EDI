@@ -103,7 +103,7 @@ class OvertakenDecisionsTest {
         startThePrimarySession(SessionSource.RESTART);
 
         assertThat(afterTheLaunch).isEqualTo(2);
-        assertThat(maybeOvertakenWakes()).hasSize(2);
+        assertThat(maybeOvertakenWakes()).isEmpty();
     }
 
     @Test
@@ -117,6 +117,15 @@ class OvertakenDecisionsTest {
         assertThat(home.decisions().open()).extracting(Decision::number).containsExactly(first);
         assertThat(maybeOvertakenWakes()).hasSize(1);
         assertThat(home.eventTypesOf(LAMP_RESEARCH)).endsWith("DecisionKeptOpen");
+    }
+
+    @Test
+    void settlesTheWakeOnceTheNamedDecisionIsAnsweredBeforeItWasDelivered() {
+        answerTheSecond('B');
+
+        answer(first, 'A');
+
+        assertThat(maybeOvertakenWakes()).isEmpty();
     }
 
     @Test
@@ -171,7 +180,7 @@ class OvertakenDecisionsTest {
     }
 
     private AnsweredDecision closeAsOvertakenBy(DecisionNumber overtaker) {
-        return home.answerDecision().answer(new TaskReference.ByDecision(first), GivenAnswer.overtakenBy(overtaker, OVERTAKING_WORDS, "", AnswerChannel.CHAT),
+        return home.answerDecision().answer(new TaskReference.ByDecision(first), new GivenAnswer(OVERTAKING_WORDS, null, "", AnswerChannel.CHAT, overtaker),
                 Actor.PRIMARY);
     }
 
