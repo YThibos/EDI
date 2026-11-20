@@ -16,27 +16,27 @@ final class PrimaryWindow {
     }
 
     int open(PrimaryLaunch launch) {
-        if (insideTmux) {
-            int opened = LocalPrograms.runAttached(newSession(launch), launch.directory(), Map.of());
-            return opened == 0 ? switchTo(launch) : opened;
-        }
-        return LocalPrograms.runAttached(newSession(launch), launch.directory(), Map.of());
+        int opened = LocalPrograms.runAttached(newSession(launch), launch.directory(), Map.of());
+        return insideTmux && opened == 0 ? switchTo(launch) : opened;
     }
 
     List<String> newSession(PrimaryLaunch launch) {
-        List<String> command = new ArrayList<>(List.of("tmux", "new-session"));
-        if (insideTmux) {
-            command.add("-d");
-        }
-        command.addAll(List.of("-s", launch.session(), "-c", launch.directory().toString()));
+        List<String> command = new ArrayList<>(List.of("tmux", "new-session", "-d", "-s", launch.session(), "-c", launch.directory().toString()));
         command.addAll(List.of("env", upLaunch.environmentSetting()));
         command.addAll(launch.claude());
         command.addAll(terminalTitledBySessionName(launch.session()));
+        if (!insideTmux) {
+            command.addAll(attachTo(launch.session()));
+        }
         return command;
     }
 
     private static List<String> terminalTitledBySessionName(String session) {
         return List.of(";", "set-option", "-t", session, "set-titles", "on", ";", "set-option", "-t", session, "set-titles-string", "#S");
+    }
+
+    private static List<String> attachTo(String session) {
+        return List.of(";", "attach-session", "-t", session);
     }
 
     private static int switchTo(PrimaryLaunch launch) {
