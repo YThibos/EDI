@@ -1,9 +1,12 @@
 package io.github.ythibos.edi.adapter.store;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
 
 import javax.sql.DataSource;
 
@@ -12,11 +15,17 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
+import io.github.ythibos.edi.adapter.health.CoreMeters;
+import io.github.ythibos.edi.domain.task.StageReached;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskStage;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import tools.jackson.databind.json.JsonMapper;
 
 class DeliveredHeadMigrationTest {
 
     private static final String BEFORE = "2026-11-24T09:00:00Z";
+    private static final String STEERED = "2026-11-24T10:00:00Z";
 
     @TempDir
     private Path directory;
@@ -40,6 +49,40 @@ class DeliveredHeadMigrationTest {
         assertThat(deliveredHeadOf(deliveries, "oil-hinge")).isNull();
     }
 
+    @Test
+    void movesEveryDeliveredOrReadyTaskWithAMessageWaitingToChangingWithAStageEventAndNoDeliveredHead() throws IOException {
+        DataSource store = StoreFile.openedAt(directory.resolve("edi.db"));
+        Flyway.configure().dataSource(store).target("39").load().migrate();
+        JdbcClient jdbc = JdbcClient.create(store);
+        storeRequestOf(jdbc, "fit-lamp", "delivered", 1);
+        storeRequestOf(jdbc, "hang-shade", "ready", 2);
+        storeRequestOf(jdbc, "oil-hinge", "delivered", 3);
+        storeRequestOf(jdbc, "wire-socket", "working", 4);
+        storeMessageOf(jdbc, "fit-lamp", null);
+        storeMessageOf(jdbc, "hang-shade", null);
+        storeMessageOf(jdbc, "oil-hinge", BEFORE);
+        storeMessageOf(jdbc, "wire-socket", null);
+        jdbc.sql("insert into event (at, actor, type, task_id, payload) values (:at, 'primary', 'SteerSent', 'fit-lamp', '{}')").param("at", STEERED)
+                .update();
+
+        Flyway.configure().dataSource(store).load().migrate();
+        DeliveryStore deliveries = new DeliveryStore(jdbc);
+
+        assertThat(stageOf(jdbc, "fit-lamp")).isEqualTo("changing");
+        assertThat(stageOf(jdbc, "hang-shade")).isEqualTo("changing");
+        assertThat(stageOf(jdbc, "oil-hinge")).isEqualTo("delivered");
+        assertThat(stageOf(jdbc, "wire-socket")).isEqualTo("working");
+        assertThat(stagesOf(jdbc, "fit-lamp")).extracting(StageReached::at, StageReached::stage, StageReached::reason)
+                .containsExactly(tuple(Instant.parse(STEERED), TaskStage.CHANGING, "a steer was sent"));
+        assertThat(stagesOf(jdbc, "hang-shade")).extracting(StageReached::at, StageReached::stage, StageReached::reason)
+                .containsExactly(tuple(Instant.parse(BEFORE), TaskStage.CHANGING, "a steer was sent"));
+        assertThat(stagesOf(jdbc, "oil-hinge")).isEmpty();
+        assertThat(stagesOf(jdbc, "wire-socket")).isEmpty();
+        assertThat(deliveredHeadOf(deliveries, "fit-lamp")).isNull();
+        assertThat(deliveredHeadOf(deliveries, "hang-shade")).isNull();
+        assertThat(deliveredHeadOf(deliveries, "oil-hinge")).isEqualTo("head-of-3");
+    }
+
     private static void storeRequestOf(JdbcClient jdbc, String task, String stage, int number) {
         jdbc.sql("insert into task (id, kind, title, stage, notes, created_at) values (:task, 'ship', :task, :stage, '', :at)")
                 .param("task", task).param("stage", stage).param("at", BEFORE).update();
@@ -48,6 +91,21 @@ class DeliveredHeadMigrationTest {
                         values (:task, 'github', 'github.com', 'example-owner/harness', :number, :url, 0, :head, 'open', :at, :at)""")
                 .param("task", task).param("number", number).param("url", "https://github.com/example-owner/harness/pull/" + number)
                 .param("head", "head-of-" + number).param("at", BEFORE).update();
+    }
+
+    private static void storeMessageOf(JdbcClient jdbc, String task, String acknowledgedAt) {
+        jdbc.sql("""
+                        insert into inbox_message (task_id, number, body, created_at, received_at, acknowledged_at)
+                        values (:task, 1, 'Fit the brass cap as well.', :at, :at, :acknowledged)""")
+                .param("task", task).param("at", BEFORE).param("acknowledged", acknowledgedAt).update();
+    }
+
+    private static String stageOf(JdbcClient jdbc, String task) {
+        return jdbc.sql("select stage from task where id = :task").param("task", task).query(String.class).single();
+    }
+
+    private static List<StageReached> stagesOf(JdbcClient jdbc, String task) {
+        return new EventLog(jdbc, new JsonMapper(), new WakeStore(jdbc, new CoreMeters(new SimpleMeterRegistry())), _ -> { }).stagesOf(new TaskId(task));
     }
 
     private static String deliveredHeadOf(DeliveryStore deliveries, String task) {

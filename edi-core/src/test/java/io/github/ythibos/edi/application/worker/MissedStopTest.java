@@ -19,6 +19,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStoppedOnAnError;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerTurnEnded;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.LimitStop;
@@ -26,6 +27,7 @@ import io.github.ythibos.edi.domain.worker.PaneState;
 import io.github.ythibos.edi.domain.worker.UsageLimit;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerHealth;
+import io.github.ythibos.edi.testing.Handovers;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
@@ -54,6 +56,19 @@ class MissedStopTest {
         assertThat(home.eventTypesOf(lamp.id().task())).containsOnlyOnce("WorkerStopMissed").doesNotContain("WorkerStale", "WorkerBusyTooLong");
         assertThat(home.wakes().unacknowledged()).extracting(queued -> queued.wake().kind() + " " + queued.wake().detail())
                 .containsExactly("STOP_MISSED 1");
+    }
+
+    @Test
+    void leavesADeliveredTaskDeliveredWhenItCarriesItsWorkerOn() throws IOException {
+        TestHome home = homeWithAHarness();
+        Worker lamp = busyWorker(home);
+        Handovers.delivered(home, lamp.id());
+
+        home.runtime().transcriptEndsOnAStopEdiMissedAt(home.clock().now());
+        home.noticeMissedStops().notice();
+
+        assertThat(home.inbox().unacknowledgedOf(lamp.id().task())).extracting(InboxMessage::body).containsExactly(NoticeMissedStops.CARRY_ON);
+        assertThat(home.tasks().get(lamp.id().task()).stage()).isEqualTo(TaskStage.DELIVERED);
     }
 
     @Test

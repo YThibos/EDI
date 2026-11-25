@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -20,8 +21,10 @@ import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.StageReached;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -76,6 +79,61 @@ class DeliveredChangingReadyTest {
     }
 
     @Test
+    void aSteerStoredWhileTheDonesClaimsAreGatheredKeepsTheTaskOutOfDelivered() throws IOException {
+        Request lamp = draftRequest();
+        home.forge().marksReady(lamp.address());
+        runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), true), lamp);
+        home.pipeline().duringTheNextRead(() -> steer("Fit the brass cap as well."));
+
+        assertThatThrownBy(() -> done(lamp)).isInstanceOf(Refusal.class).hasMessageContaining("message 1 waits unacknowledged");
+        assertThat(stage()).isEqualTo(TaskStage.WORKING);
+        assertThat(home.fleetSnapshot().snapshot().waiting().reviews()).isEmpty();
+    }
+
+    @Test
+    void aChangeTheCoreMakesReturnsTheTaskToTheCaptainThroughItsWorkerOnce() throws IOException {
+        Request lamp = readyRequest();
+        home.workerHooks().stopping(lamp.worker().id());
+
+        String fix = lamp.copy().write("lamp.txt", "brass, fixed\n").commit("HRN-3 Fix the lamp").head();
+        home.forge().movesTheHeadOf(lamp.address(), fix);
+        home.followMerges().watchTheOpenDrafts();
+        runs(new PipelineRun("02RUN", "running", "ci", false, fix, lamp.address().url(), true), lamp);
+        home.followMerges().watchTheOpenDrafts();
+        String whyChanging = whyChanging();
+        List<InboxMessage> told = home.workerInbox().read(lamp.worker().id());
+        home.workerInbox().acknowledge(lamp.worker().id(), 1);
+        done(lamp);
+
+        assertThat(home.runtime().typedLines()).containsExactly("EDI_OP: message 1 waiting: run edi inbox");
+        assertThat(told).singleElement().extracting(InboxMessage::body).asString()
+                .contains("its request's head moved").contains("report done again");
+        assertThat(whyChanging).isEqualTo("its request's head moved; steer 1 not acknowledged");
+        assertThat(home.events().stagesOf(LAMP)).extracting(StageReached::stage, StageReached::reason).containsSubsequence(
+                tuple(TaskStage.READY, "its request is ready for review"),
+                tuple(TaskStage.CHANGING, "its request's head moved"),
+                tuple(TaskStage.DELIVERED, "its worker reported done"),
+                tuple(TaskStage.READY, "its request is ready for review"));
+        assertThat(home.fleetSnapshot().snapshot().waiting().reviews()).extracting(ready -> ready.delivery().headCommit()).containsExactly(fix);
+    }
+
+    @Test
+    void recordingTheSameRequestAgainKeepsItsDeliveredHead() throws IOException {
+        Request lamp = readyRequest();
+        String delivered = lamp.head();
+
+        MergeRequestView request = home.forge().marksReady(lamp.address());
+        String keptHead = home.transaction().execute(_ -> home.deliveryRecords().recorded(LAMP, request, Actor.PRIMARY)).deliveredHead();
+        String fix = lamp.copy().write("lamp.txt", "brass, fixed\n").commit("HRN-3 Fix the lamp").head();
+        home.forge().movesTheHeadOf(lamp.address(), fix);
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(keptHead).isEqualTo(delivered);
+        assertThat(stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(whyChanging()).startsWith("its request's head moved");
+    }
+
+    @Test
     void aDeliveredRequestIsReadyOnlyOnceItsRunHasPassedOutOfDraftAndChangesWhenANewRunStarts() throws IOException {
         Request lamp = draftRequest();
         runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), true), lamp);
@@ -98,7 +156,7 @@ class DeliveredChangingReadyTest {
         assertThat(stage()).isEqualTo(TaskStage.CHANGING);
         assertThat(changing.waiting().reviews()).isEmpty();
         assertThat(changing.changing()).extracting(ChangingRequest::whyChanging)
-                .containsExactly("a pipeline run started; its pipeline is still at work in its review step");
+                .containsExactly("a pipeline run started; its pipeline is still at work in its review step; steer 1 not acknowledged");
     }
 
     @Test
@@ -125,7 +183,7 @@ class DeliveredChangingReadyTest {
         home.followMerges().watchTheOpenDrafts();
 
         assertThat(stage()).isEqualTo(TaskStage.CHANGING);
-        assertThat(whyChanging()).isEqualTo("its request's head moved");
+        assertThat(whyChanging()).isEqualTo("its request's head moved; steer 1 not acknowledged");
     }
 
     @Test

@@ -29,6 +29,10 @@ public sealed interface StageTrigger {
             unacknowledgedMessages = List.copyOf(unacknowledgedMessages);
             handOverGaps = List.copyOf(handOverGaps);
         }
+
+        public DoneReported withMessagesWaiting(List<Integer> waiting) {
+            return new DoneReported(uncommittedPaths, snapshotVersions, waiting, pipelineRunning, handOverGaps, reportFiled);
+        }
     }
 
     record ForgeObserved(boolean draft, boolean latestRunPassed, boolean checksFailing, boolean atTheDeliveredHead) implements StageTrigger {

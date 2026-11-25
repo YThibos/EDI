@@ -815,7 +815,7 @@ public final class TestHome {
     }
 
     public HandoverStages handoverStages() {
-        return new HandoverStages(tasks, taskStages());
+        return new HandoverStages(tasks, inbox, taskStages());
     }
 
     public Forges forges() {
@@ -908,11 +908,11 @@ public final class TestHome {
 
     public FollowMerges followMerges() {
         return new FollowMerges(tasks, deliveries, events, registry, workerContext(), forges(), deliveryRecords(), cloneRefreshes(), cleanUpTask(),
-                landedWork(), taskStages(), requestStages(), handoverStages(), followUpDecision(), clock, transaction);
+                landedWork(), taskStages(), requestStages(), steerWorker(), followUpDecision(), clock, transaction);
     }
 
     public RequestStages requestStages() {
-        return new RequestStages(tasks, pipelineRuns, taskStages(), handoverStages(), clock, transaction);
+        return new RequestStages(tasks, pipelineRuns, taskStages(), steerWorker(), clock, transaction);
     }
 
     public FollowUpDecision followUpDecision() {
@@ -920,7 +920,7 @@ public final class TestHome {
     }
 
     public ObservePipelines observePipelines() {
-        return new ObservePipelines(workers, pipelineRuns, events, workerContext(), pipeline, followMerges(), handoverStages(), clock, transaction);
+        return new ObservePipelines(workers, pipelineRuns, events, workerContext(), pipeline, followMerges(), steerWorker(), clock, transaction);
     }
 
     public FakeForge forge() {

@@ -117,7 +117,7 @@ class ObservePipelinesTest {
 
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
         assertThat(home.fleetSnapshot().snapshot().changing()).extracting(ChangingRequest::whyChanging)
-                .containsExactly("a pipeline run started; still a draft; its pipeline is still at work in its review step");
+                .containsExactly("a pipeline run started; still a draft; its pipeline is still at work in its review step; steer 1 not acknowledged");
         assertThat(home.pipelineRuns().latestOf(LAMP)).map(PipelineRun::id).contains("02RUN");
         assertThat(home.eventTypesOf(LAMP).stream().filter("PipelineRunSeen"::equals)).hasSize(2);
     }
@@ -167,11 +167,12 @@ class ObservePipelinesTest {
         home.pipeline().runs(dispatched.launched().branch(), new PipelineRun("02RUN", "running", "ci", false, "1111", draft.address().url(), true));
         home.observePipelines().observe();
         FleetSnapshot reRun = home.fleetSnapshot().snapshot();
+        home.workerInbox().acknowledge(dispatched.launched().worker().id(), 1);
         done(dispatched);
         FleetSnapshot deliveredAgain = home.fleetSnapshot().snapshot();
 
         assertThat(failed.changing()).extracting(ChangingRequest::whyChanging).containsExactly("its pipeline failed in its test step");
-        assertThat(reRun.changing()).extracting(ChangingRequest::whyChanging).containsExactly("a pipeline run started");
+        assertThat(reRun.changing()).extracting(ChangingRequest::whyChanging).containsExactly("a pipeline run started; steer 1 not acknowledged");
         assertThat(reRun.waiting().reviews()).isEmpty();
         assertThat(deliveredAgain.changing()).isEmpty();
         assertThat(deliveredAgain.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(LAMP);

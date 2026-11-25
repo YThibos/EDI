@@ -73,9 +73,10 @@ public class CheckMechanicalChange {
 
     public void check(WorkerId id) {
         Workplace workplace = transaction.execute(_ -> context.of(id.task()));
-        Optional<String> refusal = refusalOf(workplace);
+        DoneReported done = claims.claimsOf(id).done();
+        Optional<String> refusal = refusalOf(workplace, done);
         if (refusal.isEmpty()) {
-            accept(id, claims.claimsOf(id).done());
+            accept(id, done);
             acceptedWork.deliver(id.task());
         } else {
             refuse(id, refusal.get());
@@ -83,8 +84,8 @@ public class CheckMechanicalChange {
         }
     }
 
-    private Optional<String> refusalOf(Workplace workplace) {
-        return refusalOfTheDiff(workplace).or(() -> refusalOfTheBuild(workplace));
+    private Optional<String> refusalOf(Workplace workplace, DoneReported done) {
+        return refusalOfTheDiff(workplace).or(() -> refusalOfTheClaims(workplace, done)).or(() -> refusalOfTheBuild(workplace));
     }
 
     private Optional<String> refusalOfTheDiff(Workplace workplace) {
@@ -98,6 +99,11 @@ public class CheckMechanicalChange {
             return Optional.of("the change touches none of " + expected.files() + ", the files the brief named");
         }
         return Optional.empty();
+    }
+
+    private static Optional<String> refusalOfTheClaims(Workplace workplace, DoneReported done) {
+        List<String> gaps = workplace.task().transitions().deliveryGapsOf(done);
+        return gaps.isEmpty() ? Optional.empty() : Optional.of("its done's claims do not hold: " + String.join("; ", gaps));
     }
 
     private Optional<String> refusalOfTheBuild(Workplace workplace) {

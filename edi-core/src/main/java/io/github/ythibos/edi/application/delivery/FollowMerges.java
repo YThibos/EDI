@@ -20,7 +20,8 @@ import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.task.TaskStages;
-import io.github.ythibos.edi.application.worker.HandoverStages;
+import io.github.ythibos.edi.application.worker.SteerWorker;
+import io.github.ythibos.edi.application.worker.SteerWorker.StoredSteer;
 import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
@@ -61,14 +62,14 @@ public class FollowMerges {
     private final LandedWorkCheck landedWork;
     private final TaskStages stages;
     private final RequestStages requestStages;
-    private final HandoverStages handovers;
+    private final SteerWorker steering;
     private final FollowUpDecision followUp;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public FollowMerges(TaskStore tasks, DeliveryStore deliveries, EventLog events, ProjectRegistry registry, WorkerContext context, Forges forges,
             DeliveryRecords records, CloneRefreshes refreshes, CleanUpTask cleanUp, LandedWorkCheck landedWork, TaskStages stages,
-            RequestStages requestStages, HandoverStages handovers, FollowUpDecision followUp, Clock clock, TransactionTemplate transaction) {
+            RequestStages requestStages, SteerWorker steering, FollowUpDecision followUp, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.deliveries = deliveries;
         this.events = events;
@@ -81,7 +82,7 @@ public class FollowMerges {
         this.landedWork = landedWork;
         this.stages = stages;
         this.requestStages = requestStages;
-        this.handovers = handovers;
+        this.steering = steering;
         this.followUp = followUp;
         this.clock = clock;
         this.transaction = transaction;
@@ -190,12 +191,14 @@ public class FollowMerges {
         if (view.state() != MergeRequestState.CLOSED || !delivery.changesWith(view)) {
             return;
         }
-        transaction.executeWithoutResult(_ -> {
-            Instant now = clock.now();
-            records.observed(delivery, view, now);
-            events.record(new DraftClosed(delivery.task(), delivery.address()), actor, now);
-            handovers.changed(delivery.task(), ChangeCause.REQUEST_CLOSED, actor, now);
-        });
+        transaction.execute(_ -> recordedAsClosed(delivery, view, actor)).ifPresent(steering::announced);
+    }
+
+    private Optional<StoredSteer> recordedAsClosed(Delivery delivery, MergeRequestView view, Actor actor) {
+        Instant now = clock.now();
+        records.observed(delivery, view, now);
+        events.record(new DraftClosed(delivery.task(), delivery.address()), actor, now);
+        return steering.changedWithoutItsWorker(delivery.task(), ChangeCause.REQUEST_CLOSED, actor, now);
     }
 
     private boolean landsOnTheBase(TaskId task, MergeRequestView view) {

@@ -84,7 +84,14 @@ public class DeliveryRecords {
 
     public Delivery recorded(TaskId task, MergeRequestView request, DomainEvent event, Actor actor) {
         Instant now = clock.now();
-        return recorded(Delivery.of(task, request, baseOf(task), now), event, actor, now);
+        return recorded(recordOf(task, request, now), event, actor, now);
+    }
+
+    private Delivery recordOf(TaskId task, MergeRequestView request, Instant now) {
+        BaseBranch base = baseOf(task);
+        return deliveries.of(task).filter(stored -> stored.address().equals(request.address()))
+                .map(stored -> stored.observed(request, base, now))
+                .orElseGet(() -> Delivery.of(task, request, base, now));
     }
 
     public Delivery recordedAsDelivered(TaskId task, MergeRequestView request, Actor actor) {

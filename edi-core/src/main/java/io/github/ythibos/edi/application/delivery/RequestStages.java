@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.application.delivery;
 
 import java.time.Instant;
+import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -9,7 +10,8 @@ import io.github.ythibos.edi.adapter.store.PipelineRunStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.task.TaskStages;
-import io.github.ythibos.edi.application.worker.HandoverStages;
+import io.github.ythibos.edi.application.worker.SteerWorker;
+import io.github.ythibos.edi.application.worker.SteerWorker.StoredSteer;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.task.ChangeCause;
@@ -23,39 +25,38 @@ public class RequestStages {
     private final TaskStore tasks;
     private final PipelineRunStore runs;
     private final TaskStages stages;
-    private final HandoverStages handovers;
+    private final SteerWorker steering;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public RequestStages(TaskStore tasks, PipelineRunStore runs, TaskStages stages, HandoverStages handovers, Clock clock,
-            TransactionTemplate transaction) {
+    public RequestStages(TaskStore tasks, PipelineRunStore runs, TaskStages stages, SteerWorker steering, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.runs = runs;
         this.stages = stages;
-        this.handovers = handovers;
+        this.steering = steering;
         this.clock = clock;
         this.transaction = transaction;
     }
 
     public void observed(Delivery request) {
         if (request.isOpen()) {
-            transaction.executeWithoutResult(_ -> movedWhileHandedOver(tasks.get(request.task()), request));
+            transaction.execute(_ -> movedWhileHandedOver(tasks.get(request.task()), request)).ifPresent(steering::announced);
         }
     }
 
-    private void movedWhileHandedOver(Task task, Delivery request) {
-        if (task.stage().isHandedOver()) {
-            movedAsTheForgeShows(task, request, clock.now());
-        }
+    private Optional<StoredSteer> movedWhileHandedOver(Task task, Delivery request) {
+        return task.stage().isHandedOver() ? movedAsTheForgeShowsIt(task, request, clock.now()) : Optional.empty();
     }
 
-    private void movedAsTheForgeShows(Task task, Delivery request, Instant now) {
-        ForgeObserved view = request.asTheForgeShowsIt(runs.latestOf(task.id()));
+    private Optional<StoredSteer> movedAsTheForgeShowsIt(Task task, Delivery request, Instant now) {
         if (request.movedPastItsDeliveredHead()) {
-            handovers.changed(task.id(), ChangeCause.REQUEST_HEAD_MOVED, Actor.CORE, now);
-        } else if (readinessChangedFor(task, view)) {
+            return steering.changedWithoutItsWorker(task.id(), ChangeCause.REQUEST_HEAD_MOVED, Actor.CORE, now);
+        }
+        ForgeObserved view = request.asTheForgeShowsIt(runs.latestOf(task.id()));
+        if (readinessChangedFor(task, view)) {
             stages.moved(task, view, Actor.CORE, now);
         }
+        return Optional.empty();
     }
 
     private static boolean readinessChangedFor(Task task, ForgeObserved view) {
