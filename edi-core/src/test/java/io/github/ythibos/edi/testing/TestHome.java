@@ -815,7 +815,7 @@ public final class TestHome {
     }
 
     public HandoverStages handoverStages() {
-        return new HandoverStages(tasks, inbox, taskStages());
+        return new HandoverStages(tasks, inbox, deliveries, taskStages());
     }
 
     public Forges forges() {
@@ -912,7 +912,7 @@ public final class TestHome {
     }
 
     public RequestStages requestStages() {
-        return new RequestStages(tasks, pipelineRuns, taskStages(), steerWorker(), clock, transaction);
+        return new RequestStages(tasks, deliveries, pipelineRuns, taskStages(), steerWorker(), clock, transaction);
     }
 
     public FollowUpDecision followUpDecision() {

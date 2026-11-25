@@ -104,7 +104,7 @@ public class FollowMerges {
 
     public void followTheAcceptedRequest(TaskId task, MergeRequestView request) {
         transaction.execute(_ -> deliveries.of(task)).filter(delivery -> delivery.address().equals(request.address()))
-                .ifPresentOrElse(recorded -> followedOnceAccepted(recorded.deliveredAt(request.headCommit()), request),
+                .ifPresentOrElse(recorded -> followedOnceAccepted(recorded, request),
                         () -> firstFollowedOnceAccepted(task, request));
     }
 
@@ -307,7 +307,7 @@ public class FollowMerges {
     }
 
     private void recordedUnlessHeld(TaskId task, MergeRequestView request, Actor actor) {
-        transaction.execute(_ -> recordedUnlessTheForgeShowsItAsHeld(task, request, actor)).ifPresent(requestStages::observed);
+        transaction.execute(_ -> recordedUnlessTheForgeShowsItAsHeld(task, request, actor)).ifPresent(_ -> requestStages.observed(task));
     }
 
     private Optional<Delivery> recordedUnlessTheForgeShowsItAsHeld(TaskId task, MergeRequestView request, Actor actor) {
@@ -351,12 +351,14 @@ public class FollowMerges {
         if (landsOnTheBase(task, request)) {
             recordedAndFollowed(task, request, Actor.CORE);
         } else {
-            requestStages.observed(transaction.execute(_ -> records.recordedAsDelivered(task, request, Actor.CORE)));
+            transaction.executeWithoutResult(_ -> records.recordedAsDelivered(task, request, Actor.CORE));
+            requestStages.observed(task);
         }
     }
 
     private void keptAsTheForgeShowsIt(Delivery recorded, MergeRequestView request) {
-        requestStages.observed(transaction.execute(_ -> records.observed(recorded, request, clock.now())));
+        transaction.executeWithoutResult(_ -> records.observed(recorded, request, clock.now()));
+        requestStages.observed(recorded.task());
     }
 
     private void observedOnItsOwn(Delivery delivery) {

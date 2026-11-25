@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.PipelineRunStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.port.Clock;
@@ -17,20 +18,24 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.task.ChangeCause;
 import io.github.ythibos.edi.domain.task.StageTrigger.ForgeObserved;
 import io.github.ythibos.edi.domain.task.Task;
+import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
 
 @Component
 public class RequestStages {
 
     private final TaskStore tasks;
+    private final DeliveryStore deliveries;
     private final PipelineRunStore runs;
     private final TaskStages stages;
     private final SteerWorker steering;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public RequestStages(TaskStore tasks, PipelineRunStore runs, TaskStages stages, SteerWorker steering, Clock clock, TransactionTemplate transaction) {
+    public RequestStages(TaskStore tasks, DeliveryStore deliveries, PipelineRunStore runs, TaskStages stages, SteerWorker steering, Clock clock,
+            TransactionTemplate transaction) {
         this.tasks = tasks;
+        this.deliveries = deliveries;
         this.runs = runs;
         this.stages = stages;
         this.steering = steering;
@@ -38,14 +43,16 @@ public class RequestStages {
         this.transaction = transaction;
     }
 
-    public void observed(Delivery request) {
-        if (request.isOpen()) {
-            transaction.execute(_ -> movedWhileHandedOver(tasks.get(request.task()), request)).ifPresent(steering::announced);
-        }
+    public void observed(TaskId task) {
+        transaction.execute(_ -> movedWhileHandedOver(tasks.get(task))).ifPresent(steering::announced);
     }
 
-    private Optional<StoredSteer> movedWhileHandedOver(Task task, Delivery request) {
-        return task.stage().isHandedOver() ? movedAsTheForgeShowsIt(task, request, clock.now()) : Optional.empty();
+    private Optional<StoredSteer> movedWhileHandedOver(Task task) {
+        return task.stage().isHandedOver() ? openRequestOf(task).flatMap(request -> movedAsTheForgeShowsIt(task, request, clock.now())) : Optional.empty();
+    }
+
+    private Optional<Delivery> openRequestOf(Task task) {
+        return deliveries.of(task.id()).filter(Delivery::isOpen);
     }
 
     private Optional<StoredSteer> movedAsTheForgeShowsIt(Task task, Delivery request, Instant now) {

@@ -35,6 +35,8 @@ public final class FakeForge implements Forge {
     private final Set<MergeRequestAddress> unreachable = new HashSet<>();
     private boolean workflowScope = true;
     private int lastNumber;
+    private Runnable duringTheNextView = () -> {
+    };
 
     public FakeForge(ForgeKind kind, Clock clock) {
         this.kind = kind;
@@ -66,6 +68,10 @@ public final class FakeForge implements Forge {
 
     @Override
     public synchronized MergeRequestView view(RegisteredForge forge, MergeRequestAddress address) {
+        Runnable during = duringTheNextView;
+        duringTheNextView = () -> {
+        };
+        during.run();
         if (unreachable.contains(address)) {
             throw new ProgramFailure("gh pr view " + address.number() + " failed: the repository is unreachable");
         }
@@ -110,6 +116,10 @@ public final class FakeForge implements Forge {
 
     public synchronized MergeRequestView opensAReadyMergeRequest(RegisteredForge forge, BranchName branch, BaseBranch base, String head) {
         return opened(forge, branch, base, head, false);
+    }
+
+    public synchronized void duringTheNextView(Runnable meanwhile) {
+        duringTheNextView = meanwhile;
     }
 
     public synchronized void pushed(BranchName branch, String head) {

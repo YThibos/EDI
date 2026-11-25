@@ -39,7 +39,7 @@ public class DeliveryStore {
                         on conflict (task_id) do update set provider = excluded.provider, host = excluded.host, path = excluded.path,
                             number = excluded.number, url = excluded.url, draft = excluded.draft, head_commit = excluded.head_commit,
                             checks = excluded.checks, state = excluded.state, landed_commit = excluded.landed_commit,
-                            stacked_on = excluded.stacked_on, delivered_head = excluded.delivered_head, observed_at = excluded.observed_at""")
+                            stacked_on = excluded.stacked_on, observed_at = excluded.observed_at""")
                 .param("task", delivery.task().value())
                 .param("provider", repository.kind().word())
                 .param("host", repository.host())
@@ -56,6 +56,10 @@ public class DeliveryStore {
                 .param("recorded", Columns.text(delivery.recordedAt()))
                 .param("observed", Columns.text(delivery.observedAt()))
                 .update();
+    }
+
+    public void saveDeliveredHead(TaskId task, String head) {
+        store.sql("update delivery set delivered_head = :head where task_id = :task").param("task", task.value()).param("head", head).update();
     }
 
     public Optional<Delivery> of(TaskId task) {

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.application.delivery.DoneClaims.ClaimedDone;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.fleet.ChangingRequest;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
@@ -123,7 +124,8 @@ class DeliveredChangingReadyTest {
         String delivered = lamp.head();
 
         MergeRequestView request = home.forge().marksReady(lamp.address());
-        String keptHead = home.transaction().execute(_ -> home.deliveryRecords().recorded(LAMP, request, Actor.PRIMARY)).deliveredHead();
+        home.transaction().executeWithoutResult(_ -> home.deliveryRecords().recorded(LAMP, request, Actor.PRIMARY));
+        String keptHead = home.deliveries().of(LAMP).orElseThrow().deliveredHead();
         String fix = lamp.copy().write("lamp.txt", "brass, fixed\n").commit("HRN-3 Fix the lamp").head();
         home.forge().movesTheHeadOf(lamp.address(), fix);
         home.followMerges().watchTheOpenDrafts();
@@ -131,6 +133,38 @@ class DeliveredChangingReadyTest {
         assertThat(keptHead).isEqualTo(delivered);
         assertThat(stage()).isEqualTo(TaskStage.CHANGING);
         assertThat(whyChanging()).startsWith("its request's head moved");
+    }
+
+    @Test
+    void aWatchThatReadTheRequestBeforeTheDoneKeepsTheDeliveredHeadTheDoneSet() throws IOException {
+        Request lamp = draftRequest();
+        home.forge().marksReady(lamp.address());
+        runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), true), lamp);
+        home.forge().duringTheNextView(() -> done(lamp));
+
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(home.deliveries().of(LAMP).orElseThrow().deliveredHead()).isEqualTo(lamp.head());
+        assertThat(stage()).isEqualTo(TaskStage.READY);
+    }
+
+    @Test
+    void aReDoneAfterTheHeadMovedSendsNoSteerToAnObserverBeforeTheRequestIsFollowed() throws IOException {
+        Request lamp = readyRequest();
+        String fix = lamp.copy().write("lamp.txt", "brass, fixed\n").commit("HRN-3 Fix the lamp").head();
+        home.forge().movesTheHeadOf(lamp.address(), fix);
+        home.followMerges().watchTheOpenDrafts();
+        runs(new PipelineRun("02RUN", "running", "ci", false, fix, lamp.address().url(), true), lamp);
+        home.workerInbox().acknowledge(lamp.worker().id(), 1);
+        ClaimedDone claimed = home.doneClaims().claimsOf(lamp.worker().id());
+
+        home.transaction().executeWithoutResult(_ -> home.handoverStages().delivered(lamp.worker().id(), claimed, Actor.worker(lamp.worker().id()),
+                home.clock().now()));
+        home.requestStages().observed(LAMP);
+
+        assertThat(home.inbox().unacknowledgedOf(LAMP)).isEmpty();
+        assertThat(home.deliveries().of(LAMP).orElseThrow().deliveredHead()).isEqualTo(fix);
+        assertThat(stage()).isEqualTo(TaskStage.READY);
     }
 
     @Test

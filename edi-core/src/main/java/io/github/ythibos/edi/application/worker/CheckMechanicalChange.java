@@ -16,6 +16,7 @@ import io.github.ythibos.edi.adapter.store.RuleFirings;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.delivery.DeliverAcceptedWork;
 import io.github.ythibos.edi.application.delivery.DoneClaims;
+import io.github.ythibos.edi.application.delivery.DoneClaims.ClaimedDone;
 import io.github.ythibos.edi.application.dispatch.LaunchWorker;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
@@ -73,10 +74,10 @@ public class CheckMechanicalChange {
 
     public void check(WorkerId id) {
         Workplace workplace = transaction.execute(_ -> context.of(id.task()));
-        DoneReported done = claims.claimsOf(id).done();
-        Optional<String> refusal = refusalOf(workplace, done);
+        ClaimedDone claimed = claims.claimsOf(id);
+        Optional<String> refusal = refusalOf(workplace, claimed.done());
         if (refusal.isEmpty()) {
-            accept(id, done);
+            accept(id, claimed);
             acceptedWork.deliver(id.task());
         } else {
             refuse(id, refusal.get());
@@ -114,12 +115,12 @@ public class CheckMechanicalChange {
         return Optional.empty();
     }
 
-    private void accept(WorkerId id, DoneReported done) {
+    private void accept(WorkerId id, ClaimedDone claimed) {
         transaction.executeWithoutResult(_ -> {
             Instant now = clock.now();
             workers.update(WorkerLookup.serving(workers, id).doneChecked(true));
             events.record(new MechanicalChangeAccepted(id.task(), id), Actor.CORE, now);
-            handovers.delivered(id, done, Actor.CORE, now);
+            handovers.delivered(id, claimed, Actor.CORE, now);
         });
     }
 

@@ -5,14 +5,15 @@ import java.util.List;
 
 import org.springframework.stereotype.Component;
 
+import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.InboxStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
+import io.github.ythibos.edi.application.delivery.DoneClaims.ClaimedDone;
 import io.github.ythibos.edi.application.task.TaskStages;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.task.ChangeCause;
 import io.github.ythibos.edi.domain.task.StageTrigger.Change;
-import io.github.ythibos.edi.domain.task.StageTrigger.DoneReported;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.WorkerId;
@@ -22,18 +23,21 @@ public class HandoverStages {
 
     private final TaskStore tasks;
     private final InboxStore inbox;
+    private final DeliveryStore deliveries;
     private final TaskStages stages;
 
-    public HandoverStages(TaskStore tasks, InboxStore inbox, TaskStages stages) {
+    public HandoverStages(TaskStore tasks, InboxStore inbox, DeliveryStore deliveries, TaskStages stages) {
         this.tasks = tasks;
         this.inbox = inbox;
+        this.deliveries = deliveries;
         this.stages = stages;
     }
 
-    public void delivered(WorkerId worker, DoneReported done, Actor actor, Instant at) {
+    public void delivered(WorkerId worker, ClaimedDone claimed, Actor actor, Instant at) {
         Task task = tasks.get(worker.task());
         if (task.stage().isOngoing()) {
-            stages.moved(task, done.withMessagesWaiting(messagesWaitingFor(task.id())), actor, at);
+            stages.moved(task, claimed.done().withMessagesWaiting(messagesWaitingFor(task.id())), actor, at);
+            claimed.request().ifPresent(request -> deliveries.saveDeliveredHead(task.id(), request.headCommit()));
         }
     }
 
