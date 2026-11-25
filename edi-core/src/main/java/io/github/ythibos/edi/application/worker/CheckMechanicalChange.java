@@ -78,7 +78,7 @@ public class CheckMechanicalChange {
         Optional<String> refusal = refusalOf(workplace, claimed.done());
         if (refusal.isEmpty()) {
             accept(id, claimed);
-            acceptedWork.deliver(id.task());
+            acceptedWork.deliver(id.task(), claimed.request());
         } else {
             refuse(id, refusal.get());
             handToAnImplementationWorker(id, workplace, refusal.get());

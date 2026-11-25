@@ -42,10 +42,6 @@ public record Delivery(
                 view.stackedOn(base), deliveredHead, recordedAt, at);
     }
 
-    public Delivery deliveredAt(String head) {
-        return new Delivery(task, address, draft, headCommit, checks, state, landedCommit, stackedOn, head, recordedAt, observedAt);
-    }
-
     public boolean movedPastItsDeliveredHead() {
         return deliveredHead != null && !isAtItsDeliveredHead();
     }

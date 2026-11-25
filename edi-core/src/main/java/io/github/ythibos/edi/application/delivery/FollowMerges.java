@@ -338,6 +338,7 @@ public class FollowMerges {
     }
 
     private void followedOnceAccepted(Delivery recorded, MergeRequestView request) {
+        transaction.executeWithoutResult(_ -> records.deliveredAt(recorded.task(), request));
         if (recorded.isLanded()) {
             followedBefore(recorded, Actor.CORE);
         } else if (landsOnTheBase(recorded.task(), request)) {

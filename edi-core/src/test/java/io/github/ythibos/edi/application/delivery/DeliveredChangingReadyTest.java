@@ -184,6 +184,32 @@ class DeliveredChangingReadyTest {
     }
 
     @Test
+    void aRequestTheRoundRecordsBetweenTheDoneAndItsFollowGetsTheDeliveredHead() throws IOException {
+        Request lamp = draftRequest();
+        home.forge().marksReady(lamp.address());
+        ClaimedDone claimed = acceptedWithoutItsFollow(lamp);
+
+        home.followMerges().followTheRequestOf(LAMP);
+        TaskStage recordedByTheRound = stage();
+        home.followMerges().followTheAcceptedRequest(LAMP, claimed.request().orElseThrow());
+
+        assertThat(recordedByTheRound).isEqualTo(TaskStage.DELIVERED);
+        assertThat(home.deliveries().of(LAMP).orElseThrow().deliveredHead()).isEqualTo(lamp.head());
+        assertThat(stage()).isEqualTo(TaskStage.READY);
+    }
+
+    @Test
+    void recordingTheAcceptedRequestAfterTheRoundRecordedItGivesItTheDeliveredHead() throws IOException {
+        Request lamp = draftRequest();
+        ClaimedDone claimed = acceptedWithoutItsFollow(lamp);
+        home.followMerges().followTheRequestOf(LAMP);
+
+        home.transaction().executeWithoutResult(_ -> home.deliveryRecords().recordedAsDelivered(LAMP, claimed.request().orElseThrow(), Actor.CORE));
+
+        assertThat(home.deliveries().of(LAMP).orElseThrow().deliveredHead()).isEqualTo(lamp.head());
+    }
+
+    @Test
     void aDeliveredRequestIsReadyOnlyOnceItsRunHasPassedOutOfDraftAndChangesWhenANewRunStarts() throws IOException {
         Request lamp = draftRequest();
         runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), true), lamp);
@@ -298,6 +324,14 @@ class DeliveredChangingReadyTest {
         done(lamp);
         assertThat(stage()).isEqualTo(TaskStage.READY);
         return lamp;
+    }
+
+    private ClaimedDone acceptedWithoutItsFollow(Request lamp) {
+        ClaimedDone claimed = home.doneClaims().verify(lamp.worker().id());
+        home.transaction().executeWithoutResult(_ -> home.handoverStages().delivered(lamp.worker().id(), claimed, Actor.worker(lamp.worker().id()),
+                home.clock().now()));
+        assertThat(home.deliveries().of(LAMP)).isEmpty();
+        return claimed;
     }
 
     private Request draftRequest() throws IOException {
