@@ -168,6 +168,22 @@ class DeliveredChangingReadyTest {
     }
 
     @Test
+    void aReDoneOfADeliveredTaskAfterAPushTheWatchHasNotSeenTakesTheNewHeadWithoutASteer() throws IOException {
+        Request lamp = draftRequest();
+        runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), true), lamp);
+        done(lamp);
+        String fix = lamp.copy().write("lamp.txt", "brass, fixed\n").commit("HRN-3 Fix the lamp").head();
+        home.forge().movesTheHeadOf(lamp.address(), fix);
+
+        done(lamp);
+
+        assertThat(stage()).isEqualTo(TaskStage.DELIVERED);
+        assertThat(home.deliveries().of(LAMP).orElseThrow().deliveredHead()).isEqualTo(fix);
+        assertThat(home.inbox().unacknowledgedOf(LAMP)).isEmpty();
+        assertThat(home.events().stagesOf(LAMP)).extracting(StageReached::stage).doesNotContain(TaskStage.CHANGING);
+    }
+
+    @Test
     void aDeliveredRequestIsReadyOnlyOnceItsRunHasPassedOutOfDraftAndChangesWhenANewRunStarts() throws IOException {
         Request lamp = draftRequest();
         runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), true), lamp);

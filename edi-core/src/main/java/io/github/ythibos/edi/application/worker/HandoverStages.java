@@ -37,6 +37,8 @@ public class HandoverStages {
         Task task = tasks.get(worker.task());
         if (task.stage().isOngoing()) {
             stages.moved(task, claimed.done().withMessagesWaiting(messagesWaitingFor(task.id())), actor, at);
+        }
+        if (task.stage().isOngoing() || task.stage().isHandedOver()) {
             claimed.request().ifPresent(request -> deliveries.saveDeliveredHead(task.id(), request.headCommit()));
         }
     }
