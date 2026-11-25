@@ -16,6 +16,7 @@ import io.github.ythibos.edi.adapter.store.PipelineRunStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.Pipeline;
+import io.github.ythibos.edi.application.worker.HandoverStages;
 import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
@@ -23,6 +24,7 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.PipelineRunFinished;
 import io.github.ythibos.edi.domain.event.DomainEvent.PipelineRunSeen;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
+import io.github.ythibos.edi.domain.task.ChangeCause;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 @Service
@@ -36,17 +38,19 @@ public class ObservePipelines {
     private final WorkerContext context;
     private final Pipeline pipeline;
     private final FollowMerges merges;
+    private final HandoverStages handovers;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public ObservePipelines(WorkerStore workers, PipelineRunStore runs, EventLog events, WorkerContext context, Pipeline pipeline,
-            FollowMerges merges, Clock clock, TransactionTemplate transaction) {
+            FollowMerges merges, HandoverStages handovers, Clock clock, TransactionTemplate transaction) {
         this.workers = workers;
         this.runs = runs;
         this.events = events;
         this.context = context;
         this.pipeline = pipeline;
         this.merges = merges;
+        this.handovers = handovers;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -55,12 +59,22 @@ public class ObservePipelines {
         workplacesWithAPipeline().forEach(this::observe);
     }
 
+    public Optional<PipelineRun> latestRunOf(Workplace workplace) {
+        if (runsAPipeline(workplace)) {
+            observe(workplace);
+        }
+        return transaction.execute(_ -> runs.latestOf(workplace.task().id()));
+    }
+
     private List<Workplace> workplacesWithAPipeline() {
         return transaction.execute(_ -> workers.serving().stream()
                 .map(worker -> context.of(worker.id().task()))
-                .filter(workplace -> workplace.isAShip() && workplace.delivery() == DeliveryMode.DRAFT_REVIEW)
-                .filter(workplace -> Files.isDirectory(workplace.worktree()))
+                .filter(ObservePipelines::runsAPipeline)
                 .toList());
+    }
+
+    private static boolean runsAPipeline(Workplace workplace) {
+        return workplace.isAShip() && workplace.delivery() == DeliveryMode.DRAFT_REVIEW && Files.isDirectory(workplace.worktree());
     }
 
     private void observe(Workplace workplace) {
@@ -87,6 +101,7 @@ public class ObservePipelines {
         Optional<PipelineRun> sameRun = known.filter(earlier -> earlier.id().equals(latest.id()));
         if (sameRun.isEmpty()) {
             events.record(new PipelineRunSeen(task, latest), Actor.CORE, now);
+            handovers.changed(task, ChangeCause.PIPELINE_RUN_STARTED, Actor.CORE, now);
         }
         if (!latest.isRunning() && sameRun.map(PipelineRun::isRunning).orElse(true)) {
             events.record(new PipelineRunFinished(task, latest), Actor.CORE, now);

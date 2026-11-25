@@ -21,7 +21,7 @@ import io.github.ythibos.edi.domain.task.TaskId;
 public class DeliveryStore {
 
     private static final String SELECT_DELIVERIES = "select task_id, provider, host, path, number, url, draft, head_commit, checks, state,"
-            + " landed_commit, stacked_on, recorded_at, observed_at from delivery ";
+            + " landed_commit, stacked_on, delivered_head, recorded_at, observed_at from delivery ";
 
     private final JdbcClient store;
 
@@ -33,13 +33,13 @@ public class DeliveryStore {
         ForgeRepository repository = delivery.address().repository();
         store.sql("""
                         insert into delivery (task_id, provider, host, path, number, url, draft, head_commit, checks, state, landed_commit,
-                                              stacked_on, recorded_at, observed_at)
-                        values (:task, :provider, :host, :path, :number, :url, :draft, :head, :checks, :state, :landed, :stackedOn, :recorded,
-                                :observed)
+                                              stacked_on, delivered_head, recorded_at, observed_at)
+                        values (:task, :provider, :host, :path, :number, :url, :draft, :head, :checks, :state, :landed, :stackedOn,
+                                :deliveredHead, :recorded, :observed)
                         on conflict (task_id) do update set provider = excluded.provider, host = excluded.host, path = excluded.path,
                             number = excluded.number, url = excluded.url, draft = excluded.draft, head_commit = excluded.head_commit,
                             checks = excluded.checks, state = excluded.state, landed_commit = excluded.landed_commit,
-                            stacked_on = excluded.stacked_on, observed_at = excluded.observed_at""")
+                            stacked_on = excluded.stacked_on, delivered_head = excluded.delivered_head, observed_at = excluded.observed_at""")
                 .param("task", delivery.task().value())
                 .param("provider", repository.kind().word())
                 .param("host", repository.host())
@@ -52,6 +52,7 @@ public class DeliveryStore {
                 .param("state", delivery.state().word())
                 .param("landed", delivery.landedCommit())
                 .param("stackedOn", delivery.stackedOn())
+                .param("deliveredHead", delivery.deliveredHead())
                 .param("recorded", Columns.text(delivery.recordedAt()))
                 .param("observed", Columns.text(delivery.observedAt()))
                 .update();
@@ -98,6 +99,7 @@ public class DeliveryStore {
                 MergeRequestState.named(row.getString("state")),
                 row.getString("landed_commit"),
                 row.getString("stacked_on"),
+                row.getString("delivered_head"),
                 Columns.instant(row.getString("recorded_at")),
                 Columns.instant(row.getString("observed_at")));
     }

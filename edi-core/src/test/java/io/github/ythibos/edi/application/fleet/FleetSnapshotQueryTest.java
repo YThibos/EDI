@@ -49,6 +49,7 @@ import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.BoardRounds;
 import io.github.ythibos.edi.testing.Intakes;
+import io.github.ythibos.edi.testing.Handovers;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
@@ -184,6 +185,7 @@ class FleetSnapshotQueryTest {
 
         WaitingOnTheCaptain beforeDone = home.fleetSnapshot().snapshot().waiting();
         home.workers().update(worker.reported(new StatusReport(StatusState.DONE, null, null, "The lamp is fitted."), TestHome.START));
+        Handovers.delivered(home, worker.id());
         WaitingOnTheCaptain afterDone = home.fleetSnapshot().snapshot().waiting();
         home.deliveries().save(home.deliveries().of(lamp.id()).orElseThrow().observed(requestIn(MergeRequestState.MERGED), new BaseBranch("main"), TestHome.START));
         WaitingOnTheCaptain afterTheMerge = home.fleetSnapshot().snapshot().waiting();
@@ -201,15 +203,15 @@ class FleetSnapshotQueryTest {
         Task lamp = handedOverWithAnOpenRequest();
         home.pipelineRuns().save(lamp.id(), new PipelineRun("01RUN", "running", "review", false, "abc123", REQUEST.url(), false), TestHome.START);
 
-        FleetSnapshot running = home.fleetSnapshot().snapshot();
+        FleetSnapshot running = observedOnTheForge(lamp);
         home.pipelineRuns().save(lamp.id(), new PipelineRun("01RUN", "completed", null, false, "abc123", REQUEST.url(), false), TestHome.START);
-        FleetSnapshot finished = home.fleetSnapshot().snapshot();
+        FleetSnapshot finished = observedOnTheForge(lamp);
 
         assertThat(running.waiting().reviews()).isEmpty();
         assertThat(running.changing()).singleElement().satisfies(changing -> {
             assertThat(changing.task().id()).isEqualTo(lamp.id());
             assertThat(changing.delivery().address().url()).isEqualTo(REQUEST.url());
-            assertThat(changing.whyChanging()).isEqualTo("pipeline review");
+            assertThat(changing.whyChanging()).isEqualTo("its pipeline is still at work in its review step");
         });
         assertThat(running.waiting().count()).isZero();
         assertThat(running.ongoing()).extracting(ongoing -> ongoing.task().id()).containsExactly(lamp.id());
@@ -223,7 +225,7 @@ class FleetSnapshotQueryTest {
         Task lamp = handedOverWithAnOpenRequest();
         home.pipelineRuns().save(lamp.id(), watchingTheChecks(true), TestHome.START);
 
-        FleetSnapshot watching = home.fleetSnapshot().snapshot();
+        FleetSnapshot watching = observedOnTheForge(lamp);
 
         assertThat(watching.changing()).isEmpty();
         assertThat(watching.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(lamp.id());
@@ -235,10 +237,10 @@ class FleetSnapshotQueryTest {
         home.pipelineRuns().save(lamp.id(), watchingTheChecks(true), TestHome.START);
         home.pipelineRuns().save(lamp.id(), watchingTheChecks(false), TestHome.START.plusSeconds(60));
 
-        FleetSnapshot fixing = home.fleetSnapshot().snapshot();
+        FleetSnapshot fixing = observedOnTheForge(lamp);
 
         assertThat(fixing.waiting().reviews()).isEmpty();
-        assertThat(fixing.changing()).singleElement().satisfies(changing -> assertThat(changing.whyChanging()).isEqualTo("pipeline ci"));
+        assertThat(fixing.changing()).singleElement().satisfies(changing -> assertThat(changing.whyChanging()).isEqualTo("its checks are not green yet"));
     }
 
     @Test
@@ -246,7 +248,7 @@ class FleetSnapshotQueryTest {
         Task lamp = handedOverWithAnOpenRequest();
         home.pipelineRuns().save(lamp.id(), new PipelineRun("01RUN", "handed_off", null, false, "2222", REQUEST.url(), true), TestHome.START);
 
-        FleetSnapshot handedOff = home.fleetSnapshot().snapshot();
+        FleetSnapshot handedOff = observedOnTheForge(lamp);
 
         assertThat(handedOff.changing()).isEmpty();
         assertThat(handedOff.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(lamp.id());
@@ -259,7 +261,7 @@ class FleetSnapshotQueryTest {
                 new PipelineRun("01RUN", "ci_monitor_interrupted", null, false, "2222", REQUEST.url(), false))) {
             home.pipelineRuns().save(lamp.id(), ended, TestHome.START);
 
-            FleetSnapshot waiting = home.fleetSnapshot().snapshot();
+            FleetSnapshot waiting = observedOnTheForge(lamp);
 
             assertThat(waiting.changing()).as(ended.status()).isEmpty();
             assertThat(waiting.waiting().reviews()).as(ended.status()).extracting(ready -> ready.task().id()).containsExactly(lamp.id());
@@ -271,10 +273,10 @@ class FleetSnapshotQueryTest {
         Task lamp = handedOverWithAnOpenRequest();
         home.pipelineRuns().save(lamp.id(), endedInItsCiStep("failed"), TestHome.START);
         home.deliveries().save(home.deliveries().of(lamp.id()).orElseThrow().observed(withChecks(HeadChecks.FAILED), new BaseBranch("main"), TestHome.START));
-        FleetSnapshot red = home.fleetSnapshot().snapshot();
+        FleetSnapshot red = observedOnTheForge(lamp);
 
         home.deliveries().save(home.deliveries().of(lamp.id()).orElseThrow().observed(withChecks(HeadChecks.UNDECIDED), new BaseBranch("main"), TestHome.START));
-        FleetSnapshot undecided = home.fleetSnapshot().snapshot();
+        FleetSnapshot undecided = observedOnTheForge(lamp);
 
         assertThat(red.waiting().reviews()).isEmpty();
         assertThat(red.changing()).singleElement().satisfies(changing -> assertThat(changing.whyChanging()).isEqualTo("checks failing on its head"));
@@ -287,11 +289,11 @@ class FleetSnapshotQueryTest {
         Task lamp = handedOverWithAnOpenRequest();
         home.pipelineRuns().save(lamp.id(), new PipelineRun("01RUN", "failed", "test", false, "2222", REQUEST.url(), false), TestHome.START);
 
-        FleetSnapshot failed = home.fleetSnapshot().snapshot();
+        FleetSnapshot failed = observedOnTheForge(lamp);
 
         assertThat(failed.waiting().reviews()).isEmpty();
         assertThat(failed.changing()).singleElement()
-                .satisfies(changing -> assertThat(changing.whyChanging()).isEqualTo("pipeline failed in its test step"));
+                .satisfies(changing -> assertThat(changing.whyChanging()).isEqualTo("its pipeline failed in its test step"));
     }
 
     @Test
@@ -299,7 +301,7 @@ class FleetSnapshotQueryTest {
         Task lamp = handedOverWithAnOpenRequest();
         home.pipelineRuns().save(lamp.id(), new PipelineRun("01RUN", "failed", "review", true, "2222", REQUEST.url(), false), TestHome.START);
 
-        FleetSnapshot stopped = home.fleetSnapshot().snapshot();
+        FleetSnapshot stopped = observedOnTheForge(lamp);
 
         assertThat(stopped.changing()).isEmpty();
         assertThat(stopped.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(lamp.id());
@@ -311,7 +313,7 @@ class FleetSnapshotQueryTest {
         home.pipelineRuns().save(lamp.id(), new PipelineRun("01RUN", "cancelled", "review", false, "2222", REQUEST.url(), false), TestHome.START);
         home.deliveries().save(home.deliveries().of(lamp.id()).orElseThrow().observed(withChecks(HeadChecks.PASSED), new BaseBranch("main"), TestHome.START));
 
-        FleetSnapshot green = home.fleetSnapshot().snapshot();
+        FleetSnapshot green = observedOnTheForge(lamp);
 
         assertThat(green.changing()).isEmpty();
         assertThat(green.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(lamp.id());
@@ -322,7 +324,7 @@ class FleetSnapshotQueryTest {
         Task lamp = handedOverWithAnOpenRequest();
         home.deliveries().save(home.deliveries().of(lamp.id()).orElseThrow().observed(stillADraft(), new BaseBranch("main"), TestHome.START));
 
-        FleetSnapshot draft = home.fleetSnapshot().snapshot();
+        FleetSnapshot draft = observedOnTheForge(lamp);
 
         assertThat(draft.waiting().reviews()).isEmpty();
         assertThat(draft.changing()).singleElement().satisfies(changing -> assertThat(changing.whyChanging()).isEqualTo("still a draft"));
@@ -334,28 +336,33 @@ class FleetSnapshotQueryTest {
         home.pipelineRuns().save(lamp.id(), watchingTheChecks(true), TestHome.START);
         home.steerWorker().steer(new TaskReference.ById(lamp.id()), "Amend the lamp's record too.", null, Actor.PRIMARY);
 
-        FleetSnapshot steered = home.fleetSnapshot().snapshot();
+        FleetSnapshot steered = observedOnTheForge(lamp);
 
         assertThat(steered.waiting().reviews()).isEmpty();
-        assertThat(steered.changing()).singleElement().satisfies(changing -> assertThat(changing.whyChanging()).isEqualTo("steer 1 not acknowledged"));
+        assertThat(steered.changing()).singleElement().satisfies(changing -> assertThat(changing.whyChanging()).isEqualTo("a steer was sent; steer 1 not acknowledged"));
     }
 
     @Test
-    void holdsAHandedOverRequestAsChangingWhileASteerWaitsUnacknowledged() {
+    void holdsAHandedOverRequestAsChangingFromTheSteerUntilItsWorkerReportsDoneAgain() {
         Task lamp = handedOverWithAnOpenRequest();
         home.steerWorker().steer(new TaskReference.ById(lamp.id()), "Amend the lamp's record too.", null, Actor.PRIMARY);
         home.steerWorker().steer(new TaskReference.ById(lamp.id()), "And its history line.", null, Actor.PRIMARY);
 
-        FleetSnapshot steered = home.fleetSnapshot().snapshot();
+        FleetSnapshot steered = observedOnTheForge(lamp);
         Worker worker = home.workers().latestOf(lamp.id()).orElseThrow();
         home.workerInbox().acknowledge(worker.id(), 1);
         home.workerInbox().acknowledge(worker.id(), 2);
-        FleetSnapshot acknowledged = home.fleetSnapshot().snapshot();
+        FleetSnapshot acknowledged = observedOnTheForge(lamp);
+        report(lamp, StatusState.DONE);
+        FleetSnapshot doneAgain = observedOnTheForge(lamp);
 
         assertThat(steered.waiting().reviews()).isEmpty();
-        assertThat(steered.changing()).singleElement().satisfies(changing -> assertThat(changing.whyChanging()).isEqualTo("steers 1, 2 not acknowledged"));
-        assertThat(acknowledged.changing()).isEmpty();
-        assertThat(acknowledged.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(lamp.id());
+        assertThat(steered.changing()).singleElement()
+                .satisfies(changing -> assertThat(changing.whyChanging()).isEqualTo("a steer was sent; steers 1, 2 not acknowledged"));
+        assertThat(acknowledged.waiting().reviews()).isEmpty();
+        assertThat(acknowledged.changing()).singleElement().satisfies(changing -> assertThat(changing.whyChanging()).isEqualTo("a steer was sent"));
+        assertThat(doneAgain.changing()).isEmpty();
+        assertThat(doneAgain.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(lamp.id());
     }
 
     @Test
@@ -364,18 +371,16 @@ class FleetSnapshotQueryTest {
         Task shade = WorkerFixtures.queuedShip("hang-shade", "harness", "HRN-4");
         WorkerFixtures.servingWorkerOn(home, shade, CategoryId.IMPLEMENTATION);
         home.deliveries().save(Delivery.of(shade.id(), firstPassDraft(), new BaseBranch("main"), TestHome.START));
-        home.steerWorker().steer(new TaskReference.ById(lamp.id()), "Amend the lamp's record too.", null, Actor.PRIMARY);
-        home.workerInbox().acknowledge(home.workers().latestOf(lamp.id()).orElseThrow().id(), 1);
         report(lamp, StatusState.WORKING);
 
-        FleetSnapshot backAtWork = home.fleetSnapshot().snapshot();
+        FleetSnapshot backAtWork = observedOnTheForge(lamp);
         report(lamp, StatusState.DONE);
-        FleetSnapshot doneAgain = home.fleetSnapshot().snapshot();
+        FleetSnapshot doneAgain = observedOnTheForge(lamp);
 
         assertThat(backAtWork.waiting().reviews()).isEmpty();
         assertThat(backAtWork.changing()).singleElement().satisfies(changing -> {
             assertThat(changing.task().id()).isEqualTo(lamp.id());
-            assertThat(changing.whyChanging()).isEqualTo("worker back at work");
+            assertThat(changing.whyChanging()).isEqualTo("its worker is back at work");
         });
         assertThat(doneAgain.changing()).isEmpty();
         assertThat(doneAgain.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(lamp.id());
@@ -411,9 +416,9 @@ class FleetSnapshotQueryTest {
 
         assertThat(accepted.reviews()).extracting(ready -> ready.task().id()).containsExactly(lamp.id());
         assertThat(checkedAgain.waiting().reviews()).isEmpty();
-        assertThat(checkedAgain.changing()).extracting(ChangingRequest::whyChanging).containsExactly("worker back at work");
+        assertThat(checkedAgain.changing()).extracting(ChangingRequest::whyChanging).containsExactly("its worker is back at work");
         assertThat(refused.waiting().reviews()).isEmpty();
-        assertThat(refused.changing()).extracting(ChangingRequest::whyChanging).containsExactly("worker back at work");
+        assertThat(refused.changing()).extracting(ChangingRequest::whyChanging).containsExactly("its worker is back at work");
     }
 
     @Test
@@ -560,6 +565,16 @@ class FleetSnapshotQueryTest {
         Worker reported = home.workers().latestOf(task.id()).orElseThrow().reported(report, TestHome.START);
         home.workers().update(reported);
         home.events().record(new StatusReported(task.id(), reported.id(), report), Actor.worker(reported.id()), TestHome.START);
+        if (reported.hadItsDoneAccepted()) {
+            Handovers.delivered(home, reported.id());
+        } else if (state == StatusState.WORKING) {
+            home.handoverStages().backAtWork(reported.id(), Actor.worker(reported.id()), TestHome.START);
+        }
+    }
+
+    private FleetSnapshot observedOnTheForge(Task task) {
+        Handovers.observedOnTheForge(home, task.id());
+        return home.fleetSnapshot().snapshot();
     }
 
     private void ask(Task task, String question) {
@@ -574,6 +589,9 @@ class FleetSnapshotQueryTest {
         home.workers().update(checked);
         home.events().record(accepted ? new MechanicalChangeAccepted(task.id(), checked.id())
                 : new MechanicalChangeRefused(task.id(), checked.id(), "the verify command failed"), Actor.CORE, TestHome.START);
+        if (accepted) {
+            Handovers.delivered(home, checked.id());
+        }
     }
 
     private static MergeRequestView firstPassDraft() {

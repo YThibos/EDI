@@ -15,6 +15,7 @@ import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.RuleFirings;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.delivery.DeliverAcceptedWork;
+import io.github.ythibos.edi.application.delivery.DoneClaims;
 import io.github.ythibos.edi.application.dispatch.LaunchWorker;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
@@ -25,6 +26,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeRefused;
 import io.github.ythibos.edi.domain.mechanical.ExpectedChange;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.rule.RuleFired;
+import io.github.ythibos.edi.domain.task.StageTrigger.DoneReported;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
@@ -40,6 +42,7 @@ public class CheckMechanicalChange {
     private final WorkerRuntime runtime;
     private final LaunchWorker launcher;
     private final DeliverAcceptedWork acceptedWork;
+    private final DoneClaims claims;
     private final EventLog events;
     private final HandoverStages handovers;
     private final RuleFirings firings;
@@ -47,8 +50,8 @@ public class CheckMechanicalChange {
     private final TransactionTemplate transaction;
 
     public CheckMechanicalChange(WorkerStore workers, WorkerContext context, Git git, ProjectBuild build, WorkerRuntime runtime,
-            LaunchWorker launcher, DeliverAcceptedWork acceptedWork, EventLog events, HandoverStages handovers, RuleFirings firings, Clock clock,
-            TransactionTemplate transaction) {
+            LaunchWorker launcher, DeliverAcceptedWork acceptedWork, DoneClaims claims, EventLog events, HandoverStages handovers, RuleFirings firings,
+            Clock clock, TransactionTemplate transaction) {
         this.workers = workers;
         this.context = context;
         this.git = git;
@@ -56,6 +59,7 @@ public class CheckMechanicalChange {
         this.runtime = runtime;
         this.launcher = launcher;
         this.acceptedWork = acceptedWork;
+        this.claims = claims;
         this.events = events;
         this.handovers = handovers;
         this.firings = firings;
@@ -71,7 +75,7 @@ public class CheckMechanicalChange {
         Workplace workplace = transaction.execute(_ -> context.of(id.task()));
         Optional<String> refusal = refusalOf(workplace);
         if (refusal.isEmpty()) {
-            accept(id);
+            accept(id, claims.claimsOf(id).done());
             acceptedWork.deliver(id.task());
         } else {
             refuse(id, refusal.get());
@@ -104,12 +108,12 @@ public class CheckMechanicalChange {
         return Optional.empty();
     }
 
-    private void accept(WorkerId id) {
+    private void accept(WorkerId id, DoneReported done) {
         transaction.executeWithoutResult(_ -> {
             Instant now = clock.now();
             workers.update(WorkerLookup.serving(workers, id).doneChecked(true));
             events.record(new MechanicalChangeAccepted(id.task(), id), Actor.CORE, now);
-            handovers.delivered(id, Actor.CORE, now);
+            handovers.delivered(id, done, Actor.CORE, now);
         });
     }
 

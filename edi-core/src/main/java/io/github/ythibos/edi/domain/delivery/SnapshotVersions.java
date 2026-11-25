@@ -27,9 +27,8 @@ public final class SnapshotVersions {
         return snapshots.stream().filter(snapshot -> !reactor.admits(snapshot)).toList();
     }
 
-    public static String refusalOf(List<AddedLine> snapshots) {
-        return "push-bound work carries no -SNAPSHOT version, and the branch adds one at "
-                + String.join(", ", snapshots.stream().map(line -> line.path() + ":" + line.number()).toList());
+    public static List<String> locationsOf(List<AddedLine> snapshots) {
+        return snapshots.stream().map(line -> line.path() + ":" + line.number()).toList();
     }
 
     public static List<PublishFinding> findIn(OutgoingChanges changes, Function<String, Reactor> reactorAtCommit) {

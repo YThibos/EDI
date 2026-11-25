@@ -21,6 +21,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.SteerSent;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
+import io.github.ythibos.edi.domain.task.ChangeCause;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerQuestion;
@@ -34,17 +35,19 @@ public class SteerWorker {
     private final InboxStore inbox;
     private final EventLog events;
     private final InboxNotice notice;
+    private final HandoverStages handovers;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public SteerWorker(TaskStore tasks, WorkerStore workers, DecisionStore decisions, InboxStore inbox, EventLog events, InboxNotice notice, Clock clock,
-            TransactionTemplate transaction) {
+    public SteerWorker(TaskStore tasks, WorkerStore workers, DecisionStore decisions, InboxStore inbox, EventLog events, InboxNotice notice,
+            HandoverStages handovers, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.workers = workers;
         this.decisions = decisions;
         this.inbox = inbox;
         this.events = events;
         this.notice = notice;
+        this.handovers = handovers;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -70,6 +73,7 @@ public class SteerWorker {
         InboxMessage message = InboxMessage.sent(task, inbox.nextNumber(task), body, resolves, now);
         inbox.save(message);
         events.record(new SteerSent(task, message.number(), resolves), actor, now);
+        handovers.changed(task, ChangeCause.STEER_SENT, actor, now);
         if (resolves != null) {
             recordResolved(worker, message, actor, now);
         }

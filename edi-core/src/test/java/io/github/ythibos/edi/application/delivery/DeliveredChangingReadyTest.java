@@ -1,0 +1,229 @@
+package io.github.ythibos.edi.application.delivery;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Duration;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
+import io.github.ythibos.edi.application.fleet.ChangingRequest;
+import io.github.ythibos.edi.application.fleet.FleetSnapshot;
+import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.delivery.HeadChecks;
+import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.PipelineRun;
+import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.task.StageReached;
+import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskStage;
+import io.github.ythibos.edi.domain.worker.Worker;
+import io.github.ythibos.edi.testing.FixtureRepository;
+import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.WorkerFixtures;
+
+@Tag("adapter")
+class DeliveredChangingReadyTest {
+
+    private static final TaskId LAMP = new TaskId("fit-lamp");
+
+    @TempDir
+    private Path directory;
+
+    private TestHome home;
+
+    @BeforeEach
+    void createTheHome() throws IOException {
+        home = WorkerFixtures.homeWithProjects(directory);
+    }
+
+    @Test
+    void aSteerToADeliveredTaskChangesItAndItsNextDoneWaitsForTheSteerAndTheRunItStarted() throws IOException {
+        Request lamp = readyRequest();
+
+        steer("Fit the brass cap as well.");
+        TaskStage steered = stage();
+        String cap = lamp.copy().write("cap.txt", "brass\n").commit("HRN-3 Fit the cap").head();
+        home.forge().movesTheHeadOf(lamp.address(), cap);
+        runs(new PipelineRun("02RUN", "running", "review", false, cap, lamp.address().url(), false), lamp);
+
+        assertThatThrownBy(() -> done(lamp)).isInstanceOf(Refusal.class)
+                .hasMessageContaining("message 1 waits unacknowledged")
+                .hasMessageContaining("its pipeline run is still running")
+                .hasMessageContaining("edi inbox ack 1");
+        home.workerInbox().acknowledge(lamp.worker().id(), 1);
+        assertThatThrownBy(() -> done(lamp)).isInstanceOf(Refusal.class).hasMessageNotContaining("message 1")
+                .hasMessageContaining("its pipeline run is still running");
+        runs(new PipelineRun("02RUN", "running", "ci", false, cap, lamp.address().url(), true), lamp);
+        done(lamp);
+
+        assertThat(steered).isEqualTo(TaskStage.CHANGING);
+        assertThat(home.events().stagesOf(LAMP)).extracting(StageReached::stage, StageReached::reason).containsSubsequence(
+                tuple(TaskStage.READY, "its request is ready for review"),
+                tuple(TaskStage.CHANGING, "a steer was sent"),
+                tuple(TaskStage.DELIVERED, "its worker reported done"),
+                tuple(TaskStage.READY, "its request is ready for review"));
+        assertThat(home.fleetSnapshot().snapshot().waiting().reviews()).extracting(ready -> ready.delivery().headCommit()).containsExactly(cap);
+    }
+
+    @Test
+    void aDeliveredRequestIsReadyOnlyOnceItsRunHasPassedOutOfDraftAndChangesWhenANewRunStarts() throws IOException {
+        Request lamp = draftRequest();
+        runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), true), lamp);
+        done(lamp);
+        FleetSnapshot delivered = home.fleetSnapshot().snapshot();
+
+        runs(new PipelineRun("01RUN", "completed", null, false, lamp.head(), lamp.address().url(), true), lamp);
+        TaskStage passed = stage();
+        home.forge().marksReady(lamp.address());
+        home.followMerges().watchTheOpenDrafts();
+        FleetSnapshot ready = home.fleetSnapshot().snapshot();
+        runs(new PipelineRun("02RUN", "running", "review", false, lamp.head(), lamp.address().url(), false), lamp);
+        FleetSnapshot changing = home.fleetSnapshot().snapshot();
+
+        assertThat(delivered.waiting().reviews()).isEmpty();
+        assertThat(delivered.changing()).extracting(ChangingRequest::whyChanging).containsExactly("still a draft");
+        assertThat(passed).isEqualTo(TaskStage.DELIVERED);
+        assertThat(ready.waiting().reviews()).extracting(review -> review.task().id()).containsExactly(LAMP);
+        assertThat(ready.changing()).isEmpty();
+        assertThat(stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(changing.waiting().reviews()).isEmpty();
+        assertThat(changing.changing()).extracting(ChangingRequest::whyChanging)
+                .containsExactly("a pipeline run started; its pipeline is still at work in its review step");
+    }
+
+    @Test
+    void aRequestThePipelineOnlyWatchesOnceItIsCiReadyStaysReadyThroughEveryWatch() throws IOException {
+        Request lamp = readyRequest();
+        home.forge().showsTheChecksOf(lamp.address(), HeadChecks.PASSED);
+
+        home.clock().advance(Duration.ofHours(1));
+        home.observePipelines().observe();
+        home.followMerges().watchTheOpenDrafts();
+        FleetSnapshot watched = home.fleetSnapshot().snapshot();
+
+        assertThat(stage()).isEqualTo(TaskStage.READY);
+        assertThat(watched.waiting().reviews()).extracting(review -> review.task().id()).containsExactly(LAMP);
+        assertThat(watched.changing()).isEmpty();
+    }
+
+    @Test
+    void aNewCommitOnTheRequestAfterItsDoneChangesIt() throws IOException {
+        Request lamp = readyRequest();
+
+        String fix = lamp.copy().write("lamp.txt", "brass, fixed\n").commit("HRN-3 Fix the lamp").head();
+        home.forge().movesTheHeadOf(lamp.address(), fix);
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(whyChanging()).isEqualTo("its request's head moved");
+    }
+
+    @Test
+    void aFixRoundOfThePipelineTakesTheRequestOutOfReady() throws IOException {
+        Request lamp = readyRequest();
+
+        runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), false), lamp);
+
+        assertThat(stage()).isEqualTo(TaskStage.DELIVERED);
+        assertThat(whyChanging()).isEqualTo("its checks are not green yet");
+    }
+
+    @Test
+    void anUnacknowledgedSteerChangesTheRequest() throws IOException {
+        readyRequest();
+
+        steer("Fit the brass cap as well.");
+
+        assertThat(stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(whyChanging()).isEqualTo("a steer was sent; steer 1 not acknowledged");
+    }
+
+    @Test
+    void aWorkerBackAtWorkChangesTheRequest() throws IOException {
+        Request lamp = readyRequest();
+
+        home.recordStatus().report(lamp.worker().id(), StatusState.WORKING, null, null, "Fitting the cap after all.");
+
+        assertThat(stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(whyChanging()).isEqualTo("its worker is back at work");
+    }
+
+    @Test
+    void checksNotGreenOnItsHeadTakeTheRequestOutOfReady() throws IOException {
+        Request lamp = readyRequest();
+
+        home.forge().showsTheChecksOf(lamp.address(), HeadChecks.FAILED);
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(stage()).isEqualTo(TaskStage.DELIVERED);
+        assertThat(whyChanging()).isEqualTo("checks failing on its head");
+    }
+
+    @Test
+    void aClosedRequestChangesItsTaskAndLeavesTheReviews() throws IOException {
+        Request lamp = readyRequest();
+
+        home.forge().closes(lamp.address());
+        home.followMerges().watchTheOpenDrafts();
+        FleetSnapshot closed = home.fleetSnapshot().snapshot();
+
+        assertThat(stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(home.events().stagesOf(LAMP).getLast().reason()).isEqualTo("its request was closed");
+        assertThat(closed.waiting().reviews()).isEmpty();
+        assertThat(closed.changing()).isEmpty();
+    }
+
+    private Request readyRequest() throws IOException {
+        Request lamp = draftRequest();
+        home.forge().marksReady(lamp.address());
+        runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), true), lamp);
+        done(lamp);
+        assertThat(stage()).isEqualTo(TaskStage.READY);
+        return lamp;
+    }
+
+    private Request draftRequest() throws IOException {
+        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        Worker worker = dispatched.launched().worker();
+        return new Request(dispatched, copy, worker, WorkerFixtures.opensTheDraftOf(home, worker).address());
+    }
+
+    private void runs(PipelineRun run, Request lamp) {
+        home.pipeline().runs(lamp.dispatched().launched().branch(), run);
+        home.observePipelines().observe();
+    }
+
+    private Worker done(Request lamp) {
+        return home.recordStatus().report(lamp.worker().id(), StatusState.DONE, null, null, "Delivered.");
+    }
+
+    private void steer(String text) {
+        home.steerWorker().steer(TaskReference.parse(LAMP.value()), text, null, Actor.PRIMARY);
+    }
+
+    private TaskStage stage() {
+        return home.tasks().get(LAMP).stage();
+    }
+
+    private String whyChanging() {
+        return home.fleetSnapshot().snapshot().changing().getFirst().whyChanging();
+    }
+
+    private record Request(DispatchOutcome dispatched, FixtureRepository copy, Worker worker, MergeRequestAddress address) {
+
+        String head() throws IOException {
+            return copy.head();
+        }
+    }
+}

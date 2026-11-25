@@ -20,6 +20,7 @@ import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.task.TaskStages;
+import io.github.ythibos.edi.application.worker.HandoverStages;
 import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
@@ -35,6 +36,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.DraftMerged;
 import io.github.ythibos.edi.domain.event.DomainEvent.FollowUpHeldBack;
 import io.github.ythibos.edi.domain.landing.WorkAfterTheMergedHead;
 import io.github.ythibos.edi.domain.rule.Rule;
+import io.github.ythibos.edi.domain.task.ChangeCause;
 import io.github.ythibos.edi.domain.task.StageChange;
 import io.github.ythibos.edi.domain.task.StageTrigger.RequestMerged;
 import io.github.ythibos.edi.domain.task.Task;
@@ -58,13 +60,15 @@ public class FollowMerges {
     private final CleanUpTask cleanUp;
     private final LandedWorkCheck landedWork;
     private final TaskStages stages;
+    private final RequestStages requestStages;
+    private final HandoverStages handovers;
     private final FollowUpDecision followUp;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public FollowMerges(TaskStore tasks, DeliveryStore deliveries, EventLog events, ProjectRegistry registry, WorkerContext context, Forges forges,
             DeliveryRecords records, CloneRefreshes refreshes, CleanUpTask cleanUp, LandedWorkCheck landedWork, TaskStages stages,
-            FollowUpDecision followUp, Clock clock, TransactionTemplate transaction) {
+            RequestStages requestStages, HandoverStages handovers, FollowUpDecision followUp, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.deliveries = deliveries;
         this.events = events;
@@ -76,6 +80,8 @@ public class FollowMerges {
         this.cleanUp = cleanUp;
         this.landedWork = landedWork;
         this.stages = stages;
+        this.requestStages = requestStages;
+        this.handovers = handovers;
         this.followUp = followUp;
         this.clock = clock;
         this.transaction = transaction;
@@ -97,7 +103,8 @@ public class FollowMerges {
 
     public void followTheAcceptedRequest(TaskId task, MergeRequestView request) {
         transaction.execute(_ -> deliveries.of(task)).filter(delivery -> delivery.address().equals(request.address()))
-                .ifPresentOrElse(recorded -> followedOnceAccepted(recorded, request), () -> followedOnceFound(task, request, Actor.CORE));
+                .ifPresentOrElse(recorded -> followedOnceAccepted(recorded.deliveredAt(request.headCommit()), request),
+                        () -> firstFollowedOnceAccepted(task, request));
     }
 
     public void watchTheOpenDrafts() {
@@ -187,6 +194,7 @@ public class FollowMerges {
             Instant now = clock.now();
             records.observed(delivery, view, now);
             events.record(new DraftClosed(delivery.task(), delivery.address()), actor, now);
+            handovers.changed(delivery.task(), ChangeCause.REQUEST_CLOSED, actor, now);
         });
     }
 
@@ -296,11 +304,11 @@ public class FollowMerges {
     }
 
     private void recordedUnlessHeld(TaskId task, MergeRequestView request, Actor actor) {
-        transaction.executeWithoutResult(_ -> {
-            if (!records.holdsAsTheForgeShowsIt(task, request)) {
-                records.recorded(task, request, actor);
-            }
-        });
+        transaction.execute(_ -> recordedUnlessTheForgeShowsItAsHeld(task, request, actor)).ifPresent(requestStages::observed);
+    }
+
+    private Optional<Delivery> recordedUnlessTheForgeShowsItAsHeld(TaskId task, MergeRequestView request, Actor actor) {
+        return records.holdsAsTheForgeShowsIt(task, request) ? Optional.empty() : Optional.of(records.recorded(task, request, actor));
     }
 
     private MergedWork recordedAndFollowed(TaskId task, MergeRequestView request, Actor actor) {
@@ -336,8 +344,16 @@ public class FollowMerges {
         }
     }
 
+    private void firstFollowedOnceAccepted(TaskId task, MergeRequestView request) {
+        if (landsOnTheBase(task, request)) {
+            recordedAndFollowed(task, request, Actor.CORE);
+        } else {
+            requestStages.observed(transaction.execute(_ -> records.recordedAsDelivered(task, request, Actor.CORE)));
+        }
+    }
+
     private void keptAsTheForgeShowsIt(Delivery recorded, MergeRequestView request) {
-        transaction.executeWithoutResult(_ -> records.observed(recorded, request, clock.now()));
+        requestStages.observed(transaction.execute(_ -> records.observed(recorded, request, clock.now())));
     }
 
     private void observedOnItsOwn(Delivery delivery) {

@@ -28,8 +28,16 @@ public record PipelineRun(String id, String status, String step, boolean stopped
         return !FINISHED.contains(status);
     }
 
+    public boolean isAtWork() {
+        return isRunning() && !onlyWatchesPassedChecks();
+    }
+
     public boolean stillChanges(Delivery request) {
-        return isRunning() ? !onlyWatchesPassedChecks() : failedInAStepOfItsOwn() && !request.checksPassed();
+        return isRunning() ? isAtWork() : failedInAStepOfItsOwn() && !request.checksPassed();
+    }
+
+    public boolean awaitsGreenChecks() {
+        return isRunning() && CI_WATCH.equals(step) && !checksPassed;
     }
 
     public String currentStep() {

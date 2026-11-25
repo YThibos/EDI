@@ -130,6 +130,12 @@ public final class FakeForge implements Forge {
                 request.targetBranch(), request.headCommit(), checks, request.landedCommit(), request.mergedAt()));
     }
 
+    public synchronized void movesTheHeadOf(MergeRequestAddress address, String head) {
+        MergeRequestView request = mergeRequests.get(address.number());
+        mergeRequests.put(address.number(), new MergeRequestView(address, request.state(), request.draft(), request.sourceBranch(),
+                request.targetBranch(), head, HeadChecks.UNDECIDED, request.landedCommit(), request.mergedAt()));
+    }
+
     public synchronized void retargets(MergeRequestAddress address, String targetBranch) {
         MergeRequestView request = mergeRequests.get(address.number());
         mergeRequests.put(address.number(), new MergeRequestView(address, request.state(), request.draft(), request.sourceBranch(), targetBranch,

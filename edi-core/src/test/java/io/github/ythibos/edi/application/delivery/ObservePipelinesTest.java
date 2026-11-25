@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.application.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -16,6 +17,7 @@ import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.fleet.ChangingRequest;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.application.fleet.WaitingOnTheCaptain;
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
@@ -80,23 +82,23 @@ class ObservePipelinesTest {
     }
 
     @Test
-    void seesARunningPipelineFinishAfterTheDoneIsAccepted() throws IOException {
+    void refusesTheDoneWhileItsPipelineRunsAndReadiesTheRequestOnceTheRunHasFinished() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         MergeRequestView draft = WorkerFixtures.opensTheDraftOf(home, dispatched.launched().worker());
         home.forge().marksReady(draft.address());
         home.pipeline().runs(dispatched.launched().branch(), new PipelineRun("01RUN", "running", "ci", false, "1111", draft.address().url(), false));
         home.observePipelines().observe();
-        Worker handedOver = home.recordStatus().report(dispatched.launched().worker().id(), StatusState.DONE, null, null, "Delivered.");
-        FleetSnapshot changing = home.fleetSnapshot().snapshot();
 
+        assertThatThrownBy(() -> done(dispatched)).isInstanceOf(Refusal.class).hasMessageContaining("its pipeline run is still running");
         home.pipeline().runs(dispatched.launched().branch(), new PipelineRun("01RUN", "completed", null, false, "1111", draft.address().url(), false));
         home.observePipelines().observe();
+        Worker handedOver = done(dispatched);
         FleetSnapshot finished = home.fleetSnapshot().snapshot();
 
         assertThat(handedOver.hadItsDoneAccepted()).isTrue();
-        assertThat(changing.changing()).extracting(request -> request.task().id()).containsExactly(LAMP);
         assertThat(home.pipelineRuns().latestOf(LAMP)).map(PipelineRun::status).contains("completed");
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.READY);
         assertThat(finished.changing()).isEmpty();
         assertThat(finished.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(LAMP);
     }
@@ -113,7 +115,9 @@ class ObservePipelinesTest {
         home.pipeline().runs(dispatched.launched().branch(), new PipelineRun("02RUN", "running", "review", false, "2222", draft.address().url(), false));
         home.observePipelines().observe();
 
-        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.DELIVERED);
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(home.fleetSnapshot().snapshot().changing()).extracting(ChangingRequest::whyChanging)
+                .containsExactly("a pipeline run started; still a draft; its pipeline is still at work in its review step");
         assertThat(home.pipelineRuns().latestOf(LAMP)).map(PipelineRun::id).contains("02RUN");
         assertThat(home.eventTypesOf(LAMP).stream().filter("PipelineRunSeen"::equals)).hasSize(2);
     }
@@ -127,11 +131,11 @@ class ObservePipelinesTest {
         PipelineRun watching = new PipelineRun("01RUN", "running", "ci", false, "1111", draft.address().url(), false);
         home.pipeline().runs(dispatched.launched().branch(), watching);
         home.observePipelines().observe();
-        home.recordStatus().report(dispatched.launched().worker().id(), StatusState.DONE, null, null, "Delivered.");
-        FleetSnapshot pending = home.fleetSnapshot().snapshot();
 
+        assertThatThrownBy(() -> done(dispatched)).isInstanceOf(Refusal.class).hasMessageContaining("its pipeline run is still running");
         home.pipeline().runs(dispatched.launched().branch(), watching.withChecksPassed(true));
         home.observePipelines().observe();
+        done(dispatched);
         FleetSnapshot passed = home.fleetSnapshot().snapshot();
         home.clock().advance(Duration.ofHours(1));
         home.observePipelines().observe();
@@ -140,17 +144,17 @@ class ObservePipelinesTest {
         home.observePipelines().observe();
         FleetSnapshot fixing = home.fleetSnapshot().snapshot();
 
-        assertThat(pending.changing()).extracting(request -> request.task().id()).containsExactly(LAMP);
         assertThat(passed.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(LAMP);
         assertThat(passed.changing()).isEmpty();
         assertThat(reArmed.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(LAMP);
         assertThat(reArmed.changing()).isEmpty();
         assertThat(fixing.waiting().reviews()).isEmpty();
-        assertThat(fixing.changing()).extracting(ChangingRequest::whyChanging).containsExactly("pipeline ci");
+        assertThat(fixing.changing()).extracting(ChangingRequest::whyChanging).containsExactly("its checks are not green yet");
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.DELIVERED);
     }
 
     @Test
-    void keepsReadingAHandedOverPipelineThatFailedInAStepOfItsOwnUntilAGreenRunFollows() throws IOException {
+    void keepsAHandedOverRequestWhosePipelineFailedInAStepOfItsOwnChangingUntilAGreenRunIsDelivered() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         MergeRequestView draft = WorkerFixtures.opensTheDraftOf(home, dispatched.launched().worker());
@@ -163,10 +167,14 @@ class ObservePipelinesTest {
         home.pipeline().runs(dispatched.launched().branch(), new PipelineRun("02RUN", "running", "ci", false, "1111", draft.address().url(), true));
         home.observePipelines().observe();
         FleetSnapshot reRun = home.fleetSnapshot().snapshot();
+        done(dispatched);
+        FleetSnapshot deliveredAgain = home.fleetSnapshot().snapshot();
 
-        assertThat(failed.changing()).extracting(ChangingRequest::whyChanging).containsExactly("pipeline failed in its test step");
-        assertThat(reRun.changing()).isEmpty();
-        assertThat(reRun.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(LAMP);
+        assertThat(failed.changing()).extracting(ChangingRequest::whyChanging).containsExactly("its pipeline failed in its test step");
+        assertThat(reRun.changing()).extracting(ChangingRequest::whyChanging).containsExactly("a pipeline run started");
+        assertThat(reRun.waiting().reviews()).isEmpty();
+        assertThat(deliveredAgain.changing()).isEmpty();
+        assertThat(deliveredAgain.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(LAMP);
     }
 
     @Test
@@ -177,14 +185,13 @@ class ObservePipelinesTest {
         home.forge().marksReady(draft.address());
         home.pipeline().runs(dispatched.launched().branch(), new PipelineRun("01RUN", "running", "ci", false, "1111", draft.address().url(), false));
         home.observePipelines().observe();
-        home.recordStatus().report(dispatched.launched().worker().id(), StatusState.DONE, null, null, "Delivered.");
-        FleetSnapshot waiting = home.fleetSnapshot().snapshot();
 
+        assertThatThrownBy(() -> done(dispatched)).isInstanceOf(Refusal.class).hasMessageContaining("its pipeline run is still running");
         home.pipeline().runs(dispatched.launched().branch(), new PipelineRun("01RUN", "cancelled", "ci", false, "1111", draft.address().url(), false));
         home.observePipelines().observe();
+        done(dispatched);
         FleetSnapshot cancelled = home.fleetSnapshot().snapshot();
 
-        assertThat(waiting.changing()).extracting(ChangingRequest::whyChanging).containsExactly("pipeline ci");
         assertThat(cancelled.changing()).isEmpty();
         assertThat(cancelled.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(LAMP);
     }
@@ -204,7 +211,7 @@ class ObservePipelinesTest {
         home.followMerges().watchTheOpenDrafts();
         FleetSnapshot green = home.fleetSnapshot().snapshot();
 
-        assertThat(failed.changing()).extracting(ChangingRequest::whyChanging).containsExactly("pipeline failed in its review step");
+        assertThat(failed.changing()).extracting(ChangingRequest::whyChanging).containsExactly("its pipeline failed in its review step");
         assertThat(green.changing()).isEmpty();
         assertThat(green.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(LAMP);
     }
@@ -279,5 +286,9 @@ class ObservePipelinesTest {
         home.observePipelines().observe();
 
         assertThat(home.pipelineRuns().latestOf(LAMP)).isEmpty();
+    }
+
+    private Worker done(DispatchOutcome dispatched) {
+        return home.recordStatus().report(dispatched.launched().worker().id(), StatusState.DONE, null, null, "Delivered.");
     }
 }
