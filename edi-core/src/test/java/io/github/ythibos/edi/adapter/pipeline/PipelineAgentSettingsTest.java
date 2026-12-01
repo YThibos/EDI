@@ -16,7 +16,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @Tag("adapter")
-class PipelineGuardTest {
+class PipelineAgentSettingsTest {
 
     private static final JsonMapper JSON = new JsonMapper();
 

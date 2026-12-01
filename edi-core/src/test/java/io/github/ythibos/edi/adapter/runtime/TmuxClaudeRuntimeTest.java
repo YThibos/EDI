@@ -122,7 +122,7 @@ class TmuxClaudeRuntimeTest {
             assertThat(Files.readString(home.root().resolve("claude-was-started.environment")).strip())
                     .isEqualTo("worker fit-lamp fit-lamp#1 /tokens/fit-lamp-1 no-parent-session");
             JsonNode written = new JsonMapper().readTree(Files.readString(settings));
-            assertThat(written.path("attribution").path("commit").asString()).isEmpty();
+            assertThat(written.path("attribution")).hasToString("{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false}");
             assertThat(written.path("hooks").path("PreToolUse").get(0).path("hooks").get(0).path("command").asString())
                     .isEqualTo("'" + PrivateTmuxServer.STAND_IN_EDI + "' hook pre-tool-use");
             assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(settings))).isEqualTo("rw-------");
