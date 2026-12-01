@@ -2,7 +2,7 @@
 
 This is the research report for the question whether EDI should run its own validation pipeline instead of driving the external no-mistakes tool, and how.
 It was first written on 27 October 2026, the captain answered its board on 29 October 2026, and EDI-105 revised its design on 24 November 2026 on the stored task stage, the plans and the work merged or in review since.
-The report authorises nothing by itself: the captain's answers do, and the revision's own questions are on its research board.
+The report authorises nothing by itself: the captain's answers do, those of 29 October 2026 and those of the revision's own board (D148 and Q6 to Q8, answered A).
 The measurements are those of 21 to 27 October 2026 and were not taken again: the revision read the code, the records and the backlog, and no new numbers are extrapolated from the old ones.
 Work projects other than EDI are named generically, and the run identifiers are those of the pipeline tool's state on the captain's machine.
 Paths and line numbers in the sections carried over from the first research are those of the code at the time; the revised sections cite the code of `origin/main` at `f1a7c61f` and the branches in review on 24 November 2026.
@@ -301,7 +301,7 @@ Parts of the design that rest on work not yet merged are marked in the text as [
 - It reads its `ReviewScope`, the pipeline intent (`PipelineIntent`), the brief's craft rules, the project's review rules (`.edi/review.md`, path-scoped, seeded on EDI from `.no-mistakes.yaml`) and every dismissal of the earlier rounds with its reason, and records the commit of the rules it judged against, so the ruleset is versioned (Q2 condition 2).
 - It reports its findings with a new command, `edi review report --findings -`, as JSON the core validates against `Finding`.
 - Because it is a supervised session, a usage limit pauses it and the supervision round resumes it at the reset (`usageLimitStopIn`), instead of failing the validation (failure mode 2).
-- Reviewer launches queue per machine and none starts while a worker stands on the usage limit (`Worker.limitPark`), so EDI's own pipeline adds no session to a fleet already stopped on the limit (failure mode 9); question Q8 on the board asks how many run at once.
+- Reviewer launches queue per machine and none starts while a worker stands on the usage limit (`Worker.limitPark`), so EDI's own pipeline adds no session to a fleet already stopped on the limit (failure mode 9); one review runs at a time per machine (Q8 A).
 - Its tokens are counted from its transcript into `task_cost`'s pipeline columns, in place of `Pipeline.tokensSpentOn`, and its rounds and findings into `PipelineReview` through `PipelineReviewStore`, in place of `Pipeline.reviewOf`, so EDI-97's records and the Week view read EDI's own review once a project is cut over; a shadow validation keeps its counts on its own record and leaves EDI-97's untouched.
 - Every agent EDI launches, the reviewer, an end-to-end session and every worker, runs with the assistant's own attribution for commits and pull requests switched off through its documented setting, with a test on the launch (issue 91, 24 November 2026).
 
@@ -382,7 +382,7 @@ None of these items builds a validation pipeline, so every slice of the first pl
 D47 A cuts a project over after a shadow period, and the first plan counted ten shadow EDI deliveries before EDI moves.
 The revision finds that the first plan's shadow could not exercise every slice: while no-mistakes pushes, opens the request and watches CI, EDI cannot publish beside it, and a worker answering both pipelines' findings would do every review twice.
 
-- Recommended (question Q7): EDI starts a shadow validation itself on each head a no-mistakes run validates (`PipelineRun.headCommit`, observed by `ObservePipelines`), on a project whose `validation` setting is `shadow`.
+- The captain chose this shadow (Q7 A): EDI starts a shadow validation itself on each head a no-mistakes run validates (`PipelineRun.headCommit`, observed by `ObservePipelines`), on a project whose `validation` setting is `shadow`.
 - A shadow validation runs `Review` and `Verify` in full, composes and checks the request's text without posting it, reads the checks without marking anything ready, and sends nothing to the worker.
 - It moves no stage and refuses no done, so slices 1 to 5 do not wait for EDI-86, and only the slice that makes EDI's validation the one of record does.
 - The comparison per delivery is EDI's findings against no-mistakes' findings on the same heads, and the worker's answers at no-mistakes' review gates, where the worker already chooses which findings get fixed (`auto_fix.review` is 0), are the dismissals Q2's condition 4 counts.
@@ -392,10 +392,10 @@ The revision finds that the first plan's shadow could not exercise every slice: 
 ## Migration plan, revised
 
 Each slice is one ship on its own key, delivered as a draft pull request; no-mistakes keeps validating EDI's own changes until slice 6 cuts EDI over, so the pipeline never validates the code that is replacing it in the same run.
-The keys are the backlog's: slice 1 is EDI-144 (issue 88), 2 EDI-145 (89), 3 EDI-146 (90), 4 EDI-147 (91), 5 EDI-148 (92) and 6 EDI-149 (93); slice 0 and slice 7 are the revision's, put to the captain on the board (Q6 and the card).
-The cut and the shadow below follow the recommended answers to Q6, Q7 and Q8; each answer's effect on the slices is on the board.
+The keys are the backlog's: slice 1 is EDI-144 (issue 88), 2 EDI-145 (89), 3 EDI-146 (90), 4 EDI-147 (91), 5 EDI-148 (92) and 6 EDI-149 (93); slice 0 is EDI-331 (issue 331) reopened, and slice 7 a new item, as the captain chose (Q6 A, D148 A).
+The cut and the shadow below are the ones the captain chose (D148 A, Q6 A, Q7 A, Q8 A).
 
-### Slice 0: no attribution and no internal text reaches a request (Q6)
+### Slice 0: no attribution and no internal text reaches a request (EDI-331)
 
 - The request-text check gains the attribution lines of `AgentAttribution`, one list shared with the commit hooks' rules `CO_AUTHOR_TRAILER` and `GENERATED_WITH_LINE`, widened to sign-off trailers naming a model, an agent or a tool and to the assistant's address.
 - The core reads a delivered request's text again whenever its head or its text changes, and a failing text keeps the task from READY and wakes the worker, so a pipeline that rewrites a description after the done is caught [EDI-86 for the READY guard].
@@ -422,7 +422,7 @@ The cut and the shadow below follow the recommended answers to Q6, Q7 and Q8; ea
 - Acceptance: a reviewer session runs on the dispatch rules' `pipeline` route with read-only tools in the pinned worktree, under the same guards as a worker, and never in or from the worker's own session.
 - Acceptance: its findings are validated against `Finding`, a report that does not validate is refused naming the field, and the findings are stored with the commit of the review rules they were judged against.
 - Acceptance: a reviewer that hits a usage limit is resumed at the reset by the supervision round, and the validation stays running, not failed (a test on a recorded transcript with a limit stop).
-- Acceptance: reviewer launches queue per machine as Q8 sets, and none starts while a worker stands on the usage limit.
+- Acceptance: reviewer launches queue one at a time per machine (Q8 A), and none starts while a worker stands on the usage limit.
 - Acceptance: the reviewer runs with the assistant's attribution switched off (slice 0's launch setting).
 - Acceptance: a shadow review's findings, rounds and tokens are stored on the validation and shown beside no-mistakes' findings for the same head, and EDI-97's records are not touched.
 - Blockers: slice 1, EDI-87 [in review] for an `ask-captain` finding beside another decision.
@@ -469,7 +469,7 @@ The cut and the shadow below follow the recommended answers to Q6, Q7 and Q8; ea
 - Acceptance: EDI moves first; the brief for `edi` gives `edi validate` and its inbox messages, and for `no-mistakes` the call of [pipeline-steps](../decisions/pipeline-steps.md).
 - Blockers: slice 5, EDI-86 [specified only], and ten shadow deliveries, a wait the captain closes.
 
-### Slice 7: the other projects, and no-mistakes removed (the card)
+### Slice 7: the other projects, and no-mistakes removed (a new item)
 
 - Moves each other registered project after five deliveries on `edi` with no fallback, then removes the no-mistakes adapter, the `Pipeline` port, `Program.NO_MISTAKES`, the configuration writers and their tests, and the EDI repository's `.no-mistakes.yaml` once `.edi/review.md` holds its rules.
 - It is a slice of its own because EDI follows one request per task (EDI-70, 24 November 2026), and the removal waits weeks after EDI's cut-over.
@@ -479,7 +479,7 @@ The cut and the shadow below follow the recommended answers to Q6, Q7 and Q8; ea
 
 ### The slices as a plan
 
-- Recommended (the card): the slices enter as one plan under the umbrella key EDI-105, capacity 2, slice 0 and slice 1 with no wait, each later slice after the one before it merged, and the lifecycle items as blockers of their slices; the core dispatches each slice once its wait is met [EDI-89].
+- The captain chose this (D148 A): the slices enter as one plan under the umbrella key EDI-105, capacity 2, slice 0 and slice 1 with no wait, each later slice after the one before it merged, and the lifecycle items as blockers of their slices; the core dispatches each slice once its wait is met [EDI-89].
 - The card's go is a decision raised on this research task, keyed EDI-105, with an option that authorises promote, which is the stored word of the captain a plan's go cites (`PlanGo`, `CaptainsGo`) [EDI-89].
 
 ## Cost
@@ -519,14 +519,27 @@ Estimated from the per-step figures above, per 93 runs; nothing is measured agai
 - Four parts of the design rest on work not yet merged, marked [EDI-86], [EDI-67], [EDI-70] and [EDI-87]; if that work lands differently, the slice that uses it changes with it, and its item says which.
 - EDI validates its own changes; until slice 6, no-mistakes validates EDI's code, so a broken EDI pipeline cannot approve its own fix.
 
-## Questions for the captain, round 2
+## The captain's answers, round 2
 
-D47 and Q2 to Q5 are answered and are not put again; the revision's board puts these before the captain, with its card first.
+The revision's research board put a decision card and three questions before the captain; EDI raised the card as D148 and bound it to the question PLAN.
+D47 and Q2 to Q5 were not put again.
+The captain chose option A on every question, the recommended one, and D148 is recorded as his word for A.
 
-- The card: release the revised plan of slices 0 to 7 as one plan under EDI-105, dispatched by the core (recommended), release slices 0 and 1 only and the rest by hand, or not yet.
-- Q6: bring the request-text check and the attribution setting forward into slice 0, protecting today's flow (recommended), or keep them in Publish.
-- Q7: the shadow: EDI validates each no-mistakes head itself and records only (recommended), the worker runs both pipelines, or no shadow.
-- Q8: how many reviewers run at once: one at a time per machine and none while a worker stands on the limit (recommended), a reviewer takes a worker's place under the project's capacity, or no limit.
+| Question | Answer | Requirement it sets |
+|---|---|---|
+| D148 (PLAN) | A | Release the plan as revised, one merge request per slice, slices 0 to 7, as the plan EDI-105 on the captain's machine with capacity 2: slices 0 and 1 at once, each later slice after the one before it merged, the lifecycle items as blockers, and the core dispatching each slice once its wait is met. |
+| Q6 | A | Slice 0 comes first, beside slice 1: the request-text check gains the attribution lines in one list with the commit hooks, a delivered request's text is read again whenever it changes, and every agent EDI starts runs with attribution off; slice 4 later composes the text. |
+| Q7 | A | EDI validates each head a no-mistakes run validates itself: review and verify run in full, the request text is composed and checked but not posted, the checks are read, nothing is marked ready, nothing reaches the worker and no stage moves; Q2's count reads the worker's answers at no-mistakes' review gates; the shadow starts when slice 2 merges. |
+| Q8 | A | One review at a time per machine, queued, and none starts while a worker stands on the usage limit. |
+
+The options the board offered were: for D148, the plan as revised (A), slices 0 and 1 only with the rest released by hand (B), or not yet (C); for Q6, slice 0 first (A) or everything in Publish (B); for Q7, EDI validating each no-mistakes head itself (A) or the worker running both pipelines (B); for Q8, one review at a time per machine (A), a review under the project's capacity (B) or no limit (C).
+
+Since the revision was written on 24 November 2026, EDI-89 (pull request 333), EDI-70 (335), EDI-87 (338) and EDI-330 (334) merged on 25 November 2026, so the parts marked [EDI-89], [EDI-70] and [EDI-87] now rest on merged work; EDI-86 and EDI-67 are still specified only (issues 138 and 144).
+
+What follows from the answers, outside this report:
+
+- The slice items EDI-144 to EDI-149 (issues 88 to 93) are updated in place with the answered design, and each is blocked by the slice before it.
+- Slice 0 is EDI-331 (issue 331) reopened and slice 7 a new item; opening them, and entering the plan EDI-105 with `edi plan add`, are the primary's acts on the captain's machine, since no pull request adds an item.
 
 ## Evidence
 
