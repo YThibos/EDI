@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.adapter.tracker.JiraCalls;
+import io.github.ythibos.edi.adapter.store.WorkflowCache;
 import io.github.ythibos.edi.adapter.tracker.JiraTracker;
 import io.github.ythibos.edi.application.decision.GivenAnswer;
 import io.github.ythibos.edi.application.worker.HookAnswer;
@@ -72,7 +73,7 @@ class ProcessSafetyTest {
     }
 
     @Nested
-    @DisplayName("I-30 No broad process signals")
+    @DisplayName("I-30 No pkill, killall or kill by pattern")
     class NoBroadProcessSignals {
 
         @Test
@@ -113,7 +114,7 @@ class ProcessSafetyTest {
     }
 
     @Nested
-    @DisplayName("I-31 Workers live on EDI's private tmux socket, and nobody runs bare-socket tmux")
+    @DisplayName("I-31 Run tmux only with -L or -S; the edi socket is the core's")
     class WorkersLiveOnThePrivateSocket {
 
         @Test
@@ -139,7 +140,7 @@ class ProcessSafetyTest {
     }
 
     @Nested
-    @DisplayName("I-32 Secrets are read at call time and never printed")
+    @DisplayName("I-32 Never read or print a secret; adapters read it at call time")
     class SecretsAreNeverPrinted {
 
         @Test
@@ -152,7 +153,7 @@ class ProcessSafetyTest {
                     JiraCalls calls = new JiraCalls(new JsonMapper());
                     CapturedLogs logs = CapturedLogs.ofEveryLogger()) {
                 TestHome home = homeReachingThe(jira, canary);
-                home.trackingWith(new JiraTracker(home.machineProfile(), calls, new JsonMapper()));
+                home.trackingWith(new JiraTracker(home.machineProfile(), calls, new JsonMapper(), new WorkflowCache(home.jdbc(), home.transaction())));
 
                 runEveryTrackerCall(home, jira, canary, said);
 

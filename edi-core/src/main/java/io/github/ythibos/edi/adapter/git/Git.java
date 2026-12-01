@@ -1,11 +1,16 @@
 package io.github.ythibos.edi.adapter.git;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -22,6 +27,7 @@ import io.github.ythibos.edi.domain.delivery.ChangedPath;
 import io.github.ythibos.edi.domain.delivery.LocalChange;
 import io.github.ythibos.edi.domain.delivery.Reactor;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.publish.AddedLine;
 import io.github.ythibos.edi.domain.publish.OutgoingChanges;
 import io.github.ythibos.edi.domain.publish.OutgoingCommit;
@@ -39,6 +45,8 @@ public class Git {
     private static final int CONFLICTS = 1;
     private static final int STATUS_MARKS = 3;
     private static final String LITERAL_PATH = ":(literal)";
+    private static final String FETCH_RECORD = "FETCH_HEAD";
+    private static final String FETCHED_FROM = " of ";
 
     private final ExternalPrograms programs;
 
@@ -116,8 +124,19 @@ public class Git {
         return git(worktree, "log", "-1", "--format=%h %s").strip();
     }
 
-    public int commitsOnNoRemote(Path worktree) {
-        return Integer.parseInt(git(worktree, "rev-list", "--count", "HEAD", "--not", "--remotes").strip());
+    public int commitsNotOnRemote(Path worktree, String remote) {
+        return Integer.parseInt(git(worktree, "rev-list", "--count", "HEAD", "--not", "--remotes=" + remote).strip());
+    }
+
+    public List<String> remotesOf(Path repository) {
+        return git(repository, "remote").lines().toList();
+    }
+
+    public Optional<Instant> lastFetchFrom(Path worktree, Predicate<String> source) {
+        return Stream.of(Path.of(git(worktree, "rev-parse", "--path-format=absolute", "--git-path", FETCH_RECORD).strip()),
+                commonDirectory(worktree).resolve(FETCH_RECORD))
+                .flatMap(record -> fetchedAt(record, source).stream())
+                .max(Comparator.naturalOrder());
     }
 
     public boolean hasUncommittedChanges(Path worktree) {
@@ -139,6 +158,12 @@ public class Git {
 
     public boolean isAncestor(Path repository, String commit, String ref) {
         return run(repository, "merge-base", "--is-ancestor", commit, ref).succeeded();
+    }
+
+    public Set<WorkKey> workKeysOpeningCommitsOn(Path repository, String ref) {
+        return git(repository, "log", "--format=%s", ref, "--").lines()
+                .flatMap(subject -> WorkKey.opening(subject).stream())
+                .collect(Collectors.toSet());
     }
 
     public Optional<String> fetchUrlOf(Path repository, String remote) {
@@ -184,6 +209,10 @@ public class Git {
                 .map(line -> line.split(" ", 3))
                 .map(mark -> new BranchCommit(mark[1], mark.length > 2 ? mark[2] : "", mark[0].equals(SAME_CHANGE_IN_THE_BASE)))
                 .toList();
+    }
+
+    public Set<String> commitIdsBeyond(Path repository, String base, String head) {
+        return git(repository, "rev-list", head, "^" + base, "--").lines().collect(Collectors.toSet());
     }
 
     public boolean holdsTheContentOf(Path repository, String base, String head) {
@@ -279,6 +308,22 @@ public class Git {
 
     private ProgramRun withInput(Path repository, String input, String... arguments) {
         return programs.run(ProgramCall.of(Program.GIT, null, repository, commandLineOf(arguments)).withInput(input));
+    }
+
+    private static Optional<Instant> fetchedAt(Path record, Predicate<String> source) {
+        try {
+            return Files.readAllLines(record).stream().map(Git::fetchedSourceOf).anyMatch(source)
+                    ? Optional.of(Files.getLastModifiedTime(record).toInstant())
+                    : Optional.empty();
+        } catch (IOException unreadable) {
+            return Optional.empty();
+        }
+    }
+
+    private static String fetchedSourceOf(String fetched) {
+        String described = fetched.substring(fetched.lastIndexOf('\t') + 1);
+        int source = described.lastIndexOf(FETCHED_FROM);
+        return source < 0 ? described : described.substring(source + FETCHED_FROM.length());
     }
 
     private static Set<String> nulSeparated(String output) {
