@@ -53,3 +53,5 @@ edi publish-check --range origin/main..HEAD --excluding origin/feature/EDI-3   #
 An isolated copy's `pre-push` hook checks only the commits a push adds to both its remote branch and the base, so a merged base or a rule tightened after an earlier push never strands the branch ([publish-guard](decisions/publish-guard.md)).
 
 A push from a project's isolated copy, and the check in the project's registered clone, may still name that project's own forge host and account and, for a project tracked on JIRA, the tracker's host and the name of its keys file ([publish-guard](decisions/publish-guard.md)); every other term applies to every project.
+
+A request's title and description pass the same check when `edi deliver` posts or records them, when a done is accepted, and again whenever EDI sees the request's head or text change; they also never carry a line that attributes the work to a tool, in any project, and a text that fails wakes the task's worker and keeps the request from reading as ready for review until it is rewritten ([publish-guard](decisions/publish-guard.md)).

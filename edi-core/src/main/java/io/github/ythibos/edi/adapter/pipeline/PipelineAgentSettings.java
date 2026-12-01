@@ -11,19 +11,19 @@ import io.github.ythibos.edi.EdiHome;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-final class PipelineGuard {
+final class PipelineAgentSettings {
 
     private static final String GUARDED_TOOLS = "Bash|Monitor|Read";
 
-    private PipelineGuard() {
+    private PipelineAgentSettings() {
     }
 
     static Path settingsWrittenFor(EdiHome home, JsonMapper json) {
         Path settings = home.pipelineAgentSettings();
-        String guard = json.writerWithDefaultPrettyPrinter().writeValueAsString(guardedBy(home, json)) + "\n";
+        String wanted = json.writerWithDefaultPrettyPrinter().writeValueAsString(settingsFor(home, json)) + "\n";
         try {
-            if (!holds(settings, guard)) {
-                replace(settings, guard);
+            if (!holds(settings, wanted)) {
+                replace(settings, wanted);
             }
             return settings;
         } catch (IOException unwritable) {
@@ -31,11 +31,16 @@ final class PipelineGuard {
         }
     }
 
-    private static ObjectNode guardedBy(EdiHome home, JsonMapper json) {
+    private static ObjectNode settingsFor(EdiHome home, JsonMapper json) {
         ObjectNode settings = json.createObjectNode();
+        addTheGuard(home, settings);
+        switchAttributionOff(settings);
+        return settings;
+    }
+
+    private static void addTheGuard(EdiHome home, ObjectNode settings) {
         ObjectNode matcher = settings.putObject("hooks").putArray("PreToolUse").addObject().put("matcher", GUARDED_TOOLS);
         matcher.putArray("hooks").addObject().put("type", "command").put("command", guardCommandIn(home));
-        return settings;
     }
 
     private static String guardCommandIn(EdiHome home) {
@@ -46,15 +51,19 @@ final class PipelineGuard {
         return "'" + word.replace("'", "'\\''") + "'";
     }
 
-    private static boolean holds(Path settings, String guard) throws IOException {
-        return Files.isRegularFile(settings) && Files.readString(settings, StandardCharsets.UTF_8).equals(guard);
+    private static void switchAttributionOff(ObjectNode settings) {
+        settings.putObject("attribution").put("commit", "").put("pr", "").put("sessionUrl", false);
     }
 
-    private static void replace(Path settings, String guard) throws IOException {
+    private static boolean holds(Path settings, String wanted) throws IOException {
+        return Files.isRegularFile(settings) && Files.readString(settings, StandardCharsets.UTF_8).equals(wanted);
+    }
+
+    private static void replace(Path settings, String wanted) throws IOException {
         Files.createDirectories(settings.getParent());
         Path written = Files.createTempFile(settings.getParent(), settings.getFileName() + "-", ".tmp");
         try {
-            Files.writeString(written, guard, StandardCharsets.UTF_8);
+            Files.writeString(written, wanted, StandardCharsets.UTF_8);
             Files.move(written, settings, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } finally {
             Files.deleteIfExists(written);

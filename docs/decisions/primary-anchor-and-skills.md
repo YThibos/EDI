@@ -19,7 +19,7 @@ The procedures nobody types are skills with the `edi-` prefix: `edi-ship`, `edi-
 Its store reading, timeline and soft-failure detectors live in `evidence.mjs` beside it, which `gardening.mjs` builds on for the weekly round ([weekly-gardening](weekly-gardening.md)).
 `AnchorIndexTest` holds every rule number the anchor names to its one nested class in the invariant catalogue and the two wordings to each other, keeps the anchor under 7,000 bytes, and finds no skill that shares six words in a row with an anchor rule's wording, or the whole wording of a shorter rule; a skill cites the rule's number instead.
 `ClaudeLayerTest` holds every command the anchor or a trigger names to a skill of that name, and every skill to a directory `ops/install.sh` links.
-`claude/primary/settings.json` holds the seven hooks ([worker-sessions](worker-sessions.md)), the status line and the `outputStyle` that loads the anchor ([primary-startup-context](primary-startup-context.md)), and no permission rule.
+`claude/primary/settings.json` holds the seven hooks ([worker-sessions](worker-sessions.md)), the status line, the `outputStyle` that loads the anchor ([primary-startup-context](primary-startup-context.md)) and the coding assistant's attribution switched off ([publish-guard](publish-guard.md)), and no permission rule.
 `edi statusline` posts the statusLine JSON to `/api/statusline` and prints the core's line, or why the core is not answering, always exiting 0; `StatusLineText` writes model and effort, context, session tokens, the two usage limits with their resets, the current directory's branch from one `git status --porcelain=v2 --branch`, and the cache hit ratio, refreshed every 60 seconds, with "Wait: none" after them while work is in flight and no `edi wait` is live ([wakes-and-turn-end](wakes-and-turn-end.md)).
 
 ## Why
@@ -57,3 +57,4 @@ When the anchor nears its budget, Claude Code gives skills command aliases or ch
 - 13/11/2026: the `gardening` skill joined for the weekly round, with the `edi-upkeep` check as its first part, and the anchor's upkeep line names both (EDI-165).
 - 13/11/2026: the anchor reaches the session as the output style the primary's settings name instead of a command-line option, which Claude Code dropped when it relaunched the primary in the background; the anchor itself is unchanged (EDI-268).
 - 25/11/2026: the anchor became an index, with its hard rules as numbers and a few words each, worded as the invariant catalogue words them, so I-04, I-06, I-28 and I-32 no longer drift, and with six skills citing rule numbers instead of restating them (EDI-83).
+- 01/12/2026: the primary's settings switch the assistant's attribution off, as every agent EDI starts does (EDI-331).

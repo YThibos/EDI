@@ -1,4 +1,4 @@
-# Every outgoing commit and every request text EDI posts passes the publish guard, which spares only the pushing project's own names
+# Every outgoing commit and every request text EDI posts or follows passes the publish guard, which spares only the pushing project's own names
 
 **Kind:** Architecture
 
@@ -11,6 +11,8 @@ An employer's project names its own forge host, tracker host and keys file in it
 No pushed `pom.xml` may carry a SNAPSHOT version (I-11), and a ship's done, which checks for one, comes after the push that published it.
 A project's business team reads its tracker's stories and tasks and its wiki, where the project's story files and decision records are published, and on 9 November 2026 one project's story files held 73 references to the captain, copied from briefs that quote him; EDI's own way of addressing the captain, and its internal decision and question codes, must stay invisible to those readers, while in EDI's own repository they are part of the domain.
 A pull request's or merge request's title and description are published too, and the review of 29 October 2026 found internal addresses, hostnames, an account, home paths and work keys in 17 of 87 descriptions whose every commit had passed the guard.
+Everything is delivered in the captain's name alone, with no co-author, agent or tool attribution, in any repository (I-09).
+On 24 November 2026 the external pipeline's agent rewrote a merged request's description after its done and ended it with the coding assistant's "Generated with" line, and two other requests carried home paths, the word "brief" and decision and board codes copied from the task's notes into the pipeline's intent; the text check knew no attribution line, and nothing read a request's text again after the done.
 
 ## Decision
 
@@ -20,7 +22,7 @@ Before any push, `PublishCheck` checks the outgoing commits of a revision range 
 - the captain's deny-list `config/publish-denylist`, matched as case-insensitive literals in every added line, every added or changed path, every message and every author and committer identity, and reported by entry number (`DenyList`);
 - a path check refusing the gitignored `personal/` layer and anything under the EDI home (`PersonalPaths`);
 - a build-file check refusing every line an outgoing commit adds to a `pom.xml` with a `-SNAPSHOT` word, the rule a ship's done applies to its branch (`SnapshotVersions.findIn`), except a line inside a module's `<parent>` element that names a `pom.xml` of the same repository, at the commit, by its groupId and artifactId and that pom's own version (`Reactor`); the poms are read, with a parser that refuses a DOCTYPE, only for a commit that adds a SNAPSHOT line (`Git.reactorAt`);
-- for a project other than EDI, an internal-vocabulary check refusing "captain" and "commander" in any case, at the start of a word, and EDI's internal decision and question codes, such as `D103`, `D139 B`, `Q15`, `Q10 A` or `PLAN2 A`, though not a quarter followed by its year such as `Q1 2027`, in every outgoing commit's message and in every line it adds to a story file or a decision record (`EdiVocabulary`): a story file is a Markdown file that holds a `key: <work key>` line at that commit, read with `Git.contentAt`, and a decision record a Markdown file under a `decisions`, `adr` or `adrs` directory or named `adr-` (`PublishedDocument`).
+- for a project other than EDI, an internal-vocabulary check refusing "captain" and "commander" in any case, at the start of a word, the word "brief" or "briefs" in any case, which names a worker's instructions, and EDI's internal decision and question codes, such as `D103`, `D139 B`, `Q15`, `Q10 A` or `PLAN2 A`, though not a quarter followed by its year such as `Q1 2027`, in every outgoing commit's message and in every line it adds to a story file or a decision record (`EdiVocabulary`): a story file is a Markdown file that holds a `key: <work key>` line at that commit, read with `Git.contentAt`, and a decision record a Markdown file under a `decisions`, `adr` or `adrs` directory or named `adr-` (`PublishedDocument`).
 
 The list a push is checked against leaves out every term equal, whatever its case, to one of the pushing project's own names: its forge host and account from the registry and, when it books on the machine's JIRA, the tracker's host and keys-file name (`DenyList.sparing`, `OwnNames`).
 `PublicationTargets.ownNamesOf` finds the project only from the repository's top level, its isolated copy or its registered clone, never from a remote URL; any other repository spares nothing.
@@ -37,12 +39,18 @@ A request's title and description pass the same guard before EDI posts or accept
 - the deny-list, sparing the project's own names as for a push, on the title and every line of the description;
 - a home path, such as `/home/<name>`, `/Users/<name>`, `/root`, `/mnt/<drive>/Users/<name>` or `C:\Users\<name>` (`HomePaths`);
 - an IP address outside the documentation ranges (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 and 2001:db8::/32), loopback and private ranges included, and any host given with its port, such as `localhost:5490`, whatever the deny-list names (`NetworkAddresses`); a file name with its line number, such as `ApiTest.java:192`, is not a host;
+- an attribution line, for every project, EDI included: a "Generated with" line, a co-author trailer, a sign-off trailer naming a model, an agent or a tool, or the coding assistant's address (`AgentAttribution`);
 - for a project other than EDI, the internal-vocabulary check on the title and every line of the description.
 
 A finding names its place, `the title` or `line 3 of the description`, and its rule or deny-list entry, never the value.
+`AgentAttribution` is the one list of attribution lines: each entry names its commit rule and a pattern that Java and POSIX extended regular expressions read alike, matched without regard to case on a line stripped of its leading space.
+The request-text check and `DraftProposal` read it, and `WorktreeHooks` writes one check per entry into each copy's `commit-msg` hook, which refuses a commit message holding the line under the entry's rule: `commit.generated-with-line`, `commit.co-author-trailer`, `commit.model-sign-off` or `commit.assistant-address`.
 An internal-vocabulary finding is the exception: it names the word or code it found, which is never personal, and says to write "developer" instead, or to leave the code out and say the question and its answer in plain words.
 The check applies to a repository that `PublicationTargets.publishesToAProjectsReaders` finds as the isolated copy or registered clone of a project other than the one named `EDI` (`ProjectName.isEdiItself`), so EDI's own repository, and a repository EDI does not know, such as CI's checkout of EDI's own, keep the words.
 `edi deliver` checks the draft it would open and refuses to post it, and checks a request the pipeline already opened before it records it; a ship's done is refused while its request's text fails the check, so the request never shows as ready for review, and the refusal tells the worker to rewrite the text on the forge (`DoneClaims`).
+Each time EDI records or views a delivered request that is still open ([merge-following](merge-following.md)), it reads the request's title and description as well, and checks them again whenever the request's head or text differs from what it last read, in the project's registered clone (`RequestTextWatch`, `Delivery.textRead`).
+A text that fails records `RequestTextRefused` with its findings and a `publish.request-text-clean` firing, wakes the task's worker with a message that names each place, and keeps the request from reading as ready for review, so it reads as changing with its text refused, until a later reading passes (`Delivery.textRefused`, `ChangingRequest`).
+Every agent EDI starts runs with the coding assistant's attribution for commits and pull requests switched off through the documented `attribution` setting, an empty `commit` and `pr` and a `sessionUrl` of `false` ([docs/verification/claude-code.md](../verification/claude-code.md)): the worker and the primary through their settings files, `claude/worker/settings.json` and `claude/primary/settings.json`, and the external pipeline's agents through the settings file their arguments name (`PipelineAgentSettings`, [pipeline-agent](pipeline-agent.md)).
 The forges read a request's text through `Forge.textOf`; EDI posts no comment and edits no request, and once EDI's own Publish slice (EDI-147, issue 91) posts the pipeline's descriptions, the check sits in that slice's posting path.
 
 ## Why
@@ -52,9 +60,17 @@ A SNAPSHOT version is stopped at the push that would publish it, not at a done t
 A module must name its parent's version, and the parent of a module in the same reactor is released together with it, so that reference is no SNAPSHOT dependency (D82 A).
 The registry and the profile already state each project's own names, so sparing them needs no new configuration, while every other term and every secret is refused as before.
 Git reads a repository's own configuration, which can name programs to run, so the core runs it only in the repositories EDI keeps for its registered projects.
+An agent the pipeline starts writes a request's text outside EDI and after the done, so only a check that reads the text again whenever it changes catches what it writes, and one list keeps the commit hook and the text check from drifting apart.
+The setting only lowers how often a line is written, since an agent's own configuration may differ, so the refusals stay the guarantee.
 A sentence in memory did not keep the captain out of a project's story files, since every brief quotes him and every worker copies the phrasing, so a refusal that cannot be skipped does; story files and decision records are checked because a project's own sync script and wiki publish them, while its code may name a commander or a code-like word for its own reasons.
 
 ## Alternatives rejected
+
+- Rewriting the request's text or commenting on it - EDI posts no comment and edits no request; it refuses and wakes, and the worker rewrites the text.
+- Sparing EDI's own repository from the attribution lines - nothing is ever delivered under an agent's or a tool's name, in any repository.
+- Checking a request's text only when `edi deliver` posts it and at the done - the pipeline's agent rewrote a description after the done.
+- Reading the text again only when the head changes - an agent may rewrite a description without pushing.
+- The setting alone - a sentence of configuration that an agent's own settings can override is no refusal.
 
 - A registry marking that selects the projects the list applies to - drops every term for an unmarked project, another account's name included.
 - A list that applies whole to every project - refuses an employer's own commits for naming their own hosts.
@@ -75,7 +91,11 @@ A sentence in memory did not keep the captain out of a project's story files, si
 - Bad: a project's word or code that looks like an internal code, such as `PHASE2 A`, a lone `D3` in prose or a quarter `Q4` written without its year, is refused and must be written another way; a code inside a word, a path, a fingerprint or `D3.js` is not one.
 - Bad: a story file is known from its content, so each outgoing commit's Markdown files are read once at that commit, and a story file without a `key:` line is not checked.
 - Bad: a description that names the core's loopback address and port, or any host with a port, is refused and must say it in words or with a documentation address.
-- Bad: the pipeline posts its description before EDI sees it, so a refused text stays on the forge until the worker rewrites it; EDI only keeps the request from counting as ready.
+- Good: a description an agent rewrites after the done, with an attribution line or internal text, no longer passes for ready for review, and the worker learns where the line is.
+- Bad: the pipeline posts its description before EDI sees it, so a refused text stays on the forge until the worker rewrites it; EDI only keeps the request from counting as ready, and a rewrite nothing else announces is seen at the next view, up to ten minutes later.
+- Bad: each view of an open request costs a second forge call for its text, and gitleaks runs again whenever the head or the text changes.
+- Bad: a commit message, story file, decision record, tracker text or request text of a project other than EDI cannot say "brief", even as an adjective, and says "short" or "summary" instead.
+- Bad: a sign-off naming a person whose name is one of the listed words, such as "Devin", is refused and must be written without the trailer.
 - Bad: `edi publish-check` runs only in a registered clone or an isolated copy, from its top level, so a checkout outside EDI's home, the captain's own checkout included, is checked through its push's hook only once it is registered; and a listed term equal to a project's own name no longer guards that project.
 - Bad: the path check keeps the core from running git in a directory a caller chose; a worker runs as the captain's own user and can still run git anywhere itself.
 - Bad: the CI job builds `edi-core` before it scans.
@@ -98,3 +118,4 @@ When the deny-list is reworked, which the captain has asked for, or EDI pushes f
 - 03/11/2026: a new module's parent reference to its own reactor's SNAPSHOT version was refused at done and push, though every sibling module carries the same line, so the captain allowed it (D82 A) and the guard and the done admit it (EDI-167).
 - 04/11/2026: gitleaks reported nothing for a generated AWS key that spelt FALSE, since its global allowlist matches a value that starts with true, holds false or ends in null, whatever the case, so a generated secret is drawn again until that allowlist no longer lets it through (EDI-177).
 - 24/11/2026: a project's story files carried the captain into its tracker, copied from the briefs, so a push, a request's text and a tracker write of any project but EDI are refused when they carry "captain", "commander" or an internal decision or question code, on the captain's word of 9 November 2026 (EDI-237).
+- 01/12/2026: a merged request carried a "Generated with" line the pipeline's agent wrote after the done, and others carried home paths, the word "brief" and decision codes, so one list of attribution lines serves the commit hook and the text check of every project, the vocabulary gains "brief", a delivered request's text is read again whenever its head or text changes, and every agent EDI starts runs with attribution off, on the captain's word of 24 November 2026 and his answer Q6 A (EDI-331).

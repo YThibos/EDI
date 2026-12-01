@@ -27,7 +27,7 @@ class PipelineGuardTest {
     void guardsThePipelinesAgentWithThePreToolHookUnderTheHomeItNames() throws IOException {
         EdiHome home = new EdiHome(directory.resolve("edi home"));
 
-        Path settings = PipelineGuard.settingsWrittenFor(home, JSON);
+        Path settings = PipelineAgentSettings.settingsWrittenFor(home, JSON);
         JsonNode guard = JSON.readTree(Files.readString(settings)).path("hooks").path("PreToolUse").get(0);
 
         assertThat(settings).isEqualTo(home.root().resolve("state/pipeline/settings.json"));
@@ -36,35 +36,44 @@ class PipelineGuardTest {
     }
 
     @Test
+    void switchesTheAssistantsAttributionOffForCommitsAndPullRequests() throws IOException {
+        EdiHome home = new EdiHome(directory.resolve("edi home"));
+
+        Path settings = PipelineAgentSettings.settingsWrittenFor(home, JSON);
+
+        assertThat(JSON.readTree(Files.readString(settings)).path("attribution")).hasToString("{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false}");
+    }
+
+    @Test
     void quotesAHomeThatHoldsAQuote() throws IOException {
         EdiHome home = new EdiHome(directory.resolve("the captain's home"));
 
-        Path settings = PipelineGuard.settingsWrittenFor(home, JSON);
+        Path settings = PipelineAgentSettings.settingsWrittenFor(home, JSON);
 
         assertThat(JSON.readTree(Files.readString(settings)).path("hooks").path("PreToolUse").get(0).path("hooks").get(0).path("command").asString())
                 .isEqualTo("EDI_HOME='" + directory + "/the captain'\\''s home' edi hook pre-tool-use");
     }
 
     @Test
-    void leavesSettingsThatAlreadyHoldTheGuardInPlace() throws IOException {
+    void leavesSettingsThatAlreadyHoldWhatTheyShouldInPlace() throws IOException {
         EdiHome home = new EdiHome(directory.resolve("edi home"));
-        Path settings = PipelineGuard.settingsWrittenFor(home, JSON);
+        Path settings = PipelineAgentSettings.settingsWrittenFor(home, JSON);
         String guard = Files.readString(settings);
         Files.setPosixFilePermissions(settings, PosixFilePermissions.fromString("r--------"));
 
-        PipelineGuard.settingsWrittenFor(home, JSON);
+        PipelineAgentSettings.settingsWrittenFor(home, JSON);
 
         assertThat(settings).hasContent(guard);
     }
 
     @Test
-    void replacesSettingsThatNoLongerHoldTheGuard() throws IOException {
+    void replacesSettingsThatNoLongerHoldWhatTheyShould() throws IOException {
         EdiHome home = new EdiHome(directory.resolve("edi home"));
         Path settings = home.pipelineAgentSettings();
         Files.createDirectories(settings.getParent());
         Files.writeString(settings, "{}\n");
 
-        PipelineGuard.settingsWrittenFor(home, JSON);
+        PipelineAgentSettings.settingsWrittenFor(home, JSON);
 
         assertThat(JSON.readTree(Files.readString(settings)).path("hooks").path("PreToolUse").get(0).path("hooks").get(0).path("command").asString())
                 .isEqualTo("EDI_HOME='" + home.root() + "' edi hook pre-tool-use");

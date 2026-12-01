@@ -112,6 +112,7 @@ import io.github.ythibos.edi.application.delivery.LandedWorkCheck;
 import io.github.ythibos.edi.application.delivery.ObservePipelines;
 import io.github.ythibos.edi.application.delivery.PushedWorkCheck;
 import io.github.ythibos.edi.application.delivery.RecountTaskCosts;
+import io.github.ythibos.edi.application.delivery.RequestTextWatch;
 import io.github.ythibos.edi.application.delivery.TaskCosts;
 import io.github.ythibos.edi.application.dispatch.AwayLimit;
 import io.github.ythibos.edi.application.dispatch.DispatchTask;
@@ -906,7 +907,11 @@ public final class TestHome {
 
     public FollowMerges followMerges() {
         return new FollowMerges(tasks, deliveries, events, registry, workerContext(), forges(), deliveryRecords(), cloneRefreshes(), cleanUpTask(),
-                landedWork(), taskStages(), followUpDecision(), clock, transaction);
+                landedWork(), taskStages(), followUpDecision(), requestTextWatch(), clock, transaction);
+    }
+
+    public RequestTextWatch requestTextWatch() {
+        return new RequestTextWatch(workerContext(), forges(), publishCheck(), deliveries, events, ruleFirings, steerWorker(), clock, transaction);
     }
 
     public FollowUpDecision followUpDecision() {

@@ -3,6 +3,7 @@ package io.github.ythibos.edi.domain.delivery;
 import java.time.Instant;
 import java.util.Objects;
 
+import io.github.ythibos.edi.domain.publish.TextVerdict;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
 
@@ -16,7 +17,9 @@ public record Delivery(
         String landedCommit,
         String stackedOn,
         Instant recordedAt,
-        Instant observedAt) {
+        Instant observedAt,
+        String textRead,
+        boolean textRefused) {
 
     public Delivery {
         Objects.requireNonNull(task, "A delivery is the delivery of a task.");
@@ -28,7 +31,7 @@ public record Delivery(
 
     public static Delivery of(TaskId task, MergeRequestView view, BaseBranch base, Instant at) {
         return new Delivery(task, view.address(), view.draft(), view.headCommit(), view.checks(), view.state(), view.landedCommit(),
-                view.stackedOn(base), at, at);
+                view.stackedOn(base), at, at, null, false);
     }
 
     public Delivery observed(MergeRequestView view, BaseBranch base, Instant at) {
@@ -36,7 +39,16 @@ public record Delivery(
             throw new IllegalArgumentException("The delivery of " + task + " is " + address + ", not " + view.address() + ".");
         }
         return new Delivery(task, address, view.draft(), view.headCommit(), view.checks(), view.state(), view.landedCommit(),
-                view.stackedOn(base), recordedAt, at);
+                view.stackedOn(base), recordedAt, at, textRead, textRefused);
+    }
+
+    public Delivery withTextRead(String reading, TextVerdict verdict) {
+        return new Delivery(task, address, draft, headCommit, checks, state, landedCommit, stackedOn, recordedAt, observedAt, reading,
+                !verdict.allowsPosting());
+    }
+
+    public boolean hasRead(String reading) {
+        return reading.equals(textRead);
     }
 
     public boolean checksPassed() {

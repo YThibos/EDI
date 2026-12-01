@@ -114,6 +114,7 @@ public enum Rule {
     CO_AUTHOR_TRAILER(RuleArea.COMMIT, "A commit carries no Co-authored-by line (I-09)."),
     MODEL_SIGN_OFF(RuleArea.COMMIT, "A Signed-off-by line names a person, never a model, an agent or a tool (I-09)."),
     GENERATED_WITH_LINE(RuleArea.COMMIT, "A commit carries no \"Generated with\" line (I-09)."),
+    ASSISTANT_ADDRESS(RuleArea.COMMIT, "A commit never carries the coding assistant's address (I-09)."),
     COMMAND_ARGUMENTS(RuleArea.COMMAND, "An edi command runs only with options and parameters it can read.");
 
     private final RuleArea area;

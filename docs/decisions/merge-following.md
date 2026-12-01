@@ -15,6 +15,7 @@ The captain may mark a request ready and merge it before the worker reports done
 Once it is recorded, each such run change and status report views the open request again, so EDI keeps its draft flag as the forge shows it and follows a merge or a closure it finds (`FollowMerges.followTheRequestOf`).
 `DeliveryRound` asks `FollowMerges` every `edi.delivery.drafts` (PT10M by default) to view each open delivery of a task in flight, on the account its project binds now; only an exact `merged` state counts.
 Each view of an open request saves its head, draft flag and head checks as the forge shows them, so the request stays current after the done as before it.
+Each recording and each view of an open request also reads its title and description, and checks them again whenever its head or text changed, so a text the pipeline rewrites after the done is caught and its worker woken ([publish-guard](publish-guard.md)).
 A request counts as the task landing only when the forge shows it merged into the task's base branch (`MergeRequestView.isMergedIntoTheBase`).
 Each request is saved with the branch it targets when that is not the base (`Delivery.stackedOn`, null otherwise), and a merge into any other branch is saved as merged but not landed (`Delivery.isLanded`): no `DraftMerged`, no stage move, no clone refresh and no wake, so the task stays in flight and its isolated copy stays.
 `edi merged` refuses such a merge, naming the branch it landed on, and `edi deliver` opens a fresh draft to the base past it, refusing only a request already merged into the base.
@@ -48,7 +49,7 @@ No brief is written on a base that lacks the work just merged, however the merge
 ## Consequences
 
 - Good: the whole tail of a delivery, from merge to a cleaned-up task, runs without the captain saying anything.
-- Bad: up to ten minutes pass between a merge and EDI's notice when the captain says nothing and the task's pipeline and worker are quiet, and each status report and run change of a task with an open request costs one forge call.
+- Bad: up to ten minutes pass between a merge and EDI's notice when the captain says nothing and the task's pipeline and worker are quiet, and each status report and run change of a task with an open request costs two forge calls, one for the request and one for its text.
 - Bad: a merge commit that never reaches the base, such as one rewritten on the forge, blocks the project until the captain clears it.
 
 ## When to revisit
@@ -65,3 +66,4 @@ When the forges offer a cheap local notification of a new or merged request.
 - 18/11/2026: a view saves the checks the forge shows on the request's head, so a request whose run ended before it saw them reads as ready and failed checks hold it ([fleet-snapshot](fleet-snapshot.md), EDI-265).
 - 24/11/2026: a request targeting another branch than the base is saved with that branch, and its merge is no landing of the task (EDI-244).
 - 24/11/2026: a merge with commits after its head raises the follow-up decision, and a refused clean-up is tried again every round instead of once (EDI-70).
+- 01/12/2026: the pipeline rewrote a request's description after the done with an attribution line, so each view of an open request reads its text again ([publish-guard](publish-guard.md), EDI-331).

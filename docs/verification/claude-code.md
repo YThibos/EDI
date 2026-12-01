@@ -250,6 +250,16 @@ Claude Code ran through `env -i` or with `CLAUDE_CONFIG_DIR` named on the comman
 - So a resume runs on the login that holds the session's transcript, and the transcript path of a worker's first hook shows which directory it really runs on.
 - A worker on a directory whose first run is unfinished stops on the theme picker and is seen only as a missed launch, so EDI checks the global configuration before it asks `claude auth status`, which would otherwise write that file itself.
 
+## The attribution setting, from the settings reference, on 01/12/2026
+
+Read from the settings reference on code.claude.com on 1 December 2026, not verified by a run.
+
+- `attribution` is an object of `commit` and `pr` strings and a `sessionUrl` Boolean, or `false` to hide all attribution, which needs v2.1.281 or later; a file earlier versions also read sets `commit` and `pr` to empty strings and `sessionUrl` to `false`, the form EDI writes.
+- Left unset, `commit` adds a `Co-Authored-By` trailer naming the model with the assistant's no-reply address, and `pr` adds a "Generated with" line naming Claude Code; an empty string hides either.
+- `sessionUrl` defaults to `true` and adds the session link, as a `Claude-Session` trailer on commits and a URL in a pull request's description, for cloud or Remote Control sessions.
+- `includeCoAuthoredBy` has been deprecated since v2.0.62 in favour of `attribution`.
+- A key given with `--settings` overrides the same key in the project and user settings files and yields only to managed settings.
+
 ## The anchor across a background relaunch, on 2.1.322
 
 Read on Claude Code 2.1.322 on WSL2, 13/11/2026, for the anchor's channel ([primary-startup-context](../decisions/primary-startup-context.md)).

@@ -59,12 +59,13 @@ public class FollowMerges {
     private final LandedWorkCheck landedWork;
     private final TaskStages stages;
     private final FollowUpDecision followUp;
+    private final RequestTextWatch requestTexts;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public FollowMerges(TaskStore tasks, DeliveryStore deliveries, EventLog events, ProjectRegistry registry, WorkerContext context, Forges forges,
             DeliveryRecords records, CloneRefreshes refreshes, CleanUpTask cleanUp, LandedWorkCheck landedWork, TaskStages stages,
-            FollowUpDecision followUp, Clock clock, TransactionTemplate transaction) {
+            FollowUpDecision followUp, RequestTextWatch requestTexts, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.deliveries = deliveries;
         this.events = events;
@@ -77,6 +78,7 @@ public class FollowMerges {
         this.landedWork = landedWork;
         this.stages = stages;
         this.followUp = followUp;
+        this.requestTexts = requestTexts;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -296,11 +298,10 @@ public class FollowMerges {
     }
 
     private void recordedUnlessHeld(TaskId task, MergeRequestView request, Actor actor) {
-        transaction.executeWithoutResult(_ -> {
-            if (!records.holdsAsTheForgeShowsIt(task, request)) {
-                records.recorded(task, request, actor);
-            }
-        });
+        Optional<Delivery> recorded = transaction.execute(_ -> records.holdsAsTheForgeShowsIt(task, request)
+                ? Optional.<Delivery>empty()
+                : Optional.of(records.recorded(task, request, actor)));
+        recorded.ifPresent(requestTexts::readAgain);
     }
 
     private MergedWork recordedAndFollowed(TaskId task, MergeRequestView request, Actor actor) {
@@ -337,7 +338,7 @@ public class FollowMerges {
     }
 
     private void keptAsTheForgeShowsIt(Delivery recorded, MergeRequestView request) {
-        transaction.executeWithoutResult(_ -> records.observed(recorded, request, clock.now()));
+        requestTexts.readAgain(transaction.execute(_ -> records.observed(recorded, request, clock.now())));
     }
 
     private void observedOnItsOwn(Delivery delivery) {

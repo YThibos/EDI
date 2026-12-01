@@ -21,12 +21,14 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.application.dispatch.WorktreeHooks;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Launch;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.Route;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.LoginName;
@@ -270,7 +272,7 @@ class TmuxClaudeRuntimeTest {
 
     private Path hooksWithTheCommitMessageCheck() throws IOException {
         Path hooks = Files.createDirectories(directory.resolve("hooks"));
-        executable(hooks.resolve("commit-msg"), resource("git-hooks/commit-msg").replace("@WORK_KEY@", "HRN-3"));
+        executable(hooks.resolve("commit-msg"), WorktreeHooks.commitMsgHookFor(WorkKey.parse("HRN-3")));
         return hooks;
     }
 
