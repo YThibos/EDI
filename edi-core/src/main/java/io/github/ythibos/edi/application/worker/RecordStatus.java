@@ -75,8 +75,8 @@ public class RecordStatus {
     private void moveTheStage(Worker reported, StatusReport report, Optional<ClaimedDone> claimed, Instant now) {
         if (reported.hadItsDoneAccepted()) {
             claimed.ifPresent(done -> handovers.delivered(reported.id(), done, Actor.worker(reported.id()), now));
-        } else if (report.state() == StatusState.WORKING) {
-            handovers.backAtWork(reported.id(), Actor.worker(reported.id()), now);
+        } else if (!report.isDone()) {
+            handovers.reportedAfterItsDone(reported.id(), report.state(), Actor.worker(reported.id()), now);
         }
     }
 

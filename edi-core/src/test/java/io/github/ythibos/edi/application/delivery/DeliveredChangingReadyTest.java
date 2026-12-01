@@ -13,6 +13,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import io.github.ythibos.edi.application.delivery.DoneClaims.ClaimedDone;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
@@ -26,6 +28,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
+import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.StageReached;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -282,14 +285,26 @@ class DeliveredChangingReadyTest {
         assertThat(whyChanging()).isEqualTo("a steer was sent; steer 1 not acknowledged");
     }
 
-    @Test
-    void aWorkerBackAtWorkChangesTheRequest() throws IOException {
+    @ParameterizedTest
+    @CsvSource({
+            "working, , its worker is back at work",
+            "resolved, HRN-3-cap, its worker is back at work",
+            "failed, , its worker reported failed",
+            "blocked, HRN-3-cap, its worker is blocked",
+            "needs-decision, HRN-3-cap, its worker asks a question",
+            "paused, , its worker paused"
+    })
+    void anyStatusButDoneAfterTheDoneChangesTheRequest(String state, String key, String why) throws IOException {
         Request lamp = readyRequest();
 
-        home.recordStatus().report(lamp.worker().id(), StatusState.WORKING, null, null, "Fitting the cap after all.");
+        home.recordStatus().report(lamp.worker().id(), StatusState.named(state), key == null ? null : new StatusKey(key),
+                TestHome.START.plus(Duration.ofHours(1)), "The cap does not fit after all.");
 
         assertThat(stage()).isEqualTo(TaskStage.CHANGING);
-        assertThat(whyChanging()).isEqualTo("its worker is back at work");
+        assertThat(home.events().stagesOf(LAMP)).extracting(StageReached::stage, StageReached::reason).last()
+                .isEqualTo(tuple(TaskStage.CHANGING, why));
+        assertThat(home.fleetSnapshot().snapshot().waiting().reviews()).isEmpty();
+        assertThat(whyChanging()).isEqualTo(why);
     }
 
     @Test

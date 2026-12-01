@@ -12,6 +12,7 @@ import io.github.ythibos.edi.application.delivery.DoneClaims.ClaimedDone;
 import io.github.ythibos.edi.application.task.TaskStages;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
+import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.ChangeCause;
 import io.github.ythibos.edi.domain.task.StageTrigger.Change;
 import io.github.ythibos.edi.domain.task.Task;
@@ -43,8 +44,8 @@ public class HandoverStages {
         }
     }
 
-    public void backAtWork(WorkerId worker, Actor actor, Instant at) {
-        changed(worker.task(), ChangeCause.WORKER_WORKING, actor, at);
+    public void reportedAfterItsDone(WorkerId worker, StatusState state, Actor actor, Instant at) {
+        changed(worker.task(), ChangeCause.ofItsWorkerReporting(state), actor, at);
     }
 
     public boolean changed(TaskId id, ChangeCause cause, Actor actor, Instant at) {

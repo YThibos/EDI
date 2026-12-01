@@ -567,8 +567,8 @@ class FleetSnapshotQueryTest {
         home.events().record(new StatusReported(task.id(), reported.id(), report), Actor.worker(reported.id()), TestHome.START);
         if (reported.hadItsDoneAccepted()) {
             Handovers.delivered(home, reported.id());
-        } else if (state == StatusState.WORKING) {
-            home.handoverStages().backAtWork(reported.id(), Actor.worker(reported.id()), TestHome.START);
+        } else if (!report.isDone()) {
+            home.handoverStages().reportedAfterItsDone(reported.id(), state, Actor.worker(reported.id()), TestHome.START);
         }
     }
 
