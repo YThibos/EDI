@@ -353,7 +353,7 @@ class FleetSnapshotQueryTest {
         home.workerInbox().acknowledge(worker.id(), 1);
         home.workerInbox().acknowledge(worker.id(), 2);
         FleetSnapshot acknowledged = observedOnTheForge(lamp);
-        report(lamp, StatusState.DONE);
+        reportDone(lamp);
         FleetSnapshot doneAgain = observedOnTheForge(lamp);
 
         assertThat(steered.waiting().reviews()).isEmpty();
@@ -371,10 +371,10 @@ class FleetSnapshotQueryTest {
         Task shade = WorkerFixtures.queuedShip("hang-shade", "harness", "HRN-4");
         WorkerFixtures.servingWorkerOn(home, shade, CategoryId.IMPLEMENTATION);
         home.deliveries().save(Delivery.of(shade.id(), firstPassDraft(), new BaseBranch("main"), TestHome.START));
-        report(lamp, StatusState.WORKING);
+        backAtWork(lamp);
 
         FleetSnapshot backAtWork = observedOnTheForge(lamp);
-        report(lamp, StatusState.DONE);
+        reportDone(lamp);
         FleetSnapshot doneAgain = observedOnTheForge(lamp);
 
         assertThat(backAtWork.waiting().reviews()).isEmpty();
@@ -391,7 +391,7 @@ class FleetSnapshotQueryTest {
         Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
         WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.MECHANICAL);
         home.deliveries().save(Delivery.of(lamp.id(), requestIn(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
-        report(lamp, StatusState.DONE);
+        reportDone(lamp);
 
         FleetSnapshot checking = home.fleetSnapshot().snapshot();
 
@@ -404,12 +404,12 @@ class FleetSnapshotQueryTest {
         Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
         WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.MECHANICAL);
         home.deliveries().save(Delivery.of(lamp.id(), requestIn(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
-        report(lamp, StatusState.DONE);
+        reportDone(lamp);
         checkTheMechanicalDone(lamp, true);
 
         WaitingOnTheCaptain accepted = home.fleetSnapshot().snapshot().waiting();
-        report(lamp, StatusState.WORKING);
-        report(lamp, StatusState.DONE);
+        backAtWork(lamp);
+        reportDone(lamp);
         FleetSnapshot checkedAgain = home.fleetSnapshot().snapshot();
         checkTheMechanicalDone(lamp, false);
         FleetSnapshot refused = home.fleetSnapshot().snapshot();
@@ -556,20 +556,22 @@ class FleetSnapshotQueryTest {
         Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
         WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
         home.deliveries().save(Delivery.of(lamp.id(), requestIn(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
-        report(lamp, StatusState.DONE);
+        reportDone(lamp);
         return lamp;
     }
 
-    private void report(Task task, StatusState state) {
-        StatusReport report = new StatusReport(state, null, null, "Fitting the lamp.");
+    private void reportDone(Task task) {
+        StatusReport report = new StatusReport(StatusState.DONE, null, null, "Fitted the lamp.");
         Worker reported = home.workers().latestOf(task.id()).orElseThrow().reported(report, TestHome.START);
         home.workers().update(reported);
         home.events().record(new StatusReported(task.id(), reported.id(), report), Actor.worker(reported.id()), TestHome.START);
         if (reported.hadItsDoneAccepted()) {
             Handovers.delivered(home, reported.id());
-        } else if (!report.isDone()) {
-            home.handoverStages().reportedAfterItsDone(reported.id(), state, Actor.worker(reported.id()), TestHome.START);
         }
+    }
+
+    private void backAtWork(Task task) {
+        home.recordStatus().report(home.workers().latestOf(task.id()).orElseThrow().id(), StatusState.WORKING, null, null, "Fitting the lamp.");
     }
 
     private FleetSnapshot observedOnTheForge(Task task) {
