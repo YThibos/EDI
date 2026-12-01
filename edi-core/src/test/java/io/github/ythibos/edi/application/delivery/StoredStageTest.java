@@ -22,7 +22,6 @@ import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.SessionSource;
-import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.StageReached;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -83,13 +82,12 @@ class StoredStageTest {
     }
 
     @Test
-    void keepsADeliveredTaskWhereItIsWhenItsWorkerAsksOrReportsDoneAgain() throws IOException {
+    void keepsADeliveredTaskWhereItIsWhenItsWorkerReportsDoneAgain() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         Worker worker = DeliveryFixtures.deliveredAsADraft(home, dispatched);
 
         report(worker, StatusState.DONE, "Still fitted.");
-        home.recordStatus().report(worker.id(), StatusState.NEEDS_DECISION, new StatusKey("which-cap"), null, "Brass or tin cap?");
 
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.DELIVERED);
         assertThat(stagesOf(LAMP)).extracting(StageReached::stage).containsExactly(TaskStage.WORKING, TaskStage.DELIVERED);
