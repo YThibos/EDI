@@ -6,9 +6,12 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
@@ -17,6 +20,7 @@ import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.publish.PublishCheck;
 import io.github.ythibos.edi.application.worker.SteerWorker;
 import io.github.ythibos.edi.application.worker.WorkerContext;
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
@@ -29,6 +33,8 @@ import io.github.ythibos.edi.domain.rule.RuleFired;
 
 @Service
 public class RequestTextWatch {
+
+    private static final Logger LOG = LoggerFactory.getLogger(RequestTextWatch.class);
 
     private final WorkerContext context;
     private final Forges forges;
@@ -57,6 +63,14 @@ public class RequestTextWatch {
         if (!seen.isOpen()) {
             return;
         }
+        try {
+            checkedUnlessAlreadyRead(seen);
+        } catch (Refusal | ProgramFailure unread) {
+            LOG.warn("Could not read the text of the request of {}: {}", seen.task(), unread.getMessage());
+        }
+    }
+
+    private void checkedUnlessAlreadyRead(Delivery seen) {
         ProjectEntry project = transaction.execute(_ -> context.of(seen.task()).project());
         RequestText text = textOf(project.requireForge(), seen);
         String reading = readingOf(seen, text);

@@ -128,6 +128,20 @@ class FollowMergesTest {
     }
 
     @Test
+    void keepsTheAcceptedRequestAsTheForgeShowsItWhenTheForgeCannotGiveItsText() throws IOException {
+        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        DeliveryFixtures.deliveredAsADraft(home, dispatched);
+        MergeRequestView ready = home.forge().marksReady(home.deliveries().of(LAMP).orElseThrow().address());
+        home.forge().cannotShow(ready.address());
+
+        home.followMerges().followTheAcceptedRequest(LAMP, ready);
+
+        assertThat(home.deliveries().of(LAMP).orElseThrow().draft()).isFalse();
+        assertThat(home.eventTypesOf(LAMP)).doesNotContain("RequestTextRefused");
+    }
+
+    @Test
     void recordsARequestStackedOnAnotherBranchWithItsTargetAndKeepsWatchingTheTask() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
