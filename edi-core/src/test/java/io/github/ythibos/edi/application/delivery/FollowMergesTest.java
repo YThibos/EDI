@@ -128,6 +128,23 @@ class FollowMergesTest {
     }
 
     @Test
+    void keepsTheRefusalOfARequestTextWhenAnEarlierLookAtTheRequestIsRecordedAfterIt() throws IOException {
+        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        DeliveryFixtures.deliveredAsADraft(home, dispatched);
+        home.followMerges().watchTheOpenDrafts();
+        Delivery lookedAtEarlier = home.deliveries().of(LAMP).orElseThrow();
+        MergeRequestView ready = home.forge().marksReady(lookedAtEarlier.address());
+        home.forge().describes(ready.address(), new RequestText("HRN-3 Fit the lamp", "Fits the lamp.\n\n\uD83E\uDD16 Generated with an AI assistant\n"));
+        home.followMerges().followTheRequestOf(LAMP);
+
+        home.transaction().executeWithoutResult(_ -> home.deliveryRecords().observed(lookedAtEarlier, ready, home.clock().now()));
+
+        assertThat(home.deliveries().of(LAMP).orElseThrow().textRefused()).isTrue();
+        assertThat(home.deliveries().of(LAMP).orElseThrow().draft()).isFalse();
+    }
+
+    @Test
     void keepsTheAcceptedRequestAsTheForgeShowsItWhenTheForgeCannotGiveItsText() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
