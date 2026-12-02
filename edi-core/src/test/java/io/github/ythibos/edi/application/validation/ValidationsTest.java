@@ -34,6 +34,7 @@ import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
 import io.github.ythibos.edi.domain.validation.ValidationRole;
+import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.validation.VerifyCheck;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.FixtureRepository;
@@ -243,6 +244,35 @@ class ValidationsTest {
     }
 
     @Test
+    void leavesTheValidationRunningWithItsPinnedWorktreeWhenTheCoreStopsAfterItsLastExitIsRecorded() throws IOException {
+        WorkerFixtures.harnessWith(home, SHADOW, "ciRuns: false", "nativeBuild: " + NATIVE_BUILD).queueingValidationsByHand();
+        build.stoppingTheCoreDuring(NATIVE_BUILD);
+        WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
+        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"), "review");
+        assertThatThrownBy(home::verifyTheQueuedValidations).isInstanceOf(ProgramFailure.class);
+        assertThat(Thread.interrupted()).as("the stop interrupts the thread that runs the stage").isTrue();
+        everyExitRecorded(LAMP);
+        Path pinned = home.home().pinnedWorktreeOf(new ValidationId(1));
+        TestHome restarted = home.restarted().buildingWith(build).queueingValidationsByHand();
+        restarted.validationQueue().resumeTheUnfinished();
+
+        Thread.currentThread().interrupt();
+        restarted.verifyTheQueuedValidations();
+        boolean stoppedWithTheCore = Thread.interrupted();
+        ValidationOutcome afterTheStop = restarted.validations().latestOf(LAMP).orElseThrow().outcome();
+        boolean keptAfterTheStop = pinned.toFile().isDirectory();
+        restarted.validationQueue().resumeTheUnfinished();
+        restarted.verifyTheQueuedValidations();
+
+        assertThat(stoppedWithTheCore).isTrue();
+        assertThat(afterTheStop).isEqualTo(ValidationOutcome.RUNNING);
+        assertThat(keptAfterTheStop).isTrue();
+        assertThat(restarted.validations().latestOf(LAMP).orElseThrow().outcome()).isEqualTo(ValidationOutcome.PASSED);
+        assertThat(pinned).doesNotExist();
+        assertThat(build.commandsRun()).containsExactly("true", NATIVE_BUILD);
+    }
+
+    @Test
     void runsTheVerifyCommandsOfTwoValidationsOneAfterTheOther() throws IOException, InterruptedException {
         WorkerFixtures.harnessWith(home, SHADOW, "quickChecks: " + QUICK_CHECKS);
         build.holdingTheFirstRun().expectingRuns(2);
@@ -278,6 +308,15 @@ class ValidationsTest {
         RegisteredForge forge = home.registry().entryOf(HARNESS).requireForge();
         MergeRequestView view = home.forge().opensADraft(forge, home.dispatches().of(task).orElseThrow().branch(), new BaseBranch(target), head);
         home.deliveries().save(Delivery.of(task, view, new BaseBranch("main"), TestHome.START));
+    }
+
+    private void everyExitRecorded(TaskId task) {
+        Validation validation = home.validations().latestOf(task).orElseThrow();
+        ValidationStage verify = validation.verify();
+        for (CommandEvidence unrecorded : verify.commandsToRun()) {
+            verify = verify.withEvidence(unrecorded.startedAt(TestHome.START).exitedWith(0, TestHome.START.plusSeconds(1)));
+        }
+        home.validations().save(validation.withStage(verify));
     }
 
     private Validation onlyValidationOf(TaskId task) {

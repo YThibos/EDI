@@ -68,7 +68,7 @@ public class VerifyStage {
         } finally {
             discardUnlessTheCoreStops(clone, id);
         }
-        transaction.executeWithoutResult(_ -> finish(validations.get(id)));
+        finishUnlessTheCoreStops(id);
     }
 
     public void couldNotRun(ValidationId id, String why) {
@@ -153,8 +153,18 @@ public class VerifyStage {
 
     private void discardUnlessTheCoreStops(Path clone, ValidationId id) {
         Path worktree = home.pinnedWorktreeOf(id);
-        if (!Thread.currentThread().isInterrupted() && Files.isDirectory(worktree)) {
+        if (!theCoreStops() && Files.isDirectory(worktree)) {
             git.discardWorktree(clone, worktree);
+        }
+    }
+
+    private static boolean theCoreStops() {
+        return Thread.currentThread().isInterrupted();
+    }
+
+    private void finishUnlessTheCoreStops(ValidationId id) {
+        if (!theCoreStops()) {
+            transaction.executeWithoutResult(_ -> finish(validations.get(id)));
         }
     }
 
