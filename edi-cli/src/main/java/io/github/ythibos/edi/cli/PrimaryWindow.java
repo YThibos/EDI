@@ -19,23 +19,28 @@ final class PrimaryWindow {
     }
 
     int open(PrimaryLaunch launch) {
-        if (insideTmux) {
-            int opened = LocalPrograms.runAttached(newSession(launch), launch.directory(), Map.of());
-            return opened == 0 ? switchTo(launch) : opened;
-        }
-        return LocalPrograms.runAttached(newSession(launch), launch.directory(), Map.of());
+        return openingSteps(launch).stream()
+                .mapToInt(step -> LocalPrograms.runAttached(step, launch.directory(), Map.of()))
+                .filter(outcome -> outcome != 0)
+                .findFirst()
+                .orElse(0);
+    }
+
+    List<List<String>> openingSteps(PrimaryLaunch launch) {
+        return List.of(newSession(launch), clientJoining(launch));
     }
 
     List<String> newSession(PrimaryLaunch launch) {
-        List<String> command = new ArrayList<>(List.of("tmux", "new-session"));
-        if (insideTmux) {
-            command.add("-d");
-        }
+        List<String> command = new ArrayList<>(List.of("tmux", "new-session", "-d"));
         command.addAll(List.of("-s", launch.session(), "-c", launch.directory().toString(), "-e", homeVariable(), "-e", launch.launchKeyVariable()));
         command.addAll(List.of("env", upLaunch.environmentSetting()));
         command.addAll(launch.claude());
         command.addAll(terminalTitledBySessionName(launch.session()));
         return command;
+    }
+
+    private List<String> clientJoining(PrimaryLaunch launch) {
+        return List.of("tmux", insideTmux ? "switch-client" : "attach-session", "-t", launch.session());
     }
 
     private String homeVariable() {
@@ -44,9 +49,5 @@ final class PrimaryWindow {
 
     private static List<String> terminalTitledBySessionName(String session) {
         return List.of(";", "set-option", "-t", session, "set-titles", "on", ";", "set-option", "-t", session, "set-titles-string", "#S");
-    }
-
-    private static int switchTo(PrimaryLaunch launch) {
-        return LocalPrograms.runAttached(List.of("tmux", "switch-client", "-t", launch.session()), launch.directory(), Map.of());
     }
 }
