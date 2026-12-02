@@ -242,7 +242,7 @@ public class FollowMerges {
         events.record(new DraftMerged(delivery.task(), view.address(), view.landedCommit()), actor, now);
         Task task = movedToMerged(delivery.task(), view, merge, actor, now);
         refreshes.awaitTheMergeOf(task, view, now);
-        return new LandingRecording(merged, baseMoves.afterTheMergeOf(task, view, actor, now));
+        return new LandingRecording(merged, baseMoves.afterTheMergeOf(view, actor, now));
     }
 
     private Delivery announcedOnce(LandingRecording recorded) {

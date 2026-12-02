@@ -23,7 +23,8 @@ EDI does not watch that branch reach the base, so the refusal and every surface 
 Only a merge into the base hands the work over, so the clean-up refuses while the worker still works, and the worker's done stays refused while its request targets another branch.
 Like a closed request, a request merged elsewhere is no longer the task's followed delivery (`DeliveryRecords.followedDeliveryOf`), so the task's next request from its branch is recorded as soon as it exists, while the merged one, unchanged on the forge, is not recorded again.
 A followed merge into the base moves the task to MERGED ([task-lifecycle](task-lifecycle.md)) and names the branch's commits after the merged head as not landed.
-In the same transaction every other DELIVERED or READY task of the project moves to CHANGING and gets one steer naming the merged request, to merge the base and re-run its pipeline (`BaseMoves`).
+In the same transaction every other DELIVERED or READY task whose open request, in the same repository, targets the branch the request merged into moves to CHANGING and gets one steer naming the merged request, to merge that branch and re-run its pipeline (`BaseMoves`).
+A scout waiting for its clean-up, a task without an open request, a request stacked on another branch, a task on another base and a task whose base EDI cannot look up are all left as they are.
 When there are any, whatever the stage before the merge, the core raises one decision on the task naming them (`WorkAfterTheMergedHead`): deliver them through a follow-up task on a new branch, which lands by its own merged head, after which the task's copy of them is discarded, or discard them at once; both options authorise `discard-work` ([cleanup](cleanup.md)).
 A follow-up after a merge is a new task, since EDI follows one request per task.
 The decision is raised only while the task holds no open decision and no hold, because a raised decision still replaces the task's one hold; otherwise `FollowUpHeldBack` records the commits and wakes the primary, and the core raises its own card in a later delivery round as soon as no decision and no hold is on the task, reading what is pending from the event log, so no card of the primary's can reach a discard; the wait goes once the holds become a set (EDI-87).
@@ -68,4 +69,4 @@ When the forges offer a cheap local notification of a new or merged request.
 - 24/11/2026: a request targeting another branch than the base is saved with that branch, and its merge is no landing of the task (EDI-244).
 - 24/11/2026: a merge with commits after its head raises the follow-up decision, and a refused clean-up is tried again every round instead of once (EDI-70).
 - 01/12/2026: the pipeline rewrote a request's description after the done with an attribution line, so each view of an open request reads its text again ([publish-guard](publish-guard.md), EDI-331).
-- 02/12/2026: a followed merge moves the project's other delivered and ready tasks to CHANGING and steers each worker once (EDI-67).
+- 02/12/2026: a followed merge moves the other delivered and ready tasks with an open request on the moved base to CHANGING and steers each worker once (EDI-67).

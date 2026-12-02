@@ -30,10 +30,6 @@ public record Intake(
         }
     }
 
-    public boolean sharesAProjectWith(Intake other) {
-        return projects.stream().anyMatch(other.projects::contains);
-    }
-
     public Intake keyedOn(WorkKey key) {
         return new Intake(kind, title, projects, key, base, blockedBy, delivery, size);
     }

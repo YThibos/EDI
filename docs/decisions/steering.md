@@ -51,4 +51,4 @@ When Claude Code changes a screen the probe reads, offers a way to push a messag
 - 26/10/2026: a done stopped running ahead of a steer that waits unacknowledged (EDI-52).
 - 25/11/2026: a steer to a delivered or ready task moves it to CHANGING, so its request no longer reads as ready while the steer may change it (EDI-86).
 - 25/11/2026: the core's carry-on message leaves the stage as it is, and a change the core makes to a handed-over task steers its worker once to report done again (EDI-86).
-- 02/12/2026: a followed merge into the base steers every other delivered or ready task of the project once to merge the base and re-run its pipeline (EDI-67).
+- 02/12/2026: a followed merge into the base steers every other delivered or ready task with an open request on that base once to merge the base and re-run its pipeline (EDI-67).

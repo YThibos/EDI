@@ -929,7 +929,7 @@ public final class TestHome {
     }
 
     public BaseMoves baseMoves() {
-        return new BaseMoves(tasks, steerWorker());
+        return new BaseMoves(tasks, deliveries, workerContext(), steerWorker());
     }
 
     public RequestStages requestStages() {

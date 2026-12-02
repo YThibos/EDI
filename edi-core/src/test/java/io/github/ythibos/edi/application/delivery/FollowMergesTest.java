@@ -42,6 +42,7 @@ import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.StageReached;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.task.TaskState;
 import io.github.ythibos.edi.domain.wake.WakeKind;
@@ -58,6 +59,7 @@ class FollowMergesTest {
     private static final TaskId HORN = new TaskId("fit-horn");
     private static final TaskId BELL = new TaskId("fit-bell");
     private static final TaskId MIRROR = new TaskId("fit-mirror");
+    private static final TaskId CAVES = new TaskId("map-caves");
 
     @TempDir
     private Path directory;
@@ -413,6 +415,45 @@ class FollowMergesTest {
         assertThat(home.eventTypesOf(MIRROR)).filteredOn("SteerSent"::equals).hasSize(2);
         assertThat(home.tasks().get(MIRROR).stage()).isEqualTo(TaskStage.CHANGING);
         assertThat(home.eventTypesOf(HORN)).filteredOn("SteerSent"::equals).hasSize(1);
+    }
+
+    @Test
+    void leavesADeliveredScoutOfTheProjectAloneWhenARequestMerges() throws IOException {
+        DispatchOutcome lamp = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository lampCopy = DeliveryFixtures.committedIn(lamp, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        DeliveryFixtures.deliveredAsADraft(home, lamp);
+        DispatchOutcome caves = DeliveryFixtures.dispatched(home, WorkerFixtures.queued(CAVES.value(), TaskKind.SCOUT, "harness", "HRN-5"));
+        Files.writeString(home.home().taskDirectory(CAVES).resolve("report.md"), "The caves run north.\n");
+        Worker scout = home.recordStatus().report(caves.launched().worker().id(), StatusState.DONE, null, null, "The caves are mapped.");
+        assertThat(home.tasks().get(CAVES).stage()).isEqualTo(TaskStage.DELIVERED);
+
+        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), squashedOntoMain(lampCopy));
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(home.tasks().get(CAVES).stage()).isEqualTo(TaskStage.DELIVERED);
+        assertThat(home.workerInbox().read(scout.id())).isEmpty();
+    }
+
+    @Test
+    void movesAReadyTaskOfTheProjectToChangingAndSteersItOnceWhenARequestMerges() throws IOException {
+        DispatchOutcome lamp = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository lampCopy = DeliveryFixtures.committedIn(lamp, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        DeliveryFixtures.deliveredAsADraft(home, lamp);
+        home.clock().advance(Duration.ofMinutes(1));
+        DispatchOutcome horn = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-horn", "harness", "HRN-4"));
+        DeliveryFixtures.committedIn(horn, "horn.txt", "loud\n", "HRN-4 Fit the horn");
+        Worker hornWorker = DeliveryFixtures.deliveredAsADraft(home, horn);
+        home.forge().marksReady(home.deliveries().of(HORN).orElseThrow().address());
+        home.followMerges().watchTheOpenDrafts();
+        assertThat(home.tasks().get(HORN).stage()).isEqualTo(TaskStage.READY);
+
+        MergeRequestView merged = home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), squashedOntoMain(lampCopy));
+        home.followMerges().watchTheOpenDrafts();
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(home.tasks().get(HORN).stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(home.workerInbox().read(hornWorker.id())).singleElement().extracting(InboxMessage::body).asString()
+                .contains(merged.address().url()).contains("merge commit").contains("never a rebase");
     }
 
     @Test
