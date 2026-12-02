@@ -19,8 +19,15 @@ final class PrimaryWindow {
     }
 
     int open(PrimaryLaunch launch) {
-        int opened = LocalPrograms.runAttached(newSession(launch), launch.directory(), Map.of());
-        return opened == 0 ? LocalPrograms.runAttached(clientJoining(launch), launch.directory(), Map.of()) : opened;
+        return openingSteps(launch).stream()
+                .mapToInt(step -> LocalPrograms.runAttached(step, launch.directory(), Map.of()))
+                .filter(outcome -> outcome != 0)
+                .findFirst()
+                .orElse(0);
+    }
+
+    List<List<String>> openingSteps(PrimaryLaunch launch) {
+        return List.of(newSession(launch), clientJoining(launch));
     }
 
     List<String> newSession(PrimaryLaunch launch) {
@@ -32,7 +39,7 @@ final class PrimaryWindow {
         return command;
     }
 
-    List<String> clientJoining(PrimaryLaunch launch) {
+    private List<String> clientJoining(PrimaryLaunch launch) {
         return List.of("tmux", insideTmux ? "switch-client" : "attach-session", "-t", launch.session());
     }
 
