@@ -572,6 +572,38 @@ class DecisionsAndReportingTest {
                     .contains("  Work on survey-lamps - report ready\n").contains("  Work on paint-mast - not landed: " + notLanded + "\n");
         }
 
+        @Test
+        @DisplayName("AT-19 a request whose base moved under it is changing again on every surface, under ongoing with its reason, and nowhere else")
+        void aRequestWhoseBaseMovedShowsAsChangingUnderOngoingOnEverySurface() throws IOException {
+            TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
+            Worker lamp = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
+            home.deliveries().save(Delivery.of(lamp.id().task(), request(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
+            reportDone(home, lamp);
+            home.inOneTransaction(() -> home.steerWorker().baseMovedUnder(lamp.id().task(), anotherRequestMergedIntoMain(), Actor.CORE, TestHome.START));
+
+            String report = captainReport(home, Turn.NONE).replaceAll("\n[║ ]*", " ");
+            ConsoleSitrep onTheConsole = consoleSitrep(home);
+            String digest = digestOf(home);
+            String brief = returnBrief(home);
+
+            String why = "its base moved; steer 1 not acknowledged";
+            assertThat(between(report, "ONGOING", "NEXT")).contains("Work on fit-lamp - changing, back to you when it is ready (" + why + ") - " + REQUEST);
+            assertThat(between(report, "", "ONGOING")).doesNotContain("fit-lamp");
+            assertThat(onTheConsole.reviews()).isEmpty();
+            assertThat(onTheConsole.finishing()).isEmpty();
+            assertThat(onTheConsole.ongoing()).extracting(ConsoleSitrep.Ongoing::task, ConsoleSitrep.Ongoing::state, ConsoleSitrep.Ongoing::comingBack)
+                    .containsExactly(tuple("fit-lamp", "changing", why));
+            assertThat(digest).contains("Waiting on the captain (0)\n").contains("Ongoing (1)\n  changing  fit-lamp  " + REQUEST + "  " + why + "\n")
+                    .doesNotContain("Finishing");
+            assertThat(brief).contains("Running (1)\n  Work on fit-lamp: changing, back to you when it is ready (" + why + ") - " + REQUEST + "\n")
+                    .doesNotContain("Finishing");
+        }
+
+        private static MergeRequestView anotherRequestMergedIntoMain() {
+            MergeRequestAddress address = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 9);
+            return new MergeRequestView(address, MergeRequestState.MERGED, false, "feature/HRN-9", "main", "fed987", HeadChecks.UNDECIDED, "fed987", TestHome.START);
+        }
+
         private static void reportDone(TestHome home, Worker worker) {
             home.workers().update(home.workers().get(worker.id()).orElseThrow().reported(new StatusReport(StatusState.DONE, null, null, "Done."), TestHome.START));
             Handovers.delivered(home, worker.id());
