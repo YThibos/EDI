@@ -411,9 +411,17 @@ public class FollowMerges {
     }
 
     private void followedThrough(List<MergeRequestView> recordedMerges) {
-        recordedMerges.forEach(merged -> othersSteeredOnceTheBaseMoved(merged, Actor.CORE));
+        recordedMerges.forEach(this::othersSteeredOnTheirOwn);
         if (!recordedMerges.isEmpty()) {
             finishEarlierMerges();
+        }
+    }
+
+    private void othersSteeredOnTheirOwn(MergeRequestView merged) {
+        try {
+            othersSteeredOnceTheBaseMoved(merged, Actor.CORE);
+        } catch (Refusal | ProgramFailure unsteered) {
+            LOG.warn("Could not move the other tasks on the base {} moved: {}", merged.address(), unsteered.getMessage());
         }
     }
 

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.ythibos.edi.application.decision.GivenAnswer;
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
+import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.branch.BranchName;
@@ -441,6 +442,30 @@ class FollowMergesTest {
         assertThat(home.workerInbox().read(hornWorker.id())).isEmpty();
         assertThat(home.tasks().get(MIRROR).stage()).isEqualTo(TaskStage.CHANGING);
         assertThat(home.workerInbox().read(mirrorWorker.id())).hasSize(1);
+    }
+
+    @Test
+    void leavesNoChangeBehindOnARequestTheForgeShowsMergedBeforeTheCaptainsWordOnAnother() throws IOException {
+        DispatchOutcome lamp = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository lampCopy = DeliveryFixtures.committedIn(lamp, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        DeliveryFixtures.deliveredAsADraft(home, lamp);
+        home.clock().advance(Duration.ofMinutes(1));
+        DispatchOutcome horn = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-horn", "harness", "HRN-4"));
+        FixtureRepository hornCopy = DeliveryFixtures.committedIn(horn, "horn.txt", "loud\n", "HRN-4 Fit the horn");
+        DeliveryFixtures.deliveredAsADraft(home, horn);
+        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), squashedOntoMain(lampCopy));
+        home.forge().merges(home.deliveries().of(HORN).orElseThrow().address(), squashedOntoMain(hornCopy));
+
+        home.followMerges().mergedSaysTheCaptain("fit-lamp", Actor.PRIMARY);
+        home.followMerges().watchTheOpenDrafts();
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+        assertThat(home.events().stagesOf(HORN)).extracting(StageReached::stage).contains(TaskStage.MERGED).last().isNotEqualTo(TaskStage.CHANGING);
+        assertThat(home.tasks().get(HORN).stage()).isNotEqualTo(TaskStage.CHANGING);
+        assertThat(fleet.waiting().reviews()).extracting(review -> review.task().id()).doesNotContain(HORN);
+        assertThat(fleet.waiting().changingAgain()).extracting(changing -> changing.task().id()).doesNotContain(HORN);
+        assertThat(fleet.waiting().decisions()).extracting(decision -> decision.task().id()).doesNotContain(HORN);
+        assertThat(fleet.changing()).extracting(changing -> changing.task().id()).doesNotContain(HORN);
     }
 
     @Test

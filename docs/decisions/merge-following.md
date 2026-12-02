@@ -71,3 +71,5 @@ When the forges offer a cheap local notification of a new or merged request.
 - 24/11/2026: a merge with commits after its head raises the follow-up decision, and a refused clean-up is tried again every round instead of once (EDI-70).
 - 01/12/2026: the pipeline rewrote a request's description after the done with an attribution line, so each view of an open request reads its text again ([publish-guard](publish-guard.md), EDI-331).
 - 02/12/2026: a followed merge moves the other delivered and ready tasks with an open request on the moved base to CHANGING and steers each worker once (EDI-67).
+- 02/12/2026: the single-merge callers, `edi merged` and the hook paths through `followTheRequestOf`, choose the other tasks from the stored state straight after their own merge, so a request the forge already shows merged but EDI has not recorded may get the one steer before its own merge is observed (EDI-67).
+- 02/12/2026: the ten-minute watch records a whole round of merges first and so avoids that steer, while a forge call per open request on every `edi merged` and hook call was not taken because of its cost (EDI-67).
