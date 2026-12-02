@@ -72,7 +72,7 @@ class PrimaryLaunchKeyTest {
 
         assertThat(Files.readString(tools.resolve(RECORDED))).isEqualTo(LAUNCH_KEY);
         assertThat(launchKeyFile).doesNotExist();
-        assertThat(everyCommandLineOnTheMachine()).noneMatch(commandLine -> commandLine.contains(LAUNCH_KEY));
+        assertThat(everyCommandLineOnTheMachine()).filteredOn(commandLine -> commandLine.contains(LAUNCH_KEY)).isEmpty();
     }
 
     private void installAClaudeThatRecordsItsLaunchKey() throws IOException {
