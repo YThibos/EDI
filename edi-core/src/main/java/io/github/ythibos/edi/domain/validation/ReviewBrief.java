@@ -34,7 +34,7 @@ public record ReviewBrief(Validation validation, List<String> changedPaths, Revi
         return switch (scope.kind()) {
             case WHOLE_CHANGE -> theWholeChange();
             case DELTA -> theDeltaFrom(scope.from());
-            case CONFLICT_FIX -> theConflictFix(scope.from(), scope.merge());
+            case CONFLICT_FIX -> theConflictFix(scope.from(), scope.mergingCommit());
         };
     }
 
@@ -53,12 +53,12 @@ public record ReviewBrief(Validation validation, List<String> changedPaths, Revi
                 + "`, is there for context only.\n";
     }
 
-    private String theConflictFix(String reviewed, String merge) {
-        return "The rounds before this one reviewed the change up to `" + reviewed + "`, and the only commits since are `" + merge + "`, a merge of `"
+    private String theConflictFix(String reviewed, String mergingCommit) {
+        return "The rounds before this one reviewed the change up to `" + reviewed + "`, and the only commits since are `" + mergingCommit + "`, a merge of `"
                 + validation.target() + "`, and the commits after it that make the merged code pass, so you read only the resolution.\n"
                 + "This worktree is pinned at the head `" + validation.head() + "`: read the merge's diff against both its parents with `git show --cc "
-                + merge + "`, and the commits after it with `git log " + merge + ".." + validation.head() + "` and `git diff " + merge + " "
-                + validation.head() + "`; what `" + validation.target() + "` brought in was reviewed in its own requests, and Verify runs the"
+                + mergingCommit + "`, and the commits after it with `git log " + mergingCommit + ".." + validation.head() + "` and `git diff "
+                + mergingCommit + " " + validation.head() + "`; what `" + validation.target() + "` brought in was reviewed in its own requests, and Verify runs the"
                 + " project's checks on the whole head.\n";
     }
 

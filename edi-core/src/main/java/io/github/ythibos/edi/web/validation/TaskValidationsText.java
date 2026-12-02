@@ -64,7 +64,7 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
         return switch (scope.kind()) {
             case WHOLE_CHANGE -> "the whole change";
             case DELTA -> "the delta since " + scope.from();
-            case CONFLICT_FIX -> "the conflict fix of " + scope.merge() + " since " + scope.from();
+            case CONFLICT_FIX -> "the conflict fix of " + scope.mergingCommit() + " since " + scope.from();
         };
     }
 

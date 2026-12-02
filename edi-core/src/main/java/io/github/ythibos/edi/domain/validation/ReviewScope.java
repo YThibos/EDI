@@ -4,7 +4,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
-public record ReviewScope(Kind kind, String from, String merge) {
+public record ReviewScope(Kind kind, String from, String mergingCommit) {
 
     public static final ReviewScope WHOLE_CHANGE = new ReviewScope(Kind.WHOLE_CHANGE, null, null);
 
@@ -13,7 +13,7 @@ public record ReviewScope(Kind kind, String from, String merge) {
         if ((kind == Kind.WHOLE_CHANGE) != (from == null)) {
             throw new IllegalArgumentException("A review scope reads from the head reviewed before exactly when it is not the whole change.");
         }
-        if ((kind == Kind.CONFLICT_FIX) != (merge != null)) {
+        if ((kind == Kind.CONFLICT_FIX) != (mergingCommit != null)) {
             throw new IllegalArgumentException("A review scope names a merge of the target exactly when it is the conflict-fix scope.");
         }
     }
@@ -22,8 +22,8 @@ public record ReviewScope(Kind kind, String from, String merge) {
         return new ReviewScope(Kind.DELTA, reviewed, null);
     }
 
-    public static ReviewScope conflictFix(String reviewed, String merge) {
-        return new ReviewScope(Kind.CONFLICT_FIX, reviewed, merge);
+    public static ReviewScope conflictFix(String reviewed, String mergingCommit) {
+        return new ReviewScope(Kind.CONFLICT_FIX, reviewed, mergingCommit);
     }
 
     public static ReviewScope after(String reviewed, List<NewCommit> commits) {

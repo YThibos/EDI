@@ -45,10 +45,10 @@ public class ReviewScopes {
     }
 
     private List<String> pathsSinceTheReview(Path repository, ReviewScope scope, String head) {
-        if (scope.merge() == null) {
+        if (scope.mergingCommit() == null) {
             return git.pathsChangedBetween(repository, scope.from(), head);
         }
-        return Stream.concat(git.pathsResolvedIn(repository, scope.merge()).stream(), git.pathsChangedBetween(repository, scope.merge(), head).stream())
+        return Stream.concat(git.pathsResolvedIn(repository, scope.mergingCommit()).stream(), git.pathsChangedBetween(repository, scope.mergingCommit(), head).stream())
                 .distinct().sorted().toList();
     }
 }

@@ -35,6 +35,7 @@ class ArchitectureRulesTest {
     private static final String PORTS = "io.github.ythibos.edi.application.port..";
     private static final String ADAPTERS = "io.github.ythibos.edi.adapter..";
     private static final String WEB = "io.github.ythibos.edi.web..";
+    private static final String GIT_ADAPTER = "io.github.ythibos.edi.adapter.git..";
     private static final String PROCESS_ADAPTER = "io.github.ythibos.edi.adapter.process..";
     private static final String CLOCK_ADAPTER = "io.github.ythibos.edi.adapter.clock..";
     private static final String PERSONALITY = "io.github.ythibos.edi..personality..";
@@ -100,6 +101,12 @@ class ArchitectureRulesTest {
     static final ArchRule noClassNamesAMergeOperation = noClasses()
             .should(new NameAMergeOperation())
             .because("EDI has no merge capability of any kind (I-03, AT-03a)");
+
+    @ArchTest
+    static final ArchRule noGitCallRewritesHistory = noClasses()
+            .that().resideInAPackage(GIT_ADAPTER)
+            .should(new RewriteHistory())
+            .because("a worker's commits are only ever added to, never rebased, amended or force-pushed, so no fix or merge drops one");
 
     @ArchTest
     static final ArchRule nothingLoadsClassesAtRuntime = noClasses()

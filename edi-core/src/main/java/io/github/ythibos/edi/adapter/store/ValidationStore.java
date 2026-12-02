@@ -103,7 +103,7 @@ public class ValidationStore {
                 .param("round", validation.round())
                 .param("scope", validation.scope().kind().words())
                 .param("scopeFrom", validation.scope().from())
-                .param("scopeMerge", validation.scope().merge())
+                .param("scopeMerge", validation.scope().mergingCommit())
                 .param("outcome", validation.outcome().words())
                 .param("started", Columns.text(validation.started()))
                 .update();

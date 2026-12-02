@@ -155,17 +155,17 @@ public class SteerWorker {
 
     private static String catchUpWithTheBaseAfter(MergeRequestView merged, WorkKey key) {
         return "Your task is changing again because " + ChangeCause.BASE_MOVED.sentence() + ": " + merged.address() + " was merged into "
-                + merged.targetBranch() + ". " + mergeTheBase(merged.targetBranch(), key) + " re-run your pipeline, and once your request holds,"
+                + merged.targetBranch() + ". " + catchingUpWithTheBase(merged.targetBranch(), key) + " re-run your pipeline, and once your request holds,"
                 + " report done again with edi status done.";
     }
 
     private static String catchUpWithTheTarget(BaseBranch target, String targetCommit, WorkKey key) {
         return "Your task is changing again because " + ChangeCause.BASE_MOVED.sentence() + ": origin/" + target + " moved to " + targetCommit
-                + ", which the head you validated does not hold. " + mergeTheBase("origin/" + target, key) + " validate again with edi validate, and"
+                + ", which the head you validated does not hold. " + catchingUpWithTheBase("origin/" + target, key) + " validate again with edi validate, and"
                 + " once your request holds, report done again with edi status done.";
     }
 
-    private static String mergeTheBase(String target, WorkKey key) {
+    private static String catchingUpWithTheBase(String target, WorkKey key) {
         return "Merge " + target + " into your branch with a merge commit whose subject starts with " + key + ", never a rebase, then";
     }
 
