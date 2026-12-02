@@ -3,6 +3,7 @@ package io.github.ythibos.edi.cli;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -11,6 +12,8 @@ final class PrimaryWindow {
 
     private static final String TAKES_THE_LAUNCH_KEY_FROM_ITS_FILE = "tmux source-file \"$1\"; status=$?; rm -f \"$1\"; [ \"$status\" -eq 0 ] || exit \"$status\"; "
             + "eval \"$(tmux show-environment -s -t \"$2\" " + ClaudeSession.PRIMARY_LAUNCH_KEY + ")\"; shift 2; exec \"$@\"";
+
+    private static final String HAND_OVER_FILE = "primary-launch.handover";
 
     private final boolean insideTmux;
     private final Path home;
@@ -30,8 +33,10 @@ final class PrimaryWindow {
 
     Path writtenLaunchKey(PrimaryLaunch launch) {
         String setting = environmentSetting(launch);
+        Path file = home.resolve("state").resolve(HAND_OVER_FILE);
         try {
-            Path file = Files.createTempFile(home.resolve("state"), "primary-launch-", ".handover");
+            Files.deleteIfExists(file);
+            Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
             Files.writeString(file, setting);
             return file;
         } catch (IOException unwritable) {

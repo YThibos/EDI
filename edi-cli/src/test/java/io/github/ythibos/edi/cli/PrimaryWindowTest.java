@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -18,9 +19,8 @@ import org.junit.jupiter.api.io.TempDir;
 class PrimaryWindowTest {
 
     private static final Path HOME = Path.of("/edi/home");
-    private static final Path KEY_FILE = Path.of("/edi/home/state/primary-launch-1.handover");
-    private static final String TAKING_THE_KEY_FROM_ITS_FILE = "tmux source-file \"$1\"; status=$?; rm -f \"$1\"; [ \"$status\" -eq 0 ] || exit \"$status\"; "
-            + "eval \"$(tmux show-environment -s -t \"$2\" EDI_PRIMARY_LAUNCH_KEY)\"; shift 2; exec \"$@\"";
+    private static final Path KEY_FILE = Path.of("/edi/home/state/primary-launch.handover");
+    private static final String THE_SCRIPT = "<the script>";
     private static final PrimaryLaunch LAUNCH = new PrimaryLaunch("edi-261028-0737", Path.of("/edi/home"), Path.of("/edi/home/settings.json"),
             "launch-key-of-the-primary", null);
 
@@ -31,9 +31,9 @@ class PrimaryWindowTest {
     void opensTheTitledSessionDetachedWithTheHomeAndTheLaunchKeyFileItTakesTheKeyFrom() {
         PrimaryWindow outsideTmux = new PrimaryWindow(Map.of(), HOME, UpLaunch.WITH_THE_BOARD);
 
-        assertThat(outsideTmux.newSession(LAUNCH, KEY_FILE)).containsExactly("tmux", "new-session", "-d", "-s", "edi-261028-0737", "-c", "/edi/home",
+        assertThat(withTheScriptNamed(outsideTmux.newSession(LAUNCH, KEY_FILE))).containsExactly("tmux", "new-session", "-d", "-s", "edi-261028-0737", "-c", "/edi/home",
                 "-e", "EDI_HOME=/edi/home",
-                "sh", "-c", TAKING_THE_KEY_FROM_ITS_FILE, "edi-primary", "/edi/home/state/primary-launch-1.handover", "edi-261028-0737",
+                "sh", "-c", THE_SCRIPT, "edi-primary", "/edi/home/state/primary-launch.handover", "edi-261028-0737",
                 "env", "EDI_PRIMARY_LAUNCH=edi-up",
                 "claude", "--settings", "/edi/home/settings.json",
                 ";", "set-option", "-t", "edi-261028-0737", "set-titles", "on",
@@ -59,9 +59,9 @@ class PrimaryWindowTest {
         UUID earlier = UUID.fromString("0f6c3b2a-0000-4000-8000-00000000c0de");
         PrimaryWindow outsideTmux = new PrimaryWindow(Map.of(), HOME, UpLaunch.WITH_THE_BOARD);
 
-        assertThat(outsideTmux.newSession(LAUNCH.resuming(earlier), KEY_FILE)).containsExactly("tmux", "new-session", "-d", "-s", "edi-261028-0737", "-c", "/edi/home",
+        assertThat(withTheScriptNamed(outsideTmux.newSession(LAUNCH.resuming(earlier), KEY_FILE))).containsExactly("tmux", "new-session", "-d", "-s", "edi-261028-0737", "-c", "/edi/home",
                 "-e", "EDI_HOME=/edi/home",
-                "sh", "-c", TAKING_THE_KEY_FROM_ITS_FILE, "edi-primary", "/edi/home/state/primary-launch-1.handover", "edi-261028-0737",
+                "sh", "-c", THE_SCRIPT, "edi-primary", "/edi/home/state/primary-launch.handover", "edi-261028-0737",
                 "env", "EDI_PRIMARY_LAUNCH=edi-up",
                 "claude", "--settings", "/edi/home/settings.json",
                 "--resume", "0f6c3b2a-0000-4000-8000-00000000c0de",
@@ -85,12 +85,25 @@ class PrimaryWindowTest {
     }
 
     @Test
-    void writesTheLaunchKeyForTheSessionToTakeIntoAnOwnerOnlyFileOfTheState() throws IOException {
+    void writesTheLaunchKeyForTheSessionToTakeIntoTheOwnerOnlyHandOverFileOfTheState() throws IOException {
         Files.createDirectories(home.resolve("state"));
 
         Path file = new PrimaryWindow(Map.of(), home, UpLaunch.WITH_THE_BOARD).writtenLaunchKey(LAUNCH);
 
-        assertThat(file.getParent()).isEqualTo(home.resolve("state"));
+        assertThat(file).isEqualTo(home.resolve("state/primary-launch.handover"));
+        assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(file))).isEqualTo("rw-------");
+        assertThat(Files.readString(file)).isEqualTo("set-environment -t 'edi-261028-0737' EDI_PRIMARY_LAUNCH_KEY 'launch-key-of-the-primary'\n");
+    }
+
+    @Test
+    void replacesAHandOverFileLeftByAStartThatNeverRanItsSession() throws IOException {
+        Path left = Files.createDirectories(home.resolve("state")).resolve("primary-launch.handover");
+        Files.writeString(left, "set-environment -t 'edi-261027-0900' EDI_PRIMARY_LAUNCH_KEY 'the-launch-key-of-an-earlier-start'\n");
+        Files.setPosixFilePermissions(left, PosixFilePermissions.fromString("rw-r--r--"));
+
+        Path file = new PrimaryWindow(Map.of(), home, UpLaunch.WITH_THE_BOARD).writtenLaunchKey(LAUNCH);
+
+        assertThat(file).isEqualTo(left);
         assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(file))).isEqualTo("rw-------");
         assertThat(Files.readString(file)).isEqualTo("set-environment -t 'edi-261028-0737' EDI_PRIMARY_LAUNCH_KEY 'launch-key-of-the-primary'\n");
     }
@@ -117,5 +130,11 @@ class PrimaryWindowTest {
         try (Stream<Path> kept = Files.list(home.resolve("state"))) {
             assertThat(kept).isEmpty();
         }
+    }
+
+    private static List<String> withTheScriptNamed(List<String> command) {
+        List<String> named = new ArrayList<>(command);
+        named.set(command.indexOf("sh") + 2, THE_SCRIPT);
+        return named;
     }
 }

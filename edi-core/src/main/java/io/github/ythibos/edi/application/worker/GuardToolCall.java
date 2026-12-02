@@ -190,7 +190,7 @@ public class GuardToolCall {
     }
 
     private Secrets secretsKeptFromAWorkersShell(ToolCall call) {
-        List<String> endings = Stream.of(Stream.of(homeTokenEnding(), launchKeyEnding()), loginCredentialsEndings().stream()).flatMap(each -> each).toList();
+        List<String> endings = Stream.of(Stream.of(homeTokenEnding()), launchKeyEndings().stream(), loginCredentialsEndings().stream()).flatMap(each -> each).toList();
         return new Secrets(endings, false, pathsFrom(call));
     }
 
@@ -203,12 +203,12 @@ public class GuardToolCall {
     }
 
     private List<Path> secretFiles() {
-        return Stream.of(Stream.of(home.coreTokenFile(), home.primaryLaunchKeyFile()), keysFile().stream(), loginCredentials().stream())
+        return Stream.of(Stream.of(home.coreTokenFile()), launchKeyFiles().stream(), keysFile().stream(), loginCredentials().stream())
                 .flatMap(files -> files).toList();
     }
 
     private List<String> secretFileEndings() {
-        return Stream.of(Stream.of(homeTokenEnding(), launchKeyEnding()), keysFileEnding().stream(), loginCredentialsEndings().stream())
+        return Stream.of(Stream.of(homeTokenEnding()), launchKeyEndings().stream(), keysFileEnding().stream(), loginCredentialsEndings().stream())
                 .flatMap(endings -> endings).toList();
     }
 
@@ -244,8 +244,12 @@ public class GuardToolCall {
         return stateFileEnding(home.coreTokenFile());
     }
 
-    private String launchKeyEnding() {
-        return stateFileEnding(home.primaryLaunchKeyFile());
+    private List<String> launchKeyEndings() {
+        return launchKeyFiles().stream().map(GuardToolCall::stateFileEnding).toList();
+    }
+
+    private List<Path> launchKeyFiles() {
+        return List.of(home.primaryLaunchKeyFile(), home.primaryLaunchHandOverFile());
     }
 
     private static String stateFileEnding(Path file) {
