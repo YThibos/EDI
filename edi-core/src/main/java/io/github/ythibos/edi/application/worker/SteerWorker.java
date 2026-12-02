@@ -15,6 +15,7 @@ import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionsOfATask;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StatusReported;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerSent;
@@ -69,14 +70,27 @@ public class SteerWorker {
     }
 
     public Optional<StoredSteer> changedWithoutItsWorker(TaskId task, ChangeCause cause, Actor actor, Instant at) {
-        if (!handovers.changed(task, cause, actor, at)) {
-            return Optional.empty();
-        }
-        return workers.latestOf(task).filter(worker -> !worker.isRetired()).map(worker -> stored(worker, doneAgainAfter(cause), null, actor));
+        return handedBack(task, cause, doneAgainAfter(cause), actor, at);
+    }
+
+    public Optional<StoredSteer> baseMovedUnder(TaskId task, MergeRequestView merged, Actor actor, Instant at) {
+        handovers.changed(task, ChangeCause.BASE_MOVED, actor, at);
+        return storedForItsWorker(task, catchUpWithTheBaseAfter(merged), actor);
     }
 
     public Steered announced(StoredSteer stored) {
         return new Steered(stored.message(), stored.worker(), notice.deliver(stored.worker(), stored.message()));
+    }
+
+    private Optional<StoredSteer> handedBack(TaskId task, ChangeCause cause, String body, Actor actor, Instant at) {
+        if (!handovers.changed(task, cause, actor, at)) {
+            return Optional.empty();
+        }
+        return storedForItsWorker(task, body, actor);
+    }
+
+    private Optional<StoredSteer> storedForItsWorker(TaskId task, String body, Actor actor) {
+        return workers.latestOf(task).filter(worker -> !worker.isRetired()).map(worker -> stored(worker, body, null, actor));
     }
 
     private StoredSteer changing(StoredSteer stored, Actor actor) {
@@ -112,6 +126,12 @@ public class SteerWorker {
     private static String doneAgainAfter(ChangeCause cause) {
         return "Your task is changing again because " + cause.sentence() + ". Check its merge request, and once it holds, report done again with"
                 + " edi status done.";
+    }
+
+    private static String catchUpWithTheBaseAfter(MergeRequestView merged) {
+        return "Your task is changing again because " + ChangeCause.BASE_MOVED.sentence() + ": " + merged.address() + " was merged into "
+                + merged.targetBranch() + ". Merge " + merged.targetBranch() + " into your branch with a merge commit, never a rebase, re-run your"
+                + " pipeline, and once your request holds, report done again with edi status done.";
     }
 
     public record Steered(InboxMessage message, Worker worker, SteerDelivery delivery) {
