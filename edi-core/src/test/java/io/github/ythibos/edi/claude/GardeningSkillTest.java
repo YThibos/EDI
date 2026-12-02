@@ -121,7 +121,7 @@ class GardeningSkillTest {
                 "captains-word-refused: authority.captains-word refused 1 time",
                 "safety-check-refused: guard.forced-push refused 10 times");
         assertThat(gather().at("/top").toString()).isEqualTo("[1,2,3]");
-        assertThat(slips.get(1).get("evidence").toString()).contains("2026-10-14 10:00 tune-horn#1 reports working: Tuning it again.");
+        assertThat(slips.get(1).get("evidence").toString()).contains("2026-10-14 10:00 tune-horn#1 reports working, the worker's words: \\\"Tuning it again.\\\"");
         assertThat(slips.get(4).get("evidence").toString()).contains("2026-10-14 12:00 the captain had written: Why is the horn still out of tune?");
         assertThat(slips.get(13).get("evidence").toString()).isEqualTo("[\"2026-10-17 10:00 worker was refused: a reason\"]");
     }
