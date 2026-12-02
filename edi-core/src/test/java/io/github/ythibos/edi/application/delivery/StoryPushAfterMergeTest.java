@@ -15,6 +15,7 @@ import io.github.ythibos.edi.adapter.tracker.TrackerUnavailable;
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskState;
@@ -66,10 +67,7 @@ class StoryPushAfterMergeTest {
 
     @Test
     void pushesTheStoryAsItStandsOnTheBaseBranchWhenThatMovedPastTheMerge() throws IOException {
-        DispatchOutcome dispatched = dispatchedOn("SVC-40");
-        FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "stories/SVC-40.md", STORY, "SVC-40 Fit the lamp");
-        DeliveryFixtures.deliveredAsADraft(home, dispatched);
-        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), squashedOntoMain(copy));
+        mergedOnTheForge("SVC-40", "stories/SVC-40.md", STORY);
         String later = STORY.replace("- [ ] Paint the mast", "- [x] Paint the mast");
         upstream.write("stories/SVC-40.md", later).commit("SVC-40 Paint the mast");
 
@@ -127,10 +125,7 @@ class StoryPushAfterMergeTest {
 
     @Test
     void recordsAFailedPushOnTheTaskAndStillCleansUp() throws IOException {
-        DispatchOutcome dispatched = dispatchedOn("SVC-40");
-        FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "stories/SVC-40.md", STORY, "SVC-40 Fit the lamp");
-        DeliveryFixtures.deliveredAsADraft(home, dispatched);
-        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), squashedOntoMain(copy));
+        mergedOnTheForge("SVC-40", "stories/SVC-40.md", STORY);
         home.jira().failsNextWith(new TrackerUnavailable("JIRA at tracker.example.org cannot be reached for the description of SVC-40: ConnectException."));
 
         MergedWork merged = home.followMerges().mergedSaysTheCaptain("fit-lamp", Actor.PRIMARY);
@@ -163,7 +158,38 @@ class StoryPushAfterMergeTest {
     }
 
     @Test
-    void pushesTheStoryOnlyOnceWhateverHowOftenTheMergeIsFollowed() throws IOException {
+    void leavesTheCleanUpToRunWhenTheProjectNoLongerNamesItsJiraKey() throws IOException {
+        mergedOnTheForge("SVC-40", "stories/SVC-40.md", STORY);
+        registerHarness("{ kind: jira }", "storyDirectory: stories");
+
+        MergedWork merged = home.followMerges().mergedSaysTheCaptain("fit-lamp", Actor.PRIMARY);
+
+        assertThat(merged.story()).isEmpty();
+        assertThat(merged.cleanUp().done()).isTrue();
+        assertThat(home.tasks().get(LAMP).state()).isEqualTo(TaskState.DONE);
+        assertThat(home.jira().descriptionOf("SVC-40")).isEmpty();
+    }
+
+    @Test
+    void pushesTheStoryOnlyOnceWhileARefusedCleanUpIsTriedAgain() throws IOException {
+        FixtureRepository copy = mergedOnTheForge("SVC-40", "stories/SVC-40.md", STORY);
+        FixtureRepository clone = FixtureRepository.at(home.registry().entryOf(new ProjectName("harness")).projectClone());
+        clone.run("worktree", "lock", copy.root().toString());
+        MergedWork stopped = home.followMerges().mergedSaysTheCaptain("fit-lamp", Actor.PRIMARY);
+        assertThat(stopped.cleanUp().done()).isFalse();
+        upstream.write("stories/SVC-40.md", STORY.replace("- [ ] Paint the mast", "- [x] Paint the mast")).commit("SVC-40 Paint the mast");
+
+        home.followMerges().finishEarlierMerges();
+        clone.run("worktree", "unlock", copy.root().toString());
+        home.followMerges().finishEarlierMerges();
+
+        assertThat(home.tasks().get(LAMP).state()).isEqualTo(TaskState.DONE);
+        assertThat(home.eventTypesOf(LAMP)).containsOnlyOnce("StoryPushed");
+        assertThat(home.jira().descriptionOf("SVC-40")).isEqualTo(Optional.of(STORY));
+    }
+
+    @Test
+    void namesTheStoryPushedEarlierWhenTheCaptainSaysMergedAgain() throws IOException {
         mergedWithStory("SVC-40", "stories/SVC-40.md", STORY);
 
         MergedWork again = home.followMerges().mergedSaysTheCaptain("fit-lamp", Actor.PRIMARY);
@@ -174,11 +200,16 @@ class StoryPushAfterMergeTest {
     }
 
     private MergedWork mergedWithStory(String key, String file, String content) throws IOException {
+        mergedOnTheForge(key, file, content);
+        return home.followMerges().mergedSaysTheCaptain("fit-lamp", Actor.PRIMARY);
+    }
+
+    private FixtureRepository mergedOnTheForge(String key, String file, String content) throws IOException {
         DispatchOutcome dispatched = dispatchedOn(key);
         FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, file, content, key + " Fit the lamp");
         DeliveryFixtures.deliveredAsADraft(home, dispatched);
         home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), squashedOntoMain(copy));
-        return home.followMerges().mergedSaysTheCaptain("fit-lamp", Actor.PRIMARY);
+        return copy;
     }
 
     private DispatchOutcome dispatchedOn(String key) throws IOException {
@@ -192,10 +223,14 @@ class StoryPushAfterMergeTest {
     }
 
     private void registerHarnessOnJira(String setting) throws IOException {
+        registerHarness("{ kind: jira, projectKey: SVC }", setting);
+    }
+
+    private void registerHarness(String tracker, String setting) throws IOException {
         home.registering("""
                 projects:
                   - name: harness
-                    tracker: { kind: jira, projectKey: SVC }
+                    tracker: %s
                     forge: { kind: github, path: example-owner/harness, account: example-owner }
                     base: main
                     aiScaffolding: committed
@@ -205,6 +240,6 @@ class StoryPushAfterMergeTest {
                     tracker: { kind: edi, projectKey: EDI }
                     forge: { kind: github, path: example-owner/EDI, account: example-owner }
                     base: main
-                """.formatted(setting));
+                """.formatted(tracker, setting));
     }
 }

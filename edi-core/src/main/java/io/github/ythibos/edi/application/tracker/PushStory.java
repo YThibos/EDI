@@ -4,6 +4,8 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -38,6 +40,7 @@ import io.github.ythibos.edi.domain.tracker.TrackerKind;
 @Component
 public class PushStory {
 
+    private static final Logger LOG = LoggerFactory.getLogger(PushStory.class);
     private static final String THE_DESCRIPTION = "the story's description";
 
     private final TaskStore tasks;
@@ -62,7 +65,7 @@ public class PushStory {
     }
 
     public void afterTheMergeOf(CloneRefresh refresh) {
-        transaction.execute(_ -> storyToPush(refresh.task())).ifPresent(story -> recorded(story, pushed(story, refresh)));
+        storyToPush(refresh.task()).ifPresent(story -> recorded(story, pushed(story, refresh)));
     }
 
     public Optional<StoryPush> outcomeOf(TaskId task) {
@@ -70,6 +73,15 @@ public class PushStory {
     }
 
     private Optional<StoryToPush> storyToPush(TaskId id) {
+        try {
+            return transaction.execute(_ -> storyOf(id));
+        } catch (Refusal unpushable) {
+            LOG.warn("Not pushing the story of {}: {}", id, unpushable.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    private Optional<StoryToPush> storyOf(TaskId id) {
         Task task = tasks.get(id);
         if (task.intake().workKey() == null || task.intake().projects().isEmpty() || outcomeOf(id).isPresent()) {
             return Optional.empty();
