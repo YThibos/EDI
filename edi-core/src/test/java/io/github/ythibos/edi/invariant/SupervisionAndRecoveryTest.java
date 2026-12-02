@@ -60,8 +60,6 @@ import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.TestProcesses;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 import io.github.ythibos.edi.web.PresenterFixtures;
-import io.github.ythibos.edi.web.primary.SessionStartDigestText;
-import io.github.ythibos.edi.web.worker.WorkerListText;
 
 @DisplayName("4.5 Supervision and recovery")
 class SupervisionAndRecoveryTest {
