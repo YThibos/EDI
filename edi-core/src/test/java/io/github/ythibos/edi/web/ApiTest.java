@@ -999,6 +999,38 @@ class ApiTest {
     }
 
     @Test
+    void listsTheWorkersToThePrimaryAndToNoWorker() throws Exception {
+        String worker = workerTokenFor("api-list");
+
+        HttpResponse<String> list = get("/api/workers", TEXT);
+        HttpResponse<String> toAWorker = send(as(worker, "/api/workers", TEXT).GET());
+
+        assertThat(list.statusCode()).isEqualTo(200);
+        assertThat(list.body()).contains("api-list");
+        assertRefusal(toAWorker, 403, "edi worker list is the primary's and the captain's to read; a worker reads its brief and edi inbox.");
+    }
+
+    @Test
+    void showsAWorkerToThePrimaryAndToNoWorker() throws Exception {
+        String worker = workerTokenFor("api-shown");
+
+        HttpResponse<String> shown = get("/api/tasks/api-shown/worker", TEXT);
+        HttpResponse<String> toAWorker = send(as(worker, "/api/tasks/api-shown/worker", TEXT).GET());
+
+        assertThat(shown.statusCode()).isEqualTo(200);
+        assertRefusal(toAWorker, 403, "edi worker show is the primary's and the captain's to read; a worker reads its brief and edi inbox.");
+    }
+
+    @Test
+    void refusesAWorkerThePanePeekOfAnyWorker() throws Exception {
+        String worker = workerTokenFor("api-peeked");
+
+        HttpResponse<String> toAWorker = send(as(worker, "/api/tasks/api-peeked/peek", TEXT).GET());
+
+        assertRefusal(toAWorker, 403, "edi worker peek is the primary's and the captain's to read; a worker reads its brief and edi inbox.");
+    }
+
+    @Test
     void refusesADispatchAboveHighUntilTheCaptainsWordOnTheTaskIsRecordedForItAndWithoutAReason() throws Exception {
         post("/api/tasks", "{\"id\":\"api-beacon\",\"kind\":\"scout\",\"projects\":[\"harness\"],\"title\":\"Map the beacon\",\"key\":\"HRN-8\"}", TEXT);
         UUID primary = UUID.randomUUID();
