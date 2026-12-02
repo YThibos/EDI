@@ -53,14 +53,14 @@ class PrimaryWindowTest {
     }
 
     @Test
-    void attachesTheTerminalOnlyOnceTheSessionIsTitled() {
+    void attachesTheTerminalToTheSessionFromOutsideTmux() {
         PrimaryWindow outsideTmux = new PrimaryWindow(Map.of(), HOME, UpLaunch.WITH_THE_BOARD);
 
         assertThat(outsideTmux.clientJoining(LAUNCH)).containsExactly("tmux", "attach-session", "-t", "edi-261028-0737");
     }
 
     @Test
-    void switchesTheCurrentClientInsideTmuxOnceTheSessionIsTitled() {
+    void switchesTheCurrentClientToTheSessionInsideTmux() {
         PrimaryWindow insideTmux = new PrimaryWindow(Map.of("TMUX", "/tmp/tmux-1000/default,1,0"), HOME, UpLaunch.WITH_THE_BOARD);
 
         assertThat(insideTmux.clientJoining(LAUNCH)).containsExactly("tmux", "switch-client", "-t", "edi-261028-0737");
