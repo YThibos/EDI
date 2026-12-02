@@ -192,7 +192,7 @@ class SitrepConsolePresenterTest {
     void carriesTheStepsAfterLandingAndTheMergeOrderFromEachReviewsDeliveryNote() {
         Task lamp = ship("fit-lamp", "Fit the lamp");
         Task bell = ship("bell", "Polish the bell");
-        Delivery merged = new Delivery(bell.id(), DRAFT, false, "abc123", HeadChecks.PASSED, MergeRequestState.MERGED, "def456", null, NOW, NOW);
+        Delivery merged = new Delivery(bell.id(), DRAFT, false, "abc123", HeadChecks.PASSED, MergeRequestState.MERGED, "def456", null, null, NOW, NOW);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(new ReadyForReview(lamp, delivery(lamp))), List.of(), List.of());
         DealtWith settled = new DealtWith(List.of(), List.of(), List.of(new DealtWith.SettledRequest(bell, merged)));
         DeliveryNote note = new DeliveryNote(List.of("Run edi up."), "Merges after #329.");
@@ -231,7 +231,7 @@ class SitrepConsolePresenterTest {
         Task lamp = ship("fit-lamp", "Fit the lamp");
         Task horn = ship("horn", "Tune the horn");
         PipelineRun running = new PipelineRun("01RUN", "running", null, false, "abc123", DRAFT.url(), false);
-        ChangingRequest changing = new ChangingRequest(lamp, delivery(lamp), false, running, List.of(2));
+        ChangingRequest changing = new ChangingRequest(lamp, delivery(lamp), "a steer was sent", running, List.of(2));
 
         ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(
                 new OngoingTask(lamp, doneOn(lamp), running, delivery(lamp)), new OngoingTask(horn, doneOn(horn), null, null)),
@@ -239,7 +239,7 @@ class SitrepConsolePresenterTest {
 
         assertThat(sitrep.reviews()).isEmpty();
         assertThat(sitrep.ongoing()).extracting(ConsoleSitrep.Ongoing::task, ConsoleSitrep.Ongoing::state, ConsoleSitrep.Ongoing::comingBack)
-                .containsExactly(tuple("fit-lamp", "changing", "still a draft; pipeline running; steer 2 not acknowledged"),
+                .containsExactly(tuple("fit-lamp", "changing", "a steer was sent; still a draft; its pipeline is still at work; steer 2 not acknowledged"),
                         tuple("horn", "done", null));
     }
 
@@ -362,7 +362,7 @@ class SitrepConsolePresenterTest {
     }
 
     private static Delivery delivery(Task task) {
-        return new Delivery(task.id(), DRAFT, true, "abc123", HeadChecks.UNDECIDED, MergeRequestState.OPEN, null, null, NOW, NOW);
+        return new Delivery(task.id(), DRAFT, true, "abc123", HeadChecks.UNDECIDED, MergeRequestState.OPEN, null, null, null, NOW, NOW);
     }
 
     private static LandedTask landed(String id) {

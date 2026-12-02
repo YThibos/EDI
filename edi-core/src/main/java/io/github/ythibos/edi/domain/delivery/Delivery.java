@@ -2,8 +2,10 @@ package io.github.ythibos.edi.domain.delivery;
 
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 
 import io.github.ythibos.edi.domain.task.BaseBranch;
+import io.github.ythibos.edi.domain.task.StageTrigger.ForgeObserved;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 public record Delivery(
@@ -15,6 +17,7 @@ public record Delivery(
         MergeRequestState state,
         String landedCommit,
         String stackedOn,
+        String deliveredHead,
         Instant recordedAt,
         Instant observedAt) {
 
@@ -28,7 +31,7 @@ public record Delivery(
 
     public static Delivery of(TaskId task, MergeRequestView view, BaseBranch base, Instant at) {
         return new Delivery(task, view.address(), view.draft(), view.headCommit(), view.checks(), view.state(), view.landedCommit(),
-                view.stackedOn(base), at, at);
+                view.stackedOn(base), null, at, at);
     }
 
     public Delivery observed(MergeRequestView view, BaseBranch base, Instant at) {
@@ -36,7 +39,23 @@ public record Delivery(
             throw new IllegalArgumentException("The delivery of " + task + " is " + address + ", not " + view.address() + ".");
         }
         return new Delivery(task, address, view.draft(), view.headCommit(), view.checks(), view.state(), view.landedCommit(),
-                view.stackedOn(base), recordedAt, at);
+                view.stackedOn(base), deliveredHead, recordedAt, at);
+    }
+
+    public boolean movedPastItsDeliveredHead() {
+        return deliveredHead != null && !isAtItsDeliveredHead();
+    }
+
+    public ForgeObserved asTheForgeShowsIt(Optional<PipelineRun> latestRun) {
+        return new ForgeObserved(draft, latestRunPassed(latestRun), checksFailed(), isAtItsDeliveredHead());
+    }
+
+    private boolean isAtItsDeliveredHead() {
+        return deliveredHead != null && deliveredHead.equals(headCommit);
+    }
+
+    private boolean latestRunPassed(Optional<PipelineRun> latestRun) {
+        return latestRun.filter(run -> run.stillChanges(this)).isEmpty();
     }
 
     public boolean checksPassed() {

@@ -18,7 +18,6 @@ import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
-import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent;
@@ -243,22 +242,6 @@ public class EventLog {
                 .param("types", List.of(STAGE_DERIVED, StageChanged.class.getSimpleName()))
                 .query((row, _) -> stageReached(row))
                 .list();
-    }
-
-    public boolean hadADoneAccepted(TaskId task) {
-        return store.sql("""
-                select exists (
-                    select 1 from event left join worker on worker.id = json_extract(event.payload, '$.worker')
-                    where event.task_id = :task
-                      and (event.type = :mechanicalAccepted
-                           or event.type = :reported and json_extract(event.payload, '$.state') = :done and worker.category <> :mechanical))""")
-                .param("task", task.value())
-                .param("mechanicalAccepted", MechanicalChangeAccepted.class.getSimpleName())
-                .param("reported", StatusReported.class.getSimpleName())
-                .param("done", StatusState.DONE.word())
-                .param("mechanical", CategoryId.MECHANICAL.value())
-                .query((row, _) -> row.getBoolean(1))
-                .single();
     }
 
     public Optional<CleanupRefused> latestCleanupRefusalOf(TaskId task) {

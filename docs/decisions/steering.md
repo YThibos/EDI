@@ -10,7 +10,9 @@ In live tests Claude Code never submitted a typed line that began with the invis
 
 ## Decision
 
-`edi steer <task> [--resolves KEY]` stores a message for the task's serving worker in `inbox_message` (`SteerWorker`).
+`edi steer <task> [--resolves KEY]` stores a message for the task's serving worker in `inbox_message` (`SteerWorker`), and moves a delivered or ready task to CHANGING, since the message may change the work ([task-lifecycle](task-lifecycle.md)).
+The core's own carry-on message after a missed stop changes nothing in the work, so it leaves the stage as it is (`SteerWorker.carryOn`).
+After the core moves a delivered or ready task to CHANGING without its worker, it steers that worker once to check its request and report done again (`SteerWorker.changedWithoutItsWorker`).
 Delivery follows the worker's activity, which its hooks keep: busy from `UserPromptSubmit` to `Stop`, idle after `Stop` (`WorkerHooks`).
 A busy worker gets nothing typed; its next `Stop` hook marks the message received and blocks the stop once with a notice to run `edi inbox`.
 An idle worker gets the line `EDI_OP: message <n> waiting: run edi inbox` typed only when the pane probe shows the idle prompt, and the `UserPromptSubmit` hook carrying that line marks it received; a typed line carries the visible marker without U+2063 (`OperationalText.typed`).
@@ -46,3 +48,5 @@ When Claude Code changes a screen the probe reads, offers a way to push a messag
 - 16/10/2026: slice S3 built steering with proof of delivery and the pane probe from captured fixtures, and dropped U+2063 from typed lines after the live smoke.
 - 21/10/2026: an acknowledged steer that resolves a worker's question started to settle that question's status ([fleet-snapshot](fleet-snapshot.md)).
 - 26/10/2026: a done stopped running ahead of a steer that waits unacknowledged (EDI-52).
+- 25/11/2026: a steer to a delivered or ready task moves it to CHANGING, so its request no longer reads as ready while the steer may change it (EDI-86).
+- 25/11/2026: the core's carry-on message leaves the stage as it is, and a change the core makes to a handed-over task steers its worker once to report done again (EDI-86).

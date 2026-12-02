@@ -20,6 +20,7 @@ import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.task.TaskState;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.TestHome;
@@ -51,7 +52,7 @@ class DoneWaitsForItsMessagesTest {
                 .hasMessageContaining("message 1 waits unacknowledged")
                 .hasMessageContaining("edi inbox ack 1");
         assertThat(home.workers().get(worker.id()).orElseThrow().lastStatus().report().state()).isEqualTo(StatusState.WORKING);
-        assertThat(home.tasks().get(SHELF).state()).isEqualTo(TaskState.IN_FLIGHT);
+        assertThat(home.tasks().get(SHELF).stage()).isEqualTo(TaskStage.WORKING);
         assertThat(home.eventTypesOf(SHELF)).endsWith("DeliveryRefused");
     }
 
@@ -95,6 +96,7 @@ class DoneWaitsForItsMessagesTest {
         Worker reported = report(scout, StatusState.DONE, "The survey is in the report.");
 
         assertThat(reported.lastStatus().report().state()).isEqualTo(StatusState.DONE);
+        assertThat(home.tasks().get(SURVEY).stage()).isEqualTo(TaskStage.DELIVERED);
     }
 
     private Worker shipWithItsReport() throws IOException {

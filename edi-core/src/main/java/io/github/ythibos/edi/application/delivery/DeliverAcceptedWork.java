@@ -32,10 +32,6 @@ public class DeliverAcceptedWork {
         this.transaction = transaction;
     }
 
-    public void deliver(TaskId task) {
-        deliver(task, Optional.empty());
-    }
-
     public void deliver(TaskId task, Optional<MergeRequestView> claimedRequest) {
         Workplace workplace = transaction.execute(_ -> context.of(task));
         if (!workplace.isAShip()) {

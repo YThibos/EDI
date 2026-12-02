@@ -120,6 +120,22 @@ class MechanicalChangeTest {
                 .contains("A mechanical worker's done was refused: the change touches none of [src/Lamp.java], the files the brief named.");
     }
 
+    @Test
+    void handsADoneWhoseClaimsNoLongerHoldToAnImplementationWorkerBeforeItsBuild() throws IOException {
+        Worker worker = mechanicalWorkerThatChanged("src/Lamp.java");
+        home.steerWorker().steer(TaskReference.parse(TASK.value()), "Rename the horn as well.", null, Actor.PRIMARY);
+
+        home.checkMechanicalChange().check(worker.id());
+
+        assertThat(home.workers().get(worker.id()).orElseThrow().doneCheck()).isEqualTo(DoneCheck.REFUSED);
+        assertThat(home.workers().get(new WorkerId(TASK, 2)).orElseThrow().category()).isEqualTo(CategoryId.IMPLEMENTATION);
+        assertThat(home.eventTypesOf(TASK)).containsSubsequence("MechanicalChangeRefused", "WorkerRetired", "TaskDispatched");
+        assertThat(Files.readString(home.home().taskDirectory(TASK).resolve("brief.md")))
+                .contains("A mechanical worker's done was refused: its done's claims do not hold: message 1 waits unacknowledged.");
+        assertThat(home.home().taskDirectory(TASK).resolve("mechanical-verify.log")).doesNotExist();
+        assertThat(home.tasks().get(TASK).stage()).isEqualTo(TaskStage.WORKING);
+    }
+
     private Worker mechanicalWorkerThatChanged(String... files) throws IOException {
         DispatchOutcome dispatched = mechanicalDispatch();
         FixtureRepository worktree = FixtureRepository.at(dispatched.launched().worktree());

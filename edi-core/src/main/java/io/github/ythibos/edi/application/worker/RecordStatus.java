@@ -11,6 +11,7 @@ import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.delivery.DeliverAcceptedWork;
 import io.github.ythibos.edi.application.delivery.DoneClaims;
+import io.github.ythibos.edi.application.delivery.DoneClaims.ClaimedDone;
 import io.github.ythibos.edi.application.delivery.FollowMerges;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
@@ -52,9 +53,9 @@ public class RecordStatus {
     public Worker report(WorkerId id, StatusState state, StatusKey key, Instant until, String text) {
         StatusReport report = StatusReport.fromWorker(state, key, until, text, personal.address());
         requireServing(id);
-        Optional<MergeRequestView> claimedRequest = report.isDone() ? claims.verify(id) : Optional.empty();
-        Worker reported = transaction.execute(_ -> recorded(id, report));
-        followTheWork(reported, claimedRequest);
+        Optional<ClaimedDone> claimed = report.isDone() ? Optional.of(claims.verify(id)) : Optional.empty();
+        Worker reported = transaction.execute(_ -> recorded(id, report, claimed));
+        followTheWork(reported, claimed.flatMap(ClaimedDone::request));
         return reported;
     }
 
@@ -62,20 +63,20 @@ public class RecordStatus {
         transaction.executeWithoutResult(_ -> WorkerLookup.serving(workers, id));
     }
 
-    private Worker recorded(WorkerId id, StatusReport report) {
+    private Worker recorded(WorkerId id, StatusReport report, Optional<ClaimedDone> claimed) {
         Instant now = clock.now();
         Worker reported = WorkerLookup.serving(workers, id).reported(report, now);
         workers.update(reported);
         events.record(new StatusReported(id.task(), id, report), Actor.worker(id), now);
-        moveTheStage(reported, report, now);
+        moveTheStage(reported, report, claimed, now);
         return reported;
     }
 
-    private void moveTheStage(Worker reported, StatusReport report, Instant now) {
+    private void moveTheStage(Worker reported, StatusReport report, Optional<ClaimedDone> claimed, Instant now) {
         if (reported.hadItsDoneAccepted()) {
-            handovers.delivered(reported.id(), Actor.worker(reported.id()), now);
-        } else if (report.state() == StatusState.WORKING) {
-            handovers.backAtWork(reported.id(), Actor.worker(reported.id()), now);
+            claimed.ifPresent(done -> handovers.delivered(reported.id(), done, Actor.worker(reported.id()), now));
+        } else if (!report.isDone()) {
+            handovers.reportedAfterItsDone(reported.id(), report.state(), Actor.worker(reported.id()), now);
         }
     }
 

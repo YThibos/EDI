@@ -43,7 +43,7 @@ public record StageTransitions(TaskId task, TaskKind kind) {
         return switch (trigger) {
             case Dispatch dispatch -> dispatched(stage, dispatch);
             case DoneReported done -> delivered(stage, done);
-            case ForgeObserved view -> readied(stage, view);
+            case ForgeObserved view -> observedOnTheForge(stage, view);
             case Change change -> changing(stage, change);
             case RequestMerged merge -> merged(stage, merge);
             case LandingObserved landing -> landed(stage, landing);
@@ -51,6 +51,42 @@ public record StageTransitions(TaskId task, TaskKind kind) {
             case CaptainItemAnswered answered -> closedByItsAnswer(stage, answered);
             case Drop drop -> dropped(stage, drop);
         };
+    }
+
+    public List<String> deliveryGapsOf(DoneReported done) {
+        List<String> gaps = new ArrayList<>();
+        done.uncommittedPaths().forEach(path -> gaps.add(path + " is not committed"));
+        if (!done.snapshotVersions().isEmpty()) {
+            gaps.add("push-bound work carries no -SNAPSHOT version, and the branch adds one at " + String.join(", ", done.snapshotVersions()));
+        }
+        if (!done.unacknowledgedMessages().isEmpty()) {
+            gaps.add(unacknowledgedGapOf(done.unacknowledgedMessages()));
+        }
+        if (done.pipelineRunning()) {
+            gaps.add("its pipeline run is still running");
+        }
+        gaps.addAll(handOverGapsOf(done));
+        return gaps;
+    }
+
+    public List<String> readinessGapsOf(ForgeObserved view) {
+        List<String> gaps = new ArrayList<>();
+        if (kind != TaskKind.SHIP) {
+            gaps.add("only a ship's request is reviewed on the forge");
+        }
+        if (view.draft()) {
+            gaps.add("its request is a draft");
+        }
+        if (!view.latestRunPassed()) {
+            gaps.add("its latest pipeline run has not passed");
+        }
+        if (view.checksFailing()) {
+            gaps.add("its checks fail on its head");
+        }
+        if (!view.atTheDeliveredHead()) {
+            gaps.add("its request's head is not the delivered head");
+        }
+        return gaps;
     }
 
     private static Set<TaskStage> stagesThat(Predicate<TaskStage> belongs) {
@@ -111,20 +147,6 @@ public record StageTransitions(TaskId task, TaskKind kind) {
         return change(stage, DELIVERED, "its worker reported done");
     }
 
-    private List<String> deliveryGapsOf(DoneReported done) {
-        List<String> gaps = new ArrayList<>();
-        done.uncommittedPaths().forEach(path -> gaps.add(path + " is not committed"));
-        done.snapshotVersions().forEach(file -> gaps.add(file + " adds a SNAPSHOT version"));
-        if (!done.unacknowledgedMessages().isEmpty()) {
-            gaps.add(unacknowledgedGapOf(done.unacknowledgedMessages()));
-        }
-        if (done.pipelineRunning()) {
-            gaps.add("its pipeline run is still running");
-        }
-        gaps.addAll(handOverGapsOf(done));
-        return gaps;
-    }
-
     private static String unacknowledgedGapOf(List<Integer> messages) {
         String numbers = listed(messages.stream().map(String::valueOf).toList(), "and");
         return messages.size() == 1 ? "message " + numbers + " waits unacknowledged" : "messages " + numbers + " wait unacknowledged";
@@ -132,33 +154,28 @@ public record StageTransitions(TaskId task, TaskKind kind) {
 
     private List<String> handOverGapsOf(DoneReported done) {
         return switch (kind) {
-            case SHIP -> done.requestGaps();
+            case SHIP -> done.handOverGaps();
             case SCOUT -> done.reportFiled() ? List.of() : List.of(REPORT_NOT_FILED);
             case CAPTAIN -> List.of();
         };
+    }
+
+    private StageChange observedOnTheForge(TaskStage stage, ForgeObserved view) {
+        return stage == READY ? noLongerReady(view) : readied(stage, view);
+    }
+
+    private StageChange noLongerReady(ForgeObserved view) {
+        List<String> gaps = readinessGapsOf(view);
+        if (gaps.isEmpty()) {
+            throw new Refusal(Rule.TASK_STAGE, task + " stays ready: its request is still ready for review.");
+        }
+        return change(READY, DELIVERED, "its request is no longer ready: " + String.join("; ", gaps));
     }
 
     private StageChange readied(TaskStage stage, ForgeObserved view) {
         requireFrom(stage, EnumSet.of(DELIVERED), READY);
         refuseAnyOf(stage, readinessGapsOf(view));
         return change(stage, READY, "its request is ready for review");
-    }
-
-    private List<String> readinessGapsOf(ForgeObserved view) {
-        List<String> gaps = new ArrayList<>();
-        if (kind != TaskKind.SHIP) {
-            gaps.add("only a ship's request is reviewed on the forge");
-        }
-        if (view.draft()) {
-            gaps.add("its request is a draft");
-        }
-        if (!view.latestRunPassed()) {
-            gaps.add("its latest pipeline run has not passed");
-        }
-        if (!view.atTheDeliveredHead()) {
-            gaps.add("its request's head is not the delivered head");
-        }
-        return gaps;
     }
 
     private StageChange changing(TaskStage stage, Change change) {
