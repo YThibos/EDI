@@ -46,8 +46,10 @@ A project's entry names:
 - its `login`, the Claude login its workers run on, `default` when the entry names none (see [Claude logins](#claude-logins));
 - `production`, the branch its released work reaches, which `edi tracker drift` compares its Done tickets with ([trackers-and-time-booking](decisions/trackers-and-time-booking.md));
 - `craftRules: true` when its briefs carry the craftsmanship rules;
-- `nativeBuild`, the command of its local native build, when its briefs say when a change needs one ([local-native-builds](decisions/local-native-builds.md)).
-- `ciRuns: false` when its forge's CI does not run, so its validation pipeline runs skip the CI step as well as the rebase step every run skips ([pipeline-steps](decisions/pipeline-steps.md)).
+- `nativeBuild`, the command of its local native build, when its briefs say when a change needs one ([local-native-builds](decisions/local-native-builds.md));
+- `ciRuns: false` when its forge's CI does not run, so its validation pipeline runs skip the CI step as well as the rebase step every run skips ([pipeline-steps](decisions/pipeline-steps.md));
+- `quickChecks`, the command of its fast checks, which EDI's own validation runs in its Verify stage where the project's CI runs ([validations](decisions/validations.md));
+- `validation`, who validates its changes: `no-mistakes` (the default), `shadow`, where EDI also validates each head a no-mistakes run validates and only records the outcome, or `edi` ([validations](decisions/validations.md)).
 
 `edi project list` shows a project's login when it is not `default`.
 A registry whose entry names a login the machine profile does not name is refused, naming the entry and the login.

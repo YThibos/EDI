@@ -1,0 +1,92 @@
+package io.github.ythibos.edi.adapter.store;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import io.github.ythibos.edi.domain.delivery.PipelineIntent;
+import io.github.ythibos.edi.domain.task.BaseBranch;
+import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.CommandEvidence;
+import io.github.ythibos.edi.domain.validation.Finding;
+import io.github.ythibos.edi.domain.validation.FindingAction;
+import io.github.ythibos.edi.domain.validation.FindingSeverity;
+import io.github.ythibos.edi.domain.validation.StageName;
+import io.github.ythibos.edi.domain.validation.StageState;
+import io.github.ythibos.edi.domain.validation.Validation;
+import io.github.ythibos.edi.domain.validation.ValidationId;
+import io.github.ythibos.edi.domain.validation.ValidationOutcome;
+import io.github.ythibos.edi.domain.validation.ValidationRole;
+import io.github.ythibos.edi.domain.validation.ValidationStage;
+import io.github.ythibos.edi.domain.validation.VerifyCheck;
+import io.github.ythibos.edi.domain.validation.VerifyCommand;
+import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.WorkerFixtures;
+
+class ValidationStoreTest {
+
+    private static final TaskId LAMP = new TaskId("fit-lamp");
+    private static final CommandEvidence QUICK_CHECKS =
+            CommandEvidence.planned(new VerifyCommand(VerifyCheck.QUICK_CHECKS, "./mvnw -B -ntp test -Pfast"), "/logs/1/quick-checks.log");
+    private static final CommandEvidence PUBLISH_CHECK =
+            CommandEvidence.planned(new VerifyCommand(VerifyCheck.PUBLISH_CHECK, "edi publish-check --range 1111..2222"), "/logs/1/publish-check.log");
+
+    @TempDir
+    private Path directory;
+
+    private TestHome home;
+    private ValidationStore validations;
+
+    @BeforeEach
+    void storeATask() throws IOException {
+        home = TestHome.in(directory);
+        home.storing(List.of(WorkerFixtures.queuedShip(LAMP.value(), "harness", "HRN-3")));
+        validations = home.validations();
+    }
+
+    @Test
+    void keepsAValidationWithItsStagesEvidenceAndFindings() {
+        Validation started = started(new ValidationId(1), "2222");
+        Validation concluded = started.withStage(new ValidationStage(StageName.VERIFY, StageState.FAILED,
+                List.of(QUICK_CHECKS.startedAt(TestHome.START).exitedWith(1, TestHome.START.plusSeconds(190)), PUBLISH_CHECK.startedAt(TestHome.START)),
+                List.of(new Finding(FindingSeverity.ERROR, null, null, "the quick checks exited 1", FindingAction.FIX),
+                        new Finding(FindingSeverity.WARNING, "src/Lamp.java", 12, "A long method.", FindingAction.NOTE))))
+                .concluded();
+
+        home.inOneTransaction(() -> {
+            validations.save(started);
+            validations.save(concluded);
+        });
+
+        Validation kept = home.transaction().execute(_ -> validations.get(new ValidationId(1)));
+        assertThat(kept).isEqualTo(concluded);
+    }
+
+    @Test
+    void numbersTheValidationsAndFindsTheLatestAndTheRunningOnes() {
+        home.inOneTransaction(() -> {
+            validations.save(started(validations.nextId(), "2222").superseded());
+            validations.save(started(validations.nextId(), "3333"));
+        });
+
+        Optional<Validation> latest = home.transaction().execute(_ -> validations.latestOf(LAMP));
+        List<Validation> every = home.transaction().execute(_ -> validations.of(LAMP));
+        List<ValidationId> running = home.transaction().execute(_ -> validations.running());
+        assertThat(latest).map(Validation::head).contains("3333");
+        assertThat(every).extracting(Validation::outcome).containsExactly(ValidationOutcome.SUPERSEDED, ValidationOutcome.RUNNING);
+        assertThat(running).containsExactly(new ValidationId(2));
+    }
+
+    private static Validation started(ValidationId id, String head) {
+        return new Validation(id, LAMP, head, new BaseBranch("main"), "1111", new PipelineIntent("## Captain's intent\n\nFit the lamp."),
+                ValidationRole.SHADOW, List.of(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))), ValidationOutcome.RUNNING,
+                TestHome.START);
+    }
+}

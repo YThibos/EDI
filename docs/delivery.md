@@ -21,6 +21,17 @@ The intent carries the task's notes and the brief's spec, so the pipeline's revi
 Its done counts only once its merge request is open, as a draft or ready for review, or merged, at the copy's head, and its branch adds no SNAPSHOT version ([delivery](decisions/delivery.md)).
 `gh` and `glab` must be logged in, and the validation pipeline must be installed for draft reviews (see [Tools EDI drives](tooling.md)).
 
+## EDI's own validation, in shadow
+
+A project whose registry entry sets `validation: shadow` keeps no-mistakes as its validation pipeline, and EDI also validates each head a no-mistakes run validates, only recording what it finds ([validations](decisions/validations.md)).
+Each validation runs its Verify stage in a worktree pinned at the head: the project's `quickChecks` and the publish check where its CI runs, and its `verify` command, its `nativeBuild` and the publish check where it does not.
+A shadow validation moves no stage, refuses no done and sends the worker nothing.
+
+```sh
+edi validate                                        # a worker: validate the copy's head now
+edi validation status fit-the-lamp                  # the task's validations, their stages, evidence and findings
+```
+
 ## Drafts and merges
 
 EDI records a task's merge request as soon as a pipeline run or a worker's status finds it on the forge, whether it is a draft, ready for review or already merged ([merge-following](decisions/merge-following.md)).

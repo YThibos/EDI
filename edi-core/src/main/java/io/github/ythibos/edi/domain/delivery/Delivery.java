@@ -94,6 +94,10 @@ public record Delivery(
         return stackedOn != null;
     }
 
+    public BaseBranch target(BaseBranch base) {
+        return isStacked() ? new BaseBranch(stackedOn) : base;
+    }
+
     public boolean isLanded() {
         return isMerged() && !isStacked();
     }

@@ -15,6 +15,11 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.event.DomainEvent.FindingsRaised;
+import io.github.ythibos.edi.domain.event.DomainEvent.StageFinished;
+import io.github.ythibos.edi.domain.event.DomainEvent.ValidationFailed;
+import io.github.ythibos.edi.domain.event.DomainEvent.ValidationPassed;
+import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
@@ -122,6 +127,8 @@ import io.github.ythibos.edi.domain.task.StageChange;
 import io.github.ythibos.edi.domain.task.StageReached;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
+import io.github.ythibos.edi.domain.validation.Validation;
+import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.wake.Wake;
 import io.github.ythibos.edi.domain.wake.WakeRule;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
@@ -363,6 +370,13 @@ public class EventLog {
             case TaskCostRecounted recounted -> withRecount(payload, recounted);
             case PipelineRunSeen seen -> withRun(payload, seen.run());
             case PipelineRunFinished finished -> withRun(payload, finished.run());
+            case ValidationStarted started -> withValidation(payload, started.validation())
+                    .put("target", started.validation().target().name())
+                    .put("baseCommit", started.validation().baseCommit());
+            case StageFinished finished -> withStage(withValidation(payload, finished.validation()), finished.stage());
+            case FindingsRaised raised -> withFindings(withStage(withValidation(payload, raised.validation()), raised.stage()), raised.stage());
+            case ValidationPassed passed -> withValidation(payload, passed.validation());
+            case ValidationFailed failed -> withValidation(payload, failed.validation());
             case TaskKeyed keyed -> payload.put("key", keyed.key().toString());
             case TicketCreated created -> payload.put("key", created.key().toString());
             case TicketChoiceRefused refused -> payload.put("because", refused.because());
@@ -474,6 +488,27 @@ public class EventLog {
                 .put("step", run.step())
                 .put("head", run.headCommit())
                 .put("mergeRequest", run.mergeRequestUrl());
+    }
+
+    private static ObjectNode withValidation(ObjectNode payload, Validation validation) {
+        return payload.put("validation", validation.id().value())
+                .put("head", validation.head())
+                .put("role", validation.role().word());
+    }
+
+    private static ObjectNode withStage(ObjectNode payload, ValidationStage stage) {
+        return payload.put("stage", stage.name().word()).put("state", stage.state().word());
+    }
+
+    private static ObjectNode withFindings(ObjectNode payload, ValidationStage stage) {
+        ArrayNode findings = payload.putArray("findings");
+        stage.findings().forEach(finding -> findings.addObject()
+                .put("severity", finding.severity().word())
+                .put("file", finding.file())
+                .put("line", finding.line())
+                .put("description", finding.description())
+                .put("action", finding.action().word()));
+        return payload;
     }
 
     private static ObjectNode withTokens(ObjectNode payload, TokenUsage tokens) {

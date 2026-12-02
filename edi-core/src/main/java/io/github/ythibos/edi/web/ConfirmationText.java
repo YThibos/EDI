@@ -23,6 +23,7 @@ import io.github.ythibos.edi.domain.task.Hold;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.tracker.TicketSettlement;
+import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.web.Confirmation.Acknowledged;
@@ -54,6 +55,7 @@ import io.github.ythibos.edi.web.Confirmation.StatusRecorded;
 import io.github.ythibos.edi.web.Confirmation.Ticked;
 import io.github.ythibos.edi.web.Confirmation.Steered;
 import io.github.ythibos.edi.web.Confirmation.StopRequested;
+import io.github.ythibos.edi.web.Confirmation.Validating;
 import io.github.ythibos.edi.web.Confirmation.WorkDiscarded;
 import io.github.ythibos.edi.web.text.Moments;
 import io.github.ythibos.edi.web.text.TextPresenter;
@@ -107,8 +109,15 @@ class ConfirmationText implements TextPresenter<Confirmation> {
             case CostsRecounted recounted -> costsRecounted(recounted.recounted());
             case WorkDiscarded discarded -> "Discarded the isolated copy and the branch of " + discarded.discarded().task()
                     + " on the captain's word" + discardedOf(discarded.discarded().discarded());
+            case Validating validating -> validating(validating.validation());
             case CoreStopping stopping -> coreStopping(stopping);
         };
+    }
+
+    private static String validating(Validation validation) {
+        return "Validation " + validation.id().value() + " of " + validation.task() + " at " + validation.head() + ", against " + validation.target()
+                + " and " + validation.role().words() + ", is " + validation.outcome().words() + "; edi validation status " + validation.task()
+                + " shows its stages.";
     }
 
     private static String dropped(DroppedTask dropped) {

@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import io.github.ythibos.edi.domain.primary.PrimaryOutputStyle;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
 @Component
@@ -101,6 +102,14 @@ public final class EdiHome {
 
     public Path taskDirectory(TaskId task) {
         return root.resolve("data").resolve("tasks").resolve(task.value());
+    }
+
+    public Path validationDirectory(TaskId task, ValidationId validation) {
+        return taskDirectory(task).resolve("validations").resolve(String.valueOf(validation.value()));
+    }
+
+    public Path pinnedWorktreeOf(ValidationId validation) {
+        return root.resolve("validations").resolve(String.valueOf(validation.value()));
     }
 
     public Path workerState(WorkerId worker) {
