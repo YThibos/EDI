@@ -51,7 +51,7 @@ public final class WaitingWords {
     }
 
     public static List<String> detailsOf(FinishingTask finishing) {
-        return Stream.of(offTheBase(finishing), finishing.whatHasNotLanded()).flatMap(Optional::stream).toList();
+        return Stream.of(offTheBase(finishing), finishing.whatHasNotLanded(WorkerWords::quoted)).flatMap(Optional::stream).toList();
     }
 
     public static Optional<String> offTheBase(FinishingTask finishing) {
