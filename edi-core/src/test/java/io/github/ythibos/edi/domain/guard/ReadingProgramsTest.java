@@ -197,7 +197,13 @@ class ReadingProgramsTest {
         "cat <<EOF\n${x:-$(touch p)}\nEOF",
         "cat <<EOF\n$(( $(touch p) ))\nEOF",
         "edi review report --findings - <<EOF\n${x:-`touch p`}\nEOF",
-        "bash -c 'cat <<EOF\n${x:-$(touch p)}\nEOF'"
+        "bash -c 'cat <<EOF\n${x:-$(touch p)}\nEOF'",
+        "cat <<EOF\nx\\\n${x:-$(touch p)}\nEOF",
+        "bash -c 'cat <<EOF\nx\\\n${x:-$(touch p)}\nEOF'",
+        "cat <<E\\ OF\nE OF\ntouch p",
+        "cat <<'E OF'\nx\nE OF\ntouch p",
+        "cat <<$'EOF'\nx\nEOF\ntouch p",
+        "cat <<EOF\nEO\\\nF\ntouch p\nEOF"
     })
     void refusesACommandWhoseWordsTheShellExpands(String command) {
         assertRefused(command);
@@ -267,7 +273,8 @@ class ReadingProgramsTest {
         "printf '{\"findings\": []}' | edi review report --findings -",
         "edi review report --findings - <<'EOF'\n{\"findings\": [{\"description\": \"${x:-$(touch p)} runs touch\"}]}\nEOF",
         "edi review report --findings - <<\"EOF\"\n{\"findings\": [{\"description\": \"costs $5\"}]}\nEOF",
-        "cat <<EOF\nno expansion here\nEOF"
+        "cat <<EOF\nno expansion here\nEOF",
+        "cat <<-EOF\n\tindented\n\tEOF"
     })
     void letsAReviewerReadTheChangeAndReportIt(String command) {
         assertThat(ReadingPrograms.refusalFor(command)).as(command).isEmpty();

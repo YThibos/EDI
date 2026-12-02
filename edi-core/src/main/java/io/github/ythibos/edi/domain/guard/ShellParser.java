@@ -33,6 +33,7 @@ final class ShellParser {
     private int position;
     private int openSubshells;
     private boolean closed;
+    private final List<String> hereDocumentDelimiters = new ArrayList<>();
     private boolean expandsAHereDocument;
 
     private ShellParser(String text, int start, int nesting, boolean substitution) {
@@ -51,10 +52,10 @@ final class ShellParser {
         return parser.commands;
     }
 
-    static boolean expandsAHereDocument(String text) {
+    static HereDocuments hereDocumentsIn(String text) {
         ShellParser parser = new ShellParser(text, 0, 0, false);
         parser.parse();
-        return parser.expandsAHereDocument;
+        return new HereDocuments(parser.hereDocumentDelimiters, parser.expandsAHereDocument);
     }
 
     private void parse() {
@@ -137,6 +138,7 @@ final class ShellParser {
             position++;
         }
         skipBlanks();
+        int start = position;
         StringBuilder delimiter = new StringBuilder();
         boolean quoted = false;
         while (!atEnd() && WORD_BREAKS.indexOf(current()) < 0) {
@@ -149,6 +151,7 @@ final class ShellParser {
             position++;
         }
         heredocs.add(new Heredoc(delimiter.toString(), !quoted));
+        hereDocumentDelimiters.add(text.substring(start, position));
     }
 
     private String redirectionOperator() {
@@ -168,8 +171,9 @@ final class ShellParser {
                 heredocs.remove();
                 position = Math.min(lineEnd + 1, text.length());
             } else if (heredoc.expanded()) {
-                noteAnExpansionIn(text.substring(position, lineEnd));
+                int bodyLineStart = position;
                 readExpandedBodyLine();
+                noteAnExpansionIn(text.substring(bodyLineStart, position));
             } else {
                 position = Math.min(lineEnd + 1, text.length());
             }
