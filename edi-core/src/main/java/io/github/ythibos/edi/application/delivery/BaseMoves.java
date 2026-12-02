@@ -19,6 +19,7 @@ import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.task.Task;
+import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.task.TaskState;
 
 @Component
@@ -47,11 +48,15 @@ public class BaseMoves {
 
     private List<Delivery> openRequestsOnTheBaseOf(MergeRequestView merged) {
         return tasks.inState(TaskState.IN_FLIGHT).stream()
-                .filter(other -> other.stage().isHandedOver())
+                .filter(BaseMoves::isDeliveredOrChanging)
                 .flatMap(this::openRequestOf)
                 .filter(request -> sharesTheRepositoryOf(request, merged))
                 .filter(request -> targetsTheBaseOf(request, merged))
                 .toList();
+    }
+
+    private static boolean isDeliveredOrChanging(Task task) {
+        return task.stage().isHandedOver() || task.stage() == TaskStage.CHANGING;
     }
 
     private Stream<Delivery> openRequestOf(Task task) {

@@ -419,6 +419,35 @@ class FollowMergesTest {
     }
 
     @Test
+    void steersAChangingTaskOnceMoreForAFurtherMergeWithoutMovingItsStage() throws IOException {
+        DispatchOutcome lamp = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository lampCopy = DeliveryFixtures.committedIn(lamp, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        DeliveryFixtures.deliveredAsADraft(home, lamp);
+        home.clock().advance(Duration.ofMinutes(1));
+        DispatchOutcome horn = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-horn", "harness", "HRN-4"));
+        FixtureRepository hornCopy = DeliveryFixtures.committedIn(horn, "horn.txt", "loud\n", "HRN-4 Fit the horn");
+        DeliveryFixtures.deliveredAsADraft(home, horn);
+        home.clock().advance(Duration.ofMinutes(1));
+        DispatchOutcome mirror = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-mirror", "harness", "HRN-5"));
+        DeliveryFixtures.committedIn(mirror, "mirror.txt", "clear\n", "HRN-5 Fit the mirror");
+        Worker mirrorWorker = DeliveryFixtures.deliveredAsADraft(home, mirror);
+
+        MergeRequestView lampMerged = home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), squashedOntoMain(lampCopy));
+        home.followMerges().watchTheOpenDrafts();
+        TaskStage afterTheFirstMerge = home.tasks().get(MIRROR).stage();
+        MergeRequestView hornMerged = home.forge().merges(home.deliveries().of(HORN).orElseThrow().address(), squashedOntoMain(hornCopy));
+        home.followMerges().watchTheOpenDrafts();
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(afterTheFirstMerge).isEqualTo(TaskStage.CHANGING);
+        assertThat(home.workerInbox().read(mirrorWorker.id())).extracting(InboxMessage::body).satisfiesExactly(
+                first -> assertThat(first).contains(lampMerged.address().url()).doesNotContain(hornMerged.address().url()),
+                second -> assertThat(second).contains(hornMerged.address().url()).doesNotContain(lampMerged.address().url()));
+        assertThat(home.events().stagesOf(MIRROR)).extracting(StageReached::stage).filteredOn(TaskStage.CHANGING::equals).hasSize(1);
+        assertThat(home.tasks().get(MIRROR).stage()).isEqualTo(TaskStage.CHANGING);
+    }
+
+    @Test
     void steersNoTaskWhoseOwnRequestMergedInTheSameRound() throws IOException {
         DispatchOutcome lamp = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         FixtureRepository lampCopy = DeliveryFixtures.committedIn(lamp, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
@@ -431,8 +460,8 @@ class FollowMergesTest {
         DispatchOutcome mirror = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-mirror", "harness", "HRN-5"));
         DeliveryFixtures.committedIn(mirror, "mirror.txt", "clear\n", "HRN-5 Fit the mirror");
         Worker mirrorWorker = DeliveryFixtures.deliveredAsADraft(home, mirror);
-        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), squashedOntoMain(lampCopy));
-        home.forge().merges(home.deliveries().of(HORN).orElseThrow().address(), squashedOntoMain(hornCopy));
+        MergeRequestView lampMerged = home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), squashedOntoMain(lampCopy));
+        MergeRequestView hornMerged = home.forge().merges(home.deliveries().of(HORN).orElseThrow().address(), squashedOntoMain(hornCopy));
 
         home.followMerges().watchTheOpenDrafts();
 
@@ -441,7 +470,8 @@ class FollowMergesTest {
         assertThat(home.workerInbox().read(lampWorker.id())).isEmpty();
         assertThat(home.workerInbox().read(hornWorker.id())).isEmpty();
         assertThat(home.tasks().get(MIRROR).stage()).isEqualTo(TaskStage.CHANGING);
-        assertThat(home.workerInbox().read(mirrorWorker.id())).hasSize(1);
+        assertThat(home.workerInbox().read(mirrorWorker.id())).extracting(InboxMessage::body).satisfiesExactlyInAnyOrder(
+                body -> assertThat(body).contains(lampMerged.address().url()), body -> assertThat(body).contains(hornMerged.address().url()));
     }
 
     @Test

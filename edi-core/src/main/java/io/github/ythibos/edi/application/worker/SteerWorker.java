@@ -74,7 +74,8 @@ public class SteerWorker {
     }
 
     public Optional<StoredSteer> baseMovedUnder(TaskId task, MergeRequestView merged, Actor actor, Instant at) {
-        return handedBack(task, ChangeCause.BASE_MOVED, catchUpWithTheBaseAfter(merged), actor, at);
+        handovers.changed(task, ChangeCause.BASE_MOVED, actor, at);
+        return storedForItsWorker(task, catchUpWithTheBaseAfter(merged), actor);
     }
 
     public Steered announced(StoredSteer stored) {
@@ -85,6 +86,10 @@ public class SteerWorker {
         if (!handovers.changed(task, cause, actor, at)) {
             return Optional.empty();
         }
+        return storedForItsWorker(task, body, actor);
+    }
+
+    private Optional<StoredSteer> storedForItsWorker(TaskId task, String body, Actor actor) {
         return workers.latestOf(task).filter(worker -> !worker.isRetired()).map(worker -> stored(worker, body, null, actor));
     }
 
