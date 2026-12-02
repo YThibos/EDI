@@ -203,7 +203,19 @@ class ReadingProgramsTest {
         "cat <<E\\ OF\nE OF\ntouch p",
         "cat <<'E OF'\nx\nE OF\ntouch p",
         "cat <<$'EOF'\nx\nEOF\ntouch p",
-        "cat <<EOF\nEO\\\nF\ntouch p\nEOF"
+        "cat <<EOF\nEO\\\nF\ntouch p\nEOF",
+        "((ls<<2))\ntouch p1\n2",
+        "cat <<ls\nls \necho '$(touch p2)'\nls",
+        "cat <<-ls\n ls\necho '$(touch p3)'\nls",
+        "bash -c '((x = 1))'",
+        "cat <<EOF\nno expansion here\nEOF",
+        "cat <<'EOF'\nlamp\nEOF",
+        "cat <<-EOF\n\tindented\n\tEOF",
+        "edi review report --findings - <<-'EOF'\n{\"findings\": []}\nEOF",
+        "edi review report --findings - <<EOF\n{\"findings\": []}\nEOF",
+        "edi review report --findings - <<'EOF'\n{\"findings\": []}\nEOF\ntouch p",
+        "edi review report --findings - <<'EOF'\n EOF\n{\"findings\": []}\nEOF",
+        "edi review report --findings - <<'EOF'\n{\"findings\": []}\nEOF\nedi review report --findings - <<'EOF'\n{\"findings\": []}\nEOF"
     })
     void refusesACommandWhoseWordsTheShellExpands(String command) {
         assertRefused(command);
@@ -273,8 +285,8 @@ class ReadingProgramsTest {
         "printf '{\"findings\": []}' | edi review report --findings -",
         "edi review report --findings - <<'EOF'\n{\"findings\": [{\"description\": \"${x:-$(touch p)} runs touch\"}]}\nEOF",
         "edi review report --findings - <<\"EOF\"\n{\"findings\": [{\"description\": \"costs $5\"}]}\nEOF",
-        "cat <<EOF\nno expansion here\nEOF",
-        "cat <<-EOF\n\tindented\n\tEOF"
+        "edi review report --findings - <<'EOF'\n{\"findings\": []}\nEOF\n",
+        "awk '{ print ((NR)) }' lamp.txt"
     })
     void letsAReviewerReadTheChangeAndReportIt(String command) {
         assertThat(ReadingPrograms.refusalFor(command)).as(command).isEmpty();

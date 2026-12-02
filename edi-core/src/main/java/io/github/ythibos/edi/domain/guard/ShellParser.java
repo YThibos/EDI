@@ -15,7 +15,6 @@ final class ShellParser {
     private static final String WORD_BREAKS = " \t\n;&|()<>";
     private static final String DOUBLE_QUOTE_ESCAPES = "\"\\$`\n";
     private static final String HEREDOC_ESCAPES = "\\$`\n";
-    private static final String HEREDOC_EXPANSIONS = "$`";
     private static final String EXTENDED_GLOB_OPENERS = "?*+@!";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
     private static final String EMPTY_GROUP = "()";
@@ -33,8 +32,8 @@ final class ShellParser {
     private int position;
     private int openSubshells;
     private boolean closed;
-    private final List<String> hereDocumentDelimiters = new ArrayList<>();
-    private boolean expandsAHereDocument;
+    private final List<HereDocuments.HereDocument> hereDocuments = new ArrayList<>();
+    private int bodiesStart = -1;
 
     private ShellParser(String text, int start, int nesting, boolean substitution) {
         if (nesting > DEEPEST_NESTING) {
@@ -55,7 +54,7 @@ final class ShellParser {
     static HereDocuments hereDocumentsIn(String text) {
         ShellParser parser = new ShellParser(text, 0, 0, false);
         parser.parse();
-        return new HereDocuments(parser.hereDocumentDelimiters, parser.expandsAHereDocument);
+        return new HereDocuments(parser.hereDocuments, parser.bodiesStart < 0 ? text.length() : parser.bodiesStart);
     }
 
     private void parse() {
@@ -134,11 +133,11 @@ final class ShellParser {
     }
 
     private void readHeredocDelimiter() {
+        int written = position;
         if (!atEnd() && current() == '-') {
             position++;
         }
         skipBlanks();
-        int start = position;
         StringBuilder delimiter = new StringBuilder();
         boolean quoted = false;
         while (!atEnd() && WORD_BREAKS.indexOf(current()) < 0) {
@@ -151,7 +150,11 @@ final class ShellParser {
             position++;
         }
         heredocs.add(new Heredoc(delimiter.toString(), !quoted));
-        hereDocumentDelimiters.add(text.substring(start, position));
+        hereDocuments.add(new HereDocuments.HereDocument(text.substring(written, position), programOfTheCurrentCommand()));
+    }
+
+    private String programOfTheCurrentCommand() {
+        return words.isEmpty() ? "" : words.getFirst().text();
     }
 
     private String redirectionOperator() {
@@ -164,6 +167,9 @@ final class ShellParser {
     }
 
     private void readHeredocBodies() {
+        if (!heredocs.isEmpty() && bodiesStart < 0) {
+            bodiesStart = position;
+        }
         while (!heredocs.isEmpty() && !atEnd()) {
             Heredoc heredoc = heredocs.peek();
             int lineEnd = lineEndFrom(position);
@@ -171,18 +177,10 @@ final class ShellParser {
                 heredocs.remove();
                 position = Math.min(lineEnd + 1, text.length());
             } else if (heredoc.expanded()) {
-                int bodyLineStart = position;
                 readExpandedBodyLine();
-                noteAnExpansionIn(text.substring(bodyLineStart, position));
             } else {
                 position = Math.min(lineEnd + 1, text.length());
             }
-        }
-    }
-
-    private void noteAnExpansionIn(String bodyLine) {
-        if (bodyLine.chars().anyMatch(character -> HEREDOC_EXPANSIONS.indexOf(character) >= 0)) {
-            expandsAHereDocument = true;
         }
     }
 

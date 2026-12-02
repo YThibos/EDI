@@ -69,10 +69,13 @@ public record ReviewBrief(Validation validation, List<String> changedPaths, Revi
 
     private static String howToReport() {
         return "## How to report" + BREAK
-                + "Report once, when the review is complete, by sending JSON on standard input to `edi review report --findings -`:" + BREAK
-                + "```json\n"
+                + "Report once, when the review is complete, by sending JSON on standard input to `edi review report --findings -`, in one"
+                + " Bash command that ends with a here-document under a quoted delimiter, the only here-document the guard lets through:" + BREAK
+                + "```bash\n"
+                + "edi review report --findings - <<'EOF'\n"
                 + "{\"findings\": [{\"severity\": \"error\", \"file\": \"src/Example.java\", \"line\": 12, \"description\": \"What is wrong, and why.\","
                 + " \"action\": \"fix\"}]}\n"
+                + "EOF\n"
                 + "```" + BREAK
                 + "- `severity` is `error`, `warning` or `info`; `action` is `fix`, `ask-captain` or `note`; `description` is required.\n"
                 + "- `file` is a path relative to the worktree, and `line` a line of it numbered from 1; leave both out for a finding without a"

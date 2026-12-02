@@ -1,17 +1,13 @@
 package io.github.ythibos.edi.domain.guard;
 
 import java.util.List;
-import java.util.regex.Pattern;
 
-record HereDocuments(List<String> delimitersAsWritten, boolean bodiesExpand) {
-
-    private static final Pattern PLAIN_DELIMITER = Pattern.compile("[A-Za-z0-9_]+|'[A-Za-z0-9_]+'|\"[A-Za-z0-9_]+\"");
+record HereDocuments(List<HereDocument> documents, int bodiesStart) {
 
     HereDocuments {
-        delimitersAsWritten = List.copyOf(delimitersAsWritten);
+        documents = List.copyOf(documents);
     }
 
-    boolean arePlain() {
-        return !bodiesExpand && delimitersAsWritten.stream().allMatch(delimiter -> PLAIN_DELIMITER.matcher(delimiter).matches());
+    record HereDocument(String delimiterAsWritten, String program) {
     }
 }

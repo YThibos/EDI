@@ -64,7 +64,6 @@ public final class ReadingPrograms {
                     + " and fixes nothing it judges; it reports its findings with edi review report.");
     private static final String OPEN_EXPANSIONS = "$*?[{(";
     private static final String ARITHMETIC = "$((";
-    private static final String LINE_CONTINUATION = "\\\n";
     private static final char ESCAPE = '\\';
 
     private ReadingPrograms() {
@@ -83,11 +82,7 @@ public final class ReadingPrograms {
     }
 
     private static boolean scriptOnlyReads(String script) {
-        return keepsToAPlainGrammar(script) && ShellScript.commandsIn(script).stream().allMatch(ReadingPrograms::onlyReads);
-    }
-
-    private static boolean keepsToAPlainGrammar(String script) {
-        return !script.contains(LINE_CONTINUATION) && ShellParser.hereDocumentsIn(script).arePlain();
+        return PlainScripts.keepToAPlainGrammar(script) && ShellScript.commandsIn(script).stream().allMatch(ReadingPrograms::onlyReads);
     }
 
     private static boolean onlyReads(ShellCommand command) {
@@ -140,7 +135,7 @@ public final class ReadingPrograms {
     private static boolean runsOnlyACommandString(ShellCommand command) {
         List<String> arguments = command.argumentTexts();
         return arguments.size() >= 2 && arguments.getFirst().equals(COMMAND_STRING) && !isAnOption(arguments.get(1))
-                && keepsToAPlainGrammar(arguments.get(1));
+                && PlainScripts.keepToAPlainGrammar(arguments.get(1));
     }
 
     private static boolean isAnOption(String argument) {
