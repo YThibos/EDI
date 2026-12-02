@@ -63,8 +63,7 @@ public class AnswerDecision {
         Decision decided = decision.answered(given.recordedAt(now));
         decisions.save(decided);
         events.record(new DecisionAnswered(task.id(), decided.number(), decided.answer()), actor, now);
-        overtaken.settleTheFlagsOn(decided);
-        overtaken.flagTheOpenOnesNamedBy(decided);
+        overtaken.answered(decided);
         Task released = releases.released(task, decided.number(), actor, now);
         return new RecordedAnswer(decided, released, steering.carryTheAnswerOf(decided, actor));
     }

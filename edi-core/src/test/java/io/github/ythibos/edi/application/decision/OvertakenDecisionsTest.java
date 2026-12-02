@@ -158,6 +158,28 @@ class OvertakenDecisionsTest {
     }
 
     @Test
+    void raisesOneWakeWhenTheAnswerNamesAnOpenDecisionOfItsOwnTask() {
+        DecisionNumber naming = home.raiseDecision().raise(new TaskReference.ById(LAMP_RESEARCH), namingIn("This settles " + first + ".", "Go on"),
+                Actor.PRIMARY);
+
+        answer(naming, 'A');
+
+        assertThat(maybeOvertakenWakes()).extracting(Wake::detail).singleElement().asString()
+                .startsWith(first + " is still open, and the answer to " + naming);
+    }
+
+    @Test
+    void leavesTheQueuedWakeAloneWhenAnUnnamedDecisionOfTheSameTaskIsAnswered() {
+        answerTheSecond('B');
+        List<Long> raisedByTheAnswer = maybeOvertakenWakeNumbers();
+        DecisionNumber shade = home.raiseDecision().raise(new TaskReference.ById(LAMP_RESEARCH), Cards.card("Which shade?"), Actor.PRIMARY);
+
+        answer(shade, 'A');
+
+        assertThat(maybeOvertakenWakeNumbers()).hasSize(1).isEqualTo(raisedByTheAnswer);
+    }
+
+    @Test
     void closesADecisionAsOvertakenOnTheCaptainsWordsWithNoOptionAndReleasesItsTask() {
         answerTheSecond('B');
 

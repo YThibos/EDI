@@ -37,13 +37,11 @@ public class OvertakenDecisions {
         this.transaction = transaction;
     }
 
-    public void settleTheFlagsOn(Decision closed) {
-        wakes.settleEvery(WakeKind.MAYBE_OVERTAKEN, closed.task(), clock.now());
-        answeredDecisions().forEach(answered -> flagTheOpenOnesNamedBy(answered, open -> open.task().equals(closed.task())));
-    }
-
-    public void flagTheOpenOnesNamedBy(Decision answered) {
-        flagTheOpenOnesNamedBy(answered, _ -> true);
+    public void answered(Decision decided) {
+        if (isFlagged(decided)) {
+            raiseTheFlagsAgainOn(decided);
+        }
+        flagTheOpenOnesNamedBy(decided);
     }
 
     public void flagEveryOneStillWaiting() {
@@ -61,13 +59,28 @@ public class OvertakenDecisions {
             decisions.requireNumbered(despite);
             decisions.keepOpenDespite(open, despite, now);
             events.record(new DecisionKeptOpen(kept.task(), open, despite), actor, now);
-            settleTheFlagsOn(kept);
+            raiseTheFlagsAgainOn(kept);
             return kept;
         });
     }
 
+    private boolean isFlagged(Decision decided) {
+        return answeredDecisions().anyMatch(answered -> answered.othersItsAnswerNames().contains(decided.number())
+                && !decisions.isKeptOpenDespite(decided.number(), answered.number()));
+    }
+
     private Stream<Decision> answeredDecisions() {
         return decisions.all().stream().filter(not(Decision::isOpen));
+    }
+
+    private void raiseTheFlagsAgainOn(Decision stopped) {
+        wakes.settleEvery(WakeKind.MAYBE_OVERTAKEN, stopped.task(), clock.now());
+        answeredDecisions().filter(answered -> !answered.number().equals(stopped.number()))
+                .forEach(answered -> flagTheOpenOnesNamedBy(answered, open -> open.task().equals(stopped.task())));
+    }
+
+    private void flagTheOpenOnesNamedBy(Decision answered) {
+        flagTheOpenOnesNamedBy(answered, _ -> true);
     }
 
     private void flagTheOpenOnesNamedBy(Decision answered, Predicate<Decision> among) {

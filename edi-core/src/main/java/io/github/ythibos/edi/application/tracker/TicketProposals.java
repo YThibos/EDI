@@ -249,8 +249,7 @@ public class TicketProposals {
         Decision answered = open.answered(answer);
         decisions.save(answered);
         events.record(new DecisionAnswered(open.task(), answered.number(), answer), actor, answer.answeredAt());
-        overtaken.settleTheFlagsOn(answered);
-        overtaken.flagTheOpenOnesNamedBy(answered);
+        overtaken.answered(answered);
         return answered.number();
     }
 
