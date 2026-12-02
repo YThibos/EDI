@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -78,8 +79,7 @@ public class RequestTextWatch {
             return;
         }
         TextVerdict verdict = publishCheck.checkText(project.projectClone(), text);
-        keptAsRead(seen, reading, verdict);
-        if (!verdict.allowsPosting()) {
+        if (keptAsANewReading(seen, reading, verdict) && !verdict.allowsPosting()) {
             refused(seen, verdict);
         }
     }
@@ -99,10 +99,13 @@ public class RequestTextWatch {
         }
     }
 
-    private void keptAsRead(Delivery seen, String reading, TextVerdict verdict) {
-        transaction.executeWithoutResult(_ -> deliveries.of(seen.task())
-                .filter(current -> current.address().equals(seen.address()))
-                .ifPresent(current -> deliveries.save(current.withTextRead(reading, verdict))));
+    private boolean keptAsANewReading(Delivery seen, String reading, TextVerdict verdict) {
+        return Boolean.TRUE.equals(transaction.execute(_ -> {
+            Optional<Delivery> unread = deliveries.of(seen.task())
+                    .filter(current -> current.address().equals(seen.address()) && !current.hasRead(reading));
+            unread.ifPresent(current -> deliveries.save(current.withTextRead(reading, verdict)));
+            return unread.isPresent();
+        }));
     }
 
     private void refused(Delivery delivery, TextVerdict verdict) {

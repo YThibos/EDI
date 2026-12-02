@@ -32,7 +32,7 @@ public record TextVerdict(List<TextFinding> findings) {
 
     public String afterAChangeTo(String request) {
         return "The text of " + request + " changed, and the publish check refuses it: " + placesInOneLine() + ". Rewrite it on the forge without what"
-                + " those places name, then acknowledge this message; the request reads as ready for review again once its text passes.";
+                + " those places name, acknowledge this message, and once the text holds, report done again with edi status done.";
     }
 
     public List<String> places() {
