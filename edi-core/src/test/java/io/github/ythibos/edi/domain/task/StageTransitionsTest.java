@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -35,7 +36,8 @@ class StageTransitionsTest {
     private static final StageTransitions SCOUT = new StageTransitions(LAMP, TaskKind.SCOUT);
     private static final StageTransitions CAPTAIN_ITEM = new StageTransitions(LAMP, TaskKind.CAPTAIN);
     private static final DecisionNumber D59 = new DecisionNumber(59);
-    private static final Deferral AFTER_THE_SEASON = new Deferral("after the season", HoldUntil.day(LocalDate.of(2026, 11, 1)));
+    private static final Instant RAISED = Instant.parse("2026-10-27T09:00:00Z");
+    private static final Deferral AFTER_THE_SEASON = new Deferral("after the season", HoldUntil.day(LocalDate.of(2026, 11, 1)), RAISED);
     private static final String OLD_HEAD = "7e23dd8";
     private static final BranchCommit THE_STEERS_COMMIT = new BranchCommit("b30e15a", "Apply the amendment", false);
     private static final CaptainsWord DROP_IT = new CaptainsWord("Drop it, we fit no lamps this year.");
@@ -111,11 +113,12 @@ class StageTransitionsTest {
 
         @Test
         void refusesADoneWithEveryGapNamed() {
-            DoneReported unfinished = new DoneReported(List.of("lamp.txt"), List.of("pom.xml"), List.of(2, 3), true,
+            DoneReported unfinished = new DoneReported(List.of("lamp.txt"), List.of("pom.xml:12"), List.of(2, 3), true,
                     List.of("the request shows head 1a2b, but the isolated copy is at 3c4d"), false);
 
             assertThatThrownBy(() -> SHIP.move(TaskStage.WORKING, unfinished)).isInstanceOf(Refusal.class)
-                    .hasMessage("fit-the-lamp stays working: lamp.txt is not committed; pom.xml adds a SNAPSHOT version;"
+                    .hasMessage("fit-the-lamp stays working: lamp.txt is not committed;"
+                            + " push-bound work carries no -SNAPSHOT version, and the branch adds one at pom.xml:12;"
                             + " messages 2 and 3 wait unacknowledged; its pipeline run is still running;"
                             + " the request shows head 1a2b, but the isolated copy is at 3c4d.");
         }
@@ -137,9 +140,29 @@ class StageTransitionsTest {
 
         @Test
         void refusesADraftWhoseRunHasNotPassedAtAnotherHead() {
-            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(true, false, false))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(true, false, false, false))).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp stays delivered: its request is a draft; its latest pipeline run has not passed;"
                             + " its request's head is not the delivered head.");
+        }
+
+        @Test
+        void refusesARequestWhoseChecksFailOnItsHead() {
+            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(false, true, true, true))).isInstanceOf(Refusal.class)
+                    .hasMessage("fit-the-lamp stays delivered: its checks fail on its head.");
+        }
+
+        @Test
+        void takesAReadyRequestBackToDeliveredOnceTheForgeNoLongerShowsItReady() {
+            StageChange change = SHIP.move(TaskStage.READY, new ForgeObserved(false, true, true, true));
+
+            assertThat(change).isEqualTo(new StageChange(LAMP, TaskStage.READY, TaskStage.DELIVERED,
+                    "its request is no longer ready: its checks fail on its head", List.of()));
+        }
+
+        @Test
+        void keepsAReadyRequestReadyWhileTheForgeStillShowsItReady() {
+            assertThatThrownBy(() -> SHIP.move(TaskStage.READY, readyOnTheForge())).isInstanceOf(Refusal.class)
+                    .hasMessage("fit-the-lamp stays ready: its request is still ready for review.");
         }
 
         @Test
@@ -290,7 +313,7 @@ class StageTransitionsTest {
 
         @Test
         void refusesWhileAnotherDecisionIsOpen() {
-            CaptainItemAnswered stillOpen = new CaptainItemAnswered(Holds.none().with(new OpenDecision(D59)));
+            CaptainItemAnswered stillOpen = new CaptainItemAnswered(Holds.none().with(new OpenDecision(D59, "Which lamp?", RAISED)));
 
             assertThatThrownBy(() -> CAPTAIN_ITEM.move(TaskStage.QUEUED, stillOpen)).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp stays queued: D59 waits for its answer.");
@@ -362,7 +385,7 @@ class StageTransitionsTest {
         @Test
         void anAnswerToAFinishedScoutsDecisionLeavesItDeliveredAndNotOngoing() {
             TaskStage delivered = SCOUT.move(TaskStage.WORKING, new DoneReported(List.of(), List.of(), List.of(), false, List.of(), true)).to();
-            Holds waitingOnD38 = Holds.none().with(new OpenDecision(new DecisionNumber(38)));
+            Holds waitingOnD38 = Holds.none().with(new OpenDecision(new DecisionNumber(38), "Which lamp?", RAISED));
 
             Holds afterTheAnswer = waitingOnD38.answered(new DecisionNumber(38));
 
@@ -382,7 +405,7 @@ class StageTransitionsTest {
 
         @Test
         void aRequestIsNotReadyWhileItsPipelineRuns() {
-            ForgeObserved stillRunning = new ForgeObserved(true, false, true);
+            ForgeObserved stillRunning = new ForgeObserved(true, false, false, true);
 
             assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, stillRunning)).isInstanceOf(Refusal.class)
                     .hasMessageContaining("its latest pipeline run has not passed");
@@ -403,6 +426,6 @@ class StageTransitionsTest {
     }
 
     private static ForgeObserved readyOnTheForge() {
-        return new ForgeObserved(false, true, true);
+        return new ForgeObserved(false, true, false, true);
     }
 }

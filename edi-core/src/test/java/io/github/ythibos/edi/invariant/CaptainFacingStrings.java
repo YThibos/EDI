@@ -38,6 +38,7 @@ import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
@@ -93,7 +94,7 @@ final class CaptainFacingStrings {
         List<String> views = new ArrayList<>(presences().stream().map(presence -> PresenterFixtures.captainReportPresenter().text(new CaptainReport(fleet, Turn.NONE,
                 ReportWidth.standard(), presence, new UnreadableCalendar(NOW, "Outlook did not answer."), null))).toList());
         views.add(PresenterFixtures.returnBriefText().text(new ReturnBrief(Presence.presentSince(TestHome.START).quiet(TestHome.START),
-                fleet.waiting(), fleet.landed(), List.of(), fleet.ongoing())));
+                fleet.waiting(), fleet.landed(), List.of(), fleet.ongoing(), fleet.changing())));
         views.add(PresenterFixtures.captainReportPresenter().text(new CaptainReport(fleet, Turn.NONE, ReportWidth.standard(),
                 Presence.presentSince(TestHome.START), null, null)));
         views.add(PresenterFixtures.turnReportPresenter().text(new TurnReport(fleet.waiting(), Turn.NONE, ReportWidth.standard(),
@@ -101,10 +102,10 @@ final class CaptainFacingStrings {
         views.add(PresenterFixtures.turnReportPresenter().text(new TurnReport(fleet.waiting(), Turn.NONE, ReportWidth.standard(), null, NOW, null)));
         views.add(PresenterFixtures.turnReportPresenter().text(new TurnReport(fleet.waiting(), Turn.NONE, ReportWidth.standard(), null, NOW,
                 new DecisionRound(NOW, fleet.waiting().decisions().stream().map(open -> open.decision().number()).toList()))));
-        views.add(PresenterFixtures.turnReportPresenter().text(new TurnReport(new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of()), Turn.NONE,
+        views.add(PresenterFixtures.turnReportPresenter().text(new TurnReport(new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of()), Turn.NONE,
                 ReportWidth.standard(), null, NOW, null)));
         views.add(JSON.writeValueAsString(PresenterFixtures.sitrepConsolePresenter().present(fleet, NOW, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT,
-                Presence.presentSince(NOW).demo(NOW, NOW.plus(Duration.ofHours(1))), _ -> Map.of())));
+                Presence.presentSince(NOW).demo(NOW, NOW.plus(Duration.ofHours(1))), _ -> Map.of(), _ -> Map.of())));
         return views;
     }
 
@@ -182,7 +183,7 @@ final class CaptainFacingStrings {
         home.workers().update(home.workers().get(lamp.id()).orElseThrow().reported(new StatusReport(StatusState.DONE, null, null, "Fitted."), NOW));
         MergeRequestAddress request = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 7);
         home.deliveries().save(Delivery.of(lamp.id().task(),
-                new MergeRequestView(request, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "abc123", HeadChecks.UNDECIDED, null, null), NOW));
+                new MergeRequestView(request, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "abc123", HeadChecks.UNDECIDED, null, null), new BaseBranch("main"), NOW));
     }
 
     @FunctionalInterface

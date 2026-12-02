@@ -19,7 +19,7 @@ import jakarta.servlet.http.HttpServletRequest;
 @RestController
 class ConsoleController {
 
-    private static final String SIGN_IN_REFUSED = "This sign-in link was used already or has expired; run edi console for a new one.\n";
+    private static final String SIGN_IN_REFUSED = "This sign-in link was used already or has expired: ask the primary session for the console for a new one; edi up opens it first.\n";
     private static final String HEADER_MISSING = "Signing in to the console carries the console's own header, " + ConsoleSessionCookie.HEADER + ".\n";
 
     private final OpenTheConsoleOnRequest openConsole;
@@ -32,7 +32,7 @@ class ConsoleController {
 
     @PostMapping("/api/console/open")
     ConsoleOpening open(HttpServletRequest request, Caller caller) {
-        caller.requireTheHomeToken("edi console");
+        caller.requirePrimary("edi console");
         return openConsole.openFor(caller.claudeSession(), ConsoleAddress.servedTo(request));
     }
 
@@ -42,7 +42,7 @@ class ConsoleController {
             return refused(HttpStatus.FORBIDDEN, HEADER_MISSING);
         }
         return signIn.presentedToken().flatMap(access::openSession)
-                .map(session -> ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, ConsoleSessionCookie.issued(session)).<String>build())
+                .map(session -> ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, ConsoleSessionCookie.issued(session, request.getLocalPort())).<String>build())
                 .orElseGet(() -> refused(HttpStatus.UNAUTHORIZED, SIGN_IN_REFUSED));
     }
 

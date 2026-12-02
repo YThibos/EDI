@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.adapter.tracker.JiraCalls;
+import io.github.ythibos.edi.adapter.store.WorkflowCache;
 import io.github.ythibos.edi.adapter.tracker.JiraTracker;
 import io.github.ythibos.edi.application.decision.GivenAnswer;
 import io.github.ythibos.edi.application.worker.HookAnswer;
@@ -72,7 +73,7 @@ class ProcessSafetyTest {
     }
 
     @Nested
-    @DisplayName("I-30 No broad process signals")
+    @DisplayName("I-30 No pkill, killall or kill by pattern")
     class NoBroadProcessSignals {
 
         @Test
@@ -113,11 +114,11 @@ class ProcessSafetyTest {
     }
 
     @Nested
-    @DisplayName("I-31 Workers live on EDI's private tmux socket, and nobody runs bare-socket tmux")
+    @DisplayName("I-31 Run tmux only with -L or -S; the edi socket is the core's")
     class WorkersLiveOnThePrivateSocket {
 
         @Test
-        @DisplayName("AT-31 the guard refuses tmux kill-server, tmux kill-session without a socket, and tmux -L edi kill-server from a worker")
+        @DisplayName("AT-31 the guard refuses tmux kill-server on any socket, tmux kill-session without a socket, and tmux -L edi kill-window from a worker")
         void theGuardRefusesBareSocketTmux() throws IOException {
             prepareAWorker();
 
@@ -125,17 +126,21 @@ class ProcessSafetyTest {
                 assertDenied(forTheWorker(command), "name the socket with -L or -S (I-31)");
                 assertDenied(forThePrimary(command), "name the socket with -L or -S (I-31)");
             }
-            for (String command : List.of("tmux -L edi kill-server", "tmux -L edi kill-window -t @2", "tmux -L edi send-keys -t @2 Enter")) {
+            for (String command : List.of("tmux -L edi kill-session -t workers", "tmux -L edi kill-window -t @2", "tmux -L edi send-keys -t @2 Enter")) {
                 assertDenied(forTheWorker(command), "belong to the core");
                 assertDenied(forThePrimary(command), "belong to the core");
             }
-            assertThat(forTheWorker("tmux -L edi-test-42 kill-server").verdict()).isEqualTo(HookAnswer.Verdict.PROCEED);
+            for (String command : List.of("tmux -L default kill-server", "tmux -L edi-test-42 kill-server", "tmux -S /tmp/junit-42/tmux.sock kill-server")) {
+                assertDenied(forTheWorker(command), "never with kill-server (I-31)");
+                assertDenied(forThePrimary(command), "never with kill-server (I-31)");
+            }
+            assertThat(forTheWorker("tmux -L edi-test-42 kill-session -t probe").verdict()).isEqualTo(HookAnswer.Verdict.PROCEED);
             assertThat(forTheWorker("tmux -L edi list-windows").verdict()).isEqualTo(HookAnswer.Verdict.PROCEED);
         }
     }
 
     @Nested
-    @DisplayName("I-32 Secrets are read at call time and never printed")
+    @DisplayName("I-32 Never read or print a secret; adapters read it at call time")
     class SecretsAreNeverPrinted {
 
         @Test
@@ -148,7 +153,7 @@ class ProcessSafetyTest {
                     JiraCalls calls = new JiraCalls(new JsonMapper());
                     CapturedLogs logs = CapturedLogs.ofEveryLogger()) {
                 TestHome home = homeReachingThe(jira, canary);
-                home.trackingWith(new JiraTracker(home.machineProfile(), calls, new JsonMapper()));
+                home.trackingWith(new JiraTracker(home.machineProfile(), calls, new JsonMapper(), new WorkflowCache(home.jdbc(), home.transaction())));
 
                 runEveryTrackerCall(home, jira, canary, said);
 

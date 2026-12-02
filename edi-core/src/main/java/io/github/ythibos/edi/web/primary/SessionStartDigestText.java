@@ -19,6 +19,7 @@ import io.github.ythibos.edi.application.fleet.WaitingOnTheCaptain;
 import io.github.ythibos.edi.application.memory.MemoryCheck;
 import io.github.ythibos.edi.application.primary.SessionAnchor;
 import io.github.ythibos.edi.application.primary.SessionStartDigest;
+import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.memory.WorkaroundCount;
 import io.github.ythibos.edi.domain.primary.PrimaryOutputStyle;
 import io.github.ythibos.edi.domain.primary.PrimarySession;
@@ -27,6 +28,7 @@ import io.github.ythibos.edi.web.personality.PersonalityText;
 import io.github.ythibos.edi.web.presence.PresenceWords;
 import io.github.ythibos.edi.web.text.Moments;
 import io.github.ythibos.edi.web.text.TextPresenter;
+import io.github.ythibos.edi.web.text.WaitingWords;
 import io.github.ythibos.edi.web.text.Words;
 import io.github.ythibos.edi.web.worker.HealthWords;
 import io.github.ythibos.edi.web.worker.WorkerListText;
@@ -66,6 +68,7 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         lines.addAll(setupOf(digest.missingFromTheHome()));
         lines.addAll(limitStop(digest.previousLimitStop()));
         lines.addAll(waitingOnTheCaptain(digest.fleet()));
+        lines.addAll(comingBack(digest.fleet()));
         lines.add(workers.text(digest.workers()).stripTrailing());
         lines.addAll(parked(digest.fleet()));
         lines.add("Queued: " + digest.fleet().queued().size() + ".");
@@ -181,7 +184,6 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         waiting.decisions().forEach(open -> lines.add("  " + decisionLine(open)));
         waiting.boards().forEach(board -> lines.addAll(boardLines(board)));
         waiting.reviews().forEach(ready -> lines.add("  " + reviewLine(ready)));
-        waiting.changing().forEach(changing -> lines.add("  " + changingLine(changing)));
         return lines;
     }
 
@@ -204,11 +206,25 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
     }
 
     private static String reviewLine(ReadyForReview ready) {
-        return "review  " + ready.task().id() + "  " + ready.delivery().address().url();
+        return "review  " + ready.task().id() + "  " + ready.delivery().address().url() + targeting(ready.delivery());
+    }
+
+    private static List<String> comingBack(FleetSnapshot fleet) {
+        if (fleet.changing().isEmpty()) {
+            return List.of();
+        }
+        List<String> lines = new ArrayList<>(List.of(Words.counted("Ongoing, back to the captain when ready", fleet.changing().size())));
+        fleet.changing().forEach(changing -> lines.add("  " + changingLine(changing)));
+        return lines;
     }
 
     private static String changingLine(ChangingRequest changing) {
-        return "changing  " + changing.task().id() + "  " + changing.delivery().address().url() + "  hold the merge: " + changing.whyChanging();
+        return "changing  " + changing.task().id() + "  " + changing.delivery().address().url() + targeting(changing.delivery()) + "  "
+                + changing.whyChanging();
+    }
+
+    private static String targeting(Delivery delivery) {
+        return delivery.isStacked() ? "  " + WaitingWords.target(delivery.stackedOn()) : "";
     }
 
     private static List<String> parked(FleetSnapshot fleet) {
@@ -218,7 +234,9 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
     }
 
     private static String parkedLine(ParkedTask parked) {
-        return parked.task().id() + "  " + parked.task().hold().reason() + "  " + Moments.until(parked.task().hold().until());
+        return parked.task().id() + "  " + parked.task().holds().held().stream()
+                .map(hold -> hold.why() + "  " + Moments.until(hold.until()))
+                .collect(Collectors.joining("; "));
     }
 
     private static List<String> outage(SessionStartDigest digest) {

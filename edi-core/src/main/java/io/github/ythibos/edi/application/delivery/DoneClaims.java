@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.application.delivery;
 
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -17,6 +18,7 @@ import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.delivery.SnapshotVersions;
 import io.github.ythibos.edi.domain.event.Actor;
@@ -25,6 +27,8 @@ import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.publish.AddedLine;
 import io.github.ythibos.edi.domain.publish.TextVerdict;
 import io.github.ythibos.edi.domain.rule.Rule;
+import io.github.ythibos.edi.domain.task.StageTrigger.DoneReported;
+import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
 @Component
@@ -39,12 +43,13 @@ public class DoneClaims {
     private final LandedWorkCheck landedWork;
     private final Forges forges;
     private final PublishCheck publishCheck;
+    private final ObservePipelines pipelines;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public DoneClaims(WorkerContext context, Git git, InboxStore inbox, DeliveryRecords records, LandedWorkCheck landedWork, Forges forges,
-            PublishCheck publishCheck, EventLog events, Clock clock, TransactionTemplate transaction) {
+            PublishCheck publishCheck, ObservePipelines pipelines, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.context = context;
         this.git = git;
         this.inbox = inbox;
@@ -52,61 +57,35 @@ public class DoneClaims {
         this.landedWork = landedWork;
         this.forges = forges;
         this.publishCheck = publishCheck;
+        this.pipelines = pipelines;
         this.events = events;
         this.clock = clock;
         this.transaction = transaction;
     }
 
-    public Optional<MergeRequestView> verify(WorkerId worker) {
-        requireEveryMessageAcknowledged(worker);
+    public ClaimedDone verify(WorkerId worker) {
         Workplace workplace = transaction.execute(_ -> context.of(worker.task()));
+        ClaimedDone claimed = claimedIn(workplace);
+        refuseAnyGapOf(worker, workplace, claimed.done());
+        return claimed;
+    }
+
+    public ClaimedDone claimsOf(WorkerId worker) {
+        return claimedIn(transaction.execute(_ -> context.of(worker.task())));
+    }
+
+    private ClaimedDone claimedIn(Workplace workplace) {
         return switch (workplace.kind()) {
-            case SHIP -> verifyTheShip(worker, workplace);
-            case SCOUT -> verifyTheScout(worker, workplace);
-            case CAPTAIN -> Optional.empty();
+            case SHIP -> claimedByTheShip(workplace);
+            case SCOUT -> new ClaimedDone(doneReportedIn(workplace, List.of(), List.of()), Optional.empty());
+            case CAPTAIN -> new ClaimedDone(new DoneReported(List.of(), List.of(), List.of(), false, List.of(), false), Optional.empty());
         };
     }
 
-    private void requireEveryMessageAcknowledged(WorkerId worker) {
-        List<Integer> waiting = numbersWaitingIn(worker);
-        if (!waiting.isEmpty()) {
-            refuseAnyOf(worker, List.of(unacknowledgedGapOf(waiting)));
-        }
-    }
-
-    private List<Integer> numbersWaitingIn(WorkerId worker) {
-        return transaction.execute(_ -> inbox.unacknowledgedOf(worker.task())).stream().map(InboxMessage::number).toList();
-    }
-
-    private static String unacknowledgedGapOf(List<Integer> waiting) {
-        if (waiting.size() == 1) {
-            return "message " + waiting.getFirst() + " waits unacknowledged, so read it with edi inbox, act on it"
-                    + " and acknowledge it with edi inbox ack " + waiting.getFirst();
-        }
-        return "messages " + numbersOf(waiting) + " wait unacknowledged, so read them with edi inbox, act on each"
-                + " and acknowledge each with edi inbox ack <n>";
-    }
-
-    private static String numbersOf(List<Integer> waiting) {
-        List<String> numbers = waiting.stream().map(String::valueOf).toList();
-        return String.join(", ", numbers.subList(0, numbers.size() - 1)) + " and " + numbers.getLast();
-    }
-
-    private void refuseAnyOf(WorkerId worker, List<String> gaps) {
-        if (gaps.isEmpty()) {
-            return;
-        }
-        transaction.executeWithoutResult(_ -> events.record(new DeliveryRefused(worker.task(), worker, gaps), Actor.CORE, clock.now()));
-        throw new Refusal(Rule.DONE_CLAIMS, "This done is accepted once its claims hold: " + String.join("; ", gaps) + ".");
-    }
-
-    private Optional<MergeRequestView> verifyTheShip(WorkerId worker, Workplace workplace) {
+    private ClaimedDone claimedByTheShip(Workplace workplace) {
         requireTheCopy(workplace);
         Optional<MergeRequestView> request = requestOf(workplace);
-        List<String> gaps = new ArrayList<>(snapshotGapsOf(workplace));
-        gaps.addAll(deliveryGapsOf(workplace, request));
-        refuseAnyOf(worker, gaps);
-        return request;
+        return new ClaimedDone(doneReportedIn(workplace, snapshotVersionsIn(workplace), deliveryGapsOf(workplace, request)), request);
     }
 
     private static void requireTheCopy(Workplace workplace) {
@@ -119,10 +98,10 @@ public class DoneClaims {
         return records.followsARequest(workplace) ? records.requestFrom(workplace) : Optional.empty();
     }
 
-    private List<String> snapshotGapsOf(Workplace workplace) {
+    private List<String> snapshotVersionsIn(Workplace workplace) {
         List<AddedLine> snapshots = SnapshotVersions.addedIn(git.buildFileLinesAddedSince(workplace.worktree(), workplace.baseRef()));
         List<AddedLine> refused = snapshots.isEmpty() ? snapshots : SnapshotVersions.outsideTheReactor(snapshots, git.reactorAt(workplace.worktree(), HEAD));
-        return refused.isEmpty() ? List.of() : List.of(SnapshotVersions.refusalOf(refused));
+        return SnapshotVersions.locationsOf(refused);
     }
 
     private List<String> deliveryGapsOf(Workplace workplace, Optional<MergeRequestView> request) {
@@ -155,7 +134,10 @@ public class DoneClaims {
     }
 
     private List<String> reportGapsOf(Workplace workplace) {
-        List<String> gaps = new ArrayList<>(missingReportGapsOf(workplace, "it is all a report delivery delivers"));
+        List<String> gaps = new ArrayList<>();
+        if (!isFiled(workplace.report())) {
+            gaps.add("the report " + workplace.report() + " does not exist, and it is all a report delivery delivers");
+        }
         List<String> changes = landedWork.of(workplace).findings();
         if (!changes.isEmpty()) {
             gaps.add("a report delivery carries no change, yet " + String.join(" and ", changes));
@@ -163,14 +145,52 @@ public class DoneClaims {
         return gaps;
     }
 
-    private static List<String> missingReportGapsOf(Workplace workplace, String whyItIsNeeded) {
-        return Files.isRegularFile(workplace.report())
-                ? List.of()
-                : List.of("the report " + workplace.report() + " does not exist, and " + whyItIsNeeded);
+    private static boolean isFiled(Path report) {
+        return Files.isRegularFile(report);
     }
 
-    private Optional<MergeRequestView> verifyTheScout(WorkerId worker, Workplace workplace) {
-        refuseAnyOf(worker, missingReportGapsOf(workplace, "a scout delivers its findings there"));
-        return Optional.empty();
+    private DoneReported doneReportedIn(Workplace workplace, List<String> snapshotVersions, List<String> handOverGaps) {
+        return new DoneReported(uncommittedPathsIn(workplace), snapshotVersions, messagesWaitingFor(workplace), pipelineRunning(workplace), handOverGaps,
+                isFiled(workplace.report()));
+    }
+
+    private List<String> uncommittedPathsIn(Workplace workplace) {
+        return Files.isDirectory(workplace.worktree()) ? git.uncommittedPaths(workplace.worktree()) : List.of();
+    }
+
+    private List<Integer> messagesWaitingFor(Workplace workplace) {
+        return transaction.execute(_ -> inbox.unacknowledgedOf(workplace.task().id())).stream().map(InboxMessage::number).toList();
+    }
+
+    private boolean pipelineRunning(Workplace workplace) {
+        return pipelines.latestRunOf(workplace).filter(PipelineRun::isAtWork).isPresent();
+    }
+
+    private void refuseAnyGapOf(WorkerId worker, Workplace workplace, DoneReported done) {
+        List<String> gaps = workplace.task().transitions().deliveryGapsOf(done);
+        if (gaps.isEmpty()) {
+            return;
+        }
+        transaction.executeWithoutResult(_ -> events.record(new DeliveryRefused(worker.task(), worker, gaps), Actor.CORE, clock.now()));
+        throw new Refusal(Rule.DONE_CLAIMS, "This done is accepted once its claims hold: " + String.join("; ", gaps) + "." + inboxStepsFor(done)
+                + reportStepsFor(workplace, done));
+    }
+
+    private static String inboxStepsFor(DoneReported done) {
+        List<Integer> waiting = done.unacknowledgedMessages();
+        if (waiting.isEmpty()) {
+            return "";
+        }
+        if (waiting.size() == 1) {
+            return " Read message " + waiting.getFirst() + " with edi inbox, act on it and acknowledge it with edi inbox ack " + waiting.getFirst() + ".";
+        }
+        return " Read the messages with edi inbox, act on each and acknowledge each with edi inbox ack <n>.";
+    }
+
+    private static String reportStepsFor(Workplace workplace, DoneReported done) {
+        return workplace.kind() == TaskKind.SCOUT && !done.reportFiled() ? " A scout delivers its findings in " + workplace.report() + "." : "";
+    }
+
+    public record ClaimedDone(DoneReported done, Optional<MergeRequestView> request) {
     }
 }

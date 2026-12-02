@@ -42,6 +42,10 @@ import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.status.StatusKey;
+import io.github.ythibos.edi.domain.task.BaseBranch;
+import io.github.ythibos.edi.domain.task.Hold;
+import io.github.ythibos.edi.domain.task.HoldKind;
+import io.github.ythibos.edi.domain.task.HoldUntil;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.tracker.Ticket;
@@ -66,19 +70,35 @@ class ConfirmationTextTest {
     void confirmsEachChangeInOneLine() {
         assertThat(text.text(new Confirmation.Queued(new AddedTask(new TaskId("lantern"), null, null)))).isEqualTo("Queued lantern.\n");
         assertThat(text.text(new Confirmation.Noted(new TaskId("lantern")))).isEqualTo("Noted on lantern.\n");
-        assertThat(text.text(new Confirmation.Held(PresenterFixtures.heldHorn())))
+        assertThat(text.text(new Confirmation.Held(PresenterFixtures.heldHorn(), HoldKind.DEFERRAL)))
                 .isEqualTo("Held fog-horn (deferral, until 2026-11-01): after the storm\n");
         assertThat(text.text(new Confirmation.Released(PresenterFixtures.lantern()))).isEqualTo("Released lantern; it is queued again.\n");
         assertThat(text.text(new Confirmation.Raised(new DecisionNumber(58)))).isEqualTo("D58\n");
     }
 
     @Test
+    void confirmsTheReleaseThatRetiresAnAnsweredCaptainItem() {
+        Task retired = Stages.answered(PresenterFixtures.captainItem()
+                .held(PresenterFixtures.openDecision().holdOnItsTask()), Instant.parse("2026-10-15T10:00:00Z"));
+
+        assertThat(text.text(new Confirmation.Released(retired))).isEqualTo("Released lamp-choice; its question is answered, so it is done.\n");
+    }
+
+    @Test
     void confirmsAnAnswerAndWhatBecameOfItsTask() {
         Task closed = Stages.answered(PresenterFixtures.captainItem()
-                .heldForDecision(PresenterFixtures.openDecision().holdOnItsTask()), Instant.parse("2026-10-15T10:00:00Z"));
+                .held(PresenterFixtures.openDecision().holdOnItsTask()), Instant.parse("2026-10-15T10:00:00Z"));
 
         assertThat(text.text(new Confirmation.Answered(PresenterFixtures.answeredDecision(), closed, TicketSettlement.none(), Optional.empty())))
                 .isEqualTo("Recorded the answer to D58 (option A); lamp-choice is done.\n");
+    }
+
+    @Test
+    void confirmsAnAnswerThatLeavesItsTaskWaitingOnAnotherHold() {
+        Task stillDeferred = PresenterFixtures.lantern().held(new Hold.Deferral("After the frost.", HoldUntil.day(LocalDate.of(2026, 12, 15)), PresenterFixtures.AT));
+
+        assertThat(text.text(new Confirmation.Answered(PresenterFixtures.answeredDecision(), stillDeferred, TicketSettlement.none(), Optional.empty())))
+                .isEqualTo("Recorded the answer to D58 (option A); lantern still waits: deferred: After the frost.\n");
     }
 
     @Test
@@ -138,8 +158,8 @@ class ConfirmationTextTest {
     @Test
     void confirmsARecountOfTaskCostsWithEachCostItChanged() {
         LocalDate since = LocalDate.parse("2026-11-02");
-        TaskCost inflated = new TaskCost(new TaskId("lantern"), new TokenUsage(1, 2, 3, 4), new TokenUsage(905040, 900000, 5000, 700), Instant.parse("2026-11-02T08:00:00Z"));
-        TaskCost unknown = new TaskCost(new TaskId("lamp"), new TokenUsage(1, 2, 3, 4), null, Instant.parse("2026-11-02T08:00:00Z"));
+        TaskCost inflated = new TaskCost(new TaskId("lantern"), null, new TokenUsage(1, 2, 3, 4), new TokenUsage(905040, 900000, 5000, 700), Instant.parse("2026-11-02T08:00:00Z"));
+        TaskCost unknown = new TaskCost(new TaskId("lamp"), null, new TokenUsage(1, 2, 3, 4), null, Instant.parse("2026-11-02T08:00:00Z"));
         TokenUsage spent = new TokenUsage(40, 900000, 5000, 700);
         List<Recount> changed = List.of(new Recount(inflated, inflated.withPipelineSpend(spent)), new Recount(unknown, unknown.withPipelineSpend(spent)));
 
@@ -204,12 +224,13 @@ class ConfirmationTextTest {
         MergeRequestAddress address = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 7);
         MergeRequestView merged = new MergeRequestView(address, MergeRequestState.MERGED, true, "feature/HRN-3", "main", "1111", HeadChecks.UNDECIDED, "3333", Instant.parse("2026-10-16T10:00:00Z"));
         Delivery delivery = Delivery.of(LANTERN, new MergeRequestView(address, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "1111", HeadChecks.UNDECIDED, null, null),
+                new BaseBranch("main"),
                 Instant.parse("2026-10-16T09:00:00Z"));
 
         assertThat(text.text(new Confirmation.DraftDelivered(new DeliveredDraft(delivery, true)))).isEqualTo(
                 "Opened the draft https://github.com/example-owner/harness/pull/7 for lantern; you watch it until the captain merges it.\n");
         assertThat(text.text(new Confirmation.DraftDelivered(new DeliveredDraft(delivery, false)))).startsWith("Recorded the open draft ");
-        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, delivery.observed(merged, Instant.parse("2026-10-16T10:00:00Z")), new CleanUp(true, null, false))))).isEqualTo(
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, delivery.observed(merged, new BaseBranch("main"), Instant.parse("2026-10-16T10:00:00Z")), new CleanUp(true, null, false))))).isEqualTo(
                 "Recorded the merge of https://github.com/example-owner/harness/pull/7 as 3333; lantern is cleaned up and done.\n");
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(false, "a commit is not landed", false)))))
                 .isEqualTo("The captain merged lantern locally; lantern is not cleaned up yet: a commit is not landed\n");
@@ -219,7 +240,7 @@ class ConfirmationTextTest {
 
     private String answerWith(TicketSettlement ticket) {
         Task released = Stages.answered(PresenterFixtures.captainItem()
-                .heldForDecision(PresenterFixtures.openDecision().holdOnItsTask()), Instant.parse("2026-10-15T10:00:00Z"));
+                .held(PresenterFixtures.openDecision().holdOnItsTask()), Instant.parse("2026-10-15T10:00:00Z"));
         return text.text(new Confirmation.Answered(PresenterFixtures.answeredDecision(), released, ticket, Optional.empty()));
     }
 

@@ -42,6 +42,8 @@ class NativeRecoveryIT {
                 tracker: { kind: edi, projectKey: HRN }
                 base: main
             """;
+    private static final String FORGE = "    forge: { kind: github, path: example-owner/harness, account: example-owner }\n";
+    private static final String FORGE_ADDRESS = "https://github.com/example-owner/harness.git";
     private static final String MACHINE_PROFILE = """
             workers:
               models:
@@ -116,6 +118,29 @@ class NativeRecoveryIT {
         assertThat(launchesOf("restart-lamp")).hasSize(1);
         assertThat(remaining.output()).contains("Outage hold list (1)", "1   restart-lamp").doesNotContain("restart-horn  harness");
         assertThat(workers.output()).contains("restart-lamp#1  dead: the machine restarted").doesNotContain("restart-horn#1");
+    }
+
+    @Test
+    void aCopyPushedOnlyToAValidationRemoteIsNeverListedAsHavingNoUnpushedWork() throws Exception {
+        assumeTrue(answers("tmux", "-V"), "tmux is not installed");
+        dispatch("restart-gate", "HRN-17", "stub-run: edi status working -- the gate worker started");
+        dispatch("restart-gong", "HRN-18", "stub-run: edi status working -- the gong worker started");
+        awaitOutput(List.of("worker", "list"), "the gong worker started");
+        Path copy = home.resolve("worktrees/harness/restart-gate");
+        Path validation = Files.createDirectories(home.resolve("validation.git"));
+        git(validation, "init", "--quiet", "--bare");
+        Files.writeString(copy.resolve("gate.txt"), "latched\n");
+        git(copy, "add", "gate.txt");
+        git(copy, "commit", "--quiet", "--message", "HRN-17 Latch the gate");
+        git(copy, "remote", "add", "no-mistakes", validation.toString());
+        git(copy, "push", "--quiet", "--no-verify", "no-mistakes", "HEAD:refs/heads/restart-gate");
+        harnessRegistersItsForgeWithoutReachingIt(copy);
+
+        simulateAMachineRestart();
+        CommandRun listed = edi(Map.of(), "", "recover");
+
+        assertThat(listed.output()).contains("unpushed work: 1 commit not on origin (the copy records no fetch from the forge)",
+                "unpushed work: none (the copy records no fetch from the forge)");
     }
 
     @Test
@@ -234,6 +259,12 @@ class NativeRecoveryIT {
         stopTheWorkerServer();
         Files.writeString(bootIdFile(), UUID.randomUUID().toString());
         core = startedCore();
+    }
+
+    private static void harnessRegistersItsForgeWithoutReachingIt(Path copy) throws Exception {
+        Files.writeString(home.resolve("config/projects.yaml"), REGISTRY + FORGE);
+        git(copy, "remote", "set-url", "origin", FORGE_ADDRESS);
+        git(copy, "config", "protocol.https.allow", "never");
     }
 
     private static void deleteTheTranscriptOf(String session) throws IOException {
@@ -361,9 +392,10 @@ class NativeRecoveryIT {
 
     private static void stopTheWorkerServer() throws Exception {
         if (answers("tmux", "-V")) {
-            Optional<ProcessHandle> server = workerServer();
-            run(new ProcessBuilder("tmux", "-L", WORKER_SOCKET, "kill-server").redirectErrorStream(true), "");
-            server.ifPresent(TestProcesses::awaitExit);
+            workerServer().ifPresent(server -> {
+                server.destroy();
+                TestProcesses.awaitExit(server);
+            });
             Files.deleteIfExists(Path.of(System.getenv().getOrDefault("TMUX_TMPDIR", "/tmp"),
                     "tmux-" + Files.getAttribute(Path.of("/proc/self"), "unix:uid"), WORKER_SOCKET));
         }
@@ -394,6 +426,7 @@ class NativeRecoveryIT {
         ProcessBuilder launch = new ProcessBuilder(commandLine).directory(home.toFile()).redirectErrorStream(true);
         Map<String, String> variables = new HashMap<>(environment);
         variables.put("EDI_HOME", home.toString());
+        variables.put("EDI_PRIMARY_LAUNCH_KEY", Files.readString(home.resolve("state/primary-launch.key")).strip());
         launch.environment().keySet().removeIf(variable -> variable.startsWith("TMUX") || variable.startsWith("CLAUDE") || variable.startsWith("EDI_"));
         launch.environment().putAll(variables);
         return run(launch, input);

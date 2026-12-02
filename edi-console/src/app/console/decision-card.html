@@ -1,14 +1,5 @@
-<div class="sr-panel sr-decision">
+<div class="sr-decision">
   <div class="sr-decision__pad">
-    <div class="sr-decision__top">
-      @if (card().urgent) {
-        <span class="sr-badge sr-badge--danger"><span class="sr-badge__dot"></span>urgent decision</span>
-      } @else {
-        <span class="sr-badge sr-badge--solid"><span class="sr-badge__dot"></span>decision</span>
-      }
-      <span class="sr-decision__repo">{{ card().number }} · {{ projects() }}</span>
-    </div>
-    <h3 class="sr-decision__title">{{ card().title }}</h3>
     <app-link-chips [links]="links()" />
     @if (card().context) {
       <div class="sr-ctx">
@@ -71,6 +62,12 @@
           <span class="sr-queued">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
             re-check asked
+          </span>
+        }
+        @if (answerStored()) {
+          <span class="sr-queued">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+            answer stored
           </span>
         }
         @if (refusal(); as sentence) {

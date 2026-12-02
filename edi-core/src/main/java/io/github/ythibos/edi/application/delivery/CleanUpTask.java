@@ -2,6 +2,7 @@ package io.github.ythibos.edi.application.delivery;
 
 import java.nio.file.Files;
 import java.time.Instant;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -40,7 +41,8 @@ import io.github.ythibos.edi.domain.task.TaskStage;
 @Service
 public class CleanUpTask {
 
-    private static final String HANDED_OVER = "it is cleaned up once its done is accepted or the forge shows its merge request merged.";
+    private static final String HANDED_OVER = "it is cleaned up once its done is accepted or the forge shows its merge request merged into the base branch,"
+            + " or once it is stopped with edi worker stop.";
 
     private final TaskStore tasks;
     private final DeliveryStore deliveries;
@@ -92,13 +94,13 @@ public class CleanUpTask {
     }
 
     private void requireTheWorkHandedOver(Workplace workplace) {
-        if (!isMerged(workplace)) {
+        if (!isLandedByItsRequest(workplace)) {
             retirement.requireNoWorkerAtWork(workplace, HANDED_OVER);
         }
     }
 
-    private boolean isMerged(Workplace workplace) {
-        return transaction.execute(_ -> deliveries.of(workplace.task().id())).filter(Delivery::isMerged).isPresent();
+    private boolean isLandedByItsRequest(Workplace workplace) {
+        return transaction.execute(_ -> deliveries.of(workplace.task().id())).filter(Delivery::isLanded).isPresent();
     }
 
     private void requireTheReportOfAScout(Workplace workplace) {
@@ -128,10 +130,18 @@ public class CleanUpTask {
         if (landed.isLanded()) {
             return;
         }
-        transaction.executeWithoutResult(_ -> events.record(new CleanupRefused(workplace.task().id(), landed.findings()), actor, clock.now()));
+        recordUnlessItRepeatsTheLastRefusal(new CleanupRefused(workplace.task().id(), landed.findings()), actor);
         throw new Refusal(Rule.LANDED_BEFORE_DISCARD, workplace.task().id() + " is not cleaned up, because its work is not landed: "
                 + String.join("; ", landed.findings())
                 + ". Nothing is discarded without the captain's word.");
+    }
+
+    private void recordUnlessItRepeatsTheLastRefusal(CleanupRefused refusal, Actor actor) {
+        transaction.executeWithoutResult(_ -> {
+            if (!events.latestCleanupRefusalOf(refusal.task()).equals(Optional.of(refusal))) {
+                events.record(refusal, actor, clock.now());
+            }
+        });
     }
 
     private PipelineReview reviewOf(Workplace workplace) {

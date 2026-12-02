@@ -16,6 +16,8 @@ import io.github.ythibos.edi.adapter.store.PipelineRunStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.Pipeline;
+import io.github.ythibos.edi.application.worker.SteerWorker;
+import io.github.ythibos.edi.application.worker.SteerWorker.StoredSteer;
 import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
@@ -23,6 +25,7 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.PipelineRunFinished;
 import io.github.ythibos.edi.domain.event.DomainEvent.PipelineRunSeen;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
+import io.github.ythibos.edi.domain.task.ChangeCause;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 @Service
@@ -36,17 +39,19 @@ public class ObservePipelines {
     private final WorkerContext context;
     private final Pipeline pipeline;
     private final FollowMerges merges;
+    private final SteerWorker steering;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public ObservePipelines(WorkerStore workers, PipelineRunStore runs, EventLog events, WorkerContext context, Pipeline pipeline,
-            FollowMerges merges, Clock clock, TransactionTemplate transaction) {
+            FollowMerges merges, SteerWorker steering, Clock clock, TransactionTemplate transaction) {
         this.workers = workers;
         this.runs = runs;
         this.events = events;
         this.context = context;
         this.pipeline = pipeline;
         this.merges = merges;
+        this.steering = steering;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -55,12 +60,22 @@ public class ObservePipelines {
         workplacesWithAPipeline().forEach(this::observe);
     }
 
+    public Optional<PipelineRun> latestRunOf(Workplace workplace) {
+        if (runsAPipeline(workplace)) {
+            observe(workplace);
+        }
+        return transaction.execute(_ -> runs.latestOf(workplace.task().id()));
+    }
+
     private List<Workplace> workplacesWithAPipeline() {
         return transaction.execute(_ -> workers.serving().stream()
                 .map(worker -> context.of(worker.id().task()))
-                .filter(workplace -> workplace.isAShip() && workplace.delivery() == DeliveryMode.DRAFT_REVIEW)
-                .filter(workplace -> Files.isDirectory(workplace.worktree()))
+                .filter(ObservePipelines::runsAPipeline)
                 .toList());
+    }
+
+    private static boolean runsAPipeline(Workplace workplace) {
+        return workplace.isAShip() && workplace.delivery() == DeliveryMode.DRAFT_REVIEW && Files.isDirectory(workplace.worktree());
     }
 
     private void observe(Workplace workplace) {
@@ -72,25 +87,34 @@ public class ObservePipelines {
     }
 
     private void observed(TaskId task, PipelineRun latest) {
-        if (transaction.execute(_ -> recordedWhenNew(task, latest))) {
-            merges.followTheRequestOf(task);
-        }
+        transaction.execute(_ -> recordedWhenNew(task, latest)).ifPresent(recorded -> followed(task, recorded));
     }
 
-    private boolean recordedWhenNew(TaskId task, PipelineRun latest) {
+    private Optional<RecordedRun> recordedWhenNew(TaskId task, PipelineRun latest) {
         Optional<PipelineRun> known = runs.latestOf(task);
         if (known.filter(latest::equals).isPresent()) {
-            return false;
+            return Optional.empty();
         }
         Instant now = clock.now();
         runs.save(task, latest, now);
         Optional<PipelineRun> sameRun = known.filter(earlier -> earlier.id().equals(latest.id()));
-        if (sameRun.isEmpty()) {
-            events.record(new PipelineRunSeen(task, latest), Actor.CORE, now);
-        }
+        Optional<StoredSteer> returned = sameRun.isEmpty() ? started(task, latest, now) : Optional.empty();
         if (!latest.isRunning() && sameRun.map(PipelineRun::isRunning).orElse(true)) {
             events.record(new PipelineRunFinished(task, latest), Actor.CORE, now);
         }
-        return true;
+        return Optional.of(new RecordedRun(returned));
+    }
+
+    private Optional<StoredSteer> started(TaskId task, PipelineRun latest, Instant now) {
+        events.record(new PipelineRunSeen(task, latest), Actor.CORE, now);
+        return steering.changedWithoutItsWorker(task, ChangeCause.PIPELINE_RUN_STARTED, Actor.CORE, now);
+    }
+
+    private void followed(TaskId task, RecordedRun recorded) {
+        recorded.returnedToItsWorker().ifPresent(steering::announced);
+        merges.followTheRequestOf(task);
+    }
+
+    private record RecordedRun(Optional<StoredSteer> returnedToItsWorker) {
     }
 }

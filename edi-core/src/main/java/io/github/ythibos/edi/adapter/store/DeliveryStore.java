@@ -8,6 +8,7 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
+import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
@@ -20,7 +21,7 @@ import io.github.ythibos.edi.domain.task.TaskId;
 public class DeliveryStore {
 
     private static final String SELECT_DELIVERIES = "select task_id, provider, host, path, number, url, draft, head_commit, checks, state,"
-            + " landed_commit, recorded_at, observed_at from delivery ";
+            + " landed_commit, stacked_on, delivered_head, recorded_at, observed_at from delivery ";
 
     private final JdbcClient store;
 
@@ -32,12 +33,13 @@ public class DeliveryStore {
         ForgeRepository repository = delivery.address().repository();
         store.sql("""
                         insert into delivery (task_id, provider, host, path, number, url, draft, head_commit, checks, state, landed_commit,
-                                              recorded_at, observed_at)
-                        values (:task, :provider, :host, :path, :number, :url, :draft, :head, :checks, :state, :landed, :recorded, :observed)
+                                              stacked_on, delivered_head, recorded_at, observed_at)
+                        values (:task, :provider, :host, :path, :number, :url, :draft, :head, :checks, :state, :landed, :stackedOn,
+                                :deliveredHead, :recorded, :observed)
                         on conflict (task_id) do update set provider = excluded.provider, host = excluded.host, path = excluded.path,
                             number = excluded.number, url = excluded.url, draft = excluded.draft, head_commit = excluded.head_commit,
                             checks = excluded.checks, state = excluded.state, landed_commit = excluded.landed_commit,
-                            observed_at = excluded.observed_at""")
+                            stacked_on = excluded.stacked_on, observed_at = excluded.observed_at""")
                 .param("task", delivery.task().value())
                 .param("provider", repository.kind().word())
                 .param("host", repository.host())
@@ -49,9 +51,15 @@ public class DeliveryStore {
                 .param("checks", delivery.checks().word())
                 .param("state", delivery.state().word())
                 .param("landed", delivery.landedCommit())
+                .param("stackedOn", delivery.stackedOn())
+                .param("deliveredHead", delivery.deliveredHead())
                 .param("recorded", Columns.text(delivery.recordedAt()))
                 .param("observed", Columns.text(delivery.observedAt()))
                 .update();
+    }
+
+    public void saveDeliveredHead(TaskId task, String head) {
+        store.sql("update delivery set delivered_head = :head where task_id = :task").param("task", task.value()).param("head", head).update();
     }
 
     public Optional<Delivery> of(TaskId task) {
@@ -60,6 +68,18 @@ public class DeliveryStore {
 
     public Optional<Delivery> at(String url) {
         return store.sql(SELECT_DELIVERIES + "where url = :url").param("url", url).query((row, _) -> deliveryOf(row)).optional();
+    }
+
+    public List<Delivery> settledAwaitingTheirTick() {
+        return store.sql(SELECT_DELIVERIES + """
+                        where state in (:merged, :closed)
+                          and not exists (select 1 from call_tick where call = :call || delivery.task_id and subject = delivery.url)
+                        order by observed_at, task_id""")
+                .param("merged", MergeRequestState.MERGED.word())
+                .param("closed", MergeRequestState.CLOSED.word())
+                .param("call", CallKey.REVIEW)
+                .query((row, _) -> deliveryOf(row))
+                .list();
     }
 
     public List<Delivery> inState(MergeRequestState state) {
@@ -82,6 +102,8 @@ public class DeliveryStore {
                 HeadChecks.named(row.getString("checks")),
                 MergeRequestState.named(row.getString("state")),
                 row.getString("landed_commit"),
+                row.getString("stacked_on"),
+                row.getString("delivered_head"),
                 Columns.instant(row.getString("recorded_at")),
                 Columns.instant(row.getString("observed_at")));
     }

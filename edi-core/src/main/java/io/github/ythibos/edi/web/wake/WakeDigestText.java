@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.wake.WakeDelivery;
+import io.github.ythibos.edi.domain.primary.RoleReturn;
 import io.github.ythibos.edi.domain.wake.Wake;
 import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.web.presence.PresenceWords;
@@ -36,6 +37,7 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
     @Override
     public String text(WakeDelivery delivery) {
         List<String> lines = new ArrayList<>(List.of("EDI wake: " + delivery.wakes().size() + " waiting."));
+        delivery.roleReturn().map(this::roleReturnSentence).ifPresent(lines::add);
         delivery.wakes().forEach(queued -> lines.add(queued.number() + ". " + sentenceOf(queued.wake())));
         lines.add("Fleet: " + Words.quantity(delivery.openDecisions(), "open decision") + ", " + Words.quantity(delivery.ongoing(), "task") + " in flight, "
                 + delivery.outageEntries() + " on the outage hold list.");
@@ -48,6 +50,11 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
         }
         lines.add(closingAdvice(delivery));
         return String.join("\n", lines) + "\n";
+    }
+
+    private String roleReturnSentence(RoleReturn back) {
+        return "The primary role came back here: session " + back.taker() + ", which last took it at " + moments.minute(back.lastClaimedAt()) + ", "
+                + (back.takerEndedItsSession() ? "ended at " + moments.minute(back.takerEndedAt()) : "lost its process") + ".";
     }
 
     private static boolean bringsARoundOfDecisions(WakeDelivery delivery) {
@@ -93,6 +100,8 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
             case DRAFT_CLOSED -> wake.task() + ": " + wake.detail() + " was closed without a merge; its work waits for the captain's word.";
             case DELIVERY_FAILED -> wake.task() + ": its delivery to the captain's checkout failed: " + wake.detail();
             case CLEANUP_REFUSED -> wake.task() + " was not cleaned up after its merge: " + wake.detail();
+            case FOLLOW_UP_HELD_BACK -> wake.task() + " was merged before these commits: " + wake.detail()
+                    + "; I raise the decision to deliver them through a follow-up task or discard them once nothing holds it.";
             case DECISION_RAISED -> wake.task() + ": you raised " + wake.detail() + "; put it before the captain.";
             case DECISION_ROUND -> wake.task() + ": " + wake.detail() + " is in the round of decisions due now.";
             case TASK_KEYED -> wake.task() + " now books its work on " + wake.detail() + ", so it can be dispatched.";
@@ -102,7 +111,14 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
             case RECHECK_ASKED -> wake.task() + ": the captain asks to re-check " + wake.detail()
                     + "; verify the latest state against reality, then close it with evidence or keep it open with a note.";
             case BOARD_ANSWERED -> wake.task() + ": the captain answered on " + wake.detail() + "; its worker has them in its inbox.";
-            case BOARD_ANSWER_REFUSED -> wake.task() + ": a board answer to " + wake.detail();
+            case BOARD_ANSWER_REFUSED -> wake.task() + ": I could not record the captain's answer on " + endingItsSentence(wake.detail())
+                    + " Put it before the captain once more.";
+            case BOARD_RECEIPT_NOT_SENT -> wake.task() + ": the captain's answers were taken but the board got no receipt, " + wake.detail()
+                    + "; it may keep showing Working... until you reply on it with lavish-axi reply <file> --agent-reply.";
+            case SLICE_DISPATCHED -> wake.task() + ": I dispatched it as slice " + wake.detail() + " under the plan's go, once its wait was met; "
+                    + whoTookUp(wake) + ", so you dispatch nothing for it.";
+            case SLICE_NOT_DISPATCHED -> wake.task() + ": I could not dispatch slice " + endingItsSentence(wake.detail())
+                    + " I try again each round, and tell you again only if the reason changes.";
         };
     }
 
@@ -119,6 +135,17 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
     private String stopMissedBy(String who, Wake wake) {
         return who + " ended its turn at " + moments.minute(wake.moment()) + " while you could not take its stop hook, so you sent it a message to carry on:"
                 + " message " + wake.detail();
+    }
+
+    private static String whoTookUp(Wake slice) {
+        if (slice.worker() == null) {
+            return "it waits for a place on its project";
+        }
+        return slice.worker().task().equals(slice.task()) ? slice.worker() + " works on it" : "its research goes first, as " + slice.worker();
+    }
+
+    private static String endingItsSentence(String text) {
+        return text.endsWith(".") ? text : text + ".";
     }
 
     private static String closingAdvice(WakeDelivery delivery) {
