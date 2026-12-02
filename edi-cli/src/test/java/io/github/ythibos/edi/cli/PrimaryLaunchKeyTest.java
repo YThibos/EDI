@@ -15,7 +15,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
@@ -62,17 +64,23 @@ class PrimaryLaunchKeyTest {
         PrimaryLaunch launch = new PrimaryLaunch(SESSION, home, home.resolve("settings.json"), LAUNCH_KEY, null);
         Path launchKeyFile = window.writtenLaunchKey(launch);
         assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(launchKeyFile))).isEqualTo("rw-------");
+        environment = Map.of("PATH", tools + ":" + System.getenv("PATH"), "TMUX_TMPDIR", Files.createDirectories(home.resolve("tmux")).toString());
+        CommandLineWatch watch = CommandLineWatch.forTheText(LAUNCH_KEY);
 
         try (WatchService recordings = tools.getFileSystem().newWatchService()) {
             tools.register(recordings, StandardWatchEventKinds.ENTRY_CREATE);
-            environment = Map.of("PATH", tools + ":" + System.getenv("PATH"), "TMUX_TMPDIR", Files.createDirectories(home.resolve("tmux")).toString());
+            watch.start();
             assertThat(run(privately(window.newSession(launch, launchKeyFile))).exitCode()).isZero();
             awaitRecording(recordings);
+        } finally {
+            watch.stop();
         }
 
         assertThat(Files.readString(tools.resolve(RECORDED))).isEqualTo(LAUNCH_KEY);
         assertThat(launchKeyFile).doesNotExist();
-        assertThat(everyCommandLineOnTheMachine()).filteredOn(commandLine -> commandLine.contains(LAUNCH_KEY)).isEmpty();
+        assertThat(run(privately(List.of("tmux", "show-environment", "-t", SESSION, "EDI_PRIMARY_LAUNCH_KEY"))).output().strip())
+                .isEqualTo("EDI_PRIMARY_LAUNCH_KEY=" + LAUNCH_KEY);
+        assertThat(watch.seen()).isEmpty();
     }
 
     private void installAClaudeThatRecordsItsLaunchKey() throws IOException {
@@ -89,12 +97,6 @@ class PrimaryLaunchKeyTest {
                 changed.reset();
             }
         }
-    }
-
-    private static List<String> everyCommandLineOnTheMachine() {
-        return ProcessHandle.allProcesses()
-                .map(process -> String.join(" ", process.info().commandLine().orElse(""), String.join(" ", process.info().arguments().orElse(new String[0]))))
-                .toList();
     }
 
     private List<String> privately(List<String> step) {
@@ -114,6 +116,51 @@ class PrimaryLaunchKeyTest {
             throw new IOException(String.join(" ", commandLine) + " did not finish within " + Patience.FOR_REAL_WORK.toSeconds() + " seconds");
         }
         return new ProgramRun(program.exitValue(), new String(program.getInputStream().readAllBytes(), StandardCharsets.UTF_8));
+    }
+
+    private static final class CommandLineWatch {
+
+        private final String text;
+        private final List<String> seen = new CopyOnWriteArrayList<>();
+        private final AtomicBoolean watching = new AtomicBoolean();
+        private Thread thread;
+
+        private CommandLineWatch(String text) {
+            this.text = text;
+        }
+
+        static CommandLineWatch forTheText(String text) {
+            return new CommandLineWatch(text);
+        }
+
+        void start() {
+            watching.set(true);
+            thread = Thread.ofPlatform().name("command-line-watch").start(this::scanWhileWatching);
+        }
+
+        void stop() throws InterruptedException {
+            watching.set(false);
+            thread.join();
+            scan();
+        }
+
+        List<String> seen() {
+            return seen;
+        }
+
+        private void scanWhileWatching() {
+            while (watching.get()) {
+                scan();
+            }
+        }
+
+        private void scan() {
+            ProcessHandle.allProcesses().map(CommandLineWatch::commandLineOf).filter(commandLine -> commandLine.contains(text)).forEach(seen::add);
+        }
+
+        private static String commandLineOf(ProcessHandle process) {
+            return String.join(" ", process.info().commandLine().orElse(""), String.join(" ", process.info().arguments().orElse(new String[0])));
+        }
     }
 
     private record ProgramRun(int exitCode, String output) {
