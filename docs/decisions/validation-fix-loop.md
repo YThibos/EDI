@@ -26,6 +26,7 @@ The worker answers them with `edi validation answer <stage> --fixed <numbers>` o
 BaseSync takes no answer: the merge it asks for is the answer, and the next validation checks it.
 A failed validation of record at the same head starts another round, so a worker that only dismissed findings has them judged again.
 
+`V45__the_worker_answers_findings_on_top.sql` adds the review round and scope to `validation`, the BaseSync stage, a finding's answer, its reason and the dismissal it raises again, and `base_move_steer` (`BaseMoveSteerStore`).
 Each validation of record carries its review round and its `ReviewScope`, which `ReviewScopes` decides from the last validation of record whose Review judged its head, passed or with findings that call for action (`ReviewHistory.lastJudged`).
 Without one the round is 1 and the reviewer reads the whole change from the base commit.
 With one the round is one more, and the commits new to the branch since its head, leaving out those of the target, decide the scope (`ReviewScope.after`):
