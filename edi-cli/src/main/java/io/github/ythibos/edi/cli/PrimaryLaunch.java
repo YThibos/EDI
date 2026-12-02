@@ -24,10 +24,6 @@ record PrimaryLaunch(String session, Path directory, Path settings, String launc
         return new PrimaryLaunch(session, directory, settings, launchKey, claudeSession);
     }
 
-    String launchKeyVariable() {
-        return ClaudeSession.PRIMARY_LAUNCH_KEY + "=" + launchKey;
-    }
-
     List<String> claude() {
         List<String> command = new ArrayList<>(List.of("claude", "--settings", settings.toString()));
         if (resumedSession != null) {
