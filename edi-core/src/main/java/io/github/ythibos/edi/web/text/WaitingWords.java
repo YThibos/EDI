@@ -4,7 +4,11 @@ import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import io.github.ythibos.edi.application.fleet.ChangingRequest;
+import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.delivery.Delivery;
@@ -29,8 +33,28 @@ public final class WaitingWords {
         return "Ready for your review: " + task + " - " + address + targeting(stackedOn);
     }
 
-    public static String comingBack(String address, String why, String stackedOn) {
-        return "changing, back to you when it is ready (" + why + ") - " + address + targeting(stackedOn);
+    public static String changing(String why, Optional<ChangingRequest> comingBack) {
+        return comingBack.map(request -> comingBack(request.delivery().address().url(), why, request.delivery().stackedOn())).orElse(changing(why));
+    }
+
+    private static String comingBack(String address, String why, String stackedOn) {
+        return changing(why) + " - " + address + targeting(stackedOn);
+    }
+
+    private static String changing(String why) {
+        return "changing, back to you when it is ready (" + why + ")";
+    }
+
+    public static String finishing(String title, FinishingTask finishing) {
+        return Stream.concat(Stream.of(title + " - " + finishing.standing().word()), detailsOf(finishing).stream()).collect(Collectors.joining(": "));
+    }
+
+    public static List<String> detailsOf(FinishingTask finishing) {
+        return Stream.of(offTheBase(finishing), finishing.whatHasNotLanded()).flatMap(Optional::stream).toList();
+    }
+
+    public static Optional<String> offTheBase(FinishingTask finishing) {
+        return finishing.requestMergedElsewhere().map(WaitingWords::mergedElsewhere);
     }
 
     public static String ongoing(String title, OngoingTask ongoing) {

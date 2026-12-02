@@ -56,8 +56,8 @@ class UpCommandTest {
         PrimaryWindow withoutTheBoard = upCommandFor("up", "--no-board").primaryWindow();
         PrimaryWindow plain = upCommandFor("up").primaryWindow();
 
-        assertThat(withoutTheBoard.newSession(LAUNCH)).containsSequence("env", "EDI_PRIMARY_LAUNCH=edi-up-no-board");
-        assertThat(plain.newSession(LAUNCH)).containsSequence("env", "EDI_PRIMARY_LAUNCH=edi-up");
+        assertThat(withoutTheBoard.newSession(LAUNCH, Path.of("/edi/home/state/primary-launch-1.handover"))).containsSequence("env", "EDI_PRIMARY_LAUNCH=edi-up-no-board");
+        assertThat(plain.newSession(LAUNCH, Path.of("/edi/home/state/primary-launch-1.handover"))).containsSequence("env", "EDI_PRIMARY_LAUNCH=edi-up");
     }
 
     private UpCommand upCommandFor(String... arguments) {

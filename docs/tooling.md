@@ -26,3 +26,4 @@ The forge adapters run an allow-list of calls, and every call for a project runs
 ## Keeping the tools current
 
 The `edi-upkeep` skill checks the versions of the external tools, and Renovate keeps EDI's own dependencies and pinned toolchain current (see [Development](development.md#dependency-upkeep)).
+Every week the skill's `versions.mjs` also names a possible JDK upgrade and each pinned toolchain version with a newer stable release, in case Renovate has not run or cannot see it.

@@ -39,7 +39,7 @@ describe('OngoingList', () => {
 
     expect(texts(list, '.sr-row__back')).toEqual(['changing, back to you when it is ready: pipeline review; steer 2 not acknowledged']);
     expect(texts(list, '.sr-badge')).toEqual(['changing']);
-    expect(list.querySelector('.sr-badge')?.classList).toContain('sr-badge--info');
+    expect(list.querySelector('.sr-badge')?.classList).toContain('sr-badge--danger');
   });
 
   it('marks a worker stopped on the usage limit as waiting for the reset at its local time', async () => {
