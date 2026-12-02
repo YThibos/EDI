@@ -518,6 +518,24 @@ class FleetSnapshotQueryTest {
     }
 
     @Test
+    void keepsAMergedTaskWhoseWorkerAsksAQuestionFinishingWithItsQuestionBeforeEdi() {
+        Task lamp = handedOverWithAnOpenRequest();
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of()), Actor.CORE,
+                TestHome.START));
+        home.recordStatus().report(home.workers().latestOf(lamp.id()).orElseThrow().id(), StatusState.NEEDS_DECISION, SOCKET, null,
+                "Which commit lands the record?");
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.ongoing()).isEmpty();
+        assertThat(fleet.finishing()).extracting(finishing -> finishing.task().id()).containsExactly(lamp.id());
+        assertThat(fleet.waiting().workerQuestions()).singleElement().satisfies(question -> {
+            assertThat(question.task().id()).isEqualTo(lamp.id());
+            assertThat(question.question()).isEqualTo("Which commit lands the record?");
+        });
+    }
+
+    @Test
     void forgetsTheCommitsAMergeLeftUnlandedOnceTheTaskHasLanded() {
         Task lamp = handedOverWithAnOpenRequest();
         BranchCommit late = new BranchCommit("b30e15a9f1c2d3e4", "Amend the lamp's record", false);

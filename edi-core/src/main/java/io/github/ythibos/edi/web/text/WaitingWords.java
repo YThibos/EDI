@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import io.github.ythibos.edi.application.fleet.ChangingRequest;
 import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.domain.board.Board;
@@ -32,11 +33,15 @@ public final class WaitingWords {
         return "Ready for your review: " + task + " - " + address + targeting(stackedOn);
     }
 
-    public static String comingBack(String address, String why, String stackedOn) {
+    public static String changing(String why, Optional<ChangingRequest> comingBack) {
+        return comingBack.map(request -> comingBack(request.delivery().address().url(), why, request.delivery().stackedOn())).orElse(changing(why));
+    }
+
+    private static String comingBack(String address, String why, String stackedOn) {
         return changing(why) + " - " + address + targeting(stackedOn);
     }
 
-    public static String changing(String why) {
+    private static String changing(String why) {
         return "changing, back to you when it is ready (" + why + ")";
     }
 
