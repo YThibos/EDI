@@ -10,4 +10,8 @@ public final class WorkerWords {
     public static String quoted(String text) {
         return LABEL + "\"" + text.strip() + "\"";
     }
+
+    public static String reported(StatusReport report) {
+        return report.isSettledByASteer() ? report.text() : quoted(report.text());
+    }
 }

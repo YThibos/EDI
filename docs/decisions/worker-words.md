@@ -22,6 +22,7 @@ Every model-visible output that carries worker-authored text builds it through `
 - the introspect skill's timeline, and the gardening skill's slip evidence drawn from it, for each status a worker reported, which repeats the same marking in its own `workerWords` because it is a Node script that cannot call the Java class;
 - `WorkerListText.lastStatusOf` for `edi worker list`, the session-start digest and the outage list, `edi worker show` (`WorkerDetailText`) for the whole last status, and `OpenWorkerQuestionsText` for `edi health`.
 
+Text EDI writes itself is never labelled: the `resolved by message N` status a steer records when it settles a question is EDI's own, so `WorkerWords.reported` and the introspect timeline show it plain, and a resolved status the worker wrote itself keeps the label.
 A new output that shows a worker's text takes the same step, and its test shows an instruction-like sentence as the worker's quoted words.
 The captain-facing surfaces that hold no model, the console page and the captain's notifications, show the text as the worker wrote it.
 The primary's `edi-ship` skill carries the one line that points here.

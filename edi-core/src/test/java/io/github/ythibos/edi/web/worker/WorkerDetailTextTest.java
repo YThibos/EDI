@@ -78,6 +78,19 @@ class WorkerDetailTextTest {
     }
 
     @Test
+    void showsTheSettlementOfAQuestionAsEdisOwnWordsWithoutTheWorkersLabel() {
+        Worker settled = launched().promptSubmitted(AT.plusSeconds(60))
+                .reported(new StatusReport(StatusState.NEEDS_DECISION, COLOUR, null, "Brass or copper?"), AT.plusSeconds(120))
+                .settledBy(InboxMessage.sent(LAMP, 2, "Copper, polished.", COLOUR, AT.plusSeconds(180)), AT.plusSeconds(180));
+
+        assertThat(text.text(new WorkerDetail(settled, List.of(), null))).contains("""
+                Last status, 2026-10-15 09:33 UTC: resolved (lamp-colour)
+                  resolved by message 2
+                Steers (0)
+                """).doesNotContain("the worker's words");
+    }
+
+    @Test
     void showsAFinishedWorkersDoneAndItsCheck() {
         Worker finished = launched().promptSubmitted(AT.plusSeconds(60))
                 .reported(new StatusReport(StatusState.DONE, null, null, "The lamp is fitted."), AT.plusSeconds(120))

@@ -38,6 +38,6 @@ public class WorkerListText implements TextPresenter<WorkerList> {
     public static String lastStatusOf(Worker worker) {
         return worker.lastStatus() == null
                 ? "no status yet"
-                : worker.lastStatus().report().state().word() + ", " + WorkerWords.quoted(worker.lastStatus().report().text());
+                : worker.lastStatus().report().state().word() + ", " + WorkerWords.reported(worker.lastStatus().report());
     }
 }

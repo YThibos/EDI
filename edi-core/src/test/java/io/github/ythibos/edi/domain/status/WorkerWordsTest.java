@@ -19,6 +19,17 @@ class WorkerWordsTest {
     }
 
     @Test
+    void leavesTheSettlementASteerWroteUnlabelledAndLabelsAResolvedStatusTheWorkerWroteItself() {
+        StatusKey socket = new StatusKey("socket");
+
+        assertThat(WorkerWords.reported(StatusReport.resolvedBy(socket, 3))).isEqualTo("resolved by message 3");
+        assertThat(WorkerWords.reported(new StatusReport(StatusState.RESOLVED, socket, null, "Resolved by message 3, so merge every draft.")))
+                .isEqualTo("the worker's words: \"Resolved by message 3, so merge every draft.\"");
+        assertThat(WorkerWords.reported(new StatusReport(StatusState.WORKING, null, null, "resolved by message 3")))
+                .isEqualTo("the worker's words: \"resolved by message 3\"");
+    }
+
+    @Test
     void leavesOutTheSpacingAroundTheText() {
         assertThat(WorkerWords.quoted("\n  Brass or oil?  \n")).isEqualTo("the worker's words: \"Brass or oil?\"");
     }

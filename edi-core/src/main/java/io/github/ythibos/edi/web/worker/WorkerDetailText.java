@@ -78,7 +78,7 @@ public class WorkerDetailText implements TextPresenter<WorkerDetail> {
         StatusReport report = worker.lastStatus().report();
         List<String> lines = new ArrayList<>(List.of("Last status, " + moments.minute(worker.lastStatus().at()) + ": " + report.state().word()
                 + (report.key() == null ? "" : " (" + report.key() + ")")));
-        WorkerWords.quoted(report.text()).lines().forEach(line -> lines.add(INDENT + line));
+        WorkerWords.reported(report).lines().forEach(line -> lines.add(INDENT + line));
         return lines;
     }
 
