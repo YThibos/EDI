@@ -48,14 +48,14 @@ public class BaseMoves {
 
     private List<Delivery> openRequestsOnTheBaseOf(MergeRequestView merged) {
         return tasks.inState(TaskState.IN_FLIGHT).stream()
-                .filter(BaseMoves::isDeliveredOrChanging)
+                .filter(BaseMoves::isHandedOverOrChanging)
                 .flatMap(this::openRequestOf)
                 .filter(request -> sharesTheRepositoryOf(request, merged))
                 .filter(request -> targetsTheBaseOf(request, merged))
                 .toList();
     }
 
-    private static boolean isDeliveredOrChanging(Task task) {
+    private static boolean isHandedOverOrChanging(Task task) {
         return task.stage().isHandedOver() || task.stage() == TaskStage.CHANGING;
     }
 
