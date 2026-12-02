@@ -209,6 +209,27 @@ class UpkeepSkillTest {
     }
 
     @Test
+    void aPinTheUpkeepCannotReadIsRefusedRatherThanPassedAsCurrent() throws IOException, InterruptedException {
+        Files.writeString(repository.resolve("mise.toml"), MISE.replace("node = \"26.13.1\"", "node = \"26.13.1\" # the console build"));
+
+        Run run = upkeep(standIn());
+
+        assertThat(run.exitCode()).isEqualTo(1);
+        assertThat(run.errors()).contains("mise.toml pins a tool in a form the upkeep cannot read: node = \"26.13.1\" # the console build");
+    }
+
+    @Test
+    void aToolsHeaderWithACommentStillHasItsPinsChecked() throws IOException, InterruptedException {
+        Files.writeString(repository.resolve("mise.toml"), MISE.replace("[tools]\n", "[tools] # the toolchain\n"));
+        releases.put(NODE, List.of(release("v26.14.0"), release("v26.13.1")));
+
+        Run run = upkeep(standIn());
+
+        assertThat(run.exitCode()).as(run.all()).isZero();
+        assertThat(lines(run)).containsExactly("node 26.13.1, pinned in mise.toml, has a newer stable release: 26.14.0.");
+    }
+
+    @Test
     void anUnknownArgumentIsRefused() throws IOException, InterruptedException {
         Run run = standIn().run(processes, directory, Map.of(), StandInGitHub.node(SCRIPT, "--all"));
 

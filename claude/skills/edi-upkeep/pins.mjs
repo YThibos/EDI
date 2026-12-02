@@ -11,7 +11,7 @@ const POM = 'pom.xml';
 const CORE_TOOL_REPOSITORIES = { node: 'nodejs/node' };
 const RELEASED_FROM_GITHUB = /^(?:github|aqua):([^/]+\/[^/@]+)$/;
 const DEFAULT_TAG_PREFIX = 'v';
-const SECTION = /^\[(.+)\]$/;
+const SECTION = /^\[(.+?)\]\s*(?:#.*)?$/;
 const SETTING = /^("[^"]*"|[^\s=]+)\s*=\s*"([^"]*)"$/;
 const SECTION_KEY = /"([^"]*)"|([^.\s]+)/g;
 const MAVEN_DISTRIBUTION = /^distributionUrl=.*\/apache-maven\/([^/]+)\//m;
@@ -41,13 +41,8 @@ function settingsOfTheTools(text) {
         const header = SECTION.exec(line);
         if (header) {
             section = keysOf(header[1]);
-            continue;
-        }
-        const setting = SETTING.exec(line);
-        if (setting && section.length === 1 && section[0] === 'tools') {
-            tools.set(unquoted(setting[1]), { version: setting[2] });
-        } else if (setting && section.length === 2 && section[0] === 'tools') {
-            tools.set(section[1], { ...tools.get(section[1]), [unquoted(setting[1])]: setting[2] });
+        } else if (pinsATool(section)) {
+            recordTheSetting(tools, section, settingOf(line));
         }
     }
     return [...tools];
@@ -57,8 +52,28 @@ function keysOf(header) {
     return [...header.matchAll(SECTION_KEY)].map(key => key[1] ?? key[2]);
 }
 
+function pinsATool(section) {
+    return section[0] === 'tools' && section.length <= 2;
+}
+
+function settingOf(line) {
+    const setting = SETTING.exec(line);
+    if (setting === null) {
+        throw new Refusal(`${MISE} pins a tool in a form the upkeep cannot read: ${line}`);
+    }
+    return [unquoted(setting[1]), setting[2]];
+}
+
 function unquoted(key) {
     return key.replace(/^"(.*)"$/, '$1');
+}
+
+function recordTheSetting(tools, section, [key, value]) {
+    if (section.length === 1) {
+        tools.set(key, { version: value });
+    } else {
+        tools.set(section[1], { ...tools.get(section[1]), [key]: value });
+    }
 }
 
 function miseTool(tool, settings) {
