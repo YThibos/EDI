@@ -22,7 +22,7 @@ The worker then gets the base-moved steer, which tells it to merge the target wi
 Each finding of the Review and Verify stages is numbered in its stage and keyed by its stage, validation and number, such as `review-12-3` (`FindingKey`).
 The findings of either stage reach the worker as one inbox message when they call for action (`FindingsMessage`, `FindingsToTheWorker`).
 The worker answers them with `edi validation answer <stage> --fixed <numbers>` once a commit on top of the validated head fixes them, or `--dismiss <numbers> --why "<reason>"` (`AnswerFindings`).
-`delivery.validation-answer` refuses a dismissal without a reason, a dismissal of an `ask-captain` finding, an answer to a note, a second answer to a finding, a fix while the copy's head is not a descendant of the validated head, and a new validation of record while any `fix` finding of the task's latest one has no answer.
+`delivery.validation-answer` refuses an answer that names no finding, a dismissal without a reason, a dismissal of an `ask-captain` finding, an answer to a note, a second answer to a finding, a fix while the copy's head is not a descendant of the validated head, and a new validation of record while any `fix` finding of the task's latest one has no answer.
 BaseSync takes no answer: the merge it asks for is the answer, and the next validation checks it.
 A failed validation of record at the same head starts another round, so a worker that only dismissed findings has them judged again.
 
