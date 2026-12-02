@@ -54,13 +54,8 @@ function jdkUpgradeFor(graalVm, repository) {
     }
     const springBoot = springBootIn(repository);
     const highestJava = highestJavaSupportedBy(springBoot);
-    const supported = onNewerLines.filter(release => jdkLineOf(release) <= highestJava);
-    if (supported.length === 0) {
-        return [];
-    }
-    const newest = newestBuildOf(supported);
-    return [`A JDK upgrade is possible: GraalVM Community ${newest.tag_name} builds on JDK ${jdkLineOf(newest)}, which Spring Boot ${springBoot} supports,`
-        + ` up to and including Java ${highestJava}; mise.toml pins GraalVM Community ${graalVm.version} on JDK ${pinnedLine}.`];
+    const build = newestBuildOf(onNewerLines.filter(release => jdkLineOf(release) <= highestJava));
+    return build === undefined ? [] : [jdkUpgradeText({ build, springBoot, highestJava, graalVm, pinnedLine })];
 }
 
 function pinnedJdkLineOf(graalVm) {
@@ -105,13 +100,18 @@ function newestBuildOf(releases) {
     return releases.toSorted((one, other) => jdkLineOf(other) - jdkLineOf(one) || Date.parse(other.published_at) - Date.parse(one.published_at))[0];
 }
 
+function jdkUpgradeText({ build, springBoot, highestJava, graalVm, pinnedLine }) {
+    return `A JDK upgrade is possible: GraalVM Community ${build.tag_name} builds on JDK ${jdkLineOf(build)}, which Spring Boot ${springBoot} supports,`
+        + ` up to and including Java ${highestJava}; mise.toml pins GraalVM Community ${graalVm.version} on JDK ${pinnedLine}.`;
+}
+
 function newerStableRelease(pin) {
     const pinned = pinnedVersionOf(pin);
     const newest = newestOf(stableVersionsComparableWith(pin));
     if (newest === undefined) {
         throw new Refusal(`${pin.name} has no stable release among the latest published releases of ${pin.repository}.`);
     }
-    return isNewer(newest, pinned) ? [`${pin.name} ${pin.version}, pinned in ${pin.file}, has a newer stable release: ${newest.written}.`] : [];
+    return isNewer(newest, pinned) ? [newerReleaseText(pin, newest)] : [];
 }
 
 function pinnedVersionOf(pin) {
@@ -148,4 +148,8 @@ function isNewer(version, than) {
         }
     }
     return version.stable && !than.stable;
+}
+
+function newerReleaseText(pin, newest) {
+    return `${pin.name} ${pin.version}, pinned in ${pin.file}, has a newer stable release: ${newest.written}.`;
 }

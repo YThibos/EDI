@@ -35,6 +35,7 @@ The same SonarQube image runs locally for a deeper look: `docker compose -f ops/
 ## Dependency upkeep
 
 Renovate runs from `.github/workflows/renovate.yml` every night and opens draft pull requests under the work key `EDI-1`, never merging one itself ([dependency-upkeep-and-scanners](decisions/dependency-upkeep-and-scanners.md)); its rules are in [renovate.json](../renovate.json).
+The weekly upkeep's `claude/skills/edi-upkeep/versions.mjs` checks the `mise.toml` tools, the Maven wrapper's Maven and the JDK line against their latest releases beside it.
 
 ## Code and writing
 

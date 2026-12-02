@@ -5,7 +5,8 @@
 ## Context
 
 Claude Code's hooks call the command on every turn, so its start-up time is paid constantly, while a native compile takes minutes.
-On 15/10/2026 JDK 27 was the newest release, but GraalVM Community Edition published builds on the JDK 25 line only, and Spring Boot 4.1 supported Java up to 26.
+On 15/10/2026 JDK 27 was the newest release, but GraalVM Community Edition published builds on the JDK 25 line only.
+Spring Boot 4.1.2 requires Java 17 and supports versions up to and including Java 27 ([system requirements](https://docs.spring.io/spring-boot/system-requirements.html)), so Spring Boot does not hold EDI on the JDK 25 line; GraalVM Community Edition alone does, since it publishes builds on fewer JDK lines.
 On 27/10/2026 that still held: GraalVM Community's releases ([graalvm-ce-builds](https://github.com/graalvm/graalvm-ce-builds/releases)) and its [release calendar](https://www.graalvm.org/release-calendar/) list only monthly feature releases on the 25 line, the newest GraalVM Community 25 Innovation 4 (graal 25.4.4.1.1, JDK 25.0.4.1.1), planned through February 2027, and no build on JDK 26 or 27.
 mise's `java` plugin indexes GraalVM Community only up to 25.0.2, and does not list the feature releases.
 Class files compiled for a newer JDK, preview features above all, cannot be compiled by an older JDK's `native-image`.
@@ -33,6 +34,7 @@ The Maven group is `io.github.ythibos` and the Java namespace `io.github.ythibos
 ## Why
 
 The only open-source native toolchain is on JDK 25, so one JDK for the JVM build, the tests and the native images is the only combination that works ([open-source-tools](open-source-tools.md)).
+The weekly upkeep names a JDK upgrade the week GraalVM Community publishes a build on a newer JDK line that the pinned Spring Boot supports ([dependency-upkeep-and-scanners](dependency-upkeep-and-scanners.md)), so EDI moves to the newest JDK it can as soon as it can.
 The feature releases are stable releases with the newest compiler and Native Image, and the `github` backend installs one with a verified checksum where the `java` plugin cannot.
 A feature release's archive name carries the JDK version, which its tag does not spell out, `graalvm-community-jdk-25i5-25.0.5.0.3` under `graal-25.5.5.0.3`, so an archive named or pinned for one release fails for the next; a pattern without the version and the digest of the release's own asset install every version Renovate proposes.
 Maven 4 removes the repetition model 4.0.0 needs, a parent's coordinates and a sibling's version in every module, and its consumer POM keeps that from leaking to anything that reads the artefacts.
@@ -66,7 +68,7 @@ Three modules keep the boundaries that matter without one module per layer, and 
 
 ## When to revisit
 
-When GraalVM Community Edition publishes a build on a newer JDK that Spring Boot supports, when mise's `java` plugin indexes GraalVM's feature releases, when Maven 4.0.0 is final or the build would gain from Maven 4's concurrent builder, its `before:` and `after:` phases or the 4.0.0 core plugins, still unused, when a preview feature EDI uses changes or becomes final, when JVM start-up becomes fast enough for hooks, or when a fourth module seems necessary.
+When GraalVM Community Edition publishes a build on a newer JDK line, which Spring Boot 4.1.2 supports up to and including Java 27 and the weekly upkeep reports, when mise's `java` plugin indexes GraalVM's feature releases, when Maven 4.0.0 is final or the build would gain from Maven 4's concurrent builder, its `before:` and `after:` phases or the 4.0.0 core plugins, still unused, when a preview feature EDI uses changes or becomes final, when JVM start-up becomes fast enough for hooks, or when a fourth module seems necessary.
 
 ## How we got here
 
@@ -74,3 +76,4 @@ When GraalVM Community Edition publishes a build on a newer JDK that Spring Boot
 - 27/10/2026: a worker's local native check moved to quick-build mode through the `quick-build` profile, while CI and the install keep the optimised build (EDI-99).
 - 27/10/2026: no GraalVM Community build exists on JDK 27 upstream, so EDI moved to GraalVM Community 25.4.4.1.1 through mise's `http` backend, Maven 4.0.0-rc-7 and model 4.1.0 (EDI-100).
 - 23/11/2026: Renovate's update to GraalVM Community 25.5.5.0.3 failed every CI job at the tool install, since `mise.toml` still named the 25.4.4.1.1 archive and checksum under the new tag; GraalVM moved to mise's `github` backend, which finds each platform's archive by a pattern and verifies it against GitHub's digest, so an update installs as Renovate proposes it (EDI-1).
+- 02/12/2026: the captain read Spring Boot's system requirements on 28 October 2026: 4.1.2 supports Java up to and including 27, so GraalVM Community Edition alone holds EDI on the JDK 25 line, and the weekly upkeep reports when a newer line is possible (EDI-118).
