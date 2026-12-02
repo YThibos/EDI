@@ -2,6 +2,7 @@ package io.github.ythibos.edi.application.delivery;
 
 import java.io.UncheckedIOException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
@@ -63,6 +64,7 @@ public class FollowMerges {
     private final TaskStages stages;
     private final RequestStages requestStages;
     private final SteerWorker steering;
+    private final BaseMoves baseMoves;
     private final FollowUpDecision followUp;
     private final RequestTextWatch requestTexts;
     private final Clock clock;
@@ -70,7 +72,7 @@ public class FollowMerges {
 
     public FollowMerges(TaskStore tasks, DeliveryStore deliveries, EventLog events, ProjectRegistry registry, WorkerContext context, Forges forges,
             DeliveryRecords records, CloneRefreshes refreshes, CleanUpTask cleanUp, LandedWorkCheck landedWork, TaskStages stages,
-            RequestStages requestStages, SteerWorker steering, FollowUpDecision followUp, RequestTextWatch requestTexts, Clock clock,
+            RequestStages requestStages, SteerWorker steering, BaseMoves baseMoves, FollowUpDecision followUp, RequestTextWatch requestTexts, Clock clock,
             TransactionTemplate transaction) {
         this.tasks = tasks;
         this.deliveries = deliveries;
@@ -85,6 +87,7 @@ public class FollowMerges {
         this.stages = stages;
         this.requestStages = requestStages;
         this.steering = steering;
+        this.baseMoves = baseMoves;
         this.followUp = followUp;
         this.requestTexts = requestTexts;
         this.clock = clock;
@@ -112,9 +115,10 @@ public class FollowMerges {
     }
 
     public void watchTheOpenDrafts() {
-        transaction.execute(_ -> deliveries.inState(MergeRequestState.OPEN)).stream()
+        followedThrough(transaction.execute(_ -> deliveries.inState(MergeRequestState.OPEN)).stream()
                 .filter(this::isInFlight)
-                .forEach(this::observedOnItsOwn);
+                .flatMap(delivery -> observedOnItsOwn(delivery).stream())
+                .toList());
     }
 
     public void finishEarlierMerges() {
@@ -224,8 +228,12 @@ public class FollowMerges {
     }
 
     private MergedWork followed(Delivery delivery, MergeRequestView view, Actor actor) {
+        return followedOnceRecorded(recordedAsLanded(delivery, view, actor), view, actor);
+    }
+
+    private Delivery recordedAsLanded(Delivery delivery, MergeRequestView view, Actor actor) {
         RequestMerged merge = followedMergeOf(delivery.task(), view);
-        return cleanedUpOnceMerged(transaction.execute(_ -> recordedAsMerged(delivery, view, merge, actor)), actor);
+        return transaction.execute(_ -> recordedAsMerged(delivery, view, merge, actor));
     }
 
     private RequestMerged followedMergeOf(TaskId task, MergeRequestView view) {
@@ -250,6 +258,23 @@ public class FollowMerges {
             followUp.askAbout(merged, new WorkAfterTheMergedHead(id, view, change.notLanded()), now);
         }
         return merged;
+    }
+
+    private MergedWork followedOnceRecorded(Delivery merged, MergeRequestView view, Actor actor) {
+        othersSteeredOnTheirOwn(view, actor);
+        return cleanedUpOnceMerged(merged, actor);
+    }
+
+    private void othersSteeredOnTheirOwn(MergeRequestView merged, Actor actor) {
+        try {
+            othersSteeredOnceTheBaseMoved(merged, actor);
+        } catch (Refusal | ProgramFailure unsteered) {
+            LOG.warn("Could not move the other tasks on the base {} moved: {}", merged.address(), unsteered.getMessage());
+        }
+    }
+
+    private void othersSteeredOnceTheBaseMoved(MergeRequestView merged, Actor actor) {
+        transaction.execute(_ -> baseMoves.afterTheMergeOf(merged, actor, clock.now())).forEach(steering::announced);
     }
 
     private MergedWork cleanedUpOnceMerged(Delivery merged, Actor actor) {
@@ -325,7 +350,7 @@ public class FollowMerges {
     private MergedWork recordedAndFollowed(TaskId task, MergeRequestView request, Actor actor) {
         RequestMerged merge = followedMergeOf(task, request);
         Delivery merged = transaction.execute(_ -> recordedAsMerged(records.recorded(task, request, actor), request, merge, actor));
-        return cleanedUpOnceMerged(merged, actor);
+        return followedOnceRecorded(merged, request, actor);
     }
 
     private void followedAsTheForgeShowsIt(Workplace workplace) {
@@ -333,7 +358,8 @@ public class FollowMerges {
         if (transaction.execute(_ -> records.awaitsTheRequestOf(workplace))) {
             records.requestFrom(workplace).ifPresent(request -> followedOnceFound(task, request, Actor.CORE));
         } else {
-            transaction.execute(_ -> records.followedDeliveryOf(task)).filter(Delivery::isOpen).ifPresent(this::observed);
+            followedThrough(transaction.execute(_ -> records.followedDeliveryOf(task)).filter(Delivery::isOpen)
+                    .flatMap(this::observed).stream().toList());
         }
     }
 
@@ -369,22 +395,33 @@ public class FollowMerges {
         readAndStaged(transaction.execute(_ -> records.observed(recorded, request, clock.now())));
     }
 
-    private void observedOnItsOwn(Delivery delivery) {
+    private Optional<MergeRequestView> observedOnItsOwn(Delivery delivery) {
         try {
-            observed(delivery);
+            return observed(delivery);
         } catch (Refusal | ProgramFailure unobservable) {
             LOG.warn("Could not watch the draft of {}: {}", delivery.task(), unobservable.getMessage());
+            return Optional.empty();
         }
     }
 
-    private void observed(Delivery delivery) {
+    private Optional<MergeRequestView> observed(Delivery delivery) {
         MergeRequestView view = viewOf(delivery);
         if (landsOnTheBase(delivery.task(), view)) {
-            followed(delivery, view, Actor.CORE);
-        } else if (view.state() == MergeRequestState.CLOSED) {
+            recordedAsLanded(delivery, view, Actor.CORE);
+            return Optional.of(view);
+        }
+        if (view.state() == MergeRequestState.CLOSED) {
             noticeAClosure(delivery, view, Actor.CORE);
         } else {
             keptAsTheForgeShowsIt(delivery, view);
+        }
+        return Optional.empty();
+    }
+
+    private void followedThrough(List<MergeRequestView> recordedMerges) {
+        recordedMerges.forEach(merged -> othersSteeredOnTheirOwn(merged, Actor.CORE));
+        if (!recordedMerges.isEmpty()) {
+            finishEarlierMerges();
         }
     }
 
