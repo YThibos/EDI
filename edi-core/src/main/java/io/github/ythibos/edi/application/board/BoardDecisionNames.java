@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.board.Board;
+import io.github.ythibos.edi.domain.board.BoardText;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -37,7 +38,7 @@ public class BoardDecisionNames {
     }
 
     private List<DecisionNumber> openDecisionsNamedOn(Board board) {
-        return DecisionNumber.namedIn(textOf(Path.of(board.file()))).stream()
+        return DecisionNumber.namedIn(BoardText.visibleIn(textOf(Path.of(board.file())))).stream()
                 .flatMap(named -> decisions.numbered(named).stream())
                 .filter(Decision::isOpen)
                 .map(Decision::number)

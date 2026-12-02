@@ -178,6 +178,17 @@ class ResearchBoardsTest {
     }
 
     @Test
+    void armsABoardWhoseMarkupAloneCarriesAnOpenDecisionsNumber() throws IOException {
+        DecisionNumber twelfth = openDecisionNumbered(12);
+        Files.writeString(boardFile, "<!doctype html>\n<style>h1 { color: #" + twelfth + "; }</style>\n<h1 style=\"border-color:#" + twelfth
+                + "\">Lanterns</h1>\n<p>Which lantern?</p>\n");
+
+        Board armed = armQuietly(boardFile);
+
+        assertThat(armed.bound()).isEmpty();
+    }
+
+    @Test
     void takesTheBoardOutOfTheDecisionZoneOnceItsOnlyDecisionIsClosedAsOvertaken() {
         armQuietly(boardFile, decision);
         DecisionNumber overtaker = answeredOvertaker();
@@ -746,6 +757,15 @@ class ResearchBoardsTest {
     private static BoardPrompt closeOutChosen(String option) {
         return new BoardPrompt("7", "choice", "Close out: " + option, "Close-out decision: option " + option, "section#decision > form",
                 contextOf("question", CLOSE_OUT, "answer", option), List.of());
+    }
+
+    private DecisionNumber openDecisionNumbered(int number) {
+        DecisionNumber latest = decision;
+        while (latest.value() < number) {
+            latest = home.raiseDecision().raise(new TaskReference.ById(LAMP_CHOICE), Cards.card("Which lamp, take " + (latest.value() + 1) + "?"),
+                    Actor.PRIMARY);
+        }
+        return latest;
     }
 
     private DecisionNumber answeredOvertaker() {
