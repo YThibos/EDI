@@ -146,6 +146,18 @@ class OvertakenDecisionsTest {
     }
 
     @Test
+    void keepsTheWakeOfAnotherOpenDecisionOfTheSameTaskWhenOneOfItsDecisionsIsAnswered() {
+        DecisionNumber shade = home.raiseDecision().raise(new TaskReference.ById(LAMP_RESEARCH), Cards.card("Which shade?"), Actor.PRIMARY);
+        DecisionNumber naming = raiseOnTheFitting(namingIn("This settles " + first + " and " + shade + ".", "Go on"));
+        answer(naming, 'A');
+
+        answer(shade, 'A');
+
+        assertThat(maybeOvertakenWakes()).extracting(Wake::detail).singleElement().asString()
+                .startsWith(first + " is still open, and the answer to " + naming);
+    }
+
+    @Test
     void closesADecisionAsOvertakenOnTheCaptainsWordsWithNoOptionAndReleasesItsTask() {
         answerTheSecond('B');
 

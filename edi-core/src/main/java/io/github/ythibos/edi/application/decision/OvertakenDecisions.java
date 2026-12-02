@@ -3,6 +3,8 @@ package io.github.ythibos.edi.application.decision;
 import static java.util.function.Predicate.not;
 
 import java.time.Instant;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -35,23 +37,19 @@ public class OvertakenDecisions {
         this.transaction = transaction;
     }
 
-    public void settleTheFlagsOn(Decision answered) {
-        wakes.settleEvery(WakeKind.MAYBE_OVERTAKEN, answered.task(), clock.now());
+    public void settleTheFlagsOn(Decision closed) {
+        wakes.settleEvery(WakeKind.MAYBE_OVERTAKEN, closed.task(), clock.now());
+        answeredDecisions().forEach(answered -> flagTheOpenOnesNamedBy(answered, open -> open.task().equals(closed.task())));
     }
 
     public void flagTheOpenOnesNamedBy(Decision answered) {
-        Instant now = clock.now();
-        answered.othersItsAnswerNames().stream()
-                .flatMap(named -> decisions.numbered(named).stream())
-                .filter(Decision::isOpen)
-                .filter(open -> !decisions.isKeptOpenDespite(open.number(), answered.number()))
-                .forEach(open -> events.record(new DecisionMaybeOvertaken(open.task(), open.number(), answered.number()), Actor.CORE, now));
+        flagTheOpenOnesNamedBy(answered, _ -> true);
     }
 
     public void flagEveryOneStillWaiting() {
         transaction.executeWithoutResult(_ -> {
             wakes.settleEvery(WakeKind.MAYBE_OVERTAKEN, clock.now());
-            decisions.all().stream().filter(not(Decision::isOpen)).forEach(this::flagTheOpenOnesNamedBy);
+            answeredDecisions().forEach(this::flagTheOpenOnesNamedBy);
         });
     }
 
@@ -66,5 +64,19 @@ public class OvertakenDecisions {
             settleTheFlagsOn(kept);
             return kept;
         });
+    }
+
+    private Stream<Decision> answeredDecisions() {
+        return decisions.all().stream().filter(not(Decision::isOpen));
+    }
+
+    private void flagTheOpenOnesNamedBy(Decision answered, Predicate<Decision> among) {
+        Instant now = clock.now();
+        answered.othersItsAnswerNames().stream()
+                .flatMap(named -> decisions.numbered(named).stream())
+                .filter(Decision::isOpen)
+                .filter(among)
+                .filter(open -> !decisions.isKeptOpenDespite(open.number(), answered.number()))
+                .forEach(open -> events.record(new DecisionMaybeOvertaken(open.task(), open.number(), answered.number()), Actor.CORE, now));
     }
 }
