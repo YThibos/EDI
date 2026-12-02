@@ -36,6 +36,7 @@ With one the round is one more, and the commits new to the branch since its head
 
 When the scope reads no path and the reviewed round passed, the Review stage keeps that approval and passes at once without a reviewer; Verify always runs in full on the head.
 The reviewer's brief (`ReviewBrief`) says what to read for the scope, and lists every dismissal of the task's earlier validations of record with its reason, and the fixes the worker answered on the round before.
+Its review rules are the sections that apply to the changed paths and to the files of the answered findings, so a round whose scope leaves a dismissed finding's file untouched still judges that dismissal against the rule it rested on.
 A finding the reviewer raises again names the dismissal's key in `raisedAgain`; `ReportReview` refuses a key no earlier round dismissed, and the finding becomes `ask-captain`, which the worker raises with `edi status needs-decision` and may never dismiss.
 Fix rounds are not capped.
 
