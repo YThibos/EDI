@@ -170,7 +170,8 @@ public final class WakeRule {
                     ChangeAppliedToCaptain _, TaskCleanedUp _, TaskCostRecorded _, TaskCostRecounted _, PipelineRunSeen _, PipelineRunFinished _,
                     ValidationStarted _, StageFinished _, FindingsRaised _, ValidationPassed _, ValidationFailed _,
                     ReviewerLaunched _, ReviewerParked _, ReviewerResumed _,
-                    TicketCreated _, TicketChoiceRefused _, TicketAddedToSprint _, TicketLinked _, TicketTransitioned _, StoryPushed _, StoryNotPushed _, ResearchQueuedFirst _,
+                    TicketCreated _, TicketChoiceRefused _, TicketAddedToSprint _, TicketLinked _, TicketTransitioned _,
+                    StoryPushed _, StoryNotPushed _, ResearchQueuedFirst _,
                     ReviewCounted _, BoardArmed _, BoardRoundPosted _, BoardClosed _, BoardRetired _, CaptainSaid _, ScoutPromoted _, SlicePlanned _, TaskDropped _,
                     WorkDiscarded _, TaskImported _, TaskAdopted _ -> Optional.empty();
         };
