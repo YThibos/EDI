@@ -86,7 +86,7 @@ function eventLine(event) {
     const worker = payload.worker ?? event.task_id;
     switch (event.type) {
         case 'StatusReported':
-            return `${worker} reports ${payload.state}${payload.key ? ' (' + payload.key + ')' : ''}: ${payload.text}`;
+            return `${worker} reports ${payload.state}${payload.key ? ' (' + payload.key + ')' : ''}, ${workerWords(payload.text)}`;
         case 'SteerSent':
             return `steer ${payload.number} sent by ${event.actor}${payload.resolves ? ', resolving ' + payload.resolves : ''}`;
         case 'SteerReceived':
@@ -112,6 +112,10 @@ function eventLine(event) {
         default:
             return `${event.type}${payload.worker ? ' ' + payload.worker : ''} by ${event.actor}`;
     }
+}
+
+function workerWords(text) {
+    return `the worker's words: "${String(text).trim()}"`;
 }
 
 export function questionsLeftOpen(facts, minutes, word) {

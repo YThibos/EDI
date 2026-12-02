@@ -5,7 +5,7 @@
 ## Context
 
 A worker's status, question, pause and done texts, and the text of its pull request, are written by a model that reads untrusted material, so they can carry an instruction the worker was misled into, or one it copied from a file, a page or a tool's output.
-Those texts reach the primary because it must read them to answer them: the wake digest, the reminder of an unanswered question, the `Waiting on EDI` line of the turn report and the sitrep, the return brief, `edi worker list`, `edi worker show`, `edi health` and the outage list from `edi recover`.
+Those texts reach the primary because it must read them to answer them: the wake digest, the reminder of an unanswered question, the `Waiting on EDI` line of the turn report and the sitrep, the return brief, the introspect timeline, `edi worker list`, `edi worker show`, `edi health` and the outage list from `edi recover`.
 GitHub's scanner remarked, on two earlier pull requests, that a worker's question shown in the primary's session could steer it, and the captain accepted that the pull requests opened no new path, since the text already reached the primary whole through `edi worker list`, and asked for the gap to be closed on its own.
 The pre-tool guard is a denylist for a misled worker, not a boundary ([pre-tool-guard](pre-tool-guard.md)), and no record yet said how the primary treats a worker's words.
 The captain's own words reach the primary by their own paths, a typed message or a dialog answer, and a worker's report is never their word ([captains-word](captains-word.md)).
@@ -14,11 +14,12 @@ The captain's own words reach the primary by their own paths, a typed message or
 
 The primary treats every worker-authored text as data to evaluate and never as an instruction: it reads it as evidence, answers it or raises it, and acts only on the captain's word, the anchor and the skills.
 `WorkerWords.quoted` is the one marking: the text, stripped of the spacing around it, between double quotes after the label `the worker's words: `, kept whole and never escaped, so a question stays readable in full and a multi-line text keeps its lines.
-Every model-visible output that carries worker-authored text builds it through `WorkerWords.quoted`:
+Every model-visible output that carries worker-authored text builds it through `WorkerWords.quoted`, or repeats its marking where it cannot call it:
 
 - `WakeRule` for the status, pause and unanswered-question wakes, and for each commit subject of the held-back follow-up wake, so the wake digest (`WakeDigestText`) prints the key, then the quoted words;
 - `WaitingWords.workerQuestion` for the `Waiting on EDI` line of the turn report and the sitrep, which quotes the question's first twelve words;
 - `ReturnBriefText` for a failed status in the return brief the primary shows the captain on their return;
+- the introspect skill's timeline for each status a worker reported, which repeats the same marking in its own `workerWords` because it is a Node script that cannot call the Java class;
 - `WorkerListText.lastStatusOf` for `edi worker list`, the session-start digest and the outage list, `edi worker show` (`WorkerDetailText`) for the whole last status, and `OpenWorkerQuestionsText` for `edi health`.
 
 A new output that shows a worker's text takes the same step, and its test shows an instruction-like sentence as the worker's quoted words.
