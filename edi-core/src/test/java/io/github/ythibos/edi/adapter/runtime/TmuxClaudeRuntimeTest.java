@@ -51,6 +51,7 @@ class TmuxClaudeRuntimeTest {
             pwd -P > "$record.cwd"
             printf '%s\\n' "$EDI_ROLE $EDI_TASK_ID $EDI_WORKER $EDI_TOKEN_FILE ${CLAUDECODE:-no-parent-session}" > "$record.environment"
             printf '%s\\n' "${CLAUDE_CONFIG_DIR-unset}" > "$EDI_HOME/$EDI_TASK_ID.config-directory"
+            git config --get safe.bareRepository > "$record.safe-bare-repository"
             for word in "$@"; do printf '%s\\0' "$word"; done > "$record.arguments"
             exec sleep 30
             """;
@@ -152,6 +153,8 @@ class TmuxClaudeRuntimeTest {
             assertThat(written.path("attribution")).hasToString("{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false}");
             assertThat(written.path("hooks").propertyNames()).containsExactlyInAnyOrder("SessionStart", "UserPromptSubmit", "PreToolUse", "Stop", "StopFailure");
             assertThat(written.path("hooks").path("PreToolUse").get(0).path("matcher").asString()).contains("Write", "Edit", "Bash");
+            assertThat(PrivateTmuxServer.awaitContent(home.root().resolve("claude-was-started.safe-bare-repository"), "\n").strip())
+                    .isEqualTo("explicit");
 
             runtime.close(window);
         }

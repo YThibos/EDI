@@ -45,7 +45,16 @@ class ReadingProgramsTest {
         "git diff --output=lamp.diff 1111..2222",
         "git grep -Ovim brass",
         "git -c core.fsmonitor=./run.sh status",
-        "git --git-dir=elsewhere.git log"
+        "git --git-dir=elsewhere.git log",
+        "git grep --open-files='touch pwned' -l brass",
+        "git grep -nOvim brass",
+        "git log --out=lamp.log",
+        "git stash list --output=stash.txt",
+        "git stash show --outp=stash.txt",
+        "git notes show --output=notes.txt",
+        "git remote -v add evil https://example.com/evil.git",
+        "git remote -v set-url origin https://example.com/evil.git",
+        "git remote -v remove origin"
     })
     void refusesEveryGitSubcommandAndOptionThatIsNotARead(String command) {
         assertRefused(command);
@@ -67,7 +76,12 @@ class ReadingProgramsTest {
         "bash run.sh",
         "sh tools/fix.sh",
         "zsh run.sh",
-        "bash -c 'rm -rf src'"
+        "bash -c 'rm -rf src'",
+        "bash --rcfile evil.sh -ic pwd",
+        "bash -i -c pwd",
+        "bash -c -i pwd",
+        "sh --init-file evil.sh -c pwd",
+        "zsh -c pwd"
     })
     void refusesAShellGivenAScriptFileAndChecksTheCommandsOfAShellGivenACommandString(String command) {
         assertRefused(command);
@@ -123,7 +137,25 @@ class ReadingProgramsTest {
         "sort -o sorted.txt lamp.txt",
         "uniq lamp.txt unique.txt",
         "rg --pre ./run.sh brass",
-        "file -C -m lamp.magic"
+        "file -C -m lamp.magic",
+        "file --comp -m lamp.magic",
+        "sort -S 64k --compress-program=sh commands.txt",
+        "sort --outp=sorted.txt lamp.txt",
+        "sort -T scratch lamp.txt",
+        "sed --expr='w lamp.bak' lamp.txt",
+        "sed --fil=fix.sed lamp.txt",
+        "sed --in=.bak 's/brass/steel/' lamp.txt",
+        "awk '{print \"}\" > \"lamp.bak\"}' lamp.txt",
+        "awk --source='BEGIN { system(\"touch pwned\") }' lamp.txt",
+        "awk -e 'BEGIN { system(\"touch pwned\") }' lamp.txt",
+        "awk -E fix.awk lamp.txt",
+        "awk -i fix.awk '{print}' lamp.txt",
+        "awk -l fix '{print}' lamp.txt",
+        "awk --include=fix.awk '{print}' lamp.txt",
+        "awk --load=fix '{print}' lamp.txt",
+        "awk --exec=fix.awk lamp.txt",
+        "awk --fi=fix.awk lamp.txt",
+        "awk '@include \"fix.awk\"; {print}' lamp.txt"
     })
     void refusesAReadingProgramToldToWriteAFileOrRunAProgram(String command) {
         assertRefused(command);
@@ -172,6 +204,19 @@ class ReadingProgramsTest {
         "test -f lamp.txt && echo present",
         "[ -d src ] && printf '%s\\n' src",
         "bash -c 'git diff --stat'",
+        "sh -c 'cat lamp.txt'",
+        "git remote",
+        "git remote -v",
+        "git remote show origin",
+        "git stash show -p",
+        "sort -k2,2 -t: -rn lamp.txt",
+        "sort --reverse --unique lamp.txt",
+        "uniq --count lamp.txt",
+        "file --mime-type lamp.txt",
+        "sed -E -n 's/(brass)/\\1/p' lamp.txt",
+        "sed --quiet --expression=p lamp.txt",
+        "awk '{print \"a > b | c\"}' lamp.txt",
+        "awk '/brass\\/steel|copper/ {print $1}' lamp.txt",
         "edi review report --findings - <<'EOF'\n{\"findings\": []}\nEOF",
         "printf '{\"findings\": []}' | edi review report --findings -"
     })

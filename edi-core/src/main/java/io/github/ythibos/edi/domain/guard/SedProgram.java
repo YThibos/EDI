@@ -1,10 +1,15 @@
 package io.github.ythibos.edi.domain.guard;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 final class SedProgram {
 
+    private static final ReadingOptions READING_OPTIONS = new ReadingOptions("nErsuz", "el",
+            Set.of("--quiet", "--silent", "--regexp-extended", "--separate", "--unbuffered", "--null-data", "--zero-terminated", "--posix",
+                    "--debug", "--sandbox"),
+            Set.of("--expression", "--line-length"));
+    private static final Set<String> SCRIPT_OPTIONS = Set.of("-e", "--expression");
     private static final String WRITING_OR_RUNNING_COMMANDS = "wWe";
     private static final String WRITING_OR_RUNNING_FLAGS = "we";
     private static final String COMMANDS_TAKING_THE_LINE = "aicrR#";
@@ -26,8 +31,14 @@ final class SedProgram {
     }
 
     static boolean writesOrRuns(List<String> arguments) {
-        Options options = new Options(arguments);
-        return options.readsAScriptFile || options.scripts().stream().anyMatch(script -> new SedProgram(script).hasAWriteOrARun());
+        return READING_OPTIONS.readIn(arguments).map(SedProgram::scriptsIn)
+                .map(scripts -> scripts.stream().anyMatch(script -> new SedProgram(script).hasAWriteOrARun()))
+                .orElse(true);
+    }
+
+    private static List<String> scriptsIn(ReadingOptions.Given given) {
+        List<String> scripts = given.valuesOf(SCRIPT_OPTIONS);
+        return scripts.isEmpty() ? given.operands().stream().limit(1).toList() : scripts;
     }
 
     private boolean hasAWriteOrARun() {
@@ -105,93 +116,6 @@ final class SedProgram {
     private void skipToAnyOf(String ends) {
         while (position < script.length() && ends.indexOf(script.charAt(position)) < 0) {
             position++;
-        }
-    }
-
-    private static final class Options {
-
-        private static final String OPTIONS_END = "--";
-        private static final String LONG_OPTION = "--";
-        private static final String SHORT_OPTION = "-";
-        private static final String JOINED_VALUE = "=";
-        private static final String LONG_SCRIPT = "--expression";
-        private static final String LONG_SCRIPT_FILE = "--file";
-        private static final String LONG_LINE_LENGTH = "--line-length";
-        private static final char SCRIPT = 'e';
-        private static final char SCRIPT_FILE = 'f';
-        private static final char LINE_LENGTH = 'l';
-        private static final char IN_PLACE = 'i';
-
-        private final List<String> given = new ArrayList<>();
-        private final List<String> operands = new ArrayList<>();
-        private boolean readsAScriptFile;
-
-        Options(List<String> arguments) {
-            int index = 0;
-            while (index < arguments.size()) {
-                index = readAt(arguments, index);
-            }
-        }
-
-        List<String> scripts() {
-            return given.isEmpty() && !operands.isEmpty() ? List.of(operands.getFirst()) : given;
-        }
-
-        private int readAt(List<String> arguments, int index) {
-            String argument = arguments.get(index);
-            if (argument.equals(OPTIONS_END)) {
-                operands.addAll(arguments.subList(index + 1, arguments.size()));
-                return arguments.size();
-            }
-            if (argument.startsWith(LONG_OPTION)) {
-                return readLongOption(arguments, index);
-            }
-            if (argument.startsWith(SHORT_OPTION) && argument.length() > 1) {
-                return readShortOptions(arguments, index);
-            }
-            operands.add(argument);
-            return index + 1;
-        }
-
-        private int readLongOption(List<String> arguments, int index) {
-            String argument = arguments.get(index);
-            int joined = argument.indexOf(JOINED_VALUE);
-            String name = joined < 0 ? argument : argument.substring(0, joined);
-            readsAScriptFile |= name.equals(LONG_SCRIPT_FILE);
-            if (!name.equals(LONG_SCRIPT) && !name.equals(LONG_LINE_LENGTH)) {
-                return index + 1;
-            }
-            if (name.equals(LONG_SCRIPT)) {
-                given.add(joined < 0 ? valueAt(arguments, index + 1) : argument.substring(joined + 1));
-            }
-            return joined < 0 ? index + 2 : index + 1;
-        }
-
-        private int readShortOptions(List<String> arguments, int index) {
-            String cluster = arguments.get(index);
-            for (int letter = 1; letter < cluster.length(); letter++) {
-                char option = cluster.charAt(letter);
-                String rest = cluster.substring(letter + 1);
-                if (option == SCRIPT_FILE) {
-                    readsAScriptFile = true;
-                    return index + 1;
-                }
-                if (option == SCRIPT) {
-                    given.add(rest.isEmpty() ? valueAt(arguments, index + 1) : rest);
-                    return rest.isEmpty() ? index + 2 : index + 1;
-                }
-                if (option == LINE_LENGTH) {
-                    return rest.isEmpty() ? index + 2 : index + 1;
-                }
-                if (option == IN_PLACE) {
-                    return index + 1;
-                }
-            }
-            return index + 1;
-        }
-
-        private static String valueAt(List<String> arguments, int index) {
-            return index < arguments.size() ? arguments.get(index) : "";
         }
     }
 }

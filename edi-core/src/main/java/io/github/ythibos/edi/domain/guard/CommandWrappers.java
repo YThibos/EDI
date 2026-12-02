@@ -12,7 +12,7 @@ final class CommandWrappers {
     private static final Set<String> KEYWORDS = Set.of(
             "if", "then", "else", "elif", "fi", "do", "done", "while", "until", "for", "select",
             "case", "esac", "function", "coproc", "!", "{", "}", "[[", "]]");
-    static final Set<String> SHELLS = Set.of("sh", "bash", "zsh", "dash", "ksh", "ash", "mksh");
+    private static final Set<String> SHELLS = Set.of("sh", "bash", "zsh", "dash", "ksh", "ash", "mksh");
     private static final Set<String> PLAIN_WRAPPERS = Set.of("nohup", "builtin", "unbuffer", "chronic", "setsid", "exec");
     private static final Set<String> SUDO_VALUES = Set.of("-u", "-g", "-h", "-p", "-C", "-D", "-r", "-t", "-U", "-T", "-R");
     private static final Set<String> ENV_VALUES = Set.of("-u", "-C", "--unset", "--chdir");
