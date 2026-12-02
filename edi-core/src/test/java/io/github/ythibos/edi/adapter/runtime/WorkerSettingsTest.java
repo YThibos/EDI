@@ -57,7 +57,7 @@ class WorkerSettingsTest {
     void callsEdiByItsAbsolutePathFromEveryHookAWorkerGets() throws IOException {
         Path edi = Path.of("/opt/harbour's tools/bin/edi");
 
-        JsonNode written = JSON.readTree(Files.readString(WorkerSettingsFile.writtenInto(directory.resolve("state"), edi, JSON)));
+        JsonNode written = JSON.readTree(Files.readString(WorkerSettingsFile.writtenInto(directory.resolve("state"), ClaudeLayer.WORKER_SETTINGS, edi, JSON)));
 
         assertThat(written.path("hooks").values()).isNotEmpty().allSatisfy(event -> assertThat(event.values()).allSatisfy(matcher -> assertThat(
                 matcher.path("hooks").values()).allSatisfy(hook -> assertThat(hook.path("command").asString())

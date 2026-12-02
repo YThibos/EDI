@@ -1,0 +1,99 @@
+package io.github.ythibos.edi.domain.validation;
+
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+import io.github.ythibos.edi.domain.worker.BootId;
+import io.github.ythibos.edi.domain.worker.LimitPark;
+import io.github.ythibos.edi.domain.worker.LoginName;
+import io.github.ythibos.edi.domain.worker.TokenUsage;
+import io.github.ythibos.edi.domain.worker.UsageLimit;
+import io.github.ythibos.edi.domain.worker.WorkerWindow;
+
+public record Reviewer(
+        ValidationId validation,
+        int round,
+        UUID session,
+        LoginName login,
+        WorkerWindow window,
+        Instant launchedAt,
+        BootId boot,
+        String rulesCommit,
+        String transcript,
+        LimitPark limitPark,
+        Instant resumedAt,
+        TokenUsage tokens,
+        Instant reportedAt,
+        Instant endedAt) {
+
+    public static final int FIRST_ROUND = 1;
+
+    public Reviewer {
+        Objects.requireNonNull(validation, "A reviewer reviews a validation.");
+        if (round < FIRST_ROUND) {
+            throw new IllegalArgumentException("The review rounds of " + validation + " are numbered from 1: " + round);
+        }
+        Objects.requireNonNull(session, () -> "The reviewer of " + validation + " has the session id chosen for it.");
+        Objects.requireNonNull(login, () -> "The reviewer of " + validation + " runs on a named Claude login.");
+        Objects.requireNonNull(window, () -> "The reviewer of " + validation + " lives in a recorded tmux window.");
+        Objects.requireNonNull(launchedAt, () -> "The reviewer of " + validation + " records when it was launched.");
+        Objects.requireNonNull(tokens, () -> "The reviewer of " + validation + " counts the tokens it spent.");
+    }
+
+    public static Reviewer launched(ValidationId validation, UUID session, LoginName login, WorkerWindow window, Instant at, BootId boot,
+            ReviewRules rules) {
+        return new Reviewer(validation, FIRST_ROUND, session, login, window, at, boot, rules.commit(), null, null, null, TokenUsage.NONE,
+                null, null);
+    }
+
+    public Reviewer withTranscript(String path) {
+        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, path, limitPark, resumedAt, tokens, reportedAt,
+                endedAt);
+    }
+
+    public Reviewer parkedOn(UsageLimit limit, Instant at) {
+        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, new LimitPark(limit, at), resumedAt,
+                tokens, reportedAt, endedAt);
+    }
+
+    public Reviewer resumed(Instant at) {
+        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, null, at, tokens, reportedAt, endedAt);
+    }
+
+    public Reviewer ended(TokenUsage spent, Instant at) {
+        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, null, resumedAt, spent, reportedAt, at);
+    }
+
+    public Reviewer reported(TokenUsage spent, Instant at) {
+        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, null, resumedAt, spent, at, at);
+    }
+
+    public Finding judged(Finding raised) {
+        return new Finding(raised.severity(), raised.file(), raised.line(), raised.description(), raised.action(), rulesCommit);
+    }
+
+    public boolean isReviewing() {
+        return endedAt == null;
+    }
+
+    public boolean reported() {
+        return reportedAt != null;
+    }
+
+    public boolean isParked() {
+        return limitPark != null;
+    }
+
+    public boolean isDueToResume(Instant now) {
+        return isParked() && limitPark.limit().hasResetBy(now);
+    }
+
+    public Instant turnStartedAt() {
+        return resumedAt == null ? launchedAt : resumedAt;
+    }
+
+    public boolean wasLaunchedBefore(BootId current) {
+        return boot != null && !boot.equals(current);
+    }
+}

@@ -270,6 +270,33 @@ class WorkerCommandsTest {
         assertThat(relaunched.body()).isEqualTo("{\"fresh\":true}");
     }
 
+    @Test
+    void reportsAReviewersFindingsFromStandardInputUnderItsOwnToken() throws IOException {
+        Path tokenFile = Files.writeString(home.resolve("reviewer.token"), "reviewer-token\n");
+        environment.put("EDI_ROLE", "reviewer");
+        environment.put("EDI_TOKEN_FILE", tokenFile.toString());
+        core.answering(200, "The review of validation 1 is recorded with no finding.\n");
+
+        int exitCode = edi("{\"findings\": []}\n", "review", "report", "--findings", "-");
+
+        assertThat(exitCode).isZero();
+        assertThat(core.received().target()).isEqualTo("/api/reviews/report");
+        assertThat(core.received().authorization()).isEqualTo("Bearer reviewer-token");
+        assertThat(core.received().body()).isEqualTo("{\"findings\":\"{\\\"findings\\\": []}\\n\"}");
+    }
+
+    @Test
+    void refusesAReviewerWhoseTokenFileIsUnsetTheHomeTokenOfThePrimary() {
+        environment.put("EDI_ROLE", "reviewer");
+        core.answering(200, "ok\n");
+
+        int exitCode = edi("{\"findings\": []}", "review", "report", "--findings", "-");
+
+        assertThat(exitCode).isOne();
+        assertThat(core.requests()).isEmpty();
+        assertThat(err.toString()).startsWith("This shell is a reviewer's, yet EDI_TOKEN_FILE names no token file");
+    }
+
     private int edi(String input, String... arguments) {
         return new CommandLine(new Edi(Map.copyOf(environment), new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8))))
                 .setOut(new PrintWriter(out, true))

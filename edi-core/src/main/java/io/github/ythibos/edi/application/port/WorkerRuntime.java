@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import io.github.ythibos.edi.domain.dispatch.Route;
+import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.Keystroke;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
@@ -18,7 +19,6 @@ import io.github.ythibos.edi.domain.worker.PaneState;
 import io.github.ythibos.edi.domain.worker.PermissionMode;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 import io.github.ythibos.edi.domain.worker.WindowCheck;
-import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.domain.worker.WorkerWindow;
 
 public interface WorkerRuntime {
@@ -60,7 +60,7 @@ public interface WorkerRuntime {
     TokenUsage tokensSpentIn(String transcript, Instant since);
 
     record Launch(
-            WorkerId worker,
+            TaskId task,
             LaunchKind kind,
             UUID session,
             Route route,
@@ -74,22 +74,28 @@ public interface WorkerRuntime {
             PermissionMode permissionMode,
             String firstPrompt) {
 
+        private static final String REVIEWER = "-review";
+
         public Launch {
-            Objects.requireNonNull(worker, "A launch is for a worker.");
-            Objects.requireNonNull(kind, () -> worker + " is launched by a dispatch, a resume or a fresh start.");
-            Objects.requireNonNull(session, () -> worker + " is launched with the session id chosen for it.");
-            Objects.requireNonNull(route, () -> worker + " is launched with an explicit model and effort.");
-            Objects.requireNonNull(login, () -> worker + " is launched on a named Claude login.");
-            Objects.requireNonNull(worktree, () -> worker + " is launched in its isolated copy.");
-            Objects.requireNonNull(projectClone, () -> worker + " is launched in a copy of a known clone.");
+            Objects.requireNonNull(task, "A launch is for a task.");
+            Objects.requireNonNull(kind, () -> task + " is launched by a dispatch, a resume, a fresh start or a review.");
+            Objects.requireNonNull(session, () -> task + " is launched with the session id chosen for it.");
+            Objects.requireNonNull(route, () -> task + " is launched with an explicit model and effort.");
+            Objects.requireNonNull(login, () -> task + " is launched on a named Claude login.");
+            Objects.requireNonNull(worktree, () -> task + " is launched in its isolated copy or its validation's pinned worktree.");
+            Objects.requireNonNull(projectClone, () -> task + " is launched in a worktree of a known clone.");
             environment = Map.copyOf(environment);
             disallowedTools = List.copyOf(disallowedTools);
-            Objects.requireNonNull(permissionMode, () -> worker + " is launched with a named permission mode.");
-            Objects.requireNonNull(firstPrompt, () -> worker + " is launched with its first prompt.");
+            Objects.requireNonNull(permissionMode, () -> task + " is launched with a named permission mode.");
+            Objects.requireNonNull(firstPrompt, () -> task + " is launched with its first prompt.");
         }
 
         public boolean resumesTheSession() {
             return kind == LaunchKind.RESUME;
+        }
+
+        public String sessionName() {
+            return kind.startsAReviewer() ? task.value() + REVIEWER : task.value();
         }
     }
 

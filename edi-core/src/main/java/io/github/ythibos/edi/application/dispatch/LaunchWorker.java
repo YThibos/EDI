@@ -302,6 +302,7 @@ public class LaunchWorker {
             case DISPATCH -> briefPrompt(writtenBriefs.written(incarnation.brief()));
             case RESUME -> resumeNotes.noteFor(incarnation.earlier(), worktree, incarnation.dispatch().branch(), because);
             case FRESH -> handoverPrompt(writtenHandover(incarnation.brief(), incarnation.earlier(), because), because);
+            case REVIEW -> throw new IllegalArgumentException("A worker is never launched as a review; a reviewer is launched for its validation.");
         };
     }
 
@@ -332,7 +333,7 @@ public class LaunchWorker {
                 "EDI_TASK_ID", incarnation.task().id().value(),
                 "EDI_WORKER", incarnation.worker().toString(),
                 "EDI_TOKEN_FILE", token.file().toString());
-        return new Launch(incarnation.worker(), incarnation.launchedAs(), incarnation.session(), incarnation.route().route(), incarnation.login(), worktree,
+        return new Launch(incarnation.task().id(), incarnation.launchedAs(), incarnation.session(), incarnation.route().route(), incarnation.login(), worktree,
                 incarnation.project().projectClone(), taskDirectory, stateDirectory, environment,
                 incarnation.settings().disallowedTools(), incarnation.settings().permissionMode(), firstPrompt);
     }
@@ -371,6 +372,7 @@ public class LaunchWorker {
             case DISPATCH -> "the task was dispatched again after its window closed";
             case RESUME -> "a new incarnation resumed its session";
             case FRESH -> "the task was started afresh in the same copy";
+            case REVIEW -> throw new IllegalArgumentException("A review launch retires no worker.");
         };
     }
 

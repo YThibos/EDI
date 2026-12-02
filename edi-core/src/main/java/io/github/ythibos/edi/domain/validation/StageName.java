@@ -3,6 +3,7 @@ package io.github.ythibos.edi.domain.validation;
 import java.util.Arrays;
 
 public enum StageName {
+    REVIEW("Review"),
     VERIFY("Verify");
 
     private final String word;

@@ -51,10 +51,11 @@ import io.github.ythibos.edi.web.Confirmation.Raised;
 import io.github.ythibos.edi.web.Confirmation.RecheckAsked;
 import io.github.ythibos.edi.web.Confirmation.Relaunched;
 import io.github.ythibos.edi.web.Confirmation.Released;
+import io.github.ythibos.edi.web.Confirmation.ReviewReported;
 import io.github.ythibos.edi.web.Confirmation.StatusRecorded;
-import io.github.ythibos.edi.web.Confirmation.Ticked;
 import io.github.ythibos.edi.web.Confirmation.Steered;
 import io.github.ythibos.edi.web.Confirmation.StopRequested;
+import io.github.ythibos.edi.web.Confirmation.Ticked;
 import io.github.ythibos.edi.web.Confirmation.Validating;
 import io.github.ythibos.edi.web.Confirmation.WorkDiscarded;
 import io.github.ythibos.edi.web.text.Moments;
@@ -110,6 +111,7 @@ class ConfirmationText implements TextPresenter<Confirmation> {
             case WorkDiscarded discarded -> "Discarded the isolated copy and the branch of " + discarded.discarded().task()
                     + " on the captain's word" + discardedOf(discarded.discarded().discarded());
             case Validating validating -> validating(validating.validation());
+            case ReviewReported reported -> reviewReported(reported.validation());
             case CoreStopping stopping -> coreStopping(stopping);
         };
     }
@@ -118,6 +120,11 @@ class ConfirmationText implements TextPresenter<Confirmation> {
         return "Validation " + validation.id().value() + " of " + validation.task() + " at " + validation.head() + ", against " + validation.target()
                 + " and " + validation.role().words() + ", is " + validation.outcome().words() + "; edi validation status " + validation.task()
                 + " shows its stages.";
+    }
+
+    private static String reviewReported(Validation validation) {
+        return "The review of validation " + validation.id().value() + " is recorded with " + validation.review().findings().size()
+                + " findings; your review is over, and I close this session.";
     }
 
     private static String dropped(DroppedTask dropped) {
