@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.application.plan;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
@@ -13,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.application.decision.GivenAnswer;
+import io.github.ythibos.edi.application.dispatch.DispatchRequest;
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.authority.Citation;
@@ -20,7 +23,11 @@ import io.github.ythibos.edi.domain.decision.AnswerChannel;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.dispatch.CaptainOverride;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
+import io.github.ythibos.edi.domain.dispatch.EffortLevel;
+import io.github.ythibos.edi.domain.dispatch.ModelId;
+import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceDispatched;
 import io.github.ythibos.edi.domain.plan.PlanDraft;
@@ -54,6 +61,8 @@ class DispatchEligibleSlicesTest {
     private static final TaskId PAINT_LAMP = new TaskId("paint-the-lamp");
     private static final TaskId OIL_GATE = new TaskId("oil-the-gate");
     private static final SliceWait NONE = new SliceWait.None();
+    private static final Route SONNET_HIGH = new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.HIGH);
+    private static final Route SONNET_XHIGH = new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.XHIGH);
 
     @TempDir
     private Path directory;
@@ -226,13 +235,99 @@ class DispatchEligibleSlicesTest {
         assertThat(dispatched).extracting(SliceDispatched::task).containsExactly(FIT_LAMP, PAINT_LAMP);
     }
 
+    @Test
+    void dispatchesEverySliceAtThePlansEffortAfterOneWordOnThePlanAndKeepsItOnARelaunchInALaterSession() throws IOException {
+        TestHome home = WorkerFixtures.homeWithProjects(directory);
+        home.addPlan().add(threeSlicesAt(EffortLevel.XHIGH, 2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
+        captainSaysForThePlan(home, "The harbour plan runs at xhigh.");
+
+        List<SliceDispatched> dispatched = home.dispatchEligibleSlices().dispatchWhereThePlansHaveRoom();
+
+        assertThat(dispatched).extracting(SliceDispatched::task).containsExactly(FIT_LAMP, PAINT_LAMP);
+        assertThat(routeOf(home, FIT_LAMP)).isEqualTo(SONNET_XHIGH);
+        assertThat(routeOf(home, PAINT_LAMP)).isEqualTo(SONNET_XHIGH);
+        assertThat(home.workers().latestOf(FIT_LAMP).orElseThrow().route()).isEqualTo(SONNET_XHIGH);
+        home.runtime().closeEveryWindow();
+        startsAPrimarySession(home);
+        home.relaunchWorker().relaunch(TaskReference.parse(FIT_LAMP.value()), Actor.PRIMARY);
+        assertThat(home.workers().latestOf(FIT_LAMP).orElseThrow().route()).isEqualTo(SONNET_XHIGH);
+        assertThat(home.workers().latestOf(FIT_LAMP).orElseThrow().id().incarnation()).isEqualTo(2);
+    }
+
+    @Test
+    void refusesATaskOutsideThePlanAboveHighWhateverTheWordOnThePlan() throws IOException {
+        TestHome home = WorkerFixtures.homeWithProjects(directory);
+        home.addPlan().add(threeSlicesAt(EffortLevel.XHIGH, 2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
+        home.storing(List.of(WorkerFixtures.queuedShip("fit-horn", "harness", "HRN-4")));
+        CallingSession session = captainSaysForThePlan(home, "The harbour plan runs at xhigh.");
+        CaptainOverride xhigh = new CaptainOverride(SONNET_XHIGH, "the captain asked for xhigh");
+
+        assertThatThrownBy(() -> home.dispatchTask().dispatch(TaskReference.parse("fit-horn"),
+                new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), xhigh), session, Actor.PRIMARY))
+                .isInstanceOf(Refusal.class)
+                .hasMessage("To run one task above high, the effort ceiling, you need the captain's word on fit-horn in this session recorded for it:"
+                        + " record it with edi captain said --task fit-horn --for effort-above-high --message <n>,"
+                        + " or have the captain choose a dialog option that opens with effort-above-high and names fit-horn and no other task.");
+        assertThat(home.dispatches().of(new TaskId("fit-horn"))).isEmpty();
+    }
+
+    @Test
+    void dispatchesNoSliceAboveHighWithoutTheWordOnThePlanAndSaysHowToRecordIt() throws IOException {
+        TestHome home = WorkerFixtures.homeWithProjects(directory);
+        home.addPlan().add(threeSlicesAt(EffortLevel.XHIGH, 2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
+        startsAPrimarySession(home);
+
+        List<SliceDispatched> dispatched = home.dispatchEligibleSlices().dispatchWhereThePlansHaveRoom();
+
+        assertThat(dispatched).isEmpty();
+        assertThat(home.dispatches().of(FIT_LAMP)).isEmpty();
+        assertThat(wakesOf(home, WakeKind.SLICE_NOT_DISPATCHED)).extracting(Wake::task).containsExactly(FIT_LAMP, PAINT_LAMP, OIL_GATE);
+        assertThat(wakesOf(home, WakeKind.SLICE_NOT_DISPATCHED)).extracting(Wake::detail).allSatisfy(detail -> assertThat(detail)
+                .contains("record it on its plan with edi captain said --plan HRN-40 --for effort-above-high --message <n>"));
+    }
+
+    @Test
+    void dispatchesAPlanThatNamesNoEffortAtItsCategoryRouteWhateverWordIsOnThePlan() throws IOException {
+        TestHome home = WorkerFixtures.homeWithProjects(directory);
+        home.addPlan().add(threeSlices(2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
+        captainSaysForThePlan(home, "The harbour plan runs at xhigh.");
+
+        List<SliceDispatched> dispatched = home.dispatchEligibleSlices().dispatchWhereThePlansHaveRoom();
+
+        assertThat(dispatched).extracting(SliceDispatched::task).containsExactly(FIT_LAMP, PAINT_LAMP);
+        assertThat(home.dispatches().of(FIT_LAMP).orElseThrow().captainsOverride()).isNull();
+        assertThat(home.workers().latestOf(FIT_LAMP).orElseThrow().route()).isEqualTo(SONNET_HIGH);
+    }
+
     private static PlanDraft threeSlices(int capacity, PlanGo go, SliceWait paintWaits, SliceWait gateWaits, CategoryId paintCategory) {
+        return threeSlicesAt(null, capacity, go, paintWaits, gateWaits, paintCategory);
+    }
+
+    private static PlanDraft threeSlicesAt(EffortLevel effort, int capacity, PlanGo go, SliceWait paintWaits, SliceWait gateWaits, CategoryId paintCategory) {
         PlanHeading heading = new PlanHeading(WorkKey.parse("HRN-40"), "Light the harbour", new ProjectName("harness"), "docs/research/HRN-40-plan.md",
-                go, capacity, null);
+                go, capacity, effort);
         return new PlanDraft(heading, List.of(
                 new SliceDraft(1, "Fit the lamp", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-41"), "Use the brass fittings.", NONE),
                 new SliceDraft(2, "Paint the lamp", paintCategory, WorkKey.parse("HRN-42"), "", paintWaits),
                 new SliceDraft(3, "Oil the gate", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-43"), "", gateWaits)));
+    }
+
+    private static CallingSession captainSaysForThePlan(TestHome home, String words) {
+        CallingSession session = startsAPrimarySession(home);
+        home.primaryHooks().promptSubmitted(session.id(), words);
+        int typed = home.captainMessages().sentIn(session.id()).messages().getLast().number();
+        home.captainsWord().recordOnPlan(session, new Citation.WholeMessage(typed), WorkKey.parse("HRN-40"), CaptainWordAct.EFFORT_ABOVE_HIGH);
+        return session;
+    }
+
+    private static CallingSession startsAPrimarySession(TestHome home) {
+        UUID session = UUID.randomUUID();
+        home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
+        return new CallingSession(session);
+    }
+
+    private static Route routeOf(TestHome home, TaskId slice) {
+        return home.dispatches().of(slice).orElseThrow().captainsOverride().route();
     }
 
     private static PlanGo promoteChosen(TestHome home) {

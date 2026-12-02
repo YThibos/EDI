@@ -95,8 +95,23 @@ class ClaudeLayerCommandsTest {
         assertThat(recorded).isZero();
         assertThat(forTheLamp.body()).isEqualTo("{\"text\":\"Fit the lamp at xhigh.\",\"task\":\"fit-lamp\",\"for\":\"effort-above-high\"}");
         assertThat(refused).isEqualTo(2);
-        assertThat(err.toString()).contains("A word for one act is on one task, so --for takes --task.");
+        assertThat(err.toString()).contains("A word for one act is on one task or on one plan, so --for takes --task or --plan.");
         assertThat(core.requests()).containsExactly(forTheLamp);
+    }
+
+    @Test
+    void recordsTheCaptainsWordOnAPlanForEffortAboveHighOnlyWithItsActAndNotWithATask() {
+        int recorded = edi("", "captain", "said", "--plan", "EDI-52", "--for", "effort-above-high", "--text", "The plan runs at xhigh.");
+        StubCore.Request forThePlan = core.received();
+        int withoutTheAct = edi("", "captain", "said", "--plan", "EDI-52", "--text", "The plan runs at xhigh.");
+        int withATask = edi("", "captain", "said", "--plan", "EDI-52", "--task", "fit-lamp", "--for", "effort-above-high", "--text", "Both.");
+
+        assertThat(recorded).isZero();
+        assertThat(forThePlan.body()).isEqualTo("{\"text\":\"The plan runs at xhigh.\",\"plan\":\"EDI-52\",\"for\":\"effort-above-high\"}");
+        assertThat(List.of(withoutTheAct, withATask)).containsOnly(2);
+        assertThat(err.toString()).contains("A word on a plan is for one act, so --plan takes --for.",
+                "A word is on one task or on one plan, so --task and --plan do not go together.");
+        assertThat(core.requests()).containsExactly(forThePlan);
     }
 
     @Test

@@ -7,8 +7,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.authority.Citation;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.project.WorkKey;
 
-record SaidRequest(Integer message, Integer line, String text, String task, @JsonProperty("for") String forAct) {
+record SaidRequest(Integer message, Integer line, String text, String task, String plan, @JsonProperty("for") String forAct) {
 
     Citation citation() {
         return Citation.of(message, line, text);
@@ -16,6 +17,10 @@ record SaidRequest(Integer message, Integer line, String text, String task, @Jso
 
     TaskReference concernedTask() {
         return optional(task, TaskReference::parse);
+    }
+
+    WorkKey concernedPlan() {
+        return optional(plan, WorkKey::parse);
     }
 
     CaptainWordAct act() {

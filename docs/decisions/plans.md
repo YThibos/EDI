@@ -37,7 +37,8 @@ A plan dispatches itself only when its go cites a stored word of the captain (`P
 A plan whose go cites neither dispatches nothing, and the primary is woken once with why; that go covers every slice, so the core asks no word of the captain per slice.
 Each slice the round dispatches records `SliceDispatched` and wakes the primary once, telling it which worker took the slice up, or that its research goes first, so it dispatches nothing for it.
 A slice the round cannot dispatch records `SliceNotDispatched` with the refusal and wakes the primary; the round tries again each time, gives the slice's place to the next eligible slice meanwhile, and wakes the primary again only when the reason changes or after the core restarts.
-The effort ceiling stays high for every slice; one effort word honoured for every slice of a plan is EDI-90.
+The effort ceiling stays high for every slice unless the plan names an effort above it and the captain has said `edi captain said --plan <plan> --for effort-above-high` in the exchange: then `DispatchTask` dispatches each slice, by hand or in the round, on its category's model at the plan's effort, as the captain's override with the reason "the effort word for the plan", and the dispatch keeps it for the slice's relaunches ([captains-word](captains-word.md)).
+Without that word a slice of such a plan is refused, and the refusal names the command that records it; a task outside the plan is never lifted by it, and a plan that names no effort above high runs its slices on their category's route.
 
 ## Why
 
@@ -78,3 +79,4 @@ When a slice needs to wait for more than one earlier slice, or a plan needs to c
 - 13/11/2026: plans, slices and their waits entered the domain and the store, with `edi plan add` and `edi plan show`, and `--blocked-by` became "after landed" (EDI-88).
 - 24/11/2026: the supervision round began dispatching each eligible slice within the plan's and the project's capacity and the captain's presence, and waking the primary with each, only under a go that cites the captain's stored word, a rule settled while the captain was away and his to change; a slice dispatched but still queued keeps its place until it is eligible again (EDI-89).
 - 24/11/2026: a slice that is not eligible names each of its task's holds, since a task waits on several at once (EDI-87).
+- 02/12/2026: a plan's effort above the ceiling applies to every slice under one captain's word on the plan, and the slice's relaunches keep it (EDI-71).

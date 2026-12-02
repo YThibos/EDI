@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.decision.Decision;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.CaptainsWord;
 import io.github.ythibos.edi.domain.task.TaskId;
 
@@ -25,9 +26,11 @@ public final class CaptainsAuthority {
                 .or(() -> answeredDecision(act, exchange, decisions));
     }
 
-    public static Optional<CaptainsWord> saidForActOnTask(TaskId task, CaptainWordAct act, Exchange exchange, Heard heard) {
+    public static Optional<CaptainsWord> saidForActOnTask(TaskId task, Optional<WorkKey> plan, CaptainWordAct act, Exchange exchange, Heard heard) {
         return latest(Stream.concat(
-                heardOnTask(task, exchange, heard.words()).filter(word -> word.isFor(act)).map(CaptainsAuthority::said),
+                Stream.concat(heardOnTask(task, exchange, heard.words()), heardOnPlan(plan, exchange, heard.words()))
+                        .filter(word -> word.isFor(act))
+                        .map(CaptainsAuthority::said),
                 chosenInADialog(exchange, heard.answers(), answer -> answer.authorises(act, task, heard.knownTasks()))));
     }
 
@@ -39,6 +42,10 @@ public final class CaptainsAuthority {
 
     private static Stream<Authorisation> heardOnTask(TaskId task, Exchange exchange, List<Authorisation> words) {
         return words.stream().filter(word -> word.concerns(task)).filter(exchange::holds);
+    }
+
+    private static Stream<Authorisation> heardOnPlan(Optional<WorkKey> plan, Exchange exchange, List<Authorisation> words) {
+        return words.stream().filter(word -> plan.filter(word::concernsThePlan).isPresent()).filter(exchange::holds);
     }
 
     private static Given said(Authorisation word) {

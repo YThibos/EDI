@@ -1,4 +1,4 @@
-# The captain's word is a message the captain sent in the current exchange, stored as it arrives, and only it promotes, drops, discards, lifts one task above the effort ceiling or touches secrets
+# The captain's word is a message the captain sent in the current exchange, stored as it arrives, and only it promotes, drops, discards, lifts a task or a plan above the effort ceiling or touches secrets
 
 **Kind:** Design
 
@@ -30,6 +30,8 @@ An option that names two tasks, such as `drop fit-door, then promote fit-lamp`, 
 A plan dispatches its slices by itself only under a go that cites the captain's stored word: a decision raised on a task keyed by the plan's umbrella key that he answered with an option that authorises `promote`, or a message he typed in the session that entered the plan ([plans](plans.md)).
 An act on a task (promoting a scout, dropping a task, discarding work) needs a general word on that task from the exchange, a dialog answer for that act on it, or any of its decisions the captain answered, through any channel, since the session opened (`CaptainsWordEvidence` weighs every decision of the task), by choosing an option that names exactly that act with `authorises` (`promote`, `drop` or `discard-work`, `CaptainsAuthority.onTask`).
 Running one task above `high` effort needs a word recorded on that task for that act with `edi captain said --task <task> --for effort-above-high` in the exchange, or a dialog answer for it; a general word never lifts effort, a word for it authorises nothing else, and no decision option authorises it (`CaptainWordAct.EFFORT_ABOVE_HIGH`, `CaptainsAuthority.saidForActOnTask`, `CaptainsWordEvidence.requireSaidForActOnTask`, [dispatch-routing](dispatch-routing.md)).
+The same word recorded on a plan with `edi captain said --plan <plan> --for effort-above-high` in the exchange is honoured for every slice of that plan, and for no task outside it (`Authorisation.plan`, `CaptainsWordEvidence.recordOnPlan`, `captain_word.plan_key`); a word on a plan is for one act, never general, and never on a task as well, so it never reaches the home, a decision or a later plan ([plans](plans.md)).
+A relaunch keeps the effort its dispatch recorded and asks for no word again, as for a task.
 An act that concerns no single task (touching a secret, deleting an unlanded branch, stopping running workers) needs a word on the home, or a dialog answer for that act (`CaptainsAuthority.onTheHome`).
 The guard refuses the primary an `AskUserQuestion` call whose answers or notes are already filled in, so only the captain answers a dialog ([pre-tool-guard](pre-tool-guard.md)).
 `PromoteScout` queues a new ship through `AddTask`, keeping the scout's projects, key, base and delivery, with the scout's notes, the captain's verbatim go and the report's path as the ship's notes.
@@ -83,3 +85,4 @@ When the console gains its own promote, drop or discard actions, the captain wan
 - 04/11/2026: the captain's drop word no longer waits on a task's open ticket decision but drops the task and answers that decision, after a stray task could not be dropped (EDI-179).
 - 09/11/2026: the hook that stores the captain's messages also catches a typed message that opens with `Spark:` as the captain's spark (EDI-166).
 - 24/11/2026: a plan dispatches its slices by itself only under a go that cites the captain's stored word, a decision on the plan's umbrella key he answered with an option that authorises `promote` or a message he typed, checked each supervision round ([plans](plans.md), EDI-89).
+- 02/12/2026: one effort word on a plan lifts every slice of the plan above the ceiling and keeps the lift on their relaunches, in place of one word per task (EDI-71).

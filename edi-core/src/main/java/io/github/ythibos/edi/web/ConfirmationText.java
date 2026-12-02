@@ -14,6 +14,7 @@ import io.github.ythibos.edi.application.task.AddedTask;
 import io.github.ythibos.edi.application.tracker.KeyedTask;
 import io.github.ythibos.edi.application.worker.SteerWorker;
 import io.github.ythibos.edi.application.worker.StopWorker;
+import io.github.ythibos.edi.domain.authority.Authorisation;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.board.BoardBinding;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
@@ -171,8 +172,14 @@ class ConfirmationText implements TextPresenter<Confirmation> {
     }
 
     private static String captainHeard(CaptainHeard heard) {
-        String concerned = heard.word().concernsTheHome() ? "for this session" : "on " + heard.word().task() + " for this session";
-        return "Recorded the captain's word " + concerned + ": \"" + heard.word().verbatim() + "\"";
+        return "Recorded the captain's word " + concernedBy(heard.word()) + "for this session: \"" + heard.word().verbatim() + "\"";
+    }
+
+    private static String concernedBy(Authorisation word) {
+        if (word.plan() != null) {
+            return "on the plan " + word.plan() + " ";
+        }
+        return word.concernsTheHome() ? "" : "on " + word.task() + " ";
     }
 
     private static String coreStopping(CoreStopping stopping) {

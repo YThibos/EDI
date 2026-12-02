@@ -10,6 +10,7 @@ import io.github.ythibos.edi.adapter.store.CaptainMessageStore;
 import io.github.ythibos.edi.adapter.store.CaptainWordStore;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
+import io.github.ythibos.edi.adapter.store.PlanStore;
 import io.github.ythibos.edi.adapter.store.PrimarySessionStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.port.Clock;
@@ -27,6 +28,8 @@ import io.github.ythibos.edi.domain.authority.Exchange;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.CaptainSaid;
+import io.github.ythibos.edi.domain.plan.PlanHeading;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.CaptainsWord;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -40,18 +43,20 @@ public class CaptainsWordEvidence {
     private final PrimarySessions roles;
     private final TaskStore tasks;
     private final DecisionStore decisions;
+    private final PlanStore plans;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public CaptainsWordEvidence(CaptainWordStore words, CaptainMessageStore messages, PrimarySessionStore sessions, PrimarySessions roles, TaskStore tasks,
-            DecisionStore decisions, EventLog events, Clock clock, TransactionTemplate transaction) {
+            DecisionStore decisions, PlanStore plans, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.words = words;
         this.messages = messages;
         this.sessions = sessions;
         this.roles = roles;
         this.tasks = tasks;
         this.decisions = decisions;
+        this.plans = plans;
         this.events = events;
         this.clock = clock;
         this.transaction = transaction;
@@ -62,11 +67,21 @@ public class CaptainsWordEvidence {
         CitedWords cited = typedIn(exchange, citation);
         return transaction.execute(_ -> {
             TaskId concerned = task == null ? null : tasks.get(task).id();
-            Authorisation word = new Authorisation(exchange.session(), concerned, act, cited.verbatim(), clock.now());
+            Authorisation word = new Authorisation(exchange.session(), concerned, null, act, cited.verbatim(), clock.now());
             words.save(word);
             if (concerned != null) {
                 events.record(new CaptainSaid(concerned, word.verbatim()), actor, word.saidAt());
             }
+            return word;
+        });
+    }
+
+    public Authorisation recordOnPlan(CallingSession calling, Citation citation, WorkKey plan, CaptainWordAct act) {
+        Exchange exchange = exchangeOf(calling);
+        CitedWords cited = typedIn(exchange, citation);
+        return transaction.execute(_ -> {
+            Authorisation word = new Authorisation(exchange.session(), null, plans.get(plan).key(), act, cited.verbatim(), clock.now());
+            words.save(word);
             return word;
         });
     }
@@ -103,10 +118,16 @@ public class CaptainsWordEvidence {
 
     public CaptainsWord requireSaidForActOnTask(CallingSession calling, TaskId task, CaptainWordAct act) {
         Exchange exchange = exchangeOf(calling);
-        return transaction.execute(_ -> CaptainsAuthority.saidForActOnTask(task, act, exchange, heardIn(exchange)))
+        Optional<WorkKey> plan = transaction.execute(_ -> plans.headingOfTheSlice(task)).map(PlanHeading::key);
+        return transaction.execute(_ -> CaptainsAuthority.saidForActOnTask(task, plan, act, exchange, heardIn(exchange)))
                 .orElseThrow(() -> new Refusal(Rule.CAPTAINS_WORD, "To " + act.sentence() + ", you need the captain's word on " + task
                         + " in this session recorded for it: record it with edi captain said --task " + task + " --for " + act.word()
-                        + " --message <n>, or have the captain choose a dialog option that opens with " + act.word() + " and names " + task + " and no other task."));
+                        + " --message <n>," + orOnItsPlan(plan, act) + " or have the captain choose a dialog option that opens with " + act.word() + " and names "
+                        + task + " and no other task."));
+    }
+
+    private static String orOnItsPlan(Optional<WorkKey> plan, CaptainWordAct act) {
+        return plan.map(key -> " record it on its plan with edi captain said --plan " + key + " --for " + act.word() + " --message <n>,").orElse("");
     }
 
     public CaptainsWord requireOnTheHome(CallingSession calling, CaptainWordAct act) {

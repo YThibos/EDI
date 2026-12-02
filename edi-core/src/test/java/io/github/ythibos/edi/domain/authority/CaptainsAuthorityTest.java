@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -19,6 +20,7 @@ import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.decision.DecisionOption;
 import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.Recommendation;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.CaptainsWord;
 import io.github.ythibos.edi.domain.task.TaskId;
 
@@ -29,14 +31,15 @@ class CaptainsAuthorityTest {
     private static final Exchange EXCHANGE = new Exchange(SESSION, OPENED);
     private static final TaskId LAMP = new TaskId("fit-lamp");
     private static final TaskId DOOR = new TaskId("fit-door");
+    private static final WorkKey GARAGE = WorkKey.parse("HRN-40");
 
     @Test
     void takesTheLatestWordOnTheTaskFromThisSession() {
         List<Authorisation> words = List.of(
-                new Authorisation(SESSION, LAMP, null, "Drop the lamp.", OPENED.plusSeconds(60)),
-                new Authorisation(SESSION, LAMP, null, "Discard its work too.", OPENED.plusSeconds(120)),
-                new Authorisation(UUID.randomUUID(), LAMP, null, "Discard everything.", OPENED.plusSeconds(180)),
-                new Authorisation(SESSION, new TaskId("fit-door"), null, "Drop the door.", OPENED.plusSeconds(240)));
+                new Authorisation(SESSION, LAMP, null, null, "Drop the lamp.", OPENED.plusSeconds(60)),
+                new Authorisation(SESSION, LAMP, null, null, "Discard its work too.", OPENED.plusSeconds(120)),
+                new Authorisation(UUID.randomUUID(), LAMP, null, null, "Discard everything.", OPENED.plusSeconds(180)),
+                new Authorisation(SESSION, new TaskId("fit-door"), null, null, "Drop the door.", OPENED.plusSeconds(240)));
 
         assertThat(CaptainsAuthority.onTask(LAMP, CaptainWordAct.DROP, EXCHANGE, said(words), List.of())).contains(new CaptainsWord("Discard its work too."));
         assertThat(CaptainsAuthority.onTask(new TaskId("fit-hinge"), CaptainWordAct.DROP, EXCHANGE, said(words), List.of())).isEmpty();
@@ -44,17 +47,44 @@ class CaptainsAuthorityTest {
 
     @Test
     void aWordForEffortAboveHighAuthorisesThatActAloneAndAGeneralWordNeverLiftsEffort() {
-        Authorisation general = new Authorisation(SESSION, LAMP, null, "Drop the lamp.", OPENED.plusSeconds(60));
-        Authorisation forEffort = new Authorisation(SESSION, LAMP, CaptainWordAct.EFFORT_ABOVE_HIGH, "Fit the lamp at xhigh.", OPENED.plusSeconds(120));
+        Authorisation general = new Authorisation(SESSION, LAMP, null, null, "Drop the lamp.", OPENED.plusSeconds(60));
+        Authorisation forEffort = new Authorisation(SESSION, LAMP, null, CaptainWordAct.EFFORT_ABOVE_HIGH, "Fit the lamp at xhigh.", OPENED.plusSeconds(120));
 
         assertThat(CaptainsAuthority.onTask(LAMP, CaptainWordAct.DROP, EXCHANGE, said(List.of(forEffort)), List.of())).isEmpty();
         assertThat(CaptainsAuthority.onTask(LAMP, CaptainWordAct.DROP, EXCHANGE, said(List.of(general, forEffort)), List.of()))
                 .contains(new CaptainsWord("Drop the lamp."));
-        assertThat(CaptainsAuthority.saidForActOnTask(LAMP, CaptainWordAct.EFFORT_ABOVE_HIGH, EXCHANGE, said(List.of(general)))).isEmpty();
-        assertThat(CaptainsAuthority.saidForActOnTask(LAMP, CaptainWordAct.EFFORT_ABOVE_HIGH, EXCHANGE, said(List.of(general, forEffort))))
+        assertThat(CaptainsAuthority.saidForActOnTask(LAMP, Optional.empty(), CaptainWordAct.EFFORT_ABOVE_HIGH, EXCHANGE, said(List.of(general)))).isEmpty();
+        assertThat(CaptainsAuthority.saidForActOnTask(LAMP, Optional.empty(), CaptainWordAct.EFFORT_ABOVE_HIGH, EXCHANGE, said(List.of(general, forEffort))))
                 .contains(new CaptainsWord("Fit the lamp at xhigh."));
-        assertThatThrownBy(() -> new Authorisation(SESSION, null, CaptainWordAct.EFFORT_ABOVE_HIGH, "Everything at xhigh.", OPENED))
-                .hasMessage("The captain's word for effort-above-high is on one task.");
+        assertThatThrownBy(() -> new Authorisation(SESSION, null, null, CaptainWordAct.EFFORT_ABOVE_HIGH, "Everything at xhigh.", OPENED))
+                .hasMessage("The captain's word for effort-above-high is on one task or on one plan.");
+    }
+
+    @Test
+    void aWordForEffortAboveHighOnAPlanAuthorisesEverySliceOfThePlanAndNoTaskOutsideIt() {
+        Authorisation onThePlan = new Authorisation(SESSION, null, GARAGE, CaptainWordAct.EFFORT_ABOVE_HIGH, "The garage plan runs at xhigh.", OPENED.plusSeconds(60));
+        Heard heard = said(List.of(onThePlan));
+
+        assertThat(CaptainsAuthority.saidForActOnTask(LAMP, Optional.of(GARAGE), CaptainWordAct.EFFORT_ABOVE_HIGH, EXCHANGE, heard))
+                .contains(new CaptainsWord("The garage plan runs at xhigh."));
+        assertThat(CaptainsAuthority.saidForActOnTask(DOOR, Optional.of(GARAGE), CaptainWordAct.EFFORT_ABOVE_HIGH, EXCHANGE, heard))
+                .contains(new CaptainsWord("The garage plan runs at xhigh."));
+        assertThat(CaptainsAuthority.saidForActOnTask(new TaskId("fit-hinge"), Optional.empty(), CaptainWordAct.EFFORT_ABOVE_HIGH, EXCHANGE, heard)).isEmpty();
+        assertThat(CaptainsAuthority.saidForActOnTask(new TaskId("fit-hinge"), Optional.of(WorkKey.parse("HRN-41")), CaptainWordAct.EFFORT_ABOVE_HIGH, EXCHANGE, heard))
+                .isEmpty();
+        assertThat(CaptainsAuthority.saidForActOnTask(LAMP, Optional.of(GARAGE), CaptainWordAct.EFFORT_ABOVE_HIGH, new Exchange(UUID.randomUUID(), OPENED), heard))
+                .isEmpty();
+    }
+
+    @Test
+    void aWordOnAPlanIsForOneActAndNeverTouchesTheHomeOrATask() {
+        Authorisation onThePlan = new Authorisation(SESSION, null, GARAGE, CaptainWordAct.EFFORT_ABOVE_HIGH, "The garage plan runs at xhigh.", OPENED.plusSeconds(60));
+
+        assertThat(CaptainsAuthority.onTheHome(CaptainWordAct.TOUCH_A_SECRET, EXCHANGE, said(List.of(onThePlan)))).isEmpty();
+        assertThat(CaptainsAuthority.onTask(LAMP, CaptainWordAct.DROP, EXCHANGE, said(List.of(onThePlan)), List.of())).isEmpty();
+        assertThatThrownBy(() -> new Authorisation(SESSION, null, GARAGE, null, "Everything.", OPENED)).hasMessage("The captain's word on the plan HRN-40 is for one act.");
+        assertThatThrownBy(() -> new Authorisation(SESSION, LAMP, GARAGE, CaptainWordAct.EFFORT_ABOVE_HIGH, "Both.", OPENED))
+                .hasMessage("The captain's word is on one task or on one plan, never both.");
     }
 
     @Test
@@ -79,11 +109,11 @@ class CaptainsAuthorityTest {
 
     @Test
     void keepsAWordOnTheHomeApartFromAWordOnATask() {
-        List<Authorisation> words = List.of(new Authorisation(SESSION, LAMP, null, "Read the token for the lamp.", OPENED.plusSeconds(60)));
+        List<Authorisation> words = List.of(new Authorisation(SESSION, LAMP, null, null, "Read the token for the lamp.", OPENED.plusSeconds(60)));
 
         assertThat(CaptainsAuthority.onTheHome(CaptainWordAct.TOUCH_A_SECRET, EXCHANGE, said(words))).isEmpty();
         assertThat(CaptainsAuthority.onTheHome(CaptainWordAct.TOUCH_A_SECRET, EXCHANGE,
-                said(List.of(new Authorisation(SESSION, null, null, "Read the token.", OPENED.plusSeconds(60))))))
+                said(List.of(new Authorisation(SESSION, null, null, null, "Read the token.", OPENED.plusSeconds(60))))))
                 .contains(new CaptainsWord("Read the token."));
     }
 
@@ -112,7 +142,7 @@ class CaptainsAuthorityTest {
         DialogAnswer lift = chosen("Effort-above-high for fit-lamp at xhigh", OPENED.plusSeconds(60));
         DialogAnswer secret = chosen("touch-a-secret: read the forge token", OPENED.plusSeconds(120));
 
-        assertThat(CaptainsAuthority.saidForActOnTask(LAMP, CaptainWordAct.EFFORT_ABOVE_HIGH, EXCHANGE, chose(lift, secret)))
+        assertThat(CaptainsAuthority.saidForActOnTask(LAMP, Optional.empty(), CaptainWordAct.EFFORT_ABOVE_HIGH, EXCHANGE, chose(lift, secret)))
                 .contains(new CaptainsWord("Effort-above-high for fit-lamp at xhigh"));
         assertThat(CaptainsAuthority.onTheHome(CaptainWordAct.TOUCH_A_SECRET, EXCHANGE, chose(lift, secret)))
                 .contains(new CaptainsWord("touch-a-secret: read the forge token"));
@@ -127,8 +157,8 @@ class CaptainsAuthorityTest {
 
         assertThat(CaptainsAuthority.onTask(LAMP, CaptainWordAct.DROP, EXCHANGE, chose(dropBoth), List.of())).isEmpty();
         assertThat(CaptainsAuthority.onTask(DOOR, CaptainWordAct.DROP, EXCHANGE, chose(dropBoth), List.of())).isEmpty();
-        assertThat(CaptainsAuthority.saidForActOnTask(LAMP, CaptainWordAct.EFFORT_ABOVE_HIGH, EXCHANGE, chose(liftOne))).isEmpty();
-        assertThat(CaptainsAuthority.saidForActOnTask(DOOR, CaptainWordAct.EFFORT_ABOVE_HIGH, EXCHANGE, chose(liftOne))).isEmpty();
+        assertThat(CaptainsAuthority.saidForActOnTask(LAMP, Optional.empty(), CaptainWordAct.EFFORT_ABOVE_HIGH, EXCHANGE, chose(liftOne))).isEmpty();
+        assertThat(CaptainsAuthority.saidForActOnTask(DOOR, Optional.empty(), CaptainWordAct.EFFORT_ABOVE_HIGH, EXCHANGE, chose(liftOne))).isEmpty();
         assertThat(CaptainsAuthority.onTask(DOOR, CaptainWordAct.DROP, EXCHANGE, chose(dropTheDoor), List.of()))
                 .contains(new CaptainsWord("drop fit-door, the lamp stays"));
     }

@@ -15,6 +15,7 @@ import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.AdoptionStore;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
+import io.github.ythibos.edi.adapter.store.PlanStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.authority.CaptainsWordEvidence;
 import io.github.ythibos.edi.application.delivery.CloneRefreshes;
@@ -30,10 +31,13 @@ import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.dispatch.DispatchCategory;
 import io.github.ythibos.edi.domain.dispatch.DispatchRules;
+import io.github.ythibos.edi.domain.dispatch.EffortLevel;
 import io.github.ythibos.edi.domain.dispatch.ResearchFirst;
+import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.DispatchDeferred;
 import io.github.ythibos.edi.domain.mechanical.ExpectedChange;
+import io.github.ythibos.edi.domain.plan.PlanHeading;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -49,6 +53,7 @@ public class DispatchTask {
     private final TaskStore tasks;
     private final DispatchStore dispatches;
     private final AdoptionStore adoptions;
+    private final PlanStore plans;
     private final EventLog events;
     private final ProjectRegistry registry;
     private final MachineProfile machine;
@@ -62,13 +67,14 @@ public class DispatchTask {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public DispatchTask(TaskStore tasks, DispatchStore dispatches, AdoptionStore adoptions, EventLog events, ProjectRegistry registry,
+    public DispatchTask(TaskStore tasks, DispatchStore dispatches, AdoptionStore adoptions, PlanStore plans, EventLog events, ProjectRegistry registry,
             MachineProfile machine, DispatchRulesFile rulesFile, WorkerPlaces places, LaunchWorker launcher, CloneRefreshes refreshes,
             ResearchBeforeImplementation research, AwayLimit awayLimit, CaptainsWordEvidence captainsWord, Clock clock,
             TransactionTemplate transaction) {
         this.tasks = tasks;
         this.dispatches = dispatches;
         this.adoptions = adoptions;
+        this.plans = plans;
         this.events = events;
         this.registry = registry;
         this.machine = machine;
@@ -85,7 +91,9 @@ public class DispatchTask {
 
     public synchronized DispatchOutcome dispatch(TaskReference reference, DispatchRequest request, CallingSession calling, Actor actor) {
         requireTheCaptainsWordAboveTheEffortCeiling(reference, request, calling);
-        return carriedOut(transaction.execute(_ -> dispatching(reference, request)), actor);
+        Dispatching dispatching = transaction.execute(_ -> dispatching(reference, request));
+        requireTheCaptainsWordForTheEffortOfItsPlan(dispatching, calling);
+        return carriedOut(dispatching, actor);
     }
 
     public String previewBrief(TaskReference reference, DispatchRequest request) {
@@ -95,6 +103,12 @@ public class DispatchTask {
     private void requireTheCaptainsWordAboveTheEffortCeiling(TaskReference reference, DispatchRequest request, CallingSession calling) {
         if (request.liftsTheEffortCeiling()) {
             captainsWord.requireSaidForActOnTask(calling, transaction.execute(_ -> tasks.get(reference)).id(), CaptainWordAct.EFFORT_ABOVE_HIGH);
+        }
+    }
+
+    private void requireTheCaptainsWordForTheEffortOfItsPlan(Dispatching dispatching, CallingSession calling) {
+        if (dispatching.liftedByItsPlan()) {
+            captainsWord.requireSaidForActOnTask(calling, dispatching.dispatch().task(), CaptainWordAct.EFFORT_ABOVE_HIGH);
         }
     }
 
@@ -108,12 +122,14 @@ public class DispatchTask {
         Optional<Dispatch> earlier = dispatches.of(task.id());
         DispatchCategory category = rules.category(categoryOf(request, earlier));
         requireACauseOnlyForABugfix(request, category);
-        CaptainOverride captainsOverride = captainsOverrideOf(request, earlier, settings);
+        Optional<CaptainOverride> fromItsPlan = effortOfItsPlan(task, request, earlier, rules, category);
+        CaptainOverride captainsOverride = captainsOverrideOf(request, fromItsPlan, earlier, settings);
         Dispatch dispatch = earlier
                 .map(redone -> redispatch(redone, project, category, request, captainsOverride))
                 .orElseGet(() -> firstDispatch(task, project, category, request, captainsOverride));
         places.requireNoLiveWorker(task.id());
-        return new Dispatching(dispatch, places.roomOn(project), researchFirstFor(task, earlier.isPresent(), rules, category, request));
+        return new Dispatching(dispatch, places.roomOn(project), researchFirstFor(task, earlier.isPresent(), rules, category, request),
+                fromItsPlan.isPresent());
     }
 
     private void requireUnblocked(Task task) {
@@ -145,8 +161,26 @@ public class DispatchTask {
         }
     }
 
-    private static CaptainOverride captainsOverrideOf(DispatchRequest request, Optional<Dispatch> earlier, WorkerSettings settings) {
+    private Optional<CaptainOverride> effortOfItsPlan(Task task, DispatchRequest request, Optional<Dispatch> earlier, DispatchRules rules,
+            DispatchCategory category) {
+        if (request.captainsOverride() != null || earlier.isPresent()) {
+            return Optional.empty();
+        }
+        return plans.headingOfTheSlice(task.id())
+                .flatMap(heading -> heading.effortAboveTheCeiling().flatMap(effort -> overrideAt(effort, heading, task, rules, category)));
+    }
+
+    private static Optional<CaptainOverride> overrideAt(EffortLevel effort, PlanHeading heading, Task task, DispatchRules rules, DispatchCategory category) {
+        Route route = rules.routeFor(task.intake().projects(), category.id(), task.intake().size(), null).route();
+        return Optional.of(route)
+                .filter(Route::namesAnEffort)
+                .map(routed -> new CaptainOverride(new Route(routed.model(), effort), "the effort word for the plan " + heading.key()));
+    }
+
+    private static CaptainOverride captainsOverrideOf(DispatchRequest request, Optional<CaptainOverride> fromItsPlan, Optional<Dispatch> earlier,
+            WorkerSettings settings) {
         CaptainOverride captainsOverride = Optional.ofNullable(request.captainsOverride())
+                .or(() -> fromItsPlan)
                 .or(() -> earlier.map(Dispatch::captainsOverride))
                 .orElse(null);
         if (captainsOverride != null) {
@@ -264,6 +298,6 @@ public class DispatchTask {
         transaction.executeWithoutResult(_ -> dispatches.save(dispatch));
     }
 
-    private record Dispatching(Dispatch dispatch, ProjectRoom room, ResearchFirst researchFirst) {
+    private record Dispatching(Dispatch dispatch, ProjectRoom room, ResearchFirst researchFirst, boolean liftedByItsPlan) {
     }
 }

@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.github.ythibos.edi.application.authority.CaptainsWordEvidence;
+import io.github.ythibos.edi.domain.authority.Authorisation;
 import io.github.ythibos.edi.domain.authority.CaptainMessages;
 import io.github.ythibos.edi.domain.authority.DialogAnswer;
 import io.github.ythibos.edi.domain.authority.TypedMessage;
@@ -26,8 +27,17 @@ class CaptainController {
     @PostMapping("/api/captain/said")
     Confirmation said(@RequestBody SaidRequest request, Caller caller) {
         caller.requirePrimary("edi captain said");
-        return new Confirmation.CaptainHeard(evidence.record(caller.callingSession(), request.citation(), request.concernedTask(), request.act(),
-                caller.actor()));
+        return new Confirmation.CaptainHeard(heard(request, caller));
+    }
+
+    private Authorisation heard(SaidRequest request, Caller caller) {
+        if (request.concernedPlan() == null) {
+            return evidence.record(caller.callingSession(), request.citation(), request.concernedTask(), request.act(), caller.actor());
+        }
+        if (request.concernedTask() != null) {
+            throw new IllegalArgumentException("A word is on one task or on one plan, so --plan and --task do not go together.");
+        }
+        return evidence.recordOnPlan(caller.callingSession(), request.citation(), request.concernedPlan(), request.act());
     }
 
     @GetMapping("/api/captain/messages")
