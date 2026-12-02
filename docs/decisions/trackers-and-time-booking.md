@@ -31,6 +31,8 @@ A step the tracker refuses, a status from which no path is known and no unexplor
 `TicketDrifts` reports four kinds of drift on a project, each from `DriftRules`: work on the base branch, found by the work key that opens a commit subject, while the ticket is before the profile's `mergedStatus`; a story or bug in the profile's `doneStatus` whose key has not reached the project's `production` branch; a ticket in a profile `reviewStatuses` status with no open request, whose source branch carries its key; and a ticket in a profile `implementedStatuses` status with no commit on the base branch.
 Evergreen tickets are left out, and a check the profile or the registry entry gives no means to make is listed under "Not checked" in the report, never passed in silence.
 `FollowTickets` follows the event log for tickets that are not evergreen: the first dispatch adds the ticket to the one active sprint, a recorded draft is linked once under its address, and a followed merge walks the ticket to `mergedStatus`, never further, so a story stays open until the captain closes it.
+`PushStory` runs once the clone holds a task's merge, which `FollowMerges` knows when it cleans the task up: on a project whose tracker is JIRA and whose registry entry names a `storyDirectory`, for a task keyed on a ticket that is not evergreen, it lists that directory on the freshly fetched `origin/<base>` and takes the one Markdown file named after the work key, whose `key:` line must name the same key (`StoryLookup`), then writes its text unchanged to the ticket's description through `Tracker.describe`, so `PlainlyWordedTracker` checks it as it checks every other description.
+A missing file, several files, a file without the key line or with another key is recorded as `StoryNotPushed` with the reason, and no ticket is created or written for it; a push the tracker refuses or cannot take is recorded as `TicketUpdateRefused` for "the story's description", which wakes the primary and reaches the turn report; a push is recorded once per task, and `MergedWork` carries the recorded outcome, so the line `edi merged` prints says what was pushed, skipped or refused.
 `WorkedTime` measures a task's active time over its timeline: `WorkedTimes` reads the event log into `WorkMark`s, where a first dispatch starts the wall clock, a working or resolved status, a received steer, a relaunch or a resume typed after a usage limit starts a stretch, and the next mark of any other kind ends it, whether a non-working status, a decision raised, a hold, a fresh dispatch, a usage limit reached, a stop on an error, the end of the worker's turn, or its session end or death.
 `WorkerHooks.stopping` records the end of a turn as `WorkerTurnEnded` when the worker stops with no message waiting.
 When a hook was missed, `NoticeMissedStops` dates each of its three stops at the time the transcript shows the turn ended: `idle` records `WorkerTurnEnded`, `stoppedOnAnError` records `WorkerStoppedOnAnError`, and `parked` records `UsageLimitReached` at the `LimitStop` that `WorkerRuntime.usageLimitStopIn` reads.
@@ -48,6 +50,10 @@ Keeping the old ledger's own event names lets the time-booking tool read EDI's l
 Measuring from the event log, which already records every status with its time, books the time a worker worked and leaves out the time the task waited on the captain, which the worker's own estimate in its report includes.
 
 ## Alternatives rejected
+
+- Pushing the story from an event follower of the clone refresh - it runs after the command returns, so `edi merged` could not say what was pushed.
+- Pushing from the task's isolated copy or the captain's checkout - either can be behind the base branch, as the clone is not once its refresh is verified.
+- Finding the story by scanning every file's `key:` line - a file named after one ticket with another's key could then never be told from the right one, and the registry would not need to name a directory.
 
 - Reading the whole workflow from the tracker in one call - JIRA's REST version 2 offers a ticket's transitions only from its current status, so the graph can only be learnt by visiting statuses.
 - Checking the tracker text at each use case that writes it - a later writer, such as a comment or a worklog, would have to remember the check.
@@ -67,6 +73,7 @@ Measuring from the event log, which already records every status with its time, 
 - Bad: a worker whose turn ends without EDI ever noticing it keeps its stretch open until its next mark, so that idle time counts as active.
 - Bad: intake on a JIRA project fails while JIRA cannot be reached, the profile must list the workflow's statuses, and a ledger record can repeat after a crash, which its reader tolerates.
 - Bad: a walk over a workflow it has not yet learnt can enter a dead-end status on its way and leave the ticket there, which the refusal says, and the profile's workflow keeps that rare by trying its statuses, the nearest first, before any outside it.
+- Bad: a story push the tracker could not take is not tried again, so the primary pushes that one by hand from the turn report.
 - Good: a path learnt by one walk serves every later walk of the same issue type, and a status whose transitions change is relearnt the next time a ticket reaches it.
 - Bad: `edi tracker drift` fetches the project's clone and reads every ticket of the project, so it takes as long as the tracker pages take.
 
@@ -88,3 +95,4 @@ When EDI talks to a second external tracker, JIRA retires REST version 2, or the
 - 24/11/2026: a task waits on several decisions at once, so its ticket decision is the one carrying the proposal's title, and a drop goes through only when that decision is the task's only open one (EDI-87).
 - 25/11/2026: the primary walks a ticket to a named state along the shortest path of a learnt workflow, and lists the tickets that disagree with the repository, with migration `V39__the_tracker_workflow_is_cached.sql` provisionally numbered (EDI-163).
 - 01/12/2026: text EDI writes to a project's tracker never says "brief" either, which the vocabulary check gained with the publish guard ([publish-guard](publish-guard.md), EDI-331).
+- 03/12/2026: a merged task's story file is pushed to its JIRA ticket's description from the freshly fetched base branch, once, with its outcome in the line `edi merged` prints, on the captain's word of 12 November 2026 (EDI-264).

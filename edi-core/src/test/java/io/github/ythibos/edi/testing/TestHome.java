@@ -204,6 +204,7 @@ import io.github.ythibos.edi.application.task.TaskStages;
 import io.github.ythibos.edi.application.task.WeekOfWork;
 import io.github.ythibos.edi.application.task.WorkedTimes;
 import io.github.ythibos.edi.application.tracker.FollowTickets;
+import io.github.ythibos.edi.application.tracker.PushStory;
 import io.github.ythibos.edi.application.tracker.JiraProjects;
 import io.github.ythibos.edi.application.tracker.KeyTask;
 import io.github.ythibos.edi.application.tracker.TaskKeys;
@@ -936,7 +937,11 @@ public final class TestHome {
 
     public FollowMerges followMerges() {
         return new FollowMerges(tasks, deliveries, events, registry, workerContext(), forges(), deliveryRecords(), cloneRefreshes(), cleanUpTask(),
-                landedWork(), taskStages(), requestStages(), steerWorker(), baseMoves(), followUpDecision(), requestTextWatch(), clock, transaction);
+                landedWork(), taskStages(), requestStages(), steerWorker(), baseMoves(), followUpDecision(), requestTextWatch(), pushStory(), clock, transaction);
+    }
+
+    public PushStory pushStory() {
+        return new PushStory(tasks, registry, trackers(), git, events, ruleFirings, clock, transaction);
     }
 
     public BaseMoves baseMoves() {
