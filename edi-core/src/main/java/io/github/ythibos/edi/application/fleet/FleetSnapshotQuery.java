@@ -26,7 +26,9 @@ import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionsOfATask;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
+import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
@@ -40,6 +42,7 @@ public class FleetSnapshotQuery {
 
     private static final Duration LANDED_RECENTLY = Duration.ofDays(7);
     private static final Set<TaskStage> COMING_BACK = EnumSet.of(TaskStage.DELIVERED, TaskStage.CHANGING);
+    private static final Set<TaskStage> CLEANING_UP = EnumSet.of(TaskStage.MERGED, TaskStage.LANDED);
 
     private final TaskStore tasks;
     private final DecisionStore decisions;
@@ -74,8 +77,11 @@ public class FleetSnapshotQuery {
             List<Decision> openDecisions = decisions.open();
             List<Task> openWork = Stream.concat(inFlight.stream(), queued.stream()).toList();
             List<ChangingRequest> changing = changingAmong(inFlight);
-            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, changing, now), dealtWith(), ongoing(unheld(inFlight)), changing,
-                    parkedAmong(openWork, openDecisions), unheld(queued), landedSince(now.minus(LANDED_RECENTLY)));
+            List<ReadyForReview> reviews = readyForReviewAmong(inFlight);
+            List<Task> unheldInFlight = unheld(inFlight);
+            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, reviews, changing, now), dealtWith(),
+                    ongoingAmong(unheldInFlight, changing), changing, finishingAmong(unheldInFlight), parkedAmong(openWork, openDecisions), unheld(queued),
+                    landedSince(now.minus(LANDED_RECENTLY)));
         });
     }
 
@@ -102,10 +108,11 @@ public class FleetSnapshotQuery {
         return inbox.unacknowledgedOf(task.id()).stream().map(InboxMessage::number).toList();
     }
 
-    private WaitingOnTheCaptain waitingOnTheCaptain(List<Decision> openDecisions, List<Task> inFlight, List<ChangingRequest> changing, Instant now) {
+    private WaitingOnTheCaptain waitingOnTheCaptain(List<Decision> openDecisions, List<Task> inFlight, List<ReadyForReview> reviews,
+            List<ChangingRequest> changing, Instant now) {
         List<OpenDecision> open = decisionsOf(openDecisions);
         List<WaitingBoard> waitingBoards = waitingBoards(open);
-        return new WaitingOnTheCaptain(boundToNoWaitingBoard(open, waitingBoards), waitingBoards, readyForReviewAmong(inFlight),
+        return new WaitingOnTheCaptain(boundToNoWaitingBoard(open, waitingBoards), waitingBoards, reviews,
                 questionsOfWorkersAmong(inFlight, now), changingAgainAmong(changing));
     }
 
@@ -186,11 +193,59 @@ public class FleetSnapshotQuery {
         return work.stream().filter(not(Task::isHeld)).toList();
     }
 
-    private List<OngoingTask> ongoing(List<Task> inFlight) {
+    private List<OngoingTask> ongoingAmong(List<Task> inFlight, List<ChangingRequest> changing) {
         return inFlight.stream()
+                .filter(task -> isUnderway(task, changing))
                 .map(task -> new OngoingTask(task, workers.latestOf(task.id()).orElse(null), pipelineRuns.latestOf(task.id()).orElse(null),
-                        deliveries.of(task.id()).orElse(null)))
+                        deliveries.of(task.id()).orElse(null), whatMoved(task)))
                 .toList();
+    }
+
+    private static boolean isUnderway(Task task, List<ChangingRequest> changing) {
+        return task.stage().isOngoing() || isAShipComingBack(task, changing);
+    }
+
+    private static boolean isAShipComingBack(Task task, List<ChangingRequest> changing) {
+        return isAHandedOverShip(task) && ChangingRequest.comingBackOf(task.id(), changing).isPresent();
+    }
+
+    private static boolean isAHandedOverShip(Task task) {
+        return task.stage().isHandedOver() && !isAScout(task);
+    }
+
+    private static boolean isAScout(Task task) {
+        return task.intake().kind() == TaskKind.SCOUT;
+    }
+
+    private List<FinishingTask> finishingAmong(List<Task> inFlight) {
+        return inFlight.stream()
+                .filter(this::isFinishing)
+                .map(this::finishing)
+                .toList();
+    }
+
+    private boolean isFinishing(Task task) {
+        return hasItsReportReady(task) || wasHandedOverWithoutAnOpenRequest(task) || CLEANING_UP.contains(task.stage());
+    }
+
+    private static boolean hasItsReportReady(Task task) {
+        return task.stage() == TaskStage.DELIVERED && isAScout(task);
+    }
+
+    private boolean wasHandedOverWithoutAnOpenRequest(Task task) {
+        return isAHandedOverShip(task) && openRequestOf(task).isEmpty();
+    }
+
+    private FinishingTask finishing(Task task) {
+        return new FinishingTask(task, deliveries.of(task.id()).orElse(null), commitsNotLandedOf(task), cleanupFindingsOf(task));
+    }
+
+    private List<BranchCommit> commitsNotLandedOf(Task task) {
+        return task.stage() == TaskStage.MERGED ? events.commitsAfterTheMergedHeadOf(task.id()) : List.of();
+    }
+
+    private List<String> cleanupFindingsOf(Task task) {
+        return events.latestCleanupRefusalOf(task.id()).map(CleanupRefused::findings).orElse(List.of());
     }
 
     private List<LandedTask> landedSince(Instant since) {

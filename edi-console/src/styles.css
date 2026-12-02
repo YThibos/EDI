@@ -347,8 +347,9 @@ a {
   overflow-wrap: anywhere;
 }
 
-.sr-row__back {
-  color: var(--blue);
+.sr-row__back,
+.sr-row__unlanded {
+  color: var(--red);
 }
 
 .sr-row__asked {

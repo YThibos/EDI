@@ -12,8 +12,13 @@ describe('toneOf', () => {
     expect(toneOf('retired')).toBe('online');
   });
 
-  it('marks a task in changes ion blue, not red', () => {
-    expect(toneOf('changing')).toBe('info');
+  it('marks a task in changes red, as trouble that holds the merge', () => {
+    expect(toneOf('changing')).toBe('danger');
+  });
+
+  it('marks a scout whose report is ready green and a merge that did not land red', () => {
+    expect(toneOf('report ready')).toBe('online');
+    expect(toneOf('not landed')).toBe('danger');
   });
 
   it('marks a dropped task neutral', () => {

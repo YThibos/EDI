@@ -49,6 +49,7 @@ export function sitrepFixture(changes: Partial<Sitrep> = {}): Sitrep {
     ongoing: [
       { task: 'fit-lamp', key: 'EDI-31', title: 'Fit the lamp', kind: 'ship', projects: ['harness', 'garden'], state: 'working', doing: 'pipeline review', draft: null, comingBack: null, limitResetsAt: null },
     ],
+    finishing: [],
     landed: [
       {
         task: 'paint-buoy',

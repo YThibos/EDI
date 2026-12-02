@@ -26,7 +26,7 @@ The captain ticks on the page through `POST /api/calls/{call}/tick`; the primary
 V35 ticks everything already dealt with when it runs, so only what is dealt with afterwards waits for a tick.
 `DealtWith` reads the store with each snapshot, so the page, `edi sitrep` and every browser agree; the boxed captain report lists the entries under `DEALT WITH, WAITING FOR YOUR TICK` by their call ([captain-report](captain-report.md)).
 When nothing waits and nothing is left to tick, the block shrinks to a strip that says everything is ticked off, and ongoing takes the room ([console-look](console-look.md)).
-A changing request is ongoing work marked as coming back to the captain when it is ready, and a worker's question to EDI shows under its ongoing task; neither is an entry.
+A changing request is ongoing work marked as coming back to the captain when it is ready, and a worker's question to EDI shows under its task's row in Ongoing or Finishing ([fleet-snapshot](fleet-snapshot.md)); neither is an entry.
 While workers stand still on a usage limit (`Worker.limitPark`), the document carries `usageLimit` with the earliest reset and the tasks that wait for it, the page names the moment in the machine's zone above the glance, each stopped task reads `usage limit` under ongoing with its reset, and the notice goes once a prompt reaches the worker again.
 
 ## Why
@@ -61,3 +61,4 @@ When the list grows long enough to need grouping or search, or another kind of e
 - 24/11/2026: a decision answered on a ticked board came back as dealt with once the board was armed again without it, so a board's tick also ticks the answered decisions it binds (EDI-330).
 - 24/11/2026: a decision bound to an ended board the captain had ticked left the list unticked once it was answered, so only a board without a tick hides the answered decisions it binds, and a waiting board's entry is keyed by its own call (EDI-330).
 - 24/11/2026: a decision bound to an ended board that was not yet ticked still left the list once the captain answered it on the page, so only a decision answered on a board is carried by that board, and every other answer is its own entry until it is ticked (EDI-330).
+- 02/12/2026: a worker's question to EDI whose task is finishing sits under that task's Finishing row, so it no longer vanishes from the page (EDI-65).
