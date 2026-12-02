@@ -319,6 +319,29 @@ class DispatchEligibleSlicesTest {
     }
 
     @Test
+    void refusesToPreviewTheBriefOfASliceAboveHighWithoutTheWordOnThePlanAsItsDispatchIsRefused() throws IOException {
+        TestHome home = WorkerFixtures.homeWithProjects(directory);
+        home.addPlan().add(threeSlicesAt(EffortLevel.XHIGH, 2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
+        CallingSession session = startsAPrimarySession(home);
+
+        assertThatThrownBy(() -> previewedBrief(home, session))
+                .isInstanceOf(Refusal.class)
+                .hasMessage("The plan HRN-40 names an effort above high, so its slices need the captain's word on the plan recorded for effort-above-high:"
+                        + " record it with edi captain said --plan HRN-40 --for effort-above-high --message <n>.");
+        assertThat(home.dispatches().of(FIT_LAMP)).isEmpty();
+    }
+
+    @Test
+    void previewsTheBriefOfASliceAtThePlansEffortOnTheWordOnThePlan() throws IOException {
+        TestHome home = WorkerFixtures.homeWithProjects(directory);
+        home.addPlan().add(threeSlicesAt(EffortLevel.XHIGH, 2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
+        CallingSession session = captainSaysForThePlan(home, "The harbour plan runs at xhigh.");
+
+        assertThat(previewedBrief(home, session))
+                .contains("- Model: claude-sonnet-5-5 at xhigh, chosen by the captain's override: the effort word for the plan HRN-40\n");
+    }
+
+    @Test
     void dispatchesAPlanThatNamesNoEffortAtItsCategoryRouteWhateverWordIsOnThePlan() throws IOException {
         TestHome home = WorkerFixtures.homeWithProjects(directory);
         home.addPlan().add(threeSlices(2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
@@ -360,6 +383,11 @@ class DispatchEligibleSlicesTest {
 
     private static Route routeOf(TestHome home, TaskId slice) {
         return home.dispatches().of(slice).orElseThrow().captainsOverride().route();
+    }
+
+    private static String previewedBrief(TestHome home, CallingSession session) {
+        return home.dispatchTask().previewBrief(TaskReference.parse(FIT_LAMP.value()), new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), null),
+                session);
     }
 
     private static PlanGo promoteChosen(TestHome home) {

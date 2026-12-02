@@ -90,14 +90,18 @@ public class DispatchTask {
     }
 
     public synchronized DispatchOutcome dispatch(TaskReference reference, DispatchRequest request, CallingSession calling, Actor actor) {
+        return carriedOut(authorisedDispatching(reference, request, calling), actor);
+    }
+
+    public String previewBrief(TaskReference reference, DispatchRequest request, CallingSession calling) {
+        return launcher.briefFor(authorisedDispatching(reference, request, calling).dispatch());
+    }
+
+    private Dispatching authorisedDispatching(TaskReference reference, DispatchRequest request, CallingSession calling) {
         requireTheCaptainsWordAboveTheEffortCeiling(reference, request, calling);
         Dispatching dispatching = transaction.execute(_ -> dispatching(reference, request));
         requireTheCaptainsWordForTheEffortOfItsPlan(dispatching);
-        return carriedOut(dispatching, actor);
-    }
-
-    public String previewBrief(TaskReference reference, DispatchRequest request) {
-        return launcher.briefFor(transaction.execute(_ -> dispatching(reference, request)).dispatch());
+        return dispatching;
     }
 
     private void requireTheCaptainsWordAboveTheEffortCeiling(TaskReference reference, DispatchRequest request, CallingSession calling) {
