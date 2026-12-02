@@ -191,7 +191,7 @@ public class Git {
     }
 
     public List<NewCommit> commitsSince(Path repository, String from, String head, String targetRef) {
-        return git(repository, "rev-list", "--topo-order", "--reverse", "--parents", head, "^" + from, "--").lines()
+        return git(repository, "rev-list", "--topo-order", "--reverse", "--parents", head, "^" + from, "^" + targetRef, "--").lines()
                 .map(line -> List.of(line.split(" ")))
                 .map(ids -> new NewCommit(ids.getFirst(), ids.subList(1, ids.size()), mergesIn(repository, ids, targetRef)))
                 .toList();
