@@ -82,8 +82,8 @@ public enum Rule {
             + " before it on its task validated."),
     REVIEW_REPORT(RuleArea.DELIVERY, "A review is reported once, by the reviewer of a running review, as findings that each name a severity, a"
             + " description and an action."),
-    VALIDATION_ANSWER(RuleArea.DELIVERY, "A finding of a validation of record is answered once by its task's worker, as fixed after a commit on top or"
-            + " dismissed with a reason, never an ask-captain finding dismissed, and the next validation starts only once every fix finding is"
+    VALIDATION_ANSWER(RuleArea.DELIVERY, "A finding of a validation of record is answered once by its task's worker, as fixed after a commit on top"
+            + " or dismissed with a reason, never an ask-captain finding dismissed, and the next validation starts only once every fix finding is"
             + " answered."),
     NOT_MERGED_YET(RuleArea.DELIVERY, "A merged request is followed, never delivered again."),
     DELIVERY_RECORDED(RuleArea.DELIVERY, "Only a recorded delivery is followed."),

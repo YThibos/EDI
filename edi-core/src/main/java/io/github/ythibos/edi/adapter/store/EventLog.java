@@ -396,7 +396,8 @@ public class EventLog {
                     .put("baseCommit", started.validation().baseCommit());
             case StageFinished finished -> withStage(withValidation(payload, finished.validation()), finished.stage());
             case FindingsRaised raised -> withFindings(withStage(withValidation(payload, raised.validation()), raised.stage()), raised.stage());
-            case FindingsAnswered answered -> withAnswer(withValidation(payload, answered.validation()).put("stage", answered.stage().word()), answered);
+            case FindingsAnswered answered -> withAnswer(withValidation(payload, answered.validation()).put("stage", answered.stage().word()),
+                    answered);
             case ValidationPassed passed -> withValidation(payload, passed.validation());
             case ValidationFailed failed -> withValidation(payload, failed.validation());
             case ReviewerLaunched launched -> withReviewer(withValidation(payload, launched.validation()), launched.reviewer());

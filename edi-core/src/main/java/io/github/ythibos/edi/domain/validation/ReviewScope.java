@@ -56,7 +56,8 @@ public record ReviewScope(Kind kind, String from, String mergingCommit) {
             return Arrays.stream(values())
                     .filter(kind -> kind.words.equals(words))
                     .findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("A review scope is the whole change, a delta or a conflict fix, not " + words + "."));
+                    .orElseThrow(() -> new IllegalArgumentException("A review scope is the whole change, a delta or a conflict fix, not " + words
+                            + "."));
         }
 
         public String words() {

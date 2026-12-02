@@ -39,8 +39,8 @@ public record ReviewBrief(Validation validation, List<String> changedPaths, Revi
     }
 
     private String theWholeChange() {
-        return "The change is every commit from `" + validation.baseCommit() + "`, where it leaves `" + validation.target() + "`, the branch its request"
-                + " targets, to the head `" + validation.head() + "`.\n"
+        return "The change is every commit from `" + validation.baseCommit() + "`, where it leaves `" + validation.target() + "`, the branch its"
+                + " request targets, to the head `" + validation.head() + "`.\n"
                 + "This worktree is pinned at that head: read the change with `git log " + validation.outgoing() + "` and `git diff "
                 + validation.outgoing() + "`.\n";
     }
@@ -48,18 +48,19 @@ public record ReviewBrief(Validation validation, List<String> changedPaths, Revi
     private String theDeltaFrom(String reviewed) {
         return "The rounds before this one reviewed the change up to `" + reviewed + "`, so you read only what changed since: every commit from"
                 + " there to the head `" + validation.head() + "`.\n"
-                + "This worktree is pinned at that head: read them with `git log " + reviewed + ".." + validation.head() + "` and `git diff " + reviewed
-                + " " + validation.head() + "`; the whole change from `" + validation.baseCommit() + "`, where it leaves `" + validation.target()
-                + "`, is there for context only.\n";
+                + "This worktree is pinned at that head: read them with `git log " + reviewed + ".." + validation.head() + "` and `git diff "
+                + reviewed + " " + validation.head() + "`; the whole change from `" + validation.baseCommit() + "`, where it leaves `"
+                + validation.target() + "`, is there for context only.\n";
     }
 
     private String theConflictFix(String reviewed, String mergingCommit) {
-        return "The rounds before this one reviewed the change up to `" + reviewed + "`, and the only commits since are `" + mergingCommit + "`, a merge of `"
-                + validation.target() + "`, and the commits after it that make the merged code pass, so you read only the resolution.\n"
-                + "This worktree is pinned at the head `" + validation.head() + "`: read the merge's diff against both its parents with `git show --cc "
-                + mergingCommit + "`, and the commits after it with `git log " + mergingCommit + ".." + validation.head() + "` and `git diff "
-                + mergingCommit + " " + validation.head() + "`; what `" + validation.target() + "` brought in was reviewed in its own requests, and Verify runs the"
-                + " project's checks on the whole head.\n";
+        return "The rounds before this one reviewed the change up to `" + reviewed + "`, and the only commits since are `" + mergingCommit
+                + "`, a merge of `" + validation.target() + "`, and the commits after it that make the merged code pass, so you read only the"
+                + " resolution.\n"
+                + "This worktree is pinned at the head `" + validation.head() + "`: read the merge's diff against both its parents with"
+                + " `git show --cc " + mergingCommit + "`, and the commits after it with `git log " + mergingCommit + ".." + validation.head()
+                + "` and `git diff " + mergingCommit + " " + validation.head() + "`; what `" + validation.target() + "` brought in was reviewed in"
+                + " its own requests, and Verify runs the project's checks on the whole head.\n";
     }
 
     private String theAnswers() {
@@ -76,8 +77,8 @@ public record ReviewBrief(Validation validation, List<String> changedPaths, Revi
 
     private static String answerOf(KeyedFinding keyed) {
         Finding finding = keyed.finding();
-        return "- `" + keyed.key().text() + "`, " + finding.answer().words() + ": [" + finding.severity().word() + ", " + finding.action().word() + "] "
-                + finding.place().map(place -> place + ": ").orElse("") + finding.description();
+        return "- `" + keyed.key().text() + "`, " + finding.answer().words() + ": [" + finding.severity().word() + ", " + finding.action().word()
+                + "] " + finding.place().map(place -> place + ": ").orElse("") + finding.description();
     }
 
     private String theIntent() {

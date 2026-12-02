@@ -118,6 +118,16 @@ class FixLoopTest {
     }
 
     @Test
+    void refusesAnAnswerThatNamesNoFinding() throws IOException {
+        committed("lamp.txt", "upside down\n", "HRN-3 Fit the lamp");
+        validatedAndReviewed(UPSIDE_DOWN);
+
+        assertThatThrownBy(() -> home.answerFindings().answer(LAMP, StageName.REVIEW, List.of(), FindingAnswer.dismissed("Not mine."), byTheWorker()))
+                .isInstanceOf(Refusal.class)
+                .hasMessage("An answer names the findings it answers by their numbers.");
+    }
+
+    @Test
     void turnsAFindingRaisedAgainAfterItsDismissalIntoTheCaptainsDecision() throws IOException {
         String fitted = committed("lamp.txt", "upside down\n", "HRN-3 Fit the lamp");
         Validation first = validatedAndReviewed(UPSIDE_DOWN);

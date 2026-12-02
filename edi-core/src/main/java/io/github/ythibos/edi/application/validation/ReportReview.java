@@ -46,7 +46,8 @@ public class ReportReview {
     private final TransactionTemplate transaction;
 
     public ReportReview(ReviewerStore reviewers, ValidationStore validations, FinishedStages finishedStages, PinnedWorktrees worktrees,
-            EndReview endReview, WorkerRuntime runtime, FindingsToTheWorker findingsToTheWorker, JsonMapper json, Clock clock, TransactionTemplate transaction) {
+            EndReview endReview, WorkerRuntime runtime, FindingsToTheWorker findingsToTheWorker, JsonMapper json, Clock clock,
+            TransactionTemplate transaction) {
         this.reviewers = reviewers;
         this.validations = validations;
         this.finishedStages = finishedStages;

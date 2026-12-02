@@ -65,6 +65,9 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
         if (isRunning()) {
             throw new Refusal(Rule.VALIDATION_ANSWER, name.word() + " still runs, so its findings are not raised yet.");
         }
+        if (numbers.isEmpty()) {
+            throw new Refusal(Rule.VALIDATION_ANSWER, "An answer names the findings it answers by their numbers.");
+        }
         List<Finding> answered = new ArrayList<>(findings);
         numbers.stream().distinct().forEach(number -> answered.set(indexOf(number), findingNumbered(number).answeredWith(answer, number)));
         return new ValidationStage(name, state, evidence, answered);

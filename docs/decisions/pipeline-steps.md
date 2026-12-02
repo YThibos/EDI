@@ -40,7 +40,7 @@ Deciding the list from the registry keeps a project with working CI waiting on i
 
 ## When to revisit
 
-When EDI drives the validation steps in its own code flow, or the pipeline gains a merge strategy for its base.
+When EDI drives the validation steps in its own code flow, as BaseSync does for a project EDI validates of record ([validation-fix-loop](validation-fix-loop.md)), or the pipeline gains a merge strategy for its base.
 
 ## How we got here
 

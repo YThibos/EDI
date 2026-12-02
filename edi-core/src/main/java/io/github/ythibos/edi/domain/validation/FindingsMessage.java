@@ -48,8 +48,8 @@ public record FindingsMessage(Validation validation, StageName stage) {
 
     private static String lineOf(KeyedFinding keyed) {
         Finding finding = keyed.finding();
-        return keyed.key().number() + ". [" + finding.severity().word() + ", " + finding.action().word() + decisionKeyOf(keyed) + raisedAgainOf(finding)
-                + "] " + finding.place().map(place -> place + ": ").orElse("") + finding.description();
+        return keyed.key().number() + ". [" + finding.severity().word() + ", " + finding.action().word() + decisionKeyOf(keyed)
+                + raisedAgainOf(finding) + "] " + finding.place().map(place -> place + ": ").orElse("") + finding.description();
     }
 
     private static String decisionKeyOf(KeyedFinding keyed) {

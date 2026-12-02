@@ -11,7 +11,10 @@ public record ReviewHistory(List<Validation> ofRecord) {
     }
 
     public static ReviewHistory before(ValidationId current, List<Validation> ofTheTask) {
-        return new ReviewHistory(ofTheTask.stream().filter(Validation::isOfRecord).filter(validation -> validation.id().value() < current.value()).toList());
+        return new ReviewHistory(ofTheTask.stream()
+                .filter(Validation::isOfRecord)
+                .filter(validation -> validation.id().value() < current.value())
+                .toList());
     }
 
     public static ReviewHistory of(List<Validation> ofTheTask) {

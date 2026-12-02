@@ -48,7 +48,7 @@ public class ReviewScopes {
         if (scope.mergingCommit() == null) {
             return git.pathsChangedBetween(repository, scope.from(), head);
         }
-        return Stream.concat(git.pathsResolvedIn(repository, scope.mergingCommit()).stream(), git.pathsChangedBetween(repository, scope.mergingCommit(), head).stream())
-                .distinct().sorted().toList();
+        return Stream.concat(git.pathsResolvedIn(repository, scope.mergingCommit()).stream(),
+                git.pathsChangedBetween(repository, scope.mergingCommit(), head).stream()).distinct().sorted().toList();
     }
 }

@@ -170,8 +170,8 @@ public class StartValidation {
     private void steerToTheMovedTarget(Subject subject, String targetCommit, Actor actor) {
         Workplace workplace = subject.workplace();
         try {
-            transaction.execute(_ -> steering.baseMovedPast(workplace.task().id(), workplace.dispatch().branch().workKey(), subject.target(), targetCommit,
-                    actor, clock.now())).ifPresent(steering::announced);
+            transaction.execute(_ -> steering.baseMovedPast(workplace.task().id(), workplace.dispatch().branch().workKey(), subject.target(),
+                    targetCommit, actor, clock.now())).ifPresent(steering::announced);
         } catch (RuntimeException unsteered) {
             LOG.warn("The worker of {} could not be told that {} moved: {}", workplace.task().id(), subject.target(), unsteered.getMessage());
         }

@@ -58,7 +58,8 @@ public record Validation(
     }
 
     public Validation startingItsStage(ValidationStage stage) {
-        return new Validation(id, task, head, target, baseCommit, intent, role, round, scope, Stream.concat(stages.stream(), Stream.of(stage)).toList(), outcome, started);
+        return new Validation(id, task, head, target, baseCommit, intent, role, round, scope, Stream.concat(stages.stream(), Stream.of(stage)).toList(),
+                outcome, started);
     }
 
     public Validation withStage(ValidationStage changed) {

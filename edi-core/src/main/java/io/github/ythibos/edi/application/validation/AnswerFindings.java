@@ -32,7 +32,8 @@ public class AnswerFindings {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public AnswerFindings(ValidationStore validations, WorkerContext context, Git git, EventLog events, Clock clock, TransactionTemplate transaction) {
+    public AnswerFindings(ValidationStore validations, WorkerContext context, Git git, EventLog events, Clock clock,
+            TransactionTemplate transaction) {
         this.validations = validations;
         this.context = context;
         this.git = git;
@@ -57,8 +58,8 @@ public class AnswerFindings {
     private void requireAFixOnTopOf(Validation validation, Path copy) {
         String head = git.head(copy);
         if (validation.validates(head) || !git.isAncestor(copy, validation.head(), head)) {
-            throw new Refusal(Rule.VALIDATION_ANSWER, "A finding is fixed by a commit on top of " + validation.head() + ", the head " + validation.id()
-                    + " validated; commit the fix on top of it first, never by rewriting history.");
+            throw new Refusal(Rule.VALIDATION_ANSWER, "A finding is fixed by a commit on top of " + validation.head() + ", the head "
+                    + validation.id() + " validated; commit the fix on top of it first, never by rewriting history.");
         }
     }
 

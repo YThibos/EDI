@@ -18,6 +18,7 @@ import io.github.ythibos.edi.application.validation.ValidationStatusQuery;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.validation.FindingAnswer;
 import io.github.ythibos.edi.domain.validation.StageName;
+import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.web.Confirmation;
 import io.github.ythibos.edi.web.RequestValues;
@@ -49,7 +50,8 @@ class ValidationController {
         StageName stage = StageName.named(RequestValues.required(request.stage(), "stage"));
         FindingAnswer answer = answerOf(request);
         List<Integer> numbers = Objects.requireNonNullElse(request.findings(), List.of());
-        return new Confirmation.FindingsAnswered(answerFindings.answer(worker.task(), stage, numbers, answer, caller.actor()), stage, numbers, answer);
+        Validation answered = answerFindings.answer(worker.task(), stage, numbers, answer, caller.actor());
+        return new Confirmation.FindingsAnswered(answered, stage, numbers, answer);
     }
 
     @GetMapping("/api/tasks/{reference}/validations")

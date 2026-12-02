@@ -47,8 +47,8 @@ public record Reviewer(
 
     public static Reviewer launched(Validation validation, UUID session, LoginName login, WorkerWindow window, Instant at, BootId boot,
             ReviewRules rules) {
-        return new Reviewer(validation.id(), validation.round(), session, login, window, at, boot, rules.commit(), null, null, null, TokenUsage.NONE, 0,
-                null, null);
+        return new Reviewer(validation.id(), validation.round(), session, login, window, at, boot, rules.commit(), null, null, null, TokenUsage.NONE,
+                0, null, null);
     }
 
     public Reviewer withTranscript(String path) {

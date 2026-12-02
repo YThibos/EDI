@@ -31,9 +31,15 @@ The review rules live in the project's `.edi/review.md`: each `##` section is he
 A shadow validation moves no stage, refuses no done and sends the worker nothing; `edi validation status` shows its reviewer's findings beside no-mistakes' findings for the same head.
 On a validation of record the reviewer's findings reach the worker as one inbox message.
 
+On a project EDI validates of record, each validation first checks that the head holds its target branch, and when it does not, tells the worker once per move of the target to merge it with a merge commit, never a rebase ([validation-fix-loop](decisions/validation-fix-loop.md)).
+The worker fixes each finding with a commit on top and answers it, or dismisses it with a reason the next review round reads; a finding raised again after its dismissal goes to the captain.
+The next round reviews only what changed since the last reviewed head, or only the resolution of a merge of the target, while Verify runs in full.
+
 ```sh
 edi validate                                        # a worker: validate the copy's head now
 edi validation status fit-the-lamp                  # the task's validations, their stages, evidence, findings and reviewer
+edi validation answer Review --fixed 1,3            # a worker: findings a commit on top fixed
+edi validation answer Review --dismiss 2 --why "..." # a worker: a finding dismissed, with the reason the next round reads
 edi review report --findings -                      # a reviewer: report its findings as JSON, once
 ```
 

@@ -131,7 +131,8 @@ public class ReviewerLaunches {
         runtime.requireReady(login);
         Path worktree = worktrees.pinnedAtTheHeadOf(validation);
         ReviewRules rules = rulesAtTheHeadOf(project.projectClone(), validation);
-        Path brief = writtenBrief(validation, new ReviewBrief(validation, reviewScopes.pathsIn(worktree, validation), rules, answersToJudgeBefore(validation)));
+        Path brief = writtenBrief(validation, new ReviewBrief(validation, reviewScopes.pathsIn(worktree, validation), rules,
+                answersToJudgeBefore(validation)));
         Path stateDirectory = home.reviewerState(validation.id());
         IssuedToken token = tokens.issueInto(stateDirectory);
         UUID session = UUID.randomUUID();
