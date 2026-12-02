@@ -12,7 +12,7 @@ public record ReviewFindingsMessage(Validation validation) {
 
     public String text() {
         List<String> lines = new ArrayList<>();
-        lines.add("My review of " + validation.id() + " at " + validation.head() + " raised " + findings().size() + " findings, judged against the"
+        lines.add("My review of " + validation.id() + " at " + validation.head() + " raised " + findingsCounted() + ", judged against the"
                 + " project's review rules at " + rulesCommit() + ".");
         lines.add("Fix each fix finding with a commit on top, never by rewriting history, and run edi validate again once they are fixed.");
         lines.add("Raise each ask-captain finding with edi status needs-decision --key and the key it names, the finding as its text: it is the"
@@ -26,6 +26,10 @@ public record ReviewFindingsMessage(Validation validation) {
 
     private List<Finding> findings() {
         return validation.review().findings();
+    }
+
+    private String findingsCounted() {
+        return findings().size() == 1 ? "1 finding" : findings().size() + " findings";
     }
 
     private String rulesCommit() {

@@ -48,7 +48,7 @@ It judges writes only: a read there, through the file tools or a shell, passes, 
 Claude Code's `Monitor` tool runs its command in the same shell as `Bash`, so `GuardToolCall` reads a `Monitor` command as a shell command.
 The worker's settings send `Bash`, `Monitor`, `Read`, `Glob` and the file-writing tools to the guard, the primary's `Bash`, `Monitor`, `Read` and `AskUserQuestion`.
 `edi hook pre-tool-use` prints Claude Code's deny decision with the reason, and when the core cannot be asked exits with code 2, which refuses the call, except that the primary may run a plain `edi` command with no shell syntax other than `edi hook` (`PlainEdiCall`) and ask the captain in a dialog that carries no answers or notes (`UnansweredDialog`), whose answer no hook can store while the core is down; `edi wait --follow` is not such a command, so a wake stream outside the Monitor tool stays refused while the core is down too.
-A validation's reviewer passes through the same guard as a worker, and `ReviewerWrites` refuses under `guard.reviewer-reads-only` its every file write and every shell command that writes a file, changes a file's mode, builds the project, runs an interpreter or changes the repository ([validation-reviewer](validation-reviewer.md)).
+A validation's reviewer passes through the same guard as a worker, and `ReviewerWrites` refuses under `guard.reviewer-reads-only` its every file write and every shell command that writes a file, changes a file's mode, builds the project, runs an interpreter, changes the repository or changes the forge ([validation-reviewer](validation-reviewer.md)).
 
 ## Why
 

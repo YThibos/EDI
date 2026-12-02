@@ -43,6 +43,7 @@ create table validation_reviewer (
     cache_read_tokens  integer not null check (cache_read_tokens >= 0),
     cache_write_tokens integer not null check (cache_write_tokens >= 0),
     output_tokens      integer not null check (output_tokens >= 0),
+    refused_stops      integer not null check (refused_stops >= 0),
     reported_at        text,
     ended_at           text,
     primary key (validation_id, round),

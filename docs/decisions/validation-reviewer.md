@@ -19,11 +19,14 @@ The review rules live in the project's `.edi/review.md`, read at the head from t
 EDI's own file is seeded from `.no-mistakes.yaml`: its `document.instructions` as `Everywhere`, and each `review.path_instructions` entry as a section of its path.
 The reviewer records the last commit that touched the rules file at the head, and every finding it raises carries that commit (`Finding.rulesCommit`), so the ruleset each finding was judged against is known.
 The launch is a `LaunchKind.REVIEW` through `WorkerRuntime`, named `<task>-review`, in the pinned worktree, on the dispatch rules' `pipeline` route ([pipeline-agent](pipeline-agent.md)), with a fresh session id, the token `WorkerTokens` issues into `EdiHome.reviewerState`, `EDI_ROLE=reviewer` and no worker identity.
-`ClaudeCommandLine` gives it `--tools Bash,Read,Grep,Glob`, and `ClaudeLayer` gives it `claude/reviewer/settings.json`, with attribution off and only the `SessionStart`, `UserPromptSubmit` and `PreToolUse` hooks, and `claude/reviewer/system-prompt.md`.
-The guard checks a reviewer's tool calls as a worker's, the secret reads and the shell rules, and refuses under `guard.reviewer-reads-only` every file write and every shell command that writes a file, changes a file's mode, builds the project, runs an interpreter or changes the repository (`ReviewerWrites`).
+`ClaudeCommandLine` gives it `--tools Bash,Read,Glob`, without `Grep`, whose content search the guard does not see, and `ClaudeLayer` gives it `claude/reviewer/settings.json`, with attribution off and only the `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `Stop` and `StopFailure` hooks, and `claude/reviewer/system-prompt.md`.
+The guard checks a reviewer's tool calls as a worker's, the secret reads and the shell rules, and refuses under `guard.reviewer-reads-only` every file write and every shell command that writes a file, changes a file's mode, builds the project, runs an interpreter, changes the repository or changes the forge (`ReviewerWrites`).
+Git passes only as one of its reading subcommands, `curl` only without an output file, and `gh` or `glab` only to view, list, diff or show a status or checks, or as an API call that reads.
 A reviewer's token reaches only `/api/hooks/` and `/api/reviews/`, refused otherwise under `access.reviewer-reach`, and stops working once its review is over.
 The reviewer reports once with `edi review report --findings -`: `ReviewReport` refuses under `delivery.review-report` a report that is not `{"findings": [...]}` of findings with a severity, a description and an action, naming the field it refused, and `ReportReview` records the findings, the reviewer's tokens from its transcript and the end of its session, and closes its window.
 The Review stage fails when any finding calls for an action, `fix` or `ask-captain`, and passes otherwise.
+A reviewer that stops before it has reported is turned back by its `Stop` hook with the command to report, at most three times, counted on its record (`Reviewer.refusedStops`); at the fourth stop without a report `EndReview` ends it, fails its Review stage as not run, closes its window and discards the pinned worktree once the validation settles, so the next reviewer can start.
+A reviewer whose `StopFailure` is not a usage limit ends the same way at once; one on a usage limit is left to supervision to park and resume.
 `SupervisionRound` supervises the reviewers in every round (`SuperviseReviewers`): a reviewer whose transcript ends on a usage limit is parked on it, and at the reset the round types one line that resumes it, so its validation stays running; a reviewer whose session is gone fails its Review stage as not run; a reviewer whose validation was superseded is closed.
 On a shadow validation the findings, the round and the tokens stay on the validation and its reviewer, `edi validation status` prints them beside the findings of no-mistakes' review of the same head (`Pipeline.reviewFindingsAt`), and nothing reaches the worker, `task_cost` or `PipelineReviewStore`.
 On a validation of record the findings reach the worker as one inbox message (`ReviewFindingsMessage`), each `ask-captain` finding with a key to raise it as a decision, never one the worker may answer, and `PipelineReadings` takes the pipeline's tokens and its review from the reviewers of the task's validations of record in place of no-mistakes' readings.
@@ -44,6 +47,10 @@ Leaving shadow findings on the validation compares EDI's reviewer with no-mistak
 - Relying on `--tools` alone for read-only - Bash stays available, and Bash writes files.
 - Keeping the review rules in the registry - they belong to the project's code and change with it, and the registry is the captain's machine configuration.
 - Letting a shadow reviewer's findings reach the worker - the worker would act on a pipeline that does not yet validate its project.
+- A typed nudge and a 30-minute idle wait for a reviewer that stops without a report - the queue stays blocked meanwhile.
+- Failing the review at the first stop without a report - one early stop would fail a review that only needed telling.
+- Keeping `Grep` and sending it to the guard - that is the EDI-113 gap for workers too and belongs to that item.
+- Keeping `Grep` unguarded - a content search of a secret would pass the guard.
 
 ## Consequences
 
@@ -60,3 +67,4 @@ When the fix loop lets the worker answer findings and the reviewer re-reads a fi
 
 - 02/12/2026: the reviewer landed as the second slice of the plan in `docs/research/EDI-105-validation-pipeline.md`, with the review rules seeded on EDI from `.no-mistakes.yaml` (EDI-145).
 - 02/12/2026: the tracked `.edi/review.md` collided with the ignored `.edi` symlink to EDI's home beside the source, so on the captain's answer to D158 the path stays the same for every project and the ignore line names `/.edi-home` (EDI-145).
+- 02/12/2026: on the review of this slice the captain chose a `Stop` hook that turns back a reviewer's stop without a report at most three times, and a reviewer without `Grep` (EDI-145).

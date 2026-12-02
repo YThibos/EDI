@@ -210,6 +210,7 @@ import io.github.ythibos.edi.application.tracker.TicketProposals;
 import io.github.ythibos.edi.application.tracker.TicketDrifts;
 import io.github.ythibos.edi.application.tracker.Trackers;
 import io.github.ythibos.edi.application.tracker.WalkTicket;
+import io.github.ythibos.edi.application.validation.EndReview;
 import io.github.ythibos.edi.application.validation.FinishedStages;
 import io.github.ythibos.edi.application.validation.PinnedWorktrees;
 import io.github.ythibos.edi.application.validation.ReportReview;
@@ -1004,11 +1005,15 @@ public final class TestHome {
     }
 
     public SuperviseReviewers superviseReviewers() {
-        return new SuperviseReviewers(reviewers, validations, pinnedWorktrees(), finishedStages(), runtime, machineBoot(), events, clock, transaction);
+        return new SuperviseReviewers(reviewers, validations, endReview(), runtime, machineBoot(), events, clock, transaction);
     }
 
     public ReportReview reportReview() {
-        return new ReportReview(reviewers, validations, finishedStages(), pinnedWorktrees(), runtime, steerWorker(), json, clock, transaction);
+        return new ReportReview(reviewers, validations, finishedStages(), pinnedWorktrees(), endReview(), runtime, steerWorker(), json, clock, transaction);
+    }
+
+    public EndReview endReview() {
+        return new EndReview(reviewers, validations, finishedStages(), pinnedWorktrees(), runtime, clock, transaction);
     }
 
     public PipelineReadings pipelineReadings() {

@@ -16,7 +16,7 @@ public enum Rule {
     SKIPPED_HOOKS(RuleArea.GUARD, "git's commit-msg and pre-push checks are never skipped."),
     OUTSIDE_ISOLATED_COPY(RuleArea.GUARD, "A worker writes only inside its isolated copy and its task directory (I-07)."),
     CLAUDE_SETTINGS(RuleArea.GUARD, "A worker never writes its copy's Claude Code settings, which hold the hooks that guard it."),
-    REVIEWER_READS_ONLY(RuleArea.GUARD, "A reviewer only reads: it writes no file, changes no repository and fixes nothing it judges."),
+    REVIEWER_READS_ONLY(RuleArea.GUARD, "A reviewer only reads: it writes no file, changes no repository and no forge, and fixes nothing it judges."),
     SECRET(RuleArea.GUARD, "Secret files and forge tokens are never read or printed (I-32)."),
     WORKER_IDENTITY(RuleArea.GUARD, "A worker never unsets or reassigns the variables that name it to the core."),
     UNLANDED_BRANCH_DELETION(RuleArea.GUARD, "The branch of a task still queued or in flight is never deleted."),

@@ -123,7 +123,9 @@ class HookController {
         return switch (hook) {
             case SESSION_START, USER_PROMPT_SUBMIT -> reviews.sessionSeen(validation, textIn(payload, "transcript_path"));
             case PRE_TOOL_USE -> guard.checkForReviewer(validation, toolCallIn(payload));
-            case POST_TOOL_USE, STOP, STOP_FAILURE, NOTIFICATION, SESSION_END -> HookAnswer.PROCEED;
+            case STOP -> reviews.stopping(validation);
+            case STOP_FAILURE -> reviews.stopFailed(validation, textIn(payload, "error"), textIn(payload, "transcript_path"));
+            case POST_TOOL_USE, NOTIFICATION, SESSION_END -> HookAnswer.PROCEED;
         };
     }
 

@@ -123,8 +123,8 @@ class ConfirmationText implements TextPresenter<Confirmation> {
     }
 
     private static String reviewReported(Validation validation) {
-        return "The review of validation " + validation.id().value() + " is recorded with " + validation.review().findings().size()
-                + " findings; your review is over, and I close this session.";
+        return "The review of validation " + validation.id().value() + " is recorded with "
+                + Words.quantity(validation.review().findings().size(), "finding") + "; your review is over, and I close this session.";
     }
 
     private static String dropped(DroppedTask dropped) {

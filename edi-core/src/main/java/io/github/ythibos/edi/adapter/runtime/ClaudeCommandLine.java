@@ -23,7 +23,7 @@ final class ClaudeCommandLine {
     private static final List<String> GIT_COMMAND_SCOPE_SWITCHES = List.of("GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS");
     private static final List<String> GIT_COMMAND_SCOPE_ENTRIES = List.of("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_");
     private static final String NO_TOOL_INSTALLS_AT_LAUNCH = "MISE_EXEC_AUTO_INSTALL=false";
-    private static final String READ_ONLY_TOOLS = "Bash,Read,Grep,Glob";
+    private static final String READ_ONLY_TOOLS = "Bash,Read,Glob";
 
     private ClaudeCommandLine() {
     }

@@ -43,7 +43,28 @@ class ReviewerWritesTest {
         "find . -name '*.orig' -delete",
         "bash -c 'rm -rf src'",
         "xargs rm < doomed.txt",
-        "eval 'git commit -m x'"
+        "eval 'git commit -m x'",
+        "git bisect start HEAD~3",
+        "git bisect good",
+        "git format-patch 1111..2222",
+        "git clone https://example.com/lamp.git lamp",
+        "git archive -o lamp.tar HEAD",
+        "git diff --output=lamp.diff 1111..2222",
+        "git grep -Ovim brass",
+        "git -c core.fsmonitor=./run.sh status",
+        "curl -o lamp.html https://example.com/lamp",
+        "curl -sSLO https://example.com/lamp.txt",
+        "curl --output=lamp.html https://example.com/lamp",
+        "curl --remote-name https://example.com/lamp.txt",
+        "awk '{print > \"lamp.txt\"}' brass.txt",
+        "awk '{system(\"rm lamp.txt\")}' brass.txt",
+        "gh pr review 12 --approve",
+        "gh pr comment 12 --body 'Looks right'",
+        "gh issue close 7",
+        "gh api -X POST repos/harbour/lamp/pulls/12/reviews",
+        "gh api repos/harbour/lamp/issues/7/comments -f body=hello",
+        "glab mr approve 12",
+        "glab mr note 12 -m 'Looks right'"
     })
     void refusesEveryCommandThatChangesAFileTheRepositoryOrBuildsTheProject(String command) {
         assertThat(ReviewerWrites.refusalFor(command)).as(command)
@@ -69,7 +90,21 @@ class ReviewerWritesTest {
         "find . -name '*.java' -newer pom.xml",
         "wc -l src/Lamp.java > /dev/null",
         "edi review report --findings - <<'EOF'\n{\"findings\": []}\nEOF",
-        "printf '{\"findings\": []}' | edi review report --findings -"
+        "printf '{\"findings\": []}' | edi review report --findings -",
+        "git ls-files",
+        "git rev-parse HEAD",
+        "git merge-base main HEAD",
+        "git cat-file -p HEAD",
+        "git -C /tmp/copy grep -n brass",
+        "curl -sSL https://example.com/lamp.txt",
+        "awk '{print $1}' lamp.txt",
+        "gh pr view 12",
+        "gh pr diff 12",
+        "gh pr checks 12",
+        "gh run list --branch feature/HRN-3",
+        "gh api repos/harbour/lamp/pulls/12",
+        "gh api --method GET repos/harbour/lamp/pulls -f state=open",
+        "glab mr view 12"
     })
     void letsAReviewerReadTheChangeAndReportIt(String command) {
         assertThat(ReviewerWrites.refusalFor(command)).as(command).isEmpty();

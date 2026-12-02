@@ -166,6 +166,7 @@ class ReviewersTest {
         home.reportReview().report(reviewer.validation(), TWO_FINDINGS);
 
         assertThat(home.inbox().allOf(LAMP)).singleElement().satisfies(message -> assertThat(message.body())
+                .contains(" raised 2 findings, judged against the project's review rules")
                 .contains("1. [error, fix] lamp.txt:1: The lamp is fitted upside down.")
                 .contains("2. [warning, ask-captain, key review-" + validation.id().value() + "-2] The intent does not say which lamp.")
                 .contains("edi status needs-decision --key", "never yours"));
@@ -272,6 +273,94 @@ class ReviewersTest {
         assertThat(validation.review().findings()).extracting(Finding::description)
                 .singleElement().asString().contains("the reviewer's session ended before it reported");
         assertThat(home.reviewers().latestOf(reviewer.validation()).orElseThrow().isReviewing()).isFalse();
+    }
+
+    @Test
+    void turnsBackAReviewerThatStopsWithoutAReportThreeTimesThenFailsItsReviewAsNotRunSoTheNextReviewerStarts() throws IOException {
+        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
+        WorkerFixtures.dispatchedShip(home, BUOY.value(), "HRN-4");
+        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        pipelineValidates(BUOY, committed(BUOY, "buoy.txt", "red\n", "HRN-4 Paint the buoy"));
+        Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
+
+        List<HookAnswer> turnedBack = List.of(home.reportReview().stopping(reviewer.validation()), home.reportReview().stopping(reviewer.validation()),
+                home.reportReview().stopping(reviewer.validation()));
+        boolean reviewingAfterThreeStops = home.reviewers().latestOf(reviewer.validation()).orElseThrow().isReviewing();
+        HookAnswer fourth = home.reportReview().stopping(reviewer.validation());
+        Reviewer next = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
+
+        assertThat(turnedBack).allSatisfy(answer -> {
+            assertThat(answer.blocksTheStop()).isTrue();
+            assertThat(answer.reason()).contains("edi review report --findings -", "{\"findings\": []}");
+        });
+        assertThat(reviewingAfterThreeStops).isTrue();
+        assertThat(fourth).isEqualTo(HookAnswer.PROCEED);
+        Validation validation = home.validations().get(reviewer.validation());
+        assertThat(validation.outcome()).isEqualTo(ValidationOutcome.RUNNING);
+        assertThat(validation.review().state()).isEqualTo(StageState.FAILED);
+        assertThat(validation.review().findings()).extracting(Finding::description)
+                .singleElement().asString().contains("the reviewer stopped without a report 4 times");
+        assertThat(home.reviewers().latestOf(reviewer.validation()).orElseThrow().isReviewing()).isFalse();
+        assertThat(home.runtime().isRunning(reviewer.window())).isFalse();
+        assertThat(home.validations().get(next.validation()).task()).isEqualTo(BUOY);
+    }
+
+    @Test
+    void failsTheReviewAsNotRunWhenTheReviewersTurnStopsOnAnErrorThatIsNoUsageLimit() throws IOException {
+        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
+        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
+
+        HookAnswer answer = home.reportReview().stopFailed(reviewer.validation(), "server_error", "/transcripts/review.jsonl");
+
+        assertThat(answer).isEqualTo(HookAnswer.PROCEED);
+        Validation validation = home.validations().get(reviewer.validation());
+        assertThat(validation.review().state()).isEqualTo(StageState.FAILED);
+        assertThat(validation.review().findings()).extracting(Finding::description)
+                .singleElement().asString().contains("stopped on an error before it reported: server_error");
+        assertThat(home.reviewers().latestOf(reviewer.validation()).orElseThrow().isReviewing()).isFalse();
+        assertThat(home.runtime().isRunning(reviewer.window())).isFalse();
+    }
+
+    @Test
+    void leavesAReviewerWhoseTurnStopsOnAUsageLimitToSupervisionWithItsValidationStillRunning() throws IOException {
+        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
+        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
+        UsageLimit limit = new UsageLimit("session limit", home.clock().now().plus(Duration.ofHours(2)));
+        home.runtime().transcriptEndsOn(new LimitStop(home.clock().now(), limit));
+
+        HookAnswer answer = home.reportReview().stopFailed(reviewer.validation(), "rate_limit", "/transcripts/review.jsonl");
+        home.superviseReviewers().supervise();
+
+        assertThat(answer).isEqualTo(HookAnswer.PROCEED);
+        Validation validation = home.validations().get(reviewer.validation());
+        assertThat(validation.outcome()).isEqualTo(ValidationOutcome.RUNNING);
+        assertThat(validation.review().state()).isEqualTo(StageState.RUNNING);
+        assertThat(home.reviewers().latestOf(reviewer.validation()).orElseThrow())
+                .satisfies(parked -> assertThat(parked.isReviewing()).isTrue())
+                .satisfies(parked -> assertThat(parked.limitPark().limit()).isEqualTo(limit));
+        assertThat(home.runtime().isRunning(reviewer.window())).isTrue();
+    }
+
+    @Test
+    void keepsTheReportOfAReviewerThatSupervisionReadBeforeTheReportLanded() throws IOException {
+        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
+        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        Reviewer readByTheRound = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
+        home.runtime().transcriptSpent(SPENT);
+        home.reportReview().report(readByTheRound.validation(), TWO_FINDINGS);
+
+        home.endReview().closeTheReviewer(readByTheRound);
+
+        assertThat(home.reviewers().latestOf(readByTheRound.validation()).orElseThrow())
+                .satisfies(reported -> assertThat(reported.reported()).isTrue())
+                .satisfies(reported -> assertThat(reported.tokens()).isEqualTo(SPENT));
+        assertThat(home.validations().get(readByTheRound.validation()).review().findings()).hasSize(2);
     }
 
     @Test

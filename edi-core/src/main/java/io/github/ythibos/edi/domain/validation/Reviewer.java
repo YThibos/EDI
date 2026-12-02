@@ -24,10 +24,12 @@ public record Reviewer(
         LimitPark limitPark,
         Instant resumedAt,
         TokenUsage tokens,
+        int refusedStops,
         Instant reportedAt,
         Instant endedAt) {
 
     public static final int FIRST_ROUND = 1;
+    public static final int STOPS_REFUSED_AT_MOST = 3;
 
     public Reviewer {
         Objects.requireNonNull(validation, "A reviewer reviews a validation.");
@@ -39,34 +41,45 @@ public record Reviewer(
         Objects.requireNonNull(window, () -> "The reviewer of " + validation + " lives in a recorded tmux window.");
         Objects.requireNonNull(launchedAt, () -> "The reviewer of " + validation + " records when it was launched.");
         Objects.requireNonNull(tokens, () -> "The reviewer of " + validation + " counts the tokens it spent.");
+        if (refusedStops < 0) {
+            throw new IllegalArgumentException("The reviewer of " + validation + " counts the stops refused to it from 0: " + refusedStops);
+        }
     }
 
     public static Reviewer launched(ValidationId validation, UUID session, LoginName login, WorkerWindow window, Instant at, BootId boot,
             ReviewRules rules) {
-        return new Reviewer(validation, FIRST_ROUND, session, login, window, at, boot, rules.commit(), null, null, null, TokenUsage.NONE,
+        return new Reviewer(validation, FIRST_ROUND, session, login, window, at, boot, rules.commit(), null, null, null, TokenUsage.NONE, 0,
                 null, null);
     }
 
     public Reviewer withTranscript(String path) {
-        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, path, limitPark, resumedAt, tokens, reportedAt,
-                endedAt);
+        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, path, limitPark, resumedAt, tokens, refusedStops,
+                reportedAt, endedAt);
     }
 
     public Reviewer parkedOn(UsageLimit limit, Instant at) {
         return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, new LimitPark(limit, at), resumedAt,
-                tokens, reportedAt, endedAt);
+                tokens, refusedStops, reportedAt, endedAt);
     }
 
     public Reviewer resumed(Instant at) {
-        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, null, at, tokens, reportedAt, endedAt);
+        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, null, at, tokens, refusedStops, reportedAt,
+                endedAt);
     }
 
     public Reviewer ended(TokenUsage spent, Instant at) {
-        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, null, resumedAt, spent, reportedAt, at);
+        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, null, resumedAt, spent, refusedStops,
+                reportedAt, at);
     }
 
     public Reviewer reported(TokenUsage spent, Instant at) {
-        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, null, resumedAt, spent, at, at);
+        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, null, resumedAt, spent, refusedStops, at,
+                at);
+    }
+
+    public Reviewer refusedAStop() {
+        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, limitPark, resumedAt, tokens,
+                refusedStops + 1, reportedAt, endedAt);
     }
 
     public Finding judged(Finding raised) {
@@ -79,6 +92,10 @@ public record Reviewer(
 
     public boolean reported() {
         return reportedAt != null;
+    }
+
+    public boolean mayStillBeToldToReport() {
+        return refusedStops < STOPS_REFUSED_AT_MOST;
     }
 
     public boolean isParked() {

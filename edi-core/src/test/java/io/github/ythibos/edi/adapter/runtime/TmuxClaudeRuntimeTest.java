@@ -145,12 +145,12 @@ class TmuxClaudeRuntimeTest {
 
             List<String> arguments = List.of(Files.readString(awaitFile(home.root().resolve("claude-was-started.arguments"))).split("\0"));
             Path settings = home.root().resolve("state/workers/fit-lamp-1/claude-settings.json");
-            assertThat(arguments).startsWith("--tools", "Bash,Read,Grep,Glob", "--disallowedTools", "WebSearch")
+            assertThat(arguments).startsWith("--tools", "Bash,Read,Glob", "--disallowedTools", "WebSearch")
                     .containsSequence("--name", "fit-lamp-review")
                     .containsSequence("--append-system-prompt", resource("claude/reviewer/system-prompt.md"));
             JsonNode written = new JsonMapper().readTree(Files.readString(settings));
             assertThat(written.path("attribution")).hasToString("{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false}");
-            assertThat(written.path("hooks").propertyNames()).containsExactlyInAnyOrder("SessionStart", "UserPromptSubmit", "PreToolUse");
+            assertThat(written.path("hooks").propertyNames()).containsExactlyInAnyOrder("SessionStart", "UserPromptSubmit", "PreToolUse", "Stop", "StopFailure");
             assertThat(written.path("hooks").path("PreToolUse").get(0).path("matcher").asString()).contains("Write", "Edit", "Bash");
 
             runtime.close(window);

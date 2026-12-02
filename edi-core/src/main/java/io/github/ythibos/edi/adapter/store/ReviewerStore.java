@@ -27,7 +27,7 @@ public class ReviewerStore {
     private static final String SELECT_REVIEWERS = """
             select validation_id, round, session_id, login, tmux_socket, server_pid, server_started_at, window_id, pane_pid, launched_at, boot_id,
                    rules_commit, transcript, limit_name, limit_resets_at, limit_parked_at, resumed_at, input_tokens, cache_read_tokens, cache_write_tokens,
-                   output_tokens, reported_at, ended_at
+                   output_tokens, refused_stops, reported_at, ended_at
             from validation_reviewer\s""";
 
     private final JdbcClient store;
@@ -40,9 +40,9 @@ public class ReviewerStore {
         store.sql("""
                         insert into validation_reviewer (validation_id, round, session_id, login, tmux_socket, server_pid, server_started_at, window_id,
                                                          pane_pid, launched_at, boot_id, token_hash, rules_commit, input_tokens,
-                                                         cache_read_tokens, cache_write_tokens, output_tokens)
+                                                         cache_read_tokens, cache_write_tokens, output_tokens, refused_stops)
                         values (:validation, :round, :session, :login, :socket, :serverPid, :serverStartedAt, :window, :panePid, :launchedAt, :boot,
-                                :token, :rulesCommit, 0, 0, 0, 0)""")
+                                :token, :rulesCommit, 0, 0, 0, 0, 0)""")
                 .param("validation", reviewer.validation().value())
                 .param("round", reviewer.round())
                 .param("session", reviewer.session().toString())
@@ -64,9 +64,9 @@ public class ReviewerStore {
         store.sql("""
                         update validation_reviewer set transcript = :transcript, limit_name = :limit, limit_resets_at = :resetsAt,
                             limit_parked_at = :parkedAt, resumed_at = :resumedAt, input_tokens = :input, cache_read_tokens = :cacheRead,
-                            cache_write_tokens = :cacheWrite, output_tokens = :output, reported_at = :reportedAt,
-                            ended_at = :endedAt
-                        where validation_id = :validation and round = :round""")
+                            cache_write_tokens = :cacheWrite, output_tokens = :output, refused_stops = :refusedStops,
+                            reported_at = :reportedAt, ended_at = :endedAt
+                        where validation_id = :validation and round = :round and ended_at is null""")
                 .param("transcript", reviewer.transcript())
                 .param("limit", park == null ? null : park.limit().name())
                 .param("resetsAt", park == null ? null : Columns.text(park.limit().resetsAt()))
@@ -76,6 +76,7 @@ public class ReviewerStore {
                 .param("cacheRead", reviewer.tokens().cacheRead())
                 .param("cacheWrite", reviewer.tokens().cacheWrite())
                 .param("output", reviewer.tokens().output())
+                .param("refusedStops", reviewer.refusedStops())
                 .param("reportedAt", Columns.text(reviewer.reportedAt()))
                 .param("endedAt", Columns.text(reviewer.endedAt()))
                 .param("validation", reviewer.validation().value())
@@ -85,6 +86,13 @@ public class ReviewerStore {
 
     public Optional<Reviewer> latestOf(ValidationId validation) {
         return store.sql(SELECT_REVIEWERS + "where validation_id = :validation order by round desc limit 1")
+                .param("validation", validation.value())
+                .query((row, _) -> reviewerOf(row))
+                .optional();
+    }
+
+    public Optional<Reviewer> reviewingOf(ValidationId validation) {
+        return store.sql(SELECT_REVIEWERS + "where validation_id = :validation and ended_at is null")
                 .param("validation", validation.value())
                 .query((row, _) -> reviewerOf(row))
                 .optional();
@@ -138,6 +146,7 @@ public class ReviewerStore {
                 Columns.instant(row.getString("resumed_at")),
                 new TokenUsage(row.getLong("input_tokens"), row.getLong("cache_read_tokens"), row.getLong("cache_write_tokens"),
                         row.getLong("output_tokens")),
+                row.getInt("refused_stops"),
                 Columns.instant(row.getString("reported_at")),
                 Columns.instant(row.getString("ended_at")));
     }
