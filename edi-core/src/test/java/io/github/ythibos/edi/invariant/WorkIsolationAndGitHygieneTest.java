@@ -202,7 +202,8 @@ class WorkIsolationAndGitHygieneTest {
                     "Signed-off-by: Claude Opus <noreply@anthropic.com>",
                     "Signed-off-by: Release Bot <bot@example.org>",
                     "\uD83E\uDD16 Generated with [Claude Code](https://claude.com/claude-code)",
-                    "Generated with an AI assistant")) {
+                    "Generated with an AI assistant",
+                    "Reviewed with help from noreply@anthropic.com")) {
                 worktree.write("lamp.txt", trailer);
                 assertThatThrownBy(() -> worktree.commit("HRN-3 Fit the lamp\n\nThe brass one.\n\n" + trailer))
                         .isInstanceOf(IOException.class).hasMessageContaining("EDI commit-msg hook");

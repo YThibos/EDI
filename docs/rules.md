@@ -82,7 +82,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `delivery.recorded` | `DeliverDraft`, `DeliveryRecords`, `FollowMerges` | Only a recorded delivery is followed. |
 | `delivery.request-followed` | `FollowMerges` | A merge is followed only in the registered repository, and only once the forge shows it merged into the base branch. |
 | `publish.outgoing-clean` | `DeliverDraft`, `PublishCheckController` | Nothing outgoing carries a secret, a denied term, a personal path, a network address, a SNAPSHOT version or, for a project other than EDI, internal vocabulary. |
-| `publish.request-text-clean` | `DeliverDraft` | A merge request's title and description pass the publish check, as a commit does. |
+| `publish.request-text-clean` | `DeliverDraft`, `RequestTextWatch` | A merge request's title and description pass the publish check, as a commit does. |
 | `publish.checkable-target` | `PublicationTargets` | The publish check runs only in a registered clone or the caller's own isolated copy. |
 | `publish.registered-forge` | `RegisteredForge` | Work is published only to the repository its project registers. |
 | `publish.workflow-scope` | `PublicationTargets` | A push that changes workflows goes only with the workflow scope the captain granted. |
@@ -114,7 +114,8 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `recovery.outage-list` | `DropFromOutage`, `RecoverFromOutage` | A worker lost in an outage is relaunched or dropped only from the outage list, once its limit has reset. |
 | `migration.adoptable` | `AdoptForkTask`, `ForkMigrationPlanner`, `MigrateFirstofficer` | Only open work in an old isolated copy of one project, on its own branch, is taken over. |
 | `commit.work-key` | `commit-msg` | Every commit subject starts with the task's work key (I-10). |
-| `commit.co-author-trailer` | `commit-msg` | A commit carries no Co-authored-by line (I-09). |
-| `commit.model-sign-off` | `commit-msg` | A Signed-off-by line names a person, never a model, an agent or a tool (I-09). |
-| `commit.generated-with-line` | `commit-msg` | A commit carries no "Generated with" line (I-09). |
+| `commit.co-author-trailer` | `AgentAttribution`, `commit-msg` | A commit carries no Co-authored-by line (I-09). |
+| `commit.model-sign-off` | `AgentAttribution`, `commit-msg` | A Signed-off-by line names a person, never a model, an agent or a tool (I-09). |
+| `commit.generated-with-line` | `AgentAttribution`, `commit-msg` | A commit carries no "Generated with" line (I-09). |
+| `commit.assistant-address` | `AgentAttribution`, `commit-msg` | A commit never carries the coding assistant's address (I-09). |
 | `command.arguments` | `Edi` | An edi command runs only with options and parameters it can read. |

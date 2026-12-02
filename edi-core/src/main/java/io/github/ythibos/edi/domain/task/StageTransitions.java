@@ -86,6 +86,9 @@ public record StageTransitions(TaskId task, TaskKind kind) {
         if (!view.atTheDeliveredHead()) {
             gaps.add("its request's head is not the delivered head");
         }
+        if (view.textRefused()) {
+            gaps.add("the publish check refuses its request's text");
+        }
         return gaps;
     }
 

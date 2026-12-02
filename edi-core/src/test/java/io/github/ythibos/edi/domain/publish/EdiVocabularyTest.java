@@ -57,6 +57,19 @@ class EdiVocabularyTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+        "As the brief asked.",
+        "Read the Brief first.",
+        "Both BRIEFS agree.",
+        "See tasks/fit-lamp/brief.md for the steps."})
+    void refusesTheWordForAWorkersInstructions(String line) {
+        assertThat(EdiVocabulary.findIn("the summary", line)).extracting(TextFinding::rule, TextFinding::place)
+                .containsExactly(tuple(PublishRule.EDI_VOCABULARY, "the summary"));
+        assertThat(EdiVocabulary.findIn("the summary", line).getFirst().reason())
+                .endsWith("names the instructions a worker was given; say what the change does instead");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
         "The developer's word of 9 November.",
         "Parse the arguments with jcommander.",
         "The fingerprint ends 65:53:D3 as expected.",
@@ -64,7 +77,8 @@ class EdiVocabularyTest {
         "Booked on JUSTMD-75 and EDI-237.",
         "Due in Q1 2027.",
         "Drawn with D3.js on an A4 page.",
-        "Times follow ISO 8601 and Java 25."})
+        "Times follow ISO 8601 and Java 25.",
+        "Explained briefly in the debriefing."})
     void letsPlainProjectWordingThrough(String line) {
         assertThat(EdiVocabulary.findIn("the summary", line)).isEmpty();
     }

@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 public final class EdiVocabulary {
 
     private static final Pattern ADDRESS_WORD = Pattern.compile("(?<!\\p{Alnum})(?:captain|commander)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern BRIEF_WORD = Pattern.compile("(?<!\\p{Alnum})briefs?(?!\\p{Alnum})", Pattern.CASE_INSENSITIVE);
     private static final Pattern INTERNAL_CODE = Pattern.compile(
             "(?<![\\w:./-])(?:(?:D\\d++|Q\\d++(?! \\d{4}(?!\\d)))(?: [A-Z](?!\\w))?|[A-Z]+\\d+ [A-Z])(?![\\w:/-]|[.,]\\w)");
 
@@ -54,9 +55,11 @@ public final class EdiVocabulary {
     }
 
     private static Stream<String> reasonsIn(String text) {
-        return Stream.concat(
+        return Stream.of(
                 matches(ADDRESS_WORD, text).map(EdiVocabulary::addressWordReason),
-                matches(INTERNAL_CODE, text).map(EdiVocabulary::internalCodeReason));
+                matches(BRIEF_WORD, text).map(EdiVocabulary::briefWordReason),
+                matches(INTERNAL_CODE, text).map(EdiVocabulary::internalCodeReason))
+                .flatMap(reasons -> reasons);
     }
 
     private static Stream<String> matches(Pattern pattern, String text) {
@@ -65,6 +68,10 @@ public final class EdiVocabulary {
 
     private static String addressWordReason(String word) {
         return "\"" + word + "\" is internal vocabulary; write \"developer\" instead";
+    }
+
+    private static String briefWordReason(String word) {
+        return "\"" + word + "\" names the instructions a worker was given; say what the change does instead";
     }
 
     private static String internalCodeReason(String code) {

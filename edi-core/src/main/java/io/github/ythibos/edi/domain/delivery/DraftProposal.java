@@ -3,6 +3,7 @@ package io.github.ythibos.edi.domain.delivery;
 import java.util.Objects;
 
 import io.github.ythibos.edi.domain.branch.BranchName;
+import io.github.ythibos.edi.domain.publish.AgentAttribution;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 
 public record DraftProposal(BranchName branch, BaseBranch base, String title, String description) {

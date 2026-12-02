@@ -14,17 +14,17 @@ final class AgentArguments {
     private AgentArguments() {
     }
 
-    static void routeClaudeCodeIn(Path globalConfiguration, Route route, Path guardSettings) {
-        List<String> arguments = argumentsFor(route, guardSettings);
+    static void routeClaudeCodeIn(Path globalConfiguration, Route route, Path agentSettings) {
+        List<String> arguments = argumentsFor(route, agentSettings);
         PipelineConfiguration.changeEntry(globalConfiguration, AGENT_ARGUMENTS, agents -> arguments.forEach(agents.putArray(CLAUDE_CODE)::add));
     }
 
-    private static List<String> argumentsFor(Route route, Path guardSettings) {
+    private static List<String> argumentsFor(Route route, Path agentSettings) {
         List<String> arguments = new ArrayList<>(List.of("--model", route.model().value()));
         if (route.namesAnEffort()) {
             arguments.addAll(List.of("--effort", route.effort().word()));
         }
-        arguments.addAll(List.of("--settings", guardSettings.toString()));
+        arguments.addAll(List.of("--settings", agentSettings.toString()));
         return arguments;
     }
 }

@@ -25,7 +25,7 @@ public record ChangingRequest(Task task, Delivery delivery, String whatMovedIt, 
     }
 
     public String whyChanging() {
-        return Stream.of(Optional.ofNullable(whatMovedIt), stillADraft(), pipelineStillChanging(), checksFailing(), steersStillWaiting())
+        return Stream.of(Optional.ofNullable(whatMovedIt), stillADraft(), pipelineStillChanging(), checksFailing(), textRefused(), steersStillWaiting())
                 .flatMap(Optional::stream)
                 .collect(Collectors.joining("; "));
     }
@@ -50,6 +50,10 @@ public record ChangingRequest(Task task, Delivery delivery, String whatMovedIt, 
 
     private Optional<String> checksFailing() {
         return delivery.checksFailed() ? Optional.of("checks failing on its head") : Optional.empty();
+    }
+
+    private Optional<String> textRefused() {
+        return delivery.textRefused() ? Optional.of("its text refused by the publish check") : Optional.empty();
     }
 
     private Optional<String> steersStillWaiting() {

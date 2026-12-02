@@ -32,6 +32,8 @@ class PrepareThePrimaryTest {
         assertThat(new JsonMapper().readTree(launch.settings().toFile()).path("statusLine"))
                 .hasToString("{\"type\":\"command\",\"command\":\"edi statusline\",\"refreshInterval\":60}");
         assertThat(new JsonMapper().readTree(launch.settings().toFile()).path("outputStyle").asString()).isEqualTo(PrimaryOutputStyle.NAME);
+        assertThat(new JsonMapper().readTree(launch.settings().toFile()).path("attribution"))
+                .hasToString("{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false}");
         assertThat(Files.readString(home.home().root().resolve(".claude/output-styles/edi-primary.md")))
                 .startsWith("---\nname: edi-primary\n")
                 .contains("\nkeep-coding-instructions: true\n---\n\n# EDI: the primary's anchor\n")

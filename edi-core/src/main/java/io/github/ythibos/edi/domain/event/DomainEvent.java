@@ -218,6 +218,13 @@ public sealed interface DomainEvent {
     record DraftClosed(TaskId task, MergeRequestAddress address) implements DomainEvent {
     }
 
+    record RequestTextRefused(TaskId task, MergeRequestAddress address, List<String> findings) implements DomainEvent {
+
+        public RequestTextRefused {
+            findings = List.copyOf(findings);
+        }
+    }
+
     record CloneRefreshed(TaskId task, ProjectName project, String commit) implements DomainEvent {
     }
 

@@ -11,11 +11,16 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.publish.AgentAttribution;
+import io.github.ythibos.edi.testing.AttributionLines;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.Patience;
 import io.github.ythibos.edi.testing.RuleCatalogue;
@@ -42,12 +47,26 @@ class CommitMsgHookFiringsTest {
                 run(hook, "HRN-3 Fit the lamp\n\nCo-authored-by: A Person <person@example.org>\n", stubs, calls),
                 run(hook, "HRN-3 Fit the lamp\n\nSigned-off-by: Claude Opus <noreply@example.org>\n", stubs, calls),
                 run(hook, "HRN-3 Fit the lamp\n\nGenerated with an AI assistant\n", stubs, calls),
+                run(hook, "HRN-3 Fit the lamp\n\nReviewed with help from noreply@anthropic.com\n", stubs, calls),
                 run(hook, "HRN-3 Fit the lamp\n", stubs, calls));
 
-        assertThat(exitCodes).containsExactly(1, 1, 1, 1, 0);
+        assertThat(exitCodes).containsExactly(1, 1, 1, 1, 1, 0);
         assertThat(Files.readAllLines(calls)).allSatisfy(call -> assertThat(call).startsWith("rules fired ").contains(" --reason "))
                 .extracting(call -> call.split(" ")[2])
                 .containsExactlyInAnyOrderElementsOf(RuleCatalogue.ofTheRepository().rulesFiredBy("commit-msg"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(AgentAttribution.class)
+    void refusesACommitThatCarriesEachAttributionLineOfTheListUnderItsRule(AgentAttribution attribution) throws IOException, InterruptedException {
+        Path hook = StandInScripts.installed(directory.resolve("hooks/commit-msg"), WorktreeHooks.commitMsgHookFor(WorkKey.parse("HRN-3")));
+        Path calls = directory.resolve("edi-calls");
+        Path stubs = StandInScripts.installed(directory.resolve("stubs/edi"), RECORDING_EDI).getParent();
+
+        int exitCode = run(hook, "HRN-3 Fit the lamp\n\nThe brass one.\n\n  " + AttributionLines.sampleOf(attribution) + "\n", stubs, calls);
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(Files.readAllLines(calls)).singleElement().satisfies(call -> assertThat(call.split(" ")[2]).isEqualTo(attribution.rule().id()));
     }
 
     private Path commitMsgHookOfADispatchedWorker() throws IOException {

@@ -21,12 +21,14 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.application.dispatch.WorktreeHooks;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Launch;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.Route;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.LoginName;
@@ -120,7 +122,7 @@ class TmuxClaudeRuntimeTest {
             assertThat(Files.readString(home.root().resolve("claude-was-started.environment")).strip())
                     .isEqualTo("worker fit-lamp fit-lamp#1 /tokens/fit-lamp-1 no-parent-session");
             JsonNode written = new JsonMapper().readTree(Files.readString(settings));
-            assertThat(written.path("attribution").path("commit").asString()).isEmpty();
+            assertThat(written.path("attribution")).hasToString("{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false}");
             assertThat(written.path("hooks").path("PreToolUse").get(0).path("hooks").get(0).path("command").asString())
                     .isEqualTo("'" + PrivateTmuxServer.STAND_IN_EDI + "' hook pre-tool-use");
             assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(settings))).isEqualTo("rw-------");
@@ -270,7 +272,7 @@ class TmuxClaudeRuntimeTest {
 
     private Path hooksWithTheCommitMessageCheck() throws IOException {
         Path hooks = Files.createDirectories(directory.resolve("hooks"));
-        executable(hooks.resolve("commit-msg"), resource("git-hooks/commit-msg").replace("@WORK_KEY@", "HRN-3"));
+        executable(hooks.resolve("commit-msg"), WorktreeHooks.commitMsgHookFor(WorkKey.parse("HRN-3")));
         return hooks;
     }
 

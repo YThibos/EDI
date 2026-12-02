@@ -108,9 +108,13 @@ public class DeliveryRecords {
     }
 
     public Delivery observed(Delivery delivery, MergeRequestView view, Instant at) {
-        Delivery seen = delivery.observed(view, baseOf(delivery.task()), at);
+        Delivery seen = asStored(delivery).observed(view, baseOf(delivery.task()), at);
         deliveries.save(seen);
         return seen;
+    }
+
+    private Delivery asStored(Delivery delivery) {
+        return deliveries.of(delivery.task()).filter(stored -> stored.address().equals(delivery.address())).orElse(delivery);
     }
 
     public boolean landsOnTheBase(TaskId task, MergeRequestView request) {
