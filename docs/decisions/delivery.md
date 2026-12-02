@@ -15,7 +15,8 @@ A busy worker receives a steer only when its turn ends ([steering](steering.md))
 
 A project's delivery mode is `draft-review`, `local-branch`, `local-apply` or `report`, and a task may carry its own; the registry refuses `local-apply` and `report` as defaults, so both are asked for per task (`DeliveryMode.registryDefault`).
 For `draft-review`, the worker runs the validation pipeline with the intent EDI wrote ([worker-brief](worker-brief.md)); the pipeline pushes the branch and opens the request as a draft, the worker marks it ready for review once its checks are green, or once the pipeline passes on a project whose CI does not run, where the local verification is the evidence ([pipeline-steps](pipeline-steps.md)), and the captain merges.
-`RecordStatus` asks `DoneClaims` before it records any `done`, and `DoneClaims` refuses first of all while the task's inbox holds a message the worker has not acknowledged, naming every such message's number, for a scout as for a ship.
+`RecordStatus` asks `DoneClaims` before it records any `done`; `DoneClaims` gathers what the done claims and the guard on the move to DELIVERED names every gap ([task-lifecycle](task-lifecycle.md)).
+For a scout as for a ship, the done is refused while the task's inbox holds a message the worker has not acknowledged, naming every such message's number and how to acknowledge it, while the copy holds an uncommitted path, and while the latest pipeline run is still at work, read afresh at the done; a run that only watches checks the pipeline has seen pass is not at work.
 For a ship it then checks that the branch adds no `-SNAPSHOT` word to any `pom.xml` line since `origin/<base>`, other than a module's parent reference to its own reactor's version ([publish-guard](publish-guard.md)) (`SnapshotVersions`), and for `draft-review` the open request from the task's branch, or else the latest merged one, comes from that branch, targets the base and shows the copy's head; it may be a draft, ready or merged, and only a request closed without a merge is a gap.
 For `report` the task directory holds `report.md` (`Workplace.report`) and the copy holds no change, which `LandedWorkCheck` decides as it does for cleanup: nothing uncommitted, no nested repository and no commit beyond what `origin/<base>` holds.
 A scout's done claims only its findings: the task directory holds `report.md`, or the done is refused naming that path.
@@ -31,7 +32,7 @@ The push itself is refused a SNAPSHOT version in any outgoing commit ([publish-g
 
 The captain keeps the merge, which may deploy, in their own hands, and every delivery is reviewable before it lands.
 The done checks what the captain needs, the work at its head on the forge from the right branch to the right base, whatever order the pipeline, the worker and the captain act in.
-A message that waits unacknowledged may still change the work, so no other claim is worth checking until the worker has acted on it, and the refusal sends the worker to its inbox in its own terminal.
+A message that waits unacknowledged, an uncommitted path and a pipeline run still at work may each still change the work after the done, so the done waits for all three, and the refusal sends the worker to its inbox in its own terminal.
 The captain's checkout changes only in the way they asked, and anything that could lose their work waits for their own look at the patch.
 A machine operation is a property of one task, and a project defaulting to `report` would have every code ship refused at its done.
 An operation finishes on what proves it, its report and a copy with nothing in it to lose, instead of staying in flight for want of a merge request.
@@ -69,3 +70,4 @@ Never for the merge authority; the claims are revisited when the pipeline itself
 - 27/10/2026: the publish guard refuses a SNAPSHOT version at the push, and the done keeps its own check for deliveries that are never pushed (EDI-78).
 - 27/10/2026: a project whose CI does not run skips the pipeline's CI step, so its worker marks the request ready once the pipeline passes, on the local verification (EDI-104).
 - 03/11/2026: a module's parent reference to its own reactor's SNAPSHOT version no longer refuses a done (EDI-167).
+- 25/11/2026: the claims became the guard on the move to DELIVERED, which also refuses a copy with uncommitted paths and a pipeline run still at work (EDI-86).

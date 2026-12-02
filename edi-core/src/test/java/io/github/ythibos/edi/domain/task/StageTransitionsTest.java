@@ -113,11 +113,12 @@ class StageTransitionsTest {
 
         @Test
         void refusesADoneWithEveryGapNamed() {
-            DoneReported unfinished = new DoneReported(List.of("lamp.txt"), List.of("pom.xml"), List.of(2, 3), true,
+            DoneReported unfinished = new DoneReported(List.of("lamp.txt"), List.of("pom.xml:12"), List.of(2, 3), true,
                     List.of("the request shows head 1a2b, but the isolated copy is at 3c4d"), false);
 
             assertThatThrownBy(() -> SHIP.move(TaskStage.WORKING, unfinished)).isInstanceOf(Refusal.class)
-                    .hasMessage("fit-the-lamp stays working: lamp.txt is not committed; pom.xml adds a SNAPSHOT version;"
+                    .hasMessage("fit-the-lamp stays working: lamp.txt is not committed;"
+                            + " push-bound work carries no -SNAPSHOT version, and the branch adds one at pom.xml:12;"
                             + " messages 2 and 3 wait unacknowledged; its pipeline run is still running;"
                             + " the request shows head 1a2b, but the isolated copy is at 3c4d.");
         }
@@ -139,9 +140,35 @@ class StageTransitionsTest {
 
         @Test
         void refusesADraftWhoseRunHasNotPassedAtAnotherHead() {
-            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(true, false, false))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(true, false, false, false, false))).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp stays delivered: its request is a draft; its latest pipeline run has not passed;"
                             + " its request's head is not the delivered head.");
+        }
+
+        @Test
+        void refusesARequestWhoseChecksFailOnItsHead() {
+            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(false, true, true, true, false))).isInstanceOf(Refusal.class)
+                    .hasMessage("fit-the-lamp stays delivered: its checks fail on its head.");
+        }
+
+        @Test
+        void refusesARequestWhoseTextThePublishCheckRefuses() {
+            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(false, true, false, true, true))).isInstanceOf(Refusal.class)
+                    .hasMessage("fit-the-lamp stays delivered: the publish check refuses its request's text.");
+        }
+
+        @Test
+        void takesAReadyRequestBackToDeliveredOnceTheForgeNoLongerShowsItReady() {
+            StageChange change = SHIP.move(TaskStage.READY, new ForgeObserved(false, true, true, true, false));
+
+            assertThat(change).isEqualTo(new StageChange(LAMP, TaskStage.READY, TaskStage.DELIVERED,
+                    "its request is no longer ready: its checks fail on its head", List.of()));
+        }
+
+        @Test
+        void keepsAReadyRequestReadyWhileTheForgeStillShowsItReady() {
+            assertThatThrownBy(() -> SHIP.move(TaskStage.READY, readyOnTheForge())).isInstanceOf(Refusal.class)
+                    .hasMessage("fit-the-lamp stays ready: its request is still ready for review.");
         }
 
         @Test
@@ -384,7 +411,7 @@ class StageTransitionsTest {
 
         @Test
         void aRequestIsNotReadyWhileItsPipelineRuns() {
-            ForgeObserved stillRunning = new ForgeObserved(true, false, true);
+            ForgeObserved stillRunning = new ForgeObserved(true, false, false, true, false);
 
             assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, stillRunning)).isInstanceOf(Refusal.class)
                     .hasMessageContaining("its latest pipeline run has not passed");
@@ -405,6 +432,6 @@ class StageTransitionsTest {
     }
 
     private static ForgeObserved readyOnTheForge() {
-        return new ForgeObserved(false, true, true);
+        return new ForgeObserved(false, true, false, true, false);
     }
 }

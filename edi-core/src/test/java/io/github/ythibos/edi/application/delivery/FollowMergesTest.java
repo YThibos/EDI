@@ -17,7 +17,6 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.ythibos.edi.application.decision.GivenAnswer;
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
-import io.github.ythibos.edi.application.fleet.ChangingRequest;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.branch.BranchName;
@@ -35,7 +34,6 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.event.Actor;
-import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.publish.RequestText;
@@ -90,41 +88,6 @@ class FollowMergesTest {
                 .containsExactly(TaskStage.WORKING, TaskStage.DELIVERED, TaskStage.MERGED, TaskStage.LANDED, TaskStage.RETIRED);
         assertThat(copy.root()).doesNotExist();
         assertThat(home.wakes().unacknowledged()).extracting(queued -> queued.wake().kind()).contains(WakeKind.DRAFT_MERGED);
-    }
-
-    @Test
-    void refusesADeliveredRequestWhoseDescriptionGainsAnAttributionLineAndWakesItsWorkerUntilTheLineIsGone() throws IOException {
-        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
-        DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
-        Worker worker = DeliveryFixtures.deliveredAsADraft(home, dispatched);
-        MergeRequestAddress request = home.deliveries().of(LAMP).orElseThrow().address();
-        home.forge().marksReady(request);
-        home.followMerges().watchTheOpenDrafts();
-        assertThat(home.fleetSnapshot().snapshot().waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(LAMP);
-
-        home.forge().describes(request, new RequestText("HRN-3 Fit the lamp", "Fits the lamp.\n\n\uD83E\uDD16 Generated with an AI assistant\n"));
-        home.followMerges().watchTheOpenDrafts();
-        home.followMerges().watchTheOpenDrafts();
-
-        assertThat(home.eventTypesOf(LAMP).stream().filter("RequestTextRefused"::equals)).hasSize(1);
-        assertThat(home.deliveries().of(LAMP).orElseThrow().textRefused()).isTrue();
-        assertThat(home.inbox().unacknowledgedOf(LAMP)).singleElement().extracting(InboxMessage::body).asString()
-                .startsWith("The text of " + request + " changed, and the publish check refuses it: line 3 of the description: a \"Generated with\" line");
-        assertThat(home.fleetSnapshot().snapshot().waiting().reviews()).isEmpty();
-        assertThat(home.fleetSnapshot().snapshot().waiting().changingAgain()).singleElement().extracting(ChangingRequest::whyChanging).asString()
-                .contains("its text refused by the publish check");
-
-        home.workerInbox().acknowledge(worker.id(), home.inbox().unacknowledgedOf(LAMP).getFirst().number());
-        assertThatThrownBy(() -> home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.")).isInstanceOf(Refusal.class)
-                .hasMessageContaining("(line 3 of the description: a \"Generated with\" line attributes the work to a tool;");
-        assertThat(home.fleetSnapshot().snapshot().waiting().reviews()).isEmpty();
-
-        home.forge().describes(request, new RequestText("HRN-3 Fit the lamp", "Fits the lamp.\n"));
-        home.followMerges().watchTheOpenDrafts();
-
-        assertThat(home.deliveries().of(LAMP).orElseThrow().textRefused()).isFalse();
-        assertThat(home.fleetSnapshot().snapshot().waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(LAMP);
-        assertThat(home.inbox().unacknowledgedOf(LAMP)).isEmpty();
     }
 
     @Test

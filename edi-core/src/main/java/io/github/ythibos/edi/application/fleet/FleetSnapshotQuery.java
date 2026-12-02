@@ -4,8 +4,10 @@ import static java.util.function.Predicate.not;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
@@ -24,11 +26,11 @@ import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionsOfATask;
 import io.github.ythibos.edi.domain.delivery.Delivery;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.task.TaskState;
 import io.github.ythibos.edi.domain.task.Wait;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -37,6 +39,7 @@ import io.github.ythibos.edi.domain.worker.Worker;
 public class FleetSnapshotQuery {
 
     private static final Duration LANDED_RECENTLY = Duration.ofDays(7);
+    private static final Set<TaskStage> COMING_BACK = EnumSet.of(TaskStage.DELIVERED, TaskStage.CHANGING);
 
     private final TaskStore tasks;
     private final DecisionStore decisions;
@@ -70,17 +73,40 @@ public class FleetSnapshotQuery {
             List<Task> queued = tasks.inState(TaskState.QUEUED);
             List<Decision> openDecisions = decisions.open();
             List<Task> openWork = Stream.concat(inFlight.stream(), queued.stream()).toList();
-            List<HandedOverRequest> handedOver = handedOverRequestsAmong(inFlight);
-            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, handedOver, now), dealtWith(), ongoing(unheld(inFlight)),
-                    stillChangingAmong(handedOver), parkedAmong(openWork, openDecisions), unheld(queued), landedSince(now.minus(LANDED_RECENTLY)));
+            List<ChangingRequest> changing = changingAmong(inFlight);
+            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, changing, now), dealtWith(), ongoing(unheld(inFlight)), changing,
+                    parkedAmong(openWork, openDecisions), unheld(queued), landedSince(now.minus(LANDED_RECENTLY)));
         });
     }
 
-    private WaitingOnTheCaptain waitingOnTheCaptain(List<Decision> openDecisions, List<Task> inFlight, List<HandedOverRequest> handedOver, Instant now) {
+    private List<ChangingRequest> changingAmong(List<Task> inFlight) {
+        return inFlight.stream()
+                .filter(task -> COMING_BACK.contains(task.stage()))
+                .flatMap(task -> openRequestOf(task).map(delivery -> changing(task, delivery)).stream())
+                .toList();
+    }
+
+    private Optional<Delivery> openRequestOf(Task task) {
+        return deliveries.of(task.id()).filter(Delivery::isOpen);
+    }
+
+    private ChangingRequest changing(Task task, Delivery delivery) {
+        return new ChangingRequest(task, delivery, whatMoved(task), pipelineRuns.latestOf(task.id()).orElse(null), unacknowledgedSteersOf(task));
+    }
+
+    private String whatMoved(Task task) {
+        return task.stage() == TaskStage.CHANGING ? events.stagesOf(task.id()).getLast().reason() : null;
+    }
+
+    private List<Integer> unacknowledgedSteersOf(Task task) {
+        return inbox.unacknowledgedOf(task.id()).stream().map(InboxMessage::number).toList();
+    }
+
+    private WaitingOnTheCaptain waitingOnTheCaptain(List<Decision> openDecisions, List<Task> inFlight, List<ChangingRequest> changing, Instant now) {
         List<OpenDecision> open = decisionsOf(openDecisions);
         List<WaitingBoard> waitingBoards = waitingBoards(open);
-        return new WaitingOnTheCaptain(boundToNoWaitingBoard(open, waitingBoards), waitingBoards, readyForReviewAmong(handedOver),
-                questionsOfWorkersAmong(inFlight, now), changingAgainAmong(handedOver));
+        return new WaitingOnTheCaptain(boundToNoWaitingBoard(open, waitingBoards), waitingBoards, readyForReviewAmong(inFlight),
+                questionsOfWorkersAmong(inFlight, now), changingAgainAmong(changing));
     }
 
     private DealtWith dealtWith() {
@@ -141,50 +167,19 @@ public class FleetSnapshotQuery {
         return open.stream().filter(decision -> board.bound().contains(decision.decision().number())).toList();
     }
 
-    private List<HandedOverRequest> handedOverRequestsAmong(List<Task> inFlight) {
-        return inFlight.stream()
-                .flatMap(task -> handedOverRequestOf(task, doneStands(task)).stream())
-                .toList();
-    }
-
-    private boolean doneStands(Task task) {
-        return workers.latestOf(task.id()).filter(Worker::hadItsDoneAccepted).isPresent();
-    }
-
-    private Optional<HandedOverRequest> handedOverRequestOf(Task task, boolean doneStands) {
-        return deliveries.of(task.id())
-                .filter(Delivery::isOpen)
-                .filter(_ -> hadADoneAccepted(task, doneStands))
-                .map(delivery -> new HandedOverRequest(task, delivery, doneStands, pipelineStillChanging(task, delivery),
-                        unacknowledgedSteersOf(task)));
-    }
-
-    private boolean hadADoneAccepted(Task task, boolean doneStands) {
-        return doneStands || events.hadADoneAccepted(task.id());
-    }
-
-    private PipelineRun pipelineStillChanging(Task task, Delivery delivery) {
-        return pipelineRuns.latestOf(task.id()).filter(run -> run.stillChanges(delivery)).orElse(null);
-    }
-
-    private List<Integer> unacknowledgedSteersOf(Task task) {
-        return inbox.unacknowledgedOf(task.id()).stream().map(InboxMessage::number).toList();
-    }
-
     private static List<OpenDecision> boundToNoWaitingBoard(List<OpenDecision> open, List<WaitingBoard> waitingBoards) {
         return open.stream().filter(decision -> waitingBoards.stream().noneMatch(board -> board.decisions().contains(decision))).toList();
     }
 
-    private static List<ReadyForReview> readyForReviewAmong(List<HandedOverRequest> handedOver) {
-        return handedOver.stream().filter(HandedOverRequest::isSettled).map(HandedOverRequest::readyForReview).toList();
+    private List<ReadyForReview> readyForReviewAmong(List<Task> inFlight) {
+        return inFlight.stream()
+                .filter(task -> task.stage() == TaskStage.READY)
+                .flatMap(task -> openRequestOf(task).map(delivery -> new ReadyForReview(task, delivery)).stream())
+                .toList();
     }
 
-    private static List<ChangingRequest> changingAgainAmong(List<HandedOverRequest> handedOver) {
-        return stillChangingAmong(handedOver).stream().filter(ChangingRequest::wasMarkedReady).toList();
-    }
-
-    private static List<ChangingRequest> stillChangingAmong(List<HandedOverRequest> handedOver) {
-        return handedOver.stream().filter(not(HandedOverRequest::isSettled)).map(HandedOverRequest::stillChanging).toList();
+    private static List<ChangingRequest> changingAgainAmong(List<ChangingRequest> changing) {
+        return changing.stream().filter(ChangingRequest::wasMarkedReady).toList();
     }
 
     private static List<Task> unheld(List<Task> work) {
@@ -238,21 +233,5 @@ public class FleetSnapshotQuery {
 
     private static boolean waitsOnlyForItsDecisions(Task heldTask, List<Task> unresolvedBlockers) {
         return heldTask.holds().holdsOnlyOpenDecisions() && unresolvedBlockers.isEmpty();
-    }
-
-    private record HandedOverRequest(Task task, Delivery delivery, boolean doneStands, PipelineRun changingPipeline, List<Integer> unacknowledgedSteers) {
-
-        boolean isSettled() {
-            return doneStands && !delivery.draft() && changingPipeline == null && !delivery.checksFailed() && !delivery.textRefused()
-                    && unacknowledgedSteers.isEmpty();
-        }
-
-        ReadyForReview readyForReview() {
-            return new ReadyForReview(task, delivery);
-        }
-
-        ChangingRequest stillChanging() {
-            return new ChangingRequest(task, delivery, !doneStands, changingPipeline, unacknowledgedSteers);
-        }
     }
 }

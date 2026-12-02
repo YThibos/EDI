@@ -112,6 +112,7 @@ import io.github.ythibos.edi.application.delivery.LandedWorkCheck;
 import io.github.ythibos.edi.application.delivery.ObservePipelines;
 import io.github.ythibos.edi.application.delivery.PushedWorkCheck;
 import io.github.ythibos.edi.application.delivery.RecountTaskCosts;
+import io.github.ythibos.edi.application.delivery.RequestStages;
 import io.github.ythibos.edi.application.delivery.RequestTextWatch;
 import io.github.ythibos.edi.application.delivery.TaskCosts;
 import io.github.ythibos.edi.application.dispatch.AwayLimit;
@@ -815,7 +816,7 @@ public final class TestHome {
     }
 
     public HandoverStages handoverStages() {
-        return new HandoverStages(tasks, taskStages());
+        return new HandoverStages(tasks, inbox, deliveries, taskStages());
     }
 
     public Forges forges() {
@@ -827,7 +828,8 @@ public final class TestHome {
     }
 
     public DoneClaims doneClaims() {
-        return new DoneClaims(workerContext(), git, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), events, clock, transaction);
+        return new DoneClaims(workerContext(), git, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), observePipelines(), events, clock,
+                transaction);
     }
 
     public DeliverAcceptedWork deliverAcceptedWork() {
@@ -907,7 +909,11 @@ public final class TestHome {
 
     public FollowMerges followMerges() {
         return new FollowMerges(tasks, deliveries, events, registry, workerContext(), forges(), deliveryRecords(), cloneRefreshes(), cleanUpTask(),
-                landedWork(), taskStages(), followUpDecision(), requestTextWatch(), clock, transaction);
+                landedWork(), taskStages(), requestStages(), steerWorker(), followUpDecision(), requestTextWatch(), clock, transaction);
+    }
+
+    public RequestStages requestStages() {
+        return new RequestStages(tasks, deliveries, pipelineRuns, taskStages(), steerWorker(), clock, transaction);
     }
 
     public RequestTextWatch requestTextWatch() {
@@ -919,7 +925,7 @@ public final class TestHome {
     }
 
     public ObservePipelines observePipelines() {
-        return new ObservePipelines(workers, pipelineRuns, events, workerContext(), pipeline, followMerges(), clock, transaction);
+        return new ObservePipelines(workers, pipelineRuns, events, workerContext(), pipeline, followMerges(), steerWorker(), clock, transaction);
     }
 
     public FakeForge forge() {
@@ -975,7 +981,7 @@ public final class TestHome {
     }
 
     public SteerWorker steerWorker() {
-        return new SteerWorker(tasks, workers, decisions, inbox, events, new InboxNotice(runtime), clock, transaction);
+        return new SteerWorker(tasks, workers, decisions, inbox, events, new InboxNotice(runtime), handoverStages(), clock, transaction);
     }
 
     public WorkerHooks workerHooks() {
@@ -1142,7 +1148,7 @@ public final class TestHome {
 
     public CheckMechanicalChange checkMechanicalChange() {
         return new CheckMechanicalChange(workers, workerContext(), git, new ProjectBuild(programs), runtime, launchWorker(), deliverAcceptedWork(),
-                events, handoverStages(), ruleFirings, clock, transaction);
+                doneClaims(), events, handoverStages(), ruleFirings, clock, transaction);
     }
 
     public BoardStore boards() {

@@ -15,6 +15,8 @@ import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.RuleFirings;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.delivery.DeliverAcceptedWork;
+import io.github.ythibos.edi.application.delivery.DoneClaims;
+import io.github.ythibos.edi.application.delivery.DoneClaims.ClaimedDone;
 import io.github.ythibos.edi.application.dispatch.LaunchWorker;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
@@ -25,6 +27,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeRefused;
 import io.github.ythibos.edi.domain.mechanical.ExpectedChange;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.rule.RuleFired;
+import io.github.ythibos.edi.domain.task.StageTrigger.DoneReported;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
@@ -40,6 +43,7 @@ public class CheckMechanicalChange {
     private final WorkerRuntime runtime;
     private final LaunchWorker launcher;
     private final DeliverAcceptedWork acceptedWork;
+    private final DoneClaims claims;
     private final EventLog events;
     private final HandoverStages handovers;
     private final RuleFirings firings;
@@ -47,8 +51,8 @@ public class CheckMechanicalChange {
     private final TransactionTemplate transaction;
 
     public CheckMechanicalChange(WorkerStore workers, WorkerContext context, Git git, ProjectBuild build, WorkerRuntime runtime,
-            LaunchWorker launcher, DeliverAcceptedWork acceptedWork, EventLog events, HandoverStages handovers, RuleFirings firings, Clock clock,
-            TransactionTemplate transaction) {
+            LaunchWorker launcher, DeliverAcceptedWork acceptedWork, DoneClaims claims, EventLog events, HandoverStages handovers, RuleFirings firings,
+            Clock clock, TransactionTemplate transaction) {
         this.workers = workers;
         this.context = context;
         this.git = git;
@@ -56,6 +60,7 @@ public class CheckMechanicalChange {
         this.runtime = runtime;
         this.launcher = launcher;
         this.acceptedWork = acceptedWork;
+        this.claims = claims;
         this.events = events;
         this.handovers = handovers;
         this.firings = firings;
@@ -69,18 +74,19 @@ public class CheckMechanicalChange {
 
     public void check(WorkerId id) {
         Workplace workplace = transaction.execute(_ -> context.of(id.task()));
-        Optional<String> refusal = refusalOf(workplace);
+        ClaimedDone claimed = claims.claimsOf(id);
+        Optional<String> refusal = refusalOf(workplace, claimed.done());
         if (refusal.isEmpty()) {
-            accept(id);
-            acceptedWork.deliver(id.task());
+            accept(id, claimed);
+            acceptedWork.deliver(id.task(), claimed.request());
         } else {
             refuse(id, refusal.get());
             handToAnImplementationWorker(id, workplace, refusal.get());
         }
     }
 
-    private Optional<String> refusalOf(Workplace workplace) {
-        return refusalOfTheDiff(workplace).or(() -> refusalOfTheBuild(workplace));
+    private Optional<String> refusalOf(Workplace workplace, DoneReported done) {
+        return refusalOfTheDiff(workplace).or(() -> refusalOfTheClaims(workplace, done)).or(() -> refusalOfTheBuild(workplace));
     }
 
     private Optional<String> refusalOfTheDiff(Workplace workplace) {
@@ -96,6 +102,11 @@ public class CheckMechanicalChange {
         return Optional.empty();
     }
 
+    private static Optional<String> refusalOfTheClaims(Workplace workplace, DoneReported done) {
+        List<String> gaps = workplace.task().transitions().deliveryGapsOf(done);
+        return gaps.isEmpty() ? Optional.empty() : Optional.of("its done's claims do not hold: " + String.join("; ", gaps));
+    }
+
     private Optional<String> refusalOfTheBuild(Workplace workplace) {
         Path log = workplace.taskDirectory().resolve(VERIFY_LOG);
         if (!build.verifies(workplace.worktree(), workplace.project().verify(), log)) {
@@ -104,12 +115,12 @@ public class CheckMechanicalChange {
         return Optional.empty();
     }
 
-    private void accept(WorkerId id) {
+    private void accept(WorkerId id, ClaimedDone claimed) {
         transaction.executeWithoutResult(_ -> {
             Instant now = clock.now();
             workers.update(WorkerLookup.serving(workers, id).doneChecked(true));
             events.record(new MechanicalChangeAccepted(id.task(), id), Actor.CORE, now);
-            handovers.delivered(id, Actor.CORE, now);
+            handovers.delivered(id, claimed, Actor.CORE, now);
         });
     }
 

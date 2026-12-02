@@ -20,18 +20,23 @@ public sealed interface StageTrigger {
             List<String> snapshotVersions,
             List<Integer> unacknowledgedMessages,
             boolean pipelineRunning,
-            List<String> requestGaps,
+            List<String> handOverGaps,
             boolean reportFiled) implements StageTrigger {
 
         public DoneReported {
             uncommittedPaths = List.copyOf(uncommittedPaths);
             snapshotVersions = List.copyOf(snapshotVersions);
             unacknowledgedMessages = List.copyOf(unacknowledgedMessages);
-            requestGaps = List.copyOf(requestGaps);
+            handOverGaps = List.copyOf(handOverGaps);
+        }
+
+        public DoneReported withMessagesWaiting(List<Integer> waiting) {
+            return new DoneReported(uncommittedPaths, snapshotVersions, waiting, pipelineRunning, handOverGaps, reportFiled);
         }
     }
 
-    record ForgeObserved(boolean draft, boolean latestRunPassed, boolean atTheDeliveredHead) implements StageTrigger {
+    record ForgeObserved(boolean draft, boolean latestRunPassed, boolean checksFailing, boolean atTheDeliveredHead, boolean textRefused)
+            implements StageTrigger {
     }
 
     record Change(ChangeCause cause) implements StageTrigger {

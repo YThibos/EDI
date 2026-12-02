@@ -62,6 +62,7 @@ import io.github.ythibos.edi.domain.voice.CaptainVoice;
 import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.BoardRounds;
+import io.github.ythibos.edi.testing.Handovers;
 import io.github.ythibos.edi.testing.Intakes;
 import io.github.ythibos.edi.testing.ManualClock;
 import io.github.ythibos.edi.testing.TestHome;
@@ -349,6 +350,7 @@ class DecisionsAndReportingTest {
             Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
             home.deliveries().save(Delivery.of(worker.id().task(), request(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
             home.workers().update(home.workers().get(worker.id()).orElseThrow().reported(new StatusReport(StatusState.DONE, null, null, "Fitted."), TestHome.START));
+            Handovers.delivered(home, worker.id());
 
             String report = captainReport(home, Turn.NONE);
             String brief = returnBrief(home);
@@ -371,6 +373,7 @@ class DecisionsAndReportingTest {
             Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
             home.deliveries().save(Delivery.of(worker.id().task(), request(MergeRequestState.OPEN, "slice/lamps"), new BaseBranch("main"), TestHome.START));
             home.workers().update(home.workers().get(worker.id()).orElseThrow().reported(new StatusReport(StatusState.DONE, null, null, "Fitted."), TestHome.START));
+            Handovers.delivered(home, worker.id());
 
             String report = captainReport(home, Turn.NONE);
             String brief = returnBrief(home);
@@ -417,12 +420,14 @@ class DecisionsAndReportingTest {
         @Test
         @Tag("adapter")
         @DisplayName("AT-19 a request marked ready whose pipeline runs again or whose steer waits unacknowledged after its done reads as ongoing,"
-                + " coming back to the captain with the reason, and the turn report alone tells the captain to hold its merge")
+                + " coming back to the captain with the reason until its worker reports done again, and the turn report alone tells the captain"
+                + " to hold its merge")
         void aRequestChangingAgainAfterItsDoneReadsAsOngoingAndHoldsTheMergeInTheTurnReport() throws IOException {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
             Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
             home.deliveries().save(Delivery.of(worker.id().task(), request(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
             home.workers().update(home.workers().get(worker.id()).orElseThrow().reported(new StatusReport(StatusState.DONE, null, null, "Fitted."), TestHome.START));
+            Handovers.delivered(home, worker.id());
             home.pipelineRuns().save(worker.id().task(), new PipelineRun("01RUN", "running", "review", false, "abc123", REQUEST, false), TestHome.START);
             home.steerWorker().steer(TaskReference.parse("fit-lamp"), "Amend the record too.", null, Actor.PRIMARY);
 
@@ -433,19 +438,23 @@ class DecisionsAndReportingTest {
             String turn = turnReport(home, UUID.randomUUID());
             home.pipelineRuns().save(worker.id().task(), new PipelineRun("01RUN", "completed", null, false, "abc123", REQUEST, false), TestHome.START);
             home.workerInbox().acknowledge(worker.id(), 1);
+            String acknowledged = captainReport(home, Turn.NONE);
+            Handovers.delivered(home, worker.id());
             String settled = captainReport(home, Turn.NONE);
 
-            String comingBack = "changing, back to you when it is ready (pipeline review; steer 1 not acknowledged) - " + REQUEST;
+            String why = "a steer was sent; its pipeline is still at work in its review step; steer 1 not acknowledged";
+            String comingBack = "changing, back to you when it is ready (" + why + ") - " + REQUEST;
             assertThat(report).contains("nothing open").doesNotContain("Ready for your review").doesNotContain("hold the merge");
             assertThat(onlyTheOngoingOf(report)).contains("Work on fit-lamp").contains("changing, back to you when it is ready");
-            assertThat(turn.replaceAll("\n║ *", " ")).contains("Hold the merge, changing again: Work on fit-lamp (pipeline review; steer 1 not acknowledged) - "
-                    + REQUEST).contains("nothing open");
+            assertThat(turn.replaceAll("\n║ *", " ")).contains("Hold the merge, changing again: Work on fit-lamp (" + why + ") - " + REQUEST)
+                    .contains("nothing open");
             assertThat(brief).contains("Needs your decision (0)\n").contains("Running (1)\n  Work on fit-lamp: " + comingBack + "\n");
             assertThat(digest).contains("Waiting on the captain (0)\n")
-                    .contains("Ongoing, back to the captain when ready (1)\n  changing  fit-lamp  " + REQUEST + "  pipeline review; steer 1 not acknowledged\n");
+                    .contains("Ongoing, back to the captain when ready (1)\n  changing  fit-lamp  " + REQUEST + "  " + why + "\n");
             assertThat(onTheConsole.reviews()).isEmpty();
             assertThat(onTheConsole.ongoing()).singleElement()
-                    .satisfies(ongoing -> assertThat(ongoing.comingBack()).isEqualTo("pipeline review; steer 1 not acknowledged"));
+                    .satisfies(ongoing -> assertThat(ongoing.comingBack()).isEqualTo(why));
+            assertThat(acknowledged).doesNotContain("Ready for your review").contains("changing, back to you when it is ready (a steer was sent)");
             assertThat(settled).contains("║  Ready for your review: Work on fit-lamp - " + REQUEST + "\n").doesNotContain("Changing");
         }
 
@@ -458,14 +467,17 @@ class DecisionsAndReportingTest {
             Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
             home.deliveries().save(Delivery.of(worker.id().task(), request(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
             home.workers().update(home.workers().get(worker.id()).orElseThrow().reported(new StatusReport(StatusState.DONE, null, null, "Fitted."), TestHome.START));
+            Handovers.delivered(home, worker.id());
             PipelineRun watching = new PipelineRun("01RUN", "running", "ci", false, "abc123", REQUEST, true);
             home.pipelineRuns().save(worker.id().task(), watching, TestHome.START);
+            Handovers.observedOnTheForge(home, worker.id().task());
 
             String report = captainReport(home, Turn.NONE);
             String brief = returnBrief(home);
             ConsoleSitrep onTheConsole = consoleSitrep(home);
             String digest = digestOf(home);
             home.pipelineRuns().save(worker.id().task(), watching.withChecksPassed(false), TestHome.START);
+            Handovers.observedOnTheForge(home, worker.id().task());
             String fixing = captainReport(home, Turn.NONE);
             String fixingBrief = returnBrief(home);
             ConsoleSitrep fixingOnTheConsole = consoleSitrep(home);
@@ -477,12 +489,12 @@ class DecisionsAndReportingTest {
             assertThat(onTheConsole.ongoing()).extracting(ConsoleSitrep.Ongoing::comingBack).containsOnlyNulls();
             assertThat(onTheConsole.reviews()).extracting(ConsoleSitrep.Review::url).containsExactly(REQUEST);
             assertThat(digest).contains("  review  fit-lamp  " + REQUEST + "\n").doesNotContain("Ongoing, back to the captain");
-            assertThat(fixing).doesNotContain("Ready for your review").contains("changing, back to you when it is ready (pipeline ci)");
-            assertThat(fixingBrief).contains("Work on fit-lamp: changing, back to you when it is ready (pipeline ci) - " + REQUEST + "\n")
+            assertThat(fixing).doesNotContain("Ready for your review").contains("changing, back to you when it is ready (its checks are not green yet)");
+            assertThat(fixingBrief).contains("Work on fit-lamp: changing, back to you when it is ready (its checks are not green yet) - " + REQUEST + "\n")
                     .doesNotContain("Ready for your review");
             assertThat(fixingOnTheConsole.reviews()).isEmpty();
-            assertThat(fixingOnTheConsole.ongoing()).extracting(ConsoleSitrep.Ongoing::comingBack).containsExactly("pipeline ci");
-            assertThat(fixingDigest).contains("changing  fit-lamp  " + REQUEST + "  pipeline ci\n");
+            assertThat(fixingOnTheConsole.ongoing()).extracting(ConsoleSitrep.Ongoing::comingBack).containsExactly("its checks are not green yet");
+            assertThat(fixingDigest).contains("changing  fit-lamp  " + REQUEST + "  its checks are not green yet\n");
         }
 
         @Test
@@ -493,6 +505,7 @@ class DecisionsAndReportingTest {
             Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
             home.deliveries().save(Delivery.of(worker.id().task(), draftRequest(), new BaseBranch("main"), TestHome.START));
             home.workers().update(home.workers().get(worker.id()).orElseThrow().reported(new StatusReport(StatusState.DONE, null, null, "Fitted."), TestHome.START));
+            Handovers.delivered(home, worker.id());
 
             String turn = turnReport(home, UUID.randomUUID());
             ConsoleSitrep onTheConsole = consoleSitrep(home);

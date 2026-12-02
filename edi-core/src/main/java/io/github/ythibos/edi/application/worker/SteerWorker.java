@@ -21,6 +21,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.SteerSent;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
+import io.github.ythibos.edi.domain.task.ChangeCause;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerQuestion;
@@ -34,34 +35,53 @@ public class SteerWorker {
     private final InboxStore inbox;
     private final EventLog events;
     private final InboxNotice notice;
+    private final HandoverStages handovers;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public SteerWorker(TaskStore tasks, WorkerStore workers, DecisionStore decisions, InboxStore inbox, EventLog events, InboxNotice notice, Clock clock,
-            TransactionTemplate transaction) {
+    public SteerWorker(TaskStore tasks, WorkerStore workers, DecisionStore decisions, InboxStore inbox, EventLog events, InboxNotice notice,
+            HandoverStages handovers, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.workers = workers;
         this.decisions = decisions;
         this.inbox = inbox;
         this.events = events;
         this.notice = notice;
+        this.handovers = handovers;
         this.clock = clock;
         this.transaction = transaction;
     }
 
     public Steered steer(TaskReference reference, String body, StatusKey resolves, Actor actor) {
-        StoredSteer stored = transaction.execute(_ -> stored(WorkerLookup.servingTask(workers, tasks.get(reference).id()), body, resolves, actor));
+        StoredSteer stored = transaction.execute(_ -> changing(stored(WorkerLookup.servingTask(workers, tasks.get(reference).id()), body, resolves, actor),
+                actor));
         return announced(stored);
+    }
+
+    public Steered carryOn(TaskId task, String body) {
+        return announced(transaction.execute(_ -> stored(WorkerLookup.servingTask(workers, task), body, null, Actor.CORE)));
     }
 
     public Optional<StoredSteer> carryTheAnswerOf(Decision answered, Actor actor) {
         return transaction.execute(_ -> workers.latestOf(answered.task())
                 .flatMap(worker -> worker.openQuestion()
-                        .map(question -> stored(worker, answered.answerForItsWorker(), keySettledBy(answered, question), actor))));
+                        .map(question -> changing(stored(worker, answered.answerForItsWorker(), keySettledBy(answered, question), actor), actor))));
+    }
+
+    public Optional<StoredSteer> changedWithoutItsWorker(TaskId task, ChangeCause cause, Actor actor, Instant at) {
+        if (!handovers.changed(task, cause, actor, at)) {
+            return Optional.empty();
+        }
+        return workers.latestOf(task).filter(worker -> !worker.isRetired()).map(worker -> stored(worker, doneAgainAfter(cause), null, actor));
     }
 
     public Steered announced(StoredSteer stored) {
         return new Steered(stored.message(), stored.worker(), notice.deliver(stored.worker(), stored.message()));
+    }
+
+    private StoredSteer changing(StoredSteer stored, Actor actor) {
+        handovers.changed(stored.message().task(), ChangeCause.STEER_SENT, actor, stored.message().createdAt());
+        return stored;
     }
 
     private StoredSteer stored(Worker worker, String body, StatusKey resolves, Actor actor) {
@@ -87,6 +107,11 @@ public class SteerWorker {
 
     private DecisionsOfATask decisionsOf(Decision answered) {
         return new DecisionsOfATask(decisions.everyOneOfTask(answered.task()), events.firstRaisesOn(answered.task()));
+    }
+
+    private static String doneAgainAfter(ChangeCause cause) {
+        return "Your task is changing again because " + cause.sentence() + ". Check its merge request, and once it holds, report done again with"
+                + " edi status done.";
     }
 
     public record Steered(InboxMessage message, Worker worker, SteerDelivery delivery) {

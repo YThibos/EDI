@@ -150,9 +150,7 @@ class DeliveryClaimsTest {
 
         List<AddedLine> snapshots = SnapshotVersions.addedIn(added);
 
-        assertThat(snapshots).extracting(line -> line.path() + ":" + line.number()).containsExactly("pom.xml:6", "module/pom.xml:2");
-        assertThat(SnapshotVersions.refusalOf(snapshots))
-                .isEqualTo("push-bound work carries no -SNAPSHOT version, and the branch adds one at pom.xml:6, module/pom.xml:2");
+        assertThat(SnapshotVersions.locationsOf(snapshots)).containsExactly("pom.xml:6", "module/pom.xml:2");
     }
 
     @Test

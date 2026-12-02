@@ -14,7 +14,6 @@ import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.application.worker.SteerWorker.Steered;
-import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.UsageLimitReached;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopMissed;
@@ -105,7 +104,7 @@ public class NoticeMissedStops {
     }
 
     private Worker woken(Worker idle) {
-        Steered steered = steer.steer(new TaskReference.ById(idle.id().task()), CARRY_ON, null, Actor.CORE);
+        Steered steered = steer.carryOn(idle.id().task(), CARRY_ON);
         transaction.executeWithoutResult(_ -> events.record(new WorkerStopMissed(idle.id().task(), idle.id(), idle.activitySince(),
                 steered.message().number(), steered.delivery().wasTyped()), Actor.CORE, clock.now()));
         return idle;
