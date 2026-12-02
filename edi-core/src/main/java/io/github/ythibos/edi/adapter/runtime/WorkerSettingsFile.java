@@ -20,11 +20,11 @@ final class WorkerSettingsFile {
     private WorkerSettingsFile() {
     }
 
-    static Path writtenInto(Path stateDirectory, Path edi, JsonMapper json) {
+    static Path writtenInto(Path stateDirectory, String layer, Path edi, JsonMapper json) {
         try {
             Files.createDirectories(stateDirectory);
             Path settings = stateDirectory.resolve(FILE_NAME);
-            Files.writeString(settings, json.writeValueAsString(withHooksCalling(edi, json.readTree(ClaudeLayer.read(ClaudeLayer.WORKER_SETTINGS)))),
+            Files.writeString(settings, json.writeValueAsString(withHooksCalling(edi, json.readTree(ClaudeLayer.read(layer)))),
                     StandardCharsets.UTF_8);
             Files.setPosixFilePermissions(settings, PosixFilePermissions.fromString("rw-------"));
             return settings;

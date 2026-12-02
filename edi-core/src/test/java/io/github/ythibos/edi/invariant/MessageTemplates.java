@@ -11,6 +11,8 @@ import java.util.function.Predicate;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import io.github.ythibos.edi.testing.RepositoryRoot;
+
 final class MessageTemplates {
 
     private static final List<String> JAVA_SOURCES = List.of("edi-core/src/main/java", "edi-cli/src/main/java");

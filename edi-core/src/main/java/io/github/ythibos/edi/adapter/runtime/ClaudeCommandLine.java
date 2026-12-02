@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Launch;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
 import io.github.ythibos.edi.domain.dispatch.Route;
+import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.PermissionMode;
 
 final class ClaudeCommandLine {
@@ -22,6 +23,9 @@ final class ClaudeCommandLine {
     private static final List<String> GIT_COMMAND_SCOPE_SWITCHES = List.of("GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS");
     private static final List<String> GIT_COMMAND_SCOPE_ENTRIES = List.of("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_");
     private static final String NO_TOOL_INSTALLS_AT_LAUNCH = "MISE_EXEC_AUTO_INSTALL=false";
+    private static final String READ_ONLY_TOOLS = "Bash,Read,Glob";
+    private static final List<String> BARE_REPOSITORIES_ONLY_WHEN_NAMED = List.of("GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=safe.bareRepository",
+            "GIT_CONFIG_VALUE_0=explicit");
 
     private ClaudeCommandLine() {
     }
@@ -29,8 +33,10 @@ final class ClaudeCommandLine {
     static List<String> of(String claudeCode, String mise, boolean cloneTrustedByMise, Launch launch, Path settings, String systemPrompt,
             Set<String> inheritedVariables) {
         List<String> words = new ArrayList<>(withoutInheritedOverrides(inheritedVariables, launch.login()));
+        words.addAll(gitScopeOf(launch.kind()));
         words.addAll(onTheCopysPinnedToolchain(mise, cloneTrustedByMise));
         words.add(claudeCode);
+        words.addAll(toolsOf(launch.kind()));
         if (!launch.disallowedTools().isEmpty()) {
             words.add("--disallowedTools");
             words.addAll(launch.disallowedTools());
@@ -38,7 +44,7 @@ final class ClaudeCommandLine {
         words.addAll(List.of("--add-dir", launch.taskDirectory().toString()));
         words.addAll(List.of(launch.resumesTheSession() ? "--resume" : "--session-id", launch.session().toString()));
         words.addAll(modelAndEffort(launch.route()));
-        words.addAll(List.of("--name", launch.worker().task().value()));
+        words.addAll(List.of("--name", launch.sessionName()));
         words.addAll(List.of("--settings", settings.toString()));
         words.addAll(permissionFlags(launch.permissionMode()));
         words.addAll(List.of("--append-system-prompt", systemPrompt));
@@ -78,8 +84,16 @@ final class ClaudeCommandLine {
         return GIT_COMMAND_SCOPE_ENTRIES.stream().anyMatch(variable::startsWith);
     }
 
+    private static List<String> gitScopeOf(LaunchKind kind) {
+        return kind.startsAReviewer() ? BARE_REPOSITORIES_ONLY_WHEN_NAMED : List.of();
+    }
+
     private static List<String> onTheCopysPinnedToolchain(String mise, boolean cloneTrustedByMise) {
         return cloneTrustedByMise ? List.of(NO_TOOL_INSTALLS_AT_LAUNCH, mise, "exec", "--") : List.of();
+    }
+
+    private static List<String> toolsOf(LaunchKind kind) {
+        return kind.startsAReviewer() ? List.of("--tools", READ_ONLY_TOOLS) : List.of();
     }
 
     private static List<String> modelAndEffort(Route route) {

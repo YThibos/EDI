@@ -43,6 +43,10 @@ public record Validation(
         return stage(StageName.VERIFY).orElseThrow(() -> new IllegalStateException(id + " has no Verify stage."));
     }
 
+    public ValidationStage review() {
+        return stage(StageName.REVIEW).orElseThrow(() -> new IllegalStateException(id + " has no Review stage."));
+    }
+
     public Validation startingItsStage(ValidationStage stage) {
         return new Validation(id, task, head, target, baseCommit, intent, role, Stream.concat(stages.stream(), Stream.of(stage)).toList(), outcome, started);
     }
@@ -52,7 +56,10 @@ public record Validation(
                 stages.stream().map(stage -> stage.name() == changed.name() ? changed : stage).toList(), outcome, started);
     }
 
-    public Validation concluded() {
+    public Validation settledOnceEveryStageFinished() {
+        if (stages.stream().anyMatch(ValidationStage::isRunning)) {
+            return this;
+        }
         return withOutcome(stages.stream().allMatch(ValidationStage::passed) ? ValidationOutcome.PASSED : ValidationOutcome.FAILED);
     }
 
@@ -66,6 +73,10 @@ public record Validation(
 
     public boolean passed() {
         return outcome == ValidationOutcome.PASSED;
+    }
+
+    public boolean isOfRecord() {
+        return role == ValidationRole.RECORD;
     }
 
     public boolean validates(String commit) {

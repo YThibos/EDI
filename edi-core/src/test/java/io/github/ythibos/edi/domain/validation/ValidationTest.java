@@ -38,7 +38,7 @@ class ValidationTest {
                 .withEvidence(QUICK_CHECKS.startedAt(START).exitedWith(0, START.plusSeconds(200)))
                 .withEvidence(PUBLISH_CHECK.startedAt(START).exitedWith(0, START.plusSeconds(1))));
 
-        Validation concluded = validation.withStage(validation.verify().finished()).concluded();
+        Validation concluded = validation.withStage(validation.verify().finished()).settledOnceEveryStageFinished();
 
         assertThat(concluded.verify().state()).isEqualTo(StageState.PASSED);
         assertThat(concluded.verify().findings()).isEmpty();
@@ -51,7 +51,7 @@ class ValidationTest {
                 .withEvidence(QUICK_CHECKS.startedAt(START).exitedWith(1, START.plusSeconds(200)))
                 .withEvidence(PUBLISH_CHECK.startedAt(START)));
 
-        Validation concluded = validation.withStage(validation.verify().finished()).concluded();
+        Validation concluded = validation.withStage(validation.verify().finished()).settledOnceEveryStageFinished();
 
         assertThat(concluded.outcome()).isEqualTo(ValidationOutcome.FAILED);
         assertThat(concluded.verify().findings()).extracting(Finding::description).containsExactly(
@@ -73,8 +73,8 @@ class ValidationTest {
 
     @Test
     void keepsAFindingsLineOnlyOnItsFile() {
-        assertThat(new Finding(FindingSeverity.WARNING, "src/Lamp.java", 12, "A long method.", FindingAction.NOTE).place()).contains("src/Lamp.java:12");
-        assertThatIllegalArgumentException().isThrownBy(() -> new Finding(FindingSeverity.WARNING, null, 12, "A long method.", FindingAction.NOTE));
+        assertThat(Finding.raised(FindingSeverity.WARNING, "src/Lamp.java", 12, "A long method.", FindingAction.NOTE).place()).contains("src/Lamp.java:12");
+        assertThatIllegalArgumentException().isThrownBy(() -> Finding.raised(FindingSeverity.WARNING, null, 12, "A long method.", FindingAction.NOTE));
     }
 
     @Test

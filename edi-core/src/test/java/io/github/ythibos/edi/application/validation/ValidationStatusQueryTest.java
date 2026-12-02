@@ -52,7 +52,7 @@ class ValidationStatusQueryTest {
         TaskValidations byDecision = home.validationStatus().of(TaskReference.parse(decision.toString()));
 
         assertThat(byId.task()).isEqualTo(LAMP);
-        assertThat(byId.validations()).containsExactly(lampsValidation);
+        assertThat(byId.validations()).extracting(TaskValidations.Reading::validation).containsExactly(lampsValidation);
         assertThat(byDecision).isEqualTo(byId);
     }
 

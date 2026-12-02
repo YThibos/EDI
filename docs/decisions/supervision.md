@@ -35,6 +35,7 @@ It then reads, through `ClaudeTranscript.errorStop`, a turn whose last turn reco
 It reads the same run once more at each done, so the done's guard sees the run as it stands, and a run it sees for the first time after a done moves the task to CHANGING ([task-lifecycle](task-lifecycle.md)).
 `NoMistakesPipeline.tokensSpentOn` opens the pipeline's `state.sqlite` read-only and sums each invocation's token deltas for the branch, or keeps the spend unknown ([cleanup](cleanup.md)).
 An invocation whose input is at least its cache reads and writes together counts them in its input, as the pipeline has since 2 November 2026; its uncached input is then its fresh input, the input less its cache reads, less its cache writes, so each token lands in one column of the task's cost (`PipelineSpend`).
+Every round also supervises the reviewers of validations, parking one on its usage limit and resuming it at the reset, and launches the next reviewer in turn ([validation-reviewer](validation-reviewer.md)).
 
 ## Why
 
@@ -86,3 +87,4 @@ When the round's tmux calls show up in its time, Claude Code reports a pending p
 - 17/11/2026: the record named the pipelines `ObservePipelines` read as those of unfinished work or of a run still changing the request, so it now names what EDI reads, the run of every ship a worker still serves, before and after its done (EDI-265).
 - 24/11/2026: the round began dispatching the eligible slices of plans after the deferred dispatches, so a plan dispatches itself ([plans](plans.md), EDI-89).
 - 25/11/2026: `ObservePipelines` reads a task's run at its done too, and a run first seen after the done moves the task to CHANGING (EDI-86).
+- 02/12/2026: the round supervises and launches the reviewers of validations (EDI-145).

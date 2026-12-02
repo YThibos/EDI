@@ -10,7 +10,7 @@ public final class ExampleHome {
     }
 
     public static String file(String relative) throws IOException {
-        Path root = Path.of(System.getProperty("edi.repository.root", "..")).toAbsolutePath().normalize();
+        Path root = RepositoryRoot.path();
         return Files.readString(root.resolve("examples/edi-home").resolve(relative));
     }
 }

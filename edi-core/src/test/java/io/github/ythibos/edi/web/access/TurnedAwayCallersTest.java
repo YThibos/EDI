@@ -3,6 +3,7 @@ package io.github.ythibos.edi.web.access;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -19,8 +20,14 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import io.github.ythibos.edi.domain.console.ConsoleSession;
+import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.rule.Rule;
+import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.worker.Worker;
+import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.WorkerFixtures;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.Cookie;
@@ -45,8 +52,7 @@ class TurnedAwayCallersTest {
 
     @Test
     void recordsABurstOfCallsWithoutATokenAsOneFiringAMinute() throws IOException, ServletException {
-        ApiTokenFilter filter = new ApiTokenFilter(ApiToken.issuedInto(directory.resolve("core.token")),
-                PrimaryLaunchKey.keptIn(directory.resolve("primary-launch.key")), home.workerTokens(), home.primarySessions(), home.consoleAccess(), firings);
+        ApiTokenFilter filter = filterOverTheHome();
 
         List<Integer> burst = statusesOf(filter, BURST, TurnedAwayCallersTest::callWithoutAToken);
         long firedInTheBurst = firingsOf(Rule.API_TOKEN);
@@ -84,9 +90,50 @@ class TurnedAwayCallersTest {
                 + "run edi console in the primary session to sign in again.\n");
     }
 
+    @Test
+    void letsAReviewersTokenReachOnlyItsHooksAndItsReport() throws IOException, ServletException {
+        TestHome fleet = WorkerFixtures.homeWithProjects(directory.resolve("fleet"));
+        WorkerFixtures.harnessWith(fleet, "validation: edi").queueingValidationsByHand();
+        Worker worker = WorkerFixtures.dispatchedShip(fleet, "fit-lamp", "HRN-3");
+        FixtureRepository.at(fleet.home().worktreeOf(new ProjectName("harness"), worker.id().task())).write("lamp.txt", "brass\n")
+                .commit("HRN-3 Fit the lamp");
+        fleet.startValidation().validateTheCopyOf(worker.id().task(), Actor.worker(worker.id()));
+        Reviewer reviewer = fleet.reviewerLaunches().launchTheNextInTurn().orElseThrow();
+        String token = Files.readString(fleet.home().reviewerState(reviewer.validation()).resolve("token")).strip();
+        CallerFirings fleetFirings = new CallerFirings(fleet.firedRules(), fleet.clock());
+        ApiTokenFilter filter = new ApiTokenFilter(ApiToken.issuedInto(directory.resolve("fleet-core.token")),
+                PrimaryLaunchKey.keptIn(directory.resolve("fleet-primary-launch.key")), fleet.workerTokens(), fleet.reportReview(),
+                fleet.primarySessions(), fleet.consoleAccess(), fleetFirings);
+
+        MockHttpServletResponse report = callWith(filter, token, "POST", "/api/reviews/report");
+        MockHttpServletResponse hook = callWith(filter, token, "POST", "/api/hooks/pre-tool-use");
+        MockHttpServletResponse status = callWith(filter, token, "POST", "/api/status");
+        fleet.reportReview().report(reviewer.validation(), "{\"findings\": []}");
+        MockHttpServletResponse afterTheReport = callWith(filter, token, "POST", "/api/reviews/report");
+
+        assertThat(report.getStatus()).isEqualTo(200);
+        assertThat(hook.getStatus()).isEqualTo(200);
+        assertThat(status.getStatus()).isEqualTo(403);
+        assertThat(status.getContentAsString()).contains("a reviewer only answers its hooks and reports with edi review report.");
+        assertThat(fleet.jdbc().sql("select count(*) from rule_fired where rule = :rule").param("rule", Rule.REVIEWER_REACH.id())
+                .query(Long.class).single()).isOne();
+        assertThat(afterTheReport.getStatus()).isEqualTo(401);
+    }
+
+    private static MockHttpServletResponse callWith(ApiTokenFilter filter, String token, String method, String path)
+            throws IOException, ServletException {
+        MockHttpServletRequest request = new MockHttpServletRequest(method, path);
+        request.setServletPath(path);
+        request.setLocalPort(CORE_PORT);
+        request.addHeader("Authorization", "Bearer " + token);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        filter.doFilter(request, response, new MockFilterChain());
+        return response;
+    }
+
     private ApiTokenFilter filterOverTheHome() throws IOException {
         return new ApiTokenFilter(ApiToken.issuedInto(directory.resolve("core.token")), PrimaryLaunchKey.keptIn(directory.resolve("primary-launch.key")),
-                home.workerTokens(), home.primarySessions(), home.consoleAccess(), firings);
+                home.workerTokens(), home.reportReview(), home.primarySessions(), home.consoleAccess(), firings);
     }
 
     private Cookie consoleSessionOpened() {

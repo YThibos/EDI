@@ -24,6 +24,7 @@ import io.github.ythibos.edi.application.primary.PrimaryHooks;
 import io.github.ythibos.edi.application.primary.SessionStartDigest;
 import io.github.ythibos.edi.application.primary.SessionStartDigestQuery;
 import io.github.ythibos.edi.application.spark.CatchSpark;
+import io.github.ythibos.edi.application.validation.ReportReview;
 import io.github.ythibos.edi.application.worker.GuardToolCall;
 import io.github.ythibos.edi.application.worker.HookAnswer;
 import io.github.ythibos.edi.application.worker.ToolCall;
@@ -33,6 +34,7 @@ import io.github.ythibos.edi.domain.primary.LaunchOrigin;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.SessionStart;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
+import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.web.access.Caller;
 import io.github.ythibos.edi.web.access.NotPermitted;
@@ -58,6 +60,7 @@ class HookController {
     private static final String ASKS_THE_CAPTAIN = "AskUserQuestion";
 
     private final WorkerHooks workerHooks;
+    private final ReportReview reviews;
     private final PrimaryHooks primaryHooks;
     private final GuardToolCall guard;
     private final CatchSpark catchSpark;
@@ -69,10 +72,12 @@ class HookController {
     private final UndeliveredAnswersQuery undeliveredAnswers;
     private final JsonMapper json;
 
-    HookController(WorkerHooks workerHooks, PrimaryHooks primaryHooks, GuardToolCall guard, CatchSpark catchSpark, OpenTheSitrepAtSessionStart sitrep,
+    HookController(WorkerHooks workerHooks, ReportReview reviews, PrimaryHooks primaryHooks, GuardToolCall guard, CatchSpark catchSpark,
+            OpenTheSitrepAtSessionStart sitrep,
             SessionStartDigestQuery digests, SessionStartDigestText digestText, ReturnBriefText returnBriefText, TurnReports turnReports,
             UndeliveredAnswersQuery undeliveredAnswers, JsonMapper json) {
         this.workerHooks = workerHooks;
+        this.reviews = reviews;
         this.primaryHooks = primaryHooks;
         this.guard = guard;
         this.catchSpark = catchSpark;
@@ -93,6 +98,7 @@ class HookController {
         HookEvent hook = HookEvent.named(event);
         return switch (caller) {
             case Caller.WorkerCaller worker -> rendered(workerHook(hook, worker.worker(), payload));
+            case Caller.ReviewerCaller reviewer -> rendered(reviewerHook(hook, reviewer.validation(), payload));
             case Caller.Primary _, Caller.Standby _ -> primaryHook(hook, payload,
                     new PrimaryCall(claudePid, projectDirectory, paneWidth, ConsoleAddress.servedTo(request), originOf(launch)));
             case Caller.Terminal terminal -> rendered(guardedOutsideThePrimarySession(hook, payload, terminal));
@@ -110,6 +116,16 @@ class HookController {
             case STOP_FAILURE -> workerHooks.stopFailed(worker, textIn(payload, "error"), textIn(payload, "transcript_path"));
             case NOTIFICATION -> workerHooks.notified(worker, textIn(payload, "notification_type"));
             case SESSION_END -> workerHooks.sessionEnded(worker, textIn(payload, "reason"));
+        };
+    }
+
+    private HookAnswer reviewerHook(HookEvent hook, ValidationId validation, JsonNode payload) {
+        return switch (hook) {
+            case SESSION_START, USER_PROMPT_SUBMIT -> reviews.sessionSeen(validation, textIn(payload, "transcript_path"));
+            case PRE_TOOL_USE -> guard.checkForReviewer(validation, toolCallIn(payload));
+            case STOP -> reviews.stopping(validation);
+            case STOP_FAILURE -> reviews.stopFailed(validation, textIn(payload, "error"), textIn(payload, "transcript_path"));
+            case POST_TOOL_USE, NOTIFICATION, SESSION_END -> HookAnswer.PROCEED;
         };
     }
 

@@ -4,14 +4,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.application.validation.TaskValidations;
+import io.github.ythibos.edi.application.validation.TaskValidations.Reading;
+import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.CommandEvidence;
+import io.github.ythibos.edi.domain.validation.Finding;
+import io.github.ythibos.edi.domain.validation.FindingAction;
+import io.github.ythibos.edi.domain.validation.FindingSeverity;
+import io.github.ythibos.edi.domain.validation.ReviewRules;
+import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
@@ -19,6 +28,11 @@ import io.github.ythibos.edi.domain.validation.ValidationRole;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.validation.VerifyCheck;
 import io.github.ythibos.edi.domain.validation.VerifyCommand;
+import io.github.ythibos.edi.domain.worker.BootId;
+import io.github.ythibos.edi.domain.worker.LoginName;
+import io.github.ythibos.edi.domain.worker.TokenUsage;
+import io.github.ythibos.edi.domain.worker.UsageLimit;
+import io.github.ythibos.edi.domain.worker.WorkerWindow;
 import io.github.ythibos.edi.testing.ManualClock;
 import io.github.ythibos.edi.web.text.Moments;
 
@@ -38,11 +52,11 @@ class TaskValidationsTextTest {
         Validation failed = validation(1, "2222", ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
                 .withEvidence(QUICK_CHECKS.startedAt(STARTED).exitedWith(1, STARTED.plusSeconds(192)))
                 .withEvidence(PUBLISH_CHECK.startedAt(STARTED.plusSeconds(192)).exitedWith(0, STARTED.plusSeconds(194)))
-                .finished()).concluded();
+                .finished()).settledOnceEveryStageFinished();
         Validation running = validation(2, "3333", ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
                 .withEvidence(QUICK_CHECKS.startedAt(STARTED.plusSeconds(300))));
 
-        assertThat(text.text(new TaskValidations(LAMP, List.of(failed, running)))).isEqualTo("""
+        assertThat(text.text(new TaskValidations(LAMP, List.of(Reading.unreviewed(failed), Reading.unreviewed(running))))).isEqualTo("""
                 fit-lamp: 2 validations
 
                 Validation 1 at 2222, in shadow: failed
@@ -65,7 +79,7 @@ class TaskValidationsTextTest {
         Validation superseded = validation(1, "2222", ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
                 .withEvidence(QUICK_CHECKS.startedAt(STARTED))).superseded();
 
-        assertThat(text.text(new TaskValidations(LAMP, List.of(superseded)))).isEqualTo("""
+        assertThat(text.text(new TaskValidations(LAMP, List.of(Reading.unreviewed(superseded))))).isEqualTo("""
                 fit-lamp: 1 validation
 
                 Validation 1 at 2222, in shadow: superseded
@@ -74,6 +88,32 @@ class TaskValidationsTextTest {
                     the quick checks   ./mvnw -B -ntp test -Pfast            did not finish    /logs/1/quick-checks.log
                     the publish check  edi publish-check --range 1111..2222  not run           /logs/1/publish-check.log
                 """);
+    }
+
+    @Test
+    void printsTheReviewerOfEachValidationAndBesideAShadowOneTheReviewNoMistakesMadeOfTheSameHead() {
+        Validation shadow = validation(1, "2222", ValidationStage.verifying(List.of()).finished());
+        shadow = shadow.startingItsStage(ValidationStage.reviewing()).withStage(ValidationStage.reviewing().reviewed(List.of(
+                Finding.raised(FindingSeverity.ERROR, "src/Lamp.java", 12, "An explanatory comment.", FindingAction.FIX)))).settledOnceEveryStageFinished();
+        Reviewer reported = Reviewer.launched(shadow.id(), UUID.randomUUID(), LoginName.DEFAULT, new WorkerWindow("edi", 1, STARTED, "@1", 2), STARTED,
+                new BootId("boot"), new ReviewRules("abc123", List.of())).reported(new TokenUsage(100, 2000, 300, 40), STARTED.plusSeconds(600));
+        Validation running = validation(2, "3333", ValidationStage.verifying(List.of())).startingItsStage(ValidationStage.reviewing());
+        Reviewer parked = Reviewer.launched(running.id(), UUID.randomUUID(), LoginName.DEFAULT, new WorkerWindow("edi", 1, STARTED, "@2", 3), STARTED,
+                new BootId("boot"), ReviewRules.NONE).parkedOn(new UsageLimit("session limit", STARTED.plusSeconds(3600)), STARTED.plusSeconds(60));
+
+        String printed = text.text(new TaskValidations(LAMP, List.of(
+                new Reading(shadow, Optional.of(reported), Optional.of(List.of(new PipelineFinding("warning", "src/Lamp.java", 12, "Dim.", "auto-fix")))),
+                new Reading(running, Optional.of(parked), Optional.empty()))));
+
+        assertThat(printed).contains("""
+                  Review: failed
+                    error, fix: src/Lamp.java:12 An explanatory comment.
+                  Reviewer, round 1: reported, 2440 tokens, against the review rules at abc123
+                  No-mistakes' review at this head: 1 finding
+                    warning, auto-fix: src/Lamp.java:12 Dim.
+                """);
+        assertThat(printed).contains("  Reviewer, round 1: reviewing, against the review rules at no commit, parked on its session limit until"
+                + " 2026-12-02 10:00 UTC\n");
     }
 
     private static Validation validation(long id, String head, ValidationStage verify) {

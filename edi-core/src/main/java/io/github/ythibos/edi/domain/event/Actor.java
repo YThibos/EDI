@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.domain.event;
 
+import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
 public record Actor(String name) {
@@ -16,6 +17,10 @@ public record Actor(String name) {
 
     public static Actor worker(WorkerId worker) {
         return new Actor("worker:" + worker);
+    }
+
+    public static Actor reviewerOf(ValidationId validation) {
+        return new Actor("reviewer:" + validation.value());
     }
 
     @Override

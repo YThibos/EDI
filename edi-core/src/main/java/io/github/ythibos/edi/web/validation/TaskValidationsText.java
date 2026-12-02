@@ -1,12 +1,16 @@
 package io.github.ythibos.edi.web.validation;
 
 import java.time.Duration;
+import java.util.List;
 
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.validation.TaskValidations;
+import io.github.ythibos.edi.application.validation.TaskValidations.Reading;
+import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.validation.CommandEvidence;
 import io.github.ythibos.edi.domain.validation.Finding;
+import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.web.text.Moments;
@@ -35,8 +39,14 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
     @Override
     public String text(TaskValidations validations) {
         Table table = new Table(INDENT).line(validations.task() + ": " + Words.quantity(validations.validations().size(), "validation"));
-        validations.validations().forEach(validation -> validationOf(validation, table));
+        validations.validations().forEach(reading -> readingOf(reading, table));
         return table.text();
+    }
+
+    private void readingOf(Reading reading, Table table) {
+        validationOf(reading.validation(), table);
+        reading.reviewer().ifPresent(reviewer -> table.line("  " + reviewerOf(reviewer)));
+        reading.pipelineFindings().ifPresent(findings -> pipelineReviewOf(findings, table));
     }
 
     private void validationOf(Validation validation, Table table) {
@@ -79,6 +89,38 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
         }
         long seconds = duration.toSeconds();
         return seconds < SECONDS_IN_A_MINUTE ? seconds + "s" : seconds / SECONDS_IN_A_MINUTE + "m " + seconds % SECONDS_IN_A_MINUTE + "s";
+    }
+
+    private String reviewerOf(Reviewer reviewer) {
+        return "Reviewer, round " + reviewer.round() + ": " + progressOf(reviewer) + ", against the review rules at " + rulesOf(reviewer)
+                + parkOf(reviewer);
+    }
+
+    private static String progressOf(Reviewer reviewer) {
+        if (reviewer.isReviewing()) {
+            return "reviewing";
+        }
+        return (reviewer.reported() ? "reported" : "ended without a report") + ", " + reviewer.tokens().total() + " tokens";
+    }
+
+    private static String rulesOf(Reviewer reviewer) {
+        return reviewer.rulesCommit() == null ? "no commit" : reviewer.rulesCommit();
+    }
+
+    private String parkOf(Reviewer reviewer) {
+        if (!reviewer.isParked()) {
+            return "";
+        }
+        return ", parked on its " + reviewer.limitPark().limit().name() + " until " + moments.minute(reviewer.limitPark().limit().resetsAt());
+    }
+
+    private static void pipelineReviewOf(List<PipelineFinding> findings, Table table) {
+        table.line("  No-mistakes' review at this head: " + Words.quantity(findings.size(), "finding"));
+        findings.forEach(finding -> table.line(INDENT + pipelineFindingOf(finding)));
+    }
+
+    private static String pipelineFindingOf(PipelineFinding finding) {
+        return finding.severity() + ", " + finding.action() + ": " + finding.place().map(place -> place + " ").orElse("") + finding.description();
     }
 
     private static String findingOf(Finding finding) {

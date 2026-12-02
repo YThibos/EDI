@@ -23,6 +23,7 @@ import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
+import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.application.authority.CaptainsWordEvidence;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
@@ -33,6 +34,7 @@ import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ToolCallRefused;
 import io.github.ythibos.edi.domain.guard.GuardRefusal;
+import io.github.ythibos.edi.domain.guard.ReadingPrograms;
 import io.github.ythibos.edi.domain.guard.SecretReads;
 import io.github.ythibos.edi.domain.guard.Secrets;
 import io.github.ythibos.edi.domain.guard.SettingsWrites;
@@ -43,6 +45,8 @@ import io.github.ythibos.edi.domain.rule.RuleFired;
 import io.github.ythibos.edi.domain.rule.RuleOutcome;
 import io.github.ythibos.edi.domain.rule.RuleReason;
 import io.github.ythibos.edi.domain.task.BaseBranch;
+import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
 @Service
@@ -58,6 +62,7 @@ public class GuardToolCall {
 
     private final EdiHome home;
     private final WorkerContext context;
+    private final ValidationStore validations;
     private final ProjectRegistry registry;
     private final DispatchStore dispatches;
     private final MachineProfile machine;
@@ -68,11 +73,12 @@ public class GuardToolCall {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public GuardToolCall(EdiHome home, WorkerContext context, ProjectRegistry registry, DispatchStore dispatches, MachineProfile machine,
-            CaptainsWordEvidence captainsWord, WorkerRuntime runtime, EventLog events, FiredRules firedRules, Clock clock,
+    public GuardToolCall(EdiHome home, WorkerContext context, ValidationStore validations, ProjectRegistry registry, DispatchStore dispatches,
+            MachineProfile machine, CaptainsWordEvidence captainsWord, WorkerRuntime runtime, EventLog events, FiredRules firedRules, Clock clock,
             TransactionTemplate transaction) {
         this.home = home;
         this.context = context;
+        this.validations = validations;
         this.registry = registry;
         this.dispatches = dispatches;
         this.machine = machine;
@@ -87,6 +93,12 @@ public class GuardToolCall {
     public HookAnswer checkForWorker(WorkerId worker, ToolCall call) {
         Optional<GuardRefusal> refusal = refusalForWorker(worker, call);
         refusal.ifPresent(refused -> recordTheRefusalOf(worker, refused));
+        return refusal.map(GuardToolCall::denial).orElse(HookAnswer.PROCEED);
+    }
+
+    public HookAnswer checkForReviewer(ValidationId validation, ToolCall call) {
+        Optional<GuardRefusal> refusal = refusalForReviewer(validation, call);
+        refusal.ifPresent(refused -> recordTheRefusalOf(validation, refused));
         return refusal.map(GuardToolCall::denial).orElse(HookAnswer.PROCEED);
     }
 
@@ -116,6 +128,26 @@ public class GuardToolCall {
         transaction.executeWithoutResult(_ ->
                 events.record(new ToolCallRefused(worker.task(), worker, refused.rule()), Actor.worker(worker), clock.now()));
         firedRules.record(RuleFired.refused(refused.rule(), Actor.worker(worker), worker.task(), refused.judgement()));
+    }
+
+    private Optional<GuardRefusal> refusalForReviewer(ValidationId validation, ToolCall call) {
+        if (call.readsAFile()) {
+            return secretRead(call.file(), secretsKeptFromAWorkersRead());
+        }
+        if (call.searchesForFiles()) {
+            return searchReachingASecret(call);
+        }
+        if (call.writesAFile()) {
+            return ReadingPrograms.refusalForWriting();
+        }
+        Workplace workplace = transaction.execute(_ -> context.of(validations.get(validation).task()));
+        return shellRefusal(call, basesOf(workplace), secretsKeptFromAWorkersShell(call), true)
+                .or(() -> call.runsAShellCommand() ? ReadingPrograms.refusalFor(call.command()) : Optional.empty());
+    }
+
+    private void recordTheRefusalOf(ValidationId validation, GuardRefusal refused) {
+        TaskId task = transaction.execute(_ -> validations.get(validation).task());
+        firedRules.record(RuleFired.refused(refused.rule(), Actor.reviewerOf(validation), task, refused.judgement()));
     }
 
     private Optional<GuardRefusal> refusalForPrimary(ToolCall call) {

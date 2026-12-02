@@ -49,6 +49,7 @@ import picocli.CommandLine.Spec;
             DeliverCommand.class,
             ValidateCommand.class,
             ValidationCommand.class,
+            ReviewCommand.class,
             MergedCommand.class,
             CleanupCommand.class,
             BoardCommand.class,
@@ -69,6 +70,7 @@ public final class Edi implements Runnable {
     private static final String TOKEN_FILE = "EDI_TOKEN_FILE";
     private static final String WORKER = "EDI_WORKER";
     private static final String WORKER_ROLE = "worker";
+    private static final String REVIEWER_ROLE = "reviewer";
     private static final String WORKER_TOKEN_FILE = "access.worker-token-file";
     private static final String COMMAND_ARGUMENTS = "command.arguments";
     private static final String USER_HOME = "HOME";
@@ -207,10 +209,14 @@ public final class Edi implements Runnable {
     }
 
     private boolean runsInAWorkersWindow() {
-        return WORKER_ROLE.equals(environment.get("EDI_ROLE")) || isSet(WORKER) || isSet("EDI_TASK_ID");
+        return WORKER_ROLE.equals(environment.get("EDI_ROLE")) || REVIEWER_ROLE.equals(environment.get("EDI_ROLE")) || isSet(WORKER)
+                || isSet("EDI_TASK_ID");
     }
 
     private String whoseWindow() {
+        if (REVIEWER_ROLE.equals(environment.get("EDI_ROLE"))) {
+            return "a reviewer's";
+        }
         return isSet(WORKER) ? "worker " + environment.get(WORKER) + "'s" : "a worker's";
     }
 }
