@@ -418,6 +418,32 @@ class FollowMergesTest {
     }
 
     @Test
+    void steersNoTaskWhoseOwnRequestMergedInTheSameRound() throws IOException {
+        DispatchOutcome lamp = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository lampCopy = DeliveryFixtures.committedIn(lamp, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        Worker lampWorker = DeliveryFixtures.deliveredAsADraft(home, lamp);
+        home.clock().advance(Duration.ofMinutes(1));
+        DispatchOutcome horn = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-horn", "harness", "HRN-4"));
+        FixtureRepository hornCopy = DeliveryFixtures.committedIn(horn, "horn.txt", "loud\n", "HRN-4 Fit the horn");
+        Worker hornWorker = DeliveryFixtures.deliveredAsADraft(home, horn);
+        home.clock().advance(Duration.ofMinutes(1));
+        DispatchOutcome mirror = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-mirror", "harness", "HRN-5"));
+        DeliveryFixtures.committedIn(mirror, "mirror.txt", "clear\n", "HRN-5 Fit the mirror");
+        Worker mirrorWorker = DeliveryFixtures.deliveredAsADraft(home, mirror);
+        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), squashedOntoMain(lampCopy));
+        home.forge().merges(home.deliveries().of(HORN).orElseThrow().address(), squashedOntoMain(hornCopy));
+
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(home.events().stagesOf(LAMP)).extracting(StageReached::stage).contains(TaskStage.MERGED).doesNotContain(TaskStage.CHANGING);
+        assertThat(home.events().stagesOf(HORN)).extracting(StageReached::stage).contains(TaskStage.MERGED).doesNotContain(TaskStage.CHANGING);
+        assertThat(home.workerInbox().read(lampWorker.id())).isEmpty();
+        assertThat(home.workerInbox().read(hornWorker.id())).isEmpty();
+        assertThat(home.tasks().get(MIRROR).stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(home.workerInbox().read(mirrorWorker.id())).hasSize(1);
+    }
+
+    @Test
     void leavesADeliveredScoutOfTheProjectAloneWhenARequestMerges() throws IOException {
         DispatchOutcome lamp = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         FixtureRepository lampCopy = DeliveryFixtures.committedIn(lamp, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");

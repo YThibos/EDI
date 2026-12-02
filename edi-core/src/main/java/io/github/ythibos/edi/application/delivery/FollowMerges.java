@@ -115,9 +115,10 @@ public class FollowMerges {
     }
 
     public void watchTheOpenDrafts() {
-        transaction.execute(_ -> deliveries.inState(MergeRequestState.OPEN)).stream()
+        followedThrough(transaction.execute(_ -> deliveries.inState(MergeRequestState.OPEN)).stream()
                 .filter(this::isInFlight)
-                .forEach(this::observedOnItsOwn);
+                .flatMap(delivery -> observedOnItsOwn(delivery).stream())
+                .toList());
     }
 
     public void finishEarlierMerges() {
@@ -227,8 +228,12 @@ public class FollowMerges {
     }
 
     private MergedWork followed(Delivery delivery, MergeRequestView view, Actor actor) {
+        return followedOnceRecorded(recordedAsLanded(delivery, view, actor), view, actor);
+    }
+
+    private Delivery recordedAsLanded(Delivery delivery, MergeRequestView view, Actor actor) {
         RequestMerged merge = followedMergeOf(delivery.task(), view);
-        return cleanedUpOnceMerged(announcedOnce(transaction.execute(_ -> recordedAsMerged(delivery, view, merge, actor))), actor);
+        return transaction.execute(_ -> recordedAsMerged(delivery, view, merge, actor));
     }
 
     private RequestMerged followedMergeOf(TaskId task, MergeRequestView view) {
@@ -236,18 +241,13 @@ public class FollowMerges {
         return new RequestMerged(view.headCommit(), landedWork.commitsAfter(workplace, view.headCommit()));
     }
 
-    private LandingRecording recordedAsMerged(Delivery delivery, MergeRequestView view, RequestMerged merge, Actor actor) {
+    private Delivery recordedAsMerged(Delivery delivery, MergeRequestView view, RequestMerged merge, Actor actor) {
         Instant now = clock.now();
         Delivery merged = records.observed(delivery, view, now);
         events.record(new DraftMerged(delivery.task(), view.address(), view.landedCommit()), actor, now);
         Task task = movedToMerged(delivery.task(), view, merge, actor, now);
         refreshes.awaitTheMergeOf(task, view, now);
-        return new LandingRecording(merged, baseMoves.afterTheMergeOf(view, actor, now));
-    }
-
-    private Delivery announcedOnce(LandingRecording recorded) {
-        recorded.steers().forEach(steering::announced);
-        return recorded.delivery();
+        return merged;
     }
 
     private Task movedToMerged(TaskId id, MergeRequestView view, RequestMerged merge, Actor actor, Instant now) {
@@ -258,6 +258,15 @@ public class FollowMerges {
             followUp.askAbout(merged, new WorkAfterTheMergedHead(id, view, change.notLanded()), now);
         }
         return merged;
+    }
+
+    private MergedWork followedOnceRecorded(Delivery merged, MergeRequestView view, Actor actor) {
+        othersSteeredOnceTheBaseMoved(view, actor);
+        return cleanedUpOnceMerged(merged, actor);
+    }
+
+    private void othersSteeredOnceTheBaseMoved(MergeRequestView merged, Actor actor) {
+        transaction.execute(_ -> baseMoves.afterTheMergeOf(merged, actor, clock.now())).forEach(steering::announced);
     }
 
     private MergedWork cleanedUpOnceMerged(Delivery merged, Actor actor) {
@@ -332,8 +341,8 @@ public class FollowMerges {
 
     private MergedWork recordedAndFollowed(TaskId task, MergeRequestView request, Actor actor) {
         RequestMerged merge = followedMergeOf(task, request);
-        LandingRecording recorded = transaction.execute(_ -> recordedAsMerged(records.recorded(task, request, actor), request, merge, actor));
-        return cleanedUpOnceMerged(announcedOnce(recorded), actor);
+        Delivery merged = transaction.execute(_ -> recordedAsMerged(records.recorded(task, request, actor), request, merge, actor));
+        return followedOnceRecorded(merged, request, actor);
     }
 
     private void followedAsTheForgeShowsIt(Workplace workplace) {
@@ -341,7 +350,8 @@ public class FollowMerges {
         if (transaction.execute(_ -> records.awaitsTheRequestOf(workplace))) {
             records.requestFrom(workplace).ifPresent(request -> followedOnceFound(task, request, Actor.CORE));
         } else {
-            transaction.execute(_ -> records.followedDeliveryOf(task)).filter(Delivery::isOpen).ifPresent(this::observed);
+            followedThrough(transaction.execute(_ -> records.followedDeliveryOf(task)).filter(Delivery::isOpen)
+                    .flatMap(this::observed).stream().toList());
         }
     }
 
@@ -377,22 +387,33 @@ public class FollowMerges {
         readAndStaged(transaction.execute(_ -> records.observed(recorded, request, clock.now())));
     }
 
-    private void observedOnItsOwn(Delivery delivery) {
+    private Optional<MergeRequestView> observedOnItsOwn(Delivery delivery) {
         try {
-            observed(delivery);
+            return observed(delivery);
         } catch (Refusal | ProgramFailure unobservable) {
             LOG.warn("Could not watch the draft of {}: {}", delivery.task(), unobservable.getMessage());
+            return Optional.empty();
         }
     }
 
-    private void observed(Delivery delivery) {
+    private Optional<MergeRequestView> observed(Delivery delivery) {
         MergeRequestView view = viewOf(delivery);
         if (landsOnTheBase(delivery.task(), view)) {
-            followed(delivery, view, Actor.CORE);
-        } else if (view.state() == MergeRequestState.CLOSED) {
+            recordedAsLanded(delivery, view, Actor.CORE);
+            return Optional.of(view);
+        }
+        if (view.state() == MergeRequestState.CLOSED) {
             noticeAClosure(delivery, view, Actor.CORE);
         } else {
             keptAsTheForgeShowsIt(delivery, view);
+        }
+        return Optional.empty();
+    }
+
+    private void followedThrough(List<MergeRequestView> recordedMerges) {
+        recordedMerges.forEach(merged -> othersSteeredOnceTheBaseMoved(merged, Actor.CORE));
+        if (!recordedMerges.isEmpty()) {
+            finishEarlierMerges();
         }
     }
 
@@ -415,9 +436,6 @@ public class FollowMerges {
             LOG.warn("The clean-up of {} stopped: {}", task, failed.getMessage());
             return CleanUp.stoppedBy(failed);
         }
-    }
-
-    private record LandingRecording(Delivery delivery, List<StoredSteer> steers) {
     }
 
     private record FoundRequest(TaskId task, MergeRequestView request) {
