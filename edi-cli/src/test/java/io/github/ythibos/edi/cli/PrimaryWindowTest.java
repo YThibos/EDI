@@ -3,6 +3,7 @@ package io.github.ythibos.edi.cli;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -15,27 +16,31 @@ class PrimaryWindowTest {
             "launch-key-of-the-primary", null);
 
     @Test
-    void opensTheSessionAttachedWithItsHomeAndTheLaunchKeyInItsEnvironmentAndTitlesTheTerminalWithItsName() {
+    void opensTheTitledSessionDetachedThenAttachesTheTerminalToItFromOutsideTmux() {
         PrimaryWindow outsideTmux = new PrimaryWindow(Map.of(), HOME, UpLaunch.WITH_THE_BOARD);
 
-        assertThat(outsideTmux.newSession(LAUNCH)).containsExactly("tmux", "new-session", "-s", "edi-261028-0737", "-c", "/edi/home",
-                "-e", "EDI_HOME=/edi/home", "-e", "EDI_PRIMARY_LAUNCH_KEY=launch-key-of-the-primary",
-                "env", "EDI_PRIMARY_LAUNCH=edi-up",
-                "claude", "--settings", "/edi/home/settings.json",
-                ";", "set-option", "-t", "edi-261028-0737", "set-titles", "on",
-                ";", "set-option", "-t", "edi-261028-0737", "set-titles-string", "#S");
+        assertThat(outsideTmux.openingSteps(LAUNCH)).containsExactly(
+                List.of("tmux", "new-session", "-d", "-s", "edi-261028-0737", "-c", "/edi/home",
+                        "-e", "EDI_HOME=/edi/home", "-e", "EDI_PRIMARY_LAUNCH_KEY=launch-key-of-the-primary",
+                        "env", "EDI_PRIMARY_LAUNCH=edi-up",
+                        "claude", "--settings", "/edi/home/settings.json",
+                        ";", "set-option", "-t", "edi-261028-0737", "set-titles", "on",
+                        ";", "set-option", "-t", "edi-261028-0737", "set-titles-string", "#S"),
+                List.of("tmux", "attach-session", "-t", "edi-261028-0737"));
     }
 
     @Test
-    void opensTheSessionDetachedInsideTmuxAndStillTitlesTheTerminalWithItsName() {
+    void opensTheTitledSessionDetachedThenSwitchesTheCurrentClientToItInsideTmux() {
         PrimaryWindow insideTmux = new PrimaryWindow(Map.of("TMUX", "/tmp/tmux-1000/default,1,0"), HOME, UpLaunch.WITH_THE_BOARD);
 
-        assertThat(insideTmux.newSession(LAUNCH)).containsExactly("tmux", "new-session", "-d", "-s", "edi-261028-0737", "-c", "/edi/home",
-                "-e", "EDI_HOME=/edi/home", "-e", "EDI_PRIMARY_LAUNCH_KEY=launch-key-of-the-primary",
-                "env", "EDI_PRIMARY_LAUNCH=edi-up",
-                "claude", "--settings", "/edi/home/settings.json",
-                ";", "set-option", "-t", "edi-261028-0737", "set-titles", "on",
-                ";", "set-option", "-t", "edi-261028-0737", "set-titles-string", "#S");
+        assertThat(insideTmux.openingSteps(LAUNCH)).containsExactly(
+                List.of("tmux", "new-session", "-d", "-s", "edi-261028-0737", "-c", "/edi/home",
+                        "-e", "EDI_HOME=/edi/home", "-e", "EDI_PRIMARY_LAUNCH_KEY=launch-key-of-the-primary",
+                        "env", "EDI_PRIMARY_LAUNCH=edi-up",
+                        "claude", "--settings", "/edi/home/settings.json",
+                        ";", "set-option", "-t", "edi-261028-0737", "set-titles", "on",
+                        ";", "set-option", "-t", "edi-261028-0737", "set-titles-string", "#S"),
+                List.of("tmux", "switch-client", "-t", "edi-261028-0737"));
     }
 
     @Test
@@ -43,7 +48,7 @@ class PrimaryWindowTest {
         UUID earlier = UUID.fromString("0f6c3b2a-0000-4000-8000-00000000c0de");
         PrimaryWindow outsideTmux = new PrimaryWindow(Map.of(), HOME, UpLaunch.WITH_THE_BOARD);
 
-        assertThat(outsideTmux.newSession(LAUNCH.resuming(earlier))).containsExactly("tmux", "new-session", "-s", "edi-261028-0737", "-c", "/edi/home",
+        assertThat(outsideTmux.newSession(LAUNCH.resuming(earlier))).containsExactly("tmux", "new-session", "-d", "-s", "edi-261028-0737", "-c", "/edi/home",
                 "-e", "EDI_HOME=/edi/home", "-e", "EDI_PRIMARY_LAUNCH_KEY=launch-key-of-the-primary",
                 "env", "EDI_PRIMARY_LAUNCH=edi-up",
                 "claude", "--settings", "/edi/home/settings.json",
