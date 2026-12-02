@@ -133,6 +133,10 @@ class ReadingProgramsTest {
         "sed 's/brass/steel/w lamp.bak' lamp.txt",
         "sed '1e rm lamp.txt' lamp.txt",
         "sed -n -e p -e 'W lamp.bak' lamp.txt",
+        "sed -n ':x w lamp.bak' lamp.txt",
+        "sed -n 'b x e rm lamp.txt' lamp.txt",
+        "sed -n ':x\tw lamp.bak' lamp.txt",
+        "sed -n 'b x\nW lamp.bak\n:x' lamp.txt",
         "sed -f fix.sed lamp.txt",
         "sort -o sorted.txt lamp.txt",
         "uniq lamp.txt unique.txt",
@@ -183,7 +187,13 @@ class ReadingProgramsTest {
         "sed -n 1p *",
         "cat lamp.[tb]xt",
         "cat lamp.{txt,bak}",
-        "cat lamp.@(txt|bak)"
+        "cat lamp.@(txt|bak)",
+        "rg $'\\x2d-pre=./t.sh' x .",
+        "printf $'\\x2dv' PATH %s ./bin; git log",
+        "git log -1 $'\\x2d-output=/tmp/x'",
+        "find . $'\\x2dexec' ./tool.sh $'\\x3b'",
+        "sort $'\\x2do' out in",
+        "cat $'lamp.txt'"
     })
     void refusesACommandWhoseWordsTheShellExpands(String command) {
         assertRefused(command);
@@ -222,6 +232,8 @@ class ReadingProgramsTest {
         "sed -n '1,20p' lamp.txt",
         "sed 's/foo/example/' lamp.txt",
         "sed -ne '/brass/p' lamp.txt",
+        "sed ':a;N;$!ba;s/\\n/ /g' lamp.txt",
+        "sed -n '/brass/b end; p; :end' lamp.txt",
         "awk 'NR > 1' lamp.txt",
         "awk '$3 > 100 {print $1}' report.txt",
         "awk -F'|' '{print $2}' docs/rules.md",

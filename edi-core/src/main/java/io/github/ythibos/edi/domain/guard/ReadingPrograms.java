@@ -91,7 +91,7 @@ public final class ReadingPrograms {
     }
 
     private static boolean isLiteral(ShellWord word) {
-        return !word.isSubstituted() && !word.text().contains(ARITHMETIC) && !holdsAnOpenExpansion(word.pattern());
+        return !word.isSubstituted() && !word.ansiCQuoted() && !word.text().contains(ARITHMETIC) && !holdsAnOpenExpansion(word.pattern());
     }
 
     private static boolean holdsAnOpenExpansion(String pattern) {

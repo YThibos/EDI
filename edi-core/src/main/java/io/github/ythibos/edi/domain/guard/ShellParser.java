@@ -297,7 +297,7 @@ final class ShellParser {
             if (current() == '\\' && position + 1 < text.length()) {
                 position++;
             }
-            written.quoted(current());
+            written.quotedAnsiC(current());
             position++;
         }
         position = Math.min(position + 1, text.length());
@@ -414,6 +414,7 @@ final class ShellParser {
 
         private final StringBuilder text = new StringBuilder();
         private final StringBuilder pattern = new StringBuilder();
+        private boolean ansiCQuoted;
 
         void open(char character) {
             text.append(character);
@@ -432,12 +433,17 @@ final class ShellParser {
             pattern.append(character);
         }
 
+        void quotedAnsiC(char character) {
+            ansiCQuoted = true;
+            quoted(character);
+        }
+
         String text() {
             return text.toString();
         }
 
         ShellWord word(List<ShellCommand> substitutions, Redirection redirection) {
-            return new ShellWord(text(), pattern.toString(), substitutions, redirection);
+            return new ShellWord(text(), pattern.toString(), substitutions, redirection, ansiCQuoted);
         }
     }
 }

@@ -14,7 +14,8 @@ final class SedProgram {
     private static final String WRITING_OR_RUNNING_FLAGS = "we";
     private static final String COMMANDS_TAKING_THE_LINE = "aicrR#";
     private static final String COMMANDS_TAKING_A_LABEL = "btTv:";
-    private static final String LABEL_ENDS = ";\n";
+    private static final String BLANKS = " \t";
+    private static final String LABEL_ENDS = "; \t\n";
     private static final String LINE_END = "\n";
     private static final String BETWEEN_COMMANDS = " \t\n;{}!0123456789$,~+";
     private static final String REGEX_ADDRESS_FLAGS = "IM";
@@ -109,8 +110,15 @@ final class SedProgram {
         } else if (COMMANDS_TAKING_THE_LINE.indexOf(command) >= 0) {
             skipToAnyOf(LINE_END);
         } else if (COMMANDS_TAKING_A_LABEL.indexOf(command) >= 0) {
-            skipToAnyOf(LABEL_ENDS);
+            skipALabel();
         }
+    }
+
+    private void skipALabel() {
+        while (position < script.length() && BLANKS.indexOf(script.charAt(position)) >= 0) {
+            position++;
+        }
+        skipToAnyOf(LABEL_ENDS);
     }
 
     private void skipToAnyOf(String ends) {
