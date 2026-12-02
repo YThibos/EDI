@@ -26,6 +26,7 @@ The reading programs are git with only its reading subcommands, the listing form
 `uniq` takes at most one file, `sed` runs no script with a command that writes or runs (`SedProgram`), and `awk` runs no program whose text holds a `>` or a `|` after a `print` or `printf`, a `system`, a `getline` after a `|`, or an `@` (`AwkProgram`).
 Every other program is refused, and so is a program given by a path, such as `./run.sh`, a shell given a script file, a variable assignment, such as a `GIT_*` or `PAGER` one before git or `printf -v`, and a redirection that writes a file.
 A reviewer's commands run only literal words, so every option the guard judges is the option that runs: a word that holds a command or process substitution, a parameter or arithmetic expansion, an ANSI-C quote such as `$'\x2d'`, whose escapes the shell decodes, or an unquoted glob or brace is refused, while text in single or double quotes stays literal.
+A reviewer's here-documents expand nothing either: a script, or the command string of `sh -c` or `bash -c`, whose here-document has an unquoted delimiter and a body holding a `$` or a backtick is refused, while a body under `<<'EOF'` or `<<"EOF"` stays literal.
 `ClaudeCommandLine` launches the reviewer with git's `safe.bareRepository=explicit` (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_0` and `GIT_CONFIG_VALUE_0`, set after the inherited ones are unset), so a directory the change lays out as a bare repository, whose configuration could name a program, is never one git enters from `git -C` or `cd`.
 A reviewer's token reaches only `/api/hooks/` and `/api/reviews/`, refused otherwise under `access.reviewer-reach`, and stops working once its review is over.
 The reviewer reports once with `edi review report --findings -`: `ReviewReport` refuses under `delivery.review-report` a report that is not `{"findings": [...]}` of findings with a severity, a description and an action, naming the field it refused, and `ReportReview` records the findings, the reviewer's tokens from its transcript and the end of its session, and closes its window.
@@ -68,6 +69,7 @@ Leaving shadow findings on the validation compares EDI's reviewer with no-mistak
 - Good: every finding names the commit of the rules it was judged against.
 - Bad: a validation now stays running until its reviewer reports, so a shadow project spends a review session per head on top of no-mistakes' own.
 - Bad: a reading tool the allowlist lacks is refused until it is added to `ReadingPrograms`.
+- Bad: the workers' guard shares the parser's here-document gap, a command substitution inside a parameter or arithmetic expansion of an unquoted here-document body, which this change closes for the reviewer only and leaves to the workers' guard.
 
 ## When to revisit
 
@@ -81,3 +83,4 @@ When the fix loop lets the worker answer findings and the reviewer re-reads a fi
 - 02/12/2026: on the review of this slice the captain chose that the reviewer's shell runs only the reading programs of one allowlist, after a denylist let through programs the change itself ships (EDI-145).
 - 02/12/2026: the review found options produced by expansions and awk pipes hidden in literals, so a reviewer's commands run only literal words and awk is judged on its raw text (EDI-145).
 - 02/12/2026: the review found options hidden in ANSI-C quotes and sed commands after a label ended by a blank, so a word with an ANSI-C quote is refused and a sed label ends at a blank (EDI-145).
+- 02/12/2026: the review found a command substitution run from an unquoted here-document body, so a reviewer's here-document whose body holds a `$` or a backtick must have a quoted delimiter (EDI-145).

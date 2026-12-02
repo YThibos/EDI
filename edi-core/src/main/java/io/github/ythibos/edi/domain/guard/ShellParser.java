@@ -15,6 +15,7 @@ final class ShellParser {
     private static final String WORD_BREAKS = " \t\n;&|()<>";
     private static final String DOUBLE_QUOTE_ESCAPES = "\"\\$`\n";
     private static final String HEREDOC_ESCAPES = "\\$`\n";
+    private static final String HEREDOC_EXPANSIONS = "$`";
     private static final String EXTENDED_GLOB_OPENERS = "?*+@!";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
     private static final String EMPTY_GROUP = "()";
@@ -32,6 +33,7 @@ final class ShellParser {
     private int position;
     private int openSubshells;
     private boolean closed;
+    private boolean expandsAHereDocument;
 
     private ShellParser(String text, int start, int nesting, boolean substitution) {
         if (nesting > DEEPEST_NESTING) {
@@ -47,6 +49,12 @@ final class ShellParser {
         ShellParser parser = new ShellParser(text, 0, nesting, false);
         parser.parse();
         return parser.commands;
+    }
+
+    static boolean expandsAHereDocument(String text) {
+        ShellParser parser = new ShellParser(text, 0, 0, false);
+        parser.parse();
+        return parser.expandsAHereDocument;
     }
 
     private void parse() {
@@ -160,10 +168,17 @@ final class ShellParser {
                 heredocs.remove();
                 position = Math.min(lineEnd + 1, text.length());
             } else if (heredoc.expanded()) {
+                noteAnExpansionIn(text.substring(position, lineEnd));
                 readExpandedBodyLine();
             } else {
                 position = Math.min(lineEnd + 1, text.length());
             }
+        }
+    }
+
+    private void noteAnExpansionIn(String bodyLine) {
+        if (bodyLine.chars().anyMatch(character -> HEREDOC_EXPANSIONS.indexOf(character) >= 0)) {
+            expandsAHereDocument = true;
         }
     }
 

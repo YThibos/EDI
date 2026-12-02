@@ -75,10 +75,14 @@ public final class ReadingPrograms {
 
     public static Optional<GuardRefusal> refusalFor(String script) {
         try {
-            return ShellScript.commandsIn(script).stream().allMatch(ReadingPrograms::onlyReads) ? Optional.empty() : refusalForWriting();
+            return scriptOnlyReads(script) ? Optional.empty() : refusalForWriting();
         } catch (UnreadableCommand unreadable) {
             return refusalForWriting();
         }
+    }
+
+    private static boolean scriptOnlyReads(String script) {
+        return !ShellParser.expandsAHereDocument(script) && ShellScript.commandsIn(script).stream().allMatch(ReadingPrograms::onlyReads);
     }
 
     private static boolean onlyReads(ShellCommand command) {
@@ -130,7 +134,8 @@ public final class ReadingPrograms {
 
     private static boolean runsOnlyACommandString(ShellCommand command) {
         List<String> arguments = command.argumentTexts();
-        return arguments.size() >= 2 && arguments.getFirst().equals(COMMAND_STRING) && !isAnOption(arguments.get(1));
+        return arguments.size() >= 2 && arguments.getFirst().equals(COMMAND_STRING) && !isAnOption(arguments.get(1))
+                && !ShellParser.expandsAHereDocument(arguments.get(1));
     }
 
     private static boolean isAnOption(String argument) {

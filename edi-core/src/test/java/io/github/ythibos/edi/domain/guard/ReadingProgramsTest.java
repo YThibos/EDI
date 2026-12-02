@@ -193,7 +193,11 @@ class ReadingProgramsTest {
         "git log -1 $'\\x2d-output=/tmp/x'",
         "find . $'\\x2dexec' ./tool.sh $'\\x3b'",
         "sort $'\\x2do' out in",
-        "cat $'lamp.txt'"
+        "cat $'lamp.txt'",
+        "cat <<EOF\n${x:-$(touch p)}\nEOF",
+        "cat <<EOF\n$(( $(touch p) ))\nEOF",
+        "edi review report --findings - <<EOF\n${x:-`touch p`}\nEOF",
+        "bash -c 'cat <<EOF\n${x:-$(touch p)}\nEOF'"
     })
     void refusesACommandWhoseWordsTheShellExpands(String command) {
         assertRefused(command);
@@ -260,7 +264,10 @@ class ReadingProgramsTest {
         "git log -1 'HEAD@{1}'",
         "awk '/brass\\/steel|copper/ {print $1}' lamp.txt",
         "edi review report --findings - <<'EOF'\n{\"findings\": []}\nEOF",
-        "printf '{\"findings\": []}' | edi review report --findings -"
+        "printf '{\"findings\": []}' | edi review report --findings -",
+        "edi review report --findings - <<'EOF'\n{\"findings\": [{\"description\": \"${x:-$(touch p)} runs touch\"}]}\nEOF",
+        "edi review report --findings - <<\"EOF\"\n{\"findings\": [{\"description\": \"costs $5\"}]}\nEOF",
+        "cat <<EOF\nno expansion here\nEOF"
     })
     void letsAReviewerReadTheChangeAndReportIt(String command) {
         assertThat(ReadingPrograms.refusalFor(command)).as(command).isEmpty();
