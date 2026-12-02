@@ -57,6 +57,9 @@ import io.github.ythibos.edi.domain.event.DomainEvent.SliceDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceNotDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SlicePlanned;
 import io.github.ythibos.edi.domain.event.DomainEvent.StageChanged;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerResumed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StageFinished;
 import io.github.ythibos.edi.domain.event.DomainEvent.StatusReported;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerAcknowledged;
@@ -167,6 +170,7 @@ public final class WakeRule {
                     WorkerStopRequested _, RecoveryCostRecorded _, DeliveryRefused _, DraftRecorded _, DraftOpened _, RequestTextRefused _, CloneRefreshed _,
                     ChangeAppliedToCaptain _, TaskCleanedUp _, TaskCostRecorded _, TaskCostRecounted _, PipelineRunSeen _, PipelineRunFinished _,
                     ValidationStarted _, StageFinished _, FindingsRaised _, ValidationPassed _, ValidationFailed _,
+                    ReviewerLaunched _, ReviewerParked _, ReviewerResumed _,
                     TicketCreated _, TicketChoiceRefused _, TicketAddedToSprint _, TicketLinked _, TicketTransitioned _, ResearchQueuedFirst _,
                     ReviewCounted _, BoardArmed _, BoardRoundPosted _, BoardClosed _, BoardRetired _, CaptainSaid _, ScoutPromoted _, SlicePlanned _, TaskDropped _,
                     WorkDiscarded _, TaskImported _, TaskAdopted _, DecisionKeptOpen _ -> Optional.empty();

@@ -54,6 +54,7 @@ import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerHealth;
 import io.github.ythibos.edi.domain.worker.WorkerWindow;
 import io.github.ythibos.edi.testing.Cards;
+import io.github.ythibos.edi.testing.FakeWorkerRuntime;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.TestProcesses;
@@ -178,7 +179,7 @@ class SupervisionAndRecoveryTest {
 
             Launch resumed = home.runtime().lastLaunch();
             assertThat(home.runtime().launches()).hasSize(launchesBeforeTheOutage + 1);
-            assertThat(resumed.worker()).isEqualTo(horn.id().next());
+            assertThat(FakeWorkerRuntime.workerOf(resumed)).isEqualTo(horn.id().next());
             assertThat(resumed.resumesTheSession()).isTrue();
             assertThat(resumed.session()).isEqualTo(horn.session());
             assertThat(numbersAndTasks(home.outageList().list())).containsExactly("1 fit-lamp", "3 ring-bell");

@@ -124,6 +124,9 @@ public sealed interface Confirmation {
     record Validating(Validation validation) implements Confirmation {
     }
 
+    record ReviewReported(Validation validation) implements Confirmation {
+    }
+
     record CoreStopping(List<Worker> stoppedWorkers) implements Confirmation {
 
         public CoreStopping {

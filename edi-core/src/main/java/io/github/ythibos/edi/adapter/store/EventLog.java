@@ -16,6 +16,9 @@ import org.springframework.stereotype.Component;
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.event.DomainEvent.FindingsRaised;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerResumed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StageFinished;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationPassed;
@@ -129,6 +132,7 @@ import io.github.ythibos.edi.domain.task.StageChange;
 import io.github.ythibos.edi.domain.task.StageReached;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
+import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.wake.Wake;
@@ -379,6 +383,11 @@ public class EventLog {
             case FindingsRaised raised -> withFindings(withStage(withValidation(payload, raised.validation()), raised.stage()), raised.stage());
             case ValidationPassed passed -> withValidation(payload, passed.validation());
             case ValidationFailed failed -> withValidation(payload, failed.validation());
+            case ReviewerLaunched launched -> withReviewer(withValidation(payload, launched.validation()), launched.reviewer());
+            case ReviewerParked parked -> withReviewer(withValidation(payload, parked.validation()), parked.reviewer())
+                    .put("limit", parked.reviewer().limitPark().limit().name())
+                    .put("resetsAt", Columns.text(parked.reviewer().limitPark().limit().resetsAt()));
+            case ReviewerResumed resumed -> withReviewer(withValidation(payload, resumed.validation()), resumed.reviewer());
             case TaskKeyed keyed -> payload.put("key", keyed.key().toString());
             case TicketCreated created -> payload.put("key", created.key().toString());
             case TicketChoiceRefused refused -> payload.put("because", refused.because());
@@ -500,6 +509,10 @@ public class EventLog {
                 .put("role", validation.role().word());
     }
 
+    private static ObjectNode withReviewer(ObjectNode payload, Reviewer reviewer) {
+        return payload.put("round", reviewer.round()).put("session", reviewer.session().toString());
+    }
+
     private static ObjectNode withStage(ObjectNode payload, ValidationStage stage) {
         return payload.put("stage", stage.name().word()).put("state", stage.state().word());
     }
@@ -511,7 +524,8 @@ public class EventLog {
                 .put("file", finding.file())
                 .put("line", finding.line())
                 .put("description", finding.description())
-                .put("action", finding.action().word()));
+                .put("action", finding.action().word())
+                .put("rulesCommit", finding.rulesCommit()));
         return payload;
     }
 

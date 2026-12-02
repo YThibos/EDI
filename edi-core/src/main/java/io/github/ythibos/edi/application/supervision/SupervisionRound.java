@@ -18,6 +18,8 @@ import io.github.ythibos.edi.application.presence.FollowThePresence;
 import io.github.ythibos.edi.application.presence.NoticeTheUnreadableCalendar;
 import io.github.ythibos.edi.application.rule.TakeInSpooledFirings;
 import io.github.ythibos.edi.application.tracker.TicketProposals;
+import io.github.ythibos.edi.application.validation.ReviewerLaunches;
+import io.github.ythibos.edi.application.validation.SuperviseReviewers;
 import io.github.ythibos.edi.application.validation.ValidationQueue;
 import io.github.ythibos.edi.application.worker.CheckMechanicalChange;
 import io.github.ythibos.edi.application.worker.NoticeFullContexts;
@@ -39,6 +41,8 @@ public class SupervisionRound implements AutoCloseable {
     private final DispatchEligibleSlices eligibleSlices;
     private final CheckMechanicalChange mechanicalChanges;
     private final ValidationQueue validations;
+    private final SuperviseReviewers reviewers;
+    private final ReviewerLaunches reviewerLaunches;
     private final NoticeFullContexts fullContexts;
     private final NoticeMissedStops missedStops;
     private final JudgeWorkers judgeWorkers;
@@ -57,7 +61,8 @@ public class SupervisionRound implements AutoCloseable {
 
     public SupervisionRound(NoticeOverdueSteers overdueSteers, NoticeMissedLaunches missedLaunches,
             LaunchDeferredDispatches deferredDispatches, DispatchEligibleSlices eligibleSlices, CheckMechanicalChange mechanicalChanges,
-            ValidationQueue validations, NoticeFullContexts fullContexts, NoticeMissedStops missedStops, JudgeWorkers judgeWorkers, ResumeAfterUsageLimits usageLimits,
+            ValidationQueue validations, SuperviseReviewers reviewers, ReviewerLaunches reviewerLaunches, NoticeFullContexts fullContexts,
+            NoticeMissedStops missedStops, JudgeWorkers judgeWorkers, ResumeAfterUsageLimits usageLimits,
             NoticeDueHolds dueHolds, TicketProposals ticketProposals,
             FollowThePresence presence, NoticeTheUnreadableCalendar unreadableCalendar, NoticeHeavyRunsAtOnce heavyRuns,
             RemindOfUnansweredQuestions unansweredQuestions, CloseDecisionRounds decisionRounds, TakeInSpooledFirings spooledFirings,
@@ -68,6 +73,8 @@ public class SupervisionRound implements AutoCloseable {
         this.eligibleSlices = eligibleSlices;
         this.mechanicalChanges = mechanicalChanges;
         this.validations = validations;
+        this.reviewers = reviewers;
+        this.reviewerLaunches = reviewerLaunches;
         this.fullContexts = fullContexts;
         this.missedStops = missedStops;
         this.judgeWorkers = judgeWorkers;
@@ -107,6 +114,8 @@ public class SupervisionRound implements AutoCloseable {
         attempt("dispatch the eligible slices of the plans", eligibleSlices::dispatchWhereThePlansHaveRoom);
         attempt("check mechanical changes", this::startTheMechanicalChecks);
         attempt("resume the validations a stop cut short", validations::resumeTheUnfinished);
+        attempt("supervise the reviewers", reviewers::supervise);
+        attempt("launch the next reviewer in turn", reviewerLaunches::launchTheNextInTurn);
         attempt("settle the tickets the captain chose", ticketProposals::settleEveryAnswered);
         attempt("follow the captain's presence", presence::follow);
         attempt("tell the captain the calendar cannot be read", unreadableCalendar::notice);

@@ -12,7 +12,6 @@ import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.TaskCostStore;
 import io.github.ythibos.edi.application.delivery.RecountedCosts.Recount;
 import io.github.ythibos.edi.application.port.Clock;
-import io.github.ythibos.edi.application.port.Pipeline;
 import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
@@ -25,15 +24,15 @@ public class RecountTaskCosts {
 
     private final TaskCostStore costs;
     private final WorkerContext context;
-    private final Pipeline pipeline;
+    private final PipelineReadings readings;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public RecountTaskCosts(TaskCostStore costs, WorkerContext context, Pipeline pipeline, EventLog events, Clock clock, TransactionTemplate transaction) {
+    public RecountTaskCosts(TaskCostStore costs, WorkerContext context, PipelineReadings readings, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.costs = costs;
         this.context = context;
-        this.pipeline = pipeline;
+        this.readings = readings;
         this.events = events;
         this.clock = clock;
         this.transaction = transaction;
@@ -62,7 +61,7 @@ public class RecountTaskCosts {
 
     private Optional<TokenUsage> spentByThePipelineOn(TaskCost cost) {
         Workplace workplace = transaction.execute(_ -> context.of(cost.task()));
-        return pipeline.tokensSpentOn(workplace.project().projectClone(), workplace.dispatch().branch());
+        return readings.tokensSpentOn(workplace);
     }
 
     private static boolean stillHeldByThePipeline(TokenUsage spend) {

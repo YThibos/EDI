@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.web.access;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -15,6 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import io.github.ythibos.edi.application.access.ConsoleAccess;
 import io.github.ythibos.edi.application.primary.PrimarySessions;
+import io.github.ythibos.edi.application.validation.ReportReview;
 import io.github.ythibos.edi.application.worker.WorkerTokens;
 import io.github.ythibos.edi.domain.primary.Standing;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -29,6 +31,7 @@ final class ApiTokenFilter extends OncePerRequestFilter {
     private static final Logger LOG = LoggerFactory.getLogger(ApiTokenFilter.class);
     private static final String API = "/api";
     private static final Set<String> OPEN_PATHS = Set.of("/api/health", "/api/console/session");
+    private static final List<String> REVIEWER_REACH = List.of("/api/hooks/", "/api/reviews/");
     private static final Set<String> READING_METHODS = Set.of("GET", "HEAD", "OPTIONS");
     private static final String BEARER = "Bearer ";
     private static final String SESSION = "EDI-Session";
@@ -42,15 +45,17 @@ final class ApiTokenFilter extends OncePerRequestFilter {
     private final ApiToken token;
     private final PrimaryLaunchKey launchKey;
     private final WorkerTokens workerTokens;
+    private final ReportReview reviews;
     private final PrimarySessions primarySessions;
     private final ConsoleAccess consoleAccess;
     private final CallerFirings firings;
 
-    ApiTokenFilter(ApiToken token, PrimaryLaunchKey launchKey, WorkerTokens workerTokens, PrimarySessions primarySessions, ConsoleAccess consoleAccess,
-            CallerFirings firings) {
+    ApiTokenFilter(ApiToken token, PrimaryLaunchKey launchKey, WorkerTokens workerTokens, ReportReview reviews, PrimarySessions primarySessions,
+            ConsoleAccess consoleAccess, CallerFirings firings) {
         this.token = token;
         this.launchKey = launchKey;
         this.workerTokens = workerTokens;
+        this.reviews = reviews;
         this.primarySessions = primarySessions;
         this.consoleAccess = consoleAccess;
         this.firings = firings;
@@ -71,6 +76,9 @@ final class ApiTokenFilter extends OncePerRequestFilter {
             String refusal = refusalOfAnUnknownCaller(bearer, request);
             firings.turnedAway(Rule.API_TOKEN, request, refusal);
             refuse(request, response, HttpStatus.UNAUTHORIZED, refusal);
+        } else if (isAReviewerOutsideItsReach(caller.get(), request)) {
+            firings.turnedAway(Rule.REVIEWER_REACH, caller.get(), Caller.ReviewerCaller.REACH);
+            refuse(request, response, HttpStatus.FORBIDDEN, "This call is refused: " + Caller.ReviewerCaller.REACH);
         } else if (isAConsoleChangeWithoutItsHeader(caller.get(), request)) {
             firings.turnedAway(Rule.CONSOLE_HEADER, caller.get(), CONSOLE_HEADER_REFUSAL);
             refuse(request, response, HttpStatus.FORBIDDEN, CONSOLE_HEADER_REFUSAL);
@@ -88,7 +96,13 @@ final class ApiTokenFilter extends OncePerRequestFilter {
         if (token.admits(presented)) {
             return Optional.of(homeTokenHolder(request));
         }
-        return workerTokens.workerHolding(presented).map(worker -> new Caller.WorkerCaller(worker.id()));
+        return workerTokens.workerHolding(presented).<Caller>map(worker -> new Caller.WorkerCaller(worker.id()))
+                .or(() -> reviews.reviewingWithToken(presented).map(reviewer -> new Caller.ReviewerCaller(reviewer.validation())));
+    }
+
+    private static boolean isAReviewerOutsideItsReach(Caller caller, HttpServletRequest request) {
+        String path = decodedPathOf(request);
+        return caller instanceof Caller.ReviewerCaller && REVIEWER_REACH.stream().noneMatch(path::startsWith);
     }
 
     private Caller homeTokenHolder(HttpServletRequest request) {

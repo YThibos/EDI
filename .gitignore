@@ -1,7 +1,7 @@
 target/
 personal/
-# The captain's symlink to EDI's home, to browse it beside the source.
-/.edi
+# The captain's symlink to EDI's home, to browse it beside the source, named apart from the tracked .edi directory.
+/.edi-home
 
 node_modules/
 .angular/

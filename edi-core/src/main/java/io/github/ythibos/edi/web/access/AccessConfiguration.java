@@ -14,6 +14,7 @@ import io.github.ythibos.edi.CoreInstanceLock;
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.application.access.ConsoleAccess;
 import io.github.ythibos.edi.application.primary.PrimarySessions;
+import io.github.ythibos.edi.application.validation.ReportReview;
 import io.github.ythibos.edi.application.worker.WorkerTokens;
 
 @Configuration(proxyBeanMethods = false)
@@ -39,9 +40,9 @@ class AccessConfiguration {
     }
 
     @Bean
-    FilterRegistrationBean<ApiTokenFilter> apiTokenFilter(ApiToken token, PrimaryLaunchKey launchKey, WorkerTokens workerTokens,
+    FilterRegistrationBean<ApiTokenFilter> apiTokenFilter(ApiToken token, PrimaryLaunchKey launchKey, WorkerTokens workerTokens, ReportReview reviews,
             PrimarySessions primarySessions, ConsoleAccess consoleAccess, CallerFirings firings) {
-        return new FilterRegistrationBean<>(new ApiTokenFilter(token, launchKey, workerTokens, primarySessions, consoleAccess, firings));
+        return new FilterRegistrationBean<>(new ApiTokenFilter(token, launchKey, workerTokens, reviews, primarySessions, consoleAccess, firings));
     }
 
     @Bean
