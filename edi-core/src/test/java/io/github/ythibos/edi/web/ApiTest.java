@@ -1004,25 +1004,25 @@ class ApiTest {
     @Test
     void recordsTheCaptainsWordForEffortAboveHighOnAPlanAndRefusesItOnAnUnknownPlanOrOnTaskAndPlanTogether() throws Exception {
         post("/api/plans", """
-                {"key":"HRN-50","title":"Light the pier","project":"harness","report":"docs/research/HRN-50-plan.md","decision":"D44",
+                {"key":"HRN-60","title":"Light the jetty","project":"harness","report":"docs/research/HRN-60-plan.md","decision":"D44",
                  "capacity":2,"effort":"xhigh","slices":[
-                  {"number":1,"title":"Fit the pier lamp","category":"implementation","key":"HRN-51"}]}""", TEXT);
+                  {"number":1,"title":"Fit the jetty lamp","category":"implementation","key":"HRN-61"}]}""", TEXT);
         UUID primary = UUID.randomUUID();
         primaryHook(primary, "session-start", "{}");
-        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"The pier plan runs at xhigh.\"}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"The jetty plan runs at xhigh.\"}");
 
-        HttpResponse<String> onThePlan = captainSaidInSession(primary, "{\"text\":\"The pier plan runs at xhigh.\",\"plan\":\"HRN-50\",\"for\":\"effort-above-high\"}");
-        HttpResponse<String> onAnUnknownPlan = captainSaidInSession(primary, "{\"text\":\"The pier plan runs at xhigh.\",\"plan\":\"HRN-98\",\"for\":\"effort-above-high\"}");
+        HttpResponse<String> onThePlan = captainSaidInSession(primary, "{\"text\":\"The jetty plan runs at xhigh.\",\"plan\":\"HRN-60\",\"for\":\"effort-above-high\"}");
+        HttpResponse<String> onAnUnknownPlan = captainSaidInSession(primary, "{\"text\":\"The jetty plan runs at xhigh.\",\"plan\":\"HRN-98\",\"for\":\"effort-above-high\"}");
         HttpResponse<String> onTheTaskAndThePlan = captainSaidInSession(primary,
-                "{\"text\":\"The pier plan runs at xhigh.\",\"plan\":\"HRN-50\",\"task\":\"fit-the-pier-lamp\",\"for\":\"effort-above-high\"}");
-        HttpResponse<String> withoutTheAct = captainSaidInSession(primary, "{\"text\":\"The pier plan runs at xhigh.\",\"plan\":\"HRN-50\"}");
+                "{\"text\":\"The jetty plan runs at xhigh.\",\"plan\":\"HRN-60\",\"task\":\"fit-the-jetty-lamp\",\"for\":\"effort-above-high\"}");
+        HttpResponse<String> withoutTheAct = captainSaidInSession(primary, "{\"text\":\"The jetty plan runs at xhigh.\",\"plan\":\"HRN-60\"}");
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
 
         assertThat(onThePlan.statusCode()).isEqualTo(200);
-        assertThat(onThePlan.body()).isEqualTo("Recorded the captain's word on the plan HRN-50 for this session: \"The pier plan runs at xhigh.\"\n");
+        assertThat(onThePlan.body()).isEqualTo("Recorded the captain's word on the plan HRN-60 for as long as the plan lasts: \"The jetty plan runs at xhigh.\"\n");
         assertRefusal(onAnUnknownPlan, 404, "No plan is known by HRN-98; edi plan add enters one.");
-        assertRefusal(onTheTaskAndThePlan, 400, "A word is on one task or on one plan, so --plan and --task do not go together.");
-        assertRefusal(withoutTheAct, 400, "The captain's word on the plan HRN-50 is for one act.");
+        assertRefusal(onTheTaskAndThePlan, 400, "The captain's word is on one task or on one plan, never both.");
+        assertRefusal(withoutTheAct, 400, "The captain's word on the plan HRN-60 is for one act.");
     }
 
     private void waitForAScout(TaskId ship, TaskId scout) {

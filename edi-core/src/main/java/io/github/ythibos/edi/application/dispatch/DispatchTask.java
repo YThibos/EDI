@@ -92,7 +92,7 @@ public class DispatchTask {
     public synchronized DispatchOutcome dispatch(TaskReference reference, DispatchRequest request, CallingSession calling, Actor actor) {
         requireTheCaptainsWordAboveTheEffortCeiling(reference, request, calling);
         Dispatching dispatching = transaction.execute(_ -> dispatching(reference, request));
-        requireTheCaptainsWordForTheEffortOfItsPlan(dispatching, calling);
+        requireTheCaptainsWordForTheEffortOfItsPlan(dispatching);
         return carriedOut(dispatching, actor);
     }
 
@@ -106,10 +106,8 @@ public class DispatchTask {
         }
     }
 
-    private void requireTheCaptainsWordForTheEffortOfItsPlan(Dispatching dispatching, CallingSession calling) {
-        if (dispatching.liftedByItsPlan()) {
-            captainsWord.requireSaidForActOnTask(calling, dispatching.dispatch().task(), CaptainWordAct.EFFORT_ABOVE_HIGH);
-        }
+    private void requireTheCaptainsWordForTheEffortOfItsPlan(Dispatching dispatching) {
+        dispatching.liftingPlan().ifPresent(plan -> captainsWord.requireSaidForActOnPlan(plan, CaptainWordAct.EFFORT_ABOVE_HIGH));
     }
 
     private Dispatching dispatching(TaskReference reference, DispatchRequest request) {
@@ -122,14 +120,14 @@ public class DispatchTask {
         Optional<Dispatch> earlier = dispatches.of(task.id());
         DispatchCategory category = rules.category(categoryOf(request, earlier));
         requireACauseOnlyForABugfix(request, category);
-        Optional<CaptainOverride> fromItsPlan = effortOfItsPlan(task, request, earlier, rules, category);
-        CaptainOverride captainsOverride = captainsOverrideOf(request, fromItsPlan, earlier, settings);
+        Optional<PlanLift> liftByItsPlan = effortOfItsPlan(task, request, earlier, rules, category);
+        CaptainOverride captainsOverride = captainsOverrideOf(request, liftByItsPlan.map(PlanLift::override), earlier, settings);
         Dispatch dispatch = earlier
                 .map(redone -> redispatch(redone, project, category, request, captainsOverride))
                 .orElseGet(() -> firstDispatch(task, project, category, request, captainsOverride));
         places.requireNoLiveWorker(task.id());
         return new Dispatching(dispatch, places.roomOn(project), researchFirstFor(task, earlier.isPresent(), rules, category, request),
-                fromItsPlan.isPresent());
+                liftByItsPlan.map(PlanLift::plan));
     }
 
     private void requireUnblocked(Task task) {
@@ -161,20 +159,21 @@ public class DispatchTask {
         }
     }
 
-    private Optional<CaptainOverride> effortOfItsPlan(Task task, DispatchRequest request, Optional<Dispatch> earlier, DispatchRules rules,
+    private Optional<PlanLift> effortOfItsPlan(Task task, DispatchRequest request, Optional<Dispatch> earlier, DispatchRules rules,
             DispatchCategory category) {
         if (request.captainsOverride() != null || earlier.isPresent()) {
             return Optional.empty();
         }
         return plans.headingOfTheSlice(task.id())
-                .flatMap(heading -> heading.effortAboveTheCeiling().flatMap(effort -> overrideAt(effort, heading, task, rules, category)));
+                .flatMap(heading -> heading.effortAboveTheCeiling().flatMap(effort -> liftTo(effort, heading, task, rules, category)));
     }
 
-    private static Optional<CaptainOverride> overrideAt(EffortLevel effort, PlanHeading heading, Task task, DispatchRules rules, DispatchCategory category) {
+    private static Optional<PlanLift> liftTo(EffortLevel effort, PlanHeading heading, Task task, DispatchRules rules, DispatchCategory category) {
         Route route = rules.routeFor(task.intake().projects(), category.id(), task.intake().size(), null).route();
         return Optional.of(route)
                 .filter(Route::namesAnEffort)
-                .map(routed -> new CaptainOverride(new Route(routed.model(), effort), "the effort word for the plan " + heading.key()));
+                .map(routed -> new PlanLift(heading.key(),
+                        new CaptainOverride(new Route(routed.model(), effort), "the effort word for the plan " + heading.key())));
     }
 
     private static CaptainOverride captainsOverrideOf(DispatchRequest request, Optional<CaptainOverride> fromItsPlan, Optional<Dispatch> earlier,
@@ -298,6 +297,9 @@ public class DispatchTask {
         transaction.executeWithoutResult(_ -> dispatches.save(dispatch));
     }
 
-    private record Dispatching(Dispatch dispatch, ProjectRoom room, ResearchFirst researchFirst, boolean liftedByItsPlan) {
+    private record Dispatching(Dispatch dispatch, ProjectRoom room, ResearchFirst researchFirst, Optional<WorkKey> liftingPlan) {
+    }
+
+    private record PlanLift(WorkKey plan, CaptainOverride override) {
     }
 }

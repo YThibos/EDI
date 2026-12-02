@@ -27,7 +27,7 @@ public class CaptainWordStore {
         store.sql("insert into captain_word (session_id, task_id, plan_key, act, verbatim, said_at) values (:session, :task, :plan, :act, :verbatim, :said)")
                 .param("session", word.session().toString())
                 .param("task", Columns.textOf(word.task()))
-                .param("plan", word.plan() == null ? null : word.plan().toString())
+                .param("plan", Columns.textOf(word.plan()))
                 .param("act", word.isGeneral() ? null : word.act().word())
                 .param("verbatim", word.verbatim())
                 .param("said", Columns.text(word.saidAt()))
@@ -41,11 +41,19 @@ public class CaptainWordStore {
                 .list();
     }
 
+    public List<Authorisation> onThePlan(WorkKey plan) {
+        return store.sql("select session_id, task_id, plan_key, act, verbatim, said_at from captain_word where plan_key = :plan order by number")
+                .param("plan", plan.toString())
+                .query((row, _) -> authorisation(row))
+                .list();
+    }
+
     private static Authorisation authorisation(ResultSet row) throws SQLException {
         String task = row.getString("task_id");
         String plan = row.getString("plan_key");
         String act = row.getString("act");
         return new Authorisation(UUID.fromString(row.getString("session_id")), task == null ? null : new TaskId(task),
-                plan == null ? null : WorkKey.parse(plan), act == null ? null : CaptainWordAct.recordableForAWord(act), row.getString("verbatim"), Columns.instant(row.getString("said_at")));
+                plan == null ? null : WorkKey.parse(plan), act == null ? null : CaptainWordAct.recordableForAWord(act), row.getString("verbatim"),
+                Columns.instant(row.getString("said_at")));
     }
 }

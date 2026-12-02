@@ -172,14 +172,14 @@ class ConfirmationText implements TextPresenter<Confirmation> {
     }
 
     private static String captainHeard(CaptainHeard heard) {
-        return "Recorded the captain's word " + concernedBy(heard.word()) + "for this session: \"" + heard.word().verbatim() + "\"";
+        return "Recorded the captain's word " + concernedBy(heard.word()) + ": \"" + heard.word().verbatim() + "\"";
     }
 
     private static String concernedBy(Authorisation word) {
         if (word.plan() != null) {
-            return "on the plan " + word.plan() + " ";
+            return "on the plan " + word.plan() + " for as long as the plan lasts";
         }
-        return word.concernsTheHome() ? "" : "on " + word.task() + " ";
+        return word.concernsTheHome() ? "for this session" : "on " + word.task() + " for this session";
     }
 
     private static String coreStopping(CoreStopping stopping) {

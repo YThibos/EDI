@@ -25,12 +25,12 @@ final class CaptainSaidCommand implements Callable<Integer> {
     @Option(names = "--task", paramLabel = "TASK", description = "The task the word is on: a task id, or the D number of its decision.")
     private String task;
 
-    @Option(names = "--plan", paramLabel = "PLAN", description = "The plan the word is on, by its umbrella work key: it is for every slice of the plan and"
-            + " their relaunches, and for no task outside it.")
+    @Option(names = "--plan", paramLabel = "PLAN", description = "The plan the word is on, by its umbrella work key: it runs every slice of the plan at the"
+            + " effort the plan names, for as long as the plan lasts, and lifts no task outside it.")
     private String plan;
 
     @Option(names = "--for", paramLabel = "ACT", description = "The one act this word is for: effort-above-high, which lets edi dispatch run this task,"
-            + " or every slice of this plan, above high; a word without it never lifts effort.")
+            + " or every slice of this plan at its effort, above high; a word without it never lifts effort.")
     private String act;
 
     @Override

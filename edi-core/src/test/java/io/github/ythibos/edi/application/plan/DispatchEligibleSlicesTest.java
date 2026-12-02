@@ -255,6 +255,37 @@ class DispatchEligibleSlicesTest {
     }
 
     @Test
+    void dispatchesASliceForTheFirstTimeInALaterSessionAtThePlansEffortOnTheWordOnThePlan() throws IOException {
+        TestHome home = WorkerFixtures.homeWithProjects(directory);
+        home.addPlan().add(threeSlicesAt(EffortLevel.XHIGH, 2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
+        CallingSession heard = captainSaysForThePlan(home, "The harbour plan runs at xhigh.");
+        home.primaryHooks().sessionEnded(heard.id());
+        startsAPrimarySession(home);
+
+        List<SliceDispatched> dispatched = home.dispatchEligibleSlices().dispatchWhereThePlansHaveRoom();
+
+        assertThat(dispatched).extracting(SliceDispatched::task).containsExactly(FIT_LAMP, PAINT_LAMP);
+        assertThat(routeOf(home, FIT_LAMP)).isEqualTo(SONNET_XHIGH);
+        assertThat(home.workers().latestOf(PAINT_LAMP).orElseThrow().route()).isEqualTo(SONNET_XHIGH);
+    }
+
+    @Test
+    void refusesAnOverrideAboveHighOnAHandDispatchOfASliceWithoutAWordOnItsOwnTask() throws IOException {
+        TestHome home = WorkerFixtures.homeWithProjects(directory);
+        home.addPlan().add(threeSlicesAt(EffortLevel.XHIGH, 2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
+        CallingSession session = captainSaysForThePlan(home, "The harbour plan runs at xhigh.");
+        CaptainOverride max = new CaptainOverride(new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.MAX), "the captain asked for max");
+
+        assertThatThrownBy(() -> home.dispatchTask().dispatch(TaskReference.parse(FIT_LAMP.value()),
+                new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), max), session, Actor.PRIMARY))
+                .isInstanceOf(Refusal.class)
+                .hasMessage("To run one task above high, the effort ceiling, you need the captain's word on fit-the-lamp in this session recorded for it:"
+                        + " record it with edi captain said --task fit-the-lamp --for effort-above-high --message <n>,"
+                        + " or have the captain choose a dialog option that opens with effort-above-high and names fit-the-lamp and no other task.");
+        assertThat(home.dispatches().of(FIT_LAMP)).isEmpty();
+    }
+
+    @Test
     void refusesATaskOutsideThePlanAboveHighWhateverTheWordOnThePlan() throws IOException {
         TestHome home = WorkerFixtures.homeWithProjects(directory);
         home.addPlan().add(threeSlicesAt(EffortLevel.XHIGH, 2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
@@ -283,7 +314,8 @@ class DispatchEligibleSlicesTest {
         assertThat(home.dispatches().of(FIT_LAMP)).isEmpty();
         assertThat(wakesOf(home, WakeKind.SLICE_NOT_DISPATCHED)).extracting(Wake::task).containsExactly(FIT_LAMP, PAINT_LAMP, OIL_GATE);
         assertThat(wakesOf(home, WakeKind.SLICE_NOT_DISPATCHED)).extracting(Wake::detail).allSatisfy(detail -> assertThat(detail)
-                .contains("record it on its plan with edi captain said --plan HRN-40 --for effort-above-high --message <n>"));
+                .contains("The plan HRN-40 names an effort above high, so its slices need the captain's word on the plan recorded for effort-above-high:"
+                        + " record it with edi captain said --plan HRN-40 --for effort-above-high --message <n>."));
     }
 
     @Test
@@ -316,7 +348,7 @@ class DispatchEligibleSlicesTest {
         CallingSession session = startsAPrimarySession(home);
         home.primaryHooks().promptSubmitted(session.id(), words);
         int typed = home.captainMessages().sentIn(session.id()).messages().getLast().number();
-        home.captainsWord().recordOnPlan(session, new Citation.WholeMessage(typed), WorkKey.parse("HRN-40"), CaptainWordAct.EFFORT_ABOVE_HIGH);
+        home.captainsWord().record(session, new Citation.WholeMessage(typed), null, WorkKey.parse("HRN-40"), CaptainWordAct.EFFORT_ABOVE_HIGH, Actor.PRIMARY);
         return session;
     }
 

@@ -28,7 +28,6 @@ import io.github.ythibos.edi.domain.authority.Exchange;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.CaptainSaid;
-import io.github.ythibos.edi.domain.plan.PlanHeading;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.CaptainsWord;
@@ -62,26 +61,17 @@ public class CaptainsWordEvidence {
         this.transaction = transaction;
     }
 
-    public Authorisation record(CallingSession calling, Citation citation, TaskReference task, CaptainWordAct act, Actor actor) {
+    public Authorisation record(CallingSession calling, Citation citation, TaskReference task, WorkKey plan, CaptainWordAct act, Actor actor) {
         Exchange exchange = exchangeOf(calling);
         CitedWords cited = typedIn(exchange, citation);
         return transaction.execute(_ -> {
             TaskId concerned = task == null ? null : tasks.get(task).id();
-            Authorisation word = new Authorisation(exchange.session(), concerned, null, act, cited.verbatim(), clock.now());
+            WorkKey itsPlan = plan == null ? null : plans.get(plan).key();
+            Authorisation word = new Authorisation(exchange.session(), concerned, itsPlan, act, cited.verbatim(), clock.now());
             words.save(word);
             if (concerned != null) {
                 events.record(new CaptainSaid(concerned, word.verbatim()), actor, word.saidAt());
             }
-            return word;
-        });
-    }
-
-    public Authorisation recordOnPlan(CallingSession calling, Citation citation, WorkKey plan, CaptainWordAct act) {
-        Exchange exchange = exchangeOf(calling);
-        CitedWords cited = typedIn(exchange, citation);
-        return transaction.execute(_ -> {
-            Authorisation word = new Authorisation(exchange.session(), null, plans.get(plan).key(), act, cited.verbatim(), clock.now());
-            words.save(word);
             return word;
         });
     }
@@ -118,16 +108,17 @@ public class CaptainsWordEvidence {
 
     public CaptainsWord requireSaidForActOnTask(CallingSession calling, TaskId task, CaptainWordAct act) {
         Exchange exchange = exchangeOf(calling);
-        Optional<WorkKey> plan = transaction.execute(_ -> plans.headingOfTheSlice(task)).map(PlanHeading::key);
-        return transaction.execute(_ -> CaptainsAuthority.saidForActOnTask(task, plan, act, exchange, heardIn(exchange)))
+        return transaction.execute(_ -> CaptainsAuthority.saidForActOnTask(task, act, exchange, heardIn(exchange)))
                 .orElseThrow(() -> new Refusal(Rule.CAPTAINS_WORD, "To " + act.sentence() + ", you need the captain's word on " + task
                         + " in this session recorded for it: record it with edi captain said --task " + task + " --for " + act.word()
-                        + " --message <n>," + orOnItsPlan(plan, act) + " or have the captain choose a dialog option that opens with " + act.word() + " and names "
-                        + task + " and no other task."));
+                        + " --message <n>, or have the captain choose a dialog option that opens with " + act.word() + " and names " + task + " and no other task."));
     }
 
-    private static String orOnItsPlan(Optional<WorkKey> plan, CaptainWordAct act) {
-        return plan.map(key -> " record it on its plan with edi captain said --plan " + key + " --for " + act.word() + " --message <n>,").orElse("");
+    public CaptainsWord requireSaidForActOnPlan(WorkKey plan, CaptainWordAct act) {
+        return transaction.execute(_ -> CaptainsAuthority.saidForActOnPlan(plan, act, words.onThePlan(plan)))
+                .orElseThrow(() -> new Refusal(Rule.CAPTAINS_WORD, "The plan " + plan + " names an effort above high, so its slices need the captain's word"
+                        + " on the plan recorded for " + act.word() + ": record it with edi captain said --plan " + plan + " --for " + act.word()
+                        + " --message <n>."));
     }
 
     public CaptainsWord requireOnTheHome(CallingSession calling, CaptainWordAct act) {

@@ -555,7 +555,7 @@ class DecisionsAndReportingTest {
             home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
             home.primaryHooks().promptSubmitted(session, words);
             CallingSession calling = new CallingSession(session);
-            home.captainsWord().record(calling, new Citation.Verbatim(words), TaskReference.parse(task), null, Actor.PRIMARY);
+            home.captainsWord().record(calling, new Citation.Verbatim(words), TaskReference.parse(task), null, null, Actor.PRIMARY);
             return calling;
         }
 
