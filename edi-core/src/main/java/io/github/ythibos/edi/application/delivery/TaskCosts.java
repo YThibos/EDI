@@ -11,7 +11,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.port.Clock;
-import io.github.ythibos.edi.application.port.Pipeline;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
@@ -24,14 +23,14 @@ public class TaskCosts {
 
     private final WorkerStore workers;
     private final WorkerRuntime runtime;
-    private final Pipeline pipeline;
+    private final PipelineReadings readings;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public TaskCosts(WorkerStore workers, WorkerRuntime runtime, Pipeline pipeline, Clock clock, TransactionTemplate transaction) {
+    public TaskCosts(WorkerStore workers, WorkerRuntime runtime, PipelineReadings readings, Clock clock, TransactionTemplate transaction) {
         this.workers = workers;
         this.runtime = runtime;
-        this.pipeline = pipeline;
+        this.readings = readings;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -59,6 +58,6 @@ public class TaskCosts {
     }
 
     private TokenUsage spentByThePipelineOn(Workplace workplace) {
-        return pipeline.tokensSpentOn(workplace.project().projectClone(), workplace.dispatch().branch()).orElse(null);
+        return readings.tokensSpentOn(workplace).orElse(null);
     }
 }

@@ -40,7 +40,7 @@ public class ValidationQueue implements AutoCloseable {
     }
 
     public void resumeTheUnfinished() {
-        transaction.execute(_ -> validations.running()).forEach(this::verify);
+        transaction.execute(_ -> validations.verifying()).forEach(this::verify);
     }
 
     @Override

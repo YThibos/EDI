@@ -51,6 +51,7 @@ class TmuxClaudeRuntimeTest {
             pwd -P > "$record.cwd"
             printf '%s\\n' "$EDI_ROLE $EDI_TASK_ID $EDI_WORKER $EDI_TOKEN_FILE ${CLAUDECODE:-no-parent-session}" > "$record.environment"
             printf '%s\\n' "${CLAUDE_CONFIG_DIR-unset}" > "$EDI_HOME/$EDI_TASK_ID.config-directory"
+            git config --get safe.bareRepository > "$record.safe-bare-repository"
             for word in "$@"; do printf '%s\\0' "$word"; done > "$record.arguments"
             exec sleep 30
             """;
@@ -133,6 +134,29 @@ class TmuxClaudeRuntimeTest {
 
             runtime.close(window);
             assertThat(runtime.isRunning(window)).isFalse();
+        }
+    }
+
+    @Test
+    void launchesAReviewerWithOnlyTheReadingToolsItsOwnSettingsAndNoAttribution() throws IOException {
+        try (PrivateTmuxServer server = PrivateTmuxServer.started(processes)) {
+            TmuxClaudeRuntime runtime = server.runtime(claudeCodesHome, directory.resolve("claude").toString(), mise());
+
+            WorkerWindow window = runtime.launch(launch(UUID.randomUUID(), List.of("WebSearch"), LaunchKind.REVIEW));
+
+            List<String> arguments = List.of(Files.readString(awaitFile(home.root().resolve("claude-was-started.arguments"))).split("\0"));
+            Path settings = home.root().resolve("state/workers/fit-lamp-1/claude-settings.json");
+            assertThat(arguments).startsWith("--tools", "Bash,Read,Glob", "--disallowedTools", "WebSearch")
+                    .containsSequence("--name", "fit-lamp-review")
+                    .containsSequence("--append-system-prompt", resource("claude/reviewer/system-prompt.md"));
+            JsonNode written = new JsonMapper().readTree(Files.readString(settings));
+            assertThat(written.path("attribution")).hasToString("{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false}");
+            assertThat(written.path("hooks").propertyNames()).containsExactlyInAnyOrder("SessionStart", "UserPromptSubmit", "PreToolUse", "Stop", "StopFailure");
+            assertThat(written.path("hooks").path("PreToolUse").get(0).path("matcher").asString()).contains("Write", "Edit", "Bash");
+            assertThat(PrivateTmuxServer.awaitContent(home.root().resolve("claude-was-started.safe-bare-repository"), "\n").strip())
+                    .isEqualTo("explicit");
+
+            runtime.close(window);
         }
     }
 
@@ -290,7 +314,7 @@ class TmuxClaudeRuntimeTest {
 
     private Launch launch(UUID session, List<String> disallowedTools, LaunchKind kind, Login login, WorkerId worker, Path copy, Path clone) {
         String task = worker.task().value();
-        return new Launch(worker, kind, session, new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH), login, copy, clone, home.taskDirectory(worker.task()),
+        return new Launch(worker.task(), kind, session, new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH), login, copy, clone, home.taskDirectory(worker.task()),
                 home.workerState(worker), Map.of("EDI_HOME", home.root().toString(), "EDI_ROLE", "worker", "EDI_TASK_ID", task,
                         "EDI_WORKER", worker.toString(), "EDI_TOKEN_FILE", "/tokens/" + task + "-1"),
                 disallowedTools, PermissionMode.BYPASS, "\u2063EDI_OP: brief waiting: read the brief and follow it");

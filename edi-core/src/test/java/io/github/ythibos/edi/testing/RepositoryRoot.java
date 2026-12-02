@@ -1,13 +1,13 @@
-package io.github.ythibos.edi.invariant;
+package io.github.ythibos.edi.testing;
 
 import java.nio.file.Path;
 
-final class RepositoryRoot {
+public final class RepositoryRoot {
 
     private RepositoryRoot() {
     }
 
-    static Path path() {
+    public static Path path() {
         return Path.of(System.getProperty("edi.repository.root", "..")).toAbsolutePath().normalize();
     }
 }

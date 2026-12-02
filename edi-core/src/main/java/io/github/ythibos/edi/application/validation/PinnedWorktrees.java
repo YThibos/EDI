@@ -1,0 +1,52 @@
+package io.github.ythibos.edi.application.validation;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.git.Git;
+import io.github.ythibos.edi.adapter.store.ValidationStore;
+import io.github.ythibos.edi.application.worker.WorkerContext;
+import io.github.ythibos.edi.domain.validation.Validation;
+import io.github.ythibos.edi.domain.validation.ValidationId;
+
+@Component
+public class PinnedWorktrees {
+
+    private final ValidationStore validations;
+    private final WorkerContext context;
+    private final Git git;
+    private final EdiHome home;
+    private final TransactionTemplate transaction;
+
+    public PinnedWorktrees(ValidationStore validations, WorkerContext context, Git git, EdiHome home, TransactionTemplate transaction) {
+        this.validations = validations;
+        this.context = context;
+        this.git = git;
+        this.home = home;
+        this.transaction = transaction;
+    }
+
+    public synchronized Path pinnedAtTheHeadOf(Validation validation) {
+        Path worktree = home.pinnedWorktreeOf(validation.id());
+        if (!Files.isDirectory(worktree)) {
+            git.addWorktreePinnedAt(cloneOf(validation), worktree, validation.head());
+        }
+        return worktree;
+    }
+
+    public synchronized void discardOnceSettled(ValidationId id) {
+        Validation validation = transaction.execute(_ -> validations.get(id));
+        Path worktree = home.pinnedWorktreeOf(id);
+        if (!validation.isRunning() && Files.isDirectory(worktree)) {
+            git.discardWorktree(cloneOf(validation), worktree);
+        }
+    }
+
+    public Path cloneOf(Validation validation) {
+        return transaction.execute(_ -> context.of(validation.task())).project().projectClone();
+    }
+}

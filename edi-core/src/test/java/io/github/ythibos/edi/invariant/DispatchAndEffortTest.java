@@ -51,6 +51,7 @@ import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.PermissionMode;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.testing.ExampleHome;
+import io.github.ythibos.edi.testing.FakeWorkerRuntime;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
@@ -99,7 +100,7 @@ class DispatchAndEffortTest {
                     "it names no pipeline entry, so the validation pipeline's agent would run at the harness default");
             assertThatThrownBy(() -> EffortLevel.withinTheCeiling("xhigh")).hasMessageContaining("high is the ceiling");
             assertThatThrownBy(() -> EffortLevel.named("ultra")).hasMessageContaining("lifts that task to xhigh or max");
-            assertThatThrownBy(() -> new Launch(WorkerId.first(new TaskId("fit-lamp")), LaunchKind.DISPATCH, UUID.randomUUID(), null,
+            assertThatThrownBy(() -> new Launch(new TaskId("fit-lamp"), LaunchKind.DISPATCH, UUID.randomUUID(), null,
                     new Login(LoginName.DEFAULT, null), directory, directory, directory, directory,
                     Map.of(), List.of(), PermissionMode.BYPASS, "brief")).hasMessageContaining("explicit model and effort");
             assertThatThrownBy(() -> new Route(null, EffortLevel.HIGH)).hasMessageContaining("explicit model");
@@ -184,7 +185,7 @@ class DispatchAndEffortTest {
             primarySession(home);
 
             home.relaunchWorker().relaunch(TaskReference.parse("fit-lamp"), Actor.PRIMARY);
-            assertThat(home.runtime().lastLaunch().worker()).isEqualTo(new WorkerId(new TaskId("fit-lamp"), 2));
+            assertThat(FakeWorkerRuntime.workerOf(home.runtime().lastLaunch())).isEqualTo(new WorkerId(new TaskId("fit-lamp"), 2));
             assertThat(home.runtime().lastLaunch().route()).isEqualTo(OPUS_XHIGH);
 
             dispatch(home, "fit-horn", "implementation");
@@ -253,7 +254,7 @@ class DispatchAndEffortTest {
                             "\"use\": { \"model\": \"claude-opus-5-5\", \"effort\": \"medium\" },\n      \"why\": \"The hard reasoning"));
             dispatch(home, "fit-lamp", null);
 
-            assertThat(home.runtime().lastLaunch().worker()).isEqualTo(new WorkerId(new TaskId("fit-lamp"), 2));
+            assertThat(FakeWorkerRuntime.workerOf(home.runtime().lastLaunch())).isEqualTo(new WorkerId(new TaskId("fit-lamp"), 2));
             assertThat(home.runtime().lastLaunch().route()).isEqualTo(new Route(new ModelId("claude-opus-5-5"), EffortLevel.MEDIUM));
             assertThat(home.workers().get(new WorkerId(new TaskId("fit-lamp"), 2)).orElseThrow().route().model()).isEqualTo(new ModelId("claude-opus-5-5"));
         }

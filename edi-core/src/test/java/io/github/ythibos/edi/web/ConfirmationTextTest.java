@@ -33,6 +33,7 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.PipelineIntent;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
@@ -50,6 +51,14 @@ import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.tracker.Ticket;
 import io.github.ythibos.edi.domain.tracker.TicketSettlement;
+import io.github.ythibos.edi.domain.validation.Finding;
+import io.github.ythibos.edi.domain.validation.FindingAction;
+import io.github.ythibos.edi.domain.validation.FindingSeverity;
+import io.github.ythibos.edi.domain.validation.Validation;
+import io.github.ythibos.edi.domain.validation.ValidationId;
+import io.github.ythibos.edi.domain.validation.ValidationOutcome;
+import io.github.ythibos.edi.domain.validation.ValidationRole;
+import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.worker.BootId;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.LoginName;
@@ -74,6 +83,18 @@ class ConfirmationTextTest {
                 .isEqualTo("Held fog-horn (deferral, until 2026-11-01): after the storm\n");
         assertThat(text.text(new Confirmation.Released(PresenterFixtures.lantern()))).isEqualTo("Released lantern; it is queued again.\n");
         assertThat(text.text(new Confirmation.Raised(new DecisionNumber(58)))).isEqualTo("D58\n");
+    }
+
+    @Test
+    void countsTheFindingsOfAReportedReviewInTheSingularOrThePlural() {
+        Finding dim = Finding.raised(FindingSeverity.WARNING, "lantern.txt", 1, "The lantern is dim.", FindingAction.FIX);
+
+        assertThat(text.text(new Confirmation.ReviewReported(reviewed(List.of()))))
+                .isEqualTo("The review of validation 7 is recorded with 0 findings; your review is over, and I close this session.\n");
+        assertThat(text.text(new Confirmation.ReviewReported(reviewed(List.of(dim)))))
+                .isEqualTo("The review of validation 7 is recorded with 1 finding; your review is over, and I close this session.\n");
+        assertThat(text.text(new Confirmation.ReviewReported(reviewed(List.of(dim, dim)))))
+                .isEqualTo("The review of validation 7 is recorded with 2 findings; your review is over, and I close this session.\n");
     }
 
     @Test
@@ -252,5 +273,10 @@ class ConfirmationTextTest {
         return Worker.launched(WorkerId.first(LANTERN).next(), UUID.randomUUID(), CategoryId.IMPLEMENTATION,
                 new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH), new WorkerWindow("edi", 1L, PresenterFixtures.AT, "@2", 3L),
                 new WorkerLaunch(kind, PresenterFixtures.AT, new BootId("boot"), LoginName.DEFAULT));
+    }
+
+    private static Validation reviewed(List<Finding> findings) {
+        return new Validation(new ValidationId(7), LANTERN, "2222", new BaseBranch("main"), "1111", new PipelineIntent("Light the lantern."),
+                ValidationRole.SHADOW, List.of(ValidationStage.reviewing().reviewed(findings)), ValidationOutcome.RUNNING, PresenterFixtures.AT);
     }
 }

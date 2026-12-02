@@ -14,7 +14,7 @@ import java.util.stream.Collectors;
 
 public final class RuleCatalogue {
 
-    private static final Path CATALOGUE = Path.of(System.getProperty("edi.repository.root", "..")).toAbsolutePath().normalize()
+    private static final Path CATALOGUE = RepositoryRoot.path()
             .resolve("docs/rules.md");
     private static final Pattern CATALOGUE_ROW = Pattern.compile("^\\| `([^`]+)` \\| ([^|]*) \\| ([^|]*) \\|$");
     private static final Pattern PLACE = Pattern.compile("`([^`]+)`");

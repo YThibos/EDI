@@ -25,11 +25,16 @@ Its done counts only once its merge request is open, as a draft or ready for rev
 
 A project whose registry entry sets `validation: shadow` keeps no-mistakes as its validation pipeline, and EDI also validates each head a no-mistakes run validates, only recording what it finds ([validations](decisions/validations.md)).
 Each validation runs its Verify stage in a worktree pinned at the head: the project's `quickChecks` and the publish check where its CI runs, and its `verify` command, its `nativeBuild` and the publish check where it does not.
-A shadow validation moves no stage, refuses no done and sends the worker nothing.
+Beside Verify, a reviewer that EDI launches and supervises reads the change in the same worktree and judges it against the intent and the project's review rules ([validation-reviewer](decisions/validation-reviewer.md)).
+It only reads, takes the validation pipeline's model and effort, runs one at a time on the machine and never while a worker stands on the usage limit, and resumes at the reset when it hits the limit itself.
+The review rules live in the project's `.edi/review.md`: each `##` section is headed by the path globs it applies to, in backticks, or `Everywhere`, and every finding keeps the commit of the rules it was judged against.
+A shadow validation moves no stage, refuses no done and sends the worker nothing; `edi validation status` shows its reviewer's findings beside no-mistakes' findings for the same head.
+On a validation of record the reviewer's findings reach the worker as one inbox message.
 
 ```sh
 edi validate                                        # a worker: validate the copy's head now
-edi validation status fit-the-lamp                  # the task's validations, their stages, evidence and findings
+edi validation status fit-the-lamp                  # the task's validations, their stages, evidence, findings and reviewer
+edi review report --findings -                      # a reviewer: report its findings as JSON, once
 ```
 
 ## Drafts and merges

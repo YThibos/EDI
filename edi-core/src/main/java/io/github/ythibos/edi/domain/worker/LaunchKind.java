@@ -6,13 +6,15 @@ import java.util.Locale;
 public enum LaunchKind {
     DISPATCH,
     RESUME,
-    FRESH;
+    FRESH,
+    REVIEW;
 
     public static LaunchKind named(String word) {
         return Arrays.stream(values())
                 .filter(kind -> kind.word().equals(word))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("A worker is launched by a dispatch, a resume or a fresh start, not " + word + "."));
+                .orElseThrow(() -> new IllegalArgumentException("A session is launched by a dispatch, a resume, a fresh start or a review, not "
+                        + word + "."));
     }
 
     public String word() {
@@ -20,6 +22,10 @@ public enum LaunchKind {
     }
 
     public boolean isARecovery() {
-        return this != DISPATCH;
+        return this == RESUME || this == FRESH;
+    }
+
+    public boolean startsAReviewer() {
+        return this == REVIEW;
     }
 }

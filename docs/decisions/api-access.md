@@ -29,6 +29,7 @@ A browser keeps cookies by host and not by port, so a cookie named by the port k
 A call with a console cookie the core does not admit, because the session ended or another sign-in replaced it, gets a 401 that says so and names `edi console` as the way to sign in again, and the core logs each refused change with its reason.
 A request with an open session's cookie and no bearer token is `Caller.Captain`, which may read, answer decisions, ask for re-checks, set presence to present, quiet, away with the mandate its form takes, or a demo, and change the personality; a console request that changes state without the header gets a 403, and minting a link needs the primary session's launch key.
 `LoopbackHostFilter` runs before every other filter: a request whose `Host` is neither `127.0.0.1:<port>` nor `localhost:<port>`, for the port it reached, gets a 421 naming the two, and every response, a refusal included, carries `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`.
+A validation's reviewer calls the core under the token `WorkerTokens` issued into its state directory, which reaches only its hooks and `/api/reviews/` and stops working once its review is over, refused otherwise under `access.reviewer-reach` ([validation-reviewer](validation-reviewer.md)).
 
 ## Why
 
@@ -85,3 +86,4 @@ When workers run as another user or on another machine, or the core serves more 
 - 19/11/2026: `edi console` signs the captain in, so it too needs the primary session, never the home token alone (EDI-278).
 - 25/11/2026: the cause of two console answers lost on 16 November 2026 is not established; a sign-in to another core on the host replacing the console's cookie is the one reproduced way a console answer is refused, so the cookie is named by the core's port, and a refused console session says how to sign in again and is traceable in the log (EDI-291).
 - 02/12/2026: the primary's `tmux new-session` runs detached and the terminal attaches after it, so `ps` shows the launch key only while the session is created (EDI-310).
+- 02/12/2026: a reviewer's token reaches the core's API, only for its hooks and its report (EDI-145).

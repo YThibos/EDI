@@ -21,6 +21,7 @@ A configuration EDI cannot read as YAML or cannot replace refuses the launch, na
 EDI never creates the pipeline's configuration: a pipeline home without `config.yaml` is left alone.
 EDI owns `agent_args_override.claude`, so a hand edit to it lasts only until the next launch.
 The migration from the old harness adds the example's `pipeline` entry to a rules file that lacks one (`DispatchRulesFile.withWhatItLacks`).
+EDI's own reviewer of a validation runs on the same `pipeline` route ([validation-reviewer](validation-reviewer.md)).
 
 ## Why
 
@@ -60,3 +61,4 @@ When no-mistakes takes a model and effort per run or per repository for Claude C
 - 18/11/2026: a validation's harness stopped the captain's tmux server, so the pipeline's agent runs under the guard through a settings file EDI writes (EDI-278).
 - 19/11/2026: on the captain's answer to D138, the pipeline's agents stay behind the guard and wait while the core is down, at the cost of the guard's contact with the captain's core and its firings counted as the primary's (EDI-278).
 - 01/12/2026: the pipeline's request step wrote the assistant's "Generated with" line into a merged request's description, so the settings file the agent's arguments name switches its attribution off too (EDI-331).
+- 02/12/2026: EDI's own reviewer takes the `pipeline` route too (EDI-145).
