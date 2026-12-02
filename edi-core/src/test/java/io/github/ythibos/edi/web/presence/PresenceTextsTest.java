@@ -12,14 +12,21 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.application.presence.ReturnBrief;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.presence.Mandate;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.presence.UnreadableCalendar;
+import io.github.ythibos.edi.domain.status.StatusReport;
+import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.Cards;
+import io.github.ythibos.edi.testing.Handovers;
+import io.github.ythibos.edi.testing.Intakes;
 import io.github.ythibos.edi.testing.ManualClock;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
@@ -58,7 +65,7 @@ class PresenceTextsTest {
         TestHome home = homeWithADecisionAndWork();
 
         String brief = PresenterFixtures.returnBriefText().text(new ReturnBrief(PRESENT.quiet(NOW), home.fleetSnapshot().snapshot().waiting(), List.of(),
-                List.of(), home.fleetSnapshot().snapshot().ongoing(), List.of()));
+                List.of(), home.fleetSnapshot().snapshot().ongoing(), List.of(), List.of()));
 
         assertThat(brief).isEqualTo("""
                 EDI return brief: show the captain the lines below verbatim, in one fenced block, before you answer their message.
@@ -69,6 +76,27 @@ class PresenceTextsTest {
                 Failed (0)
                 Running (1)
                   Work on fit-lamp
+                """);
+    }
+
+    @Test
+    void briefsAChangingTaskWithoutARequestWithItsReasonAndAFinishedScoutUnderFinishing() throws IOException {
+        TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
+        Worker depth = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queued("sound-depth", TaskKind.SCOUT, "harness", "HRN-4"), CategoryId.RESEARCH);
+        reportDone(home, depth);
+        home.recordStatus().report(depth.id(), StatusState.WORKING, null, null, "Sounding again.");
+        reportDone(home, WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queued("survey-lamps", TaskKind.SCOUT, "harness", "HRN-5"),
+                CategoryId.RESEARCH));
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        String brief = PresenterFixtures.returnBriefText().text(new ReturnBrief(PRESENT.quiet(NOW), fleet.waiting(), List.of(), List.of(), fleet.ongoing(),
+                fleet.finishing(), fleet.changing()));
+
+        assertThat(brief).endsWith("""
+                Running (1)
+                  Work on sound-depth: changing, back to you when it is ready (its worker is back at work)
+                Finishing (1)
+                  Work on survey-lamps - report ready
                 """);
     }
 
@@ -110,6 +138,11 @@ class PresenceTextsTest {
         home.storing(List.of(WorkerFixtures.queued("choose-lamp", TaskKind.CAPTAIN, "harness", null)));
         home.raiseDecision().raise(TaskReference.parse("choose-lamp"), Cards.card("Which lamp?"), Actor.PRIMARY);
         return home;
+    }
+
+    private static void reportDone(TestHome home, Worker worker) {
+        home.workers().update(home.workers().get(worker.id()).orElseThrow().reported(new StatusReport(StatusState.DONE, null, null, "Done."), TestHome.START));
+        Handovers.delivered(home, worker.id());
     }
 
     private static String report(TestHome home, Presence presence) {

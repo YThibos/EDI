@@ -62,6 +62,18 @@
             [generated]="sitrep.generated"
             [links]="sitrep.links ?? {}"
           />
+          @if (sitrep.finishing.length > 0) {
+            <div class="sr-section__head">
+              <h2 class="sr-sign">Finishing</h2>
+              <span class="sr-sub">{{ sitrep.finishing.length }}</span>
+            </div>
+            <app-finishing-list
+              [tasks]="sitrep.finishing"
+              [workerQuestions]="sitrep.workerQuestions"
+              [generated]="sitrep.generated"
+              [links]="sitrep.links ?? {}"
+            />
+          }
         </section>
         <app-column-border border="charted" label="Resize the ongoing and charted columns" [layout]="columns" [track]="cols" />
         <section class="sr-section sr-charted" [class.sr-section--strip]="columns.chartedFolded()">

@@ -20,6 +20,7 @@ if (args[0] !== 'api') {
 }
 const method = args[args.indexOf('--method') + 1] ?? 'GET';
 const route = args.find(arg => arg.startsWith('repos/') || arg.startsWith('advisories/'));
+const repository = /^repos\/([^/]+\/[^/?]+)/.exec(route)?.[1];
 const input = args.includes('--input') ? JSON.parse(readFileSync(0, 'utf8') || '{}') : undefined;
 const [path, query] = route.replace(/^repos\/[^/]+\/[^/]+\/?/, '').split('?');
 const parameters = new URLSearchParams(query ?? '');
@@ -36,6 +37,12 @@ function answered(verb, parts, body) {
     }
     if (parts.length === 0) {
         return { full_name: 'example/edi', owner: world.owner };
+    }
+    if (collection === 'releases') {
+        return paged(world.releases?.[repository] ?? fail(`HTTP 404: no releases of ${repository}`));
+    }
+    if (collection === 'contents') {
+        return contentOf(parts.slice(1).join('/'), parameters.get('ref'));
     }
     if (collection === 'issues' && id === undefined) {
         return verb === 'POST' ? shown(opened(body)) : paged(world.issues.filter(stateMatches).map(shown));
@@ -89,6 +96,11 @@ function answered(verb, parts, body) {
         return milestonesAnswered(verb, id, body);
     }
     return fail(`the stand-in has no route ${verb} ${parts.join('/')}`);
+}
+
+function contentOf(file, ref) {
+    const text = world.contents?.[repository]?.[ref]?.[file] ?? fail(`HTTP 404: no ${file} at ${ref} in ${repository}`);
+    return { path: file, encoding: 'base64', content: Buffer.from(text, 'utf8').toString('base64') };
 }
 
 function stateMatches(candidate) {

@@ -38,17 +38,26 @@ A finding with no fix anywhere is the one case a suppression is allowed, as an e
 
 Taking the patched or fixed version stays the first choice, as the Vite override was.
 The `edi-upkeep` skill lists Renovate's pull requests with their checks, raises one decision per green batch, and turns a red major into a migration task.
+Its `versions.mjs` checks the pins beside Renovate every week: the `mise.toml` tools, the Maven wrapper's Maven and the JDK line.
+
+- It asks `gh api` for the latest hundred releases of each pin's GitHub repository, the Maven wrapper's from `apache/maven` and a core mise tool's from the repository `CORE_TOOL_REPOSITORIES` names, and refuses a tool it cannot place or a `mise.toml` pin it cannot read.
+- A stable release is neither a draft nor marked a pre-release, and its version carries no qualifier such as `-rc-7` or `-alpha.0.2.0`, since Node marks its alphas as releases; each pin the newest stable release is newer than is named once, GraalVM Community compared only with releases on its own JDK line.
+- The JDK line of a GraalVM Community release is the one its `graalvm-community-jdk-<line>` archive names; when a stable release builds on a newer line than the pinned release, the pinned Spring Boot's system requirements, read from its tag, say up to which Java it supports, and the newest build on the newest line both reach is named as a possible JDK upgrade, ahead of every other line.
+- It prints nothing when everything is current, and fails on any lookup it cannot make, so a failed check never reads as a current one; `UpkeepSkillTest` holds it against fixed release data from the stand-in `gh`.
 
 ## Why
 
 The same tool the captain already runs elsewhere, configured so a stalled major can never block the rest, and every upgrade proven by the full build, native included.
 Security and quality are part of green, and the gate exists to fail on exactly what it finds.
+Renovate runs only while GitHub Actions does, which refused every job from 22 October to 3 November 2026, and no manager of Renovate moves `java.version` to a new JDK line, so the weekly check catches what Renovate cannot, and its lookups run on the captain's machine with `gh`'s own credentials, never in a test.
 A tag can be moved by whoever maintains an action, and once the repository is public its workflows run on whatever the tag then points at; a commit SHA cannot move, and the tag beside it keeps the pin readable.
 An image tag and an unnamed mise version move the same way, and a check that reads lines misses a `uses:` written as a flow mapping or a quoted value.
 
 ## Alternatives rejected
 
 - A skill that upgrades by hand - slow and easy to forget.
+- Running Renovate without GitHub Actions for the weekly check - Actions runs on the repository again, and the captain dropped that criterion on 3 November 2026.
+- Maven Central, the Node release index and the Spring Boot documentation site as lookup sources - every pin publishes its releases on GitHub, so one adapter, `gh api`, serves every lookup and the tests' stand-in.
 - The hosted Renovate app or SonarCloud - third-party services.
 - A new-code quality gate - meaningless on a server with no history.
 - OWASP DockSec - analyses container images, which EDI does not ship.
@@ -79,3 +88,4 @@ When CI minutes become a problem, EDI ships a container image, or coverage becom
 - 18/11/2026: `npm audit` failed on every pull request for GHSA-fc5q-39xc-vjpf, a ReDoS in `picomatch`, which every published version, up to 4.0.7, carries and no release fixes, and which the Angular build, Vite and Vitest pull in as build tooling; the check now reads `npm audit --json` and honours exceptions kept in one file, each ending by itself, and the picomatch advisory is the first (EDI-295).
 - 19/11/2026: GitHub withdrew GHSA-fc5q-39xc-vjpf, so `npm audit` no longer reported it and the check asked for its exception to be removed; the exceptions file is an empty list again (EDI-278).
 - 23/11/2026: the GraalVM Community 25.5.5.0.3 update failed every CI job at the tool install, since only its version moved; GraalVM moved to mise's `github` backend, which Renovate's mise manager reads itself, so its regex manager was removed and a package rule sets loose versioning (EDI-1).
+- 02/12/2026: the captain asked on 28 October 2026 to be told when a newer JDK becomes possible and which pins outside Renovate's reach have a newer release; the `edi-upkeep` skill's `versions.mjs` checks both every week (EDI-118).

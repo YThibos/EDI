@@ -1,0 +1,35 @@
+<div class="sr-panel">
+  <div class="sr-rows">
+    @for (finishing of tasks(); track finishing.task) {
+      <div class="sr-row">
+        <div class="sr-row__main">
+          <div class="sr-row__title">
+            @if (finishing.key; as key) {
+              @if (links()[finishing.task]?.tracker; as tracker) {
+                <a class="sr-row__key" [href]="tracker" target="_blank" rel="noopener">{{ key }}</a>
+              } @else {
+                <span class="sr-row__key">{{ key }}</span>
+              }
+            }
+            {{ '' }}<a class="sr-row__open" [routerLink]="['/task', finishing.task]">{{ finishing.title }}</a>
+          </div>
+          <div class="sr-row__sub">{{ finishing.kind }} · {{ projectsOf(finishing.projects, finishing.task) }}</div>
+          @if (finishing.note; as note) {
+            <div class="sr-row__sub">{{ note }}</div>
+          }
+          @if (finishing.notLanded; as notLanded) {
+            <div class="sr-row__sub sr-row__unlanded">{{ notLanded }}</div>
+          }
+          @if (questionOf().get(finishing.task); as question) {
+            <div class="sr-row__sub sr-row__asked">{{ askedOfMe(question) }}</div>
+          }
+          <app-link-chips [links]="links()[finishing.task]" [showsKey]="false" />
+        </div>
+        @if (!links()[finishing.task]?.request && finishing.draft; as draft) {
+          <a class="sr-row__pr" [href]="draft" [title]="draft" target="_blank" rel="noopener">#{{ draft.split('/').pop() }}</a>
+        }
+        <span class="sr-badge" [class]="'sr-badge--' + toneOf(finishing.state)"><span class="sr-badge__dot"></span>{{ finishing.state }}</span>
+      </div>
+    }
+  </div>
+</div>
