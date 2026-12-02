@@ -20,7 +20,7 @@ final class PrimaryWindow {
 
     int open(PrimaryLaunch launch) {
         int opened = LocalPrograms.runAttached(newSession(launch), launch.directory(), Map.of());
-        return insideTmux && opened == 0 ? switchTo(launch) : opened;
+        return opened == 0 ? LocalPrograms.runAttached(clientJoining(launch), launch.directory(), Map.of()) : opened;
     }
 
     List<String> newSession(PrimaryLaunch launch) {
@@ -29,10 +29,11 @@ final class PrimaryWindow {
         command.addAll(List.of("env", upLaunch.environmentSetting()));
         command.addAll(launch.claude());
         command.addAll(terminalTitledBySessionName(launch.session()));
-        if (!insideTmux) {
-            command.addAll(attachTo(launch.session()));
-        }
         return command;
+    }
+
+    List<String> clientJoining(PrimaryLaunch launch) {
+        return List.of("tmux", insideTmux ? "switch-client" : "attach-session", "-t", launch.session());
     }
 
     private String homeVariable() {
@@ -41,13 +42,5 @@ final class PrimaryWindow {
 
     private static List<String> terminalTitledBySessionName(String session) {
         return List.of(";", "set-option", "-t", session, "set-titles", "on", ";", "set-option", "-t", session, "set-titles-string", "#S");
-    }
-
-    private static List<String> attachTo(String session) {
-        return List.of(";", "attach-session", "-t", session);
-    }
-
-    private static int switchTo(PrimaryLaunch launch) {
-        return LocalPrograms.runAttached(List.of("tmux", "switch-client", "-t", launch.session()), launch.directory(), Map.of());
     }
 }

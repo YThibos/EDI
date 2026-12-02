@@ -15,7 +15,7 @@ class PrimaryWindowTest {
             "launch-key-of-the-primary", null);
 
     @Test
-    void opensTheSessionWithItsHomeAndTheLaunchKeyInItsEnvironmentAndTitlesItBeforeTheTerminalAttaches() {
+    void opensTheSessionDetachedWithItsHomeAndTheLaunchKeyInItsEnvironmentAndTitledWithItsName() {
         PrimaryWindow outsideTmux = new PrimaryWindow(Map.of(), HOME, UpLaunch.WITH_THE_BOARD);
 
         assertThat(outsideTmux.newSession(LAUNCH)).containsExactly("tmux", "new-session", "-d", "-s", "edi-261028-0737", "-c", "/edi/home",
@@ -23,12 +23,11 @@ class PrimaryWindowTest {
                 "env", "EDI_PRIMARY_LAUNCH=edi-up",
                 "claude", "--settings", "/edi/home/settings.json",
                 ";", "set-option", "-t", "edi-261028-0737", "set-titles", "on",
-                ";", "set-option", "-t", "edi-261028-0737", "set-titles-string", "#S",
-                ";", "attach-session", "-t", "edi-261028-0737");
+                ";", "set-option", "-t", "edi-261028-0737", "set-titles-string", "#S");
     }
 
     @Test
-    void opensTheSessionDetachedInsideTmuxTitledWithItsNameAndLeavesTheSwitchToTheCurrentClient() {
+    void opensTheSessionInsideTmuxTheSameWay() {
         PrimaryWindow insideTmux = new PrimaryWindow(Map.of("TMUX", "/tmp/tmux-1000/default,1,0"), HOME, UpLaunch.WITH_THE_BOARD);
 
         assertThat(insideTmux.newSession(LAUNCH)).containsExactly("tmux", "new-session", "-d", "-s", "edi-261028-0737", "-c", "/edi/home",
@@ -50,8 +49,21 @@ class PrimaryWindowTest {
                 "claude", "--settings", "/edi/home/settings.json",
                 "--resume", "0f6c3b2a-0000-4000-8000-00000000c0de",
                 ";", "set-option", "-t", "edi-261028-0737", "set-titles", "on",
-                ";", "set-option", "-t", "edi-261028-0737", "set-titles-string", "#S",
-                ";", "attach-session", "-t", "edi-261028-0737");
+                ";", "set-option", "-t", "edi-261028-0737", "set-titles-string", "#S");
+    }
+
+    @Test
+    void attachesTheTerminalOnlyOnceTheSessionIsTitled() {
+        PrimaryWindow outsideTmux = new PrimaryWindow(Map.of(), HOME, UpLaunch.WITH_THE_BOARD);
+
+        assertThat(outsideTmux.clientJoining(LAUNCH)).containsExactly("tmux", "attach-session", "-t", "edi-261028-0737");
+    }
+
+    @Test
+    void switchesTheCurrentClientInsideTmuxOnceTheSessionIsTitled() {
+        PrimaryWindow insideTmux = new PrimaryWindow(Map.of("TMUX", "/tmp/tmux-1000/default,1,0"), HOME, UpLaunch.WITH_THE_BOARD);
+
+        assertThat(insideTmux.clientJoining(LAUNCH)).containsExactly("tmux", "switch-client", "-t", "edi-261028-0737");
     }
 
     @Test
