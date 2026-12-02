@@ -28,12 +28,11 @@ public record Reviewer(
         Instant reportedAt,
         Instant endedAt) {
 
-    public static final int FIRST_ROUND = 1;
     public static final int STOPS_REFUSED_AT_MOST = 3;
 
     public Reviewer {
         Objects.requireNonNull(validation, "A reviewer reviews a validation.");
-        if (round < FIRST_ROUND) {
+        if (round < Validation.FIRST_ROUND) {
             throw new IllegalArgumentException("The review rounds of " + validation + " are numbered from 1: " + round);
         }
         Objects.requireNonNull(session, () -> "The reviewer of " + validation + " has the session id chosen for it.");
@@ -46,9 +45,9 @@ public record Reviewer(
         }
     }
 
-    public static Reviewer launched(ValidationId validation, UUID session, LoginName login, WorkerWindow window, Instant at, BootId boot,
+    public static Reviewer launched(Validation validation, UUID session, LoginName login, WorkerWindow window, Instant at, BootId boot,
             ReviewRules rules) {
-        return new Reviewer(validation, FIRST_ROUND, session, login, window, at, boot, rules.commit(), null, null, null, TokenUsage.NONE, 0,
+        return new Reviewer(validation.id(), validation.round(), session, login, window, at, boot, rules.commit(), null, null, null, TokenUsage.NONE, 0,
                 null, null);
     }
 
@@ -83,7 +82,7 @@ public record Reviewer(
     }
 
     public Finding judged(Finding raised) {
-        return new Finding(raised.severity(), raised.file(), raised.line(), raised.description(), raised.action(), rulesCommit);
+        return raised.judgedAgainst(rulesCommit);
     }
 
     public boolean isReviewing() {

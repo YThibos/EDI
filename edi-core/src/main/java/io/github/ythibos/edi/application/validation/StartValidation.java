@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +21,7 @@ import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.application.port.Clock;
+import io.github.ythibos.edi.application.worker.SteerWorker;
 import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
@@ -32,6 +34,10 @@ import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.CommandEvidence;
 import io.github.ythibos.edi.domain.validation.DroppedCommits;
+import io.github.ythibos.edi.domain.validation.KeyedFinding;
+import io.github.ythibos.edi.domain.validation.ReviewHistory;
+import io.github.ythibos.edi.domain.validation.ReviewPlan;
+import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
 import io.github.ythibos.edi.domain.validation.ValidationRole;
@@ -50,11 +56,15 @@ public class StartValidation {
     private final Git git;
     private final EdiHome home;
     private final ValidationQueue queue;
+    private final ReviewScopes reviewScopes;
+    private final FinishedStages finishedStages;
+    private final SteerWorker steering;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public StartValidation(WorkerContext context, DeliveryStore deliveries, ValidationStore validations, EventLog events, Git git, EdiHome home,
-            ValidationQueue queue, Clock clock, TransactionTemplate transaction) {
+            ValidationQueue queue, ReviewScopes reviewScopes, FinishedStages finishedStages, SteerWorker steering, Clock clock,
+            TransactionTemplate transaction) {
         this.context = context;
         this.deliveries = deliveries;
         this.validations = validations;
@@ -62,6 +72,9 @@ public class StartValidation {
         this.git = git;
         this.home = home;
         this.queue = queue;
+        this.reviewScopes = reviewScopes;
+        this.finishedStages = finishedStages;
+        this.steering = steering;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -86,19 +99,36 @@ public class StartValidation {
     }
 
     private Validation validate(Workplace workplace, String head, ValidationRole role, Actor actor) {
-        Optional<Validation> previous = transaction.execute(_ -> validations.latestOf(workplace.task().id()));
-        if (previous.filter(latest -> latest.validates(head)).isPresent()) {
+        List<Validation> earlier = transaction.execute(_ -> validations.of(workplace.task().id()));
+        Optional<Validation> previous = earlier.isEmpty() ? Optional.empty() : Optional.of(earlier.getLast());
+        if (previous.filter(latest -> latest.validates(head) && !startsAnotherRound(latest, role)).isPresent()) {
             return previous.get();
+        }
+        if (role == ValidationRole.RECORD) {
+            requireEveryFixAnswered(ReviewHistory.of(earlier));
         }
         Path clone = workplace.project().projectClone();
         git.fetchOrigin(clone);
         previous.ifPresent(latest -> requireEveryCommitKept(clone, latest, head));
         BaseBranch target = transaction.execute(_ -> targetOf(workplace));
         Subject subject = new Subject(workplace, head, target, baseCommitOf(clone, head, target), role);
-        Validation started = transaction.execute(_ -> recorded(subject, actor));
+        Validation validated = role == ValidationRole.RECORD ? ofRecord(subject, clone, ReviewHistory.of(earlier), actor)
+                : started(subject, ReviewPlan.FIRST_ROUND, actor);
         previous.filter(Validation::isRunning).ifPresent(superseded -> queue.verify(superseded.id()));
-        queue.verify(started.id());
-        return started;
+        return validated;
+    }
+
+    private static boolean startsAnotherRound(Validation latest, ValidationRole role) {
+        return role == ValidationRole.RECORD && latest.isOfRecord() && latest.settledShortOfAPass();
+    }
+
+    private static void requireEveryFixAnswered(ReviewHistory history) {
+        List<KeyedFinding> unanswered = history.ofRecord().isEmpty() ? List.of() : history.ofRecord().getLast().findingsAwaitingTheirFix();
+        if (!unanswered.isEmpty()) {
+            throw new Refusal(Rule.VALIDATION_ANSWER, "Answer every fix finding before validating again: "
+                    + unanswered.stream().map(keyed -> keyed.key().text()).collect(Collectors.joining(", "))
+                    + " awaits its answer, with edi validation answer and --fixed once a commit on top fixes it, or --dismiss with --why.");
+        }
     }
 
     private void requireEveryCommitKept(Path clone, Validation previous, String head) {
@@ -118,17 +148,61 @@ public class StartValidation {
                 head + " shares no history with " + targetRef + ", the branch its request targets, so it cannot be validated against it."));
     }
 
-    private Validation recorded(Subject subject, Actor actor) {
+    private Validation ofRecord(Subject subject, Path clone, ReviewHistory history, Actor actor) {
+        String targetRef = "origin/" + subject.target();
+        String targetCommit = git.commitAt(clone, targetRef).orElseThrow(() -> new Refusal(Rule.VALIDATION_LINEAGE,
+                targetRef + ", the branch the request targets, is not on the origin, so " + subject.head() + " cannot be validated against it."));
+        if (!git.isAncestor(clone, targetCommit, subject.head())) {
+            return behindTheTarget(subject, targetRef, targetCommit, actor);
+        }
+        return started(subject, reviewScopes.planFor(clone, history, subject.head(), subject.target()), actor);
+    }
+
+    private Validation behindTheTarget(Subject subject, String targetRef, String targetCommit, Actor actor) {
+        Validation failed = transaction.execute(_ -> {
+            Validation begun = begun(subject, ReviewPlan.FIRST_ROUND, actor);
+            return finishedStages.recorded(begun.startingItsStage(ValidationStage.behindTheTarget(targetRef, targetCommit)), StageName.BASE_SYNC);
+        });
+        steerToTheMovedTarget(subject, targetCommit, actor);
+        return failed;
+    }
+
+    private void steerToTheMovedTarget(Subject subject, String targetCommit, Actor actor) {
+        Workplace workplace = subject.workplace();
+        try {
+            transaction.execute(_ -> steering.baseMovedPast(workplace.task().id(), workplace.dispatch().branch().workKey(), subject.target(), targetCommit,
+                    actor, clock.now())).ifPresent(steering::announced);
+        } catch (RuntimeException unsteered) {
+            LOG.warn("The worker of {} could not be told that {} moved: {}", workplace.task().id(), subject.target(), unsteered.getMessage());
+        }
+    }
+
+    private Validation started(Subject subject, ReviewPlan plan, Actor actor) {
+        Validation started = transaction.execute(_ -> recorded(subject, plan, actor));
+        queue.verify(started.id());
+        return started;
+    }
+
+    private Validation recorded(Subject subject, ReviewPlan plan, Actor actor) {
+        Validation begun = begun(subject, plan, actor);
+        if (subject.role() == ValidationRole.RECORD) {
+            begun = begun.startingItsStage(ValidationStage.syncedWithTheTarget());
+        }
+        Validation started = begun.startingItsStage(plan.reviewStage())
+                .startingItsStage(ValidationStage.verifying(plannedEvidence(subject.workplace(), begun)));
+        validations.save(started);
+        return plan.keepsTheApproval() ? finishedStages.recorded(started, StageName.REVIEW) : started;
+    }
+
+    private Validation begun(Subject subject, ReviewPlan plan, Actor actor) {
         Instant now = clock.now();
         TaskId task = subject.workplace().task().id();
         validations.latestOf(task).filter(Validation::isRunning).map(Validation::superseded).ifPresent(validations::save);
         Validation begun = new Validation(validations.nextId(), task, subject.head(), subject.target(), subject.baseCommit(),
-                intentOf(subject.workplace()), subject.role(), List.of(), ValidationOutcome.RUNNING, now);
-        Validation started = begun.startingItsStage(ValidationStage.reviewing())
-                .startingItsStage(ValidationStage.verifying(plannedEvidence(subject.workplace(), begun)));
-        validations.save(started);
-        events.record(new ValidationStarted(started), actor, now);
-        return started;
+                intentOf(subject.workplace()), subject.role(), plan.round(), plan.scope(), List.of(), ValidationOutcome.RUNNING, now);
+        validations.save(begun);
+        events.record(new ValidationStarted(begun), actor, now);
+        return begun;
     }
 
     private static PipelineIntent intentOf(Workplace workplace) {

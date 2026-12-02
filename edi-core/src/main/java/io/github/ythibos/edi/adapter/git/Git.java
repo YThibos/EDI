@@ -32,6 +32,7 @@ import io.github.ythibos.edi.domain.publish.AddedLine;
 import io.github.ythibos.edi.domain.publish.OutgoingChanges;
 import io.github.ythibos.edi.domain.publish.OutgoingCommit;
 import io.github.ythibos.edi.domain.publish.RevisionRange;
+import io.github.ythibos.edi.domain.validation.NewCommit;
 
 @Component
 public class Git {
@@ -128,6 +129,10 @@ public class Git {
         return nulSeparated(git(repository, "diff", "--name-only", "-z", "--no-renames", base, head, "--")).stream().sorted().toList();
     }
 
+    public List<String> pathsResolvedIn(Path repository, String merge) {
+        return nulSeparated(git(repository, "diff-tree", "--cc", "--name-only", "-z", "--no-commit-id", merge)).stream().sorted().toList();
+    }
+
     public Optional<String> lastCommitTouching(Path repository, String head, String path) {
         String commit = git(repository, "rev-list", "-1", head, "--", path).strip();
         return commit.isEmpty() ? Optional.empty() : Optional.of(commit);
@@ -183,6 +188,17 @@ public class Git {
                 .map(line -> line.split(NUL, 2))
                 .map(commit -> new BranchCommit(commit[0], commit.length > 1 ? commit[1] : "", false))
                 .toList();
+    }
+
+    public List<NewCommit> commitsSince(Path repository, String from, String head, String targetRef) {
+        return git(repository, "rev-list", "--topo-order", "--reverse", "--parents", head, "^" + from, "--").lines()
+                .map(line -> List.of(line.split(" ")))
+                .map(ids -> new NewCommit(ids.getFirst(), ids.subList(1, ids.size()), mergesIn(repository, ids, targetRef)))
+                .toList();
+    }
+
+    private boolean mergesIn(Path repository, List<String> commitAndParents, String targetRef) {
+        return commitAndParents.stream().skip(2).anyMatch(mergedParent -> isAncestor(repository, mergedParent, targetRef));
     }
 
     public Set<WorkKey> workKeysOpeningCommitsOn(Path repository, String ref) {

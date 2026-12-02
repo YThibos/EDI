@@ -6,7 +6,9 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
+import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
 
@@ -18,9 +20,13 @@ public record Validation(
         String baseCommit,
         PipelineIntent intent,
         ValidationRole role,
+        int round,
+        ReviewScope scope,
         List<ValidationStage> stages,
         ValidationOutcome outcome,
         Instant started) {
+
+    public static final int FIRST_ROUND = 1;
 
     public Validation {
         Objects.requireNonNull(id, "A validation has its number.");
@@ -30,6 +36,10 @@ public record Validation(
         requireACommit(baseCommit, id + " names the base commit its head is compared with.");
         Objects.requireNonNull(intent, () -> id + " is judged against the captain's intent.");
         Objects.requireNonNull(role, () -> id + " is of record or in shadow.");
+        if (round < FIRST_ROUND) {
+            throw new IllegalArgumentException("The review rounds of " + task + " are numbered from 1: " + round);
+        }
+        Objects.requireNonNull(scope, () -> id + " says what its review reads.");
         stages = List.copyOf(stages);
         Objects.requireNonNull(outcome, () -> id + " has an outcome.");
         Objects.requireNonNull(started, () -> id + " records when it started.");
@@ -48,11 +58,11 @@ public record Validation(
     }
 
     public Validation startingItsStage(ValidationStage stage) {
-        return new Validation(id, task, head, target, baseCommit, intent, role, Stream.concat(stages.stream(), Stream.of(stage)).toList(), outcome, started);
+        return new Validation(id, task, head, target, baseCommit, intent, role, round, scope, Stream.concat(stages.stream(), Stream.of(stage)).toList(), outcome, started);
     }
 
     public Validation withStage(ValidationStage changed) {
-        return new Validation(id, task, head, target, baseCommit, intent, role,
+        return new Validation(id, task, head, target, baseCommit, intent, role, round, scope,
                 stages.stream().map(stage -> stage.name() == changed.name() ? changed : stage).toList(), outcome, started);
     }
 
@@ -61,6 +71,29 @@ public record Validation(
             return this;
         }
         return withOutcome(stages.stream().allMatch(ValidationStage::passed) ? ValidationOutcome.PASSED : ValidationOutcome.FAILED);
+    }
+
+    public Validation answered(StageName name, List<Integer> numbers, FindingAnswer answer) {
+        ValidationStage stage = stage(name).orElseThrow(() -> new Refusal(Rule.VALIDATION_ANSWER, id + " has no " + name.word() + " stage."));
+        return withStage(stage.answered(numbers, answer));
+    }
+
+    public List<KeyedFinding> keyedFindings() {
+        return stages.stream().flatMap(stage -> stage.keyedFindingsOf(id).stream()).toList();
+    }
+
+    public List<KeyedFinding> findingsAwaitingTheirFix() {
+        return keyedFindings().stream()
+                .filter(keyed -> keyed.key().stage().isAnsweredByTheWorker() && keyed.finding().awaitsItsFix())
+                .toList();
+    }
+
+    public boolean judgedItsHead() {
+        return stage(StageName.REVIEW).filter(ValidationStage::judgedTheChange).isPresent();
+    }
+
+    public int nextRound() {
+        return round + 1;
     }
 
     public Validation superseded() {
@@ -73,6 +106,10 @@ public record Validation(
 
     public boolean passed() {
         return outcome == ValidationOutcome.PASSED;
+    }
+
+    public boolean settledShortOfAPass() {
+        return !isRunning() && !passed();
     }
 
     public boolean isOfRecord() {
@@ -88,7 +125,7 @@ public record Validation(
     }
 
     private Validation withOutcome(ValidationOutcome concluded) {
-        return new Validation(id, task, head, target, baseCommit, intent, role, stages, concluded, started);
+        return new Validation(id, task, head, target, baseCommit, intent, role, round, scope, stages, concluded, started);
     }
 
     private static void requireACommit(String commit, String message) {

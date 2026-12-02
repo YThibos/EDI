@@ -1,7 +1,12 @@
 package io.github.ythibos.edi.domain.validation;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.IntStream;
+
+import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.rule.Rule;
 
 public record ValidationStage(StageName name, StageState state, List<CommandEvidence> evidence, List<Finding> findings) {
 
@@ -18,6 +23,18 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
 
     public static ValidationStage reviewing() {
         return new ValidationStage(StageName.REVIEW, StageState.RUNNING, List.of(), List.of());
+    }
+
+    public static ValidationStage keepingTheReviewedApproval() {
+        return new ValidationStage(StageName.REVIEW, StageState.PASSED, List.of(), List.of());
+    }
+
+    public static ValidationStage syncedWithTheTarget() {
+        return new ValidationStage(StageName.BASE_SYNC, StageState.PASSED, List.of(), List.of());
+    }
+
+    public static ValidationStage behindTheTarget(String targetRef, String targetCommit) {
+        return new ValidationStage(StageName.BASE_SYNC, StageState.FAILED, List.of(), List.of(Finding.ofATargetAhead(targetRef, targetCommit)));
     }
 
     public List<CommandEvidence> commandsToRun() {
@@ -41,12 +58,46 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
         return new ValidationStage(name, StageState.FAILED, evidence, List.of(Finding.ofAStageThatCouldNotRun(name, why)));
     }
 
+    public ValidationStage answered(List<Integer> numbers, FindingAnswer answer) {
+        if (!name.isAnsweredByTheWorker()) {
+            throw new Refusal(Rule.VALIDATION_ANSWER, name.word() + " is answered by merging the target, never with an answer.");
+        }
+        if (isRunning()) {
+            throw new Refusal(Rule.VALIDATION_ANSWER, name.word() + " still runs, so its findings are not raised yet.");
+        }
+        List<Finding> answered = new ArrayList<>(findings);
+        numbers.stream().distinct().forEach(number -> answered.set(indexOf(number), findingNumbered(number).answeredWith(answer, number)));
+        return new ValidationStage(name, state, evidence, answered);
+    }
+
+    public List<KeyedFinding> keyedFindingsOf(ValidationId validation) {
+        return IntStream.rangeClosed(1, findings.size())
+                .mapToObj(number -> new KeyedFinding(new FindingKey(validation, name, number), findings.get(number - 1)))
+                .toList();
+    }
+
+    public boolean judgedTheChange() {
+        return passed() || findings.stream().anyMatch(Finding::callsForAction);
+    }
+
     public boolean isRunning() {
         return state == StageState.RUNNING;
     }
 
     public boolean passed() {
         return state == StageState.PASSED;
+    }
+
+    private Finding findingNumbered(int number) {
+        if (number < 1 || number > findings.size()) {
+            throw new Refusal(Rule.VALIDATION_ANSWER, name.word() + " raised no finding " + number + "; its findings are numbered 1 to "
+                    + findings.size() + ".");
+        }
+        return findings.get(indexOf(number));
+    }
+
+    private static int indexOf(int number) {
+        return number - 1;
     }
 
     private static boolean sameCheck(CommandEvidence command, CommandEvidence updated) {

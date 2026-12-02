@@ -71,7 +71,7 @@ class EdiCoreApplicationTest {
                 "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43");
         assertThat(store.sql("select name from sqlite_master where type = 'table' and name not like 'flyway%' and name not like 'sqlite%' order by name")
                 .query(String.class).list())
-                .containsExactly("adoption", "board", "board_answer", "board_decision", "call_tick", "captain_message", "captain_word", "clone_refresh", "console_session",
+                .containsExactly("adoption", "base_move_steer", "board", "board_answer", "board_decision", "call_tick", "captain_message", "captain_word", "clone_refresh", "console_session",
                         "console_sign_in", "decision", "decision_option", "delivery", "dispatch", "dispatch_file", "event", "event_cursor", "health_sample",
                         "hold_notice", "inbox_message", "memory_check", "meta", "outage_entry", "pipeline_run", "plan", "plan_slice", "presence", "primary_session", "recovery_cost",
                         "rule_fired", "spark", "task",
