@@ -65,6 +65,7 @@ public class SettleBoardAnswers {
     private void settled(BoardAnswer answer) {
         try {
             if (!wasAlreadyRecorded(answer)) {
+                requireItsDecisionOpen(answer);
                 answer.requireAClosingChoice();
                 answerDecision.answer(new TaskReference.ByDecision(answer.decision()), givenBy(answer), Actor.CAPTAIN);
             }
@@ -76,6 +77,10 @@ public class SettleBoardAnswers {
 
     private boolean wasAlreadyRecorded(BoardAnswer answer) {
         return answer.repeats(transaction.execute(_ -> decisions.get(answer.decision()).answer()));
+    }
+
+    private void requireItsDecisionOpen(BoardAnswer answer) {
+        transaction.executeWithoutResult(_ -> decisions.get(answer.decision()).requireOpen());
     }
 
     private static GivenAnswer givenBy(BoardAnswer answer) {

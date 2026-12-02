@@ -631,6 +631,17 @@ class ResearchBoardsTest {
     }
 
     @Test
+    void refusesAReplyChoosingNoOptionToADecisionAnsweredMeanwhileAsAlreadyAnswered() {
+        Board board = armQuietly(boardFile, decision);
+        answerInChat();
+
+        home.receiveBoardFeedback().receive(board.id(), new BoardFeedback.Answered(List.of(typed(decision + " No, keep it open")), false));
+
+        assertThat(home.boards().answersOf(board.id())).singleElement()
+                .satisfies(answer -> assertThat(answer.refusedBecause()).isEqualTo(decision + " is already answered: \"" + decision + " A\""));
+    }
+
+    @Test
     void refusesAClosingChoiceThatNamesTheBoundDecisionItselfOrNoKnownDecisionAsItsOvertaker() {
         Board board = armQuietly(boardFile, decision);
 

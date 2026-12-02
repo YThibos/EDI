@@ -36,7 +36,7 @@ Research and design scouts talk with the captain on a Lavish board in the EDI sk
 - A bound decision's answer chooses one of its options, or names in `overtakenBy` the decision that overtook it, which closes it as overtaken on the captain's words.
 - A reply that chooses no option and names no overtaker, such as "No, keep it open", leaves the decision open and comes back as a refusal with the captain's words; the primary then answers it, closes it as overtaken or keeps it in the chat.
 - A board answer arrives as a wake on the wake stream, `edi wait --follow`; carry it to the work, and never answer the same decision again in chat.
-- An answer you could not apply, such as one to a decision already answered, comes back to the scout's inbox as a refusal naming the decision, the reason and the captain's words, and to you as a wake naming the board, the round and the refused answer, to put before the captain once more.
+- An answer you could not apply, such as one to a decision already answered, comes back to the scout's inbox as a refusal naming the decision, the reason and the captain's words, and to you as a wake naming the board, the round and the refused answer; settle it as the reason says, or put it before the captain once more when his words do not settle it.
 - An empty close of the board is not news; a round with content is.
 
 ## When the scout's worker is dead

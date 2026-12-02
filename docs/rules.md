@@ -100,7 +100,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `board.named-decision-bound` | `BoardDecisionNames` | A board that names an open decision binds it, so the captain's answer there reaches it. |
 | `board.round-shape` | `BoardRound` | A board round names its link and puts a question or a decision before the captain. |
 | `board.listening` | `Board` | A round is posted only to a board that still listens. |
-| `board.answer` | `SettleBoardAnswers` | A board's answer settles a decision only when it answers that decision's card. |
+| `board.answer` | `BoardAnswer`, `SettleBoardAnswers` | A board's answer settles a decision only when it answers that decision's card. |
 | `spark.shape` | `CatchSpark`, `Spark` | A spark says its idea, about one task or one registered project at most. |
 | `spark.sorted-once` | `Spark`, `SparkSorting` | A spark is sorted once, and a dropped spark says why. |
 | `tracker.configured` | `JiraProjects`, `JiraTracker`, `KeysFile`, `NoWorkflow`, `TrackedProject`, `TrackerSettings`, `Trackers` | A tracker is reached only with the settings and keys this machine names for it. |
