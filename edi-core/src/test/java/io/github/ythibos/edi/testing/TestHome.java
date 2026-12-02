@@ -95,6 +95,7 @@ import io.github.ythibos.edi.application.decision.DecisionListQuery;
 import io.github.ythibos.edi.application.decision.DecisionRoundQuery;
 import io.github.ythibos.edi.application.decision.RaiseDecision;
 import io.github.ythibos.edi.application.decision.UndeliveredAnswersQuery;
+import io.github.ythibos.edi.application.delivery.BaseMoves;
 import io.github.ythibos.edi.application.delivery.CaptainCheckouts;
 import io.github.ythibos.edi.application.delivery.CleanUpTask;
 import io.github.ythibos.edi.application.delivery.CloneRefreshes;
@@ -924,7 +925,11 @@ public final class TestHome {
 
     public FollowMerges followMerges() {
         return new FollowMerges(tasks, deliveries, events, registry, workerContext(), forges(), deliveryRecords(), cloneRefreshes(), cleanUpTask(),
-                landedWork(), taskStages(), requestStages(), steerWorker(), followUpDecision(), requestTextWatch(), clock, transaction);
+                landedWork(), taskStages(), requestStages(), steerWorker(), baseMoves(), followUpDecision(), requestTextWatch(), clock, transaction);
+    }
+
+    public BaseMoves baseMoves() {
+        return new BaseMoves(tasks, steerWorker());
     }
 
     public RequestStages requestStages() {

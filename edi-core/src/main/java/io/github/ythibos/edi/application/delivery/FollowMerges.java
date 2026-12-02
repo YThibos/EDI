@@ -2,6 +2,7 @@ package io.github.ythibos.edi.application.delivery;
 
 import java.io.UncheckedIOException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
@@ -63,6 +64,7 @@ public class FollowMerges {
     private final TaskStages stages;
     private final RequestStages requestStages;
     private final SteerWorker steering;
+    private final BaseMoves baseMoves;
     private final FollowUpDecision followUp;
     private final RequestTextWatch requestTexts;
     private final Clock clock;
@@ -70,7 +72,7 @@ public class FollowMerges {
 
     public FollowMerges(TaskStore tasks, DeliveryStore deliveries, EventLog events, ProjectRegistry registry, WorkerContext context, Forges forges,
             DeliveryRecords records, CloneRefreshes refreshes, CleanUpTask cleanUp, LandedWorkCheck landedWork, TaskStages stages,
-            RequestStages requestStages, SteerWorker steering, FollowUpDecision followUp, RequestTextWatch requestTexts, Clock clock,
+            RequestStages requestStages, SteerWorker steering, BaseMoves baseMoves, FollowUpDecision followUp, RequestTextWatch requestTexts, Clock clock,
             TransactionTemplate transaction) {
         this.tasks = tasks;
         this.deliveries = deliveries;
@@ -85,6 +87,7 @@ public class FollowMerges {
         this.stages = stages;
         this.requestStages = requestStages;
         this.steering = steering;
+        this.baseMoves = baseMoves;
         this.followUp = followUp;
         this.requestTexts = requestTexts;
         this.clock = clock;
@@ -225,7 +228,7 @@ public class FollowMerges {
 
     private MergedWork followed(Delivery delivery, MergeRequestView view, Actor actor) {
         RequestMerged merge = followedMergeOf(delivery.task(), view);
-        return cleanedUpOnceMerged(transaction.execute(_ -> recordedAsMerged(delivery, view, merge, actor)), actor);
+        return cleanedUpOnceMerged(announcedOnce(transaction.execute(_ -> recordedAsMerged(delivery, view, merge, actor))), actor);
     }
 
     private RequestMerged followedMergeOf(TaskId task, MergeRequestView view) {
@@ -233,13 +236,18 @@ public class FollowMerges {
         return new RequestMerged(view.headCommit(), landedWork.commitsAfter(workplace, view.headCommit()));
     }
 
-    private Delivery recordedAsMerged(Delivery delivery, MergeRequestView view, RequestMerged merge, Actor actor) {
+    private LandingRecording recordedAsMerged(Delivery delivery, MergeRequestView view, RequestMerged merge, Actor actor) {
         Instant now = clock.now();
         Delivery merged = records.observed(delivery, view, now);
         events.record(new DraftMerged(delivery.task(), view.address(), view.landedCommit()), actor, now);
         Task task = movedToMerged(delivery.task(), view, merge, actor, now);
         refreshes.awaitTheMergeOf(task, view, now);
-        return merged;
+        return new LandingRecording(merged, baseMoves.afterTheMergeOf(task, view, actor, now));
+    }
+
+    private Delivery announcedOnce(LandingRecording recorded) {
+        recorded.steers().forEach(steering::announced);
+        return recorded.delivery();
     }
 
     private Task movedToMerged(TaskId id, MergeRequestView view, RequestMerged merge, Actor actor, Instant now) {
@@ -324,8 +332,8 @@ public class FollowMerges {
 
     private MergedWork recordedAndFollowed(TaskId task, MergeRequestView request, Actor actor) {
         RequestMerged merge = followedMergeOf(task, request);
-        Delivery merged = transaction.execute(_ -> recordedAsMerged(records.recorded(task, request, actor), request, merge, actor));
-        return cleanedUpOnceMerged(merged, actor);
+        LandingRecording recorded = transaction.execute(_ -> recordedAsMerged(records.recorded(task, request, actor), request, merge, actor));
+        return cleanedUpOnceMerged(announcedOnce(recorded), actor);
     }
 
     private void followedAsTheForgeShowsIt(Workplace workplace) {
@@ -407,6 +415,9 @@ public class FollowMerges {
             LOG.warn("The clean-up of {} stopped: {}", task, failed.getMessage());
             return CleanUp.stoppedBy(failed);
         }
+    }
+
+    private record LandingRecording(Delivery delivery, List<StoredSteer> steers) {
     }
 
     private record FoundRequest(TaskId task, MergeRequestView request) {
