@@ -34,7 +34,9 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
+import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeAccepted;
 import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.StatusReported;
@@ -45,7 +47,9 @@ import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.HoldKind;
 import io.github.ythibos.edi.domain.task.HoldUntil;
 import io.github.ythibos.edi.domain.task.Task;
+import io.github.ythibos.edi.domain.task.StageTrigger.RequestMerged;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.BoardRounds;
 import io.github.ythibos.edi.testing.Intakes;
@@ -419,6 +423,92 @@ class FleetSnapshotQueryTest {
         assertThat(checkedAgain.changing()).extracting(ChangingRequest::whyChanging).containsExactly("its worker is back at work");
         assertThat(refused.waiting().reviews()).isEmpty();
         assertThat(refused.changing()).extracting(ChangingRequest::whyChanging).containsExactly("its worker is back at work");
+    }
+
+    @Test
+    void listsADeliveredScoutWhoseDecisionWasAnsweredAsReportReadyAndNotAsOngoing() {
+        Task survey = WorkerFixtures.queued("survey-lamps", TaskKind.SCOUT, "harness", "HRN-5");
+        WorkerFixtures.servingWorkerOn(home, survey, CategoryId.RESEARCH);
+        raise("survey-lamps");
+        reportDone(survey);
+
+        FleetSnapshot asking = home.fleetSnapshot().snapshot();
+        home.answerDecision().answer(new TaskReference.ByDecision(new DecisionNumber(58)),
+                new GivenAnswer("D58 A", new OptionKey('A'), "", AnswerChannel.CHAT), Actor.PRIMARY);
+        FleetSnapshot answered = home.fleetSnapshot().snapshot();
+
+        assertThat(asking.waiting().decisions()).extracting(open -> open.task().id()).containsExactly(survey.id());
+        assertThat(asking.finishing()).isEmpty();
+        assertThat(answered.ongoing()).isEmpty();
+        assertThat(answered.finishing()).singleElement().satisfies(finishing -> {
+            assertThat(finishing.task().id()).isEqualTo(survey.id());
+            assertThat(finishing.standing()).isEqualTo(FinishingTask.Standing.REPORT_READY);
+            assertThat(finishing.whatHasNotLanded()).isEmpty();
+        });
+    }
+
+    @Test
+    void listsNoTaskBothAsOngoingAndAsReadyForReview() {
+        Task lamp = handedOverWithAnOpenRequest();
+        add(ship("horn", "Tune the horn"));
+        home.putInFlight(new TaskId("horn"));
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(lamp.id());
+        assertThat(fleet.ongoing()).extracting(ongoing -> ongoing.task().id()).containsExactly(new TaskId("horn"));
+    }
+
+    @Test
+    void namesTheCommitsAMergeLeftUnlandedUntilARefusedCleanupNamesWhatItFound() {
+        Task lamp = handedOverWithAnOpenRequest();
+        BranchCommit late = new BranchCommit("b30e15a9f1c2d3e4", "Amend the lamp's record", false);
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of(late)), Actor.CORE,
+                TestHome.START));
+
+        FleetSnapshot merged = home.fleetSnapshot().snapshot();
+        home.events().record(new CleanupRefused(lamp.id(), List.of("commit b30e15a9f1c2 \"Amend the lamp's record\" is not in origin/main")), Actor.CORE,
+                TestHome.START);
+        FleetSnapshot refused = home.fleetSnapshot().snapshot();
+
+        assertThat(merged.ongoing()).isEmpty();
+        assertThat(merged.waiting().reviews()).isEmpty();
+        assertThat(merged.finishing()).singleElement().satisfies(finishing -> {
+            assertThat(finishing.standing()).isEqualTo(FinishingTask.Standing.NOT_LANDED);
+            assertThat(finishing.whatHasNotLanded()).contains("1 commit not landed: commit b30e15a9f1c2 \"Amend the lamp's record\"");
+        });
+        assertThat(refused.finishing()).singleElement().satisfies(finishing -> assertThat(finishing.whatHasNotLanded())
+                .contains("its cleanup found work that has not landed: commit b30e15a9f1c2 \"Amend the lamp's record\" is not in origin/main"));
+    }
+
+    @Test
+    void listsAMergedTaskWhoseWorkLandedAsMergedWithNothingInRed() {
+        Task lamp = handedOverWithAnOpenRequest();
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of()), Actor.CORE,
+                TestHome.START));
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.finishing()).singleElement().satisfies(finishing -> {
+            assertThat(finishing.standing()).isEqualTo(FinishingTask.Standing.MERGED);
+            assertThat(finishing.whatHasNotLanded()).isEmpty();
+        });
+    }
+
+    @Test
+    void givesAChangingTaskWithoutAnOpenRequestTheReasonItIsChanging() {
+        Task survey = WorkerFixtures.queued("survey-lamps", TaskKind.SCOUT, "harness", "HRN-5");
+        WorkerFixtures.servingWorkerOn(home, survey, CategoryId.RESEARCH);
+        reportDone(survey);
+        backAtWork(survey);
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.finishing()).isEmpty();
+        assertThat(fleet.ongoing()).singleElement().satisfies(ongoing -> {
+            assertThat(ongoing.task().id()).isEqualTo(survey.id());
+            assertThat(fleet.whyChanging(ongoing)).contains("its worker is back at work");
+        });
     }
 
     @Test

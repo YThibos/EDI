@@ -5,6 +5,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -12,7 +13,9 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.fleet.DealtWith;
+import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
+import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ParkedTask;
 import io.github.ythibos.edi.domain.call.CallKey;
@@ -51,6 +54,7 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
         lines.addAll(dealtWithSection(fleet.dealtWith(), wording, width));
         lines.addAll(countedSection("DONE THIS TURN", ReportLines.turnItems(report.turn().done()), "Nothing finished this turn", width));
         lines.addAll(countedSection("ONGOING", ongoingItems(fleet, wording), "Nothing running", width));
+        lines.addAll(finishingSection(fleet, wording, width));
         lines.addAll(section("NEXT", ProjectColumn.lines(ReportLines.turnItems(report.turn().next()), "Nothing planned", width)));
         lines.addAll(parkedSection(fleet, wording, width));
         lines.addAll(backlogSection(fleet, wording, width));
@@ -119,15 +123,27 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
     private static List<ReportItem> ongoingItems(FleetSnapshot fleet, TurnWording wording) {
         return fleet.ongoing().stream()
                 .map(ongoing -> new ReportItem(wording.projectsOf(ongoing.task()),
-                        WaitingWords.ongoing(wording.textWithStateOf(ongoing.task()), ongoing) + comingBack(fleet, ongoing.task())))
+                        WaitingWords.ongoing(wording.textWithStateOf(ongoing.task()), ongoing) + comingBack(fleet, ongoing)))
                 .toList();
     }
 
-    private static String comingBack(FleetSnapshot fleet, Task task) {
-        return fleet.comingBackOf(task.id())
+    private static String comingBack(FleetSnapshot fleet, OngoingTask ongoing) {
+        return fleet.comingBackOf(ongoing.task().id())
                 .map(changing -> " - " + WaitingWords.comingBack(changing.delivery().address().url(), changing.whyChanging(),
                         changing.delivery().stackedOn()))
+                .or(() -> Optional.ofNullable(ongoing.whatMovedIt()).map(why -> " - " + WaitingWords.changing(why)))
                 .orElse("");
+    }
+
+    private static List<String> finishingSection(FleetSnapshot fleet, TurnWording wording, int width) {
+        if (fleet.finishing().isEmpty()) {
+            return List.of();
+        }
+        return countedSection("FINISHING", fleet.finishing().stream().map(finishing -> finishingItem(finishing, wording)).toList(), "", width);
+    }
+
+    private static ReportItem finishingItem(FinishingTask finishing, TurnWording wording) {
+        return new ReportItem(wording.projectsOf(finishing.task()), WaitingWords.finishing(wording.textOf(finishing.task()), finishing));
     }
 
     private static List<String> section(String heading, List<String> body) {

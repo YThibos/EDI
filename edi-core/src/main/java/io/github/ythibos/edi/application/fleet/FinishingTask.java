@@ -1,0 +1,59 @@
+package io.github.ythibos.edi.application.fleet;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.landing.BranchCommit;
+import io.github.ythibos.edi.domain.task.Task;
+import io.github.ythibos.edi.domain.task.TaskStage;
+
+public record FinishingTask(Task task, Delivery delivery, List<BranchCommit> commitsAfterTheMergedHead, List<String> cleanupFindings) {
+
+    public FinishingTask {
+        commitsAfterTheMergedHead = List.copyOf(commitsAfterTheMergedHead);
+        cleanupFindings = List.copyOf(cleanupFindings);
+    }
+
+    public Standing standing() {
+        if (task.stage() == TaskStage.DELIVERED) {
+            return Standing.REPORT_READY;
+        }
+        if (whatHasNotLanded().isPresent()) {
+            return Standing.NOT_LANDED;
+        }
+        return task.stage() == TaskStage.MERGED ? Standing.MERGED : Standing.LANDED;
+    }
+
+    public Optional<String> whatHasNotLanded() {
+        if (!cleanupFindings.isEmpty()) {
+            return Optional.of("its cleanup found work that has not landed: " + String.join("; ", cleanupFindings));
+        }
+        if (!commitsAfterTheMergedHead.isEmpty()) {
+            return Optional.of(commitsNotLanded());
+        }
+        return Optional.empty();
+    }
+
+    private String commitsNotLanded() {
+        String count = commitsAfterTheMergedHead.size() == 1 ? "1 commit" : commitsAfterTheMergedHead.size() + " commits";
+        return count + " not landed: " + commitsAfterTheMergedHead.stream().map(FinishingTask::named).collect(Collectors.joining(", "));
+    }
+
+    private static String named(BranchCommit commit) {
+        return commit.subject().isEmpty() ? "commit " + commit.shortId() : "commit " + commit.shortId() + " \"" + commit.subject() + "\"";
+    }
+
+    public enum Standing {
+        REPORT_READY,
+        MERGED,
+        LANDED,
+        NOT_LANDED;
+
+        public String word() {
+            return name().toLowerCase(Locale.ROOT).replace('_', ' ');
+        }
+    }
+}

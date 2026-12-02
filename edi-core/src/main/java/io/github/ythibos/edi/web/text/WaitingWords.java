@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
+import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.delivery.Delivery;
@@ -30,7 +31,15 @@ public final class WaitingWords {
     }
 
     public static String comingBack(String address, String why, String stackedOn) {
-        return "changing, back to you when it is ready (" + why + ") - " + address + targeting(stackedOn);
+        return changing(why) + " - " + address + targeting(stackedOn);
+    }
+
+    public static String changing(String why) {
+        return "changing, back to you when it is ready (" + why + ")";
+    }
+
+    public static String finishing(String title, FinishingTask finishing) {
+        return title + " - " + finishing.whatHasNotLanded().orElse(finishing.standing().word());
     }
 
     public static String ongoing(String title, OngoingTask ongoing) {

@@ -10,7 +10,9 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.access.OpenConsole.ConsoleOpening;
 import io.github.ythibos.edi.application.fleet.ChangingRequest;
+import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
+import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ParkedTask;
 import io.github.ythibos.edi.application.fleet.ReadyForReview;
@@ -68,7 +70,8 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         lines.addAll(setupOf(digest.missingFromTheHome()));
         lines.addAll(limitStop(digest.previousLimitStop()));
         lines.addAll(waitingOnTheCaptain(digest.fleet()));
-        lines.addAll(comingBack(digest.fleet()));
+        lines.addAll(ongoing(digest.fleet()));
+        lines.addAll(finishing(digest.fleet()));
         lines.add(workers.text(digest.workers()).stripTrailing());
         lines.addAll(parked(digest.fleet()));
         lines.add("Queued: " + digest.fleet().queued().size() + ".");
@@ -209,22 +212,38 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         return "review  " + ready.task().id() + "  " + ready.delivery().address().url() + targeting(ready.delivery());
     }
 
-    private static List<String> comingBack(FleetSnapshot fleet) {
-        if (fleet.changing().isEmpty()) {
-            return List.of();
-        }
-        List<String> lines = new ArrayList<>(List.of(Words.counted("Ongoing, back to the captain when ready", fleet.changing().size())));
-        fleet.changing().forEach(changing -> lines.add("  " + changingLine(changing)));
+    private static List<String> ongoing(FleetSnapshot fleet) {
+        List<String> lines = new ArrayList<>(List.of(Words.counted("Ongoing", fleet.ongoing().size())));
+        fleet.ongoing().forEach(ongoing -> lines.add("  " + ongoingLine(ongoing, fleet)));
         return lines;
     }
 
-    private static String changingLine(ChangingRequest changing) {
-        return "changing  " + changing.task().id() + "  " + changing.delivery().address().url() + targeting(changing.delivery()) + "  "
-                + changing.whyChanging();
+    private static String ongoingLine(OngoingTask ongoing, FleetSnapshot fleet) {
+        return fleet.whyChanging(ongoing)
+                .map(why -> ("changing  " + ongoing.task().id() + requestOf(fleet.comingBackOf(ongoing.task().id())) + "  " + why).stripTrailing())
+                .orElse(ongoing.task().stage().word() + "  " + ongoing.task().id());
+    }
+
+    private static String requestOf(Optional<ChangingRequest> comingBack) {
+        return comingBack.map(changing -> "  " + changing.delivery().address().url() + targeting(changing.delivery())).orElse("");
     }
 
     private static String targeting(Delivery delivery) {
         return delivery.isStacked() ? "  " + WaitingWords.target(delivery.stackedOn()) : "";
+    }
+
+    private static List<String> finishing(FleetSnapshot fleet) {
+        if (fleet.finishing().isEmpty()) {
+            return List.of();
+        }
+        List<String> lines = new ArrayList<>(List.of(Words.counted("Finishing", fleet.finishing().size())));
+        fleet.finishing().forEach(finishing -> lines.add("  " + finishingLine(finishing)));
+        return lines;
+    }
+
+    private static String finishingLine(FinishingTask finishing) {
+        String line = finishing.standing().word() + "  " + finishing.task().id();
+        return finishing.whatHasNotLanded().map(what -> line + "  " + what).orElse(line);
     }
 
     private static List<String> parked(FleetSnapshot fleet) {

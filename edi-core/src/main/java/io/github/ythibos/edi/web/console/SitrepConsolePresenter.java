@@ -16,9 +16,9 @@ import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
-import io.github.ythibos.edi.application.fleet.ChangingRequest;
 import io.github.ythibos.edi.application.fleet.DealtWith;
 import io.github.ythibos.edi.application.fleet.DealtWith.SettledRequest;
+import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.application.fleet.LandedTask;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
@@ -52,6 +52,7 @@ import io.github.ythibos.edi.web.console.ConsoleSitrep.BoardDecision;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Card;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Charted;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.DealtWithShown;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.Finishing;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Landed;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.LimitStop;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Ongoing;
@@ -101,6 +102,7 @@ public class SitrepConsolePresenter {
                 fleet.waiting().workerQuestions().stream().map(SitrepConsolePresenter::workerQuestion).toList(),
                 dealtWithShown(fleet.dealtWith(), notes),
                 fleet.ongoing().stream().map(ongoing -> ongoing(ongoing, fleet)).toList(),
+                fleet.finishing().stream().map(SitrepConsolePresenter::finishing).toList(),
                 fleet.landed().stream().limit(LANDED_SHOWN).map(SitrepConsolePresenter::landed).toList(),
                 fleet.landed().size(),
                 charted.stream().limit(CHARTED_SHOWN).toList(),
@@ -140,6 +142,7 @@ public class SitrepConsolePresenter {
                         fleet.dealtWith().boards().stream().map(DealtWith.SettledBoard::task),
                         fleet.dealtWith().reviews().stream().map(SettledRequest::task),
                         fleet.ongoing().stream().map(OngoingTask::task),
+                        fleet.finishing().stream().map(FinishingTask::task),
                         fleet.landed().stream().limit(LANDED_SHOWN).map(LandedTask::task),
                         charted.stream().limit(CHARTED_SHOWN).map(ChartedTask::task))
                 .flatMap(Function.identity())
@@ -230,10 +233,15 @@ public class SitrepConsolePresenter {
 
     private static Ongoing ongoing(OngoingTask ongoing, FleetSnapshot fleet) {
         Task task = ongoing.task();
-        Optional<ChangingRequest> comingBack = fleet.comingBackOf(task.id());
+        Optional<String> whyChanging = fleet.whyChanging(ongoing);
         return new Ongoing(task.id().value(), keyOf(task.intake()), titleAfterItsKey(task.intake()), task.intake().kind().word(), projectsOf(task),
-                stateOf(ongoing.worker(), comingBack), doingOf(ongoing), draftOf(ongoing.delivery()),
-                comingBack.map(ChangingRequest::whyChanging).orElse(null), limitResetOf(ongoing));
+                stateOf(ongoing.worker(), whyChanging), doingOf(ongoing), draftOf(ongoing.delivery()), whyChanging.orElse(null), limitResetOf(ongoing));
+    }
+
+    private static Finishing finishing(FinishingTask finishing) {
+        Task task = finishing.task();
+        return new Finishing(task.id().value(), keyOf(task.intake()), titleAfterItsKey(task.intake()), task.intake().kind().word(), projectsOf(task),
+                finishing.standing().word(), finishing.whatHasNotLanded().orElse(null), draftOf(finishing.delivery()));
     }
 
     private static Landed landed(LandedTask landed) {
@@ -272,8 +280,8 @@ public class SitrepConsolePresenter {
         return Pattern.compile(Pattern.quote(key.toString()) + AFTER_A_LEADING_KEY, Pattern.CASE_INSENSITIVE);
     }
 
-    private static String stateOf(Worker worker, Optional<ChangingRequest> comingBack) {
-        return comingBack.isPresent() ? CHANGING : stateOf(worker);
+    private static String stateOf(Worker worker, Optional<String> whyChanging) {
+        return whyChanging.isPresent() ? CHANGING : stateOf(worker);
     }
 
     private static String stateOf(Worker worker) {

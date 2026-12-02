@@ -19,6 +19,7 @@ Three old inputs have no counterpart in EDI and are adapted openly: a hold that 
 Text keeps every character the old renderer accepted, and replaces any other with `?` (`Glyphs`), so stored data can never stop a report.
 The zone draws a decision bound to a listening research board as one line under that board, its number and title only, because the captain answers it on the board; every other decision keeps its full card, and the zone's count counts each decision, review and board once, a board together with every decision it binds as one ([fleet-snapshot](fleet-snapshot.md)).
 Below the zone, `DEALT WITH, WAITING FOR YOUR TICK` lists by its call what no longer waits on the captain but stays on the captain's list until ticked, so the report agrees with the sitrep page, and ONGOING marks a task whose request is still changing as coming back to the captain when it is ready ([captains-list](captains-list.md)).
+FINISHING follows ONGOING only while something finishes, listing a delivered scout as "report ready" and a merged or landed task as such, or by what has not landed ([fleet-snapshot](fleet-snapshot.md)).
 The turn's own wording is recorded as it happens with `edi turn`, through `POST /api/turn`, which `TurnDocument` reads strictly, with only `done`, `next` and `tasks`; it can reword a task but never add or remove a decision ([turn-report](turn-report.md)).
 `edi sitrep` draws the items its session's turn recorded in its done and next sections.
 The command measures its own pane: `TmuxPane` asks tmux, naming the socket from `TMUX` with `-S` and waiting at most two seconds, and sends `paneWidth`; `ReportWidth.forPane` applies the rule, and without a width the report is 120 columns.
@@ -56,3 +57,4 @@ When the captain asks for a change to the report's layout, or the report is read
 - 13/11/2026: the primary records the turn's items with `edi turn` as they happen, and the sitrep draws the recorded items in place of `edi sitrep --turn -` (EDI-269).
 - 13/11/2026: a board and the decisions it binds count as one in the zone's header, where each bound decision had counted once more (EDI-274).
 - 24/11/2026: a changing request moved from the zone to ONGOING, marked as coming back to the captain, and the dealt-with entries waiting for the captain's tick gained their section below the zone (EDI-330).
+- 02/12/2026: ONGOING lists only work underway, and a delivered scout and a merged task moved to FINISHING, naming what has not landed (EDI-65).
