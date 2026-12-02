@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+import io.github.ythibos.edi.domain.status.WorkerWords;
+
 public record LandedWork(
         String baseRef,
         List<String> uncommittedPaths,
@@ -41,7 +43,7 @@ public record LandedWork(
         List<String> findings = new ArrayList<>();
         uncommittedPaths.forEach(path -> findings.add(path + " is not committed"));
         nestedRepositories.forEach(repository -> findings.add(repository + " is a repository nested in the copy, and nothing of it is landed"));
-        unlandedCommits().forEach(commit -> findings.add("commit " + commit.shortId() + " \"" + commit.subject() + "\" is not in " + baseRef));
+        unlandedCommits().forEach(commit -> findings.add("commit " + commit.shortId() + " " + WorkerWords.quoted(commit.subject()) + " is not in " + baseRef));
         if (captainsCopy == CaptainsCopy.LACKS_THE_HEAD) {
             findings.add("the captain's checkout does not hold the branch's head");
         }

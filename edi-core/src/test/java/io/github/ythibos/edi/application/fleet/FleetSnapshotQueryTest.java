@@ -503,7 +503,7 @@ class FleetSnapshotQueryTest {
                 TestHome.START));
 
         FleetSnapshot merged = home.fleetSnapshot().snapshot();
-        home.events().record(new CleanupRefused(lamp.id(), List.of("commit b30e15a9f1c2 \"Amend the lamp's record\" is not in origin/main")), Actor.CORE,
+        home.events().record(new CleanupRefused(lamp.id(), List.of("commit b30e15a9f1c2 the worker's words: \"Amend the lamp's record\" is not in origin/main")), Actor.CORE,
                 TestHome.START);
         FleetSnapshot refused = home.fleetSnapshot().snapshot();
 
@@ -511,10 +511,10 @@ class FleetSnapshotQueryTest {
         assertThat(merged.waiting().reviews()).isEmpty();
         assertThat(merged.finishing()).singleElement().satisfies(finishing -> {
             assertThat(finishing.standing()).isEqualTo(FinishingTask.Standing.NOT_LANDED);
-            assertThat(finishing.whatHasNotLanded()).contains("1 commit not landed: commit b30e15a9f1c2 \"Amend the lamp's record\"");
+            assertThat(finishing.whatHasNotLanded()).contains("1 commit not landed: commit b30e15a9f1c2 the worker's words: \"Amend the lamp's record\"");
         });
         assertThat(refused.finishing()).singleElement().satisfies(finishing -> assertThat(finishing.whatHasNotLanded())
-                .contains("its cleanup found work that has not landed: commit b30e15a9f1c2 \"Amend the lamp's record\" is not in origin/main"));
+                .contains("its cleanup found work that has not landed: commit b30e15a9f1c2 the worker's words: \"Amend the lamp's record\" is not in origin/main"));
     }
 
     @Test

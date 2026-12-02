@@ -70,7 +70,7 @@ class ReportDeliveryTest {
 
         assertThatThrownBy(() -> done(dispatched)).isInstanceOf(Refusal.class)
                 .hasMessageContaining("a report delivery carries no change, yet notes.txt is not committed and commit ")
-                .hasMessageContaining("\"HRN-8 Fit the shelf\" is not in origin/main");
+                .hasMessageContaining("the worker's words: \"HRN-8 Fit the shelf\" is not in origin/main");
         assertThat(home.tasks().get(SHELF).state()).isEqualTo(TaskState.IN_FLIGHT);
         assertThat(dispatched.launched().worktree()).isDirectory();
     }

@@ -484,7 +484,7 @@ class NativeSmokeIT {
         assertThat(gitOutput(home.resolve("checkouts/harness"), "rev-parse", "refs/heads/feature/HRN-7")).isEqualTo(gitOutput(worktree, "rev-parse", "HEAD"));
         CommandRun cleanup = edi("", "cleanup", "native-worker");
         assertThat(cleanup.exitCode()).isOne();
-        assertThat(cleanup.output()).contains("native-worker is not cleaned up, because its work is not landed", "\"HRN-7 Add the stub file\" is not in origin/main");
+        assertThat(cleanup.output()).contains("native-worker is not cleaned up, because its work is not landed", "the worker's words: \"HRN-7 Add the stub file\" is not in origin/main");
         assertThat(edi("", "rules").output()).containsPattern("\n  guard\\.signal-by-pattern +1 +1 refused +last ")
                 .containsPattern("\n  cleanup\\.landed-before-discard +1 +1 refused +last ");
         assertThat(worktree).isDirectory();

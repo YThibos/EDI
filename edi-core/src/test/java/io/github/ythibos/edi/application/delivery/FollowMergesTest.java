@@ -262,7 +262,7 @@ class FollowMergesTest {
 
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.MERGED);
         assertThat(home.landedWork().of(home.workerContext().of(LAMP)).findings())
-                .containsExactly("commit " + late.substring(0, 12) + " \"HRN-3 Fit the cap\" is not in origin/main");
+                .containsExactly("commit " + late.substring(0, 12) + " the worker's words: \"HRN-3 Fit the cap\" is not in origin/main");
         assertThat(copy.root()).isDirectory();
     }
 

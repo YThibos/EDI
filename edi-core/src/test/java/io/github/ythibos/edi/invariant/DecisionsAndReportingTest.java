@@ -545,7 +545,7 @@ class DecisionsAndReportingTest {
             Worker mast = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("paint-mast", "harness", "HRN-5"), CategoryId.IMPLEMENTATION);
             home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(mast.id().task()),
                     new RequestMerged("def456", List.of(new BranchCommit("b30e15a9f1c2d3e4", "Varnish the mast", false))), Actor.CORE, TestHome.START));
-            String refusal = "commit b30e15a9f1c2 \"Varnish the mast\" is not in origin/main";
+            String refusal = "commit b30e15a9f1c2 the worker's words: \"Varnish the mast\" is not in origin/main";
             home.events().record(new CleanupRefused(mast.id().task(), List.of(refusal)), Actor.CORE, TestHome.START);
 
             String report = captainReport(home, Turn.NONE).replaceAll("\n[║ ]*", " ");
