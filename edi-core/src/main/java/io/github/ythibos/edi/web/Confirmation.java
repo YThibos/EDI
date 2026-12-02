@@ -26,6 +26,7 @@ import io.github.ythibos.edi.domain.task.HoldKind;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.tracker.TicketSettlement;
+import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.worker.Worker;
 
 public sealed interface Confirmation {
@@ -118,6 +119,9 @@ public sealed interface Confirmation {
     }
 
     record WorkDiscarded(DiscardedWork discarded) implements Confirmation {
+    }
+
+    record Validating(Validation validation) implements Confirmation {
     }
 
     record CoreStopping(List<Worker> stoppedWorkers) implements Confirmation {

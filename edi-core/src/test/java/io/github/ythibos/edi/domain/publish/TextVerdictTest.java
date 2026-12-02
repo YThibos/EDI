@@ -7,7 +7,10 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import io.github.ythibos.edi.testing.AttributionLines;
 
 class TextVerdictTest {
 
@@ -32,6 +35,33 @@ class TextVerdictTest {
                 tuple(PublishRule.NETWORK_ADDRESS, "line 3 of the description", "an IP address outside the documentation ranges"));
         assertThat(verdict.refusal()).startsWith("The publish check refuses the request's text: line 1 of the description: gitleaks rule x; the title:")
                 .doesNotContain("jdoe", "acme", "10.20.30.40");
+    }
+
+    @ParameterizedTest
+    @EnumSource(AgentAttribution.class)
+    void refusesEachAttributionLineOfTheListAndNamesItsPlace(AgentAttribution attribution) {
+        RequestText text = new RequestText("HRN-3 Fit the lamp", "Fits the lamp.\n\n  " + AttributionLines.sampleOf(attribution) + "\n");
+
+        TextVerdict verdict = TextVerdict.of(text, DenyList.empty(), List.of());
+
+        assertThat(verdict.findings()).extracting(TextFinding::rule, TextFinding::place)
+                .containsExactly(tuple(PublishRule.AGENT_ATTRIBUTION, "line 3 of the description"));
+        assertThat(verdict.refusal()).contains("attributes the work to a tool");
+    }
+
+    @Test
+    void refusesAnAttributionLineInTheTitle() {
+        assertThat(TextVerdict.of(new RequestText("Generated with an AI assistant", "Fits the lamp."), DenyList.empty(), List.of()).findings())
+                .extracting(TextFinding::rule, TextFinding::place).containsExactly(tuple(PublishRule.AGENT_ATTRIBUTION, "the title"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "Files generated with protoc stay as they are.",
+        "Signed-off-by: Fixture Author <fixture@example.org>",
+        "The co-authored-by rule refuses a trailer, which this line is not."})
+    void letsALineThatAttributesNothingThrough(String line) {
+        assertThat(TextVerdict.of(new RequestText("HRN-3 Fit the lamp", line), DenyList.empty(), List.of()).findings()).isEmpty();
     }
 
     @ParameterizedTest

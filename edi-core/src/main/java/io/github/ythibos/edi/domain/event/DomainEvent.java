@@ -29,6 +29,8 @@ import io.github.ythibos.edi.domain.task.Hold;
 import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.StageChange;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.Validation;
+import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.worker.DeathCause;
 import io.github.ythibos.edi.domain.worker.HeavyRun;
 import io.github.ythibos.edi.domain.worker.HeavyRuns.WorkerRun;
@@ -218,6 +220,13 @@ public sealed interface DomainEvent {
     record DraftClosed(TaskId task, MergeRequestAddress address) implements DomainEvent {
     }
 
+    record RequestTextRefused(TaskId task, MergeRequestAddress address, List<String> findings) implements DomainEvent {
+
+        public RequestTextRefused {
+            findings = List.copyOf(findings);
+        }
+    }
+
     record CloneRefreshed(TaskId task, ProjectName project, String commit) implements DomainEvent {
     }
 
@@ -258,6 +267,46 @@ public sealed interface DomainEvent {
     }
 
     record PipelineRunFinished(TaskId task, PipelineRun run) implements DomainEvent {
+    }
+
+    record ValidationStarted(Validation validation) implements DomainEvent {
+
+        @Override
+        public TaskId task() {
+            return validation.task();
+        }
+    }
+
+    record StageFinished(Validation validation, ValidationStage stage) implements DomainEvent {
+
+        @Override
+        public TaskId task() {
+            return validation.task();
+        }
+    }
+
+    record FindingsRaised(Validation validation, ValidationStage stage) implements DomainEvent {
+
+        @Override
+        public TaskId task() {
+            return validation.task();
+        }
+    }
+
+    record ValidationPassed(Validation validation) implements DomainEvent {
+
+        @Override
+        public TaskId task() {
+            return validation.task();
+        }
+    }
+
+    record ValidationFailed(Validation validation) implements DomainEvent {
+
+        @Override
+        public TaskId task() {
+            return validation.task();
+        }
     }
 
     record TaskKeyed(TaskId task, WorkKey key) implements DomainEvent {

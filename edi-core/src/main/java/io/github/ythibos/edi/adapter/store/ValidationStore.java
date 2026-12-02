@@ -1,0 +1,219 @@
+package io.github.ythibos.edi.adapter.store;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+import io.github.ythibos.edi.domain.delivery.PipelineIntent;
+import io.github.ythibos.edi.domain.task.BaseBranch;
+import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.CommandEvidence;
+import io.github.ythibos.edi.domain.validation.Finding;
+import io.github.ythibos.edi.domain.validation.FindingAction;
+import io.github.ythibos.edi.domain.validation.FindingSeverity;
+import io.github.ythibos.edi.domain.validation.StageName;
+import io.github.ythibos.edi.domain.validation.StageState;
+import io.github.ythibos.edi.domain.validation.Validation;
+import io.github.ythibos.edi.domain.validation.ValidationId;
+import io.github.ythibos.edi.domain.validation.ValidationOutcome;
+import io.github.ythibos.edi.domain.validation.ValidationRole;
+import io.github.ythibos.edi.domain.validation.ValidationStage;
+import io.github.ythibos.edi.domain.validation.VerifyCheck;
+import io.github.ythibos.edi.domain.validation.VerifyCommand;
+
+@Component
+public class ValidationStore {
+
+    private static final String SELECT_VALIDATIONS =
+            "select id, task_id, head_commit, target_branch, base_commit, intent, role, outcome, started_at from validation ";
+
+    private final JdbcClient store;
+
+    public ValidationStore(JdbcClient store) {
+        this.store = store;
+    }
+
+    public ValidationId nextId() {
+        return new ValidationId(store.sql("select coalesce(max(id), 0) + 1 from validation").query((row, _) -> row.getLong(1)).single());
+    }
+
+    public void save(Validation validation) {
+        saveTheValidation(validation);
+        for (int position = 1; position <= validation.stages().size(); position++) {
+            saveTheStage(validation.id(), position, validation.stages().get(position - 1));
+        }
+    }
+
+    public Validation get(ValidationId id) {
+        return store.sql(SELECT_VALIDATIONS + "where id = :id")
+                .param("id", id.value())
+                .query((row, _) -> validationOf(row))
+                .optional()
+                .orElseThrow(() -> new IllegalArgumentException("No " + id + " is recorded."));
+    }
+
+    public Optional<Validation> latestOf(TaskId task) {
+        return store.sql(SELECT_VALIDATIONS + "where task_id = :task order by id desc limit 1")
+                .param("task", task.value())
+                .query((row, _) -> validationOf(row))
+                .optional();
+    }
+
+    public List<Validation> of(TaskId task) {
+        return store.sql(SELECT_VALIDATIONS + "where task_id = :task order by id")
+                .param("task", task.value())
+                .query((row, _) -> validationOf(row))
+                .list();
+    }
+
+    public List<ValidationId> running() {
+        return store.sql("select id from validation where outcome = :running order by id")
+                .param("running", ValidationOutcome.RUNNING.words())
+                .query((row, _) -> new ValidationId(row.getLong("id")))
+                .list();
+    }
+
+    private void saveTheValidation(Validation validation) {
+        store.sql("""
+                        insert into validation (id, task_id, head_commit, target_branch, base_commit, intent, role, outcome, started_at)
+                        values (:id, :task, :head, :target, :base, :intent, :role, :outcome, :started)
+                        on conflict (id) do update set outcome = excluded.outcome""")
+                .param("id", validation.id().value())
+                .param("task", validation.task().value())
+                .param("head", validation.head())
+                .param("target", validation.target().name())
+                .param("base", validation.baseCommit())
+                .param("intent", validation.intent().text())
+                .param("role", validation.role().word())
+                .param("outcome", validation.outcome().words())
+                .param("started", Columns.text(validation.started()))
+                .update();
+    }
+
+    private void saveTheStage(ValidationId id, int position, ValidationStage stage) {
+        store.sql("""
+                        insert into validation_stage (validation_id, position, name, state) values (:id, :position, :name, :state)
+                        on conflict (validation_id, position) do update set state = excluded.state""")
+                .param("id", id.value())
+                .param("position", position)
+                .param("name", stage.name().word())
+                .param("state", stage.state().word())
+                .update();
+        for (int evidence = 1; evidence <= stage.evidence().size(); evidence++) {
+            saveTheEvidence(id, stage.name(), evidence, stage.evidence().get(evidence - 1));
+        }
+        replaceTheFindings(id, stage);
+    }
+
+    private void saveTheEvidence(ValidationId id, StageName stage, int position, CommandEvidence evidence) {
+        store.sql("""
+                        insert into validation_evidence (validation_id, stage, position, check_name, command, log_path, started_at, exit_code,
+                                                         duration_ms)
+                        values (:id, :stage, :position, :check, :command, :log, :started, :exit, :duration)
+                        on conflict (validation_id, stage, position) do update set started_at = excluded.started_at,
+                            exit_code = excluded.exit_code, duration_ms = excluded.duration_ms""")
+                .param("id", id.value())
+                .param("stage", stage.word())
+                .param("position", position)
+                .param("check", evidence.command().check().word())
+                .param("command", evidence.command().commandLine())
+                .param("log", evidence.log())
+                .param("started", Columns.text(evidence.started()))
+                .param("exit", evidence.exit())
+                .param("duration", evidence.duration() == null ? null : evidence.duration().toMillis())
+                .update();
+    }
+
+    private void replaceTheFindings(ValidationId id, ValidationStage stage) {
+        store.sql("delete from validation_finding where validation_id = :id and stage = :stage")
+                .param("id", id.value())
+                .param("stage", stage.name().word())
+                .update();
+        for (int position = 1; position <= stage.findings().size(); position++) {
+            Finding finding = stage.findings().get(position - 1);
+            store.sql("""
+                            insert into validation_finding (validation_id, stage, position, severity, file, line, description, action)
+                            values (:id, :stage, :position, :severity, :file, :line, :description, :action)""")
+                    .param("id", id.value())
+                    .param("stage", stage.name().word())
+                    .param("position", position)
+                    .param("severity", finding.severity().word())
+                    .param("file", finding.file())
+                    .param("line", finding.line())
+                    .param("description", finding.description())
+                    .param("action", finding.action().word())
+                    .update();
+        }
+    }
+
+    private Validation validationOf(ResultSet row) throws SQLException {
+        ValidationId id = new ValidationId(row.getLong("id"));
+        return new Validation(
+                id,
+                new TaskId(row.getString("task_id")),
+                row.getString("head_commit"),
+                new BaseBranch(row.getString("target_branch")),
+                row.getString("base_commit"),
+                new PipelineIntent(row.getString("intent")),
+                ValidationRole.named(row.getString("role")),
+                stagesOf(id),
+                ValidationOutcome.named(row.getString("outcome")),
+                Columns.instant(row.getString("started_at")));
+    }
+
+    private List<ValidationStage> stagesOf(ValidationId id) {
+        return store.sql("select name, state from validation_stage where validation_id = :id order by position")
+                .param("id", id.value())
+                .query((row, _) -> stageOf(id, StageName.named(row.getString("name")), StageState.named(row.getString("state"))))
+                .list();
+    }
+
+    private ValidationStage stageOf(ValidationId id, StageName name, StageState state) {
+        return new ValidationStage(name, state, evidenceOf(id, name), findingsOf(id, name));
+    }
+
+    private List<CommandEvidence> evidenceOf(ValidationId id, StageName stage) {
+        return store.sql("""
+                        select check_name, command, log_path, started_at, exit_code, duration_ms from validation_evidence
+                        where validation_id = :id and stage = :stage order by position""")
+                .param("id", id.value())
+                .param("stage", stage.word())
+                .query((row, _) -> new CommandEvidence(
+                        new VerifyCommand(VerifyCheck.named(row.getString("check_name")), row.getString("command")),
+                        row.getString("log_path"),
+                        Columns.instant(row.getString("started_at")),
+                        integerOrNone(row, "exit_code"),
+                        durationOrNone(row)))
+                .list();
+    }
+
+    private List<Finding> findingsOf(ValidationId id, StageName stage) {
+        return store.sql("""
+                        select severity, file, line, description, action from validation_finding
+                        where validation_id = :id and stage = :stage order by position""")
+                .param("id", id.value())
+                .param("stage", stage.word())
+                .query((row, _) -> new Finding(
+                        FindingSeverity.named(row.getString("severity")),
+                        row.getString("file"),
+                        integerOrNone(row, "line"),
+                        row.getString("description"),
+                        FindingAction.named(row.getString("action"))))
+                .list();
+    }
+
+    private static Integer integerOrNone(ResultSet row, String column) throws SQLException {
+        int value = row.getInt(column);
+        return row.wasNull() ? null : value;
+    }
+
+    private static Duration durationOrNone(ResultSet row) throws SQLException {
+        long millis = row.getLong("duration_ms");
+        return row.wasNull() ? null : Duration.ofMillis(millis);
+    }
+}

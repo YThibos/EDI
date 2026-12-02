@@ -1,0 +1,91 @@
+package io.github.ythibos.edi.domain.validation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.ythibos.edi.domain.delivery.PipelineIntent;
+import io.github.ythibos.edi.domain.landing.BranchCommit;
+import io.github.ythibos.edi.domain.task.BaseBranch;
+import io.github.ythibos.edi.domain.task.TaskId;
+
+class ValidationTest {
+
+    private static final Instant START = Instant.parse("2026-12-02T09:00:00Z");
+    private static final CommandEvidence QUICK_CHECKS =
+            CommandEvidence.planned(new VerifyCommand(VerifyCheck.QUICK_CHECKS, "./mvnw -B -ntp test -Pfast"), "/logs/quick-checks.log");
+    private static final CommandEvidence PUBLISH_CHECK =
+            CommandEvidence.planned(new VerifyCommand(VerifyCheck.PUBLISH_CHECK, "edi publish-check --range 1111..2222"), "/logs/publish-check.log");
+
+    @Test
+    void runsOnlyTheCommandsWhoseExitIsNotRecorded() {
+        ValidationStage verify = ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
+                .withEvidence(QUICK_CHECKS.startedAt(START).exitedWith(0, START.plusSeconds(200)))
+                .withEvidence(PUBLISH_CHECK.startedAt(START.plusSeconds(200)));
+
+        assertThat(verify.commandsToRun()).extracting(command -> command.command().check()).containsExactly(VerifyCheck.PUBLISH_CHECK);
+        assertThat(verify.evidence().getFirst().duration()).isEqualTo(Duration.ofSeconds(200));
+    }
+
+    @Test
+    void passesWhenEveryCommandExitedCleanly() {
+        Validation validation = validationWith(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
+                .withEvidence(QUICK_CHECKS.startedAt(START).exitedWith(0, START.plusSeconds(200)))
+                .withEvidence(PUBLISH_CHECK.startedAt(START).exitedWith(0, START.plusSeconds(1))));
+
+        Validation concluded = validation.withStage(validation.verify().finished()).concluded();
+
+        assertThat(concluded.verify().state()).isEqualTo(StageState.PASSED);
+        assertThat(concluded.verify().findings()).isEmpty();
+        assertThat(concluded.outcome()).isEqualTo(ValidationOutcome.PASSED);
+    }
+
+    @Test
+    void failsWithAFindingForTheWorkerToFixForEachCommandThatFailedOrDidNotFinish() {
+        Validation validation = validationWith(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
+                .withEvidence(QUICK_CHECKS.startedAt(START).exitedWith(1, START.plusSeconds(200)))
+                .withEvidence(PUBLISH_CHECK.startedAt(START)));
+
+        Validation concluded = validation.withStage(validation.verify().finished()).concluded();
+
+        assertThat(concluded.outcome()).isEqualTo(ValidationOutcome.FAILED);
+        assertThat(concluded.verify().findings()).extracting(Finding::description).containsExactly(
+                "the quick checks exited 1; its output is in /logs/quick-checks.log",
+                "the publish check did not finish; its output is in /logs/publish-check.log");
+        assertThat(concluded.verify().findings()).extracting(Finding::action).containsOnly(FindingAction.FIX);
+    }
+
+    @Test
+    void namesEveryCommitAHeadWouldDropFromTheOneValidatedBeforeIt() {
+        Validation previous = validationWith(ValidationStage.verifying(List.of()));
+        DroppedCommits dropped = new DroppedCommits(previous, "3333333333333333", List.of(
+                new BranchCommit("4444444444444444", "HRN-3 Fit the lamp", false), new BranchCommit("5555555555555555", "HRN-3 Polish the brass", false)));
+
+        assertThat(dropped.isAny()).isTrue();
+        assertThat(dropped.reason()).isEqualTo("The validation of 333333333333 is refused: it does not descend from 2222, which validation 7 validated,"
+                + " and would drop 444444444444 \"HRN-3 Fit the lamp\", 555555555555 \"HRN-3 Polish the brass\".");
+    }
+
+    @Test
+    void keepsAFindingsLineOnlyOnItsFile() {
+        assertThat(new Finding(FindingSeverity.WARNING, "src/Lamp.java", 12, "A long method.", FindingAction.NOTE).place()).contains("src/Lamp.java:12");
+        assertThatIllegalArgumentException().isThrownBy(() -> new Finding(FindingSeverity.WARNING, null, 12, "A long method.", FindingAction.NOTE));
+    }
+
+    @Test
+    void givesEachProjectSettingItsRole() {
+        assertThat(ValidationSetting.named("no-mistakes").roleOfEdisValidations()).isEmpty();
+        assertThat(ValidationSetting.named("shadow").roleOfEdisValidations()).contains(ValidationRole.SHADOW);
+        assertThat(ValidationSetting.named("edi").roleOfEdisValidations()).contains(ValidationRole.RECORD);
+    }
+
+    private static Validation validationWith(ValidationStage verify) {
+        return new Validation(new ValidationId(7), new TaskId("fit-lamp"), "2222", new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."),
+                ValidationRole.SHADOW, List.of(verify), ValidationOutcome.RUNNING, START);
+    }
+}

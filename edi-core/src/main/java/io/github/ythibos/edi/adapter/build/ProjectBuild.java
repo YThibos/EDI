@@ -22,6 +22,10 @@ public class ProjectBuild {
     }
 
     public boolean verifies(Path worktree, String verifyCommand, Path log) {
-        return programs.runInto(log, Program.SHELL, worktree, List.of("-c", verifyCommand), PATIENCE) == SUCCESS;
+        return exitOf(worktree, verifyCommand, log) == SUCCESS;
+    }
+
+    public int exitOf(Path worktree, String command, Path log) {
+        return programs.runInto(log, Program.SHELL, worktree, List.of("-c", command), PATIENCE);
     }
 }

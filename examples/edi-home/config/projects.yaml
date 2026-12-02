@@ -13,6 +13,7 @@ projects:
     capacity: 2
     largeBuilds: true
     verify: ./mvnw -B verify
+    quickChecks: ./mvnw -B test -Pfast
     shipBriefRules: [decision-log-adr, no-explanatory-comments]
   - name: EDI
     forge: { kind: github, path: example-owner/EDI, account: example-owner }
@@ -24,6 +25,7 @@ projects:
     verify: ./mvnw -B verify
     nativeBuild: ./mvnw -B -Pnative,quick-build verify
     ciRuns: false
+    validation: shadow
   - name: hobby-tool
     clone: ~/.edi/projects/hobby-tool
     captainCheckout: /path/to/checkouts/hobby-tool

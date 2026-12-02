@@ -16,6 +16,7 @@ import io.github.ythibos.edi.adapter.store.PipelineRunStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.Pipeline;
+import io.github.ythibos.edi.application.validation.StartValidation;
 import io.github.ythibos.edi.application.worker.SteerWorker;
 import io.github.ythibos.edi.application.worker.SteerWorker.StoredSteer;
 import io.github.ythibos.edi.application.worker.WorkerContext;
@@ -40,11 +41,12 @@ public class ObservePipelines {
     private final Pipeline pipeline;
     private final FollowMerges merges;
     private final SteerWorker steering;
+    private final StartValidation validations;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public ObservePipelines(WorkerStore workers, PipelineRunStore runs, EventLog events, WorkerContext context, Pipeline pipeline,
-            FollowMerges merges, SteerWorker steering, Clock clock, TransactionTemplate transaction) {
+            FollowMerges merges, SteerWorker steering, StartValidation validations, Clock clock, TransactionTemplate transaction) {
         this.workers = workers;
         this.runs = runs;
         this.events = events;
@@ -52,6 +54,7 @@ public class ObservePipelines {
         this.pipeline = pipeline;
         this.merges = merges;
         this.steering = steering;
+        this.validations = validations;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -80,14 +83,18 @@ public class ObservePipelines {
 
     private void observe(Workplace workplace) {
         try {
-            pipeline.latestRunOf(workplace.worktree(), workplace.dispatch().branch()).ifPresent(latest -> observed(workplace.task().id(), latest));
+            pipeline.latestRunOf(workplace.worktree(), workplace.dispatch().branch()).ifPresent(latest -> observed(workplace, latest));
         } catch (ProgramFailure unreadable) {
             LOG.warn("The pipeline of {} could not be read: {}", workplace.task().id(), unreadable.getMessage());
         }
     }
 
-    private void observed(TaskId task, PipelineRun latest) {
-        transaction.execute(_ -> recordedWhenNew(task, latest)).ifPresent(recorded -> followed(task, recorded));
+    private void observed(Workplace workplace, PipelineRun latest) {
+        TaskId task = workplace.task().id();
+        transaction.execute(_ -> recordedWhenNew(task, latest)).ifPresent(recorded -> {
+            followed(task, recorded);
+            validations.shadow(workplace, latest);
+        });
     }
 
     private Optional<RecordedRun> recordedWhenNew(TaskId task, PipelineRun latest) {

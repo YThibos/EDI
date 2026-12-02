@@ -17,6 +17,8 @@ import io.github.ythibos.edi.domain.project.ShipBriefRule;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
+import io.github.ythibos.edi.domain.validation.ValidationSetting;
+import io.github.ythibos.edi.domain.validation.VerifyPlan;
 import io.github.ythibos.edi.domain.worker.LoginName;
 
 public record ProjectEntry(
@@ -34,8 +36,10 @@ public record ProjectEntry(
         Integer capacity,
         String verify,
         String nativeBuild,
+        String quickChecks,
         boolean largeBuilds,
         boolean ciRuns,
+        ValidationSetting validation,
         List<ShipBriefRule> shipBriefRules,
         LoginName login) {
 
@@ -46,6 +50,7 @@ public record ProjectEntry(
         branchKinds = Set.copyOf(branchKinds);
         shipBriefRules = List.copyOf(shipBriefRules);
         Objects.requireNonNull(login, () -> project.name() + " runs on a named Claude login.");
+        Objects.requireNonNull(validation, () -> project.name() + " names who validates its changes.");
         if (capacity != null && capacity < 1) {
             throw new IllegalArgumentException(project.name() + " runs at least one worker at a time when it names a capacity: " + capacity);
         }
@@ -72,6 +77,10 @@ public record ProjectEntry(
 
     public OptionalInt workerCapacity() {
         return capacity == null ? OptionalInt.empty() : OptionalInt.of(capacity);
+    }
+
+    public VerifyPlan verifyPlan() {
+        return new VerifyPlan(ciRuns, quickChecks, verify, nativeBuild);
     }
 
     public List<PipelineStep> skippedPipelineSteps() {

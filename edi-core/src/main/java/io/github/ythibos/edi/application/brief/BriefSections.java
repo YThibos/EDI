@@ -16,9 +16,10 @@ final class BriefSections {
 
     private static final String AI_FILES = "(`CLAUDE.md`, `AGENTS.md`, `.claude/`, skills)";
     private static final String PLAIN_WORDING = "Text bound for the project or its tracker, such as a commit, a merge request's title and body,"
-            + " a story file or a decision record, never says \"captain\" or \"commander\" in any case and never carries an internal decision"
-            + " or question code such as D103 or Q10 A: write \"developer\" instead, and say a question and its answer in plain words;"
-            + " the publish check refuses both.";
+            + " a story file or a decision record, never says \"captain\" or \"commander\" in any case, never uses the word \"brief\" or"
+            + " \"briefs\", which names a worker's instructions, and never carries an internal decision or question code such as D103 or Q10 A:"
+            + " write \"developer\" instead, say what the change does instead of naming a brief, and say a question and its answer in plain"
+            + " words; the publish check refuses all three.";
 
     private BriefSections() {
     }

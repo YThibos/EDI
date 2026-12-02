@@ -18,6 +18,7 @@ import io.github.ythibos.edi.application.presence.FollowThePresence;
 import io.github.ythibos.edi.application.presence.NoticeTheUnreadableCalendar;
 import io.github.ythibos.edi.application.rule.TakeInSpooledFirings;
 import io.github.ythibos.edi.application.tracker.TicketProposals;
+import io.github.ythibos.edi.application.validation.ValidationQueue;
 import io.github.ythibos.edi.application.worker.CheckMechanicalChange;
 import io.github.ythibos.edi.application.worker.NoticeFullContexts;
 import io.github.ythibos.edi.application.worker.NoticeHeavyRunsAtOnce;
@@ -37,6 +38,7 @@ public class SupervisionRound implements AutoCloseable {
     private final LaunchDeferredDispatches deferredDispatches;
     private final DispatchEligibleSlices eligibleSlices;
     private final CheckMechanicalChange mechanicalChanges;
+    private final ValidationQueue validations;
     private final NoticeFullContexts fullContexts;
     private final NoticeMissedStops missedStops;
     private final JudgeWorkers judgeWorkers;
@@ -55,7 +57,7 @@ public class SupervisionRound implements AutoCloseable {
 
     public SupervisionRound(NoticeOverdueSteers overdueSteers, NoticeMissedLaunches missedLaunches,
             LaunchDeferredDispatches deferredDispatches, DispatchEligibleSlices eligibleSlices, CheckMechanicalChange mechanicalChanges,
-            NoticeFullContexts fullContexts, NoticeMissedStops missedStops, JudgeWorkers judgeWorkers, ResumeAfterUsageLimits usageLimits,
+            ValidationQueue validations, NoticeFullContexts fullContexts, NoticeMissedStops missedStops, JudgeWorkers judgeWorkers, ResumeAfterUsageLimits usageLimits,
             NoticeDueHolds dueHolds, TicketProposals ticketProposals,
             FollowThePresence presence, NoticeTheUnreadableCalendar unreadableCalendar, NoticeHeavyRunsAtOnce heavyRuns,
             RemindOfUnansweredQuestions unansweredQuestions, CloseDecisionRounds decisionRounds, TakeInSpooledFirings spooledFirings,
@@ -65,6 +67,7 @@ public class SupervisionRound implements AutoCloseable {
         this.deferredDispatches = deferredDispatches;
         this.eligibleSlices = eligibleSlices;
         this.mechanicalChanges = mechanicalChanges;
+        this.validations = validations;
         this.fullContexts = fullContexts;
         this.missedStops = missedStops;
         this.judgeWorkers = judgeWorkers;
@@ -103,6 +106,7 @@ public class SupervisionRound implements AutoCloseable {
         attempt("launch deferred dispatches", deferredDispatches::launchWhereThereIsRoom);
         attempt("dispatch the eligible slices of the plans", eligibleSlices::dispatchWhereThePlansHaveRoom);
         attempt("check mechanical changes", this::startTheMechanicalChecks);
+        attempt("resume the validations a stop cut short", validations::resumeTheUnfinished);
         attempt("settle the tickets the captain chose", ticketProposals::settleEveryAnswered);
         attempt("follow the captain's presence", presence::follow);
         attempt("tell the captain the calendar cannot be read", unreadableCalendar::notice);

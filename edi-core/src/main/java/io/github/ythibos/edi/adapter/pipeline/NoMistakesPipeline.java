@@ -60,7 +60,7 @@ public class NoMistakesPipeline implements Pipeline {
 
     @Override
     public synchronized void runAgentOn(Route route) {
-        AgentArguments.routeClaudeCodeIn(globalConfiguration, route, PipelineGuard.settingsWrittenFor(ediHome, json));
+        AgentArguments.routeClaudeCodeIn(globalConfiguration, route, PipelineAgentSettings.settingsWrittenFor(ediHome, json));
     }
 
     @Override

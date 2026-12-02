@@ -21,6 +21,7 @@ import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.ShipBriefRule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
+import io.github.ythibos.edi.domain.validation.ValidationSetting;
 import io.github.ythibos.edi.domain.worker.LoginName;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -39,8 +40,10 @@ record RegisteredProject(
         Integer capacity,
         String verify,
         String nativeBuild,
+        String quickChecks,
         Boolean largeBuilds,
         Boolean ciRuns,
+        String validation,
         List<String> shipBriefRules,
         String login) {
 
@@ -65,8 +68,10 @@ record RegisteredProject(
                 capacity,
                 commandOrNone(verify),
                 commandOrNone(nativeBuild),
+                commandOrNone(quickChecks),
                 Boolean.TRUE.equals(largeBuilds),
                 !Boolean.FALSE.equals(ciRuns),
+                validation == null ? ValidationSetting.NO_MISTAKES : ValidationSetting.named(validation),
                 Objects.requireNonNullElse(shipBriefRules, List.<String>of()).stream().map(ShipBriefRule::named).toList(),
                 loginNamedIn(logins));
     }

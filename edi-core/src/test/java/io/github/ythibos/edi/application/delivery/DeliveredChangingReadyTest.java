@@ -22,12 +22,14 @@ import io.github.ythibos.edi.application.fleet.ChangingRequest;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
+import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.StageReached;
@@ -136,6 +138,51 @@ class DeliveredChangingReadyTest {
         assertThat(keptHead).isEqualTo(delivered);
         assertThat(stage()).isEqualTo(TaskStage.CHANGING);
         assertThat(whyChanging()).startsWith("its request's head moved");
+    }
+
+    @Test
+    void aRequestWhoseTextGainsAnAttributionLineLeavesReadyWakesItsWorkerAndComesBackOnceTheLineIsGone() throws IOException {
+        Request lamp = readyRequest();
+
+        home.forge().describes(lamp.address(), new RequestText("HRN-3 Fit the lamp", "Fits the lamp.\n\n\uD83E\uDD16 Generated with an AI assistant\n"));
+        home.followMerges().watchTheOpenDrafts();
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(home.eventTypesOf(LAMP).stream().filter("RequestTextRefused"::equals)).hasSize(1);
+        assertThat(home.deliveries().of(LAMP).orElseThrow().textRefused()).isTrue();
+        assertThat(home.inbox().unacknowledgedOf(LAMP)).singleElement().extracting(InboxMessage::body).asString().startsWith("The text of "
+                + lamp.address() + " changed, and the publish check refuses it: line 3 of the description: a \"Generated with\" line")
+                .endsWith("once the text holds, report done again with edi status done.");
+        assertThat(stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(home.fleetSnapshot().snapshot().waiting().reviews()).isEmpty();
+        assertThat(whyChanging()).contains("its text refused by the publish check");
+
+        home.workerInbox().acknowledge(lamp.worker().id(), home.inbox().unacknowledgedOf(LAMP).getFirst().number());
+        assertThatThrownBy(() -> done(lamp)).isInstanceOf(Refusal.class)
+                .hasMessageContaining("(line 3 of the description: a \"Generated with\" line attributes the work to a tool;");
+        assertThat(stage()).isEqualTo(TaskStage.CHANGING);
+
+        home.forge().describes(lamp.address(), new RequestText("HRN-3 Fit the lamp", "Fits the lamp.\n"));
+        home.followMerges().watchTheOpenDrafts();
+        done(lamp);
+
+        assertThat(home.deliveries().of(LAMP).orElseThrow().textRefused()).isFalse();
+        assertThat(stage()).isEqualTo(TaskStage.READY);
+        assertThat(home.fleetSnapshot().snapshot().waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(LAMP);
+        assertThat(home.inbox().unacknowledgedOf(LAMP)).isEmpty();
+    }
+
+    @Test
+    void twoReadingsOfTheSameChangedTextFromOneEarlierSnapshotRefuseItAndWakeTheWorkerOnce() throws IOException {
+        readyRequest();
+        Delivery seenBeforeTheChange = home.deliveries().of(LAMP).orElseThrow();
+        home.forge().describes(seenBeforeTheChange.address(), new RequestText("HRN-3 Fit the lamp", "Fits the lamp.\n\nCo-authored-by: An Assistant <assistant@example.com>\n"));
+
+        home.requestTextWatch().readAgain(seenBeforeTheChange);
+        home.requestTextWatch().readAgain(seenBeforeTheChange);
+
+        assertThat(home.eventTypesOf(LAMP).stream().filter("RequestTextRefused"::equals)).hasSize(1);
+        assertThat(home.inbox().unacknowledgedOf(LAMP)).hasSize(1);
     }
 
     @Test

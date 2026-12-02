@@ -65,6 +65,7 @@ import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.TicketProposalStore;
 import io.github.ythibos.edi.adapter.store.TurnItemStore;
 import io.github.ythibos.edi.adapter.store.UnplannedShipStore;
+import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.adapter.store.WakeStore;
 import io.github.ythibos.edi.adapter.store.WakeStreamStore;
 import io.github.ythibos.edi.adapter.store.WorkKeySequenceStore;
@@ -115,6 +116,7 @@ import io.github.ythibos.edi.application.delivery.ObservePipelines;
 import io.github.ythibos.edi.application.delivery.PushedWorkCheck;
 import io.github.ythibos.edi.application.delivery.RecountTaskCosts;
 import io.github.ythibos.edi.application.delivery.RequestStages;
+import io.github.ythibos.edi.application.delivery.RequestTextWatch;
 import io.github.ythibos.edi.application.delivery.TaskCosts;
 import io.github.ythibos.edi.application.dispatch.AwayLimit;
 import io.github.ythibos.edi.application.dispatch.DispatchTask;
@@ -208,6 +210,10 @@ import io.github.ythibos.edi.application.tracker.TicketProposals;
 import io.github.ythibos.edi.application.tracker.TicketDrifts;
 import io.github.ythibos.edi.application.tracker.Trackers;
 import io.github.ythibos.edi.application.tracker.WalkTicket;
+import io.github.ythibos.edi.application.validation.StartValidation;
+import io.github.ythibos.edi.application.validation.ValidationQueue;
+import io.github.ythibos.edi.application.validation.ValidationStatusQuery;
+import io.github.ythibos.edi.application.validation.VerifyStage;
 import io.github.ythibos.edi.application.wake.WaitForWakes;
 import io.github.ythibos.edi.application.wake.WakeStreams;
 import io.github.ythibos.edi.application.worker.OpenWorkerQuestionsQuery;
@@ -264,6 +270,7 @@ public final class TestHome {
     private final ConsoleHandOffs consoleHandOffs;
     private final ExternalPrograms programs = new ExternalPrograms();
     private final Git git = new Git(programs);
+    private ProjectBuild build = new ProjectBuild(programs);
     private final ProcessTable processes = new ProcessTable();
     private final WakeStore wakes;
     private final PrimarySessionStore primarySessions;
@@ -292,6 +299,9 @@ public final class TestHome {
     private final SparkStore sparks;
     private final PresenceStore presence;
     private final AdoptionStore adoptions;
+    private final ValidationStore validations;
+    private ValidationQueue validationQueue;
+    private ValidationsQueuedByHand validationsQueuedByHand;
     private String oldPauseResurfaceSeconds = "";
     private final FakeBoardHost boardHost = new FakeBoardHost();
     private WindowsStandIn windowsSide;
@@ -339,6 +349,7 @@ public final class TestHome {
         this.sparks = new SparkStore(jdbc);
         this.presence = new PresenceStore(jdbc, _ -> { });
         this.adoptions = new AdoptionStore(jdbc);
+        this.validations = new ValidationStore(jdbc);
     }
 
     public static TestHome in(Path directory) throws IOException {
@@ -521,6 +532,11 @@ public final class TestHome {
 
     public FakeJira jira() {
         return jira;
+    }
+
+    public TestHome buildingWith(ProjectBuild projectBuild) {
+        build = projectBuild;
+        return this;
     }
 
     public TestHome trackingWith(Tracker adapter) {
@@ -914,11 +930,15 @@ public final class TestHome {
 
     public FollowMerges followMerges() {
         return new FollowMerges(tasks, deliveries, events, registry, workerContext(), forges(), deliveryRecords(), cloneRefreshes(), cleanUpTask(),
-                landedWork(), taskStages(), requestStages(), steerWorker(), followUpDecision(), clock, transaction);
+                landedWork(), taskStages(), requestStages(), steerWorker(), followUpDecision(), requestTextWatch(), clock, transaction);
     }
 
     public RequestStages requestStages() {
         return new RequestStages(tasks, deliveries, pipelineRuns, taskStages(), steerWorker(), clock, transaction);
+    }
+
+    public RequestTextWatch requestTextWatch() {
+        return new RequestTextWatch(workerContext(), forges(), publishCheck(), deliveries, events, ruleFirings, steerWorker(), clock, transaction);
     }
 
     public FollowUpDecision followUpDecision() {
@@ -926,7 +946,41 @@ public final class TestHome {
     }
 
     public ObservePipelines observePipelines() {
-        return new ObservePipelines(workers, pipelineRuns, events, workerContext(), pipeline, followMerges(), steerWorker(), clock, transaction);
+        return new ObservePipelines(workers, pipelineRuns, events, workerContext(), pipeline, followMerges(), steerWorker(), startValidation(), clock,
+                transaction);
+    }
+
+    public ValidationStore validations() {
+        return validations;
+    }
+
+    public StartValidation startValidation() {
+        return new StartValidation(workerContext(), deliveries, validations, events, git, home, validationQueue(), clock, transaction);
+    }
+
+    public ValidationQueue validationQueue() {
+        if (validationQueue == null) {
+            validationQueue = new ValidationQueue(verifyStage(), validations, transaction);
+        }
+        return validationQueue;
+    }
+
+    public TestHome queueingValidationsByHand() {
+        validationsQueuedByHand = new ValidationsQueuedByHand(verifyStage(), validations, transaction);
+        validationQueue = validationsQueuedByHand;
+        return this;
+    }
+
+    public void verifyTheQueuedValidations() {
+        validationsQueuedByHand.takeTheQueued().forEach(verifyStage()::verify);
+    }
+
+    public VerifyStage verifyStage() {
+        return new VerifyStage(validations, workerContext(), build, publishCheck(), git, home, events, clock, transaction);
+    }
+
+    public ValidationStatusQuery validationStatus() {
+        return new ValidationStatusQuery(tasks, validations, transaction);
     }
 
     public FakeForge forge() {
@@ -1148,7 +1202,7 @@ public final class TestHome {
     }
 
     public CheckMechanicalChange checkMechanicalChange() {
-        return new CheckMechanicalChange(workers, workerContext(), git, new ProjectBuild(programs), runtime, launchWorker(), deliverAcceptedWork(),
+        return new CheckMechanicalChange(workers, workerContext(), git, build, runtime, launchWorker(), deliverAcceptedWork(),
                 doneClaims(), events, handoverStages(), ruleFirings, clock, transaction);
     }
 

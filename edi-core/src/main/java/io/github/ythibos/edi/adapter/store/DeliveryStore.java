@@ -21,7 +21,7 @@ import io.github.ythibos.edi.domain.task.TaskId;
 public class DeliveryStore {
 
     private static final String SELECT_DELIVERIES = "select task_id, provider, host, path, number, url, draft, head_commit, checks, state,"
-            + " landed_commit, stacked_on, delivered_head, recorded_at, observed_at from delivery ";
+            + " landed_commit, stacked_on, delivered_head, recorded_at, observed_at, text_read, text_refused from delivery ";
 
     private final JdbcClient store;
 
@@ -33,13 +33,14 @@ public class DeliveryStore {
         ForgeRepository repository = delivery.address().repository();
         store.sql("""
                         insert into delivery (task_id, provider, host, path, number, url, draft, head_commit, checks, state, landed_commit,
-                                              stacked_on, delivered_head, recorded_at, observed_at)
+                                              stacked_on, delivered_head, recorded_at, observed_at, text_read, text_refused)
                         values (:task, :provider, :host, :path, :number, :url, :draft, :head, :checks, :state, :landed, :stackedOn,
-                                :deliveredHead, :recorded, :observed)
+                                :deliveredHead, :recorded, :observed, :textRead, :textRefused)
                         on conflict (task_id) do update set provider = excluded.provider, host = excluded.host, path = excluded.path,
                             number = excluded.number, url = excluded.url, draft = excluded.draft, head_commit = excluded.head_commit,
                             checks = excluded.checks, state = excluded.state, landed_commit = excluded.landed_commit,
-                            stacked_on = excluded.stacked_on, observed_at = excluded.observed_at""")
+                            stacked_on = excluded.stacked_on, observed_at = excluded.observed_at, text_read = excluded.text_read,
+                            text_refused = excluded.text_refused""")
                 .param("task", delivery.task().value())
                 .param("provider", repository.kind().word())
                 .param("host", repository.host())
@@ -55,6 +56,8 @@ public class DeliveryStore {
                 .param("deliveredHead", delivery.deliveredHead())
                 .param("recorded", Columns.text(delivery.recordedAt()))
                 .param("observed", Columns.text(delivery.observedAt()))
+                .param("textRead", delivery.textRead())
+                .param("textRefused", delivery.textRefused() ? 1 : 0)
                 .update();
     }
 
@@ -105,6 +108,8 @@ public class DeliveryStore {
                 row.getString("stacked_on"),
                 row.getString("delivered_head"),
                 Columns.instant(row.getString("recorded_at")),
-                Columns.instant(row.getString("observed_at")));
+                Columns.instant(row.getString("observed_at")),
+                row.getString("text_read"),
+                row.getInt("text_refused") == 1);
     }
 }

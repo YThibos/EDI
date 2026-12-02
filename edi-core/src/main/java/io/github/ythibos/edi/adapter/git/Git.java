@@ -90,6 +90,10 @@ public class Git {
         git(clone, "worktree", "add", "--quiet", "--no-checkout", worktree.toString(), branch.toString());
     }
 
+    public void addWorktreePinnedAt(Path clone, Path worktree, String commit) {
+        git(clone, "worktree", "add", "--quiet", "--detach", worktree.toString(), commit);
+    }
+
     public void indexTheHeadKeepingTheWorkingTree(Path worktree) {
         git(worktree, "reset", "--quiet");
     }
@@ -158,6 +162,18 @@ public class Git {
 
     public boolean isAncestor(Path repository, String commit, String ref) {
         return run(repository, "merge-base", "--is-ancestor", commit, ref).succeeded();
+    }
+
+    public Optional<String> commonAncestor(Path repository, String commit, String ref) {
+        ProgramRun ancestor = run(repository, "merge-base", commit, ref);
+        return ancestor.succeeded() ? Optional.of(ancestor.output().strip()) : Optional.empty();
+    }
+
+    public List<BranchCommit> commitsOnlyIn(Path repository, String head, String excluded) {
+        return git(repository, "log", "--format=%H%x00%s", head, "^" + excluded, "--").lines()
+                .map(line -> line.split(NUL, 2))
+                .map(commit -> new BranchCommit(commit[0], commit.length > 1 ? commit[1] : "", false))
+                .toList();
     }
 
     public Set<WorkKey> workKeysOpeningCommitsOn(Path repository, String ref) {

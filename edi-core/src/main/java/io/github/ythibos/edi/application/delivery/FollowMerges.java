@@ -64,12 +64,14 @@ public class FollowMerges {
     private final RequestStages requestStages;
     private final SteerWorker steering;
     private final FollowUpDecision followUp;
+    private final RequestTextWatch requestTexts;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public FollowMerges(TaskStore tasks, DeliveryStore deliveries, EventLog events, ProjectRegistry registry, WorkerContext context, Forges forges,
             DeliveryRecords records, CloneRefreshes refreshes, CleanUpTask cleanUp, LandedWorkCheck landedWork, TaskStages stages,
-            RequestStages requestStages, SteerWorker steering, FollowUpDecision followUp, Clock clock, TransactionTemplate transaction) {
+            RequestStages requestStages, SteerWorker steering, FollowUpDecision followUp, RequestTextWatch requestTexts, Clock clock,
+            TransactionTemplate transaction) {
         this.tasks = tasks;
         this.deliveries = deliveries;
         this.events = events;
@@ -84,6 +86,7 @@ public class FollowMerges {
         this.requestStages = requestStages;
         this.steering = steering;
         this.followUp = followUp;
+        this.requestTexts = requestTexts;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -307,11 +310,16 @@ public class FollowMerges {
     }
 
     private void recordedUnlessHeld(TaskId task, MergeRequestView request, Actor actor) {
-        transaction.execute(_ -> recordedUnlessTheForgeShowsItAsHeld(task, request, actor)).ifPresent(_ -> requestStages.observed(task));
+        transaction.execute(_ -> recordedUnlessTheForgeShowsItAsHeld(task, request, actor)).ifPresent(this::readAndStaged);
     }
 
     private Optional<Delivery> recordedUnlessTheForgeShowsItAsHeld(TaskId task, MergeRequestView request, Actor actor) {
         return records.holdsAsTheForgeShowsIt(task, request) ? Optional.empty() : Optional.of(records.recorded(task, request, actor));
+    }
+
+    private void readAndStaged(Delivery delivery) {
+        requestTexts.readAgain(delivery);
+        requestStages.observed(delivery.task());
     }
 
     private MergedWork recordedAndFollowed(TaskId task, MergeRequestView request, Actor actor) {
@@ -353,13 +361,12 @@ public class FollowMerges {
             recordedAndFollowed(task, request, Actor.CORE);
         } else {
             transaction.executeWithoutResult(_ -> records.recordedAsDelivered(task, request, Actor.CORE));
-            requestStages.observed(task);
+            transaction.execute(_ -> deliveries.of(task)).ifPresent(this::readAndStaged);
         }
     }
 
     private void keptAsTheForgeShowsIt(Delivery recorded, MergeRequestView request) {
-        transaction.executeWithoutResult(_ -> records.observed(recorded, request, clock.now()));
-        requestStages.observed(recorded.task());
+        readAndStaged(transaction.execute(_ -> records.observed(recorded, request, clock.now())));
     }
 
     private void observedOnItsOwn(Delivery delivery) {
