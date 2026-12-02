@@ -59,3 +59,4 @@ When the fix loop lets the worker answer findings and the reviewer re-reads a fi
 ## How we got here
 
 - 02/12/2026: the reviewer landed as the second slice of the plan in `docs/research/EDI-105-validation-pipeline.md`, with the review rules seeded on EDI from `.no-mistakes.yaml` (EDI-145).
+- 02/12/2026: the tracked `.edi/review.md` collided with the ignored `.edi` symlink to EDI's home beside the source, so on the captain's answer to D158 the path stays the same for every project and the ignore line names `/.edi-home` (EDI-145).
