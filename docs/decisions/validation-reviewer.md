@@ -23,8 +23,9 @@ The launch is a `LaunchKind.REVIEW` through `WorkerRuntime`, named `<task>-revie
 The guard checks a reviewer's tool calls as a worker's, the secret reads and the shell rules, and refuses under `guard.reviewer-reads-only` every file write, and every shell command that is not one of the reading programs of one allowlist (`ReadingPrograms`).
 The reading programs are git with only its reading subcommands, the listing forms of `branch`, `tag`, `stash`, `worktree`, `notes` and `config`, and `remote` alone, with `-v`, `show` or `get-url`, never with an output file or a pager in any abbreviation of the option (`GitReads`), `cat`, `head`, `tail`, `ls`, `find` without an action that writes or runs, `grep`, `rg` without a preprocessor, `wc`, `cut`, `tr`, `diff`, `jq`, `stat`, `echo`, `printf`, `cd`, `pwd`, `test`, `[`, `edi review report`, and `sh -c` or `bash -c` with no other option, whose commands are checked in turn.
 `sort`, `uniq`, `file`, `sed` and `awk` take only the options listed as reading ones (`ReadingOptions`), by their full name, so an output file, a compression program, a script or program file, an in-place edit, a compiled magic file or a loaded library is refused, and so is an abbreviation of any option.
-`uniq` takes at most one file, `sed` runs no script with a command that writes or runs (`SedProgram`), and `awk` runs no program that redirects or pipes a `print`, calls `system`, pipes into `getline` or includes or loads a file, judged once its string and regex literals are set aside (`AwkProgram`).
-Every other program is refused, and so is a program given by a path, such as `./run.sh`, a shell given a script file, a variable assignment, such as a `GIT_*` or `PAGER` one before git, and a redirection that writes a file.
+`uniq` takes at most one file, `sed` runs no script with a command that writes or runs (`SedProgram`), and `awk` runs no program whose text holds a `>` or a `|` after a `print` or `printf`, a `system`, a `getline` after a `|`, or an `@` (`AwkProgram`).
+Every other program is refused, and so is a program given by a path, such as `./run.sh`, a shell given a script file, a variable assignment, such as a `GIT_*` or `PAGER` one before git or `printf -v`, and a redirection that writes a file.
+A reviewer's commands run only literal words, so every option the guard judges is the option that runs: a word that holds a command or process substitution, a parameter or arithmetic expansion, or an unquoted glob or brace is refused, while quoted text stays literal.
 `ClaudeCommandLine` launches the reviewer with git's `safe.bareRepository=explicit` (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_0` and `GIT_CONFIG_VALUE_0`, set after the inherited ones are unset), so a directory the change lays out as a bare repository, whose configuration could name a program, is never one git enters from `git -C` or `cd`.
 A reviewer's token reaches only `/api/hooks/` and `/api/reviews/`, refused otherwise under `access.reviewer-reach`, and stops working once its review is over.
 The reviewer reports once with `edi review report --findings -`: `ReviewReport` refuses under `delivery.review-report` a report that is not `{"findings": [...]}` of findings with a severity, a description and an action, naming the field it refused, and `ReportReview` records the findings, the reviewer's tokens from its transcript and the end of its session, and closes its window.
@@ -58,6 +59,8 @@ Leaving shadow findings on the validation compares EDI's reviewer with no-mistak
 - Guarding `git -C` and `cd` by path - the guard cannot see which directory is a repository.
 - A denylist of programs extended each review round - the soft kind of rule, and each round found new gaps.
 - Accepting the gap - not for a session that reads untrusted changes.
+- Judging each expanded word as its program would see it - the guard cannot know a variable's value, a command's output or the files a glob matches.
+- Setting aside awk's string and regex literals before judging its program - a literal awk reads otherwise, such as a regex read as a division, hid a pipe into `sh`.
 
 ## Consequences
 
@@ -76,3 +79,4 @@ When the fix loop lets the worker answer findings and the reviewer re-reads a fi
 - 02/12/2026: the tracked `.edi/review.md` collided with the ignored `.edi` symlink to EDI's home beside the source, so on the captain's answer to D158 the path stays the same for every project and the ignore line names `/.edi-home` (EDI-145).
 - 02/12/2026: on the review of this slice the captain chose a `Stop` hook that turns back a reviewer's stop without a report at most three times, and a reviewer without `Grep` (EDI-145).
 - 02/12/2026: on the review of this slice the captain chose that the reviewer's shell runs only the reading programs of one allowlist, after a denylist let through programs the change itself ships (EDI-145).
+- 02/12/2026: the review found options produced by expansions and awk pipes hidden in literals, so a reviewer's commands run only literal words and awk is judged on its raw text (EDI-145).

@@ -155,9 +155,37 @@ class ReadingProgramsTest {
         "awk --load=fix '{print}' lamp.txt",
         "awk --exec=fix.awk lamp.txt",
         "awk --fi=fix.awk lamp.txt",
-        "awk '@include \"fix.awk\"; {print}' lamp.txt"
+        "awk '@include \"fix.awk\"; {print}' lamp.txt",
+        "awk '{print \"a > b | c\"}' lamp.txt",
+        "awk '{ if (1) /\"/; print \"hit\" | \"sh\" }' lamp.txt",
+        "awk '{ x = 1\n /\"/; print \"hit\" | \"sh\" }' lamp.txt",
+        "awk '{ print \"a\",\n \"hit\" | \"sh\" }' lamp.txt",
+        "awk 'BEGIN { f = \"sys\" \"tem\"; @f(\"id\") }'",
+        "printf -v lamp '%s' brass"
     })
     void refusesAReadingProgramToldToWriteAFileOrRunAProgram(String command) {
+        assertRefused(command);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "git log -1 $(echo --output=/tmp/x)",
+        "printf -v o -- --output=/tmp/x; git log -1 $o",
+        "git log -1 \"${OUTPUT}\"",
+        "rg $(echo --pre=./tool.sh) lamp .",
+        "awk \"$(cat tools/x.awk)\" /dev/null",
+        "sed \"$(cat s.sed)\" lamp.txt",
+        "sort `echo -o` sorted.txt lamp.txt",
+        "sort $(echo -o) out in",
+        "find . $(echo -delete)",
+        "echo $(( $(touch pwned) ))",
+        "rg lamp *",
+        "sed -n 1p *",
+        "cat lamp.[tb]xt",
+        "cat lamp.{txt,bak}",
+        "cat lamp.@(txt|bak)"
+    })
+    void refusesACommandWhoseWordsTheShellExpands(String command) {
         assertRefused(command);
     }
 
@@ -215,7 +243,9 @@ class ReadingProgramsTest {
         "file --mime-type lamp.txt",
         "sed -E -n 's/(brass)/\\1/p' lamp.txt",
         "sed --quiet --expression=p lamp.txt",
-        "awk '{print \"a > b | c\"}' lamp.txt",
+        "awk '{print $2}' lamp.txt",
+        "grep -rn 'lamp*' src",
+        "git log -1 'HEAD@{1}'",
         "awk '/brass\\/steel|copper/ {print $1}' lamp.txt",
         "edi review report --findings - <<'EOF'\n{\"findings\": []}\nEOF",
         "printf '{\"findings\": []}' | edi review report --findings -"

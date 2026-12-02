@@ -27,6 +27,7 @@ public final class ReadingPrograms {
             Set.of("--brief", "--mime", "--mime-type", "--mime-encoding", "--keep-going", "--dereference", "--no-dereference", "--no-pad",
                     "--no-buffer", "--raw", "--special-files", "--uncompress", "--print0", "--extension", "--apple"),
             Set.of("--exclude", "--separator", "--files-from", "--magic-file", "--parameter"));
+    private static final String VARIABLE_ASSIGNMENT = "-v";
     private static final String COMMAND_STRING = "-c";
     private static final List<String> REVIEW_REPORT = List.of("review", "report");
     private static final Map<String, Predicate<ShellCommand>> READING_PROGRAMS = Map.ofEntries(
@@ -50,7 +51,7 @@ public final class ReadingPrograms {
             Map.entry("stat", WHATEVER_IT_IS_GIVEN),
             Map.entry("file", command -> FILE_READING_OPTIONS.readIn(command.argumentTexts()).isPresent()),
             Map.entry("echo", WHATEVER_IT_IS_GIVEN),
-            Map.entry("printf", WHATEVER_IT_IS_GIVEN),
+            Map.entry("printf", ReadingPrograms::assignsNoVariable),
             Map.entry("cd", WHATEVER_IT_IS_GIVEN),
             Map.entry("pwd", WHATEVER_IT_IS_GIVEN),
             Map.entry("test", WHATEVER_IT_IS_GIVEN),
@@ -61,6 +62,9 @@ public final class ReadingPrograms {
     private static final GuardRefusal REFUSED = new GuardRefusal(Rule.REVIEWER_READS_ONLY, "a write by a reviewer",
             "a reviewer only reads: its shell runs only reading programs, it writes no file, changes no repository and no forge, builds nothing"
                     + " and fixes nothing it judges; it reports its findings with edi review report.");
+    private static final String OPEN_EXPANSIONS = "$*?[{(";
+    private static final String ARITHMETIC = "$((";
+    private static final char ESCAPE = '\\';
 
     private ReadingPrograms() {
     }
@@ -78,7 +82,28 @@ public final class ReadingPrograms {
     }
 
     private static boolean onlyReads(ShellCommand command) {
-        return command.assignedVariables().isEmpty() && !writesAFile(command) && (command.programAsWritten().isEmpty() || runsAReadingProgram(command));
+        return command.assignedVariables().isEmpty() && runsOnlyLiteralWords(command) && !writesAFile(command)
+                && (command.programAsWritten().isEmpty() || runsAReadingProgram(command));
+    }
+
+    private static boolean runsOnlyLiteralWords(ShellCommand command) {
+        return command.arguments().stream().allMatch(ReadingPrograms::isLiteral);
+    }
+
+    private static boolean isLiteral(ShellWord word) {
+        return !word.isSubstituted() && !word.text().contains(ARITHMETIC) && !holdsAnOpenExpansion(word.pattern());
+    }
+
+    private static boolean holdsAnOpenExpansion(String pattern) {
+        for (int at = 0; at < pattern.length(); at++) {
+            char character = pattern.charAt(at);
+            if (character == ESCAPE) {
+                at++;
+            } else if (OPEN_EXPANSIONS.indexOf(character) >= 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean writesAFile(ShellCommand command) {
@@ -96,6 +121,11 @@ public final class ReadingPrograms {
 
     private static boolean uniqWritesNoOutputFile(ShellCommand command) {
         return UNIQ_READING_OPTIONS.readIn(command.argumentTexts()).filter(given -> given.operands().size() <= 1).isPresent();
+    }
+
+    private static boolean assignsNoVariable(ShellCommand command) {
+        List<String> arguments = command.argumentTexts();
+        return arguments.isEmpty() || !arguments.getFirst().startsWith(VARIABLE_ASSIGNMENT);
     }
 
     private static boolean runsOnlyACommandString(ShellCommand command) {
