@@ -452,14 +452,17 @@ class FollowMergesTest {
         home.clock().advance(Duration.ofMinutes(1));
         DispatchOutcome horn = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-horn", "harness", "HRN-4"));
         FixtureRepository hornCopy = DeliveryFixtures.committedIn(horn, "horn.txt", "loud\n", "HRN-4 Fit the horn");
-        DeliveryFixtures.deliveredAsADraft(home, horn);
+        Worker hornWorker = DeliveryFixtures.deliveredAsADraft(home, horn);
         home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), squashedOntoMain(lampCopy));
         home.forge().merges(home.deliveries().of(HORN).orElseThrow().address(), squashedOntoMain(hornCopy));
 
         home.followMerges().mergedSaysTheCaptain("fit-lamp", Actor.PRIMARY);
+        TaskStage steeredOnAStaleRead = home.tasks().get(HORN).stage();
         home.followMerges().watchTheOpenDrafts();
 
         FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+        assertThat(steeredOnAStaleRead).isEqualTo(TaskStage.CHANGING);
+        assertThat(home.workerInbox().read(hornWorker.id())).hasSize(1);
         assertThat(home.events().stagesOf(HORN)).extracting(StageReached::stage).contains(TaskStage.MERGED).last().isNotEqualTo(TaskStage.CHANGING);
         assertThat(home.tasks().get(HORN).stage()).isNotEqualTo(TaskStage.CHANGING);
         assertThat(fleet.waiting().reviews()).extracting(review -> review.task().id()).doesNotContain(HORN);

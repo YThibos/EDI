@@ -261,8 +261,16 @@ public class FollowMerges {
     }
 
     private MergedWork followedOnceRecorded(Delivery merged, MergeRequestView view, Actor actor) {
-        othersSteeredOnceTheBaseMoved(view, actor);
+        othersSteeredOnTheirOwn(view, actor);
         return cleanedUpOnceMerged(merged, actor);
+    }
+
+    private void othersSteeredOnTheirOwn(MergeRequestView merged, Actor actor) {
+        try {
+            othersSteeredOnceTheBaseMoved(merged, actor);
+        } catch (Refusal | ProgramFailure unsteered) {
+            LOG.warn("Could not move the other tasks on the base {} moved: {}", merged.address(), unsteered.getMessage());
+        }
     }
 
     private void othersSteeredOnceTheBaseMoved(MergeRequestView merged, Actor actor) {
@@ -411,17 +419,9 @@ public class FollowMerges {
     }
 
     private void followedThrough(List<MergeRequestView> recordedMerges) {
-        recordedMerges.forEach(this::othersSteeredOnTheirOwn);
+        recordedMerges.forEach(merged -> othersSteeredOnTheirOwn(merged, Actor.CORE));
         if (!recordedMerges.isEmpty()) {
             finishEarlierMerges();
-        }
-    }
-
-    private void othersSteeredOnTheirOwn(MergeRequestView merged) {
-        try {
-            othersSteeredOnceTheBaseMoved(merged, Actor.CORE);
-        } catch (Refusal | ProgramFailure unsteered) {
-            LOG.warn("Could not move the other tasks on the base {} moved: {}", merged.address(), unsteered.getMessage());
         }
     }
 
