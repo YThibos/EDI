@@ -9,6 +9,7 @@ final class PlainScripts {
 
     private static final String LINE_CONTINUATION = "\\\n";
     private static final String ARITHMETIC_COMMAND = "((";
+    private static final String EXPANSION_OPENERS = "$`";
     private static final char COMMENT = '#';
     private static final String BEFORE_A_COMMENT = " \t\n;&|()<>";
     private static final char ESCAPE = '\\';
@@ -24,15 +25,15 @@ final class PlainScripts {
     static boolean keepToAPlainGrammar(String script) {
         HereDocuments hereDocuments = ShellParser.hereDocumentsIn(script);
         return !script.contains(LINE_CONTINUATION)
-                && !holdsAnArithmeticCommandOrAComment(script.substring(0, hereDocuments.bodiesStart()))
+                && !leavesThePlainGrammar(script.substring(0, hereDocuments.bodiesStart()))
                 && endsInAtMostOneReport(script.substring(hereDocuments.bodiesStart()), hereDocuments.documents());
     }
 
-    private static boolean holdsAnArithmeticCommandOrAComment(String commands) {
+    private static boolean leavesThePlainGrammar(String commands) {
         char quote = 0;
         for (int at = 0; at < commands.length(); at++) {
             char character = commands.charAt(at);
-            if (quote == 0 && (commands.startsWith(ARITHMETIC_COMMAND, at) || startsAComment(commands, at))) {
+            if (opensWhatTheQuotesCannotFollow(commands, at, quote)) {
                 return true;
             }
             if (character == ESCAPE && quote != SINGLE_QUOTE) {
@@ -44,6 +45,11 @@ final class PlainScripts {
             }
         }
         return false;
+    }
+
+    private static boolean opensWhatTheQuotesCannotFollow(String commands, int at, char quote) {
+        boolean expands = quote != SINGLE_QUOTE && EXPANSION_OPENERS.indexOf(commands.charAt(at)) >= 0;
+        return expands || quote == 0 && (commands.startsWith(ARITHMETIC_COMMAND, at) || startsAComment(commands, at));
     }
 
     private static boolean startsAComment(String commands, int at) {

@@ -213,6 +213,10 @@ class ReadingProgramsTest {
         "ls;# lamp",
         "# lamp\nls",
         "bash -c 'ls # lamp'",
+        "echo `#'`\n((edi review report --findings - <<\"EOF\"))\ntouch p\nEOF",
+        "echo \"$(#\"\n)\"\n((edi review report --findings - <<'EOF'))\ntouch p\nEOF",
+        "echo \"`#\"`\"\n((edi review report --findings - <<'EOF'))\ntouch p\nEOF",
+        "grep \"x$\" lamp.txt",
         "cat <<EOF\nno expansion here\nEOF",
         "cat <<'EOF'\nlamp\nEOF",
         "cat <<-EOF\n\tindented\n\tEOF",
@@ -294,7 +298,9 @@ class ReadingProgramsTest {
         "awk '{ print ((NR)) }' lamp.txt",
         "grep -n '#' README.md",
         "git log -1 HEAD#1",
-        "grep -n \"a # b\" README.md"
+        "grep -n \"a # b\" README.md",
+        "grep -n '$x' lamp.txt",
+        "grep -n 'x$' lamp.txt"
     })
     void letsAReviewerReadTheChangeAndReportIt(String command) {
         assertThat(ReadingPrograms.refusalFor(command)).as(command).isEmpty();
