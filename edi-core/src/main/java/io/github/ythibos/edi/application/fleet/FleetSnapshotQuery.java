@@ -28,6 +28,7 @@ import io.github.ythibos.edi.domain.decision.DecisionsOfATask;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
+import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
@@ -236,7 +237,11 @@ public class FleetSnapshotQuery {
     }
 
     private FinishingTask finishing(Task task) {
-        return new FinishingTask(task, deliveries.of(task.id()).orElse(null), events.commitsAfterTheMergedHeadOf(task.id()), cleanupFindingsOf(task));
+        return new FinishingTask(task, deliveries.of(task.id()).orElse(null), commitsNotLandedOf(task), cleanupFindingsOf(task));
+    }
+
+    private List<BranchCommit> commitsNotLandedOf(Task task) {
+        return task.stage() == TaskStage.MERGED ? events.commitsAfterTheMergedHeadOf(task.id()) : List.of();
     }
 
     private List<String> cleanupFindingsOf(Task task) {

@@ -47,6 +47,7 @@ import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.HoldKind;
 import io.github.ythibos.edi.domain.task.HoldUntil;
 import io.github.ythibos.edi.domain.task.Task;
+import io.github.ythibos.edi.domain.task.StageTrigger.LandingObserved;
 import io.github.ythibos.edi.domain.task.StageTrigger.RequestMerged;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
@@ -514,6 +515,23 @@ class FleetSnapshotQueryTest {
         });
         assertThat(refused.finishing()).singleElement().satisfies(finishing -> assertThat(finishing.whatHasNotLanded())
                 .contains("its cleanup found work that has not landed: commit b30e15a9f1c2 \"Amend the lamp's record\" is not in origin/main"));
+    }
+
+    @Test
+    void forgetsTheCommitsAMergeLeftUnlandedOnceTheTaskHasLanded() {
+        Task lamp = handedOverWithAnOpenRequest();
+        BranchCommit late = new BranchCommit("b30e15a9f1c2d3e4", "Amend the lamp's record", false);
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of(late)), Actor.CORE,
+                TestHome.START));
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new LandingObserved(true, List.of()), Actor.CORE,
+                TestHome.START));
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.finishing()).singleElement().satisfies(finishing -> {
+            assertThat(finishing.standing()).isEqualTo(FinishingTask.Standing.LANDED);
+            assertThat(finishing.whatHasNotLanded()).isEmpty();
+        });
     }
 
     @Test
