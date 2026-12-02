@@ -264,6 +264,19 @@ public class EventLog {
                 .optional();
     }
 
+    public List<BranchCommit> commitsAfterTheMergedHeadOf(TaskId task) {
+        return store.sql("""
+                        select payload from event
+                        where task_id = :task and type in (:types) and coalesce(json_extract(payload, '$.to'), json_extract(payload, '$.stage')) = :merged
+                        order by sequence desc limit 1""")
+                .param("task", task.value())
+                .param("types", List.of(STAGE_DERIVED, StageChanged.class.getSimpleName()))
+                .param("merged", TaskStage.MERGED.word())
+                .query((row, _) -> commitsOf(json.readTree(row.getString("payload"))))
+                .optional()
+                .orElse(List.of());
+    }
+
     public Optional<FollowUpHeldBack> latestFollowUpHeldBackOf(TaskId task) {
         return store.sql("select payload from event where task_id = :task and type = :heldBack order by sequence desc limit 1")
                 .param("task", task.value())
@@ -277,10 +290,13 @@ public class EventLog {
     }
 
     private static FollowUpHeldBack followUpHeldBack(TaskId task, JsonNode payload) {
-        List<BranchCommit> notLanded = payload.path("notLanded").valueStream()
+        return new FollowUpHeldBack(task, commitsOf(payload), payload.path("heldBy").asString());
+    }
+
+    private static List<BranchCommit> commitsOf(JsonNode payload) {
+        return payload.path("notLanded").valueStream()
                 .map(commit -> new BranchCommit(commit.path("id").asString(), commit.path("subject").asString(), false))
                 .toList();
-        return new FollowUpHeldBack(task, notLanded, payload.path("heldBy").asString());
     }
 
     private ObjectNode payloadOf(DomainEvent event) {

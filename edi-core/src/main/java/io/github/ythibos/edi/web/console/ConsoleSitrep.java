@@ -20,6 +20,7 @@ public record ConsoleSitrep(
         List<Question> workerQuestions,
         DealtWithShown dealtWith,
         List<Ongoing> ongoing,
+        List<Finishing> finishing,
         List<Landed> landed,
         int landedTotal,
         List<Charted> charted,
@@ -34,6 +35,7 @@ public record ConsoleSitrep(
         reviews = List.copyOf(reviews);
         workerQuestions = List.copyOf(workerQuestions);
         ongoing = List.copyOf(ongoing);
+        finishing = List.copyOf(finishing);
         landed = List.copyOf(landed);
         charted = List.copyOf(charted);
         links = Map.copyOf(links);
@@ -103,6 +105,10 @@ public record ConsoleSitrep(
 
     public record Ongoing(String task, String key, String title, String kind, List<String> projects, String state, String doing, String draft,
             String comingBack, Instant limitResetsAt) {
+    }
+
+    public record Finishing(String task, String key, String title, String kind, List<String> projects, String state, String note, String notLanded,
+            String draft) {
     }
 
     public record Landed(String task, String title, String kind, List<String> projects, Instant landedAt, String draft) {

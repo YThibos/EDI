@@ -73,7 +73,8 @@ class WorkerController {
     }
 
     @GetMapping("/api/workers")
-    WorkerList workers() {
+    WorkerList workers(Caller caller) {
+        caller.requireThePrimaryOrTheCaptain("edi worker list");
         return list.serving();
     }
 
@@ -84,12 +85,14 @@ class WorkerController {
     }
 
     @GetMapping("/api/tasks/{reference}/worker")
-    WorkerDetail worker(@PathVariable String reference) {
+    WorkerDetail worker(@PathVariable String reference, Caller caller) {
+        caller.requireThePrimaryOrTheCaptain("edi worker show");
         return detail.detail(TaskReference.parse(reference));
     }
 
     @GetMapping("/api/tasks/{reference}/peek")
-    PeekWorker.Peek peek(@PathVariable String reference) {
+    PeekWorker.Peek peek(@PathVariable String reference, Caller caller) {
+        caller.requireThePrimaryOrTheCaptain("edi worker peek");
         return peekWorker.peek(TaskReference.parse(reference));
     }
 

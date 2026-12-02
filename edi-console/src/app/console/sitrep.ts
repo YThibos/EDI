@@ -12,6 +12,7 @@ export interface Sitrep {
   workerQuestions: WorkerQuestion[];
   dealtWith: DealtWith;
   ongoing: OngoingTask[];
+  finishing: FinishingTask[];
   landed: LandedTask[];
   landedTotal: number;
   charted: ChartedTask[];
@@ -150,6 +151,18 @@ export interface OngoingTask {
   draft: string | null;
   comingBack: string | null;
   limitResetsAt: string | null;
+}
+
+export interface FinishingTask {
+  task: string;
+  key: string | null;
+  title: string;
+  kind: string;
+  projects: string[];
+  state: string;
+  note: string | null;
+  notLanded: string | null;
+  draft: string | null;
 }
 
 export interface LandedTask {

@@ -7,6 +7,7 @@ import { entriesOf } from '../console/captains-list-entries';
 import { ChartedList } from '../console/charted-list';
 import { ConsoleHeader } from '../console/console-header';
 import { HudStrip } from '../console/hud-strip';
+import { FinishingList } from '../console/finishing-list';
 import { OngoingList } from '../console/ongoing-list';
 import { PersonalityDesk } from '../console/personality-desk';
 import { LimitStop } from '../console/sitrep';
@@ -19,7 +20,7 @@ const STRIP = '52px';
 
 @Component({
   selector: 'app-sitrep-page',
-  imports: [RouterOutlet, AccessNotice, ConsoleHeader, PersonalityDesk, HudStrip, CaptainsList, OngoingList, ChartedList, ColumnBorderHandle],
+  imports: [RouterOutlet, AccessNotice, ConsoleHeader, PersonalityDesk, HudStrip, CaptainsList, OngoingList, FinishingList, ChartedList, ColumnBorderHandle],
   templateUrl: './sitrep-page.html',
   styleUrl: './sitrep-page.css',
   providers: [SitrepReading],

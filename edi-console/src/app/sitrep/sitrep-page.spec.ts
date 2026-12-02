@@ -164,6 +164,53 @@ describe('SitrepPage', () => {
     expect(text(page, '.sr-ongoing .sr-row__back')).toBe('changing, back to you when it is ready: pipeline review');
   });
 
+  it('lists a scout whose report is ready and a merge that did not land under Finishing, apart from what is ongoing', async () => {
+    const notLanded = 'its cleanup found work that has not landed: commit b30e15a9f1c2 "Varnish the mast" is not in origin/main';
+    const page = (
+      await rendered(
+        sitrepFixture({
+          finishing: [
+            { task: 'survey-lamps', key: 'EDI-40', title: 'Survey the lamps', kind: 'scout', projects: ['harness'], state: 'report ready', note: null, notLanded: null, draft: null },
+            { task: 'paint-mast', key: null, title: 'Paint the mast', kind: 'ship', projects: ['harness'], state: 'not landed', note: null, notLanded, draft: null },
+          ],
+        }),
+      )
+    ).nativeElement as HTMLElement;
+
+    expect(texts(page, '.sr-ongoing .sr-sign')).toEqual(['02Ongoing', 'Finishing']);
+    expect(texts(page, 'app-ongoing-list .sr-row__title')).toEqual(['EDI-31 Fit the lamp']);
+    expect(texts(page, 'app-finishing-list .sr-row__title')).toEqual(['EDI-40 Survey the lamps', 'Paint the mast']);
+    expect(texts(page, 'app-finishing-list .sr-badge')).toEqual(['report ready', 'not landed']);
+    expect(page.querySelectorAll('app-finishing-list .sr-badge')[1]?.classList).toContain('sr-badge--danger');
+    expect(text(page, 'app-finishing-list .sr-row__unlanded')).toBe(notLanded);
+    expect(texts(page, '.sr-stat__num')[1]).toBe('1');
+  });
+
+  it('lists a delivered ship whose request merged into another branch under Finishing with its note, not in red', async () => {
+    const note = 'its request merged into slice/lamps, so the work did not land through its own request;'
+      + ' once slice/lamps lands on the base and its worker is stopped, edi cleanup fit-lamp retires it';
+    const page = (
+      await rendered(
+        sitrepFixture({
+          finishing: [
+            { task: 'fit-lamp', key: 'EDI-31', title: 'Fit the lamp', kind: 'ship', projects: ['harness'], state: 'delivered', note, notLanded: null, draft: null },
+          ],
+        }),
+      )
+    ).nativeElement as HTMLElement;
+
+    expect(texts(page, 'app-finishing-list .sr-badge')).toEqual(['delivered']);
+    expect(texts(page, 'app-finishing-list .sr-row__sub')).toEqual(['ship · harness', note]);
+    expect(page.querySelector('app-finishing-list .sr-row__unlanded')).toBeNull();
+  });
+
+  it('shows no Finishing block while nothing is finishing', async () => {
+    const page = (await rendered()).nativeElement as HTMLElement;
+
+    expect(texts(page, '.sr-ongoing .sr-sign')).toEqual(['02Ongoing']);
+    expect(page.querySelector('app-finishing-list')).toBeNull();
+  });
+
   it('shows a worker question under its ongoing task as EDI\'s, in the calm tone, never as waiting on the captain', async () => {
     const page = (
       await rendered(

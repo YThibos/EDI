@@ -40,6 +40,10 @@ public final class EdiHome {
         return root.resolve("state").resolve("primary-launch.key");
     }
 
+    public Path primaryLaunchHandOverFile() {
+        return root.resolve("state").resolve("primary-launch.handover");
+    }
+
     public Path spooledRuleFirings() {
         return root.resolve("state").resolve("rules-fired.jsonl");
     }

@@ -6,7 +6,7 @@ import { OngoingTask, TaskLinks, WorkerQuestion } from './sitrep';
 import { LinkChips } from './link-chips';
 import { shipTime } from './stardate';
 import { toneOf } from './tone';
-import { waitedSince } from './waited';
+import { askedOfMe, questionsByTask } from './worker-questions';
 
 @Component({
   selector: 'app-ongoing-list',
@@ -22,13 +22,13 @@ export class OngoingList {
 
   protected readonly projectsOf = projectsOf;
   protected readonly toneOf = toneOf;
-  protected readonly questionOf = computed(() => new Map(this.workerQuestions().map((question) => [question.task, question])));
+  protected readonly questionOf = computed(() => questionsByTask(this.workerQuestions()));
 
   protected doing(ongoing: OngoingTask): string {
     return ongoing.limitResetsAt ? `${ongoing.doing} until ${shipTime(ongoing.limitResetsAt, this.zone())}` : ongoing.doing;
   }
 
   protected askedOfMe(question: WorkerQuestion): string {
-    return `waiting on me for ${waitedSince(question.askedAt, this.generated())}: ${question.question}`;
+    return askedOfMe(question, this.generated());
   }
 }
