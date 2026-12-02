@@ -1,0 +1,61 @@
+# A supervised, read-only reviewer judges each validation against the intent and the project's review rules
+
+**Kind:** Design
+
+## Context
+
+The plan in `docs/research/EDI-105-validation-pipeline.md` replaces no-mistakes in slices, and its second slice adds the Review stage to the validation record ([validations](validations.md)).
+No-mistakes' reviewer is a `claude -p` process: a usage limit ends it and fails the run, it runs beside a fleet already stopped on the limit, and its tokens and findings reach EDI only as readings of its state.
+The captain chose the reviewer to be a supervised EDI session through `WorkerRuntime`, with read-only tools (Q4 A), one review at a time per machine (Q8 A), and a fresh session that never shares the worker's context.
+
+## Decision
+
+`StartValidation` starts every validation with a running Review stage beside Verify, and a validation settles only once both have finished (`Validation.settledOnceEveryStageFinished`), through `FinishedStages`.
+`PinnedWorktrees` creates the worktree at the head for whichever stage needs it first and discards it only once the validation has settled, so Verify and the reviewer share it.
+A reviewer is a `Reviewer` record in `validation_reviewer` (`V43__a_reviewer_judges_each_validation.sql`), one row per validation and round, never a `Worker`: it takes no worker slot, has no inbox and is never resumed as a worker.
+`ReviewerLaunches` launches one reviewer at a time on the machine, for the oldest running validation whose Review stage has no reviewer yet, and none while another reviewer reviews or while any serving worker stands on a usage limit (`Worker.limitPark`).
+It writes the brief, `ReviewBrief`, to the validation's directory: the change from the base commit to the head and its changed paths, the validation's `PipelineIntent`, the sections of the project's review rules that apply to the changed paths, how to judge and how to report.
+The review rules live in the project's `.edi/review.md`, read at the head from the project's clone: each `##` section is headed by comma-separated path globs in backticks, or `Everywhere`, and holds the rules for those paths (`ReviewRules`).
+EDI's own file is seeded from `.no-mistakes.yaml`: its `document.instructions` as `Everywhere`, and each `review.path_instructions` entry as a section of its path.
+The reviewer records the last commit that touched the rules file at the head, and every finding it raises carries that commit (`Finding.rulesCommit`), so the ruleset each finding was judged against is known.
+The launch is a `LaunchKind.REVIEW` through `WorkerRuntime`, named `<task>-review`, in the pinned worktree, on the dispatch rules' `pipeline` route ([pipeline-agent](pipeline-agent.md)), with a fresh session id, the token `WorkerTokens` issues into `EdiHome.reviewerState`, `EDI_ROLE=reviewer` and no worker identity.
+`ClaudeCommandLine` gives it `--tools Bash,Read,Grep,Glob`, and `ClaudeLayer` gives it `claude/reviewer/settings.json`, with attribution off and only the `SessionStart`, `UserPromptSubmit` and `PreToolUse` hooks, and `claude/reviewer/system-prompt.md`.
+The guard checks a reviewer's tool calls as a worker's, the secret reads and the shell rules, and refuses under `guard.reviewer-reads-only` every file write and every shell command that writes a file, changes a file's mode, builds the project, runs an interpreter or changes the repository (`ReviewerWrites`).
+A reviewer's token reaches only `/api/hooks/` and `/api/reviews/`, refused otherwise under `access.reviewer-reach`, and stops working once its review is over.
+The reviewer reports once with `edi review report --findings -`: `ReviewReport` refuses under `delivery.review-report` a report that is not `{"findings": [...]}` of findings with a severity, a description and an action, naming the field it refused, and `ReportReview` records the findings, the reviewer's tokens from its transcript and the end of its session, and closes its window.
+The Review stage fails when any finding calls for an action, `fix` or `ask-captain`, and passes otherwise.
+`SupervisionRound` supervises the reviewers in every round (`SuperviseReviewers`): a reviewer whose transcript ends on a usage limit is parked on it, and at the reset the round types one line that resumes it, so its validation stays running; a reviewer whose session is gone fails its Review stage as not run; a reviewer whose validation was superseded is closed.
+On a shadow validation the findings, the round and the tokens stay on the validation and its reviewer, `edi validation status` prints them beside the findings of no-mistakes' review of the same head (`Pipeline.reviewFindingsAt`), and nothing reaches the worker, `task_cost` or `PipelineReviewStore`.
+On a validation of record the findings reach the worker as one inbox message (`ReviewFindingsMessage`), each `ask-captain` finding with a key to raise it as a decision, never one the worker may answer, and `PipelineReadings` takes the pipeline's tokens and its review from the reviewers of the task's validations of record in place of no-mistakes' readings.
+
+## Why
+
+A supervised session pauses on a usage limit and resumes at the reset like a worker, so a limit no longer fails a validation.
+One review at a time, and none while the fleet stands on the limit, keeps EDI's own pipeline from adding sessions to a machine already out of quota.
+A record of its own keeps the reviewer out of the worker's capacity, inbox and recovery, and out of the worker's session: the independence that catches mistakes is the reviewer's.
+Three layers keep the reviewer read-only, because each alone can be got round: the tool set Claude Code offers it, the guard on every tool call and the reach of its token.
+Rules read at the head and stamped with their commit make every finding traceable to the exact rules it was judged against, and a project's rules travel with its code.
+Leaving shadow findings on the validation compares EDI's reviewer with no-mistakes' on the same head without changing a delivery.
+
+## Alternatives rejected
+
+- Running the reviewer as a worker incarnation of the task - it would take a worker slot, receive the worker's inbox and could be resumed into the worker's session.
+- A `claude -p` reviewer as no-mistakes runs it - a usage limit ends the process and fails the run, failure mode 2 of the plan.
+- Relying on `--tools` alone for read-only - Bash stays available, and Bash writes files.
+- Keeping the review rules in the registry - they belong to the project's code and change with it, and the registry is the captain's machine configuration.
+- Letting a shadow reviewer's findings reach the worker - the worker would act on a pipeline that does not yet validate its project.
+
+## Consequences
+
+- Good: a usage limit pauses a validation's review instead of failing it, and the fleet's quota is never spent on a review while workers wait for it.
+- Good: every finding names the commit of the rules it was judged against.
+- Bad: a validation now stays running until its reviewer reports, so a shadow project spends a review session per head on top of no-mistakes' own.
+- Bad: the guard reads a shell command statically, so a write hidden in a dynamically built command passes it; the tool set and the token's reach remain.
+
+## When to revisit
+
+When the fix loop lets the worker answer findings and the reviewer re-reads a fix as a delta review, or when a project is cut over from no-mistakes to `edi`.
+
+## How we got here
+
+- 02/12/2026: the reviewer landed as the second slice of the plan in `docs/research/EDI-105-validation-pipeline.md`, with the review rules seeded on EDI from `.no-mistakes.yaml` (EDI-145).

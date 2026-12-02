@@ -22,6 +22,7 @@ The window's environment carries `EDI_HOME`, `EDI_ROLE`, `EDI_TASK_ID`, `EDI_WOR
 The primary and every worker answer all seven hooks through `edi hook <event>`, and `edi` sends `CLAUDE_CODE_SESSION_ID`, `CLAUDE_PID` and `CLAUDE_PROJECT_DIR` as the `EDI-Session`, `EDI-Claude-Pid` and `EDI-Claude-Project-Dir` headers; `HookController` routes a worker's hooks to `WorkerHooks` and the primary's, the home token with the launch key, to `PrimaryHooks`, and answers the home token alone only at the tool guard ([api-access](api-access.md)).
 EDI learns a worker's state from its hooks, `edi status`, the pipeline and git, never from reading panes; one narrow pane probe exists for typing and `edi worker peek` ([steering](steering.md)), and `WorkerRuntime.mirror` captures the pane with its colours (`capture-pane -p -e`) for the console's Live tab, which only shows it and never classifies it.
 `edi worker show` prints what the store holds of a task's latest worker, its state, its last status in full, its open question with the steer that answers it, its steers with their receipt and acknowledgement, and its pipeline run, so the primary reads a question whole without reading the pane (`WorkerDetailQuery`).
+A reviewer is launched through the same runtime as a `LaunchKind.REVIEW`, named `<task>-review`, with `--tools Bash,Read,Grep,Glob` before its other flags, the `claude/reviewer` settings layer and system prompt, and its own state directory, never a worker's ([validation-reviewer](validation-reviewer.md)).
 
 ## Why
 
@@ -68,3 +69,4 @@ When Claude Code changes a hook, a flag or its trust check, or unattended headle
 - 10/11/2026: a worker took its configuration directory from the tmux server's environment, so every launch states the directory of its project's Claude login and writes the trust entry there (EDI-253).
 - 13/11/2026: `edi` forwards `CLAUDE_PROJECT_DIR` as the `EDI-Claude-Project-Dir` header, so the primary's session-start check judges the anchor by the directory Claude Code started the session in rather than by the hook's `cwd` (EDI-268).
 - 18/11/2026: a made-up primary session from a validation's test reached the primary's hooks with the home token alone, so `HookController` routes only the home token with the primary's launch key to `PrimaryHooks` and answers the home token alone only at the tool guard (EDI-278).
+- 02/12/2026: a `Launch` names its task rather than a worker, so the runtime launches a validation's reviewer too, with only the reading tools (EDI-145).
