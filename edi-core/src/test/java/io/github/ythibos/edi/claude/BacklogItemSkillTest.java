@@ -77,10 +77,12 @@ class BacklogItemSkillTest {
             case "$1 $2" in
               "task list") if [ -f "$STATE/task" ]; then echo '{"tasks":[{"id":"harbour-lamps","intake":{"title":"Harbour lamps light themselves at dusk","projects":["EDI"]}}]}'; else echo '{"tasks":[]}'; fi ;;
               "task add") cat > "$STATE/task"; if [ -f "$STATE/added" ]; then cat "$STATE/added"; else echo "Queued harbour-lamps on $(echo "$*" | sed 's/.*--key \\([^ ]*\\).*/\\1/')."; fi ;;
-              "task show") hold=null; if [ -f "$STATE/hold" ]; then hold=$(printf '{"kind":"deferral","reason":"%s","until":null}' "$(cat "$STATE/hold")"); fi
-                printf '{"task":{"id":"harbour-lamps","intake":{"kind":"ship","title":"Harbour lamps light themselves at dusk","projects":["EDI"],"workKey":"EDI-9"},"notes":"","hold":%s}}' "$hold" ;;
+              "task show") holds=""; if [ -f "$STATE/hold" ]; then holds=$(printf '{"kind":"deferral","why":"%s","until":"2026-12-01","since":"2026-11-01T09:00:00Z"}' "$(cat "$STATE/hold")"); fi
+                if [ -f "$STATE/approval" ]; then holds="${holds:+$holds,}$(printf '{"kind":"approval","why":"%s","until":"2026-12-01","since":"2026-11-01T09:00:00Z"}' "$(cat "$STATE/approval")")"; fi
+                printf '{"task":{"id":"harbour-lamps","intake":{"kind":"ship","title":"Harbour lamps light themselves at dusk","projects":["EDI"],"workKey":"EDI-9"},"notes":"","holds":[%s]}}' "$holds" ;;
             esac
             if [ "$1" = hold ]; then printf '%s' "$6" > "$STATE/hold"; fi
+            if [ "$1" = release ]; then rm -f "$STATE/hold" "$STATE/approval"; fi
             """;
 
     @RegisterExtension
@@ -110,7 +112,7 @@ class BacklogItemSkillTest {
         assertThat(run.exitCode()).as(run.all()).isZero();
         assertThat(github.issue(9).get("title").asString()).isEqualTo("EDI-9 Harbour lamps light themselves at dusk");
         assertThat(github.issue(9).get("milestone").asInt()).isEqualTo(1);
-        assertThat(github.issue(9).get("labels").toString()).isEqualTo("[\"cloud-ok\"]");
+        assertThat(github.issue(9).get("labels").toString()).isEqualTo("[\"cloud-ok\",\"priority-4-low\"]");
         assertThat(github.issue(9).get("body").asString()).startsWith("""
                 | Field | Value |
                 |---|---|
@@ -156,13 +158,48 @@ class BacklogItemSkillTest {
     }
 
     @Test
+    void aDraftsPriorityFieldSetsTheLabelAndCreatesIt() throws IOException, InterruptedException {
+        Files.writeString(draft, DRAFT.replace("size: S", "size: S\npriority: priority-2-high"));
+
+        StandInGitHub.Run run = backlogItem(draft.toString());
+
+        assertThat(run.exitCode()).as(run.all()).isZero();
+        assertThat(github.issue(9).get("labels").toString()).isEqualTo("[\"cloud-ok\",\"priority-2-high\"]");
+        assertThat(github.world().get("labels").toString()).contains(
+                "{\"name\":\"priority-2-high\",\"description\":\"Costs the captain or the fleet daily: a repeated slip, a daily annoyance or a bug with a workaround\"}");
+    }
+
+    @Test
+    void anUnknownPriorityIsRefusedBeforeAnyChange() throws IOException, InterruptedException {
+        Files.writeString(draft, DRAFT.replace("size: S", "size: S\npriority: priority-6-never"));
+
+        StandInGitHub.Run run = backlogItem(draft.toString());
+
+        assertThat(run.exitCode()).isEqualTo(1);
+        assertThat(run.errors()).contains("priority is one of priority-1-urgent, priority-2-high, priority-3-normal, priority-4-low, priority-5-someday, not \"priority-6-never\".");
+        assertThat(github.writes()).isEmpty();
+        assertThat(ediCalls()).containsExactly("edi task list --json");
+    }
+
+    @Test
+    void aPriorityGivenAmongTheLabelsIsRefusedBeforeAnyChange() throws IOException, InterruptedException {
+        Files.writeString(draft, DRAFT.replace("size: S", "size: S\nlabels: security, priority-3-normal"));
+
+        StandInGitHub.Run run = backlogItem(draft.toString());
+
+        assertThat(run.exitCode()).isEqualTo(1);
+        assertThat(run.errors()).contains("priority-3-normal is a priority; give it in the field \"priority\", not in \"labels\".");
+        assertThat(github.writes()).isEmpty();
+    }
+
+    @Test
     void aHeldItemCarriesTheHeldLabelAndItsReason() throws IOException, InterruptedException {
         Files.writeString(draft, DRAFT.replace("status: open", "status: held: until the captain's word"));
 
         StandInGitHub.Run run = backlogItem(draft.toString());
 
         assertThat(run.exitCode()).as(run.all()).isZero();
-        assertThat(github.issue(9).get("labels").toString()).isEqualTo("[\"cloud-ok\",\"held\"]");
+        assertThat(github.issue(9).get("labels").toString()).isEqualTo("[\"cloud-ok\",\"held\",\"priority-4-low\"]");
         assertThat(github.issue(9).get("body").asString()).endsWith("\n## Held\n\nuntil the captain's word\n");
     }
 
@@ -172,7 +209,7 @@ class BacklogItemSkillTest {
 
         assertThat(run.exitCode()).as(run.all()).isZero();
         assertThat(run.output()).contains(
-                "would open the issue \"Harbour lamps light themselves at dusk\" labelled cloud-ok in the milestone \"The lighthouse\":",
+                "would open the issue \"Harbour lamps light themselves at dusk\" labelled cloud-ok, priority-4-low in the milestone \"The lighthouse\":",
                 "    ## Acceptance criteria",
                 "would make EDI-<the new issue's number> a sub-issue of #5",
                 "would mark EDI-<the new issue's number> blocked by #3",
@@ -194,6 +231,36 @@ class BacklogItemSkillTest {
         assertThat(github.writes()).isEmpty();
         assertThat(ediCalls()).noneMatch(call -> call.startsWith("edi task add") || call.startsWith("edi hold") || call.startsWith("edi release"));
         assertThat(rerun.output()).contains("issue: https://github.com/example/edi/issues/9");
+    }
+
+    @Test
+    void aRunOnATaskDeferredForAnotherReasonDefersItAgainWithTheIssueNamed() throws IOException, InterruptedException {
+        Files.createDirectories(state);
+        Files.writeString(state.resolve("task"), "");
+        Files.writeString(state.resolve("hold"), "Waits for the new lens");
+
+        StandInGitHub.Run run = backlogItem(draft.toString());
+
+        assertThat(run.exitCode()).as(run.all()).isZero();
+        assertThat(ediCalls()).noneMatch(call -> call.startsWith("edi task add")).contains(
+                "edi release harbour-lamps",
+                "edi hold harbour-lamps --kind deferral --reason Waits for the new lens; backlogged upstream as https://github.com/example/edi/issues/9;"
+                        + " it is taken from there, never from the local queue --until 2026-12-01");
+    }
+
+    @Test
+    void aRunKeepsTheDeferralOfATaskThatAlsoWaitsForTheCaptainsApproval() throws IOException, InterruptedException {
+        Files.createDirectories(state);
+        Files.writeString(state.resolve("task"), "");
+        Files.writeString(state.resolve("hold"), "Waits for the new lens");
+        Files.writeString(state.resolve("approval"), "the lens budget");
+
+        StandInGitHub.Run run = backlogItem(draft.toString());
+
+        assertThat(run.exitCode()).as(run.all()).isZero();
+        assertThat(ediCalls()).noneMatch(call -> call.startsWith("edi release") || call.startsWith("edi hold"));
+        assertThat(run.output()).contains("Waits for the new lens (kept as it is, without https://github.com/example/edi/issues/9:"
+                + " edi release would also lift the lens budget)");
     }
 
     @Test

@@ -40,7 +40,7 @@ public class PostBoardRound {
             Board listening = listeningAt(file);
             Board posted = listening.posted(new BoardRound(link, questions, listening.bindings()));
             decisionNames.requireEveryOpenDecisionItNamesBound(posted);
-            boards.update(posted);
+            boards.postRound(posted);
             events.record(new BoardRoundPosted(posted.task(), posted.id(), posted.link(), posted.openQuestions()), actor, now);
             return posted;
         });

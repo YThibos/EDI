@@ -35,6 +35,8 @@ public final class FakeForge implements Forge {
     private final Set<MergeRequestAddress> unreachable = new HashSet<>();
     private boolean workflowScope = true;
     private int lastNumber;
+    private Runnable duringTheNextView = () -> {
+    };
 
     public FakeForge(ForgeKind kind, Clock clock) {
         this.kind = kind;
@@ -56,7 +58,20 @@ public final class FakeForge implements Forge {
     }
 
     @Override
+    public synchronized List<MergeRequestView> openMergeRequests(RegisteredForge forge) {
+        return mergeRequests.values().stream()
+                .filter(request -> request.address().repository().equals(forge.repository()))
+                .filter(request -> request.state() == MergeRequestState.OPEN)
+                .sorted(Comparator.comparingInt((MergeRequestView request) -> request.address().number()).reversed())
+                .toList();
+    }
+
+    @Override
     public synchronized MergeRequestView view(RegisteredForge forge, MergeRequestAddress address) {
+        Runnable during = duringTheNextView;
+        duringTheNextView = () -> {
+        };
+        during.run();
         if (unreachable.contains(address)) {
             throw new ProgramFailure("gh pr view " + address.number() + " failed: the repository is unreachable");
         }
@@ -103,6 +118,10 @@ public final class FakeForge implements Forge {
         return opened(forge, branch, base, head, false);
     }
 
+    public synchronized void duringTheNextView(Runnable meanwhile) {
+        duringTheNextView = meanwhile;
+    }
+
     public synchronized void pushed(BranchName branch, String head) {
         pushedHeads.put(branch.toString(), head);
     }
@@ -119,6 +138,18 @@ public final class FakeForge implements Forge {
         MergeRequestView request = mergeRequests.get(address.number());
         mergeRequests.put(address.number(), new MergeRequestView(address, request.state(), request.draft(), request.sourceBranch(),
                 request.targetBranch(), request.headCommit(), checks, request.landedCommit(), request.mergedAt()));
+    }
+
+    public synchronized void movesTheHeadOf(MergeRequestAddress address, String head) {
+        MergeRequestView request = mergeRequests.get(address.number());
+        mergeRequests.put(address.number(), new MergeRequestView(address, request.state(), request.draft(), request.sourceBranch(),
+                request.targetBranch(), head, HeadChecks.UNDECIDED, request.landedCommit(), request.mergedAt()));
+    }
+
+    public synchronized void retargets(MergeRequestAddress address, String targetBranch) {
+        MergeRequestView request = mergeRequests.get(address.number());
+        mergeRequests.put(address.number(), new MergeRequestView(address, request.state(), request.draft(), request.sourceBranch(), targetBranch,
+                request.headCommit(), request.checks(), request.landedCommit(), request.mergedAt()));
     }
 
     public synchronized MergeRequestView merges(MergeRequestAddress address, String landedCommit) {

@@ -8,19 +8,26 @@ import java.util.stream.Stream;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.task.Task;
+import io.github.ythibos.edi.domain.task.TaskId;
 
-public record ChangingRequest(Task task, Delivery delivery, boolean workerBackAtWork, PipelineRun changingPipeline, List<Integer> unacknowledgedSteers) {
+public record ChangingRequest(Task task, Delivery delivery, String whatMovedIt, PipelineRun latestRun, List<Integer> unacknowledgedSteers) {
 
     public ChangingRequest {
         unacknowledgedSteers = List.copyOf(unacknowledgedSteers);
     }
 
-    public String whyChanging() {
-        return Stream.of(workerStillAtWork(), stillADraft(), pipelineStillChanging(), checksFailing(), steersStillWaiting()).flatMap(Optional::stream).collect(Collectors.joining("; "));
+    public static Optional<ChangingRequest> comingBackOf(TaskId task, List<ChangingRequest> changing) {
+        return changing.stream().filter(request -> request.task().id().equals(task)).findFirst();
     }
 
-    private Optional<String> workerStillAtWork() {
-        return workerBackAtWork ? Optional.of("worker back at work") : Optional.empty();
+    public boolean wasMarkedReady() {
+        return !delivery.draft();
+    }
+
+    public String whyChanging() {
+        return Stream.of(Optional.ofNullable(whatMovedIt), stillADraft(), pipelineStillChanging(), checksFailing(), steersStillWaiting())
+                .flatMap(Optional::stream)
+                .collect(Collectors.joining("; "));
     }
 
     private Optional<String> stillADraft() {
@@ -28,11 +35,17 @@ public record ChangingRequest(Task task, Delivery delivery, boolean workerBackAt
     }
 
     private Optional<String> pipelineStillChanging() {
-        return Optional.ofNullable(changingPipeline).map(ChangingRequest::whyThePipelineStillChangesIt);
+        return Optional.ofNullable(latestRun).filter(run -> run.stillChanges(delivery)).map(ChangingRequest::whatThePipelineDoes);
     }
 
-    private static String whyThePipelineStillChangesIt(PipelineRun run) {
-        return run.isRunning() ? "pipeline " + run.currentStep() : "pipeline " + run.status() + " in its " + run.step() + " step";
+    private static String whatThePipelineDoes(PipelineRun run) {
+        if (!run.isRunning()) {
+            return "its pipeline failed in its " + run.step() + " step";
+        }
+        if (run.awaitsGreenChecks()) {
+            return "its checks are not green yet";
+        }
+        return run.step() == null ? "its pipeline is still at work" : "its pipeline is still at work in its " + run.step() + " step";
     }
 
     private Optional<String> checksFailing() {

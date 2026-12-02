@@ -82,7 +82,7 @@ class TwoMachinesTest {
     private Path directory;
 
     @Nested
-    @DisplayName("I-37 One codebase, per-machine choices")
+    @DisplayName("I-37 Machine differences come from the profile and the registry")
     class OneCodebasePerMachineChoices {
 
         @Test
@@ -110,7 +110,7 @@ class TwoMachinesTest {
     }
 
     @Nested
-    @DisplayName("I-38 No secret and no personal material is ever published")
+    @DisplayName("I-38 Nothing secret or personal is ever published")
     class NothingPersonalIsPublished {
 
         @RegisterExtension
@@ -130,7 +130,7 @@ class TwoMachinesTest {
                     .isInstanceOf(Refusal.class).hasMessageContaining("The publish check refuses").hasMessageNotContaining(TOKEN);
             HookRun refused = push.finished();
             assertThat(refused.refused()).isTrue();
-            assertThat(refused.output()).contains("Refused: the outgoing commits carry a secret, personal material or a -SNAPSHOT version.")
+            assertThat(refused.output()).contains("Refused: the outgoing commits carry a secret, personal material, a -SNAPSHOT version or internal vocabulary.")
                     .doesNotContain(TOKEN).doesNotContain(DENIED_HOST);
             assertThat(home.forge().openedDrafts()).isEmpty();
         }

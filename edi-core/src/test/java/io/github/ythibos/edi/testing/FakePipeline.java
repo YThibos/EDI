@@ -21,9 +21,15 @@ public final class FakePipeline implements Pipeline {
     private TokenUsage spend;
     private PipelineReview review;
     private Route agentRoute;
+    private Runnable duringTheNextRead = () -> {
+    };
 
     @Override
     public synchronized Optional<PipelineRun> latestRunOf(Path worktree, BranchName branch) {
+        Runnable during = duringTheNextRead;
+        duringTheNextRead = () -> {
+        };
+        during.run();
         return Optional.ofNullable(runs.get(branch.toString()));
     }
 
@@ -49,6 +55,10 @@ public final class FakePipeline implements Pipeline {
 
     public synchronized void runs(BranchName branch, PipelineRun run) {
         runs.put(branch.toString(), run);
+    }
+
+    public synchronized void duringTheNextRead(Runnable meanwhile) {
+        duringTheNextRead = meanwhile;
     }
 
     public synchronized void spent(TokenUsage tokens) {

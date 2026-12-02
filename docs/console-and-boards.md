@@ -3,10 +3,10 @@
 ## The EDI console
 
 The core serves the EDI console on its own port, in the approved dark skin ([console](decisions/console.md), [console-look](decisions/console-look.md)).
-`edi console` opens it in the browser through a link that signs in once, within two minutes, and the session lasts twelve hours ([api-access](decisions/api-access.md)).
+`edi console`, run in the primary session, opens it in the browser through a link that signs in once, within two minutes, and the session lasts twelve hours ([api-access](decisions/api-access.md)).
 
 ```sh
-edi console                                         # open the console in the browser, signed in
+edi console                                         # in the primary session: open the console in the browser, signed in
 edi sitrep --board                                  # print the sitrep, then open its page in the console
 ```
 
@@ -56,6 +56,7 @@ edi board show <task-id> [--round 2]                                  # what the
 
 The core runs one `lavish-axi poll` per armed board and starts it again within 30 seconds if it stops ([research-boards](decisions/research-boards.md)).
 Each round of feedback becomes one message in the scout's inbox, and a prompt that names a bound decision, in its context data as `decision` or by its card's `question` (with `option` or `answer`), or in words that begin with the decision's number such as `D58 A, ...`, answers that decision as the captain's word ([research-boards](decisions/research-boards.md)).
+In the same step the core replies on the board with how many answers arrived and which decisions they name, so the board stops showing Working... even when the scout has ended; when it cannot, the primary is woken with the board's name and file, and an answer the core cannot record wakes the primary with the board, the round and the captain's words ([research-boards](decisions/research-boards.md)).
 A board stops listening when the captain ends its session or its task is cleaned up.
 
 ## The terminal background

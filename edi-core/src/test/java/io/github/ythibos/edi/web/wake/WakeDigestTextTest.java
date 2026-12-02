@@ -5,15 +5,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.adapter.store.WakeStore.QueuedWake;
 import io.github.ythibos.edi.application.wake.WakeDelivery;
+import io.github.ythibos.edi.domain.board.BoardId;
+import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswerRefused;
+import io.github.ythibos.edi.domain.event.DomainEvent.SliceDispatched;
+import io.github.ythibos.edi.domain.event.DomainEvent.SliceNotDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopMissed;
 import io.github.ythibos.edi.domain.presence.Presence;
+import io.github.ythibos.edi.domain.primary.RoleReturn;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.wake.Wake;
 import io.github.ythibos.edi.domain.wake.WakeKind;
@@ -33,8 +41,29 @@ class WakeDigestTextTest {
             new ManualClock(RAISED.plus(Duration.ofMinutes(25))));
 
     @Test
+    void namesInOneLineTheSessionThatTookThePrimaryRoleAndEndedWhenTheRoleComesBack() {
+        UUID taker = UUID.fromString("0f6c3b2a-0000-4000-8000-00000000c0de");
+        RoleReturn back = new RoleReturn(taker, RAISED, RAISED.plus(Duration.ofMinutes(3)));
+
+        String text = digest.text(new WakeDelivery(Optional.of(back), List.of(), 0, 8, 0, PRESENT, true));
+
+        assertThat(text.lines().toList().get(1)).isEqualTo("The primary role came back here: session " + taker
+                + ", which last took it at 2026-10-16 09:00 UTC, ended at 2026-10-16 09:03 UTC.");
+    }
+
+    @Test
+    void saysTheProcessOfTheSessionThatTookThePrimaryRoleIsGoneWhenItNeverEnded() {
+        UUID taker = UUID.fromString("0f6c3b2a-0000-4000-8000-00000000c0de");
+
+        String text = digest.text(new WakeDelivery(Optional.of(new RoleReturn(taker, RAISED, null)), List.of(), 0, 8, 0, PRESENT, true));
+
+        assertThat(text.lines().toList().get(1)).isEqualTo("The primary role came back here: session " + taker
+                + ", which last took it at 2026-10-16 09:00 UTC, lost its process.");
+    }
+
+    @Test
     void remindsThePrimaryOfAnUnansweredQuestionWithHowLongItHasWaited() {
-        WakeDelivery delivery = new WakeDelivery(List.of(queued(1, new Wake(WakeKind.QUESTION_UNANSWERED, LAMP, WorkerId.first(LAMP),
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.QUESTION_UNANSWERED, LAMP, WorkerId.first(LAMP),
                 "(lamp) Brass or oil?", RAISED))), 0, 1, 0, PRESENT, true);
 
         assertThat(digest.text(delivery)).contains("1. fit-lamp#1 has waited 25 minutes on its question (lamp) Brass or oil?; answer it with"
@@ -43,7 +72,7 @@ class WakeDigestTextTest {
 
     @Test
     void tellsThePrimaryWhatNeedsItOneNumberedLineAtATime() {
-        WakeDelivery delivery = new WakeDelivery(List.of(
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(
                 queued(1, new Wake(WakeKind.NEEDS_DECISION, LAMP, WorkerId.first(LAMP), "(lamp) Brass or oil?", null)),
                 queued(2, new Wake(WakeKind.WORKER_DIED, LAMP, WorkerId.first(LAMP), "its tmux server changed", null)),
                 queued(3, new Wake(WakeKind.USAGE_LIMIT, LAMP, WorkerId.first(LAMP), "session limit", Instant.parse("2026-10-16T14:10:00Z"))),
@@ -62,7 +91,7 @@ class WakeDigestTextTest {
 
     @Test
     void tellsThePrimaryWhichDirectoryAWorkerRanInInsteadOfItsLoginsAndThatItWasStopped() {
-        WakeDelivery delivery = new WakeDelivery(List.of(queued(1, new Wake(WakeKind.ON_ANOTHER_LOGIN, LAMP, WorkerId.first(LAMP),
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.ON_ANOTHER_LOGIN, LAMP, WorkerId.first(LAMP),
                 "/logins/hobby instead of the Claude login default's /home/keeper/.claude", null))), 0, 1, 0, PRESENT, true);
 
         assertThat(digest.text(delivery)).contains("1. fit-lamp#1 ran on /logins/hobby instead of the Claude login default's /home/keeper/.claude, so I"
@@ -71,14 +100,14 @@ class WakeDigestTextTest {
 
     @Test
     void countsTheFleetInTheSingularWhenOneTaskIsInFlight() {
-        WakeDelivery delivery = new WakeDelivery(List.of(queued(1, new Wake(WakeKind.HOLD_DUE, LAMP, null, "2026-11-03", null))), 2, 1, 0, PRESENT, true);
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.HOLD_DUE, LAMP, null, "2026-11-03", null))), 2, 1, 0, PRESENT, true);
 
         assertThat(digest.text(delivery)).contains("Fleet: 2 open decisions, 1 task in flight, 0 on the outage hold list.\n");
     }
 
     @Test
     void tellsThePrimaryThatAFullContextNeedsAFreshSession() {
-        WakeDelivery delivery = new WakeDelivery(List.of(queued(1, new Wake(WakeKind.CONTEXT_FULL, LAMP, WorkerId.first(LAMP), "", RAISED))), 0, 1, 0,
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.CONTEXT_FULL, LAMP, WorkerId.first(LAMP), "", RAISED))), 0, 1, 0,
                 PRESENT, true);
 
         assertThat(digest.text(delivery)).contains("1. fit-lamp#1's context has been full since 2026-10-16 09:00 UTC, so it can take no further prompt and"
@@ -88,7 +117,7 @@ class WakeDigestTextTest {
 
     @Test
     void tellsThePrimaryToWarnTheCaptainOfHeavyRunsAtOnce() {
-        WakeDelivery delivery = new WakeDelivery(List.of(queued(1, new Wake(WakeKind.HEAVY_RUNS_AT_ONCE, LAMP, WorkerId.first(LAMP),
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.HEAVY_RUNS_AT_ONCE, LAMP, WorkerId.first(LAMP),
                 "a native build while tune-horn#1 runs a test run", null))), 0, 2, 0, PRESENT, true);
 
         assertThat(digest.text(delivery)).contains("1. fit-lamp#1 started a native build while tune-horn#1 runs a test run; nothing caps them, so each runs"
@@ -99,7 +128,7 @@ class WakeDigestTextTest {
     void tellsThePrimaryThatEdiWokeAWorkerWhoseStopItMissed() {
         Wake missed = WakeRule.wakeFor(new WorkerStopMissed(LAMP, WorkerId.first(LAMP), RAISED, 2, true), Actor.CORE).orElseThrow();
         Wake untyped = WakeRule.wakeFor(new WorkerStopMissed(LAMP, WorkerId.first(LAMP), RAISED, 2, false), Actor.CORE).orElseThrow();
-        WakeDelivery delivery = new WakeDelivery(List.of(queued(1, missed), queued(2, untyped)), 0, 1, 0, PRESENT, true);
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, missed), queued(2, untyped)), 0, 1, 0, PRESENT, true);
 
         assertThat(digest.text(delivery)).contains("1. fit-lamp#1 ended its turn at 2026-10-16 09:00 UTC while you could not take its stop hook, so you"
                 + " sent it a message to carry on: message 2 was typed into its idle prompt.\n")
@@ -108,24 +137,52 @@ class WakeDigestTextTest {
     }
 
     @Test
+    void tellsThePrimaryOfEachSliceDispatchedUnderItsPlansGoSoItDispatchesNothingForIt() {
+        WorkKey plan = WorkKey.parse("HRN-40");
+        WorkerId itsResearch = WorkerId.first(new TaskId("plan-work-on-fit-lamp"));
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(
+                queued(1, WakeRule.wakeFor(new SliceDispatched(LAMP, plan, 1, WorkerId.first(LAMP)), Actor.CORE).orElseThrow()),
+                queued(2, WakeRule.wakeFor(new SliceDispatched(LAMP, plan, 1, itsResearch), Actor.CORE).orElseThrow()),
+                queued(3, WakeRule.wakeFor(new SliceDispatched(LAMP, plan, 1, null), Actor.CORE).orElseThrow()),
+                queued(4, WakeRule.wakeFor(new SliceNotDispatched(PAINT, plan, 2, "harness takes no chore branches."), Actor.CORE).orElseThrow()),
+                queued(5, WakeRule.wakeFor(new SliceNotDispatched(PAINT, plan, 2, "java.lang.IllegalStateException: no pane"), Actor.CORE).orElseThrow())),
+                0, 1, 0, PRESENT, true);
+
+        assertThat(digest.text(delivery))
+                .contains("1. fit-lamp: I dispatched it as slice 1 of the HRN-40 plan under the plan's go, once its wait was met; fit-lamp#1 works on it,"
+                        + " so you dispatch nothing for it.\n")
+                .contains("2. fit-lamp: I dispatched it as slice 1 of the HRN-40 plan under the plan's go, once its wait was met; its research goes first,"
+                        + " as plan-work-on-fit-lamp#1, so you dispatch nothing for it.\n")
+                .contains("3. fit-lamp: I dispatched it as slice 1 of the HRN-40 plan under the plan's go, once its wait was met; it waits for a place on"
+                        + " its project, so you dispatch nothing for it.\n")
+                .contains("4. paint-tower: I could not dispatch slice 2 of the HRN-40 plan: harness takes no chore branches. I try again each round, and"
+                        + " tell you again only if the reason changes.\n")
+                .contains("5. paint-tower: I could not dispatch slice 2 of the HRN-40 plan: java.lang.IllegalStateException: no pane. I try again each"
+                        + " round, and tell you again only if the reason changes.\n");
+    }
+
+    @Test
     void tellsThePrimaryWhatHappenedToADelivery() {
-        WakeDelivery delivery = new WakeDelivery(List.of(
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(
                 queued(1, new Wake(WakeKind.DRAFT_MERGED, LAMP, null, "https://github.com/example-owner/harness/pull/7", null)),
                 queued(2, new Wake(WakeKind.DRAFT_CLOSED, LAMP, null, "https://github.com/example-owner/harness/pull/7", null)),
                 queued(3, new Wake(WakeKind.DELIVERY_FAILED, LAMP, null, "the captain's checkout has uncommitted work in lamp.txt", null)),
-                queued(4, new Wake(WakeKind.CLEANUP_REFUSED, LAMP, null, "notes.txt is not committed", null))), 0, 1, 0, PRESENT, true);
+                queued(4, new Wake(WakeKind.CLEANUP_REFUSED, LAMP, null, "notes.txt is not committed", null)),
+                queued(5, new Wake(WakeKind.FOLLOW_UP_HELD_BACK, LAMP, null, "b30e15a1c2d3 \"HRN-3 Fit the cap\", while it is held: decision D58 is open", null))),
+                0, 1, 0, PRESENT, true);
 
         assertThat(digest.text(delivery)).contains("""
                 1. fit-lamp: the captain merged https://github.com/example-owner/harness/pull/7; you refresh the clone and clean up.
                 2. fit-lamp: https://github.com/example-owner/harness/pull/7 was closed without a merge; its work waits for the captain's word.
                 3. fit-lamp: its delivery to the captain's checkout failed: the captain's checkout has uncommitted work in lamp.txt
                 4. fit-lamp was not cleaned up after its merge: notes.txt is not committed
+                5. fit-lamp was merged before these commits: b30e15a1c2d3 "HRN-3 Fit the cap", while it is held: decision D58 is open; I raise the decision to deliver them through a follow-up task or discard them once nothing holds it.
                 """);
     }
 
     @Test
     void tellsThePrimaryToCarryAnAnsweredDecisionUnlessASteerAlreadyQuotesIt() {
-        WakeDelivery delivery = new WakeDelivery(List.of(
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(
                 queued(1, new Wake(WakeKind.DECISION_ANSWERED, LAMP, null, "D58 in the console: A: LED, keep one oil lamp", null))), 0, 1, 0, PRESENT, true);
 
         assertThat(digest.text(delivery)).contains("1. fit-lamp: the captain answered D58 in the console: A: LED, keep one oil lamp;"
@@ -133,16 +190,26 @@ class WakeDigestTextTest {
     }
 
     @Test
+    void tellsThePrimaryWhichBoardAnswerCouldNotBeRecordedSoItPutsItBeforeTheCaptainOnceMore() {
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, WakeRule.wakeFor(
+                new BoardAnswerRefused(LAMP, new DecisionNumber(58), new BoardId(3), 2, "D58 B, simpler", "D58 is already answered: \"D58 A\""), Actor.CORE)
+                .orElseThrow())), 0, 1, 0, PRESENT, true);
+
+        assertThat(digest.text(delivery)).contains("1. fit-lamp: I could not record the captain's answer on board 3 round 2: D58 (\"D58 B, simpler\"):"
+                + " D58 is already answered: \"D58 A\". Put it before the captain once more.\n");
+    }
+
+    @Test
     void namesEveryKindOfWake() {
         for (WakeKind kind : WakeKind.values()) {
-            String text = digest.text(new WakeDelivery(List.of(queued(1, new Wake(kind, LAMP, null, "detail", RAISED))), 0, 0, 0, PRESENT, true));
+            String text = digest.text(new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(kind, LAMP, null, "detail", RAISED))), 0, 0, 0, PRESENT, true));
             assertThat(text).as(kind.word()).contains("1. fit-lamp");
         }
     }
 
     @Test
     void asksForOneLineToTheCaptainWhenARoundOfDecisionsIsDue() {
-        WakeDelivery delivery = new WakeDelivery(List.of(
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(
                 queued(1, new Wake(WakeKind.DECISION_ROUND, LAMP, null, "D58 Which lamp?", null)),
                 queued(2, new Wake(WakeKind.DECISION_ROUND, PAINT, null, "D59 Which paint?", null))), 3, 2, 0, PRESENT, true);
 
@@ -157,7 +224,7 @@ class WakeDigestTextTest {
 
     @Test
     void leavesTheRoundOfDecisionsToTheReturnBriefWhileTheCaptainKeepsTheChatQuiet() {
-        WakeDelivery delivery = new WakeDelivery(List.of(queued(1, new Wake(WakeKind.DECISION_ROUND, LAMP, null, "D58 Which lamp?", null))), 1, 1, 0,
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.DECISION_ROUND, LAMP, null, "D58 Which lamp?", null))), 1, 1, 0,
                 PRESENT.quiet(RAISED.plusSeconds(60)), true);
 
         assertThat(digest.text(delivery)).doesNotContain("A round of decisions is due");
@@ -166,7 +233,7 @@ class WakeDigestTextTest {
     @Test
     void asksForSilenceWhileTheCaptainKeepsTheChatQuietAndForTheNextWaitAfterAWaitForOneWake() {
         Presence quiet = PRESENT.quiet(RAISED.plusSeconds(60));
-        WakeDelivery delivery = new WakeDelivery(List.of(queued(1, new Wake(WakeKind.DONE, LAMP, WorkerId.first(LAMP), "fitted", null))), 0, 1, 0, quiet, false);
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.DONE, LAMP, WorkerId.first(LAMP), "fitted", null))), 0, 1, 0, quiet, false);
 
         assertThat(digest.text(delivery)).contains("The captain is quiet since 2026-10-16 09:01 UTC, on request: handle these and end"
                 + " the turn with no text for the captain; decisions, failures, blockers and ready drafts reach the captain as notifications and in their"

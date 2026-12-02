@@ -22,7 +22,6 @@ import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.SessionSource;
-import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.StageReached;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -59,36 +58,36 @@ class StoredStageTest {
     }
 
     @Test
-    void deliversOnTheDoneChangesWhenTheSteeredWorkerWorksAgainAndDeliversOnItsNextDone() throws IOException {
+    void deliversOnTheDoneChangesOnTheSteerStaysChangingWhileTheWorkerWorksAndDeliversOnItsNextDone() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         Worker worker = DeliveryFixtures.deliveredAsADraft(home, dispatched);
         TaskStage delivered = home.tasks().get(LAMP).stage();
 
         home.steerWorker().steer(TaskReference.parse("fit-lamp"), "Fit the brass cap as well.", null, Actor.PRIMARY);
+        TaskStage steered = home.tasks().get(LAMP).stage();
         home.workerInbox().acknowledge(worker.id(), 1);
         report(worker, StatusState.WORKING, "Fitting the cap.");
-        TaskStage changing = home.tasks().get(LAMP).stage();
+        TaskStage working = home.tasks().get(LAMP).stage();
         report(worker, StatusState.DONE, "Fitted, with its cap.");
 
-        assertThat(List.of(delivered, changing)).containsExactly(TaskStage.DELIVERED, TaskStage.CHANGING);
+        assertThat(List.of(delivered, steered, working)).containsExactly(TaskStage.DELIVERED, TaskStage.CHANGING, TaskStage.CHANGING);
         assertThat(stagesOf(LAMP)).extracting(StageReached::stage, StageReached::reason).containsExactly(
                 tuple(TaskStage.WORKING, "dispatched"),
                 tuple(TaskStage.DELIVERED, "its worker reported done"),
-                tuple(TaskStage.CHANGING, "its worker reported working"),
+                tuple(TaskStage.CHANGING, "a steer was sent"),
                 tuple(TaskStage.DELIVERED, "its worker reported done"));
         assertThat(home.jdbc().sql("select actor from event where type = 'StageChanged' and task_id = 'fit-lamp' order by sequence")
-                .query(String.class).list()).containsExactly("primary", "worker:fit-lamp#1", "worker:fit-lamp#1", "worker:fit-lamp#1");
+                .query(String.class).list()).containsExactly("primary", "worker:fit-lamp#1", "primary", "worker:fit-lamp#1");
     }
 
     @Test
-    void keepsADeliveredTaskWhereItIsWhenItsWorkerAsksOrReportsDoneAgain() throws IOException {
+    void keepsADeliveredTaskWhereItIsWhenItsWorkerReportsDoneAgain() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         Worker worker = DeliveryFixtures.deliveredAsADraft(home, dispatched);
 
         report(worker, StatusState.DONE, "Still fitted.");
-        home.recordStatus().report(worker.id(), StatusState.NEEDS_DECISION, new StatusKey("which-cap"), null, "Brass or tin cap?");
 
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.DELIVERED);
         assertThat(stagesOf(LAMP)).extracting(StageReached::stage).containsExactly(TaskStage.WORKING, TaskStage.DELIVERED);

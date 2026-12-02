@@ -132,7 +132,7 @@ class MemoryAndCraftTest {
     }
 
     @Nested
-    @DisplayName("I-35 The always-loaded anchor stays small")
+    @DisplayName("I-35 The anchor stays under 10,000 bytes, a brief under 120 lines")
     class TheAnchorStaysSmall {
 
         private static final long ANCHOR_BUDGET_BYTES = 10_000;
@@ -217,7 +217,7 @@ class MemoryAndCraftTest {
     }
 
     @Nested
-    @DisplayName("I-36 Fleet-sized data never travels as a command-line argument")
+    @DisplayName("I-36 Fleet-sized data goes on standard input, never as an argument")
     class FleetSizedDataNeverTravelsAsAnArgument {
 
         private static final long TWO_MEGABYTES = 2_000_000;
@@ -260,7 +260,7 @@ class MemoryAndCraftTest {
             ReportGoldenCases.queuedBacklog(home, ReportGoldenCases.TWO_MEGABYTE_TASKS, ReportGoldenCases.TWO_MEGABYTE_NOTE_WORDS);
 
             ConsoleSitrep board = PresenterFixtures.sitrepConsolePresenter().present(home.fleetSnapshot().snapshot(), TestHome.START, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT,
-                    Presence.presentSince(TestHome.START), _ -> Map.of());
+                    Presence.presentSince(TestHome.START), _ -> Map.of(), _ -> Map.of());
 
             assertThat(charactersOfTheBacklog(home)).isGreaterThanOrEqualTo(TWO_MEGABYTES);
             assertThat(board.chartedTotal()).isEqualTo(ReportGoldenCases.TWO_MEGABYTE_TASKS);

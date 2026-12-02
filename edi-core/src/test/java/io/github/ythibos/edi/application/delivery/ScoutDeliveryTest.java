@@ -42,7 +42,7 @@ class ScoutDeliveryTest {
         DispatchOutcome dispatched = scout();
 
         assertThatThrownBy(() -> done(dispatched)).isInstanceOf(Refusal.class)
-                .hasMessageContaining("the report " + report() + " does not exist, and a scout delivers its findings there");
+                .hasMessageContaining("its report.md is not filed").hasMessageContaining("A scout delivers its findings in " + report() + ".");
         assertThat(home.workers().get(dispatched.launched().worker().id()).orElseThrow().doneCheck()).isNull();
         assertThat(home.eventTypesOf(CAVES)).endsWith("DeliveryRefused");
     }

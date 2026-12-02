@@ -4,6 +4,7 @@ import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
@@ -19,6 +20,8 @@ import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.task.TaskStages;
+import io.github.ythibos.edi.application.worker.SteerWorker;
+import io.github.ythibos.edi.application.worker.SteerWorker.StoredSteer;
 import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
@@ -31,7 +34,11 @@ import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftMerged;
+import io.github.ythibos.edi.domain.event.DomainEvent.FollowUpHeldBack;
+import io.github.ythibos.edi.domain.landing.WorkAfterTheMergedHead;
 import io.github.ythibos.edi.domain.rule.Rule;
+import io.github.ythibos.edi.domain.task.ChangeCause;
+import io.github.ythibos.edi.domain.task.StageChange;
 import io.github.ythibos.edi.domain.task.StageTrigger.RequestMerged;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -54,12 +61,15 @@ public class FollowMerges {
     private final CleanUpTask cleanUp;
     private final LandedWorkCheck landedWork;
     private final TaskStages stages;
+    private final RequestStages requestStages;
+    private final SteerWorker steering;
+    private final FollowUpDecision followUp;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public FollowMerges(TaskStore tasks, DeliveryStore deliveries, EventLog events, ProjectRegistry registry, WorkerContext context, Forges forges,
-            DeliveryRecords records, CloneRefreshes refreshes, CleanUpTask cleanUp, LandedWorkCheck landedWork, TaskStages stages, Clock clock,
-            TransactionTemplate transaction) {
+            DeliveryRecords records, CloneRefreshes refreshes, CleanUpTask cleanUp, LandedWorkCheck landedWork, TaskStages stages,
+            RequestStages requestStages, SteerWorker steering, FollowUpDecision followUp, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.deliveries = deliveries;
         this.events = events;
@@ -71,6 +81,9 @@ public class FollowMerges {
         this.cleanUp = cleanUp;
         this.landedWork = landedWork;
         this.stages = stages;
+        this.requestStages = requestStages;
+        this.steering = steering;
+        this.followUp = followUp;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -91,7 +104,8 @@ public class FollowMerges {
 
     public void followTheAcceptedRequest(TaskId task, MergeRequestView request) {
         transaction.execute(_ -> deliveries.of(task)).filter(delivery -> delivery.address().equals(request.address()))
-                .ifPresentOrElse(recorded -> followedOnceAccepted(recorded, request), () -> followedOnceFound(task, request, Actor.CORE));
+                .ifPresentOrElse(recorded -> followedOnceAccepted(recorded, request),
+                        () -> firstFollowedOnceAccepted(task, request));
     }
 
     public void watchTheOpenDrafts() {
@@ -102,7 +116,20 @@ public class FollowMerges {
 
     public void finishEarlierMerges() {
         refreshes.refreshEveryClone();
-        cleanUpWhatTheClonesHold(Actor.CORE);
+        cleanUpWhatTheClonesHold(_ -> Actor.CORE);
+    }
+
+    public void raiseTheFollowUpsHeldBack() {
+        followUp.heldBackOfFreeTasks().forEach(this::raisedOnItsOwn);
+    }
+
+    private void raisedOnItsOwn(FollowUpHeldBack heldBack) {
+        try {
+            transaction.execute(_ -> deliveries.of(heldBack.task())).filter(Delivery::isLanded)
+                    .ifPresent(merged -> followUp.raise(new WorkAfterTheMergedHead(heldBack.task(), viewOf(merged), heldBack.notLanded())));
+        } catch (Refusal | ProgramFailure unraised) {
+            LOG.warn("Could not raise the follow-up decision of {}: {}", heldBack.task(), unraised.getMessage());
+        }
     }
 
     private Optional<Delivery> deliveryNamedBy(String reference) {
@@ -112,13 +139,17 @@ public class FollowMerges {
     }
 
     private MergedWork deliveryFollowed(Delivery delivery, Actor actor) {
-        if (delivery.isMerged()) {
+        if (delivery.isLanded()) {
             return followedBefore(delivery, actor);
         }
         MergeRequestView view = viewOf(delivery);
         if (!view.isMerged()) {
             noticeAClosure(delivery, view, actor);
             throw notMerged(view);
+        }
+        if (!landsOnTheBase(delivery.task(), view)) {
+            keptAsTheForgeShowsIt(delivery, view);
+            throw mergedIntoAnotherBranch(delivery.task(), view);
         }
         return followed(delivery, view, actor);
     }
@@ -133,7 +164,7 @@ public class FollowMerges {
             return CleanUp.finished();
         }
         return refreshes.after(delivery.task()).filter(refresh -> !refresh.isPending())
-                .map(refresh -> cleanedUpOnce(refresh, actor))
+                .map(refresh -> cleanedUpAfterTheRefresh(refresh, actor))
                 .orElseGet(CleanUp::awaitingTheRefresh);
     }
 
@@ -160,11 +191,28 @@ public class FollowMerges {
         if (view.state() != MergeRequestState.CLOSED || !delivery.changesWith(view)) {
             return;
         }
-        transaction.executeWithoutResult(_ -> {
-            Instant now = clock.now();
-            deliveries.save(delivery.observed(view, now));
-            events.record(new DraftClosed(delivery.task(), delivery.address()), actor, now);
-        });
+        transaction.execute(_ -> recordedAsClosed(delivery, view, actor)).ifPresent(steering::announced);
+    }
+
+    private Optional<StoredSteer> recordedAsClosed(Delivery delivery, MergeRequestView view, Actor actor) {
+        Instant now = clock.now();
+        records.observed(delivery, view, now);
+        events.record(new DraftClosed(delivery.task(), delivery.address()), actor, now);
+        return steering.changedWithoutItsWorker(delivery.task(), ChangeCause.REQUEST_CLOSED, actor, now);
+    }
+
+    private boolean landsOnTheBase(TaskId task, MergeRequestView view) {
+        return transaction.execute(_ -> records.landsOnTheBase(task, view));
+    }
+
+    private static Refusal notLanded(TaskId task, MergeRequestView view) {
+        return view.isMerged() ? mergedIntoAnotherBranch(task, view) : notMerged(view);
+    }
+
+    private static Refusal mergedIntoAnotherBranch(TaskId task, MergeRequestView view) {
+        return new Refusal(Rule.REQUEST_FOLLOWED, "The forge shows " + view.address() + " merged into " + view.targetBranch()
+                + ", not into the base branch, so the work did not land through its own request and the task stays in flight;"
+                + " once " + view.targetBranch() + " lands on the base and its worker is stopped, edi cleanup " + task + " retires it.");
     }
 
     private static Refusal notMerged(MergeRequestView view) {
@@ -184,18 +232,32 @@ public class FollowMerges {
 
     private Delivery recordedAsMerged(Delivery delivery, MergeRequestView view, RequestMerged merge, Actor actor) {
         Instant now = clock.now();
-        Delivery merged = delivery.observed(view, now);
-        deliveries.save(merged);
+        Delivery merged = records.observed(delivery, view, now);
         events.record(new DraftMerged(delivery.task(), view.address(), view.landedCommit()), actor, now);
-        Task task = stages.moved(tasks.get(delivery.task()), merge, actor, now);
+        Task task = movedToMerged(delivery.task(), view, merge, actor, now);
         refreshes.awaitTheMergeOf(task, view, now);
+        return merged;
+    }
+
+    private Task movedToMerged(TaskId id, MergeRequestView view, RequestMerged merge, Actor actor, Instant now) {
+        Task task = tasks.get(id);
+        StageChange change = task.transitions().move(task.stage(), merge);
+        Task merged = stages.changed(task, change, actor, now);
+        if (change.raisesAFollowUpDecision()) {
+            followUp.askAbout(merged, new WorkAfterTheMergedHead(id, view, change.notLanded()), now);
+        }
         return merged;
     }
 
     private MergedWork cleanedUpOnceMerged(Delivery merged, Actor actor) {
         refreshes.refreshEveryClone();
-        CleanUp cleanUp = cleanUpWhatTheClonesHold(actor).getOrDefault(merged.task(), CleanUp.awaitingTheRefresh());
+        CleanUp cleanUp = cleanUpWhatTheClonesHold(task -> cleanerOf(task, merged.task(), actor))
+                .getOrDefault(merged.task(), CleanUp.awaitingTheRefresh());
         return new MergedWork(merged.task(), merged, cleanUp);
+    }
+
+    private static Actor cleanerOf(TaskId task, TaskId merged, Actor actor) {
+        return task.equals(merged) ? actor : Actor.CORE;
     }
 
     private MergedWork requestFollowedFromTheForge(String reference, Actor actor) {
@@ -237,11 +299,19 @@ public class FollowMerges {
     }
 
     private MergedWork requestFollowedOnTheCaptainsWord(TaskId task, MergeRequestView request, Actor actor) {
-        if (!request.isMerged()) {
-            transaction.executeWithoutResult(_ -> records.recorded(task, request, actor));
-            throw notMerged(request);
+        if (!landsOnTheBase(task, request)) {
+            recordedUnlessHeld(task, request, actor);
+            throw notLanded(task, request);
         }
         return recordedAndFollowed(task, request, actor);
+    }
+
+    private void recordedUnlessHeld(TaskId task, MergeRequestView request, Actor actor) {
+        transaction.execute(_ -> recordedUnlessTheForgeShowsItAsHeld(task, request, actor)).ifPresent(_ -> requestStages.observed(task));
+    }
+
+    private Optional<Delivery> recordedUnlessTheForgeShowsItAsHeld(TaskId task, MergeRequestView request, Actor actor) {
+        return records.holdsAsTheForgeShowsIt(task, request) ? Optional.empty() : Optional.of(records.recorded(task, request, actor));
     }
 
     private MergedWork recordedAndFollowed(TaskId task, MergeRequestView request, Actor actor) {
@@ -260,25 +330,36 @@ public class FollowMerges {
     }
 
     private void followedOnceFound(TaskId task, MergeRequestView request, Actor actor) {
-        if (request.isMerged()) {
+        if (landsOnTheBase(task, request)) {
             recordedAndFollowed(task, request, actor);
         } else {
-            transaction.executeWithoutResult(_ -> records.recorded(task, request, actor));
+            recordedUnlessHeld(task, request, actor);
         }
     }
 
     private void followedOnceAccepted(Delivery recorded, MergeRequestView request) {
-        if (recorded.isMerged()) {
+        transaction.executeWithoutResult(_ -> records.deliveredAt(recorded.task(), request));
+        if (recorded.isLanded()) {
             followedBefore(recorded, Actor.CORE);
-        } else if (request.isMerged()) {
+        } else if (landsOnTheBase(recorded.task(), request)) {
             followed(recorded, request, Actor.CORE);
         } else {
             keptAsTheForgeShowsIt(recorded, request);
         }
     }
 
+    private void firstFollowedOnceAccepted(TaskId task, MergeRequestView request) {
+        if (landsOnTheBase(task, request)) {
+            recordedAndFollowed(task, request, Actor.CORE);
+        } else {
+            transaction.executeWithoutResult(_ -> records.recordedAsDelivered(task, request, Actor.CORE));
+            requestStages.observed(task);
+        }
+    }
+
     private void keptAsTheForgeShowsIt(Delivery recorded, MergeRequestView request) {
-        transaction.executeWithoutResult(_ -> deliveries.save(recorded.observed(request, clock.now())));
+        transaction.executeWithoutResult(_ -> records.observed(recorded, request, clock.now()));
+        requestStages.observed(recorded.task());
     }
 
     private void observedOnItsOwn(Delivery delivery) {
@@ -291,7 +372,7 @@ public class FollowMerges {
 
     private void observed(Delivery delivery) {
         MergeRequestView view = viewOf(delivery);
-        if (view.isMerged()) {
+        if (landsOnTheBase(delivery.task(), view)) {
             followed(delivery, view, Actor.CORE);
         } else if (view.state() == MergeRequestState.CLOSED) {
             noticeAClosure(delivery, view, Actor.CORE);
@@ -300,16 +381,13 @@ public class FollowMerges {
         }
     }
 
-    private Map<TaskId, CleanUp> cleanUpWhatTheClonesHold(Actor actor) {
-        return refreshes.awaitingCleanUp().stream().collect(Collectors.toMap(CloneRefresh::task, refresh -> cleanedUpOnce(refresh, actor)));
+    private Map<TaskId, CleanUp> cleanUpWhatTheClonesHold(Function<TaskId, Actor> cleaner) {
+        return refreshes.awaitingCleanUp().stream()
+                .collect(Collectors.toMap(CloneRefresh::task, refresh -> cleanedUpAfterTheRefresh(refresh, cleaner.apply(refresh.task()))));
     }
 
-    private CleanUp cleanedUpOnce(CloneRefresh refresh, Actor actor) {
-        CleanUp outcome = cleanedUpAfter(new TaskReference.ById(refresh.task()), actor);
-        if (outcome.countsAsTheAttempt()) {
-            refreshes.cleanUpTried(refresh);
-        }
-        return outcome.triedAgainInTheNextRound();
+    private CleanUp cleanedUpAfterTheRefresh(CloneRefresh refresh, Actor actor) {
+        return cleanedUpAfter(new TaskReference.ById(refresh.task()), actor).triedAgainInTheNextRound();
     }
 
     private CleanUp cleanedUpAfter(TaskReference task, Actor actor) {
@@ -346,10 +424,6 @@ public class FollowMerges {
 
         static CleanUp awaitingTheRefresh() {
             return new CleanUp(false, "the clone has not fetched the merge yet; the cleanup follows once it has", false);
-        }
-
-        boolean countsAsTheAttempt() {
-            return !stopped;
         }
 
         CleanUp triedAgainInTheNextRound() {
