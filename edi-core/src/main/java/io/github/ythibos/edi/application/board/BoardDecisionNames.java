@@ -50,7 +50,7 @@ public class BoardDecisionNames {
 
     private Path boardFileOf(Board board) {
         Path taskDirectory = realPathOf(home.taskDirectory(board.task()));
-        Path file = realPathOf(taskDirectory.resolve(board.file()).normalize());
+        Path file = taskDirectory.resolve(board.file()).normalize();
         if (!file.startsWith(taskDirectory)) {
             throw new Refusal(Rule.BOARD_FILE, "A research board lives in its task's directory, " + taskDirectory + "; " + board.file() + " does not.");
         }

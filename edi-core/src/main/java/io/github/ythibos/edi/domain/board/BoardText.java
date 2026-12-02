@@ -9,7 +9,7 @@ public final class BoardText {
 
     private static final Pattern HIDDEN_PART = Pattern.compile("<!--.*?(?:-->|\\z)|<(style|script|template)\\b[^>]*>.*?(?:</\\1\\s*>|\\z)",
             Pattern.DOTALL | Pattern.CASE_INSENSITIVE);
-    private static final Pattern TAG = Pattern.compile("<(?:/?[A-Za-z]|[!?])[^>\"']*(?:(?:\"[^\"]*\"|'[^']*')[^>\"']*)*>");
+    private static final Pattern TAG = Pattern.compile("<(?:/?[A-Za-z]|[!?])(?:[^>\"']++|\"[^\"]*+\"|'[^']*+')*+>");
     private static final Pattern CHARACTER_REFERENCE = Pattern.compile("&(?:#(\\d{1,7})|#[xX]([0-9A-Fa-f]{1,6})|(amp|lt|gt|quot|apos|nbsp));");
     private static final Map<String, String> NAMED_CHARACTERS = Map.of("amp", "&", "lt", "<", "gt", ">", "quot", "\"", "apos", "'", "nbsp", " ");
     private static final String WHERE_MARKUP_WAS = " ";
