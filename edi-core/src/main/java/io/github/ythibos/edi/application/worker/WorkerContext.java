@@ -44,6 +44,7 @@ public class WorkerContext {
     public record Workplace(Task task, ProjectEntry project, Dispatch dispatch, BaseBranch base, Path worktree, Path taskDirectory) {
 
         private static final String REPORT_FILE = "report.md";
+        private static final String INTENT_FILE = "intent.md";
 
         public String baseRef() {
             return "origin/" + base;
@@ -63,6 +64,10 @@ public class WorkerContext {
 
         public Path report() {
             return taskDirectory.resolve(REPORT_FILE);
+        }
+
+        public Path intent() {
+            return taskDirectory.resolve(INTENT_FILE);
         }
     }
 }

@@ -1,0 +1,62 @@
+# A validation is a stored record whose Verify stage runs the project's checks in a worktree pinned at the head, in shadow first
+
+**Kind:** Design
+
+## Context
+
+No-mistakes validates every ship's change before it reaches its merge request ([pipeline-steps](pipeline-steps.md)), and EDI only observes its runs ([supervision](supervision.md)).
+The plan in `docs/research/EDI-105-validation-pipeline.md` brings that pipeline into EDI's own code in slices, and keeps no-mistakes validating every change until the last slice cuts a project over, so the new pipeline never validates the code replacing it in the same run.
+Its first slice needs a record a later stage, a stop of the core and the captain can all read back, and the first stage that needs no agent: running the project's own checks.
+
+## Decision
+
+`domain/validation` holds the record: a `Validation` has its task, the head commit, its target branch and the base commit it shares with it, the intent it is judged against, a `ValidationRole` (`record` or `shadow`), its `ValidationStage`s in order and a `ValidationOutcome` (running, awaiting the worker, awaiting the captain, passed, failed or superseded).
+A stage keeps a `CommandEvidence` per command, with its exit, duration and log path, and its `Finding`s, each with a severity, a file and line where it has one, a description and a `FindingAction` (fix, ask-captain or note).
+`V42__validations_are_recorded.sql` adds `validation`, `validation_stage`, `validation_evidence` and `validation_finding`, and `ValidationStore` saves and reads them.
+The events `ValidationStarted`, `StageFinished`, `FindingsRaised`, `ValidationPassed` and `ValidationFailed` carry the task, so the task's timeline shows them; they wake nobody (`WakeRule`).
+A project's registry entry sets `validation` (`ValidationSetting`): `no-mistakes` by default, `shadow`, or `edi`, and `quickChecks`, its fast checks.
+On a project set to `shadow`, `ObservePipelines` hands each new or changed run with a head to `StartValidation.shadow`, which starts a shadow validation of that head; a refusal there is logged and changes nothing else.
+`edi validate`, from a worker, validates its copy's head on a project set to `shadow` or `edi`, and is refused under `delivery.validated-by-edi` on one no-mistakes validates.
+`edi validation status <task>` prints a task's validations with their stages, evidence and findings (`TaskValidationsText`).
+A validation's target is the request's target branch, the task's base or the branch it is stacked on (`Delivery.target`), and its base commit is the head's common ancestor with that branch on the origin.
+A head that does not descend from the head of the task's previous validation is refused under `delivery.validation-lineage`, naming each commit it would drop (`DroppedCommits`), and a new validation supersedes a running one.
+`VerifyPlan` decides the stage's commands from the registry entry: the quick checks where the project's CI runs; where it does not, the verify command and the native quick build when the project registers one; and always `edi publish-check` over the base commit to the head, which `VerifyStage` runs in the core on the project's clone.
+The plan's wording, the native quick build "when `NativeImageInput` says the change can reach the image", could not be applied by code: `NativeImageInput` is a list a worker judges, and a path classifier is rejected ([local-native-builds](local-native-builds.md)), so the captain chose to run the native quick build on every Verify of such a project.
+`VerifyStage` runs the other commands through `ProjectBuild` in a detached worktree pinned at the head (`EdiHome.pinnedWorktreeOf`), writes each log under the task's `validations/<n>` directory and records each command's start and exit as it happens.
+It keeps the pinned worktree only while a stop cuts the stage short, and a validation superseded before it resumes goes through the queue once more, so its worktree is discarded.
+`ValidationQueue` runs one Verify at a time on the machine, on its own virtual thread, and `SupervisionRound` hands it every running validation in every round, so after a core start a stage a stop cut short runs again only the commands without a recorded exit.
+A shadow validation only records: it moves no stage, refuses no done and sends the worker nothing, and briefs do not change.
+
+## Why
+
+A stored record with its evidence lets a later slice judge a done, resume a stage after a stop and answer the captain without running anything again.
+Running in shadow beside no-mistakes compares the two on real changes before any project depends on the new pipeline.
+A worktree pinned at the head checks exactly the commit validated, while the worker keeps changing its copy.
+One Verify at a time keeps two validations' builds from slowing each other down, as overlapping native builds and test runs once did ([local-native-builds](local-native-builds.md)).
+Refusing a head that drops commits keeps a rewritten history from hiding work an earlier validation saw.
+The native quick build runs on every head because the blind spot of a judgement from paths, reflection-bound types in ordinary source files, is exactly what the build exists to catch, and a check left out is weaker evidence than the captain's quality bar accepts; its cost is no reason to drop it.
+
+## Alternatives rejected
+
+- Keeping the evidence in the stage's row as text - a stop between two commands could not tell which ones exited.
+- Running the checks in the worker's own copy - the worker may change it while the checks run, so the evidence would not belong to one commit.
+- Running the publish check as a child `edi` process - it needs the core's publication targets, and a child process would run a second time against the same core.
+- Letting validations run their checks at once - two full builds on one machine slow each other more than they gain.
+- Deciding the native quick build from the changed paths - the rejected path classifier, blind to the reflection-bound types the build exists to catch.
+- Leaving the native quick build out of Verify until a later stage can judge it - a check recorded as not run is weaker evidence than the captain's quality bar accepts.
+
+## Consequences
+
+- Good: every head a shadow project's pipeline validates gets EDI's own evidence beside no-mistakes' result, at no risk to the delivery.
+- Good: the record, the events and the queue are what the reviewer, the fix loop and the cut-over build on.
+- Bad: a shadow project runs its checks twice per head, once in no-mistakes and once in EDI, so its machine spends twice the build time.
+- Bad: the native quick build runs on every Verify of a project whose CI does not run and that registers one, a quick native build per head even when the change cannot reach the image.
+
+## When to revisit
+
+When a project is cut over from no-mistakes to `edi`, or when its native quick builds per head cost more than its machine can give.
+
+## How we got here
+
+- 02/12/2026: the record, the Verify stage, `edi validate`, `edi validation status` and the `shadow` setting landed as the first slice of the plan in `docs/research/EDI-105-validation-pipeline.md` (EDI-144).
+- 02/12/2026: the captain chose to run the native quick build on every Verify of a project whose CI does not run and that registers one, since the plan's "when `NativeImageInput` says" could not be applied by code (EDI-144).

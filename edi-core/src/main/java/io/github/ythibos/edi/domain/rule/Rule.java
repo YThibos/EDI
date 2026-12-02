@@ -75,6 +75,9 @@ public enum Rule {
     DONE_CLAIMS(RuleArea.DELIVERY, "A done is accepted only once its inbox is read, its copy exists and its claims hold."),
     DRAFT_REVIEW_ONLY(RuleArea.DELIVERY, "edi deliver opens drafts only for ships delivered for draft review."),
     DELIVERED_FROM_THE_COPY(RuleArea.DELIVERY, "A delivery comes from an isolated copy that still exists."),
+    VALIDATED_BY_EDI(RuleArea.DELIVERY, "edi validate runs only on a project validated of record or in shadow, never on one no-mistakes validates."),
+    VALIDATION_LINEAGE(RuleArea.DELIVERY, "A validation runs on a head that shares history with its target branch and keeps every commit the validation"
+            + " before it on its task validated."),
     NOT_MERGED_YET(RuleArea.DELIVERY, "A merged request is followed, never delivered again."),
     DELIVERY_RECORDED(RuleArea.DELIVERY, "Only a recorded delivery is followed."),
     REQUEST_FOLLOWED(RuleArea.DELIVERY, "A merge is followed only in the registered repository, and only once the forge shows it merged into the base branch."),

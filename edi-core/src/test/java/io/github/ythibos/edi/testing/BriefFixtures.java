@@ -32,6 +32,7 @@ import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
+import io.github.ythibos.edi.domain.validation.ValidationSetting;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
@@ -123,8 +124,8 @@ public final class BriefFixtures {
     private static ProjectEntry project(Project project, DeliveryMode delivery, AiScaffolding aiScaffolding, String nativeBuild, boolean ciRuns) {
         return new ProjectEntry(project, TrackerKind.EDI, HOME.resolve("projects/harness"),
                 Path.of("/checkouts/harness"), new BaseBranch("main"), null, FORGE, delivery, EnumSet.allOf(BranchKind.class), true, aiScaffolding, null,
-                "./mvnw -B verify", nativeBuild, true, ciRuns, List.of(ShipBriefRule.DECISION_LOG_ADR, ShipBriefRule.NO_EXPLANATORY_COMMENTS),
-                LoginName.DEFAULT);
+                "./mvnw -B verify", nativeBuild, null, true, ciRuns, ValidationSetting.NO_MISTAKES,
+                List.of(ShipBriefRule.DECISION_LOG_ADR, ShipBriefRule.NO_EXPLANATORY_COMMENTS), LoginName.DEFAULT);
     }
 
     private static Dispatch dispatch(CategoryId category, String spec) {

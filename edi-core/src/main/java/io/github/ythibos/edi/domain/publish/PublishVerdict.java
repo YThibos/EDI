@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.domain.publish;
 
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public record PublishVerdict(List<PublishFinding> findings, VocabularyCheck vocabularyCheck) {
@@ -25,6 +26,10 @@ public record PublishVerdict(List<PublishFinding> findings, VocabularyCheck voca
 
     public String conclusion(RevisionRange outgoing) {
         return allowsPush() ? clearOf(outgoing) : refusal();
+    }
+
+    public String report(RevisionRange outgoing) {
+        return Stream.concat(findings.stream().map(PublishFinding::toString), Stream.of(conclusion(outgoing))).collect(Collectors.joining("\n", "", "\n"));
     }
 
     private String clearOf(RevisionRange outgoing) {

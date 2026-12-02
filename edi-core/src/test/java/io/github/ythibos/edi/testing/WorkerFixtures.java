@@ -74,7 +74,11 @@ public final class WorkerFixtures {
     }
 
     public static TestHome harnessWithoutCi(TestHome home) throws IOException {
-        return home.registering(REGISTRY.replace("    verify: \"true\"\n", "    verify: \"true\"\n    ciRuns: false\n"));
+        return harnessWith(home, "ciRuns: false");
+    }
+
+    public static TestHome harnessWith(TestHome home, String... settings) throws IOException {
+        return home.registering(REGISTRY.replace("    verify: \"true\"\n", "    verify: \"true\"\n    " + String.join("\n    ", settings) + "\n"));
     }
 
     public static TestHome homeWithHarnessOnTheLogin(Path directory, String login, Path configDirectory) throws IOException {

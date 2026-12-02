@@ -1,0 +1,29 @@
+package io.github.ythibos.edi.domain.validation;
+
+import java.util.Arrays;
+
+public enum ValidationOutcome {
+    RUNNING("running"),
+    AWAITING_THE_WORKER("awaiting the worker"),
+    AWAITING_THE_CAPTAIN("awaiting the captain"),
+    PASSED("passed"),
+    FAILED("failed"),
+    SUPERSEDED("superseded");
+
+    private final String words;
+
+    ValidationOutcome(String words) {
+        this.words = words;
+    }
+
+    public static ValidationOutcome named(String words) {
+        return Arrays.stream(values())
+                .filter(outcome -> outcome.words.equals(words))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("A validation's outcome is one of " + Arrays.toString(values()) + ", not " + words + "."));
+    }
+
+    public String words() {
+        return words;
+    }
+}
