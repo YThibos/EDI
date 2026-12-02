@@ -26,6 +26,8 @@ The primary may post a new round on a listening board with `edi board post` (`Po
 In the same step the core sends the board a receipt, `lavish-axi reply <html> --agent-reply` through `ResearchBoardHost.reply`, saying how many answers arrived, which bound decisions they name and that an answer it cannot record is told in the session, never that one was recorded, whether the scout runs, is idle or has ended, so the board leaves its working state at once and a later reply of the scout or the primary still shows; a round in which the captain ended the session gets none, and a receipt that cannot be sent records `BoardReceiptNotSent`, which wakes the primary with the board, its file and the reason.
 `edi board show <task> [--round N]` reads every answered round back read-only, from `GET /api/tasks/<task>/board` (`BoardRoundsQuery`), for the primary and the captain's console session alone: each round's message, found as the `SteerSent` the round's `BoardAnswered` follows, with how each bound answer settled; it never marks the message received and records nothing, so the scout's `edi inbox` still delivers it.
 A prompt answers a bound decision when its context names it as `decision`, or names the binding's question as `question`, or when its words begin with the decision's number as in the chat (`D58 B, simpler`); the option is the context's `option` or `answer` when it is a single capital letter, or the capital letter that follows the number when the card offers it; `SettleBoardAnswers` then answers each through `AnswerDecision` on the `board` channel as the captain, with the prompt's words verbatim, once, even across a crash, so it authorises exactly the act its chosen option names ([captain-decisions](captain-decisions.md), [captains-word](captains-word.md)).
+A prompt whose context also names a decision as `overtakenBy` closes the bound decision as overtaken by it, on the captain's words and with no option (`BoardPrompt.overtakerNamed`, `board_answer.overtaken_by` from migration `V43__a_decision_overtaken_by_another.sql`); `AnswerDecision` refuses an overtaker that is unknown, is the decision itself or comes with an option.
+Settlement refuses an answer that chooses no option and names no overtaker (`BoardAnswer.requireAClosingChoice`, `Rule.BOARD_ANSWER`), so a bound decision stays open until the captain's word on the board settles it, and the primary reads his words and settles it in the chat.
 Settlement is the only judge of a board answer: the round's message only says which decisions its prompts answer, and whenever settlement refuses one, for any reason, it records `BoardAnswerRefused`, which wakes the primary with the board, the round, the decision and the captain's words, and sends the board's task worker one inbox message naming the decision, the reason and the captain's words.
 A board waits on the captain while it listens and holds open questions or binds an open decision, which puts it in the decision zone with its link and each open decision it binds as one line beneath it ([fleet-snapshot](fleet-snapshot.md)).
 
@@ -53,15 +55,18 @@ The core raising the card makes raising and binding one step a scout can take, s
 - Foreseeing settlement's refusals when the round arrives - a second copy of the rules that drifts from the one that decides.
 - Taking only an identical card as already answered - a scout that added evidence to an answered card's context raised it again as a new decision.
 - Taking an answered binding under the same board question as already answered - a scout may reuse a question name for a new question in a later round, and a binding is gone once a round arms without it.
+- Letting a free-text board reply close a bound decision - "No, keep it open" on a proposal to close a decision as overtaken closed it, and a "Yes" closed it without naming the decision that overtook it.
 
 ## Consequences
 
 - Good: the captain sees his answers taken within seconds, even when no scout is left to reply.
 - Good: a board answer reaches its decision even when the scout is dead, and a board with questions reaches the captain with its link.
 - Good: a choice the captain makes on a scout's board is his word for the card it answers, promote included, and he never retypes it in chat.
+- Good: a decision closed as overtaken on a board names the decision that overtook it, and a reply that settles nothing never closes one.
 - Bad: one `lavish-axi poll` runs per listening board, a message starting with a bound decision's number answers it, and a scout that forgets to arm a new round leaves it out of the zone.
 - Bad: a follow-up question on a scout's task needs a title of its own.
 - Bad: a board that mentions an open decision in passing must still bind it, which puts that decision under the board until it is answered.
+- Bad: a bound decision answered on the board in words alone comes back to the primary as a refusal, to be settled in the chat.
 - Bad: a board raises no new card beside an open decision of its task, so it raises at most one open card of its own task, and a decision drawn on a board without `--card` is a question EDI does not hold.
 
 ## When to revisit
@@ -79,3 +84,4 @@ When Lavish offers JSON output, reports a board's unanswered prompts itself or m
 - 24/11/2026: a task waits on several decisions at once, so a card is checked against each of its open decisions rather than its latest one (EDI-87).
 - 25/11/2026: a board kept showing Working... after its answers were taken because only a scout that was still running replied, so the core sends the receipt itself and wakes the primary when it cannot (EDI-322).
 - 25/11/2026: the receipt goes out before settlement, so it says which decisions the answers name rather than that they were recorded, and a refused board answer wakes the primary with its board, round and words, so it reaches the captain once more (EDI-322).
+- 02/12/2026: a bound proposal to close a decision as overtaken closed it whatever the captain replied and without naming its overtaker, so a closing choice names the overtaker as `overtakenBy` and a reply that chooses no option is refused (EDI-273).
