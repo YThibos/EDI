@@ -190,7 +190,8 @@ public class GuardToolCall {
     }
 
     private Secrets secretsKeptFromAWorkersShell(ToolCall call) {
-        return new Secrets(Stream.concat(Stream.of(homeTokenEnding()), loginCredentialsEndings().stream()).toList(), false, pathsFrom(call));
+        List<String> endings = Stream.of(Stream.of(homeTokenEnding(), launchKeyEnding()), loginCredentialsEndings().stream()).flatMap(each -> each).toList();
+        return new Secrets(endings, false, pathsFrom(call));
     }
 
     private Secrets secretsKeptFromThePrimary() {
@@ -202,11 +203,13 @@ public class GuardToolCall {
     }
 
     private List<Path> secretFiles() {
-        return Stream.of(Stream.of(home.coreTokenFile()), keysFile().stream(), loginCredentials().stream()).flatMap(files -> files).toList();
+        return Stream.of(Stream.of(home.coreTokenFile(), home.primaryLaunchKeyFile()), keysFile().stream(), loginCredentials().stream())
+                .flatMap(files -> files).toList();
     }
 
     private List<String> secretFileEndings() {
-        return Stream.of(Stream.of(homeTokenEnding()), keysFileEnding().stream(), loginCredentialsEndings().stream()).flatMap(endings -> endings).toList();
+        return Stream.of(Stream.of(homeTokenEnding(), launchKeyEnding()), keysFileEnding().stream(), loginCredentialsEndings().stream())
+                .flatMap(endings -> endings).toList();
     }
 
     private Optional<String> keysFileEnding() {
@@ -238,8 +241,15 @@ public class GuardToolCall {
     }
 
     private String homeTokenEnding() {
-        Path token = home.coreTokenFile();
-        return "/" + token.getParent().getFileName() + "/" + token.getFileName();
+        return stateFileEnding(home.coreTokenFile());
+    }
+
+    private String launchKeyEnding() {
+        return stateFileEnding(home.primaryLaunchKeyFile());
+    }
+
+    private static String stateFileEnding(Path file) {
+        return "/" + file.getParent().getFileName() + "/" + file.getFileName();
     }
 
     private boolean allowedOnTheCaptainsWord(GuardRefusal refusal, CallingSession calling) {
