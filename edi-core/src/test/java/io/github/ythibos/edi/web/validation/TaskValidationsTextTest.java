@@ -60,6 +60,22 @@ class TaskValidationsTextTest {
                 """);
     }
 
+    @Test
+    void printsTheStageAndTheCommandASupersededValidationLeftUnfinishedAsNotFinished() {
+        Validation superseded = validation(1, "2222", ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
+                .withEvidence(QUICK_CHECKS.startedAt(STARTED))).superseded();
+
+        assertThat(text.text(new TaskValidations(LAMP, List.of(superseded)))).isEqualTo("""
+                fit-lamp: 1 validation
+
+                Validation 1 at 2222, in shadow: superseded
+                  Against main from 1111, started 2026-12-02 09:00 UTC
+                  Verify: did not finish
+                    the quick checks   ./mvnw -B -ntp test -Pfast            did not finish    /logs/1/quick-checks.log
+                    the publish check  edi publish-check --range 1111..2222  not run           /logs/1/publish-check.log
+                """);
+    }
+
     private static Validation validation(long id, String head, ValidationStage verify) {
         return new Validation(new ValidationId(id), LAMP, head, new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."), ValidationRole.SHADOW,
                 List.of(verify), ValidationOutcome.RUNNING, STARTED);

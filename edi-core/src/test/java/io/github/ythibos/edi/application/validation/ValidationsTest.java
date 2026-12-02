@@ -221,6 +221,28 @@ class ValidationsTest {
     }
 
     @Test
+    void discardsThePinnedWorktreeOfAValidationACoreStopCutShortOnceANewerHeadSupersedesIt() throws IOException {
+        WorkerFixtures.harnessWith(home, SHADOW, "ciRuns: false", "nativeBuild: " + NATIVE_BUILD).queueingValidationsByHand();
+        build.stoppingTheCoreDuring(NATIVE_BUILD);
+        WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
+        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"), "review");
+        assertThatThrownBy(home::verifyTheQueuedValidations).isInstanceOf(ProgramFailure.class);
+        assertThat(Thread.interrupted()).as("the stop interrupts the thread that runs the stage").isTrue();
+        Path cutShort = home.home().pinnedWorktreeOf(new ValidationId(1));
+        boolean keptForTheResume = cutShort.toFile().isDirectory();
+        home = home.restarted().buildingWith(build).queueingValidationsByHand();
+
+        pipelineValidates(LAMP, committed(LAMP, "brass.txt", "HRN-3 Polish the brass"), "review");
+        home.verifyTheQueuedValidations();
+
+        assertThat(keptForTheResume).isTrue();
+        assertThat(home.validations().of(LAMP)).extracting(Validation::outcome).containsExactly(ValidationOutcome.SUPERSEDED, ValidationOutcome.PASSED);
+        assertThat(cutShort).doesNotExist();
+        assertThat(FixtureRepository.at(projectClone()).run("worktree", "list", "--porcelain")).doesNotContain(cutShort.toString());
+        assertThat(build.commandsRun()).containsExactly("true", NATIVE_BUILD, "true", NATIVE_BUILD);
+    }
+
+    @Test
     void runsTheVerifyCommandsOfTwoValidationsOneAfterTheOther() throws IOException, InterruptedException {
         WorkerFixtures.harnessWith(home, SHADOW, "quickChecks: " + QUICK_CHECKS);
         build.holdingTheFirstRun().expectingRuns(2);
@@ -264,7 +286,11 @@ class ValidationsTest {
     }
 
     private String originMain() throws IOException {
-        return FixtureRepository.at(home.home().root().resolve("projects/harness")).run("rev-parse", "origin/main").strip();
+        return FixtureRepository.at(projectClone()).run("rev-parse", "origin/main").strip();
+    }
+
+    private Path projectClone() {
+        return home.home().root().resolve("projects/harness");
     }
 
     private static void recordedWithItsLog(CommandEvidence evidence) {

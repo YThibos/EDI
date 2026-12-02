@@ -62,13 +62,12 @@ public class VerifyStage {
 
     public void verify(ValidationId id) {
         Validation validation = read(id);
-        if (!validation.isRunning()) {
-            return;
-        }
         Path clone = cloneOf(validation);
-        Path worktree = pinnedAt(clone, validation);
-        validation.verify().commandsToRun().forEach(command -> runWhileCurrent(id, command, clone, worktree));
-        git.discardWorktree(clone, worktree);
+        try {
+            runWhileRunning(validation, clone);
+        } finally {
+            discardUnlessTheCoreStops(clone, id);
+        }
         transaction.executeWithoutResult(_ -> finish(validations.get(id)));
     }
 
@@ -87,6 +86,13 @@ public class VerifyStage {
 
     private Path cloneOf(Validation validation) {
         return transaction.execute(_ -> context.of(validation.task())).project().projectClone();
+    }
+
+    private void runWhileRunning(Validation validation, Path clone) {
+        if (validation.isRunning()) {
+            Path worktree = pinnedAt(clone, validation);
+            validation.verify().commandsToRun().forEach(command -> runWhileCurrent(validation.id(), command, clone, worktree));
+        }
     }
 
     private Path pinnedAt(Path clone, Validation validation) {
@@ -142,6 +148,13 @@ public class VerifyStage {
             Files.writeString(log, text, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException unwritable) {
             throw new UncheckedIOException(unwritable);
+        }
+    }
+
+    private void discardUnlessTheCoreStops(Path clone, ValidationId id) {
+        Path worktree = home.pinnedWorktreeOf(id);
+        if (!Thread.currentThread().isInterrupted() && Files.isDirectory(worktree)) {
+            git.discardWorktree(clone, worktree);
         }
     }
 

@@ -23,7 +23,8 @@ A head that does not descend from the head of the task's previous validation is 
 `VerifyPlan` decides the stage's commands from the registry entry: the quick checks where the project's CI runs; where it does not, the verify command and the native quick build when the project registers one; and always `edi publish-check` over the base commit to the head, which `VerifyStage` runs in the core on the project's clone.
 The plan's wording, the native quick build "when `NativeImageInput` says the change can reach the image", could not be applied by code: `NativeImageInput` is a list a worker judges, and a path classifier is rejected ([local-native-builds](local-native-builds.md)), so the captain chose to run the native quick build on every Verify of such a project.
 `VerifyStage` runs the other commands through `ProjectBuild` in a detached worktree pinned at the head (`EdiHome.pinnedWorktreeOf`), writes each log under the task's `validations/<n>` directory and records each command's start and exit as it happens.
-`ValidationQueue` runs one Verify at a time on the machine, on its own virtual thread, and `SupervisionRound` hands it every running validation after a core start, so a stage a stop cut short runs again only the commands without a recorded exit.
+It keeps the pinned worktree only while a stop cuts the stage short, and a validation superseded before it resumes goes through the queue once more, so its worktree is discarded.
+`ValidationQueue` runs one Verify at a time on the machine, on its own virtual thread, and `SupervisionRound` hands it every running validation in every round, so after a core start a stage a stop cut short runs again only the commands without a recorded exit.
 A shadow validation only records: it moves no stage, refuses no done and sends the worker nothing, and briefs do not change.
 
 ## Why

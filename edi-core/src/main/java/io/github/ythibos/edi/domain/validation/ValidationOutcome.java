@@ -26,8 +26,4 @@ public enum ValidationOutcome {
     public String words() {
         return words;
     }
-
-    public boolean isOver() {
-        return this == PASSED || this == FAILED || this == SUPERSEDED;
-    }
 }

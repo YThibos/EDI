@@ -96,6 +96,7 @@ public class StartValidation {
         BaseBranch target = transaction.execute(_ -> targetOf(workplace));
         Subject subject = new Subject(workplace, head, target, baseCommitOf(clone, head, target), role);
         Validation started = transaction.execute(_ -> recorded(subject, actor));
+        previous.filter(Validation::isRunning).ifPresent(superseded -> queue.verify(superseded.id()));
         queue.verify(started.id());
         return started;
     }
