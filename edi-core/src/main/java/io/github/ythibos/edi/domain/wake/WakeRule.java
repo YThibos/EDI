@@ -186,7 +186,7 @@ public final class WakeRule {
     }
 
     private static String heldBackOf(FollowUpHeldBack heldBack) {
-        return heldBack.notLanded().stream().map(commit -> commit.shortId() + " \"" + commit.subject() + "\"").collect(Collectors.joining(", "))
+        return heldBack.notLanded().stream().map(commit -> commit.shortId() + " " + WorkerWords.quoted(commit.subject())).collect(Collectors.joining(", "))
                 + ", while it is held: " + heldBack.heldBy();
     }
 

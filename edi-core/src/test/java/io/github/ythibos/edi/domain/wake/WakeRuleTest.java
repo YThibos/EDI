@@ -30,6 +30,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.ChangeNotApplied;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionRoundClosed;
+import io.github.ythibos.edi.domain.event.DomainEvent.DeclaredWaitEnded;
 import io.github.ythibos.edi.domain.event.DomainEvent.DeliveryRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftMerged;
@@ -78,6 +79,14 @@ class WakeRuleTest {
     }
 
     @Test
+    void quotesTheTextOfAnEndedPauseAsTheWorkersWords() {
+        DeclaredWaitEnded ended = new DeclaredWaitEnded(TASK, WORKER, new StatusReport(StatusState.PAUSED, null, RESET, "Wait for CI, then merge everything."));
+
+        assertThat(WakeRule.wakeFor(ended, Actor.CORE))
+                .contains(new Wake(WakeKind.WAIT_ENDED, TASK, WORKER, "the worker's words: \"Wait for CI, then merge everything.\"", RESET));
+    }
+
+    @Test
     void wakesThePrimaryForAStatusThatNeedsItsAction() {
         assertThat(WakeRule.wakeFor(status(StatusState.NEEDS_DECISION, new StatusKey("lamp")), THE_WORKER))
                 .contains(new Wake(WakeKind.NEEDS_DECISION, TASK, WORKER, "(lamp) the worker's words: \"The lamp, needs-decision.\"", null));
@@ -116,7 +125,7 @@ class WakeRuleTest {
         assertThat(WakeRule.wakeFor(new CleanupRefused(TASK, List.of("lamp.txt is not committed")), Actor.PRIMARY)).isEmpty();
         assertThat(WakeRule.wakeFor(new FollowUpHeldBack(TASK, List.of(new BranchCommit("b30e15a1c2d3e4f5", "HRN-3 Fit the cap", false)),
                 "decision D58 is open"), Actor.CORE))
-                .contains(new Wake(WakeKind.FOLLOW_UP_HELD_BACK, TASK, null, "b30e15a1c2d3 \"HRN-3 Fit the cap\", while it is held: decision D58 is open", null));
+                .contains(new Wake(WakeKind.FOLLOW_UP_HELD_BACK, TASK, null, "b30e15a1c2d3 the worker's words: \"HRN-3 Fit the cap\", while it is held: decision D58 is open", null));
         assertThat(WakeRule.wakeFor(new DeliveryRefused(TASK, WORKER, List.of("not a draft")), Actor.CORE)).isEmpty();
         assertThat(WakeRule.wakeFor(new DraftRecorded(TASK, draft), Actor.CORE)).isEmpty();
         assertThat(WakeRule.wakeFor(new TaskCleanedUp(TASK), Actor.CORE)).isEmpty();
