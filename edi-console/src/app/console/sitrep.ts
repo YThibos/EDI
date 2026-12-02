@@ -160,6 +160,7 @@ export interface FinishingTask {
   kind: string;
   projects: string[];
   state: string;
+  note: string | null;
   notLanded: string | null;
   draft: string | null;
 }

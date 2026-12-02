@@ -371,7 +371,8 @@ class DecisionsAndReportingTest {
 
         @Test
         @Tag("adapter")
-        @DisplayName("AT-19 a request that targets another branch than the base names that branch on every surface, and its merge is no landing")
+        @DisplayName("AT-19 a request that targets another branch than the base names that branch on every surface, and its merge is no landing:"
+                + " the task reads as finishing, delivered, with the note that its request merged into that branch")
         void aStackedRequestNamesItsTargetUntilItLandsOnTheBase() throws IOException {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
             Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
@@ -385,20 +386,29 @@ class DecisionsAndReportingTest {
             List<ConsoleSitrep.Review> onTheConsole = consoleSitrep(home).reviews();
             home.deliveries().save(home.deliveries().of(worker.id().task()).orElseThrow().observed(request(MergeRequestState.MERGED, "slice/lamps"),
                     new BaseBranch("main"), TestHome.START));
-            String merged = captainReport(home, Turn.NONE);
+            String merged = captainReport(home, Turn.NONE).replaceAll("\n[║ ]*", " ");
             String mergedBrief = returnBrief(home);
-            ConsoleSitrep.Ongoing mergedOnTheConsole = consoleSitrep(home).ongoing().getFirst();
+            String mergedDigest = digestOf(home);
+            ConsoleSitrep mergedOnTheConsole = consoleSitrep(home);
 
             String target = "(targets slice/lamps, not the base: merging it does not land the work)";
             assertThat(report.replaceAll("\n║ *", " ")).contains("Ready for your review: Work on fit-lamp - " + REQUEST + " " + target);
             assertThat(brief).contains("Ready for your review: Work on fit-lamp - " + REQUEST + " " + target + "\n");
             assertThat(digest).contains("review  fit-lamp  " + REQUEST + "  targets slice/lamps, not the base: merging it does not land the work\n");
             assertThat(onTheConsole).extracting(ConsoleSitrep.Review::stackedOn).containsExactly("slice/lamps");
-            String notLanded = "its request merged into slice/lamps, so the work did not land through its own request;"
+            String mergedElsewhere = "its request merged into slice/lamps, so the work did not land through its own request;"
                     + " once slice/lamps lands on the base and its worker is stopped, edi cleanup fit-lamp retires it";
-            assertThat(merged.replaceAll("\n[║ ]*", " ")).contains("Work on fit-lamp: " + notLanded).doesNotContain("Ready for your review");
-            assertThat(mergedBrief).contains("Work on fit-lamp: " + notLanded + "\n");
-            assertThat(mergedOnTheConsole.doing()).isEqualTo("Fitted. - " + notLanded);
+            assertThat(merged).doesNotContain("Ready for your review");
+            assertThat(between(merged, "ONGOING", "FINISHING")).doesNotContain("fit-lamp");
+            assertThat(between(merged, "FINISHING", "NEXT")).contains("Work on fit-lamp - delivered: " + mergedElsewhere);
+            assertThat(mergedBrief).contains("Running (0)\nFinishing (1)\n  Work on fit-lamp - delivered: " + mergedElsewhere + "\n");
+            assertThat(mergedDigest).contains("Finishing (1)\n  delivered  fit-lamp  " + mergedElsewhere + "\n");
+            assertThat(mergedOnTheConsole.ongoing()).isEmpty();
+            assertThat(mergedOnTheConsole.finishing()).singleElement().satisfies(finishing -> {
+                assertThat(finishing.state()).isEqualTo("delivered");
+                assertThat(finishing.note()).isEqualTo(mergedElsewhere);
+                assertThat(finishing.notLanded()).isNull();
+            });
         }
 
         @Test
@@ -521,7 +531,8 @@ class DecisionsAndReportingTest {
         @Test
         @Tag("adapter")
         @DisplayName("AT-19 the console, edi sitrep and the digest list the same tasks in the same zones, read from each task's stage:"
-                + " work underway as ongoing, a ready request for review, a delivered scout's report ready and a merge that did not land in red")
+                + " work underway as ongoing, a ready request for review, a delivered scout's report ready and a merge that did not land in red;"
+                + " the return brief lists the same running and finishing tasks")
         void everySurfaceListsTheSameTasksInTheSameZones() throws IOException {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
             WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("tune-horn", "harness", "HRN-2"), CategoryId.IMPLEMENTATION);
@@ -540,13 +551,14 @@ class DecisionsAndReportingTest {
             String report = captainReport(home, Turn.NONE).replaceAll("\n[║ ]*", " ");
             ConsoleSitrep onTheConsole = consoleSitrep(home);
             String digest = digestOf(home);
+            String brief = returnBrief(home);
 
             String notLanded = "its cleanup found work that has not landed: " + refusal;
             assertThat(between(report, "", "ONGOING")).contains("Ready for your review: Work on fit-lamp - " + REQUEST)
                     .doesNotContain("tune-horn").doesNotContain("survey-lamps").doesNotContain("paint-mast");
             assertThat(between(report, "ONGOING", "FINISHING")).contains("Work on tune-horn")
                     .doesNotContain("fit-lamp").doesNotContain("survey-lamps").doesNotContain("paint-mast");
-            assertThat(between(report, "FINISHING", "NEXT")).contains("Work on survey-lamps - report ready").contains("Work on paint-mast - " + notLanded)
+            assertThat(between(report, "FINISHING", "NEXT")).contains("Work on survey-lamps - report ready").contains("Work on paint-mast - not landed: " + notLanded)
                     .doesNotContain("fit-lamp").doesNotContain("tune-horn");
             assertThat(onTheConsole.reviews()).extracting(ConsoleSitrep.Review::task).containsExactly("fit-lamp");
             assertThat(onTheConsole.ongoing()).extracting(ConsoleSitrep.Ongoing::task).containsExactly("tune-horn");
@@ -555,6 +567,9 @@ class DecisionsAndReportingTest {
             assertThat(digest).contains("Waiting on the captain (1)\n  review  fit-lamp  " + REQUEST + "\n")
                     .contains("Ongoing (1)\n  working  tune-horn\n")
                     .contains("  report ready  survey-lamps\n").contains("  not landed  paint-mast  " + notLanded + "\n");
+            assertThat(brief).contains("Ready for your review: Work on fit-lamp - " + REQUEST + "\n")
+                    .contains("Running (1)\n  Work on tune-horn\nFinishing (2)\n")
+                    .contains("  Work on survey-lamps - report ready\n").contains("  Work on paint-mast - not landed: " + notLanded + "\n");
         }
 
         private static void reportDone(TestHome home, Worker worker) {

@@ -27,6 +27,6 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
     }
 
     public Optional<String> whyChanging(OngoingTask ongoing) {
-        return comingBackOf(ongoing.task().id()).map(ChangingRequest::whyChanging).or(() -> Optional.ofNullable(ongoing.whatMovedIt()));
+        return ongoing.whyChanging(changing);
     }
 }

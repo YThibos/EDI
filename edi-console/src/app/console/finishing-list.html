@@ -14,6 +14,9 @@
             {{ '' }}<a class="sr-row__open" [routerLink]="['/task', finishing.task]">{{ finishing.title }}</a>
           </div>
           <div class="sr-row__sub">{{ finishing.kind }} · {{ projectsOf(finishing.projects, finishing.task) }}</div>
+          @if (finishing.note; as note) {
+            <div class="sr-row__sub">{{ note }}</div>
+          }
           @if (finishing.notLanded; as notLanded) {
             <div class="sr-row__sub sr-row__unlanded">{{ notLanded }}</div>
           }

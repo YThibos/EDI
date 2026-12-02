@@ -241,7 +241,8 @@ public class SitrepConsolePresenter {
     private static Finishing finishing(FinishingTask finishing) {
         Task task = finishing.task();
         return new Finishing(task.id().value(), keyOf(task.intake()), titleAfterItsKey(task.intake()), task.intake().kind().word(), projectsOf(task),
-                finishing.standing().word(), finishing.whatHasNotLanded().orElse(null), draftOf(finishing.delivery()));
+                finishing.standing().word(), WaitingWords.offTheBase(finishing).orElse(null), finishing.whatHasNotLanded().orElse(null),
+                draftOf(finishing.delivery()));
     }
 
     private static Landed landed(LandedTask landed) {

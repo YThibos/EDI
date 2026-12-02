@@ -460,6 +460,41 @@ class FleetSnapshotQueryTest {
     }
 
     @Test
+    void keepsADeliveredShipWhoseRequestIsStillADraftOngoing() {
+        Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
+        WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
+        home.deliveries().save(Delivery.of(lamp.id(), stillADraft(), new BaseBranch("main"), TestHome.START));
+        reportDone(lamp);
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.finishing()).isEmpty();
+        assertThat(fleet.waiting().reviews()).isEmpty();
+        assertThat(fleet.ongoing()).singleElement().satisfies(ongoing -> {
+            assertThat(ongoing.task().id()).isEqualTo(lamp.id());
+            assertThat(fleet.whyChanging(ongoing)).contains("still a draft");
+        });
+    }
+
+    @Test
+    void listsADeliveredShipWithoutAnOpenRequestAsFinishingDeliveredAndNotAsOngoing() {
+        Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
+        WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
+        reportDone(lamp);
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.ongoing()).isEmpty();
+        assertThat(fleet.waiting().reviews()).isEmpty();
+        assertThat(fleet.finishing()).singleElement().satisfies(finishing -> {
+            assertThat(finishing.task().id()).isEqualTo(lamp.id());
+            assertThat(finishing.standing().word()).isEqualTo("delivered");
+            assertThat(finishing.whatHasNotLanded()).isEmpty();
+            assertThat(finishing.requestMergedElsewhere()).isEmpty();
+        });
+    }
+
+    @Test
     void namesTheCommitsAMergeLeftUnlandedUntilARefusedCleanupNamesWhatItFound() {
         Task lamp = handedOverWithAnOpenRequest();
         BranchCommit late = new BranchCommit("b30e15a9f1c2d3e4", "Amend the lamp's record", false);

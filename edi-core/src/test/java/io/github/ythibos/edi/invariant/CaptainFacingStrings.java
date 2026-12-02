@@ -94,7 +94,7 @@ final class CaptainFacingStrings {
         List<String> views = new ArrayList<>(presences().stream().map(presence -> PresenterFixtures.captainReportPresenter().text(new CaptainReport(fleet, Turn.NONE,
                 ReportWidth.standard(), presence, new UnreadableCalendar(NOW, "Outlook did not answer."), null))).toList());
         views.add(PresenterFixtures.returnBriefText().text(new ReturnBrief(Presence.presentSince(TestHome.START).quiet(TestHome.START),
-                fleet.waiting(), fleet.landed(), List.of(), fleet.ongoing(), fleet.changing())));
+                fleet.waiting(), fleet.landed(), List.of(), fleet.ongoing(), fleet.finishing(), fleet.changing())));
         views.add(PresenterFixtures.captainReportPresenter().text(new CaptainReport(fleet, Turn.NONE, ReportWidth.standard(),
                 Presence.presentSince(TestHome.START), null, null)));
         views.add(PresenterFixtures.turnReportPresenter().text(new TurnReport(fleet.waiting(), Turn.NONE, ReportWidth.standard(),

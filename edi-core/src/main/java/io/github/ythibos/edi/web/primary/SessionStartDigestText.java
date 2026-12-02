@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
@@ -242,8 +243,8 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
     }
 
     private static String finishingLine(FinishingTask finishing) {
-        String line = finishing.standing().word() + "  " + finishing.task().id();
-        return finishing.whatHasNotLanded().map(what -> line + "  " + what).orElse(line);
+        return Stream.concat(Stream.of(finishing.standing().word(), finishing.task().id().toString()), WaitingWords.detailsOf(finishing).stream())
+                .collect(Collectors.joining("  "));
     }
 
     private static List<String> parked(FleetSnapshot fleet) {

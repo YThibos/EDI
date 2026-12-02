@@ -79,7 +79,7 @@ public class FleetSnapshotQuery {
             List<ReadyForReview> reviews = readyForReviewAmong(inFlight);
             List<Task> unheldInFlight = unheld(inFlight);
             return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, reviews, changing, now), dealtWith(),
-                    ongoingAmong(unheldInFlight, reviews), changing, finishingAmong(unheldInFlight), parkedAmong(openWork, openDecisions), unheld(queued),
+                    ongoingAmong(unheldInFlight, changing), changing, finishingAmong(unheldInFlight), parkedAmong(openWork, openDecisions), unheld(queued),
                     landedSince(now.minus(LANDED_RECENTLY)));
         });
     }
@@ -192,17 +192,20 @@ public class FleetSnapshotQuery {
         return work.stream().filter(not(Task::isHeld)).toList();
     }
 
-    private List<OngoingTask> ongoingAmong(List<Task> inFlight, List<ReadyForReview> reviews) {
+    private List<OngoingTask> ongoingAmong(List<Task> inFlight, List<ChangingRequest> changing) {
         return inFlight.stream()
-                .filter(FleetSnapshotQuery::isUnderway)
-                .filter(task -> !isUpForReview(task, reviews))
+                .filter(task -> isUnderway(task, changing))
                 .map(task -> new OngoingTask(task, workers.latestOf(task.id()).orElse(null), pipelineRuns.latestOf(task.id()).orElse(null),
                         deliveries.of(task.id()).orElse(null), whatMoved(task)))
                 .toList();
     }
 
-    private static boolean isUnderway(Task task) {
-        return task.stage().isOngoing() || isAHandedOverShip(task);
+    private static boolean isUnderway(Task task, List<ChangingRequest> changing) {
+        return task.stage().isOngoing() || isAShipComingBack(task, changing);
+    }
+
+    private static boolean isAShipComingBack(Task task, List<ChangingRequest> changing) {
+        return isAHandedOverShip(task) && ChangingRequest.comingBackOf(task.id(), changing).isPresent();
     }
 
     private static boolean isAHandedOverShip(Task task) {
@@ -213,23 +216,23 @@ public class FleetSnapshotQuery {
         return task.intake().kind() == TaskKind.SCOUT;
     }
 
-    private static boolean isUpForReview(Task task, List<ReadyForReview> reviews) {
-        return reviews.stream().anyMatch(ready -> ready.task().id().equals(task.id()));
-    }
-
     private List<FinishingTask> finishingAmong(List<Task> inFlight) {
         return inFlight.stream()
-                .filter(FleetSnapshotQuery::isFinishing)
+                .filter(this::isFinishing)
                 .map(this::finishing)
                 .toList();
     }
 
-    private static boolean isFinishing(Task task) {
-        return hasItsReportReady(task) || CLEANING_UP.contains(task.stage());
+    private boolean isFinishing(Task task) {
+        return hasItsReportReady(task) || wasHandedOverWithoutAnOpenRequest(task) || CLEANING_UP.contains(task.stage());
     }
 
     private static boolean hasItsReportReady(Task task) {
         return task.stage() == TaskStage.DELIVERED && isAScout(task);
+    }
+
+    private boolean wasHandedOverWithoutAnOpenRequest(Task task) {
+        return isAHandedOverShip(task) && openRequestOf(task).isEmpty();
     }
 
     private FinishingTask finishing(Task task) {

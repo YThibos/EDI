@@ -107,7 +107,8 @@ public record ConsoleSitrep(
             String comingBack, Instant limitResetsAt) {
     }
 
-    public record Finishing(String task, String key, String title, String kind, List<String> projects, String state, String notLanded, String draft) {
+    public record Finishing(String task, String key, String title, String kind, List<String> projects, String state, String note, String notLanded,
+            String draft) {
     }
 
     public record Landed(String task, String title, String kind, List<String> projects, Instant landedAt, String draft) {

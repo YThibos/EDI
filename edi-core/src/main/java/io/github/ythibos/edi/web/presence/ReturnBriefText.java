@@ -2,12 +2,14 @@ package io.github.ythibos.edi.web.presence;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.fleet.ChangingRequest;
+import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ReadyForReview;
@@ -43,6 +45,7 @@ public class ReturnBriefText implements TextPresenter<ReturnBrief> {
         lines.addAll(section("Landed", brief.landed(), oneLine(landed -> landed.task().intake().title())));
         lines.addAll(section("Failed", brief.setbacks(), oneLine(ReturnBriefText::setbackLine)));
         lines.addAll(section("Running", brief.running(), oneLine(ongoing -> runningLine(ongoing, brief))));
+        lines.addAll(finishingSection(brief.finishing()));
         return String.join("\n", lines) + "\n";
     }
 
@@ -99,10 +102,19 @@ public class ReturnBriefText implements TextPresenter<ReturnBrief> {
 
     private static String runningLine(OngoingTask ongoing, ReturnBrief brief) {
         String title = WaitingWords.ongoing(ongoing.task().intake().title(), ongoing);
-        return brief.comingBackOf(ongoing).map(changing -> title + ": " + comingBack(changing)).orElse(title);
+        return brief.whyChanging(ongoing).map(why -> title + ": " + changing(why, brief.comingBackOf(ongoing))).orElse(title);
     }
 
-    private static String comingBack(ChangingRequest changing) {
-        return WaitingWords.comingBack(changing.delivery().address().url(), changing.whyChanging(), changing.delivery().stackedOn());
+    private static String changing(String why, Optional<ChangingRequest> comingBack) {
+        return comingBack.map(changing -> WaitingWords.comingBack(changing.delivery().address().url(), why, changing.delivery().stackedOn()))
+                .orElse(WaitingWords.changing(why));
+    }
+
+    private static List<String> finishingSection(List<FinishingTask> finishing) {
+        return finishing.isEmpty() ? List.of() : section("Finishing", finishing, oneLine(ReturnBriefText::finishingLine));
+    }
+
+    private static String finishingLine(FinishingTask finishing) {
+        return WaitingWords.finishing(finishing.task().intake().title(), finishing);
     }
 }
