@@ -64,23 +64,23 @@ class WakeDigestTextTest {
     @Test
     void remindsThePrimaryOfAnUnansweredQuestionWithHowLongItHasWaited() {
         WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.QUESTION_UNANSWERED, LAMP, WorkerId.first(LAMP),
-                "(lamp) Brass or oil?", RAISED))), 0, 1, 0, PRESENT, true);
+                "(lamp) the worker's words: \"Brass or oil?\"", RAISED))), 0, 1, 0, PRESENT, true);
 
-        assertThat(digest.text(delivery)).contains("1. fit-lamp#1 has waited 25 minutes on its question (lamp) Brass or oil?; answer it with"
+        assertThat(digest.text(delivery)).contains("1. fit-lamp#1 has waited 25 minutes on its question (lamp) the worker's words: \"Brass or oil?\"; answer it with"
                 + " edi steer fit-lamp --resolves and its key, or I raise it again.\n");
     }
 
     @Test
     void tellsThePrimaryWhatNeedsItOneNumberedLineAtATime() {
         WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(
-                queued(1, new Wake(WakeKind.NEEDS_DECISION, LAMP, WorkerId.first(LAMP), "(lamp) Brass or oil?", null)),
+                queued(1, new Wake(WakeKind.NEEDS_DECISION, LAMP, WorkerId.first(LAMP), "(lamp) the worker's words: \"Brass or oil?\"", null)),
                 queued(2, new Wake(WakeKind.WORKER_DIED, LAMP, WorkerId.first(LAMP), "its tmux server changed", null)),
                 queued(3, new Wake(WakeKind.USAGE_LIMIT, LAMP, WorkerId.first(LAMP), "session limit", Instant.parse("2026-10-16T14:10:00Z"))),
                 queued(4, new Wake(WakeKind.LOST_IN_OUTAGE, new TaskId("tune-horn"), null, "2: the machine restarted", null))), 1, 3, 1, PRESENT, true);
 
         assertThat(digest.text(delivery)).isEqualTo("""
                 EDI wake: 4 waiting.
-                1. fit-lamp#1 needs a decision: (lamp) Brass or oil?
+                1. fit-lamp#1 needs a decision: (lamp) the worker's words: "Brass or oil?"
                 2. fit-lamp#1 died: its tmux server changed; edi worker relaunch fit-lamp resumes its session.
                 3. fit-lamp#1 stopped on the session limit; you type one resume line after 2026-10-16 14:10 UTC.
                 4. tune-horn is on the outage hold list as number 2: the machine restarted; edi recover shows the list.

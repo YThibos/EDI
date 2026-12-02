@@ -337,7 +337,7 @@ class DecisionsAndReportingTest {
             ConsoleSitrep.Ongoing settled = consoleSitrep(home).ongoing().getFirst();
             String settledReport = captainReport(home, Turn.NONE);
 
-            assertThat(report).contains("nothing open", "Waiting on EDI: Work on fit-lamp asks \"Fix the review finding or skip it?\"")
+            assertThat(report).contains("nothing open", "Waiting on EDI: Work on fit-lamp - the worker's words: \"Fix the review finding or skip it?\"")
                     .doesNotContain("Nothing waiting on you");
             assertThat(settledReport).contains("Nothing waiting on you").doesNotContain("Waiting on EDI");
             assertThat(brief).contains("Needs your decision (0)");

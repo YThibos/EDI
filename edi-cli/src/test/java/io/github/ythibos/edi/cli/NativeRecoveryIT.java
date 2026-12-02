@@ -214,7 +214,7 @@ class NativeRecoveryIT {
         CommandRun reported = edi(primary, payload(session, "\"stop_hook_active\":false"), "hook", "stop");
         dispatch("wake-bell", "HRN-14", "stub-run: edi status needs-decision --key bell -- Brass or bronze?");
         workerServer().ifPresent(server -> processes.register(server.pid()));
-        CommandRun woken = awaitTheWake(primary, "wake-bell#1 needs a decision: (bell) Brass or bronze?");
+        CommandRun woken = awaitTheWake(primary, "wake-bell#1 needs a decision: (bell) the worker's words: \"Brass or bronze?\"");
 
         assertThat(started.output()).contains("\"additionalContext\":\"EDI session-start digest\\nThe anchor is not in this session: ",
                 "\\nThis session is the primary",
@@ -225,7 +225,7 @@ class NativeRecoveryIT {
         assertThat(reported.exitCode()).isZero();
         assertThat(reported.output()).isEmpty();
         assertThat(woken.exitCode()).isZero();
-        assertThat(woken.output()).startsWith("EDI wake: ").contains("wake-bell#1 needs a decision: (bell) Brass or bronze?");
+        assertThat(woken.output()).startsWith("EDI wake: ").contains("wake-bell#1 needs a decision: (bell) the worker's words: \"Brass or bronze?\"");
     }
 
     private static Process startedCore(String... options) throws Exception {

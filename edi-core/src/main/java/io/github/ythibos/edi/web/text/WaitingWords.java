@@ -12,6 +12,7 @@ import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.status.WorkerWords;
 
 public final class WaitingWords {
 
@@ -95,7 +96,7 @@ public final class WaitingWords {
     }
 
     public static String workerQuestion(String task, String question, Duration waited) {
-        return "Waiting on EDI: " + task + " asks \"" + inAFewWords(question) + "\" - waiting " + forHowLong(waited);
+        return "Waiting on EDI: " + task + " - " + WorkerWords.quoted(inAFewWords(question)) + " - waiting " + forHowLong(waited);
     }
 
     private static String waiting(int questions) {
