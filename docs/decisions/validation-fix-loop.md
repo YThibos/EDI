@@ -17,7 +17,7 @@ Everything here acts only on a validation of record; a shadow validation keeps r
 A validation of record starts with the `BaseSync` stage: once the clone has fetched, it passes when `origin/<target>` is an ancestor of the head, the target being the request's target branch.
 When it is not, the validation fails at once on that stage, with a `fix` finding that names where the target moved to, and neither Review nor Verify starts.
 The worker then gets the base-moved steer, which tells it to merge the target with a merge commit whose subject starts with the work key, never a rebase (`SteerWorker.baseMovedPast`).
-`base_move_steer` records each target commit a task was steered about, from BaseSync and from a followed merge (`SteerWorker.baseMovedUnder`, by the request's landed commit) alike, so a worker gets one steer per move of its target, never a second.
+`base_move_steer` records each target commit a task was steered about, from BaseSync and from a followed merge (`SteerWorker.baseMovedUnder`, by the request's landed commit) alike, so a worker gets one steer per move of its target, never a second, and a followed merge of a move already steered leaves its task where it is.
 
 Each finding of the Review and Verify stages is numbered in its stage and keyed by its stage, validation and number, such as `review-12-3` (`FindingKey`).
 The findings of either stage reach the worker as one inbox message when they call for action (`FindingsMessage`, `FindingsToTheWorker`).

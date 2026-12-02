@@ -41,6 +41,7 @@ import io.github.ythibos.edi.domain.validation.ValidationOutcome;
 import io.github.ythibos.edi.domain.validation.VerifyCheck;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.FixtureRepository;
+import io.github.ythibos.edi.testing.Handovers;
 import io.github.ythibos.edi.testing.RecordingProjectBuild;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
@@ -156,6 +157,19 @@ class FixLoopTest {
     }
 
     @Test
+    void givesTheNextRoundTheRulesOfADismissedFindingsFileThoughItsDeltaTouchesNoFile() throws IOException {
+        committed(".edi/review.md", "## `*.txt`\n\nA lamp hangs the right way up.\n", "HRN-3 Keep the review rules");
+        committed("lamp.txt", "upside down\n", "HRN-3 Fit the lamp");
+        validatedAndReviewed(UPSIDE_DOWN);
+        home.answerFindings().answer(LAMP, StageName.REVIEW, List.of(1), FindingAnswer.dismissed("The intent asks for a hanging lamp."), byTheWorker());
+
+        String brief = reviewBriefOnceLaunched(validate());
+
+        assertThat(brief).contains("### `*.txt`\n\nA lamp hangs the right way up.")
+                .doesNotContain("No section of the project's `.edi/review.md` applies to this change");
+    }
+
+    @Test
     void refusesAReportThatRaisesAgainAFindingNoRoundDismissed() throws IOException {
         committed("lamp.txt", "upside down\n", "HRN-3 Fit the lamp");
         Validation validation = validate();
@@ -204,6 +218,24 @@ class FixLoopTest {
         assertThat(behind.outcome()).isEqualTo(ValidationOutcome.FAILED);
         assertThat(home.inbox().allOf(LAMP)).singleElement().extracting(InboxMessage::body).asString()
                 .contains("was merged into main", "merge commit whose subject starts with HRN-3");
+    }
+
+    @Test
+    void neitherMovesNorSteersAgainAHandedOverTaskWhenTheFollowedMergeLandsTheMoveBaseSyncAlreadySteeredItsWorkerAbout() throws IOException {
+        committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        String landed = targetMoved("hull.txt", "HRN-9 Lay the hull");
+        validate();
+        home.workerInbox().acknowledge(worker.id(), 1);
+        Handovers.delivered(home, worker.id());
+        TaskStage handedOver = home.tasks().get(LAMP).stage();
+
+        home.inOneTransaction(() -> home.steerWorker().baseMovedUnder(LAMP, WorkKey.parse("HRN-3"), mergedInto("main", landed), Actor.CORE,
+                home.clock().now()));
+
+        assertThat(handedOver.isHandedOver()).isTrue();
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(handedOver);
+        assertThat(home.inbox().allOf(LAMP)).singleElement().extracting(InboxMessage::body).asString()
+                .contains("origin/main moved to " + landed);
     }
 
     @Test

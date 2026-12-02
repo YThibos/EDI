@@ -76,7 +76,7 @@ Leaving shadow findings on the validation compares EDI's reviewer with no-mistak
 
 ## When to revisit
 
-When the fix loop lets the worker answer findings and the reviewer re-reads a fix as a delta review, or when a project is cut over from no-mistakes to `edi`.
+When a project is cut over from no-mistakes to `edi`.
 
 ## How we got here
 

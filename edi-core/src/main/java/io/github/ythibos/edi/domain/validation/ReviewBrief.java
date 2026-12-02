@@ -3,6 +3,7 @@ package io.github.ythibos.edi.domain.validation;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public record ReviewBrief(Validation validation, List<String> changedPaths, ReviewRules rules, List<KeyedFinding> answered) {
 
@@ -88,16 +89,24 @@ public record ReviewBrief(Validation validation, List<String> changedPaths, Revi
     }
 
     private String theReviewRules() {
-        List<ReviewRules.Section> applying = rules.applyingTo(changedPaths);
+        List<ReviewRules.Section> applying = rules.applyingTo(pathsTheRulesCover());
         if (applying.isEmpty()) {
             return "## The project's review rules" + BREAK + "No section of the project's `" + ReviewRules.FILE + "` applies to this change, so the"
                     + " intent and its craft rules are the whole ruleset.";
         }
         return "## The project's review rules" + BREAK
                 + "These are the sections of the project's `" + ReviewRules.FILE + "` at commit `" + Objects.requireNonNullElse(rules.commit(), "unknown")
-                + "` that apply to the changed paths; each holds for the paths its heading names, and `Everywhere` for every path, documentation"
+                + "` that apply to the changed paths and to the files of the answered findings; each holds for the paths its heading names, and `Everywhere` for every path, documentation"
                 + " included." + BREAK
                 + applying.stream().map(section -> "### " + section.heading() + BREAK + section.rules()).collect(Collectors.joining(BREAK));
+    }
+
+    private List<String> pathsTheRulesCover() {
+        return Stream.concat(changedPaths.stream(), filesOfTheAnswers()).distinct().toList();
+    }
+
+    private Stream<String> filesOfTheAnswers() {
+        return answered.stream().map(keyed -> keyed.finding().file()).filter(Objects::nonNull);
     }
 
     private static String howToJudge() {

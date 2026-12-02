@@ -46,3 +46,4 @@ When EDI drives the validation steps in its own code flow, as BaseSync does for 
 
 - 27/10/2026: runs that failed after their own rebase refused every later run on two branches, so every run skips the rebase step, a project whose CI does not run also skips the CI step and takes the local verification as the evidence of done, and the worker merges the base in (EDI-104).
 - 17/11/2026: a request whose run never saw a CI result kept reading as changing, so a run that ended in or past its `ci` step no longer holds the request after an accepted done (EDI-265).
+- 02/12/2026: for a project EDI validates of record, BaseSync now checks in EDI's own code flow that the head holds its target and steers the worker to merge it in, which meets part of this record's trigger to revisit ([validation-fix-loop](validation-fix-loop.md), EDI-146).

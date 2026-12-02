@@ -62,7 +62,6 @@ class TaskValidationsTextTest {
 
                 Validation 1 at 2222, in shadow: failed
                   Against main from 1111, started 2026-12-02 09:00 UTC
-                  Review round 1, reading the whole change
                   Verify: failed
                     the quick checks   ./mvnw -B -ntp test -Pfast            exit 1   3m 12s  /logs/1/quick-checks.log
                     the publish check  edi publish-check --range 1111..2222  exit 0   2s      /logs/1/publish-check.log
@@ -70,7 +69,6 @@ class TaskValidationsTextTest {
 
                 Validation 2 at 3333, in shadow: running
                   Against main from 1111, started 2026-12-02 09:00 UTC
-                  Review round 1, reading the whole change
                   Verify: running
                     the quick checks   ./mvnw -B -ntp test -Pfast            running          /logs/1/quick-checks.log
                     the publish check  edi publish-check --range 1111..2222  not run          /logs/1/publish-check.log
@@ -87,7 +85,6 @@ class TaskValidationsTextTest {
 
                 Validation 1 at 2222, in shadow: superseded
                   Against main from 1111, started 2026-12-02 09:00 UTC
-                  Review round 1, reading the whole change
                   Verify: did not finish
                     the quick checks   ./mvnw -B -ntp test -Pfast            did not finish    /logs/1/quick-checks.log
                     the publish check  edi publish-check --range 1111..2222  not run           /logs/1/publish-check.log
@@ -118,6 +115,27 @@ class TaskValidationsTextTest {
                 """);
         assertThat(printed).contains("  Reviewer, round 1: reviewing, against the review rules at no commit, parked on its session limit until"
                 + " 2026-12-02 10:00 UTC\n");
+    }
+
+    @Test
+    void printsTheReviewRoundAndItsScopeOnlyForAValidationWithAReviewStage() {
+        Validation behind = validation(1, "2222", ValidationStage.behindTheTarget("origin/main", "4444")).settledOnceEveryStageFinished();
+        Validation reviewing = validation(2, "3333", ValidationStage.reviewing());
+
+        assertThat(text.text(new TaskValidations(LAMP, List.of(Reading.unreviewed(behind), Reading.unreviewed(reviewing))))).isEqualTo("""
+                fit-lamp: 2 validations
+
+                Validation 1 at 2222, in shadow: failed
+                  Against main from 1111, started 2026-12-02 09:00 UTC
+                  BaseSync: failed
+                    1. error, fix: origin/main moved to 4444, which the head does not hold: merge it into the branch with a merge commit, \
+                never a rebase, and validate again.
+
+                Validation 2 at 3333, in shadow: running
+                  Against main from 1111, started 2026-12-02 09:00 UTC
+                  Review round 1, reading the whole change
+                  Review: running
+                """);
     }
 
     private static Validation validation(long id, String head, ValidationStage verify) {

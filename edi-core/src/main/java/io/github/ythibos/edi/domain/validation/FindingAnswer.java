@@ -14,6 +14,9 @@ public record FindingAnswer(Kind kind, String reason) {
         if (kind == Kind.DISMISSED && reason == null) {
             throw new Refusal(Rule.VALIDATION_ANSWER, "A dismissal carries the reason the next review round reads: give it with --why.");
         }
+        if (kind == Kind.FIXED && reason != null) {
+            throw new Refusal(Rule.VALIDATION_ANSWER, "A fix carries no reason, the commit on top is its answer: give --why only with --dismiss.");
+        }
     }
 
     public static FindingAnswer fixed() {

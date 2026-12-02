@@ -79,11 +79,11 @@ public class SteerWorker {
     }
 
     public Optional<StoredSteer> baseMovedUnder(TaskId task, WorkKey key, MergeRequestView merged, Actor actor, Instant at) {
-        handovers.changed(task, ChangeCause.BASE_MOVED, actor, at);
         BaseBranch target = new BaseBranch(merged.targetBranch());
         if (merged.landedCommit() != null && !firstSteerFor(task, target, merged.landedCommit(), at)) {
             return Optional.empty();
         }
+        handovers.changed(task, ChangeCause.BASE_MOVED, actor, at);
         return storedForItsWorker(task, catchUpWithTheBaseAfter(merged, key), actor);
     }
 

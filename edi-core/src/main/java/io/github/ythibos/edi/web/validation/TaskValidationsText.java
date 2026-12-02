@@ -13,6 +13,7 @@ import io.github.ythibos.edi.domain.validation.Finding;
 import io.github.ythibos.edi.domain.validation.KeyedFinding;
 import io.github.ythibos.edi.domain.validation.ReviewScope;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.web.text.Moments;
@@ -55,9 +56,13 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
         table.line("")
                 .line("Validation " + validation.id().value() + " at " + validation.head() + ", " + validation.role().words() + ": "
                         + validation.outcome().words())
-                .line("  Against " + validation.target() + " from " + validation.baseCommit() + ", started " + moments.minute(validation.started()))
-                .line("  Review round " + validation.round() + ", reading " + scopeOf(validation.scope()));
+                .line("  Against " + validation.target() + " from " + validation.baseCommit() + ", started " + moments.minute(validation.started()));
+        validation.stage(StageName.REVIEW).ifPresent(_ -> roundOf(validation, table));
         validation.stages().forEach(stage -> stageOf(validation, stage, table));
+    }
+
+    private static void roundOf(Validation validation, Table table) {
+        table.line("  Review round " + validation.round() + ", reading " + scopeOf(validation.scope()));
     }
 
     private static String scopeOf(ReviewScope scope) {
