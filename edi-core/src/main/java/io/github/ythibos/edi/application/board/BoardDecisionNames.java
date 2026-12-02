@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
+import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.board.Board;
@@ -21,9 +22,11 @@ import io.github.ythibos.edi.domain.rule.Rule;
 @Component
 public class BoardDecisionNames {
 
+    private final EdiHome home;
     private final DecisionStore decisions;
 
-    public BoardDecisionNames(DecisionStore decisions) {
+    public BoardDecisionNames(EdiHome home, DecisionStore decisions) {
+        this.home = home;
         this.decisions = decisions;
     }
 
@@ -38,11 +41,28 @@ public class BoardDecisionNames {
     }
 
     private List<DecisionNumber> openDecisionsNamedOn(Board board) {
-        return DecisionNumber.namedIn(BoardText.visibleIn(textOf(Path.of(board.file())))).stream()
+        return DecisionNumber.namedIn(BoardText.visibleIn(textOf(boardFileOf(board)))).stream()
                 .flatMap(named -> decisions.numbered(named).stream())
                 .filter(Decision::isOpen)
                 .map(Decision::number)
                 .toList();
+    }
+
+    private Path boardFileOf(Board board) {
+        Path taskDirectory = realPathOf(home.taskDirectory(board.task()));
+        Path file = realPathOf(taskDirectory.resolve(board.file()).normalize());
+        if (!file.startsWith(taskDirectory)) {
+            throw new Refusal(Rule.BOARD_FILE, "A research board lives in its task's directory, " + taskDirectory + "; " + board.file() + " does not.");
+        }
+        return file;
+    }
+
+    private static Path realPathOf(Path path) {
+        try {
+            return path.toRealPath();
+        } catch (IOException unreadable) {
+            throw new Refusal(Rule.BOARD_FILE, path + " cannot be read: " + unreadable.getMessage());
+        }
     }
 
     private static String textOf(Path board) {

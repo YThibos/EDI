@@ -568,10 +568,10 @@ public class EventLog {
     }
 
     private static ObjectNode withAnswer(ObjectNode payload, CaptainAnswer answer) {
-        return payload.put("verbatim", answer.verbatim())
+        payload.put("verbatim", answer.verbatim())
                 .put("option", Columns.textOf(answer.option()))
                 .put("interpretation", answer.interpretation())
-                .put("channel", answer.channel().word())
-                .put("overtakenBy", Columns.textOf(answer.overtakenBy()));
+                .put("channel", answer.channel().word());
+        return answer.closesAsOvertaken() ? payload.put("overtakenBy", answer.overtakenBy().toString()) : payload;
     }
 }

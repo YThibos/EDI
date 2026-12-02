@@ -1282,7 +1282,7 @@ public final class TestHome {
     }
 
     public BoardDecisionNames boardDecisionNames() {
-        return new BoardDecisionNames(decisions);
+        return new BoardDecisionNames(home, decisions);
     }
 
     public BoardRoundsQuery boardRounds() {
