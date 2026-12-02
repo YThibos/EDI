@@ -45,6 +45,12 @@ class BoardTextTest {
     }
 
     @Test
+    void keepsTheTextAfterALessThanSignThatStartsNoTag() {
+        assertThat(numbersNamedIn("<p>cost < 5, close D3</p><li>D2 <- takes over D1</li><p>a <= b, D7 <=> D8</p>"))
+                .containsExactly("D3", "D2", "D1", "D7", "D8");
+    }
+
+    @Test
     void readsCharacterReferencesAsTheCharactersTheCaptainSees() {
         assertThat(BoardText.visibleIn("<p>Fish &amp; chips&nbsp;&#40;D&#x31;2&#41; &lt;script&gt;</p>")).isEqualTo(" Fish & chips (D12) <script> ");
     }
