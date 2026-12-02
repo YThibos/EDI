@@ -20,8 +20,9 @@ EDI's own file is seeded from `.no-mistakes.yaml`: its `document.instructions` a
 The reviewer records the last commit that touched the rules file at the head, and every finding it raises carries that commit (`Finding.rulesCommit`), so the ruleset each finding was judged against is known.
 The launch is a `LaunchKind.REVIEW` through `WorkerRuntime`, named `<task>-review`, in the pinned worktree, on the dispatch rules' `pipeline` route ([pipeline-agent](pipeline-agent.md)), with a fresh session id, the token `WorkerTokens` issues into `EdiHome.reviewerState`, `EDI_ROLE=reviewer` and no worker identity.
 `ClaudeCommandLine` gives it `--tools Bash,Read,Glob`, without `Grep`, whose content search the guard does not see, and `ClaudeLayer` gives it `claude/reviewer/settings.json`, with attribution off and only the `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `Stop` and `StopFailure` hooks, and `claude/reviewer/system-prompt.md`.
-The guard checks a reviewer's tool calls as a worker's, the secret reads and the shell rules, and refuses under `guard.reviewer-reads-only` every file write and every shell command that writes a file, changes a file's mode, builds the project, runs an interpreter, changes the repository or changes the forge (`ReviewerWrites`).
-Git passes only as one of its reading subcommands, `curl` only without an output file, and `gh` or `glab` only to view, list, diff or show a status or checks, or as an API call that reads.
+The guard checks a reviewer's tool calls as a worker's, the secret reads and the shell rules, and refuses under `guard.reviewer-reads-only` every file write, and every shell command that is not one of the reading programs of one allowlist (`ReadingPrograms`).
+The reading programs are git with only its reading subcommands and the listing forms of `branch`, `tag`, `stash`, `worktree`, `notes`, `remote` and `config` (`GitReads`), `cat`, `head`, `tail`, `ls`, `find` without an action that writes or runs, `grep`, `rg` without a preprocessor, `wc`, `sort` and `uniq` without an output file, `cut`, `tr`, `diff`, `sed` without `-i`, a script file or a command that writes or runs (`SedProgram`), `awk` without a program file, a `print` redirected or piped, `system` or a piped `getline`, `jq`, `stat`, `file` without compiling, `echo`, `printf`, `cd`, `pwd`, `test`, `[` and `edi review report`, and a shell only with a command string, whose commands are checked in turn.
+Every other program is refused, and so is a program given by a path, such as `./run.sh`, a shell given a script file, a variable assignment, such as a `GIT_*` or `PAGER` one before git, and a redirection that writes a file.
 A reviewer's token reaches only `/api/hooks/` and `/api/reviews/`, refused otherwise under `access.reviewer-reach`, and stops working once its review is over.
 The reviewer reports once with `edi review report --findings -`: `ReviewReport` refuses under `delivery.review-report` a report that is not `{"findings": [...]}` of findings with a severity, a description and an action, naming the field it refused, and `ReportReview` records the findings, the reviewer's tokens from its transcript and the end of its session, and closes its window.
 The Review stage fails when any finding calls for an action, `fix` or `ask-captain`, and passes otherwise.
@@ -51,13 +52,15 @@ Leaving shadow findings on the validation compares EDI's reviewer with no-mistak
 - Failing the review at the first stop without a report - one early stop would fail a review that only needed telling.
 - Keeping `Grep` and sending it to the guard - that is the EDI-113 gap for workers too and belongs to that item.
 - Keeping `Grep` unguarded - a content search of a secret would pass the guard.
+- A denylist of programs extended each review round - the soft kind of rule, and each round found new gaps.
+- Accepting the gap - not for a session that reads untrusted changes.
 
 ## Consequences
 
 - Good: a usage limit pauses a validation's review instead of failing it, and the fleet's quota is never spent on a review while workers wait for it.
 - Good: every finding names the commit of the rules it was judged against.
 - Bad: a validation now stays running until its reviewer reports, so a shadow project spends a review session per head on top of no-mistakes' own.
-- Bad: the guard reads a shell command statically, so a write hidden in a dynamically built command passes it; the tool set and the token's reach remain.
+- Bad: a reading tool the allowlist lacks is refused until it is added to `ReadingPrograms`.
 
 ## When to revisit
 
@@ -68,3 +71,4 @@ When the fix loop lets the worker answer findings and the reviewer re-reads a fi
 - 02/12/2026: the reviewer landed as the second slice of the plan in `docs/research/EDI-105-validation-pipeline.md`, with the review rules seeded on EDI from `.no-mistakes.yaml` (EDI-145).
 - 02/12/2026: the tracked `.edi/review.md` collided with the ignored `.edi` symlink to EDI's home beside the source, so on the captain's answer to D158 the path stays the same for every project and the ignore line names `/.edi-home` (EDI-145).
 - 02/12/2026: on the review of this slice the captain chose a `Stop` hook that turns back a reviewer's stop without a report at most three times, and a reviewer without `Grep` (EDI-145).
+- 02/12/2026: on the review of this slice the captain chose that the reviewer's shell runs only the reading programs of one allowlist, after a denylist let through programs the change itself ships (EDI-145).

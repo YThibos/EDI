@@ -1000,7 +1000,7 @@ public final class TestHome {
     }
 
     public ReviewerLaunches reviewerLaunches() {
-        return new ReviewerLaunches(validations, reviewers, workers, workerContext(), pinnedWorktrees(), finishedStages(), machineProfile(),
+        return new ReviewerLaunches(validations, reviewers, workers, workerContext(), pinnedWorktrees(), endReview(), machineProfile(),
                 dispatchRulesFile(), workerTokens(), runtime, git, home, machineBoot(), events, clock, transaction);
     }
 

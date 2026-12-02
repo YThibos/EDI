@@ -40,9 +40,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
 import io.github.ythibos.edi.domain.validation.ReviewBrief;
 import io.github.ythibos.edi.domain.validation.ReviewRules;
 import io.github.ythibos.edi.domain.validation.Reviewer;
-import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
-import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerWindow;
@@ -58,7 +56,7 @@ public class ReviewerLaunches {
     private final WorkerStore workers;
     private final WorkerContext context;
     private final PinnedWorktrees worktrees;
-    private final FinishedStages finishedStages;
+    private final EndReview endReview;
     private final MachineProfile machine;
     private final DispatchRulesFile rulesFile;
     private final WorkerTokens tokens;
@@ -71,14 +69,14 @@ public class ReviewerLaunches {
     private final TransactionTemplate transaction;
 
     public ReviewerLaunches(ValidationStore validations, ReviewerStore reviewers, WorkerStore workers, WorkerContext context, PinnedWorktrees worktrees,
-            FinishedStages finishedStages, MachineProfile machine, DispatchRulesFile rulesFile, WorkerTokens tokens, WorkerRuntime runtime, Git git,
+            EndReview endReview, MachineProfile machine, DispatchRulesFile rulesFile, WorkerTokens tokens, WorkerRuntime runtime, Git git,
             EdiHome home, MachineBoot boot, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.validations = validations;
         this.reviewers = reviewers;
         this.workers = workers;
         this.context = context;
         this.worktrees = worktrees;
-        this.finishedStages = finishedStages;
+        this.endReview = endReview;
         this.machine = machine;
         this.rulesFile = rulesFile;
         this.tokens = tokens;
@@ -117,7 +115,7 @@ public class ReviewerLaunches {
             return Optional.of(launched(validation));
         } catch (RuntimeException refused) {
             LOG.warn("No reviewer could start for {}: {}", validation.id(), refused.getMessage());
-            reviewCouldNotRun(validation.id(), refused.getMessage());
+            endReview.reviewCouldNotRun(validation.id(), refused.getMessage());
             return Optional.empty();
         }
     }
@@ -177,15 +175,5 @@ public class ReviewerLaunches {
         reviewers.insert(launched, token.digest());
         events.record(new ReviewerLaunched(validation, launched), Actor.CORE, launched.launchedAt());
         return launched;
-    }
-
-    private void reviewCouldNotRun(ValidationId id, String why) {
-        transaction.executeWithoutResult(_ -> {
-            Validation validation = validations.get(id);
-            if (validation.isRunning()) {
-                finishedStages.recorded(validation.withStage(validation.review().couldNotRun(why)), StageName.REVIEW);
-            }
-        });
-        worktrees.discardOnceSettled(id);
     }
 }

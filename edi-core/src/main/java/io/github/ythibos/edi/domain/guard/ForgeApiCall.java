@@ -48,12 +48,8 @@ record ForgeApiCall(String method, List<String> fields, List<String> endpoints) 
         return TRAILING_SLASHES.matcher(REPEATED_SLASHES.matcher(path).replaceAll("/")).replaceFirst("");
     }
 
-    boolean reads() {
-        return READING_METHODS.contains(method);
-    }
-
     private boolean writes() {
-        return !reads();
+        return !READING_METHODS.contains(method);
     }
 
     private static boolean isAMergeEndpoint(String endpoint) {

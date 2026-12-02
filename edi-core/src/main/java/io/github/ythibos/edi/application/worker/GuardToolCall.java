@@ -34,7 +34,7 @@ import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ToolCallRefused;
 import io.github.ythibos.edi.domain.guard.GuardRefusal;
-import io.github.ythibos.edi.domain.guard.ReviewerWrites;
+import io.github.ythibos.edi.domain.guard.ReadingPrograms;
 import io.github.ythibos.edi.domain.guard.SecretReads;
 import io.github.ythibos.edi.domain.guard.Secrets;
 import io.github.ythibos.edi.domain.guard.SettingsWrites;
@@ -138,11 +138,11 @@ public class GuardToolCall {
             return searchReachingASecret(call);
         }
         if (call.writesAFile()) {
-            return ReviewerWrites.refusalForWriting();
+            return ReadingPrograms.refusalForWriting();
         }
         Workplace workplace = transaction.execute(_ -> context.of(validations.get(validation).task()));
         return shellRefusal(call, basesOf(workplace), secretsKeptFromAWorkersShell(call), true)
-                .or(() -> call.runsAShellCommand() ? ReviewerWrites.refusalFor(call.command()) : Optional.empty());
+                .or(() -> call.runsAShellCommand() ? ReadingPrograms.refusalFor(call.command()) : Optional.empty());
     }
 
     private void recordTheRefusalOf(ValidationId validation, GuardRefusal refused) {

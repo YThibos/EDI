@@ -41,7 +41,7 @@ final class MergingCommands {
         return callsTheApi(positional) ? ForgeApiCall.of(arguments).mergingAct() : Optional.empty();
     }
 
-    static List<String> positional(List<String> arguments) {
+    private static List<String> positional(List<String> arguments) {
         List<String> positional = new ArrayList<>();
         int index = 0;
         while (index < arguments.size()) {

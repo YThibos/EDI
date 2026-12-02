@@ -23,9 +23,18 @@ final class ShellInvocation {
     }
 
     static List<ShellCommand> commandsRunBy(List<ShellWord> words, int nesting) {
+        return invocationOf(words).commandsRun(nesting);
+    }
+
+    static boolean runsAScriptFile(List<ShellWord> words) {
+        ShellInvocation invocation = invocationOf(words);
+        return !invocation.answersOnly && !invocation.runsACommandString;
+    }
+
+    private static ShellInvocation invocationOf(List<ShellWord> words) {
         ShellInvocation invocation = new ShellInvocation(words.stream().filter(word -> !word.redirectionTarget()).toList());
         invocation.readOptions();
-        return invocation.commandsRun(nesting);
+        return invocation;
     }
 
     private void readOptions() {

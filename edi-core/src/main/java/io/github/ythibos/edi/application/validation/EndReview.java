@@ -1,7 +1,5 @@
 package io.github.ythibos.edi.application.validation;
 
-import java.util.Optional;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -12,6 +10,7 @@ import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
+import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 
 @Service
@@ -38,35 +37,29 @@ public class EndReview {
 
     public void closeTheReviewer(Reviewer reviewer) {
         runtime.close(reviewer.window());
-        TokenUsage spent = spentBy(reviewer);
-        transaction.executeWithoutResult(_ -> endedIfReviewing(reviewer, spent));
+        endedIfReviewing(reviewer);
         worktrees.discardOnceSettled(reviewer.validation());
     }
 
     public void failAsNotRun(Reviewer reviewer, String why) {
         runtime.close(reviewer.window());
-        TokenUsage spent = spentBy(reviewer);
+        endedIfReviewing(reviewer);
+        reviewCouldNotRun(reviewer.validation(), why);
+    }
+
+    public void reviewCouldNotRun(ValidationId id, String why) {
         transaction.executeWithoutResult(_ -> {
-            if (endedIfReviewing(reviewer, spent)) {
-                reviewCouldNotRun(validations.get(reviewer.validation()), why);
+            Validation validation = validations.get(id);
+            if (validation.isRunning() && validation.review().isRunning()) {
+                finishedStages.recorded(validation.withStage(validation.review().couldNotRun(why)), StageName.REVIEW);
             }
         });
-        worktrees.discardOnceSettled(reviewer.validation());
+        worktrees.discardOnceSettled(id);
     }
 
-    private TokenUsage spentBy(Reviewer reviewer) {
-        return runtime.tokensSpentIn(reviewer.transcript(), reviewer.launchedAt());
-    }
-
-    private boolean endedIfReviewing(Reviewer reviewer, TokenUsage spent) {
-        Optional<Reviewer> reviewing = reviewers.reviewingOf(reviewer.validation());
-        reviewing.ifPresent(current -> reviewers.update(current.ended(spent, clock.now())));
-        return reviewing.isPresent();
-    }
-
-    private void reviewCouldNotRun(Validation validation, String why) {
-        if (validation.isRunning() && validation.review().isRunning()) {
-            finishedStages.recorded(validation.withStage(validation.review().couldNotRun(why)), StageName.REVIEW);
-        }
+    private void endedIfReviewing(Reviewer reviewer) {
+        TokenUsage spent = runtime.tokensSpentIn(reviewer.transcript(), reviewer.launchedAt());
+        transaction.executeWithoutResult(_ -> reviewers.reviewingOf(reviewer.validation())
+                .ifPresent(current -> reviewers.update(current.ended(spent, clock.now()))));
     }
 }

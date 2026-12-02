@@ -57,6 +57,8 @@ public record ReviewBrief(Validation validation, List<String> changedPaths, Revi
                 + " that no longer says what the code does, is a finding.\n"
                 + "- Read, never build, test or run the project: Verify runs the project's checks in this worktree while you review, and the"
                 + " guard refuses any write.\n"
+                + "- Your shell runs only reading programs, such as git's reading subcommands, cat, grep, sed and awk, and edi review report:"
+                + " the guard refuses any other program, a program given by a path and a variable assignment.\n"
                 + "- Raise each fault once, with the file and line where it has one, and say what is wrong and why, never how you would rewrite it.\n"
                 + "- The action says who acts: `fix` when the author must change the code, `ask-captain` when only the captain can choose, such as"
                 + " a question of scope, of the intent or of a trade-off, and `note` for what needs no action.\n"

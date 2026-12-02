@@ -20,7 +20,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `guard.skipped-hooks` | `SkippedHooks` | git's commit-msg and pre-push checks are never skipped. |
 | `guard.outside-isolated-copy` | `GuardToolCall` | A worker writes only inside its isolated copy and its task directory (I-07). |
 | `guard.claude-settings` | `SettingsWrites` | A worker never writes its copy's Claude Code settings, which hold the hooks that guard it. |
-| `guard.reviewer-reads-only` | `ReviewerWrites` | A reviewer only reads: it writes no file, changes no repository and no forge, and fixes nothing it judges. |
+| `guard.reviewer-reads-only` | `ReadingPrograms` | A reviewer only reads: it writes no file, changes no repository and no forge, and fixes nothing it judges. |
 | `guard.secret` | `GuardToolCall`, `SecretReads` | Secret files and forge tokens are never read or printed (I-32). |
 | `guard.worker-identity` | `WorkerIdentity` | A worker never unsets or reassigns the variables that name it to the core. |
 | `guard.unlanded-branch-deletion` | `BranchDeletions`, `GuardToolCall` | The branch of a task still queued or in flight is never deleted. |
