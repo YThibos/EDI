@@ -11,6 +11,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
+import io.github.ythibos.edi.adapter.store.TicketProposalStore;
 import io.github.ythibos.edi.adapter.store.WakeStore;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.decision.Decision;
@@ -26,13 +27,16 @@ public class OvertakenDecisions {
     private final DecisionStore decisions;
     private final EventLog events;
     private final WakeStore wakes;
+    private final TicketProposalStore ticketProposals;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public OvertakenDecisions(DecisionStore decisions, EventLog events, WakeStore wakes, Clock clock, TransactionTemplate transaction) {
+    public OvertakenDecisions(DecisionStore decisions, EventLog events, WakeStore wakes, TicketProposalStore ticketProposals, Clock clock,
+            TransactionTemplate transaction) {
         this.decisions = decisions;
         this.events = events;
         this.wakes = wakes;
+        this.ticketProposals = ticketProposals;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -90,6 +94,14 @@ public class OvertakenDecisions {
                 .filter(Decision::isOpen)
                 .filter(among)
                 .filter(open -> !decisions.isKeptOpenDespite(open.number(), answered.number()))
-                .forEach(open -> events.record(new DecisionMaybeOvertaken(open.task(), open.number(), answered.number()), Actor.CORE, now));
+                .forEach(open -> events.record(maybeOvertaken(open, answered), Actor.CORE, now));
+    }
+
+    private DecisionMaybeOvertaken maybeOvertaken(Decision open, Decision answered) {
+        return new DecisionMaybeOvertaken(open.task(), open.number(), answered.number(), asksForItsTicket(open));
+    }
+
+    private boolean asksForItsTicket(Decision open) {
+        return ticketProposals.of(open.task()).filter(proposed -> proposed.awaitsItsChoiceIn(open)).isPresent();
     }
 }

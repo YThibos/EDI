@@ -58,7 +58,7 @@ public class AnswerDecision {
         Instant now = clock.now();
         Task task = tasks.get(reference);
         Decision decision = decisionOf(reference, task);
-        proposals.requireAChoiceIn(decision, given.option());
+        proposals.requireAChoiceIn(decision, given);
         requireAKnownOvertaker(given);
         Decision decided = decision.answered(given.recordedAt(now));
         decisions.save(decided);

@@ -140,9 +140,13 @@ class WakeRuleTest {
         assertThat(WakeRule.wakeFor(new RecheckAsked(TASK, D58, ""), Actor.CAPTAIN)).contains(new Wake(WakeKind.RECHECK_ASKED, TASK, null, "D58", null));
         assertThat(WakeRule.wakeFor(new RecheckAsked(TASK, D58, "the lamp came in"), Actor.CAPTAIN)).map(Wake::detail)
                 .contains("D58 (\"the lamp came in\")");
-        assertThat(WakeRule.wakeFor(new DecisionMaybeOvertaken(TASK, D58, new DecisionNumber(59)), Actor.CORE)).map(Wake::detail)
+        assertThat(WakeRule.wakeFor(new DecisionMaybeOvertaken(TASK, D58, new DecisionNumber(59), false), Actor.CORE)).map(Wake::detail)
                 .contains("D58 is still open, and the answer to D59 names it: if that answer settled it, edi decision answer D58 --overtaken-by D59 closes it "
                         + "on the captain's words; otherwise edi decision keep D58 --despite D59 keeps it open");
+        assertThat(WakeRule.wakeFor(new DecisionMaybeOvertaken(TASK, D58, new DecisionNumber(59), true), Actor.CORE)).map(Wake::detail)
+                .contains("D58 is still open, and the answer to D59 names it: D58 chooses the ticket of fit-lamp, so if that answer settled it, key the task "
+                        + "with edi task key fit-lamp <KEY> or drop it with edi task drop fit-lamp on the captain's drop word; otherwise edi decision keep D58 "
+                        + "--despite D59 keeps it open");
         assertThat(WakeRule.wakeFor(new DecisionKeptOpen(TASK, D58, new DecisionNumber(59)), Actor.PRIMARY)).isEmpty();
         assertThat(WakeRule.wakeFor(new BoardAnswered(TASK, board, 2, 1, true), Actor.CAPTAIN))
                 .contains(new Wake(WakeKind.BOARD_ANSWERED, TASK, null, "board 3 round 2: 1 prompt, and the captain ended the session", null));

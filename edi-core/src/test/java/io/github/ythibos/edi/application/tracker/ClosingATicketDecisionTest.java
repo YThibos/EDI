@@ -158,6 +158,40 @@ class ClosingATicketDecisionTest {
         assertThat(maybeOvertakenWakes()).isZero();
     }
 
+    @Test
+    void wakesThePrimaryToKeyDropOrKeepATicketDecisionAnotherAnswerNamesAndNeverToCloseItAsOvertaken() {
+        DecisionNumber ticketDecision = home.decisions().ofTask(LAMPS).orElseThrow().number();
+        DecisionNumber naming = answeredDecisionNaming(ticketDecision);
+
+        assertThat(home.wakes().unacknowledged()).filteredOn(queued -> queued.wake().kind() == WakeKind.MAYBE_OVERTAKEN)
+                .singleElement().extracting(queued -> queued.wake().detail()).asString()
+                .contains("edi task key fix-lamps <KEY>", "edi task drop fix-lamps", "edi decision keep " + ticketDecision + " --despite " + naming)
+                .doesNotContain("--overtaken-by");
+    }
+
+    @Test
+    void refusesToCloseATicketDecisionAsOvertakenAndNamesTheWaysThatCloseIt() {
+        DecisionNumber ticketDecision = home.decisions().ofTask(LAMPS).orElseThrow().number();
+        DecisionNumber naming = answeredDecisionNaming(ticketDecision);
+
+        assertThatThrownBy(() -> home.answerDecision().answer(new TaskReference.ByDecision(ticketDecision),
+                new GivenAnswer("That settles the lamps' ticket.", null, "", AnswerChannel.CHAT, naming), Actor.PRIMARY)).isInstanceOf(Refusal.class)
+                .hasMessage(ticketDecision + " chooses the ticket of fix-lamps, so it is never closed as overtaken: it closes only by one of its options, by "
+                        + "edi task key fix-lamps <KEY> or by edi task drop fix-lamps on the captain's drop word; otherwise edi decision keep "
+                        + ticketDecision + " --despite " + naming + " keeps it open.");
+        assertThat(home.decisions().ofTask(LAMPS).orElseThrow().isOpen()).isTrue();
+        assertThat(home.ticketProposalStore().of(LAMPS).orElseThrow().isSettled()).isFalse();
+    }
+
+    private DecisionNumber answeredDecisionNaming(DecisionNumber ticketDecision) {
+        home.addTask().add(TrackerFixtures.ship("weed-beds", "garden", "Weed the beds", null), Actor.PRIMARY);
+        DecisionNumber naming = home.raiseDecision().raise(TaskReference.parse("weed-beds"), Cards.card("Does this settle " + ticketDecision + "?"),
+                Actor.PRIMARY);
+        home.answerDecision().answer(new TaskReference.ByDecision(naming), new GivenAnswer(naming + " A", new OptionKey('A'), "", AnswerChannel.CHAT),
+                Actor.PRIMARY);
+        return naming;
+    }
+
     private int maybeOvertakenWakes() {
         return (int) home.wakes().unacknowledged().stream().filter(queued -> queued.wake().kind() == WakeKind.MAYBE_OVERTAKEN).count();
     }

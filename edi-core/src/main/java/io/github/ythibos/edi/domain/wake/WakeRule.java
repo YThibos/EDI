@@ -197,9 +197,15 @@ public final class WakeRule {
     }
 
     private static String overtakingOf(DecisionMaybeOvertaken maybe) {
-        return maybe.number() + " is still open, and the answer to " + maybe.namedBy() + " names it: if that answer settled it, edi decision answer "
-                + maybe.number() + " --overtaken-by " + maybe.namedBy() + " closes it on the captain's words; otherwise edi decision keep " + maybe.number()
-                + " --despite " + maybe.namedBy() + " keeps it open";
+        return maybe.number() + " is still open, and the answer to " + maybe.namedBy() + " names it: " + closingOf(maybe) + "; otherwise edi decision keep "
+                + maybe.number() + " --despite " + maybe.namedBy() + " keeps it open";
+    }
+
+    private static String closingOf(DecisionMaybeOvertaken maybe) {
+        return maybe.asksForTheTicket()
+                ? maybe.number() + " chooses the ticket of " + maybe.task() + ", so if that answer settled it, key the task with edi task key " + maybe.task()
+                        + " <KEY> or drop it with edi task drop " + maybe.task() + " on the captain's drop word"
+                : "if that answer settled it, edi decision answer " + maybe.number() + " --overtaken-by " + maybe.namedBy() + " closes it on the captain's words";
     }
 
     private static String roundOf(BoardAnswered answered) {

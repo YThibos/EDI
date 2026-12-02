@@ -16,6 +16,7 @@ import io.github.ythibos.edi.adapter.store.RuleFirings;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.TicketProposalStore;
 import io.github.ythibos.edi.adapter.tracker.TrackerUnavailable;
+import io.github.ythibos.edi.application.decision.GivenAnswer;
 import io.github.ythibos.edi.application.decision.OvertakenDecisions;
 import io.github.ythibos.edi.application.decision.RaiseDecision;
 import io.github.ythibos.edi.application.port.Clock;
@@ -25,7 +26,6 @@ import io.github.ythibos.edi.domain.decision.AnswerChannel;
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
-import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionAnswered;
@@ -85,8 +85,9 @@ public class TicketProposals {
         return raiseDecision.raise(new TaskReference.ById(proposal.task()), proposal.card(), actor);
     }
 
-    public void requireAChoiceIn(Decision answering, OptionKey option) {
-        unsettled(answering.task()).filter(proposed -> asksForItsTicket(answering, proposed)).ifPresent(proposed -> proposed.proposal().choiceFor(option));
+    public void requireAChoiceIn(Decision answering, GivenAnswer given) {
+        proposals.of(answering.task()).filter(proposed -> proposed.awaitsItsChoiceIn(answering))
+                .ifPresent(proposed -> requireAChoiceOf(proposed, answering, given));
     }
 
     public synchronized TicketSettlement settle(TaskId task, Actor actor) {
@@ -125,12 +126,18 @@ public class TicketProposals {
         return unsettled.flatMap(this::openTicketDecisionOf).map(open -> closed(open, answerOfTheKey(open, key, captainsWords, at), actor));
     }
 
-    private Optional<ProposedTicket> unsettled(TaskId task) {
-        return proposals.of(task).filter(proposed -> !proposed.isSettled());
+    private static void requireAChoiceOf(ProposedTicket proposed, Decision answering, GivenAnswer given) {
+        if (given.overtakenBy() != null) {
+            throw new Refusal(Rule.TICKET_CHOICE, answering.number() + " chooses the ticket of " + answering.task()
+                    + ", so it is never closed as overtaken: it closes only by one of its options, by edi task key " + answering.task()
+                    + " <KEY> or by edi task drop " + answering.task() + " on the captain's drop word; otherwise edi decision keep "
+                    + answering.number() + " --despite " + given.overtakenBy() + " keeps it open.");
+        }
+        proposed.proposal().choiceFor(given.option());
     }
 
-    private static boolean asksForItsTicket(Decision decision, ProposedTicket proposed) {
-        return decision.card().asksTheSameAs(proposed.proposal().card());
+    private Optional<ProposedTicket> unsettled(TaskId task) {
+        return proposals.of(task).filter(proposed -> !proposed.isSettled());
     }
 
     private Optional<Choice> chosenAndUnsettled(TaskId task) {
@@ -141,7 +148,7 @@ public class TicketProposals {
     }
 
     private Optional<Decision> ticketDecisionOf(ProposedTicket proposed) {
-        return decisions.everyOneOfTask(proposed.task()).reversed().stream().filter(decision -> asksForItsTicket(decision, proposed)).findFirst();
+        return decisions.everyOneOfTask(proposed.task()).reversed().stream().filter(proposed::isAskedBy).findFirst();
     }
 
     private TicketSettlement carriedOut(Choice chosen, Actor actor) {

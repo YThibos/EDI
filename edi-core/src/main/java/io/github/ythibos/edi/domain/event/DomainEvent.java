@@ -368,7 +368,7 @@ public sealed interface DomainEvent {
         }
     }
 
-    record DecisionMaybeOvertaken(TaskId task, DecisionNumber number, DecisionNumber namedBy) implements DomainEvent {
+    record DecisionMaybeOvertaken(TaskId task, DecisionNumber number, DecisionNumber namedBy, boolean asksForTheTicket) implements DomainEvent {
     }
 
     record DecisionKeptOpen(TaskId task, DecisionNumber number, DecisionNumber despite) implements DomainEvent {

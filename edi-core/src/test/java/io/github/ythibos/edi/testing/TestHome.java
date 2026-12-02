@@ -598,7 +598,7 @@ public final class TestHome {
     }
 
     public OvertakenDecisions overtakenDecisions() {
-        return new OvertakenDecisions(decisions, events, wakes, clock, transaction);
+        return new OvertakenDecisions(decisions, events, wakes, ticketProposals, clock, transaction);
     }
 
     public DecisionReleases decisionReleases() {

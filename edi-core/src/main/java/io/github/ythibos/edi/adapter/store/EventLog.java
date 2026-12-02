@@ -402,7 +402,9 @@ public class EventLog {
             case ResearchQueuedFirst queued -> payload.put("research", queued.research().value()).put("category", queued.category().value());
             case ReviewCounted counted -> payload.put("rounds", counted.review().rounds()).put("findings", counted.review().findings());
             case RecheckAsked asked -> payload.put("number", asked.number().toString()).put("note", asked.note());
-            case DecisionMaybeOvertaken maybe -> payload.put("number", maybe.number().toString()).put("namedBy", maybe.namedBy().toString());
+            case DecisionMaybeOvertaken maybe -> payload.put("number", maybe.number().toString())
+                    .put("namedBy", maybe.namedBy().toString())
+                    .put("asksForTheTicket", maybe.asksForTheTicket());
             case DecisionKeptOpen kept -> payload.put("number", kept.number().toString()).put("despite", kept.despite().toString());
             case BoardArmed armed -> withEach(payload.put("board", armed.board().value()).put("file", armed.file()), "bound",
                     armed.bound().stream().map(DecisionNumber::toString).toList());

@@ -37,8 +37,11 @@ import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
+import io.github.ythibos.edi.domain.project.ProjectKey;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.tracker.TicketDraft;
+import io.github.ythibos.edi.domain.tracker.TicketProposal;
 import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.BoardRounds;
@@ -663,6 +666,24 @@ class ResearchBoardsTest {
         assertThat(home.boards().answersOf(board.id())).extracting(BoardAnswer::refusedBecause).containsExactly(
                 decision + " cannot be overtaken by itself; name the decision whose answer settled it.",
                 "No decision is numbered D99.");
+    }
+
+    @Test
+    void refusesAClosingChoiceThatClosesABoundTicketDecisionAsOvertaken() {
+        DecisionNumber ticketDecision = home.ticketProposals().propose(new TicketProposal(LAMP_CHOICE,
+                new TicketDraft(new ProjectKey("HRN"), "Story", "Choose the lamp", "Brass.", null, List.of(), ""), List.of()), Actor.CORE);
+        Board board = armQuietly(boardFile, ticketDecision);
+        DecisionNumber overtaker = answeredOvertaker();
+
+        home.receiveBoardFeedback().receive(board.id(), new BoardFeedback.Answered(List.of(new BoardPrompt("5", "choice", CLOSE_AS_OVERTAKEN,
+                CLOSE_AS_OVERTAKEN, "section#close > form", contextOf("decision", ticketDecision.toString(), "overtakenBy", overtaker.toString()),
+                List.of())), false));
+
+        assertThat(home.decisions().get(ticketDecision).isOpen()).isTrue();
+        assertThat(home.boards().answersOf(board.id())).singleElement().extracting(BoardAnswer::refusedBecause).isEqualTo(ticketDecision
+                + " chooses the ticket of choose-lamp, so it is never closed as overtaken: it closes only by one of its options, by edi task key choose-lamp "
+                + "<KEY> or by edi task drop choose-lamp on the captain's drop word; otherwise edi decision keep " + ticketDecision + " --despite "
+                + overtaker + " keeps it open.");
     }
 
     @Test
