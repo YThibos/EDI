@@ -115,4 +115,8 @@ public final class EdiHome {
     public Path workerState(WorkerId worker) {
         return root.resolve("state").resolve("workers").resolve(worker.task().value() + "-" + worker.incarnation());
     }
+
+    public Path reviewerState(ValidationId validation) {
+        return root.resolve("state").resolve("reviewers").resolve(String.valueOf(validation.value()));
+    }
 }

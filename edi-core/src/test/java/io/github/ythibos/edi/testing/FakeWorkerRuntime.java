@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import io.github.ythibos.edi.adapter.process.ProgramFailure;
+import io.github.ythibos.edi.adapter.runtime.RecordedTranscripts;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -22,6 +23,7 @@ import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.PaneState;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 import io.github.ythibos.edi.domain.worker.WindowCheck;
+import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.domain.worker.WorkerWindow;
 
 public final class FakeWorkerRuntime implements WorkerRuntime {
@@ -47,6 +49,7 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
     private long serverPid = 4242;
     private Instant serverStartedAt = Instant.parse("2026-10-15T08:00:00Z");
     private LimitStop limitStopInTheTranscript;
+    private boolean readsRecordedTranscripts;
     private Instant contextFullInTheTranscript;
     private Instant missedStopInTheTranscript;
     private ErrorStop errorStopInTheTranscript;
@@ -161,6 +164,9 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
 
     @Override
     public synchronized Optional<LimitStop> usageLimitStopIn(String transcript, Instant since) {
+        if (readsRecordedTranscripts) {
+            return RecordedTranscripts.usageLimitStopIn(transcript, since);
+        }
         return Optional.ofNullable(limitStopInTheTranscript).filter(stop -> !stop.endedAt().isBefore(since));
     }
 
@@ -239,6 +245,10 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
         limitStopInTheTranscript = stop;
     }
 
+    public synchronized void readingRecordedTranscripts() {
+        readsRecordedTranscripts = true;
+    }
+
     public synchronized void transcriptEndsOnAFullContextAt(Instant at) {
         contextFullInTheTranscript = at;
     }
@@ -261,6 +271,10 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
 
     public synchronized Launch lastLaunch() {
         return launches.getLast();
+    }
+
+    public static WorkerId workerOf(Launch launch) {
+        return WorkerId.parse(launch.environment().get("EDI_WORKER"));
     }
 
     public synchronized List<String> typedLines() {

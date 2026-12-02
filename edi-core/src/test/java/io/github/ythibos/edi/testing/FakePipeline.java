@@ -9,6 +9,7 @@ import java.util.Optional;
 
 import io.github.ythibos.edi.application.port.Pipeline;
 import io.github.ythibos.edi.domain.branch.BranchName;
+import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.Route;
@@ -20,6 +21,7 @@ public final class FakePipeline implements Pipeline {
     private final List<String> keyedRemotes = new ArrayList<>();
     private TokenUsage spend;
     private PipelineReview review;
+    private final Map<String, List<PipelineFinding>> reviewFindings = new HashMap<>();
     private Route agentRoute;
     private Runnable duringTheNextRead = () -> {
     };
@@ -41,6 +43,15 @@ public final class FakePipeline implements Pipeline {
     @Override
     public synchronized Optional<PipelineReview> reviewOf(Path projectClone, BranchName branch) {
         return Optional.ofNullable(review);
+    }
+
+    @Override
+    public synchronized Optional<List<PipelineFinding>> reviewFindingsAt(Path projectClone, BranchName branch, String head) {
+        return Optional.ofNullable(reviewFindings.get(head));
+    }
+
+    public synchronized void reviewedAt(String head, List<PipelineFinding> findings) {
+        reviewFindings.put(head, List.copyOf(findings));
     }
 
     @Override

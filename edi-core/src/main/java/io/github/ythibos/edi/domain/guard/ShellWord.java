@@ -2,7 +2,7 @@ package io.github.ythibos.edi.domain.guard;
 
 import java.util.List;
 
-public record ShellWord(String text, String pattern, List<ShellCommand> substitutions, Redirection redirection) {
+public record ShellWord(String text, String pattern, List<ShellCommand> substitutions, Redirection redirection, boolean ansiCQuoted) {
 
     public ShellWord {
         substitutions = List.copyOf(substitutions);

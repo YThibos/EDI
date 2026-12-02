@@ -71,9 +71,14 @@ public class ValidationStore {
                 .list();
     }
 
-    public List<ValidationId> running() {
-        return store.sql("select id from validation where outcome = :running order by id")
-                .param("running", ValidationOutcome.RUNNING.words())
+    public List<ValidationId> verifying() {
+        return store.sql("""
+                        select validation.id from validation
+                        join validation_stage verify on verify.validation_id = validation.id and verify.name = :verify and verify.state = :running
+                        where validation.outcome = :outcome order by validation.id""")
+                .param("verify", StageName.VERIFY.word())
+                .param("running", StageState.RUNNING.word())
+                .param("outcome", ValidationOutcome.RUNNING.words())
                 .query((row, _) -> new ValidationId(row.getLong("id")))
                 .list();
     }
@@ -137,8 +142,8 @@ public class ValidationStore {
         for (int position = 1; position <= stage.findings().size(); position++) {
             Finding finding = stage.findings().get(position - 1);
             store.sql("""
-                            insert into validation_finding (validation_id, stage, position, severity, file, line, description, action)
-                            values (:id, :stage, :position, :severity, :file, :line, :description, :action)""")
+                            insert into validation_finding (validation_id, stage, position, severity, file, line, description, action, rules_commit)
+                            values (:id, :stage, :position, :severity, :file, :line, :description, :action, :rulesCommit)""")
                     .param("id", id.value())
                     .param("stage", stage.name().word())
                     .param("position", position)
@@ -147,6 +152,7 @@ public class ValidationStore {
                     .param("line", finding.line())
                     .param("description", finding.description())
                     .param("action", finding.action().word())
+                    .param("rulesCommit", finding.rulesCommit())
                     .update();
         }
     }
@@ -194,7 +200,7 @@ public class ValidationStore {
 
     private List<Finding> findingsOf(ValidationId id, StageName stage) {
         return store.sql("""
-                        select severity, file, line, description, action from validation_finding
+                        select severity, file, line, description, action, rules_commit from validation_finding
                         where validation_id = :id and stage = :stage order by position""")
                 .param("id", id.value())
                 .param("stage", stage.word())
@@ -203,7 +209,8 @@ public class ValidationStore {
                         row.getString("file"),
                         integerOrNone(row, "line"),
                         row.getString("description"),
-                        FindingAction.named(row.getString("action"))))
+                        FindingAction.named(row.getString("action")),
+                        row.getString("rules_commit")))
                 .list();
     }
 

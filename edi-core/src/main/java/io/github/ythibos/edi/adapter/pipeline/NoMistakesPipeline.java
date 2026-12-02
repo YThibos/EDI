@@ -13,6 +13,7 @@ import io.github.ythibos.edi.adapter.process.Program;
 import io.github.ythibos.edi.adapter.process.ProgramCall;
 import io.github.ythibos.edi.application.port.Pipeline;
 import io.github.ythibos.edi.domain.branch.BranchName;
+import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.Route;
@@ -56,6 +57,11 @@ public class NoMistakesPipeline implements Pipeline {
     @Override
     public Optional<PipelineReview> reviewOf(Path projectClone, BranchName branch) {
         return PipelineReviews.recordedIn(stateDatabase, projectClone, branch, json);
+    }
+
+    @Override
+    public Optional<List<PipelineFinding>> reviewFindingsAt(Path projectClone, BranchName branch, String head) {
+        return PipelineReviews.findingsAt(stateDatabase, projectClone, branch, head, json);
     }
 
     @Override

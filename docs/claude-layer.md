@@ -36,6 +36,10 @@ While work is in flight and no wake stream is live, it ends with "Wait: none" in
 
 A worker starts with [claude/worker/settings.json](../claude/worker/settings.json), the system prompt [claude/worker/system-prompt.md](../claude/worker/system-prompt.md) and a brief written from [claude/worker/brief-template.md](../claude/worker/brief-template.md) (see [Workers](workers.md)).
 
+## Reviewers
+
+A validation's reviewer starts with [claude/reviewer/settings.json](../claude/reviewer/settings.json), with attribution off and only the hooks a reader needs, the system prompt [claude/reviewer/system-prompt.md](../claude/reviewer/system-prompt.md) and the review brief EDI writes for its validation ([validation-reviewer](decisions/validation-reviewer.md)).
+
 ## Skills
 
 The anchor stays small; the procedures live in the skills under [claude/skills/](../claude/skills/).

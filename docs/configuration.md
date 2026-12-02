@@ -51,6 +51,8 @@ A project's entry names:
 - `quickChecks`, the command of its fast checks, which EDI's own validation runs in its Verify stage where the project's CI runs ([validations](decisions/validations.md));
 - `validation`, who validates its changes: `no-mistakes` (the default), `shadow`, where EDI also validates each head a no-mistakes run validates and only records the outcome, or `edi` ([validations](decisions/validations.md)).
 
+A project keeps the rules EDI's reviewer judges its changes by in its own repository, in `.edi/review.md`, one `##` section per set of path globs or `Everywhere` ([validation-reviewer](decisions/validation-reviewer.md)).
+
 `edi project list` shows a project's login when it is not `default`.
 A registry whose entry names a login the machine profile does not name is refused, naming the entry and the login.
 

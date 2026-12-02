@@ -78,10 +78,10 @@ public class TmuxClaudeRuntime implements WorkerRuntime {
     public WorkerWindow launch(Launch launch) {
         LocalHooks.refuseHooksIn(launch.worktree(), json);
         trust.trust(launch.projectClone(), launch.login());
-        Path settings = WorkerSettingsFile.writtenInto(launch.stateDirectory(), ediCommand(), json);
+        Path settings = WorkerSettingsFile.writtenInto(launch.stateDirectory(), ClaudeLayer.settingsOf(launch.kind()), ediCommand(), json);
         List<String> claude = ClaudeCommandLine.of(claudeCode, mise, miseTrust.trusts(launch.projectClone()), launch, settings,
-                ClaudeLayer.read(ClaudeLayer.WORKER_SYSTEM_PROMPT), System.getenv().keySet());
-        OpenedWindow opened = tmux.openWindow(launch.worker().task().value(), launch.worktree(), ClaudeCommandLine.windowEnvironment(launch), claude);
+                ClaudeLayer.systemPromptOf(launch.kind()), System.getenv().keySet());
+        OpenedWindow opened = tmux.openWindow(launch.sessionName(), launch.worktree(), ClaudeCommandLine.windowEnvironment(launch), claude);
         ServerIdentity server = tmux.server();
         return new WorkerWindow(tmux.socket(), server.pid(), server.startedAt(), opened.windowId(), opened.panePid());
     }

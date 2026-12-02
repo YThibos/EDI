@@ -13,7 +13,6 @@ import io.github.ythibos.edi.adapter.store.PipelineReviewStore;
 import io.github.ythibos.edi.adapter.store.TaskCostStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.port.Clock;
-import io.github.ythibos.edi.application.port.Pipeline;
 import io.github.ythibos.edi.application.task.DependantTasks;
 import io.github.ythibos.edi.application.task.TaskStages;
 import io.github.ythibos.edi.application.worker.WorkerContext;
@@ -52,7 +51,7 @@ public class CleanUpTask {
     private final WorkerContext context;
     private final LandedWorkCheck landedWork;
     private final TaskCosts taskCosts;
-    private final Pipeline pipeline;
+    private final PipelineReadings readings;
     private final CopyRetirement retirement;
     private final DependantTasks dependants;
     private final TaskStages stages;
@@ -60,7 +59,7 @@ public class CleanUpTask {
     private final TransactionTemplate transaction;
 
     public CleanUpTask(TaskStore tasks, DeliveryStore deliveries, TaskCostStore costs, PipelineReviewStore reviews,
-            EventLog events, WorkerContext context, LandedWorkCheck landedWork, TaskCosts taskCosts, Pipeline pipeline, CopyRetirement retirement,
+            EventLog events, WorkerContext context, LandedWorkCheck landedWork, TaskCosts taskCosts, PipelineReadings readings, CopyRetirement retirement,
             DependantTasks dependants, TaskStages stages, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.deliveries = deliveries;
@@ -70,7 +69,7 @@ public class CleanUpTask {
         this.context = context;
         this.landedWork = landedWork;
         this.taskCosts = taskCosts;
-        this.pipeline = pipeline;
+        this.readings = readings;
         this.retirement = retirement;
         this.dependants = dependants;
         this.stages = stages;
@@ -145,7 +144,7 @@ public class CleanUpTask {
     }
 
     private PipelineReview reviewOf(Workplace workplace) {
-        return pipeline.reviewOf(workplace.project().projectClone(), workplace.dispatch().branch()).orElse(PipelineReview.unknown());
+        return readings.reviewOf(workplace);
     }
 
     private Task closed(Workplace workplace, Landing landing, TaskCost cost, PipelineReview review, Actor actor) {

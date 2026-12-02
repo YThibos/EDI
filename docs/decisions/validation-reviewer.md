@@ -1,0 +1,94 @@
+# A supervised, read-only reviewer judges each validation against the intent and the project's review rules
+
+**Kind:** Design
+
+## Context
+
+The plan in `docs/research/EDI-105-validation-pipeline.md` replaces no-mistakes in slices, and its second slice adds the Review stage to the validation record ([validations](validations.md)).
+No-mistakes' reviewer is a `claude -p` process: a usage limit ends it and fails the run, it runs beside a fleet already stopped on the limit, and its tokens and findings reach EDI only as readings of its state.
+The captain chose the reviewer to be a supervised EDI session through `WorkerRuntime`, with read-only tools (Q4 A), one review at a time per machine (Q8 A), and a fresh session that never shares the worker's context.
+
+## Decision
+
+`StartValidation` starts every validation with a running Review stage beside Verify, and a validation settles only once both have finished (`Validation.settledOnceEveryStageFinished`), through `FinishedStages`.
+`PinnedWorktrees` creates the worktree at the head for whichever stage needs it first and discards it only once the validation has settled, so Verify and the reviewer share it.
+A reviewer is a `Reviewer` record in `validation_reviewer` (`V43__a_reviewer_judges_each_validation.sql`), one row per validation and round, never a `Worker`: it takes no worker slot, has no inbox and is never resumed as a worker.
+`ReviewerLaunches` launches one reviewer at a time on the machine, for the oldest running validation whose Review stage has no reviewer yet, and none while another reviewer reviews or while any serving worker stands on a usage limit (`Worker.limitPark`).
+It writes the brief, `ReviewBrief`, to the validation's directory: the change from the base commit to the head and its changed paths, the validation's `PipelineIntent`, the sections of the project's review rules that apply to the changed paths, how to judge and how to report.
+The review rules live in the project's `.edi/review.md`, read at the head from the project's clone: each `##` section is headed by comma-separated path globs in backticks, or `Everywhere`, and holds the rules for those paths (`ReviewRules`).
+EDI's own file is seeded from `.no-mistakes.yaml`: its `document.instructions` as `Everywhere`, and each `review.path_instructions` entry as a section of its path.
+The reviewer records the last commit that touched the rules file at the head, and every finding it raises carries that commit (`Finding.rulesCommit`), so the ruleset each finding was judged against is known.
+The launch is a `LaunchKind.REVIEW` through `WorkerRuntime`, named `<task>-review`, in the pinned worktree, on the dispatch rules' `pipeline` route ([pipeline-agent](pipeline-agent.md)), with a fresh session id, the token `WorkerTokens` issues into `EdiHome.reviewerState`, `EDI_ROLE=reviewer` and no worker identity.
+`ClaudeCommandLine` gives it `--tools Bash,Read,Glob`, without `Grep`, whose content search the guard does not see, and `ClaudeLayer` gives it `claude/reviewer/settings.json`, with attribution off and only the `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `Stop` and `StopFailure` hooks, and `claude/reviewer/system-prompt.md`.
+The guard checks a reviewer's tool calls as a worker's, the secret reads and the shell rules, and refuses under `guard.reviewer-reads-only` every file write, and every shell command that is not one of the reading programs of one allowlist (`ReadingPrograms`).
+The reading programs are git with only its reading subcommands, the listing forms of `branch`, `tag`, `stash`, `worktree`, `notes` and `config`, and `remote` alone, with `-v`, `show` or `get-url`, never with an output file or a pager in any abbreviation of the option (`GitReads`), `cat`, `head`, `tail`, `ls`, `find` without an action that writes or runs, `grep`, `rg`, `wc`, `cut`, `tr`, `diff`, `jq`, `stat`, `echo`, `printf`, `cd`, `pwd`, `test` and `[` with only the unary file and string tests, the string and integer comparisons and `!`, `edi review report`, and `sh -c` or `bash -c` with no other option, whose commands are checked in turn.
+Every reading program with an option that writes, runs a program or evaluates text takes only reading options: `rg`, `sort`, `uniq`, `file`, `sed` and `awk` take only the options listed as reading ones (`ReadingOptions`), by their full name, so a preprocessor, a hostname program, a searched archive's decompressor, an output file, a compression program, a script or program file, an in-place edit, a compiled magic file or a loaded library is refused, and so is an abbreviation of any option, and `test` and `[` refuse `-v`, `-R`, `-o`, `-a` and every other operator, whose arguments the shell may evaluate.
+`uniq` takes at most one file, `sed` runs no script with a command that writes or runs (`SedProgram`), and `awk` runs no program whose text holds a `>` or a `|` after a `print` or `printf`, a `system`, a `getline` after a `|`, or an `@` (`AwkProgram`).
+Every other program is refused, and so is a program given by a path, such as `./run.sh`, a shell given a script file, a variable assignment, such as a `GIT_*` or `PAGER` one before git or `printf -v`, and a redirection that writes a file.
+A reviewer's commands run only literal words, so every option the guard judges is the option that runs: a word that holds a command or process substitution, a parameter or arithmetic expansion, an ANSI-C quote such as `$'\x2d'`, whose escapes the shell decodes, or an unquoted glob or brace is refused, while text in single or double quotes stays literal.
+A reviewer's script, and the command string of its `sh -c` or `bash -c`, keep to a plain grammar judged on their raw text (`PlainScripts`), narrow enough that the parser and the shell read it alike, without claiming they agree on every script.
+A script that continues a line with a backslash and a newline is refused, and so is an arithmetic command, a `((` outside single or double quotes, a comment, a `#` outside quotes that starts a word, whose quotes the shell never reads, and any `$` or backtick outside single quotes, so no substitution, expansion or ANSI-C quote opens text whose quoting the guard does not follow, while `$` in single quotes or in the report's body stays literal.
+A script holds at most one here-document, the reviewer's report: on `edi review report`, under a delimiter of letters, digits and underscores wholly in single or double quotes, so its body expands nothing, with its terminator, the delimiter exactly, as the script's last line, and no line of its body equal to the delimiter once its blanks are stripped.
+Every other here-document is refused, such as one under `<<-`, under an unquoted delimiter or fed to a reading program.
+`ClaudeCommandLine` launches the reviewer with git's `safe.bareRepository=explicit` (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_0` and `GIT_CONFIG_VALUE_0`, set after the inherited ones are unset), so a directory the change lays out as a bare repository, whose configuration could name a program, is never one git enters from `git -C` or `cd`.
+A reviewer's token reaches only `/api/hooks/` and `/api/reviews/`, refused otherwise under `access.reviewer-reach`, and stops working once its review is over.
+The reviewer reports once with `edi review report --findings -`: `ReviewReport` refuses under `delivery.review-report` a report that is not `{"findings": [...]}` of findings with a severity, a description and an action, naming the field it refused, and `ReportReview` records the findings, the reviewer's tokens from its transcript and the end of its session, and closes its window.
+The Review stage fails when any finding calls for an action, `fix` or `ask-captain`, and passes otherwise.
+A reviewer that stops before it has reported is turned back by its `Stop` hook with the command to report, at most three times, counted on its record (`Reviewer.refusedStops`); at the fourth stop without a report `EndReview` ends it, fails its Review stage as not run, closes its window and discards the pinned worktree once the validation settles, so the next reviewer can start.
+A reviewer whose `StopFailure` is not a usage limit ends the same way at once; one on a usage limit is left to supervision to park and resume.
+`SupervisionRound` supervises the reviewers in every round (`SuperviseReviewers`): a reviewer whose transcript ends on a usage limit is parked on it, and at the reset the round types one line that resumes it, so its validation stays running; a reviewer whose session is gone fails its Review stage as not run; a reviewer whose validation was superseded is closed.
+On a shadow validation the findings, the round and the tokens stay on the validation and its reviewer, `edi validation status` prints them beside the findings of no-mistakes' review of the same head (`Pipeline.reviewFindingsAt`), and nothing reaches the worker, `task_cost` or `PipelineReviewStore`.
+On a validation of record the findings reach the worker as one inbox message (`ReviewFindingsMessage`), each `ask-captain` finding with a key to raise it as a decision, never one the worker may answer, and `PipelineReadings` takes the pipeline's tokens and its review from the reviewers of the task's validations of record in place of no-mistakes' readings.
+
+## Why
+
+A supervised session pauses on a usage limit and resumes at the reset like a worker, so a limit no longer fails a validation.
+One review at a time, and none while the fleet stands on the limit, keeps EDI's own pipeline from adding sessions to a machine already out of quota.
+A record of its own keeps the reviewer out of the worker's capacity, inbox and recovery, and out of the worker's session: the independence that catches mistakes is the reviewer's.
+Three layers keep the reviewer read-only, because each alone can be got round: the tool set Claude Code offers it, the guard on every tool call and the reach of its token.
+Rules read at the head and stamped with their commit make every finding traceable to the exact rules it was judged against, and a project's rules travel with its code.
+Leaving shadow findings on the validation compares EDI's reviewer with no-mistakes' on the same head without changing a delivery.
+
+## Alternatives rejected
+
+- Running the reviewer as a worker incarnation of the task - it would take a worker slot, receive the worker's inbox and could be resumed into the worker's session.
+- A `claude -p` reviewer as no-mistakes runs it - a usage limit ends the process and fails the run, failure mode 2 of the plan.
+- Relying on `--tools` alone for read-only - Bash stays available, and Bash writes files.
+- Keeping the review rules in the registry - they belong to the project's code and change with it, and the registry is the captain's machine configuration.
+- Letting a shadow reviewer's findings reach the worker - the worker would act on a pipeline that does not yet validate its project.
+- A typed nudge and a 30-minute idle wait for a reviewer that stops without a report - the queue stays blocked meanwhile.
+- Failing the review at the first stop without a report - one early stop would fail a review that only needed telling.
+- Keeping `Grep` and sending it to the guard - that is the EDI-113 gap for workers too and belongs to that item.
+- Keeping `Grep` unguarded - a content search of a secret would pass the guard.
+- Guarding `git -C` and `cd` by path - the guard cannot see which directory is a repository.
+- A denylist of programs extended each review round - the soft kind of rule, and each round found new gaps.
+- Accepting the gap - not for a session that reads untrusted changes.
+- Judging each expanded word as its program would see it - the guard cannot know a variable's value, a command's output or the files a glob matches.
+- Setting aside awk's string and regex literals before judging its program - a literal awk reads otherwise, such as a regex read as a division, hid a pipe into `sh`.
+
+## Consequences
+
+- Good: a usage limit pauses a validation's review instead of failing it, and the fleet's quota is never spent on a review while workers wait for it.
+- Good: every finding names the commit of the rules it was judged against.
+- Bad: a validation now stays running until its reviewer reports, so a shadow project spends a review session per head on top of no-mistakes' own.
+- Bad: a reading tool the allowlist lacks is refused until it is added to `ReadingPrograms`.
+- Bad: the workers' guard shares the parser's here-document gaps, which this change closes for the reviewer only and leaves to the workers' guard: a command substitution inside a parameter or arithmetic expansion of an unquoted here-document body, a delimiter the parser reads otherwise than the shell, such as one with an escaped blank, a quoted blank or an ANSI-C quote, a line continuation that joins a body line into the delimiter, a terminator the parser matches once its blanks are stripped where the shell matches only the exact line, and an arithmetic command `((...))` the parser reads as a subshell, whose `<<` it takes for a here-document.
+
+## When to revisit
+
+When the fix loop lets the worker answer findings and the reviewer re-reads a fix as a delta review, or when a project is cut over from no-mistakes to `edi`.
+
+## How we got here
+
+- 02/12/2026: the reviewer landed as the second slice of the plan in `docs/research/EDI-105-validation-pipeline.md`, with the review rules seeded on EDI from `.no-mistakes.yaml` (EDI-145).
+- 02/12/2026: the tracked `.edi/review.md` collided with the ignored `.edi` symlink to EDI's home beside the source, so on the captain's answer to D158 the path stays the same for every project and the ignore line names `/.edi-home` (EDI-145).
+- 02/12/2026: on the review of this slice the captain chose a `Stop` hook that turns back a reviewer's stop without a report at most three times, and a reviewer without `Grep` (EDI-145).
+- 02/12/2026: on the review of this slice the captain chose that the reviewer's shell runs only the reading programs of one allowlist, after a denylist let through programs the change itself ships (EDI-145).
+- 02/12/2026: the review found options produced by expansions and awk pipes hidden in literals, so a reviewer's commands run only literal words and awk is judged on its raw text (EDI-145).
+- 02/12/2026: the review found options hidden in ANSI-C quotes and sed commands after a label ended by a blank, so a word with an ANSI-C quote is refused and a sed label ends at a blank (EDI-145).
+- 02/12/2026: the review found a command substitution run from an unquoted here-document body, so a reviewer's here-document whose body holds a `$` or a backtick must have a quoted delimiter (EDI-145).
+- 02/12/2026: the review found here-documents the parser ends elsewhere than the shell, through a line continuation or a delimiter that is not a plain word, so a reviewer's scripts keep to a plain grammar (EDI-145).
+- 02/12/2026: the review found terminators matched after stripping blanks and arithmetic commands read as here-documents, so a reviewer's script holds at most one here-document, its report under a quoted delimiter ending the script, and no arithmetic command (EDI-145).
+- 02/12/2026: the review found a quote inside a comment that hid an arithmetic command from the plain grammar, so a reviewer's script holds no comment (EDI-145).
+- 02/12/2026: the review found a quote inside a comment of a command substitution that hid an arithmetic command, so a reviewer's script holds no `$` or backtick outside single quotes (EDI-145).
+- 02/12/2026: the review found `rg --hostname-bin` and `test -v` running code, so `rg` takes only listed reading options and `test` and `[` only reading operators (EDI-145).

@@ -58,6 +58,7 @@ import io.github.ythibos.edi.adapter.store.PlanStore;
 import io.github.ythibos.edi.adapter.store.PresenceStore;
 import io.github.ythibos.edi.adapter.store.PrimarySessionStore;
 import io.github.ythibos.edi.adapter.store.RecoveryCostStore;
+import io.github.ythibos.edi.adapter.store.ReviewerStore;
 import io.github.ythibos.edi.adapter.store.RuleFirings;
 import io.github.ythibos.edi.adapter.store.SparkStore;
 import io.github.ythibos.edi.adapter.store.TaskCostStore;
@@ -111,6 +112,7 @@ import io.github.ythibos.edi.application.delivery.FollowUpDecision;
 import io.github.ythibos.edi.application.delivery.Forges;
 import io.github.ythibos.edi.application.delivery.LandedWorkCheck;
 import io.github.ythibos.edi.application.delivery.ObservePipelines;
+import io.github.ythibos.edi.application.delivery.PipelineReadings;
 import io.github.ythibos.edi.application.delivery.PushedWorkCheck;
 import io.github.ythibos.edi.application.delivery.RecountTaskCosts;
 import io.github.ythibos.edi.application.delivery.RequestStages;
@@ -208,7 +210,13 @@ import io.github.ythibos.edi.application.tracker.TicketProposals;
 import io.github.ythibos.edi.application.tracker.TicketDrifts;
 import io.github.ythibos.edi.application.tracker.Trackers;
 import io.github.ythibos.edi.application.tracker.WalkTicket;
+import io.github.ythibos.edi.application.validation.EndReview;
+import io.github.ythibos.edi.application.validation.FinishedStages;
+import io.github.ythibos.edi.application.validation.PinnedWorktrees;
+import io.github.ythibos.edi.application.validation.ReportReview;
+import io.github.ythibos.edi.application.validation.ReviewerLaunches;
 import io.github.ythibos.edi.application.validation.StartValidation;
+import io.github.ythibos.edi.application.validation.SuperviseReviewers;
 import io.github.ythibos.edi.application.validation.ValidationQueue;
 import io.github.ythibos.edi.application.validation.ValidationStatusQuery;
 import io.github.ythibos.edi.application.validation.VerifyStage;
@@ -298,6 +306,8 @@ public final class TestHome {
     private final PresenceStore presence;
     private final AdoptionStore adoptions;
     private final ValidationStore validations;
+    private final ReviewerStore reviewers;
+    private PinnedWorktrees pinnedWorktrees;
     private ValidationQueue validationQueue;
     private ValidationsQueuedByHand validationsQueuedByHand;
     private String oldPauseResurfaceSeconds = "";
@@ -348,6 +358,7 @@ public final class TestHome {
         this.presence = new PresenceStore(jdbc, _ -> { });
         this.adoptions = new AdoptionStore(jdbc);
         this.validations = new ValidationStore(jdbc);
+        this.reviewers = new ReviewerStore(jdbc);
     }
 
     public static TestHome in(Path directory) throws IOException {
@@ -869,16 +880,16 @@ public final class TestHome {
     }
 
     public CleanUpTask cleanUpTask() {
-        return new CleanUpTask(tasks, deliveries, taskCosts, reviews, events, workerContext(), landedWork(), costCounting(), pipeline, copyRetirement(),
+        return new CleanUpTask(tasks, deliveries, taskCosts, reviews, events, workerContext(), landedWork(), costCounting(), pipelineReadings(), copyRetirement(),
                 dependantTasks(), taskStages(), clock, transaction);
     }
 
     public TaskCosts costCounting() {
-        return new TaskCosts(workers, runtime, pipeline, clock, transaction);
+        return new TaskCosts(workers, runtime, pipelineReadings(), clock, transaction);
     }
 
     public RecountTaskCosts recountTaskCosts() {
-        return new RecountTaskCosts(taskCosts, workerContext(), pipeline, events, clock, transaction);
+        return new RecountTaskCosts(taskCosts, workerContext(), pipelineReadings(), events, clock, transaction);
     }
 
     public CopyRetirement copyRetirement() {
@@ -970,11 +981,47 @@ public final class TestHome {
     }
 
     public VerifyStage verifyStage() {
-        return new VerifyStage(validations, workerContext(), build, publishCheck(), git, home, events, clock, transaction);
+        return new VerifyStage(validations, pinnedWorktrees(), build, publishCheck(), finishedStages(), clock, transaction);
+    }
+
+    public PinnedWorktrees pinnedWorktrees() {
+        if (pinnedWorktrees == null) {
+            pinnedWorktrees = new PinnedWorktrees(validations, workerContext(), git, home, transaction);
+        }
+        return pinnedWorktrees;
+    }
+
+    public FinishedStages finishedStages() {
+        return new FinishedStages(validations, events, clock);
+    }
+
+    public ReviewerStore reviewers() {
+        return reviewers;
+    }
+
+    public ReviewerLaunches reviewerLaunches() {
+        return new ReviewerLaunches(validations, reviewers, workers, workerContext(), pinnedWorktrees(), endReview(), machineProfile(),
+                dispatchRulesFile(), workerTokens(), runtime, git, home, machineBoot(), events, clock, transaction);
+    }
+
+    public SuperviseReviewers superviseReviewers() {
+        return new SuperviseReviewers(reviewers, validations, endReview(), runtime, machineBoot(), events, clock, transaction);
+    }
+
+    public ReportReview reportReview() {
+        return new ReportReview(reviewers, validations, finishedStages(), pinnedWorktrees(), endReview(), runtime, steerWorker(), json, clock, transaction);
+    }
+
+    public EndReview endReview() {
+        return new EndReview(reviewers, validations, finishedStages(), pinnedWorktrees(), runtime, clock, transaction);
+    }
+
+    public PipelineReadings pipelineReadings() {
+        return new PipelineReadings(pipeline, validations, reviewers, transaction);
     }
 
     public ValidationStatusQuery validationStatus() {
-        return new ValidationStatusQuery(tasks, validations, transaction);
+        return new ValidationStatusQuery(tasks, validations, reviewers, workerContext(), pipeline, transaction);
     }
 
     public FakeForge forge() {
@@ -1039,7 +1086,7 @@ public final class TestHome {
     }
 
     public GuardToolCall guardToolCall() {
-        return new GuardToolCall(home, workerContext(), registry, dispatches, machineProfile(), captainsWord(), runtime, events,
+        return new GuardToolCall(home, workerContext(), validations, registry, dispatches, machineProfile(), captainsWord(), runtime, events,
                 firedRules(), clock, transaction);
     }
 

@@ -124,6 +124,15 @@ public class Git {
         return changed;
     }
 
+    public List<String> pathsChangedBetween(Path repository, String base, String head) {
+        return nulSeparated(git(repository, "diff", "--name-only", "-z", "--no-renames", base, head, "--")).stream().sorted().toList();
+    }
+
+    public Optional<String> lastCommitTouching(Path repository, String head, String path) {
+        String commit = git(repository, "rev-list", "-1", head, "--", path).strip();
+        return commit.isEmpty() ? Optional.empty() : Optional.of(commit);
+    }
+
     public String headSummary(Path worktree) {
         return git(worktree, "log", "-1", "--format=%h %s").strip();
     }

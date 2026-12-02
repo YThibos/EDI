@@ -269,3 +269,11 @@ Read on Claude Code 2.1.322 on WSL2, 13/11/2026, for the anchor's channel ([prim
 - `claude --help` says the system prompt, an appended one included, is recorded on the conversation's first request and reused on every later request and resume until a compaction (`--system-prompt-snapshot`, on by default).
 
 Not verified here: a custom output style read from `.claude/output-styles/` in the session's working directory, and a background relaunch of a session started with it, since a worker's guard refuses writing under any `.claude` directory; the captain's live check after `edi up` covers both, and the digest's first line says when the anchor cannot be in the session.
+
+## The reviewer's tool set, on 2.1.334
+
+Read from `claude --help` on Claude Code 2.1.334 on WSL2 Ubuntu 24.04, 02/12/2026, for the validation's reviewer ([validation-reviewer](../decisions/validation-reviewer.md)); no live session was run for it.
+
+| Flag | Result on 2.1.334 |
+| --- | --- |
+| `--tools <tools...>` | Documented as the built-in tools to make available: `""` for none, `default` for the default set, or tool names such as `Bash,Edit,Read`. EDI passes one comma-separated value and follows it with another flag. |

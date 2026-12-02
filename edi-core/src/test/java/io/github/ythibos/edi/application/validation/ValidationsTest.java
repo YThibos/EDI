@@ -29,6 +29,7 @@ import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.validation.CommandEvidence;
 import io.github.ythibos.edi.domain.validation.Finding;
 import io.github.ythibos.edi.domain.validation.FindingAction;
+import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.StageState;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
@@ -79,6 +80,7 @@ class ValidationsTest {
         pipelineValidates(LAMP, head, "review");
         pipelineValidates(LAMP, head, "test");
         home.verifyTheQueuedValidations();
+        reviewedWithoutFindings(home);
 
         Validation validation = onlyValidationOf(LAMP);
         assertThat(validation.role()).isEqualTo(ValidationRole.SHADOW);
@@ -95,8 +97,9 @@ class ValidationsTest {
         assertThat(build.commandsRun()).containsExactly(QUICK_CHECKS);
         assertThat(build.worktreesRunIn()).containsExactly(home.home().pinnedWorktreeOf(validation.id()));
         assertThat(home.home().pinnedWorktreeOf(validation.id())).doesNotExist();
-        assertThat(home.eventTypesOf(LAMP)).containsSubsequence("ValidationStarted", "StageFinished", "ValidationPassed")
-                .doesNotContain("FindingsRaised");
+        assertThat(validation.review().state()).isEqualTo(StageState.PASSED);
+        assertThat(home.eventTypesOf(LAMP)).containsSubsequence("ValidationStarted", "StageFinished", "ReviewerLaunched", "StageFinished",
+                "ValidationPassed").doesNotContain("FindingsRaised");
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.WORKING);
         assertThat(home.inbox().allOf(LAMP)).isEmpty();
     }
@@ -109,8 +112,11 @@ class ValidationsTest {
 
         pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"), "review");
         home.verifyTheQueuedValidations();
+        ValidationOutcome whileReviewing = onlyValidationOf(LAMP).outcome();
+        reviewedWithoutFindings(home);
 
         Validation validation = onlyValidationOf(LAMP);
+        assertThat(whileReviewing).isEqualTo(ValidationOutcome.RUNNING);
         assertThat(validation.outcome()).isEqualTo(ValidationOutcome.FAILED);
         assertThat(validation.verify().findings()).extracting(Finding::action).containsExactly(FindingAction.FIX);
         assertThat(validation.verify().findings()).extracting(Finding::description)
@@ -193,6 +199,7 @@ class ValidationsTest {
 
         pipelineValidates(LAMP, next, "review");
         home.verifyTheQueuedValidations();
+        reviewedWithoutFindings(home);
 
         assertThat(home.validations().of(LAMP)).extracting(Validation::outcome).containsExactly(ValidationOutcome.SUPERSEDED, ValidationOutcome.PASSED);
         assertThat(build.worktreesRunIn()).containsExactly(home.home().pinnedWorktreeOf(new ValidationId(2)));
@@ -211,6 +218,7 @@ class ValidationsTest {
         TestHome restarted = home.restarted().buildingWith(build).queueingValidationsByHand();
         restarted.validationQueue().resumeTheUnfinished();
         restarted.verifyTheQueuedValidations();
+        reviewedWithoutFindings(restarted);
 
         assertThat(cutShort).extracting(CommandEvidence::isRecorded).containsExactly(true, false, false);
         assertThat(cutShort.get(1).started()).isNotNull();
@@ -235,6 +243,7 @@ class ValidationsTest {
 
         pipelineValidates(LAMP, committed(LAMP, "brass.txt", "HRN-3 Polish the brass"), "review");
         home.verifyTheQueuedValidations();
+        reviewedWithoutFindings(home);
 
         assertThat(keptForTheResume).isTrue();
         assertThat(home.validations().of(LAMP)).extracting(Validation::outcome).containsExactly(ValidationOutcome.SUPERSEDED, ValidationOutcome.PASSED);
@@ -263,8 +272,11 @@ class ValidationsTest {
         boolean keptAfterTheStop = pinned.toFile().isDirectory();
         restarted.validationQueue().resumeTheUnfinished();
         restarted.verifyTheQueuedValidations();
+        boolean keptForTheReview = pinned.toFile().isDirectory();
+        reviewedWithoutFindings(restarted);
 
         assertThat(stoppedWithTheCore).isTrue();
+        assertThat(keptForTheReview).isTrue();
         assertThat(afterTheStop).isEqualTo(ValidationOutcome.RUNNING);
         assertThat(keptAfterTheStop).isTrue();
         assertThat(restarted.validations().latestOf(LAMP).orElseThrow().outcome()).isEqualTo(ValidationOutcome.PASSED);
@@ -317,6 +329,11 @@ class ValidationsTest {
             verify = verify.withEvidence(unrecorded.startedAt(TestHome.START).exitedWith(0, TestHome.START.plusSeconds(1)));
         }
         home.validations().save(validation.withStage(verify));
+    }
+
+    private static void reviewedWithoutFindings(TestHome reviewing) {
+        Reviewer reviewer = reviewing.reviewerLaunches().launchTheNextInTurn().orElseThrow();
+        reviewing.reportReview().report(reviewer.validation(), "{\"findings\": []}");
     }
 
     private Validation onlyValidationOf(TaskId task) {

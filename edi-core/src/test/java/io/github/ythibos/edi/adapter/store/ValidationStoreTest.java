@@ -56,9 +56,9 @@ class ValidationStoreTest {
         Validation started = started(new ValidationId(1), "2222");
         Validation concluded = started.withStage(new ValidationStage(StageName.VERIFY, StageState.FAILED,
                 List.of(QUICK_CHECKS.startedAt(TestHome.START).exitedWith(1, TestHome.START.plusSeconds(190)), PUBLISH_CHECK.startedAt(TestHome.START)),
-                List.of(new Finding(FindingSeverity.ERROR, null, null, "the quick checks exited 1", FindingAction.FIX),
-                        new Finding(FindingSeverity.WARNING, "src/Lamp.java", 12, "A long method.", FindingAction.NOTE))))
-                .concluded();
+                List.of(Finding.raised(FindingSeverity.ERROR, null, null, "the quick checks exited 1", FindingAction.FIX),
+                        Finding.raised(FindingSeverity.WARNING, "src/Lamp.java", 12, "A long method.", FindingAction.NOTE))))
+                .settledOnceEveryStageFinished();
 
         home.inOneTransaction(() -> {
             validations.save(started);
@@ -78,7 +78,7 @@ class ValidationStoreTest {
 
         Optional<Validation> latest = home.transaction().execute(_ -> validations.latestOf(LAMP));
         List<Validation> every = home.transaction().execute(_ -> validations.of(LAMP));
-        List<ValidationId> running = home.transaction().execute(_ -> validations.running());
+        List<ValidationId> running = home.transaction().execute(_ -> validations.verifying());
         assertThat(latest).map(Validation::head).contains("3333");
         assertThat(every).extracting(Validation::outcome).containsExactly(ValidationOutcome.SUPERSEDED, ValidationOutcome.RUNNING);
         assertThat(running).containsExactly(new ValidationId(2));

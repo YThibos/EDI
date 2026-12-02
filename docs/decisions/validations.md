@@ -23,8 +23,9 @@ A head that does not descend from the head of the task's previous validation is 
 `VerifyPlan` decides the stage's commands from the registry entry: the quick checks where the project's CI runs; where it does not, the verify command and the native quick build when the project registers one; and always `edi publish-check` over the base commit to the head, which `VerifyStage` runs in the core on the project's clone.
 The plan's wording, the native quick build "when `NativeImageInput` says the change can reach the image", could not be applied by code: `NativeImageInput` is a list a worker judges, and a path classifier is rejected ([local-native-builds](local-native-builds.md)), so the captain chose to run the native quick build on every Verify of such a project.
 `VerifyStage` runs the other commands through `ProjectBuild` in a detached worktree pinned at the head (`EdiHome.pinnedWorktreeOf`), writes each log under the task's `validations/<n>` directory and records each command's start and exit as it happens.
-It keeps the pinned worktree only while a stop cuts the stage short, and a validation superseded before it resumes goes through the queue once more, so its worktree is discarded.
-`ValidationQueue` runs one Verify at a time on the machine, on its own virtual thread, and `SupervisionRound` hands it every running validation in every round, so after a core start a stage a stop cut short runs again only the commands without a recorded exit.
+`PinnedWorktrees` keeps the pinned worktree until the validation has settled, so the reviewer judges the same commit in it ([validation-reviewer](validation-reviewer.md)), and a validation superseded before it resumes goes through the queue once more, so its worktree is discarded.
+`ValidationQueue` runs one Verify at a time on the machine, on its own virtual thread, and `SupervisionRound` hands it every running validation whose Verify stage still runs in every round, so after a core start a stage a stop cut short runs again only the commands without a recorded exit.
+A validation settles once every stage has finished, Verify and the reviewer's Review ([validation-reviewer](validation-reviewer.md)), and fails when either stage failed.
 A shadow validation only records: it moves no stage, refuses no done and sends the worker nothing, and briefs do not change.
 
 ## Why
@@ -60,3 +61,4 @@ When a project is cut over from no-mistakes to `edi`, or when its native quick b
 
 - 02/12/2026: the record, the Verify stage, `edi validate`, `edi validation status` and the `shadow` setting landed as the first slice of the plan in `docs/research/EDI-105-validation-pipeline.md` (EDI-144).
 - 02/12/2026: the captain chose to run the native quick build on every Verify of a project whose CI does not run and that registers one, since the plan's "when `NativeImageInput` says" could not be applied by code (EDI-144).
+- 02/12/2026: the Review stage runs beside Verify, the validation settles once both have finished, and the pinned worktree is kept until then (EDI-145).

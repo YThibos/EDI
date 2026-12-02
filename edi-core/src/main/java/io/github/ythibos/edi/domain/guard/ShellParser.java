@@ -32,6 +32,8 @@ final class ShellParser {
     private int position;
     private int openSubshells;
     private boolean closed;
+    private final List<HereDocuments.HereDocument> hereDocuments = new ArrayList<>();
+    private int bodiesStart = -1;
 
     private ShellParser(String text, int start, int nesting, boolean substitution) {
         if (nesting > DEEPEST_NESTING) {
@@ -47,6 +49,12 @@ final class ShellParser {
         ShellParser parser = new ShellParser(text, 0, nesting, false);
         parser.parse();
         return parser.commands;
+    }
+
+    static HereDocuments hereDocumentsIn(String text) {
+        ShellParser parser = new ShellParser(text, 0, 0, false);
+        parser.parse();
+        return new HereDocuments(parser.hereDocuments, parser.bodiesStart < 0 ? text.length() : parser.bodiesStart);
     }
 
     private void parse() {
@@ -125,6 +133,7 @@ final class ShellParser {
     }
 
     private void readHeredocDelimiter() {
+        int written = position;
         if (!atEnd() && current() == '-') {
             position++;
         }
@@ -141,6 +150,11 @@ final class ShellParser {
             position++;
         }
         heredocs.add(new Heredoc(delimiter.toString(), !quoted));
+        hereDocuments.add(new HereDocuments.HereDocument(text.substring(written, position), programOfTheCurrentCommand()));
+    }
+
+    private String programOfTheCurrentCommand() {
+        return words.isEmpty() ? "" : words.getFirst().text();
     }
 
     private String redirectionOperator() {
@@ -153,6 +167,9 @@ final class ShellParser {
     }
 
     private void readHeredocBodies() {
+        if (!heredocs.isEmpty() && bodiesStart < 0) {
+            bodiesStart = position;
+        }
         while (!heredocs.isEmpty() && !atEnd()) {
             Heredoc heredoc = heredocs.peek();
             int lineEnd = lineEndFrom(position);
@@ -297,7 +314,7 @@ final class ShellParser {
             if (current() == '\\' && position + 1 < text.length()) {
                 position++;
             }
-            written.quoted(current());
+            written.quotedAnsiC(current());
             position++;
         }
         position = Math.min(position + 1, text.length());
@@ -414,6 +431,7 @@ final class ShellParser {
 
         private final StringBuilder text = new StringBuilder();
         private final StringBuilder pattern = new StringBuilder();
+        private boolean ansiCQuoted;
 
         void open(char character) {
             text.append(character);
@@ -432,12 +450,17 @@ final class ShellParser {
             pattern.append(character);
         }
 
+        void quotedAnsiC(char character) {
+            ansiCQuoted = true;
+            quoted(character);
+        }
+
         String text() {
             return text.toString();
         }
 
         ShellWord word(List<ShellCommand> substitutions, Redirection redirection) {
-            return new ShellWord(text(), pattern.toString(), substitutions, redirection);
+            return new ShellWord(text(), pattern.toString(), substitutions, redirection, ansiCQuoted);
         }
     }
 }

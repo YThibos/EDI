@@ -124,7 +124,8 @@ public class StartValidation {
         validations.latestOf(task).filter(Validation::isRunning).map(Validation::superseded).ifPresent(validations::save);
         Validation begun = new Validation(validations.nextId(), task, subject.head(), subject.target(), subject.baseCommit(),
                 intentOf(subject.workplace()), subject.role(), List.of(), ValidationOutcome.RUNNING, now);
-        Validation started = begun.startingItsStage(ValidationStage.verifying(plannedEvidence(subject.workplace(), begun)));
+        Validation started = begun.startingItsStage(ValidationStage.reviewing())
+                .startingItsStage(ValidationStage.verifying(plannedEvidence(subject.workplace(), begun)));
         validations.save(started);
         events.record(new ValidationStarted(started), actor, now);
         return started;

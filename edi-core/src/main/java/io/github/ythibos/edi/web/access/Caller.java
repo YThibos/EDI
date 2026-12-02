@@ -9,6 +9,7 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.Standing;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
 public sealed interface Caller {
@@ -23,6 +24,7 @@ public sealed interface Caller {
         return switch (this) {
             case Primary _, Standby _, Terminal _ -> Actor.PRIMARY;
             case WorkerCaller caller -> Actor.worker(caller.worker());
+            case ReviewerCaller caller -> Actor.reviewerOf(caller.validation());
             case Captain _ -> Actor.CAPTAIN;
         };
     }
@@ -38,6 +40,9 @@ public sealed interface Caller {
         if (this instanceof WorkerCaller) {
             throw new NotPermitted(command + " is the primary's to run; a worker reports through edi status and reads edi inbox.");
         }
+        if (this instanceof ReviewerCaller) {
+            throw new NotPermitted(command + " is the primary's to run; " + ReviewerCaller.REACH);
+        }
         if (this instanceof Captain) {
             throw new NotPermitted(command + " is the primary's to run; the console answers decisions and asks for re-checks.");
         }
@@ -50,13 +55,13 @@ public sealed interface Caller {
     default WorkerId requireWorker(String command) {
         return switch (this) {
             case WorkerCaller caller -> caller.worker();
-            case Primary _, Standby _, Terminal _, Captain _ ->
+            case Primary _, Standby _, Terminal _, Captain _, ReviewerCaller _ ->
                     throw new NotPermitted(command + " is a worker's command: it runs under the token a worker gets at launch.");
         };
     }
 
     default void requireTheHomeToken(String command) {
-        if (this instanceof WorkerCaller || this instanceof Captain) {
+        if (this instanceof WorkerCaller || this instanceof ReviewerCaller || this instanceof Captain) {
             throw new NotPermitted(command + " runs under the EDI home's own token, in the captain's terminal or the primary session.");
         }
     }
@@ -65,11 +70,17 @@ public sealed interface Caller {
         if (this instanceof Captain) {
             throw new NotPermitted(request + " is recorded by the primary or a worker, never from the console.");
         }
+        if (this instanceof ReviewerCaller) {
+            throw new NotPermitted(request + " is recorded by the primary or a worker; " + ReviewerCaller.REACH);
+        }
     }
 
     default void requireThePrimaryOrTheCaptain(String request) {
         if (this instanceof WorkerCaller) {
             throw new NotPermitted(request + " is the primary's and the captain's to read; a worker reads its brief and edi inbox.");
+        }
+        if (this instanceof ReviewerCaller) {
+            throw new NotPermitted(request + " is the primary's and the captain's to read; " + ReviewerCaller.REACH);
         }
     }
 
@@ -91,7 +102,7 @@ public sealed interface Caller {
         return switch (this) {
             case Primary primary -> Optional.ofNullable(primary.session());
             case Standby standby -> Optional.of(standby.session());
-            case Terminal _, WorkerCaller _, Captain _ -> Optional.empty();
+            case Terminal _, WorkerCaller _, ReviewerCaller _, Captain _ -> Optional.empty();
         };
     }
 
@@ -121,6 +132,11 @@ public sealed interface Caller {
     }
 
     record WorkerCaller(WorkerId worker) implements Caller {
+    }
+
+    record ReviewerCaller(ValidationId validation) implements Caller {
+
+        public static final String REACH = "a reviewer only answers its hooks and reports with edi review report.";
     }
 
     record Captain() implements Caller {

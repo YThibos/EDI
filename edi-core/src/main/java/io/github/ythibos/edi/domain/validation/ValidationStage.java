@@ -16,6 +16,10 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
         return new ValidationStage(StageName.VERIFY, StageState.RUNNING, planned, List.of());
     }
 
+    public static ValidationStage reviewing() {
+        return new ValidationStage(StageName.REVIEW, StageState.RUNNING, List.of(), List.of());
+    }
+
     public List<CommandEvidence> commandsToRun() {
         return evidence.stream().filter(command -> !command.isRecorded()).toList();
     }
@@ -27,6 +31,10 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
     public ValidationStage finished() {
         List<Finding> failures = evidence.stream().filter(command -> !command.passed()).map(Finding::ofAFailedCheck).toList();
         return new ValidationStage(name, failures.isEmpty() ? StageState.PASSED : StageState.FAILED, evidence, failures);
+    }
+
+    public ValidationStage reviewed(List<Finding> raised) {
+        return new ValidationStage(name, raised.stream().anyMatch(Finding::callsForAction) ? StageState.FAILED : StageState.PASSED, evidence, raised);
     }
 
     public ValidationStage couldNotRun(String why) {
