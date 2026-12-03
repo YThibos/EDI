@@ -35,6 +35,18 @@ public record TicketProposal(TaskId task, TicketDraft draft, List<Ticket> candid
         return new DecisionCard(title(), "I could not carry out the earlier answer: " + because + "\n" + context(), options(), recommendation());
     }
 
+    public void requireItsOwnChoicesOn(DecisionCard raised) {
+        DecisionCard own = card();
+        if (!raised.asksTheSameAs(own)) {
+            return;
+        }
+        List<String> differences = raised.howItsChoicesDifferFrom(own);
+        if (!differences.isEmpty()) {
+            throw new Refusal(Rule.TICKET_CHOICE, "The ticket decision for " + task + " offers its proposal's own choices, and this card differs: "
+                    + String.join("; ", differences) + ".");
+        }
+    }
+
     public TicketChoice choiceFor(CaptainAnswer answer) {
         return choiceFor(answer.option());
     }

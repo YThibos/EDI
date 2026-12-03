@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.domain.decision;
 
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
@@ -45,6 +46,15 @@ public record DecisionCard(String title, String context, List<DecisionOption> op
         return title.equals(other.title);
     }
 
+    public List<String> howItsChoicesDifferFrom(DecisionCard other) {
+        if (options.size() != other.options.size()) {
+            return List.of("it offers " + options.size() + " options, not " + other.options.size());
+        }
+        return IntStream.range(0, options.size()).boxed()
+                .flatMap(position -> differencesBetween(position, options.get(position), other.options.get(position)))
+                .toList();
+    }
+
     public boolean authorises(OptionKey chosen, CaptainWordAct act) {
         return options.stream().anyMatch(option -> option.key().equals(chosen) && option.authorises(act));
     }
@@ -55,5 +65,17 @@ public record DecisionCard(String title, String context, List<DecisionOption> op
 
     private static boolean offers(List<DecisionOption> options, OptionKey key) {
         return options.stream().anyMatch(option -> option.key().equals(key));
+    }
+
+    private static Stream<String> differencesBetween(int position, DecisionOption offered, DecisionOption expected) {
+        Stream<String> key = offered.key().equals(expected.key()) ? Stream.empty()
+                : Stream.of("its option " + (position + 1) + " is " + offered.key() + ", not " + expected.key());
+        Stream<String> authorisation = offered.authorises() == expected.authorises() ? Stream.empty()
+                : Stream.of("its option " + offered.key() + " authorises " + authorisationOf(offered) + ", not " + authorisationOf(expected));
+        return Stream.concat(key, authorisation);
+    }
+
+    private static String authorisationOf(DecisionOption option) {
+        return option.authorises() == null ? "nothing" : option.authorises().word();
     }
 }

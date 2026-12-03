@@ -580,7 +580,7 @@ public final class TestHome {
     }
 
     public RaiseDecision raiseDecision() {
-        return new RaiseDecision(tasks, decisions, events, clock, transaction);
+        return new RaiseDecision(tasks, decisions, ticketProposals, events, clock, transaction);
     }
 
     public DecisionRoundQuery decisionRounds() {
