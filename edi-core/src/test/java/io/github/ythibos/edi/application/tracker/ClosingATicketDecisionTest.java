@@ -66,7 +66,7 @@ class ClosingATicketDecisionTest {
     @Test
     void theCaptainsDropWordDropsATaskWhoseTicketDecisionIsOpenAndClosesTheDecision() {
         CallingSession session = session("Drop the lamps.");
-        home.captainsWord().record(session, new Citation.Verbatim("Drop the lamps."), THE_LAMPS, null, Actor.PRIMARY);
+        home.captainsWord().record(session, new Citation.Verbatim("Drop the lamps."), THE_LAMPS, null, null, Actor.PRIMARY);
 
         Task dropped = home.dropTask().drop(THE_LAMPS, false, session, Actor.PRIMARY).task();
 
@@ -85,7 +85,7 @@ class ClosingATicketDecisionTest {
         CallingSession session = session("B, create it");
         home.answerDecision().answer(THE_LAMPS, new GivenAnswer("B, create it", new OptionKey('B'), "", AnswerChannel.CHAT), Actor.PRIMARY);
         home.primaryHooks().promptSubmitted(session.id(), "Drop the lamps after all.");
-        home.captainsWord().record(session, new Citation.Verbatim("Drop the lamps after all."), THE_LAMPS, null, Actor.PRIMARY);
+        home.captainsWord().record(session, new Citation.Verbatim("Drop the lamps after all."), THE_LAMPS, null, null, Actor.PRIMARY);
 
         home.dropTask().drop(THE_LAMPS, false, session, Actor.PRIMARY);
         home.ticketProposals().settleEveryAnswered();
@@ -159,7 +159,7 @@ class ClosingATicketDecisionTest {
     @Test
     void refusesTheDropWhileAnotherDecisionWaitsBesideTheTicketDecision() {
         CallingSession session = session("Drop the lamps.");
-        home.captainsWord().record(session, new Citation.Verbatim("Drop the lamps."), THE_LAMPS, null, Actor.PRIMARY);
+        home.captainsWord().record(session, new Citation.Verbatim("Drop the lamps."), THE_LAMPS, null, null, Actor.PRIMARY);
         DecisionNumber ticket = home.decisions().ofTask(LAMPS).orElseThrow().number();
         DecisionNumber bulb = home.raiseDecision().raise(THE_LAMPS, Cards.card("Which bulb?"), Actor.PRIMARY);
 

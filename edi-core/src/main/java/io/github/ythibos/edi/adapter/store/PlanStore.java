@@ -4,6 +4,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -51,6 +52,16 @@ public class PlanStore {
                 .optional()
                 .orElseThrow(() -> new UnknownPlan(key));
         return new Plan(heading, slicesOf(key));
+    }
+
+    public Optional<PlanHeading> headingOfTheSlice(TaskId task) {
+        return store.sql("""
+                        select plan.work_key, title, project, report, go, go_session, go_message, capacity, effort
+                        from plan join plan_slice on plan_slice.plan_key = plan.work_key
+                        where plan_slice.task_id = :task""")
+                .param("task", task.value())
+                .query((row, _) -> heading(row))
+                .optional();
     }
 
     public List<WorkKey> withQueuedSlices() {
