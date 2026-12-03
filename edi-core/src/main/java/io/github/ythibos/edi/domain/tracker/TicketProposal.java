@@ -35,6 +35,14 @@ public record TicketProposal(TaskId task, TicketDraft draft, List<Ticket> candid
         return new DecisionCard(title(), "I could not carry out the earlier answer: " + because + "\n" + context(), options(), recommendation());
     }
 
+    public void requireItsTitleKept(DecisionCard waiting, DecisionCard raised) {
+        DecisionCard own = card();
+        if (waiting.asksTheSameAs(own) && !raised.asksTheSameAs(own)) {
+            throw new Refusal(Rule.TICKET_CHOICE, "The ticket decision for " + task
+                    + " is raised again only under its proposal's title: " + own.title() + ".");
+        }
+    }
+
     public void requireItsOwnOptionsOn(DecisionCard raised) {
         DecisionCard own = card();
         if (raised.asksTheSameAs(own)) {

@@ -18,6 +18,7 @@ import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionRaised;
 import io.github.ythibos.edi.domain.task.Task;
+import io.github.ythibos.edi.domain.tracker.ProposedTicket;
 
 @Service
 public class RaiseDecision {
@@ -43,8 +44,9 @@ public class RaiseDecision {
         return transaction.execute(_ -> {
             Instant now = clock.now();
             Task task = tasks.get(reference);
-            requireTheTicketOptionsOn(task, card);
-            Decision decision = decisionOn(reference, task, card, now);
+            Optional<Decision> waiting = waitingDecision(reference, task, card);
+            requireTheTicketCardOn(task, waiting, card);
+            Decision decision = raisedOn(waiting, task, card, now);
             decisions.save(decision);
             tasks.update(heldUntilItIsAnswered(task, decision));
             events.record(new DecisionRaised(task.id(), decision.number(), card), actor, now);
@@ -52,15 +54,8 @@ public class RaiseDecision {
         });
     }
 
-    private void requireTheTicketOptionsOn(Task task, DecisionCard card) {
-        proposals.of(task.id()).filter(proposed -> !proposed.isSettled()).ifPresent(proposed -> proposed.proposal().requireItsOwnOptionsOn(card));
-    }
-
-    private Decision decisionOn(TaskReference reference, Task task, DecisionCard card, Instant now) {
-        return openDecisionNamedBy(reference)
-                .or(() -> openDecisionAskingTheSameAs(card, task))
-                .map(waiting -> waiting.reraised(card, now))
-                .orElseGet(() -> Decision.raised(decisions.nextNumber(), task.id(), card, now));
+    private Optional<Decision> waitingDecision(TaskReference reference, Task task, DecisionCard card) {
+        return openDecisionNamedBy(reference).or(() -> openDecisionAskingTheSameAs(card, task));
     }
 
     private Optional<Decision> openDecisionNamedBy(TaskReference reference) {
@@ -72,6 +67,17 @@ public class RaiseDecision {
                 .filter(Decision::isOpen)
                 .filter(open -> open.card().asksTheSameAs(card))
                 .findFirst();
+    }
+
+    private void requireTheTicketCardOn(Task task, Optional<Decision> waiting, DecisionCard card) {
+        proposals.of(task.id()).filter(proposed -> !proposed.isSettled()).map(ProposedTicket::proposal).ifPresent(proposal -> {
+            waiting.ifPresent(open -> proposal.requireItsTitleKept(open.card(), card));
+            proposal.requireItsOwnOptionsOn(card);
+        });
+    }
+
+    private Decision raisedOn(Optional<Decision> waiting, Task task, DecisionCard card, Instant now) {
+        return waiting.map(open -> open.reraised(card, now)).orElseGet(() -> Decision.raised(decisions.nextNumber(), task.id(), card, now));
     }
 
     private static Task heldUntilItIsAnswered(Task task, Decision decision) {
