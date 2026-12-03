@@ -36,7 +36,8 @@ class CaptainsDeltaQueryTest {
     @BeforeEach
     void prepareAHomeWithALamp() throws IOException {
         home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
-        home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queued("choose-lamp", TaskKind.CAPTAIN, "harness", null)));
+        home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queued("choose-lamp", TaskKind.CAPTAIN, "harness", null),
+                WorkerFixtures.queued("survey-lamps", TaskKind.SCOUT, "harness", null)));
     }
 
     @Test
@@ -80,6 +81,20 @@ class CaptainsDeltaQueryTest {
     }
 
     @Test
+    void holdsAScoutsReportReadyButNotAShipHandedOverBeforeItsRequestIsReady() {
+        at("18:15");
+        home.recordTheCaptainsLook().ofTheConsolePageInView();
+        at("18:20");
+        lamp().handedOver();
+        at("18:30");
+        WorkEvents.of(home, "survey-lamps").handedOver();
+
+        assertThat(home.captainsDelta().sinceTheLastLook())
+                .extracting(CaptainVisibleChange::kind, CaptainVisibleChange::title, CaptainVisibleChange::at)
+                .containsExactly(tuple(Kind.REPORT_READY, "Work on survey-lamps", instant("18:30")));
+    }
+
+    @Test
     void leavesOutADecisionTheCaptainAnsweredInTheChat() {
         home.raiseDecision().raise(TaskReference.parse("choose-lamp"), Cards.card("Which lamp?"), Actor.PRIMARY);
         at("18:15");
@@ -92,7 +107,7 @@ class CaptainsDeltaQueryTest {
     }
 
     @Test
-    void countsTheLatestOfTheReportAndThePageAsTheLook() {
+    void countsTheLastLookWhereverTheCaptainLooked() {
         at("18:10");
         home.recordTheCaptainsLook().ofTheConsolePageInView();
         at("18:20");

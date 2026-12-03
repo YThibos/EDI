@@ -9,8 +9,4 @@ public record CaptainsLook(LookSource source, Instant at) {
         Objects.requireNonNull(source, "A look names what the captain looked at.");
         Objects.requireNonNull(at, "A look records when the captain looked.");
     }
-
-    public CaptainsLook laterOf(CaptainsLook other) {
-        return other.at.isAfter(at) ? other : this;
-    }
 }

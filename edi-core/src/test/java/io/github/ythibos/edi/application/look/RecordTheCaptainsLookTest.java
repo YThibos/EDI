@@ -76,16 +76,15 @@ class RecordTheCaptainsLookTest {
     }
 
     @Test
-    void keepsOneLookPerSourceAndTheLaterOfTheTwoAsTheLatest() {
+    void keepsOnlyTheLastLookWhereverTheCaptainLooked() {
         UUID session = startedSession();
         home.primaryHooks().promptSubmitted(session, "How is the lamp?");
         home.primaryHooks().reportRendered(session);
         home.clock().advance(Duration.ofMinutes(1));
-        home.recordTheCaptainsLook().ofTheConsolePageInView();
-        home.clock().advance(Duration.ofMinutes(1));
-        home.primaryHooks().reportRendered(session);
 
-        assertThat(home.captainsLooks().latest()).contains(new CaptainsLook(LookSource.REPORT, home.clock().now()));
+        home.recordTheCaptainsLook().ofTheConsolePageInView();
+
+        assertThat(home.captainsLooks().latest()).contains(new CaptainsLook(LookSource.PAGE, home.clock().now()));
     }
 
     private UUID startedSession() {

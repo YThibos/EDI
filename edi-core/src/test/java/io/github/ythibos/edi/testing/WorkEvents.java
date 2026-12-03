@@ -111,6 +111,10 @@ public final class WorkEvents {
         return recorded(new DraftMerged(task, DRAFT, "3333"), Actor.CORE);
     }
 
+    public WorkEvents handedOver() {
+        return stageChanged(TaskStage.WORKING, TaskStage.DELIVERED, "its worker reported done");
+    }
+
     public WorkEvents readyForReview() {
         return stageChanged(TaskStage.DELIVERED, TaskStage.READY, "its request is ready for review");
     }

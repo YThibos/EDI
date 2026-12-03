@@ -80,3 +80,4 @@ When the console must run without the core, more than a few pages stay open, the
 - 18/11/2026: a session that finds an earlier one still holding the primary role, as after an outage, stands by and opened no page, so a fresh `edi up` opens it whatever the standing, `edi up --no-board` leaves it closed, and every digest says whether its start opened it (EDI-287).
 - 24/11/2026: what landed recently moved from the bottom of the sitrep page to a Landed tab at `/landed` with its count, and the page ticks what is dealt with off the captain's list (EDI-330).
 - 24/11/2026: a task waits on several decisions and holds at once, so the task panel lists every decision under its Decisions tab and every hold in its Held fact (EDI-87).
+- 03/12/2026: the sitrep page tells the core when the captain looks at it, on opening, on focus and on coming back into view, so his last look is recorded (EDI-90).

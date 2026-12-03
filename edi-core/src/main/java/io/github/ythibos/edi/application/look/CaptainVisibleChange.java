@@ -17,6 +17,7 @@ public record CaptainVisibleChange(Kind kind, TaskId task, String title, String 
     public enum Kind {
         LANDED,
         READY,
+        REPORT_READY,
         FAILED,
         BLOCKED,
         CHANGING,
@@ -36,6 +37,10 @@ public record CaptainVisibleChange(Kind kind, TaskId task, String title, String 
             case "DecisionAnswered" -> kindOfAnswerGivenIn(AnswerChannel.named(event.text("channel")));
             default -> Setback.isOne(event) ? Optional.of(Kind.FAILED) : Optional.empty();
         };
+    }
+
+    public static boolean isAHandOver(LoggedEvent event) {
+        return event.type().equals("StageChanged") && TaskStage.named(event.text("to")) == TaskStage.DELIVERED;
     }
 
     private static Optional<Kind> kindOfStageReached(TaskStage stage) {
