@@ -117,9 +117,9 @@ class StepsAfterLandingTest {
         ConsoleSitrep console = PresenterFixtures.sitrepConsolePresenter().present(fleet, TestHome.START, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT,
                 Presence.presentSince(TestHome.START), _ -> Map.of(), _ -> Map.of());
 
-        String first = "Yours after the merge: " + title + " - step 1: Run the simulator script on the test server.";
-        assertThat(boxed).contains("║  " + first + "\n", "║  Yours after the merge: " + title + " - step 2: Restart the gateway.\n");
-        assertThat(turn).contains(first);
+        String first = "Yours after the merge: " + title + " - step 1: Run the simulator script on the test server. (step:fit-lamp:1)";
+        assertThat(boxed).contains("Yours after the merge: " + title + " - step 1:", "(step:fit-lamp:1)\n", "(step:fit-lamp:2)\n");
+        assertThat(turn).contains("(step:fit-lamp:1)\n", "(step:fit-lamp:2)\n");
         assertThat(brief).contains("Needs your decision (2)\n  " + first + "\n");
         assertThat(digest).contains("Waiting on the captain (2)\n", "  step  step:fit-lamp:1  Run the simulator script on the test server.\n",
                 "  step  step:fit-lamp:2  Restart the gateway.\n");

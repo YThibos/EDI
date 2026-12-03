@@ -64,19 +64,15 @@ public class StepsAfterLanding {
 
     public StepAfterLanding close(TaskId task, int number, String verbatim, Actor actor) {
         return transaction.execute(_ -> {
-            StepAfterLanding step = openStep(task, number);
+            List<StepAfterLanding> open = openOf(task);
+            StepAfterLanding step = open.stream().filter(candidate -> candidate.number() == number).findFirst()
+                    .orElseThrow(() -> new Refusal(Rule.STEPS_AFTER_LANDING, noOpenStep(task, number, open)));
             events.record(new StepAfterLandingClosed(task, number, verbatim), actor, clock.now());
             return step;
         });
     }
 
-    private StepAfterLanding openStep(TaskId task, int number) {
-        return openOf(task).stream().filter(step -> step.number() == number).findFirst()
-                .orElseThrow(() -> new Refusal(Rule.STEPS_AFTER_LANDING, noOpenStep(task, number)));
-    }
-
-    private String noOpenStep(TaskId task, int number) {
-        List<StepAfterLanding> open = openOf(task);
+    private static String noOpenStep(TaskId task, int number, List<StepAfterLanding> open) {
         return open.isEmpty()
                 ? task + " has no step after the merge waiting on the captain."
                 : task + " has no open step " + number + "; its open steps are " + numbersOf(open) + ".";

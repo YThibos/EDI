@@ -11,6 +11,7 @@ import io.github.ythibos.edi.application.fleet.ChangingRequest;
 import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.domain.board.Board;
+import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 
 public final class WaitingWords {
@@ -33,8 +34,8 @@ public final class WaitingWords {
         return "Ready for your review: " + task + " - " + address + targeting(stackedOn) + stepsFollowing(stepsAfterLanding);
     }
 
-    public static String stepAfterLanding(String task, int number, String text) {
-        return "Yours after the merge: " + task + " - step " + number + ": " + text;
+    public static String stepAfterLanding(String task, int number, String text, CallKey call) {
+        return "Yours after the merge: " + task + " - step " + number + ": " + text + " (" + call + ")";
     }
 
     private static String stepsFollowing(int steps) {

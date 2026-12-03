@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.decision.DecisionCard;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.decision.DecisionOption;
@@ -72,7 +73,7 @@ final class DecisionZone {
             case InTheRound inTheRound -> inTheRoundLines(inTheRound, boxWidth);
             case BoardQuestions board -> boardLines(board, boxWidth);
             case Review review -> singleLine(WaitingWords.review(review.title(), review.url(), review.stackedOn(), review.stepsAfterLanding()), boxWidth);
-            case AfterLanding step -> singleLine(WaitingWords.stepAfterLanding(step.title(), step.number(), step.text()), boxWidth);
+            case AfterLanding step -> singleLine(WaitingWords.stepAfterLanding(step.title(), step.number(), step.text(), step.call()), boxWidth);
             case ChangingAgain changing -> singleLine(WaitingWords.changingAgain(changing.title(), changing.url(), changing.why(), changing.stackedOn()),
                     boxWidth);
             case WorkerWaiting worker -> singleLine(WaitingWords.workerQuestion(worker.title(), worker.question(), worker.waited()), boxWidth);
@@ -182,7 +183,7 @@ final class DecisionZone {
     record Review(ProjectSet projects, String title, String url, String stackedOn, int stepsAfterLanding) implements Entry {
     }
 
-    record AfterLanding(ProjectSet projects, String title, int number, String text) implements Entry {
+    record AfterLanding(ProjectSet projects, String title, int number, String text, CallKey call) implements Entry {
     }
 
     record ChangingAgain(ProjectSet projects, String title, String url, String why, String stackedOn) implements Entry {

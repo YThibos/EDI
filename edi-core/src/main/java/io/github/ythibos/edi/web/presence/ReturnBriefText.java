@@ -89,7 +89,7 @@ public class ReturnBriefText implements TextPresenter<ReturnBrief> {
     }
 
     private static String stepLine(StepAfterLandingWaiting waiting) {
-        return WaitingWords.stepAfterLanding(waiting.task().intake().title(), waiting.step().number(), waiting.step().text());
+        return WaitingWords.stepAfterLanding(waiting.task().intake().title(), waiting.step().number(), waiting.step().text(), waiting.step().call());
     }
 
     private static String setbackLine(Setback setback) {

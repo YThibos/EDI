@@ -2,6 +2,7 @@ package io.github.ythibos.edi.application.call;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.function.Supplier;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -54,27 +55,28 @@ public class TickACall {
     }
 
     public CallKey tick(CallKey call, Actor actor, String verbatim) {
-        if (call instanceof CallKey.OfAStep step) {
-            stepsAfterLanding.close(step.task(), step.number(), verbatim, actor);
-            return call;
-        }
+        return switch (call) {
+            case CallKey.OfAStep step -> closedStep(step, verbatim, actor);
+            case CallKey.OfADecision decision -> tickedOff(call, actor, () -> answered(decisions.get(decision.number()), call));
+            case CallKey.OfABoard board -> tickedOff(call, actor, () -> roundAnswered(boards.get(board.board()).orElseThrow(() -> new UnknownCall(call)), call));
+            case CallKey.OfAReview review -> tickedOff(call, actor, () -> settled(deliveries.of(review.task()).orElseThrow(() -> new UnknownCall(call)), call));
+        };
+    }
+
+    private CallKey closedStep(CallKey.OfAStep step, String verbatim, Actor actor) {
+        stepsAfterLanding.close(step.task(), step.number(), verbatim, actor);
+        return step;
+    }
+
+    private CallKey tickedOff(CallKey call, Actor actor, Supplier<DealtWithCall> dealtWithCall) {
         return transaction.execute(_ -> {
-            DealtWithCall dealtWith = dealtWith(call);
+            DealtWithCall dealtWith = dealtWithCall.get();
             Instant now = clock.now();
             ticks.tick(call, dealtWith.subject(), now);
             dealtWith.answeredOnTheBoard().forEach(decision -> ticks.tick(decision, null, now));
             events.record(new CallTicked(dealtWith.task(), call), actor, now);
             return call;
         });
-    }
-
-    private DealtWithCall dealtWith(CallKey call) {
-        return switch (call) {
-            case CallKey.OfADecision decision -> answered(decisions.get(decision.number()), call);
-            case CallKey.OfABoard board -> roundAnswered(boards.get(board.board()).orElseThrow(() -> new UnknownCall(call)), call);
-            case CallKey.OfAReview review -> settled(deliveries.of(review.task()).orElseThrow(() -> new UnknownCall(call)), call);
-            case CallKey.OfAStep step -> throw new IllegalStateException(step + " is closed through its own steps, never as a dealt-with call.");
-        };
     }
 
     private static DealtWithCall answered(Decision decision, CallKey call) {

@@ -152,9 +152,10 @@ class TurnReportPresenterTest {
                 ╟── harness ─────────────────────────────────
                 ║
                 ║  Yours after the merge: Choose fit-lamp - step 1: Run the simulator
-                ║        script on the test server.
+                ║        script on the test server. (step:fit-lamp:1)
                 ║
                 ║  Yours after the merge: Choose fit-lamp - step 2: Restart the gateway.
+                ║        (step:fit-lamp:2)
                 ║
                 ╚═══════════════════════════════════════════════════════════════════════
                 """);
