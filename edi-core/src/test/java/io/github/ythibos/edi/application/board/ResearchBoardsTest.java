@@ -494,6 +494,35 @@ class ResearchBoardsTest {
     }
 
     @Test
+    void keepsTheOpenDecisionsOfABoardWhoseSessionTheCaptainEndedBoundUnderTheirQuestionWhenItsScoutArmsItAgain() {
+        DecisionNumber raised = armQuietlyCarrying(CLOSE_OUT_CARD).bound().getFirst();
+        Board ended = armQuietly(boardFile, raised, decision);
+        answerInChat();
+        home.receiveBoardFeedback().receive(ended.id(), new BoardFeedback.ClosedEmpty());
+
+        Board again = home.armBoard().arm(scout.id(), new TaskReference.ById(SCOUT), boardFile, BoardRounds.asking(1));
+        home.receiveBoardFeedback().receive(again.id(), new BoardFeedback.Answered(List.of(closeOutChosen("B")), false));
+
+        assertThat(again.id()).isNotEqualTo(ended.id());
+        assertThat(again.bindings()).containsExactly(new BoardBinding(raised, CLOSE_OUT));
+        assertThat(home.decisions().get(raised).answer().option()).isEqualTo(new OptionKey('B'));
+        assertThat(home.decisions().get(raised).answer().channel()).isEqualTo(AnswerChannel.BOARD);
+    }
+
+    @Test
+    void raisesTheRevisedCardOfABoardWhoseSessionTheCaptainEndedAgainUnderTheSameNumber() {
+        Board first = armQuietlyCarrying(CLOSE_OUT_CARD);
+        DecisionNumber raised = first.bound().getFirst();
+        home.receiveBoardFeedback().receive(first.id(), new BoardFeedback.ClosedEmpty());
+        BoardCard revised = new BoardCard(CLOSE_OUT, Cards.authorising("Close the lantern work out now?", CaptainWordAct.PROMOTE));
+
+        Board fresh = armQuietlyCarrying(revised);
+
+        assertThat(fresh.bindings()).containsExactly(new BoardBinding(raised, CLOSE_OUT));
+        assertThat(home.decisions().get(raised).card()).isEqualTo(revised.card());
+    }
+
+    @Test
     void refusesABoardAnswerToAnOlderAnsweredCardInsteadOfAnsweringTheNewerOneOnItsTask() {
         Board armed = armQuietlyCarrying(CLOSE_OUT_CARD);
         DecisionNumber older = armed.bound().getFirst();

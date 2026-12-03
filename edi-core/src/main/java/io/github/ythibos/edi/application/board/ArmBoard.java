@@ -74,9 +74,10 @@ public class ArmBoard {
         String board = boardFileOf(task, file).toString();
         round.bound().forEach(this::requireOpen);
         Optional<Board> listening = boards.listeningAt(board);
-        BoardRound raised = withItsCardRaised(round, task, worker, listening);
+        Optional<Board> earlier = listening.or(() -> endedByTheCaptainAt(board));
+        BoardRound raised = withItsCardRaised(round, task, worker, earlier).carryingForward(openBindingsOf(earlier));
         Board armed = listening
-                .map(earlier -> postedAgain(earlier, task, raised))
+                .map(posting -> postedAgain(posting, task, raised))
                 .orElseGet(() -> boards.arm(task.id(), board, raised, now));
         events.record(new BoardArmed(task.id(), armed.id(), armed.file(), armed.bound()), Actor.worker(worker), now);
         return armed;
@@ -106,14 +107,18 @@ public class ArmBoard {
         }
     }
 
-    private BoardRound withItsCardRaised(BoardRound round, Task task, WorkerId worker, Optional<Board> listening) {
-        return round.carriedCard().map(card -> round.withItsCardRaisedAs(raised(card, task, worker, listening))).orElse(round);
+    private Optional<Board> endedByTheCaptainAt(String board) {
+        return boards.latestAt(board).filter(Board::wasEndedByTheCaptain);
     }
 
-    private DecisionNumber raised(BoardCard card, Task task, WorkerId worker, Optional<Board> listening) {
+    private BoardRound withItsCardRaised(BoardRound round, Task task, WorkerId worker, Optional<Board> earlier) {
+        return round.carriedCard().map(card -> round.withItsCardRaisedAs(raised(card, task, worker, earlier))).orElse(round);
+    }
+
+    private DecisionNumber raised(BoardCard card, Task task, WorkerId worker, Optional<Board> earlier) {
         requireNotYetAnswered(card, task);
-        requireRaisedAgainOnlyFromItsOwnBoard(card, task, listening);
-        return raiseDecision.raise(raisedAgainOrNew(card, task, listening), card.card(), Actor.worker(worker));
+        requireRaisedAgainOnlyFromItsOwnBoard(card, task, earlier);
+        return raiseDecision.raise(raisedAgainOrNew(card, task, earlier), card.card(), Actor.worker(worker));
     }
 
     private void requireNotYetAnswered(BoardCard card, Task task) {
@@ -134,15 +139,15 @@ public class ArmBoard {
                 + "title.");
     }
 
-    private void requireRaisedAgainOnlyFromItsOwnBoard(BoardCard card, Task task, Optional<Board> listening) {
+    private void requireRaisedAgainOnlyFromItsOwnBoard(BoardCard card, Task task, Optional<Board> earlier) {
         List<Decision> open = task.holds().openDecisions().stream().map(decisions::get).toList();
-        if (open.stream().noneMatch(waiting -> raisesAgain(card, waiting, listening))) {
+        if (open.stream().noneMatch(waiting -> raisesAgain(card, waiting, earlier))) {
             open.stream().reduce((_, latest) -> latest).ifPresent(ArmBoard::refuseANewCardBeside);
         }
     }
 
-    private static boolean raisesAgain(BoardCard card, Decision open, Optional<Board> listening) {
-        return open.card().equals(card.card()) || listening.filter(board -> board.bindings().contains(card.raisedAs(open.number()))).isPresent();
+    private static boolean raisesAgain(BoardCard card, Decision open, Optional<Board> earlier) {
+        return open.card().equals(card.card()) || earlier.filter(board -> board.bindings().contains(card.raisedAs(open.number()))).isPresent();
     }
 
     private static void refuseANewCardBeside(Decision open) {
@@ -151,8 +156,8 @@ public class ArmBoard {
                 + "edi status needs-decision --key <question>.");
     }
 
-    private static TaskReference raisedAgainOrNew(BoardCard card, Task task, Optional<Board> listening) {
-        return listening.flatMap(board -> openDecisionItBinds(board, card, task))
+    private static TaskReference raisedAgainOrNew(BoardCard card, Task task, Optional<Board> earlier) {
+        return earlier.flatMap(board -> openDecisionItBinds(board, card, task))
                 .<TaskReference>map(TaskReference.ByDecision::new)
                 .orElseGet(() -> new TaskReference.ById(task.id()));
     }
@@ -161,17 +166,17 @@ public class ArmBoard {
         return task.holds().openDecisions().stream().filter(open -> board.bindings().contains(card.raisedAs(open))).findFirst();
     }
 
+    private List<BoardBinding> openBindingsOf(Optional<Board> earlier) {
+        return earlier.map(board -> board.bindingsOfOpenDecisions(decisions::get)).orElse(List.of());
+    }
+
     private Board postedAgain(Board listening, Task task, BoardRound round) {
         if (!listening.task().equals(task.id())) {
             throw new Refusal(Rule.BOARD_FILE, listening.file() + " is already armed for " + listening.task() + ".");
         }
-        Board posted = listening.posted(round.carryingForward(openBindingsOf(listening)));
+        Board posted = listening.posted(round);
         boards.postRound(posted);
         return posted;
-    }
-
-    private List<BoardBinding> openBindingsOf(Board listening) {
-        return listening.bindings().stream().filter(binding -> decisions.get(binding.decision()).isOpen()).toList();
     }
 
     private static Path realPathOf(Path path) {

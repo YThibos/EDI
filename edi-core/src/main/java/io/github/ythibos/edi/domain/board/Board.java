@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionCard;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -38,6 +39,10 @@ public record Board(BoardId id, TaskId task, String file, String link, List<Boar
 
     public List<DecisionNumber> bound() {
         return bindings.stream().map(BoardBinding::decision).toList();
+    }
+
+    public List<BoardBinding> bindingsOfOpenDecisions(Function<DecisionNumber, Decision> decisionOf) {
+        return bindings.stream().filter(binding -> decisionOf.apply(binding.decision()).isOpen()).toList();
     }
 
     public boolean isListening() {
