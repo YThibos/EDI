@@ -21,6 +21,7 @@ import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
+import io.github.ythibos.edi.domain.look.CaptainsLook;
 import io.github.ythibos.edi.domain.plan.Plan;
 import io.github.ythibos.edi.domain.task.HoldKind;
 import io.github.ythibos.edi.domain.task.Task;
@@ -95,6 +96,9 @@ public sealed interface Confirmation {
     }
 
     record CaptainHeard(Authorisation word) implements Confirmation {
+    }
+
+    record Looked(CaptainsLook look) implements Confirmation {
     }
 
     record Promoted(PromotedScout promoted) implements Confirmation {

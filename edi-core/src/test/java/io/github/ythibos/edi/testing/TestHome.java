@@ -40,6 +40,7 @@ import io.github.ythibos.edi.adapter.store.BoardStore;
 import io.github.ythibos.edi.adapter.store.CallTickStore;
 import io.github.ythibos.edi.adapter.store.CaptainMessageStore;
 import io.github.ythibos.edi.adapter.store.CaptainWordStore;
+import io.github.ythibos.edi.adapter.store.CaptainsLookStore;
 import io.github.ythibos.edi.adapter.store.CloneRefreshStore;
 import io.github.ythibos.edi.adapter.store.ConsoleAccessStore;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
@@ -139,6 +140,8 @@ import io.github.ythibos.edi.application.fleet.TaskLinksQuery;
 import io.github.ythibos.edi.application.follow.EventFollowers;
 import io.github.ythibos.edi.application.ledger.EmitFleetLedger;
 import io.github.ythibos.edi.application.lifecycle.StopTheCore;
+import io.github.ythibos.edi.application.look.CaptainsDeltaQuery;
+import io.github.ythibos.edi.application.look.RecordTheCaptainsLook;
 import io.github.ythibos.edi.application.memory.DailyMemoryCheck;
 import io.github.ythibos.edi.application.memory.MemoryQuery;
 import io.github.ythibos.edi.application.memory.WorkaroundTickets;
@@ -1145,7 +1148,19 @@ public final class TestHome {
 
     public PrimaryHooks primaryHooks() {
         return new PrimaryHooks(primarySessions, primarySessions(), captainMessages, changePresence(), presenceQuery(), returnBriefs(), tasks, turnItems,
-                events, processes, wakeStreams(), wakes, runtime, firedRules(), undeliveredAnswers(), clock, transaction);
+                events, processes, wakeStreams(), wakes, runtime, firedRules(), undeliveredAnswers(), recordTheCaptainsLook(), clock, transaction);
+    }
+
+    public CaptainsLookStore captainsLooks() {
+        return new CaptainsLookStore(jdbc);
+    }
+
+    public RecordTheCaptainsLook recordTheCaptainsLook() {
+        return new RecordTheCaptainsLook(captainsLooks(), clock, transaction);
+    }
+
+    public CaptainsDeltaQuery captainsDelta() {
+        return new CaptainsDeltaQuery(captainsLooks(), events, tasks, transaction);
     }
 
     public UndeliveredAnswersQuery undeliveredAnswers() {

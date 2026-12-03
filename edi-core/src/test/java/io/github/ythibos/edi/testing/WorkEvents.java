@@ -2,6 +2,7 @@ package io.github.ythibos.edi.testing;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
@@ -15,6 +16,7 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftMerged;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftRecorded;
+import io.github.ythibos.edi.domain.event.DomainEvent.StageChanged;
 import io.github.ythibos.edi.domain.event.DomainEvent.StatusReported;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerReceived;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCleanedUp;
@@ -26,7 +28,9 @@ import io.github.ythibos.edi.domain.event.DomainEvent.WorkerTurnEnded;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.task.StageChange;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.UsageLimit;
 import io.github.ythibos.edi.domain.worker.WorkerId;
@@ -107,8 +111,24 @@ public final class WorkEvents {
         return recorded(new DraftMerged(task, DRAFT, "3333"), Actor.CORE);
     }
 
+    public WorkEvents readyForReview() {
+        return stageChanged(TaskStage.DELIVERED, TaskStage.READY, "its request is ready for review");
+    }
+
+    public WorkEvents changing(String reason) {
+        return stageChanged(TaskStage.READY, TaskStage.CHANGING, reason);
+    }
+
+    public WorkEvents landed() {
+        return stageChanged(TaskStage.MERGED, TaskStage.LANDED, "every commit up to the merged head is in the base");
+    }
+
     public WorkEvents cleanedUp() {
         return recorded(new TaskCleanedUp(task), Actor.CORE);
+    }
+
+    private WorkEvents stageChanged(TaskStage from, TaskStage to, String reason) {
+        return recorded(new StageChanged(new StageChange(task, from, to, reason, List.of())), Actor.CORE);
     }
 
     private WorkEvents recorded(DomainEvent event, Actor actor) {

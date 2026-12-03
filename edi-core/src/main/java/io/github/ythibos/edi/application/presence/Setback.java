@@ -8,11 +8,11 @@ import io.github.ythibos.edi.domain.task.TaskId;
 
 public record Setback(TaskId task, String title, String event, String detail, Instant at) {
 
-    static final Set<String> EVENTS = Set.of("StatusReported", "WorkerDied", "LostInOutage", "WorkerLaunchFailed", "DeferredLaunchFailed",
+    public static final Set<String> EVENTS = Set.of("StatusReported", "WorkerDied", "LostInOutage", "WorkerLaunchFailed", "DeferredLaunchFailed",
             "BranchDeliveryFailed", "ChangeNotApplied", "CleanupRefused", "RecoveryFailed", "TicketUpdateRefused");
     private static final String FAILED = "failed";
 
-    static boolean isOne(LoggedEvent event) {
+    public static boolean isOne(LoggedEvent event) {
         return EVENTS.contains(event.type()) && (!event.type().equals("StatusReported") || FAILED.equals(event.payload().path("state").asString("")));
     }
 
@@ -20,7 +20,7 @@ public record Setback(TaskId task, String title, String event, String detail, In
         return new Setback(event.task(), title, event.type(), detailOf(event), event.at());
     }
 
-    private static String detailOf(LoggedEvent event) {
+    public static String detailOf(LoggedEvent event) {
         return switch (event.type()) {
             case "StatusReported" -> event.payload().path("text").asString("");
             case "WorkerDied", "LostInOutage" -> event.payload().path("cause").asString("");
