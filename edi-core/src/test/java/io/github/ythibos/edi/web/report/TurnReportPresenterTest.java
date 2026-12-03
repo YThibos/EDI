@@ -92,10 +92,14 @@ class TurnReportPresenterTest {
                 ║
                 ╟── harness ─────────────────────────────────
                 ║
-                ║  D41   Which lamp? » Recommended: A - The simple way
+                ║  D41   Which lamp?
+                ║
+                ║        » Recommended: A - The simple way
                 ║
                 ║  D44   Which bell rings the hour, the brass one or the iron one by the
-                ║        gate? » Recommended: A - The simple way
+                ║        gate?
+                ║
+                ║        » Recommended: A - The simple way
                 ║
                 ║  Ready for your review: Choose fit-lamp -
                 ║        https://github.com/example-owner/harness/pull/14
@@ -105,6 +109,8 @@ class TurnReportPresenterTest {
                 ║  D58   Which paint?
                 ║
                 ║        (A)  The simple way
+                ║
+                ║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
                 ║
                 ║        (B)  The thorough way
                 ║
@@ -165,7 +171,28 @@ class TurnReportPresenterTest {
 
         String report = presenter.text(new TurnReport(waiting, Turn.NONE, WIDTH, null, PREVIOUS_REPORT, null));
 
-        assertThat(report).contains("║  D41   Which lamp? » Recommended: A - The simple way\n").doesNotContain("(A)");
+        assertThat(report).contains("║  D41   Which lamp?\n║\n║        » Recommended: A - The simple way\n").doesNotContain("(A)");
+    }
+
+    @Test
+    void drawsAReminderOfADecisionWithFourOptionsAsItsTitleAndTheRecommendedAnswerOnRowsOfTheirOwn() {
+        Task lamp = captainItem("lamp-choice", "harness");
+        Decision fourWays = Decision.raised(new DecisionNumber(41), lamp.id(), new DecisionCard("Which lamp?", "",
+                List.of(new DecisionOption(new OptionKey('A'), "The simple way"), new DecisionOption(new OptionKey('B'), "The thorough way"),
+                        new DecisionOption(new OptionKey('C'), "The way the harbour master used for every lamp on the quay for forty years"),
+                        new DecisionOption(new OptionKey('D'), "No lamp")),
+                new Recommendation(new OptionKey('C'), "it is the quay's own way")), PREVIOUS_REPORT);
+        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(new OpenDecision(fourWays, lamp, false)), List.of(), List.of(), List.of(), List.of());
+
+        String report = presenter.text(new TurnReport(waiting, Turn.NONE, WIDTH, null, PREVIOUS_REPORT, null));
+
+        assertThat(report).contains("""
+                ║  D41   Which lamp?
+                ║
+                ║        » Recommended: C - The way the harbour master used for every
+                ║          lamp on the quay for forty years
+                ║
+                """).doesNotContain("(A)", "(D)");
     }
 
     @Test
@@ -183,8 +210,8 @@ class TurnReportPresenterTest {
         String report = presenter.text(new TurnReport(waiting, Turn.NONE, WIDTH, null, NOW.minus(Duration.ofMinutes(30)), round));
 
         assertThat(report).contains(
-                "║  D59   Which lamp? » Recommended: A - The simple way\n",
-                "║  D60   Which paint? » waits in the console for your round at 09:34\n",
+                "║  D59   Which lamp?\n║\n║        » Recommended: A - The simple way\n",
+                "║  D60   Which paint?\n║\n║        » waits in the console for your round at 09:34\n",
                 "║  D61   Which bell?\n",
                 "║        (A)  The simple way\n");
     }
@@ -217,8 +244,12 @@ class TurnReportPresenterTest {
                 ║
                 ╟── harness ─────────────────────────────────
                 ║
-                ║  Waiting on EDI: Fit the lamp asks "Which socket does the lamp take,
-                ║        the bayonet one or the screw ..." - waiting 1 hour 5 minutes
+                ║  Waiting on EDI: Fit the lamp
+                ║
+                ║        Asks: "Which socket does the lamp take, the bayonet one or the
+                ║              screw ..."
+                ║
+                ║        Waiting 1 hour 5 minutes
                 ║
                 ╚═══════════════════════════════════════════════════════════════════════
                 """).doesNotContain("Nothing waiting on you", "Nothing needs you");

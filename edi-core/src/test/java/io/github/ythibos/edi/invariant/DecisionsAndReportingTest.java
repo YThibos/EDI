@@ -168,7 +168,7 @@ class DecisionsAndReportingTest {
             assertThat(raisedTurn).isEqualTo(raisedTurnAgain)
                     .contains("║  " + open + "   Which lamp?\n", "║        (A)  The simple way\n", "║        » Recommended: A - it is enough\n");
             assertThat(laterTurn).isEqualTo(muchLaterTurn)
-                    .contains("║  " + open + "   Which lamp? » Recommended: A - The simple way\n").doesNotContain("(A)", "it is enough");
+                    .contains("║  " + open + "   Which lamp?\n║\n║        » Recommended: A - The simple way\n").doesNotContain("(A)", "it is enough");
         }
 
         @Test
@@ -337,7 +337,7 @@ class DecisionsAndReportingTest {
             ConsoleSitrep.Ongoing settled = consoleSitrep(home).ongoing().getFirst();
             String settledReport = captainReport(home, Turn.NONE);
 
-            assertThat(report).contains("nothing open", "Waiting on EDI: Work on fit-lamp asks \"Fix the review finding or skip it?\"")
+            assertThat(report).contains("nothing open", "Waiting on EDI: Work on fit-lamp", "Asks: \"Fix the review finding or skip it?\"")
                     .doesNotContain("Nothing waiting on you");
             assertThat(settledReport).contains("Nothing waiting on you").doesNotContain("Waiting on EDI");
             assertThat(brief).contains("Needs your decision (0)");

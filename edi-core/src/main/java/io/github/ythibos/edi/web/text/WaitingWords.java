@@ -94,8 +94,16 @@ public final class WaitingWords {
         return "waits in the console for your round at " + closesAt;
     }
 
-    public static String workerQuestion(String task, String question, Duration waited) {
-        return "Waiting on EDI: " + task + " asks \"" + inAFewWords(question) + "\" - waiting " + forHowLong(waited);
+    public static String waitingOnEdi(String task) {
+        return "Waiting on EDI: " + task;
+    }
+
+    public static String workerAsks(String question) {
+        return "Asks: \"" + inAFewWords(question) + "\"";
+    }
+
+    public static String workerWaited(Duration waited) {
+        return "Waiting " + forHowLong(waited);
     }
 
     private static String waiting(int questions) {
