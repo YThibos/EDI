@@ -79,6 +79,8 @@ import io.github.ythibos.edi.domain.event.DomainEvent.SliceNotDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SlicePlanned;
 import io.github.ythibos.edi.domain.event.DomainEvent.StageChanged;
 import io.github.ythibos.edi.domain.event.DomainEvent.StatusReported;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerAcknowledged;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerNotReceived;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerReceived;
@@ -285,6 +287,29 @@ public class EventLog {
                 .optional();
     }
 
+    public List<StepsAfterLandingListed> stepsListedAfterMerges() {
+        return store.sql("select task_id, payload from event where type = :type order by sequence")
+                .param("type", StepsAfterLandingListed.class.getSimpleName())
+                .query((row, _) -> new StepsAfterLandingListed(new TaskId(row.getString("task_id")),
+                        textsOf(json.readTree(row.getString("payload")).path("steps"))))
+                .list();
+    }
+
+    public List<StepAfterLandingClosed> stepsClosedAfterMerges() {
+        return store.sql("select task_id, payload from event where type = :type order by sequence")
+                .param("type", StepAfterLandingClosed.class.getSimpleName())
+                .query((row, _) -> closedStep(new TaskId(row.getString("task_id")), json.readTree(row.getString("payload"))))
+                .list();
+    }
+
+    private static List<String> textsOf(JsonNode array) {
+        return array.valueStream().map(text -> text.asString("")).toList();
+    }
+
+    private static StepAfterLandingClosed closedStep(TaskId task, JsonNode payload) {
+        return new StepAfterLandingClosed(task, payload.path("step").asInt(), payload.path("verbatim").asString());
+    }
+
     private static List<String> findingsOf(JsonNode payload) {
         return payload.path("findings").valueStream().map(finding -> finding.asString("")).toList();
     }
@@ -379,6 +404,8 @@ public class EventLog {
             case DraftOpened opened -> payload.put("url", opened.address().url());
             case DraftMerged merged -> payload.put("url", merged.address().url()).put("landedCommit", merged.landedCommit());
             case DraftClosed closed -> payload.put("url", closed.address().url());
+            case StepsAfterLandingListed listed -> withEach(payload, "steps", listed.steps());
+            case StepAfterLandingClosed closed -> payload.put("step", closed.step()).put("verbatim", closed.verbatim());
             case RequestTextRefused refused -> withEach(payload.put("url", refused.address().url()), "findings", refused.findings());
             case CloneRefreshed refreshed -> payload.put("project", refreshed.project().value()).put("commit", refreshed.commit());
             case ChangeAppliedToCaptain applied -> withEach(payload, "files", applied.files());

@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -12,11 +13,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import io.github.ythibos.edi.adapter.git.Git;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.InboxStore;
+import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.publish.PublishCheck;
 import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
@@ -44,12 +47,14 @@ public class DoneClaims {
     private final Forges forges;
     private final PublishCheck publishCheck;
     private final ObservePipelines pipelines;
+    private final DeliveryNotesQuery notes;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public DoneClaims(WorkerContext context, Git git, InboxStore inbox, DeliveryRecords records, LandedWorkCheck landedWork, Forges forges,
-            PublishCheck publishCheck, ObservePipelines pipelines, EventLog events, Clock clock, TransactionTemplate transaction) {
+            PublishCheck publishCheck, ObservePipelines pipelines, DeliveryNotesQuery notes, EventLog events, Clock clock,
+            TransactionTemplate transaction) {
         this.context = context;
         this.git = git;
         this.inbox = inbox;
@@ -58,6 +63,7 @@ public class DoneClaims {
         this.forges = forges;
         this.publishCheck = publishCheck;
         this.pipelines = pipelines;
+        this.notes = notes;
         this.events = events;
         this.clock = clock;
         this.transaction = transaction;
@@ -106,10 +112,18 @@ public class DoneClaims {
 
     private List<String> deliveryGapsOf(Workplace workplace, Optional<MergeRequestView> request) {
         return switch (workplace.delivery()) {
-            case DRAFT_REVIEW -> requestGapsOf(workplace, request);
+            case DRAFT_REVIEW -> Stream.concat(requestGapsOf(workplace, request).stream(), noteGapsOf(workplace).stream()).toList();
             case LOCAL_BRANCH, LOCAL_APPLY -> List.of();
             case REPORT -> reportGapsOf(workplace);
         };
+    }
+
+    private List<String> noteGapsOf(Workplace workplace) {
+        if (notes.noteOf(workplace.task().id()).statesTheStepsAfterLanding()) {
+            return List.of();
+        }
+        return List.of("the delivery note " + workplace.report() + " has no `## " + DeliveryNote.AFTER_THE_MERGE_HEADING
+                + "` section holding one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "`");
     }
 
     private List<String> requestGapsOf(Workplace workplace, Optional<MergeRequestView> request) {

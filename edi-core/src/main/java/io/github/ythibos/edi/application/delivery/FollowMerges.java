@@ -32,6 +32,7 @@ import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftMerged;
@@ -67,13 +68,14 @@ public class FollowMerges {
     private final BaseMoves baseMoves;
     private final FollowUpDecision followUp;
     private final RequestTextWatch requestTexts;
+    private final StepsAfterLanding steps;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public FollowMerges(TaskStore tasks, DeliveryStore deliveries, EventLog events, ProjectRegistry registry, WorkerContext context, Forges forges,
             DeliveryRecords records, CloneRefreshes refreshes, CleanUpTask cleanUp, LandedWorkCheck landedWork, TaskStages stages,
-            RequestStages requestStages, SteerWorker steering, BaseMoves baseMoves, FollowUpDecision followUp, RequestTextWatch requestTexts, Clock clock,
-            TransactionTemplate transaction) {
+            RequestStages requestStages, SteerWorker steering, BaseMoves baseMoves, FollowUpDecision followUp, RequestTextWatch requestTexts,
+            StepsAfterLanding steps, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.deliveries = deliveries;
         this.events = events;
@@ -90,6 +92,7 @@ public class FollowMerges {
         this.baseMoves = baseMoves;
         this.followUp = followUp;
         this.requestTexts = requestTexts;
+        this.steps = steps;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -163,7 +166,7 @@ public class FollowMerges {
 
     private MergedWork followedBefore(Delivery delivery, Actor actor) {
         refreshes.refreshEveryClone();
-        return new MergedWork(delivery.task(), delivery, cleanedUpOnceMore(delivery, actor));
+        return mergedWork(delivery.task(), delivery, cleanedUpOnceMore(delivery, actor));
     }
 
     private CleanUp cleanedUpOnceMore(Delivery delivery, Actor actor) {
@@ -245,6 +248,7 @@ public class FollowMerges {
         Instant now = clock.now();
         Delivery merged = records.observed(delivery, view, now);
         events.record(new DraftMerged(delivery.task(), view.address(), view.landedCommit()), actor, now);
+        steps.listOnceMerged(delivery.task(), actor, now);
         Task task = movedToMerged(delivery.task(), view, merge, actor, now);
         refreshes.awaitTheMergeOf(task, view, now);
         return merged;
@@ -281,7 +285,11 @@ public class FollowMerges {
         refreshes.refreshEveryClone();
         CleanUp cleanUp = cleanUpWhatTheClonesHold(task -> cleanerOf(task, merged.task(), actor))
                 .getOrDefault(merged.task(), CleanUp.awaitingTheRefresh());
-        return new MergedWork(merged.task(), merged, cleanUp);
+        return mergedWork(merged.task(), merged, cleanUp);
+    }
+
+    private MergedWork mergedWork(TaskId task, Delivery delivery, CleanUp cleanUp) {
+        return new MergedWork(task, delivery, cleanUp, steps.openOf(task));
     }
 
     private static Actor cleanerOf(TaskId task, TaskId merged, Actor actor) {
@@ -321,7 +329,7 @@ public class FollowMerges {
     private MergedWork requestFollowedFor(TaskId task, Actor actor) {
         Workplace workplace = transaction.execute(_ -> context.of(task));
         if (!records.followsARequest(workplace)) {
-            return new MergedWork(task, null, cleanedUpAfter(new TaskReference.ById(task), actor).triedAgainOnTheCaptainsWord());
+            return mergedWork(task, null, cleanedUpAfter(new TaskReference.ById(task), actor).triedAgainOnTheCaptainsWord());
         }
         return requestFollowedOnTheCaptainsWord(task, records.requireTheRequestFrom(workplace), actor);
     }
@@ -449,7 +457,11 @@ public class FollowMerges {
     private record FoundRequest(TaskId task, MergeRequestView request) {
     }
 
-    public record MergedWork(TaskId task, Delivery delivery, CleanUp cleanUp) {
+    public record MergedWork(TaskId task, Delivery delivery, CleanUp cleanUp, List<StepAfterLanding> stepsAfterLanding) {
+
+        public MergedWork {
+            stepsAfterLanding = List.copyOf(stepsAfterLanding);
+        }
     }
 
     public record CleanUp(boolean done, String refusal, boolean stopped) {

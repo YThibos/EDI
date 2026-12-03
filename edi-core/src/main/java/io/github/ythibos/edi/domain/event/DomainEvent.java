@@ -221,6 +221,16 @@ public sealed interface DomainEvent {
     record DraftClosed(TaskId task, MergeRequestAddress address) implements DomainEvent {
     }
 
+    record StepsAfterLandingListed(TaskId task, List<String> steps) implements DomainEvent {
+
+        public StepsAfterLandingListed {
+            steps = List.copyOf(steps);
+        }
+    }
+
+    record StepAfterLandingClosed(TaskId task, int step, String verbatim) implements DomainEvent {
+    }
+
     record RequestTextRefused(TaskId task, MergeRequestAddress address, List<String> findings) implements DomainEvent {
 
         public RequestTextRefused {

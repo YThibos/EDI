@@ -29,8 +29,19 @@ public final class WaitingWords {
         return board.isListening() ? "round answered" : "the board ended";
     }
 
-    public static String review(String task, String address, String stackedOn) {
-        return "Ready for your review: " + task + " - " + address + targeting(stackedOn);
+    public static String review(String task, String address, String stackedOn, int stepsAfterLanding) {
+        return "Ready for your review: " + task + " - " + address + targeting(stackedOn) + stepsFollowing(stepsAfterLanding);
+    }
+
+    public static String stepAfterLanding(String task, int number, String text) {
+        return "Yours after the merge: " + task + " - step " + number + ": " + text;
+    }
+
+    private static String stepsFollowing(int steps) {
+        if (steps == 0) {
+            return "";
+        }
+        return steps == 1 ? " (1 step follows the merge)" : " (" + steps + " steps follow the merge)";
     }
 
     public static String changing(String why, Optional<ChangingRequest> comingBack) {

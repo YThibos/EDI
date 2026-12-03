@@ -6,16 +6,18 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public record DeliveryNote(List<String> stepsAfterLanding, String landingOrder) {
+public record DeliveryNote(List<String> stepsAfterLanding, String landingOrder, boolean statesTheStepsAfterLanding) {
 
-    public static final DeliveryNote BLANK = new DeliveryNote(List.of(), null);
+    public static final String AFTER_THE_MERGE_HEADING = "After the merge";
+    public static final String NO_STEPS_LINE = "Nothing.";
+    public static final DeliveryNote BLANK = new DeliveryNote(List.of(), null, false);
 
     private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s(.*)$");
     private static final Pattern LIST_ITEM = Pattern.compile("^\\s{0,3}(?:[-*+]|\\d{1,3}[.)])\\s(.*)$");
     private static final Pattern FENCE = Pattern.compile("^\\s*(?:```|~~~).*$");
     private static final Pattern WORKED_LINE_START = Pattern.compile("^worked:\\s");
     private static final String WORKED_ARROW = "->";
-    private static final String STEPS_HEADING = "after the merge";
+    private static final String STEPS_HEADING = AFTER_THE_MERGE_HEADING.toLowerCase(Locale.ROOT);
     private static final String ORDER_HEADING = "merge order";
 
     public DeliveryNote {
@@ -25,7 +27,12 @@ public record DeliveryNote(List<String> stepsAfterLanding, String landingOrder) 
 
     public static DeliveryNote of(String markdown) {
         List<Section> sections = sectionsOf(markdown.lines().toList());
-        return new DeliveryNote(stepsIn(sectionHeaded(sections, STEPS_HEADING)), landingOrderIn(sectionHeaded(sections, ORDER_HEADING)));
+        List<String> lines = stepsIn(sectionHeaded(sections, STEPS_HEADING));
+        return new DeliveryNote(stepsWithoutTheNothingLine(lines), landingOrderIn(sectionHeaded(sections, ORDER_HEADING)), !lines.isEmpty());
+    }
+
+    private static List<String> stepsWithoutTheNothingLine(List<String> lines) {
+        return lines.size() == 1 && lines.getFirst().equalsIgnoreCase(NO_STEPS_LINE) ? List.of() : lines;
     }
 
     private static List<Section> sectionsOf(List<String> lines) {

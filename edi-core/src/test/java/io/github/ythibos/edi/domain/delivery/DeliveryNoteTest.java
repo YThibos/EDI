@@ -84,6 +84,35 @@ class DeliveryNoteTest {
     void findsNothingInANoteWithoutEitherSection() {
         DeliveryNote note = DeliveryNote.of("# Delivery note\n\n## What changed\n\n- The lamp is fitted.\n\nworked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m\n");
 
-        assertThat(note).isEqualTo(new DeliveryNote(List.of(), null));
+        assertThat(note).isEqualTo(DeliveryNote.BLANK);
+    }
+
+    @Test
+    void readsTheSingleLineNothingAsASectionWithoutSteps() {
+        DeliveryNote note = DeliveryNote.of("""
+                ## After the merge
+
+                Nothing.
+
+                worked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m
+                """);
+
+        assertThat(note.stepsAfterLanding()).isEmpty();
+        assertThat(note.statesTheStepsAfterLanding()).isTrue();
+    }
+
+    @Test
+    void statesTheStepsWhenTheSectionNumbersThem() {
+        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Run the script.\n2. Restart the gateway.\n");
+
+        assertThat(note.stepsAfterLanding()).containsExactly("Run the script.", "Restart the gateway.");
+        assertThat(note.statesTheStepsAfterLanding()).isTrue();
+    }
+
+    @Test
+    void doesNotStateTheStepsWhenTheSectionIsMissingOrEmpty() {
+        assertThat(DeliveryNote.of("## What changed\n\n- The lamp is fitted.\n").statesTheStepsAfterLanding()).isFalse();
+        assertThat(DeliveryNote.of("## After the merge\n\n## Evidence\n\n- Tests pass.\n").statesTheStepsAfterLanding()).isFalse();
+        assertThat(DeliveryNote.BLANK.statesTheStepsAfterLanding()).isFalse();
     }
 }

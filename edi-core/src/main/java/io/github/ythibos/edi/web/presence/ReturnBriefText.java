@@ -82,7 +82,8 @@ public class ReturnBriefText implements TextPresenter<ReturnBrief> {
     }
 
     private static String reviewLine(ReadyForReview ready) {
-        return WaitingWords.review(ready.task().intake().title(), ready.delivery().address().url(), ready.delivery().stackedOn());
+        return WaitingWords.review(ready.task().intake().title(), ready.delivery().address().url(), ready.delivery().stackedOn(),
+                ready.stepsAfterLanding());
     }
 
     private static String setbackLine(Setback setback) {
