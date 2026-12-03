@@ -148,4 +148,29 @@ class DeliveryNoteTest {
         assertThat(note.statesTheStepsAfterLanding()).isTrue();
         assertThat(note.stepsAfterLanding()).containsExactly("Install the mapping on the test server: ./install-mapping.sh", "Restart the gateway.");
     }
+
+    @Test
+    void takesOnlyTheSectionTitledExactlyAfterTheMergeOrStepsThatRemainAfterTheMergeAndNotAHeadingThatMerelyContainsTheWords() {
+        DeliveryNote note = DeliveryNote.of("""
+                ## Fixed after the merge request's first review
+
+                1. Renamed the port.
+                2. Dropped the alias.
+
+                ## after the MERGE
+
+                Nothing.
+                """);
+
+        assertThat(note.stepsAfterLanding()).isEmpty();
+        assertThat(note.statesTheStepsAfterLanding()).isTrue();
+        assertThat(DeliveryNote.of("## Fixed after the merge request's first review\n\n1. Renamed the port.\n").hasTheSectionAfterLanding()).isFalse();
+    }
+
+    @Test
+    void readsTheOlderTitleAndTakesTheFirstOfTheTwoTitlesWhenBothExist() {
+        assertThat(DeliveryNote.of("## Steps that remain after the merge\n\n1. Run `edi up`.\n").stepsAfterLanding()).containsExactly("Run `edi up`.");
+        assertThat(DeliveryNote.of("## Steps that remain after the merge\n\n1. First.\n\n## After the merge\n\n1. Second.\n").stepsAfterLanding())
+                .containsExactly("First.");
+    }
 }
