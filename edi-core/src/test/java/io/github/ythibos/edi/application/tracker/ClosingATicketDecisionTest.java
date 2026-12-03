@@ -16,9 +16,11 @@ import io.github.ythibos.edi.application.decision.AnsweredDecision;
 import io.github.ythibos.edi.application.decision.GivenAnswer;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
+import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.authority.Citation;
 import io.github.ythibos.edi.domain.decision.AnswerChannel;
 import io.github.ythibos.edi.domain.decision.Decision;
+import io.github.ythibos.edi.domain.decision.DecisionCard;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.TaskReference;
@@ -29,6 +31,7 @@ import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskState;
 import io.github.ythibos.edi.domain.tracker.TicketDetails;
+import io.github.ythibos.edi.domain.tracker.TicketProposal;
 import io.github.ythibos.edi.domain.tracker.TicketSettlement;
 import io.github.ythibos.edi.testing.Cards;
 import io.github.ythibos.edi.testing.TestHome;
@@ -180,6 +183,40 @@ class ClosingATicketDecisionTest {
         assertThat(keyed.closedDecision()).isEqualTo(ticket);
         assertThat(keyed.task().holds().openDecisions()).containsExactly(bulb);
         assertThat(home.decisions().open()).extracting(Decision::number).containsExactly(bulb);
+    }
+
+    @Test
+    void aTicketDecisionRaisedAgainKeepsItsNumberAndGainsTheDropOption() {
+        DecisionNumber ticket = home.decisions().ofTask(LAMPS).orElseThrow().number();
+        TicketProposal proposal = home.ticketProposalStore().of(LAMPS).orElseThrow().proposal();
+        home.raiseDecision().raise(THE_LAMPS, withoutTheDrop(proposal.card()), Actor.PRIMARY);
+        assertThat(home.decisions().ofTask(LAMPS).orElseThrow().card().authorises(new OptionKey('C'), CaptainWordAct.DROP)).isFalse();
+
+        DecisionNumber raisedAgain = home.raiseDecision().raise(THE_LAMPS, proposal.card(), Actor.PRIMARY);
+
+        assertThat(raisedAgain).isEqualTo(ticket);
+        assertThat(home.decisions().open()).extracting(Decision::number).containsExactly(ticket);
+        assertThat(home.decisions().ofTask(LAMPS).orElseThrow().card().authorises(new OptionKey('C'), CaptainWordAct.DROP)).isTrue();
+    }
+
+    @Test
+    void aTicketDecisionRaisedAgainIsClosedByTheDropOptionItGained() {
+        TicketProposal proposal = home.ticketProposalStore().of(LAMPS).orElseThrow().proposal();
+        home.raiseDecision().raise(THE_LAMPS, withoutTheDrop(proposal.card()), Actor.PRIMARY);
+        home.raiseDecision().raise(THE_LAMPS, proposal.card(), Actor.PRIMARY);
+        CallingSession session = session("C, drop it");
+
+        AnsweredDecision answered = home.answerDecision().answer(THE_LAMPS, new GivenAnswer("C, drop it", new OptionKey('C'), "", AnswerChannel.CHAT),
+                Actor.PRIMARY);
+
+        assertThat(answered.ticket()).isEqualTo(new TicketSettlement.DropChosen());
+        assertThat(home.dropTask().drop(THE_LAMPS, false, session, Actor.PRIMARY).task().state()).isEqualTo(TaskState.DROPPED);
+        assertThat(home.decisions().open()).isEmpty();
+    }
+
+    private static DecisionCard withoutTheDrop(DecisionCard card) {
+        return new DecisionCard(card.title(), card.context(), card.options().stream().filter(option -> !option.authorises(CaptainWordAct.DROP)).toList(),
+                card.recommendation());
     }
 
     private CallingSession session(String typed) {
