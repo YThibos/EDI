@@ -51,7 +51,6 @@ import picocli.CommandLine.Spec;
             ValidationCommand.class,
             ReviewCommand.class,
             MergedCommand.class,
-            StepCommand.class,
             CleanupCommand.class,
             BoardCommand.class,
             CaptainCommand.class,

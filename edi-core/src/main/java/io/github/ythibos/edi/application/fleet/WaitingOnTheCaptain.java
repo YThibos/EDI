@@ -15,7 +15,7 @@ public record WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoar
     }
 
     public int count() {
-        return decisions.size() + boards.size() + reviews.size();
+        return decisions.size() + boards.size() + reviews.size() + stepsAfterLanding.size();
     }
 
     public boolean isEmpty() {
@@ -23,6 +23,6 @@ public record WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoar
     }
 
     public boolean hasNothingWaiting() {
-        return isEmpty() && workerQuestions.isEmpty() && changingAgain.isEmpty() && stepsAfterLanding.isEmpty();
+        return isEmpty() && workerQuestions.isEmpty() && changingAgain.isEmpty();
     }
 }

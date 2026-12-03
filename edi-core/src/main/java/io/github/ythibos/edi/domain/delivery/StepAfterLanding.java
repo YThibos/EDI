@@ -7,11 +7,16 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 public record StepAfterLanding(TaskId task, int number, String text) {
+
+    public CallKey call() {
+        return new CallKey.OfAStep(task, number);
+    }
 
     public static List<StepAfterLanding> openAmong(List<StepsAfterLandingListed> listed, List<StepAfterLandingClosed> closed) {
         Set<StepKey> closedKeys = closed.stream().map(step -> new StepKey(step.task(), step.step())).collect(Collectors.toSet());

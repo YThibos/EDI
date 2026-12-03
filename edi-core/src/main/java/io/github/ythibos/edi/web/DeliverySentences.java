@@ -31,13 +31,12 @@ final class DeliverySentences {
         if (work.stepsAfterLanding().isEmpty()) {
             return "";
         }
-        String steps = work.stepsAfterLanding().stream().map(DeliverySentences::stepOf).collect(Collectors.joining(" "));
-        return "\nThe captain's to do after the merge, until he says he did each: " + steps
-                + "\nClose one on his word with edi step " + work.task() + " <number> and his cited message.";
+        String steps = work.stepsAfterLanding().stream().map(DeliverySentences::stepOf).collect(Collectors.joining("\n"));
+        return "\nThe captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message:\n" + steps;
     }
 
     private static String stepOf(StepAfterLanding step) {
-        return step.number() + ". " + step.text();
+        return "  " + step.call() + "  " + step.text();
     }
 
     static String cleanedUp(Task task) {

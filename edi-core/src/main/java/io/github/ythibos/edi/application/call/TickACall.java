@@ -11,6 +11,7 @@ import io.github.ythibos.edi.adapter.store.CallTickStore;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
+import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.board.Board;
@@ -30,16 +31,18 @@ public class TickACall {
     private final DecisionStore decisions;
     private final BoardStore boards;
     private final DeliveryStore deliveries;
+    private final StepsAfterLanding stepsAfterLanding;
     private final CallTickStore ticks;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public TickACall(DecisionStore decisions, BoardStore boards, DeliveryStore deliveries, CallTickStore ticks, EventLog events, Clock clock,
-            TransactionTemplate transaction) {
+    public TickACall(DecisionStore decisions, BoardStore boards, DeliveryStore deliveries, StepsAfterLanding stepsAfterLanding,
+            CallTickStore ticks, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.decisions = decisions;
         this.boards = boards;
         this.deliveries = deliveries;
+        this.stepsAfterLanding = stepsAfterLanding;
         this.ticks = ticks;
         this.events = events;
         this.clock = clock;
@@ -47,6 +50,14 @@ public class TickACall {
     }
 
     public CallKey tick(CallKey call, Actor actor) {
+        return tick(call, actor, "");
+    }
+
+    public CallKey tick(CallKey call, Actor actor, String verbatim) {
+        if (call instanceof CallKey.OfAStep step) {
+            stepsAfterLanding.close(step.task(), step.number(), verbatim, actor);
+            return call;
+        }
         return transaction.execute(_ -> {
             DealtWithCall dealtWith = dealtWith(call);
             Instant now = clock.now();
@@ -62,6 +73,7 @@ public class TickACall {
             case CallKey.OfADecision decision -> answered(decisions.get(decision.number()), call);
             case CallKey.OfABoard board -> roundAnswered(boards.get(board.board()).orElseThrow(() -> new UnknownCall(call)), call);
             case CallKey.OfAReview review -> settled(deliveries.of(review.task()).orElseThrow(() -> new UnknownCall(call)), call);
+            case CallKey.OfAStep step -> throw new IllegalStateException(step + " is closed through its own steps, never as a dealt-with call.");
         };
     }
 

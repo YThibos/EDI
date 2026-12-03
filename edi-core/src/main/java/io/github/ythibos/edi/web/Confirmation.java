@@ -20,7 +20,6 @@ import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
-import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.plan.Plan;
 import io.github.ythibos.edi.domain.task.HoldKind;
@@ -93,9 +92,6 @@ public sealed interface Confirmation {
     }
 
     record Ticked(CallKey call) implements Confirmation {
-    }
-
-    record StepClosed(StepAfterLanding step) implements Confirmation {
     }
 
     record CaptainHeard(Authorisation word) implements Confirmation {

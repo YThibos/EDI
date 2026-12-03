@@ -6,13 +6,15 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public record DeliveryNote(List<String> stepsAfterLanding, String landingOrder, boolean statesTheStepsAfterLanding) {
+public record DeliveryNote(List<String> stepsAfterLanding, String landingOrder, boolean hasTheSectionAfterLanding,
+        List<String> linesOutsideTheStepsFormat) {
 
     public static final String AFTER_THE_MERGE_HEADING = "After the merge";
     public static final String NO_STEPS_LINE = "Nothing.";
-    public static final DeliveryNote BLANK = new DeliveryNote(List.of(), null, false);
+    public static final DeliveryNote BLANK = new DeliveryNote(List.of(), null, false, List.of());
 
     private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s(.*)$");
+    private static final Pattern NUMBERED_ITEM = Pattern.compile("^\\s{0,3}\\d{1,3}[.)]\\s(.*)$");
     private static final Pattern LIST_ITEM = Pattern.compile("^\\s{0,3}(?:[-*+]|\\d{1,3}[.)])\\s(.*)$");
     private static final Pattern FENCE = Pattern.compile("^\\s*(?:```|~~~).*$");
     private static final Pattern WORKED_LINE_START = Pattern.compile("^worked:\\s");
@@ -22,17 +24,53 @@ public record DeliveryNote(List<String> stepsAfterLanding, String landingOrder, 
 
     public DeliveryNote {
         stepsAfterLanding = List.copyOf(stepsAfterLanding);
+        linesOutsideTheStepsFormat = List.copyOf(linesOutsideTheStepsFormat);
         landingOrder = landingOrder == null || landingOrder.isBlank() ? null : landingOrder.strip();
     }
 
     public static DeliveryNote of(String markdown) {
         List<Section> sections = sectionsOf(markdown.lines().toList());
-        List<String> lines = stepsIn(sectionHeaded(sections, STEPS_HEADING));
-        return new DeliveryNote(stepsWithoutTheNothingLine(lines), landingOrderIn(sectionHeaded(sections, ORDER_HEADING)), !lines.isEmpty());
+        List<String> body = sectionHeaded(sections, STEPS_HEADING);
+        List<String> content = body.stream().filter(line -> !line.isBlank()).toList();
+        return new DeliveryNote(numberedStepsIn(body), landingOrderIn(sectionHeaded(sections, ORDER_HEADING)), !content.isEmpty(),
+                linesOutsideTheStepsFormat(content));
     }
 
-    private static List<String> stepsWithoutTheNothingLine(List<String> lines) {
-        return lines.size() == 1 && lines.getFirst().equalsIgnoreCase(NO_STEPS_LINE) ? List.of() : lines;
+    public boolean statesTheStepsAfterLanding() {
+        return hasTheSectionAfterLanding && linesOutsideTheStepsFormat.isEmpty();
+    }
+
+    private static List<String> linesOutsideTheStepsFormat(List<String> content) {
+        if (content.size() == 1 && content.getFirst().strip().equals(NO_STEPS_LINE)) {
+            return List.of();
+        }
+        List<String> outside = new ArrayList<>();
+        boolean inAStep = false;
+        for (String line : content) {
+            boolean numbered = NUMBERED_ITEM.matcher(line).matches();
+            if (!numbered && !(inAStep && continuesAnItem(line))) {
+                outside.add(line.strip());
+            }
+            inAStep = numbered || inAStep && continuesAnItem(line);
+        }
+        return outside;
+    }
+
+    private static List<String> numberedStepsIn(List<String> body) {
+        List<String> steps = new ArrayList<>();
+        boolean inAStep = false;
+        for (String line : body) {
+            Matcher item = NUMBERED_ITEM.matcher(line);
+            if (item.matches()) {
+                steps.add(item.group(1).strip());
+                inAStep = true;
+            } else if (inAStep && continuesAnItem(line)) {
+                steps.set(steps.size() - 1, steps.getLast() + " " + line.strip());
+            } else {
+                inAStep = false;
+            }
+        }
+        return steps;
     }
 
     private static List<Section> sectionsOf(List<String> lines) {

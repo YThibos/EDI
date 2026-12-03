@@ -11,6 +11,7 @@ import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ReadyForReview;
+import io.github.ythibos.edi.application.fleet.StepAfterLandingWaiting;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.application.fleet.WaitingOnTheCaptain;
 import io.github.ythibos.edi.application.presence.ReturnBrief;
@@ -60,7 +61,8 @@ public class ReturnBriefText implements TextPresenter<ReturnBrief> {
         return Stream.of(
                         waiting.decisions().stream().map(open -> List.of(decisionLine(open))),
                         waiting.boards().stream().map(ReturnBriefText::boardWithItsDecisions),
-                        waiting.reviews().stream().map(ready -> List.of(reviewLine(ready))))
+                        waiting.reviews().stream().map(ready -> List.of(reviewLine(ready))),
+                        waiting.stepsAfterLanding().stream().map(step -> List.of(stepLine(step))))
                 .flatMap(Function.identity())
                 .toList();
     }
@@ -84,6 +86,10 @@ public class ReturnBriefText implements TextPresenter<ReturnBrief> {
     private static String reviewLine(ReadyForReview ready) {
         return WaitingWords.review(ready.task().intake().title(), ready.delivery().address().url(), ready.delivery().stackedOn(),
                 ready.stepsAfterLanding());
+    }
+
+    private static String stepLine(StepAfterLandingWaiting waiting) {
+        return WaitingWords.stepAfterLanding(waiting.task().intake().title(), waiting.step().number(), waiting.step().text());
     }
 
     private static String setbackLine(Setback setback) {

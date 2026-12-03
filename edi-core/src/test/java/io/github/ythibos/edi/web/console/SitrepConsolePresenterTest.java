@@ -195,7 +195,7 @@ class SitrepConsolePresenterTest {
         Delivery merged = new Delivery(bell.id(), DRAFT, false, "abc123", HeadChecks.PASSED, MergeRequestState.MERGED, "def456", null, null, NOW, NOW, null, false);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(new ReadyForReview(lamp, delivery(lamp), 0)), List.of(), List.of(), List.of());
         DealtWith settled = new DealtWith(List.of(), List.of(), List.of(new DealtWith.SettledRequest(bell, merged)));
-        DeliveryNote note = new DeliveryNote(List.of("Run edi up."), "Merges after #329.", true);
+        DeliveryNote note = new DeliveryNote(List.of("Run edi up."), "Merges after #329.", true, List.of());
         List<TaskId> asked = new ArrayList<>();
 
         ConsoleSitrep sitrep = presenter.present(new FleetSnapshot(waiting, settled, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), NOW,

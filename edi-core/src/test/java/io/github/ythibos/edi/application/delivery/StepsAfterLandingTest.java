@@ -9,6 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -17,17 +19,26 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
+import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.application.fleet.StepAfterLandingWaiting;
 import io.github.ythibos.edi.domain.Refusal;
-import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.presence.Presence;
+import io.github.ythibos.edi.domain.report.Turn;
+import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.testing.FixtureRepository;
+import io.github.ythibos.edi.testing.ManualClock;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
+import io.github.ythibos.edi.web.PresenterFixtures;
+import io.github.ythibos.edi.web.console.ConsoleSitrep;
+import io.github.ythibos.edi.web.report.CaptainReport;
+import io.github.ythibos.edi.web.report.ReportWidth;
+import io.github.ythibos.edi.web.report.TurnReport;
 
 @Tag("adapter")
 class StepsAfterLandingTest {
@@ -82,7 +93,7 @@ class StepsAfterLandingTest {
 
         assertThat(home.restarted().fleetSnapshot().snapshot().waiting().stepsAfterLanding()).hasSize(2);
 
-        home.stepsAfterLanding().close(new TaskReference.ById(LAMP), 1, "I ran the script", Actor.PRIMARY);
+        home.stepsAfterLanding().close(LAMP, 1, "I ran the script", Actor.PRIMARY);
 
         assertThat(waitingSteps()).extracting(waiting -> waiting.step().number()).containsExactly(2);
         assertThat(home.restarted().fleetSnapshot().snapshot().waiting().stepsAfterLanding()).hasSize(1);
@@ -91,15 +102,40 @@ class StepsAfterLandingTest {
     }
 
     @Test
+    void showsTheOpenStepsOnEverySurfaceTheCaptainDecidesFromUntilHeTicksThem() throws IOException {
+        writeTheDeliveryNote(STEPS_NOTE);
+        theCaptainMerges();
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+        String title = home.tasks().get(LAMP).intake().title();
+
+        String boxed = PresenterFixtures.captainReportPresenter().text(new CaptainReport(fleet, Turn.NONE, ReportWidth.standard(),
+                Presence.presentSince(TestHome.START), null, null));
+        String turn = PresenterFixtures.turnReportPresenter().text(new TurnReport(fleet.waiting(), Turn.NONE, ReportWidth.standard(), null, null, null));
+        String brief = PresenterFixtures.returnBriefText().text(home.returnBriefs().since(Presence.presentSince(TestHome.START).quiet(TestHome.START)));
+        String digest = PresenterFixtures.sessionStartDigestText().text(home.sessionStartDigest().digestFor(UUID.randomUUID(), home.home().root()));
+        ConsoleSitrep console = PresenterFixtures.sitrepConsolePresenter().present(fleet, TestHome.START, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT,
+                Presence.presentSince(TestHome.START), _ -> Map.of(), _ -> Map.of());
+
+        String first = "Yours after the merge: " + title + " - step 1: Run the simulator script on the test server.";
+        assertThat(boxed).contains("║  " + first + "\n", "║  Yours after the merge: " + title + " - step 2: Restart the gateway.\n");
+        assertThat(turn).contains(first);
+        assertThat(brief).contains("Needs your decision (2)\n  " + first + "\n");
+        assertThat(digest).contains("Waiting on the captain (2)\n", "  step  step:fit-lamp:1  Run the simulator script on the test server.\n",
+                "  step  step:fit-lamp:2  Restart the gateway.\n");
+        assertThat(console.steps()).extracting(ConsoleSitrep.Step::call, ConsoleSitrep.Step::title, ConsoleSitrep.Step::number)
+                .containsExactly(tuple("step:fit-lamp:1", title, 1), tuple("step:fit-lamp:2", title, 2));
+    }
+
+    @Test
     void closesAStepOnlyOnceAndOnlyWhenItIsOpen() throws IOException {
         writeTheDeliveryNote(STEPS_NOTE);
         theCaptainMerges();
-        home.stepsAfterLanding().close(new TaskReference.ById(LAMP), 2, "Done", Actor.PRIMARY);
+        home.stepsAfterLanding().close(LAMP, 2, "Done", Actor.PRIMARY);
 
-        assertThatThrownBy(() -> home.stepsAfterLanding().close(new TaskReference.ById(LAMP), 2, "Done again", Actor.PRIMARY))
+        assertThatThrownBy(() -> home.stepsAfterLanding().close(LAMP, 2, "Done again", Actor.PRIMARY))
                 .isInstanceOfSatisfying(Refusal.class, refusal -> assertThat(refusal.rule()).isEqualTo(Rule.STEPS_AFTER_LANDING))
                 .hasMessageContaining("its open steps are 1");
-        assertThatThrownBy(() -> home.stepsAfterLanding().close(new TaskReference.ById(LAMP), 7, "Done", Actor.PRIMARY))
+        assertThatThrownBy(() -> home.stepsAfterLanding().close(LAMP, 7, "Done", Actor.PRIMARY))
                 .isInstanceOf(Refusal.class).hasMessageContaining("no open step 7");
     }
 
@@ -119,7 +155,7 @@ class StepsAfterLandingTest {
         writeTheDeliveryNote(NOTHING_NOTE);
         theCaptainMerges();
 
-        assertThatThrownBy(() -> home.stepsAfterLanding().close(new TaskReference.ById(LAMP), 1, "Done", Actor.PRIMARY))
+        assertThatThrownBy(() -> home.stepsAfterLanding().close(LAMP, 1, "Done", Actor.PRIMARY))
                 .isInstanceOf(Refusal.class).hasMessageContaining("fit-lamp has no step after the merge waiting on the captain");
     }
 

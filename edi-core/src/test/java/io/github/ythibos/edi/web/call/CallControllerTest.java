@@ -16,9 +16,9 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
+import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
-import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 import io.github.ythibos.edi.web.Confirmation;
@@ -40,16 +40,16 @@ class CallControllerTest {
         home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
         home.storing(List.of(WorkerFixtures.queued("fit-lamp", TaskKind.SHIP, "harness", null)));
         home.events().record(new StepsAfterLandingListed(LAMP, List.of("Run the script.", "Restart the gateway.")), Actor.CORE, home.clock().now());
-        controller = new CallController(home.tickACall(), home.stepsAfterLanding(), home.captainsWord());
+        controller = new CallController(home.tickACall(), home.captainsWord());
     }
 
     @Test
     void closesAStepWhenThePrimaryCitesTheWordsTheCaptainTyped() {
         UUID session = sessionWhereTheCaptainTyped("I ran the script.");
 
-        Confirmation closed = controller.closeStep("fit-lamp", 1, new TickRequest(null, null, "I ran the script."), new Caller.Primary(session));
+        Confirmation closed = controller.tick("step:fit-lamp:1", new TickRequest(null, null, "I ran the script."), new Caller.Primary(session));
 
-        assertThat(closed).isInstanceOf(Confirmation.StepClosed.class);
+        assertThat(closed).isInstanceOf(Confirmation.Ticked.class);
         assertThat(home.events().stepsClosedAfterMerges()).singleElement().satisfies(step -> {
             assertThat(step.step()).isEqualTo(1);
             assertThat(step.verbatim()).isEqualTo("I ran the script.");
@@ -60,17 +60,24 @@ class CallControllerTest {
     void refusesToCloseAStepOnWordsTheCaptainDidNotType() {
         UUID session = sessionWhereTheCaptainTyped("I ran the script.");
 
-        assertThatThrownBy(() -> controller.closeStep("fit-lamp", 1, new TickRequest(null, null, "He did it."), new Caller.Primary(session)))
+        assertThatThrownBy(() -> controller.tick("step:fit-lamp:1", new TickRequest(null, null, "He did it."), new Caller.Primary(session)))
                 .isInstanceOf(Refusal.class);
-        assertThatThrownBy(() -> controller.closeStep("fit-lamp", 1, null, new Caller.Primary(session))).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("cited by the number of their message or by their text");
+        assertThatThrownBy(() -> controller.tick("step:fit-lamp:1", null, new Caller.Primary(session)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("cited by the number of their message or by their text");
         assertThat(home.events().stepsClosedAfterMerges()).isEmpty();
     }
 
     @Test
     void closesAStepFromTheConsoleWithoutCitingAnything() {
-        controller.closeStep("fit-lamp", 2, null, new Caller.Captain());
+        controller.tick("step:fit-lamp:2", null, new Caller.Captain());
 
         assertThat(home.events().stepsClosedAfterMerges()).singleElement().satisfies(step -> assertThat(step.step()).isEqualTo(2));
+    }
+
+    @Test
+    void refusesAStepThatIsNotOpen() {
+        assertThatThrownBy(() -> controller.tick("step:fit-lamp:9", null, new Caller.Captain())).isInstanceOf(Refusal.class)
+                .hasMessageContaining("no open step 9");
     }
 
     private UUID sessionWhereTheCaptainTyped(String typed) {

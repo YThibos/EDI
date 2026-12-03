@@ -267,15 +267,10 @@ class ConfirmationTextTest {
 
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(work))).isEqualTo("""
                 The captain merged lantern locally; lantern is cleaned up and done.
-                The captain's to do after the merge, until he says he did each: 1. Run the simulator script. 2. Restart the gateway.
-                Close one on his word with edi step lantern <number> and his cited message.
+                The captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message:
+                  step:lantern:1  Run the simulator script.
+                  step:lantern:2  Restart the gateway.
                 """);
-    }
-
-    @Test
-    void confirmsAClosedStepWithItsNumberItsTaskAndItsText() {
-        assertThat(text.text(new Confirmation.StepClosed(new StepAfterLanding(LANTERN, 2, "Restart the gateway."))))
-                .isEqualTo("Closed step 2 of lantern after the merge, on the captain's word: Restart the gateway.\n");
     }
 
     private String answerWith(TicketSettlement ticket) {

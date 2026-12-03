@@ -55,6 +55,7 @@ function newsIn(sitrep: Sitrep): News[] {
   return [
     ...sitrep.decisions.map((card) => ({ id: `decision:${card.number}`, text: `I need your decision on ${card.number}: ${card.title}` })),
     ...sitrep.reviews.map((review) => ({ id: `review:${review.url}`, text: `I have ${review.title} ready for your review.` })),
+    ...sitrep.steps.map((step) => ({ id: step.call, text: `Yours after the merge of ${step.title}: step ${step.number}, ${step.text}` })),
   ];
 }
 

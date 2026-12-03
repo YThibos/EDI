@@ -73,6 +73,21 @@ class DoneNeedsItsDeliveryNoteTest {
         assertThat(home.deliveries().of(LAMP)).isPresent();
     }
 
+    @Test
+    void refusesADoneWhoseSectionHoldsALeadInLineNamingThatLine() throws IOException {
+        writeTheNote("## After the merge\n\nThese follow the merge:\n\n1. Restart the gateway.\n");
+
+        assertThat(report()).isInstanceOf(Refusal.class).hasMessageContaining("holds the line `These follow the merge:`")
+                .hasMessageContaining("neither a numbered step nor the single line `Nothing.`");
+    }
+
+    @Test
+    void refusesADoneWhoseSectionSaysNoneInsteadOfNothing() throws IOException {
+        writeTheNote("## After the merge\n\nNone.\n");
+
+        assertThat(report()).isInstanceOf(Refusal.class).hasMessageContaining("holds the line `None.`");
+    }
+
     private Throwable report() {
         return catchThrowable(() -> home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered."));
     }

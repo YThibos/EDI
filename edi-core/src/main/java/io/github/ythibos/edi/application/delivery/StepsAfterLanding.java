@@ -7,11 +7,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.store.EventLog;
-import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.Refusal;
-import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
@@ -22,14 +20,12 @@ import io.github.ythibos.edi.domain.task.TaskId;
 @Service
 public class StepsAfterLanding {
 
-    private final TaskStore tasks;
     private final EventLog events;
     private final DeliveryNotesQuery notes;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public StepsAfterLanding(TaskStore tasks, EventLog events, DeliveryNotesQuery notes, Clock clock, TransactionTemplate transaction) {
-        this.tasks = tasks;
+    public StepsAfterLanding(EventLog events, DeliveryNotesQuery notes, Clock clock, TransactionTemplate transaction) {
         this.events = events;
         this.notes = notes;
         this.clock = clock;
@@ -51,9 +47,8 @@ public class StepsAfterLanding {
         return open().stream().filter(step -> step.task().equals(task)).toList();
     }
 
-    public StepAfterLanding close(TaskReference reference, int number, String verbatim, Actor actor) {
+    public StepAfterLanding close(TaskId task, int number, String verbatim, Actor actor) {
         return transaction.execute(_ -> {
-            TaskId task = tasks.get(reference).id();
             StepAfterLanding step = openStep(task, number);
             events.record(new StepAfterLandingClosed(task, number, verbatim), actor, clock.now());
             return step;

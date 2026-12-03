@@ -942,7 +942,7 @@ public final class TestHome {
     }
 
     public StepsAfterLanding stepsAfterLanding() {
-        return new StepsAfterLanding(tasks, events, deliveryNotes(), clock, transaction);
+        return new StepsAfterLanding(events, deliveryNotes(), clock, transaction);
     }
 
     public BaseMoves baseMoves() {
@@ -1314,7 +1314,7 @@ public final class TestHome {
     }
 
     public TickACall tickACall() {
-        return new TickACall(decisions, boards, deliveries, callTicks, events, clock, transaction);
+        return new TickACall(decisions, boards, deliveries, stepsAfterLanding(), callTicks, events, clock, transaction);
     }
 
     public DeliveryNotesQuery deliveryNotes() {

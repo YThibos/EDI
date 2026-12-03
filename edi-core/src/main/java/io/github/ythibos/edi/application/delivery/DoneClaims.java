@@ -119,11 +119,17 @@ public class DoneClaims {
     }
 
     private List<String> noteGapsOf(Workplace workplace) {
-        if (notes.noteOf(workplace.task().id()).statesTheStepsAfterLanding()) {
-            return List.of();
+        DeliveryNote note = notes.noteOf(workplace.task().id());
+        if (!note.hasTheSectionAfterLanding()) {
+            return List.of("the delivery note " + workplace.report() + " has no `## " + DeliveryNote.AFTER_THE_MERGE_HEADING
+                    + "` section holding one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "`");
         }
-        return List.of("the delivery note " + workplace.report() + " has no `## " + DeliveryNote.AFTER_THE_MERGE_HEADING
-                + "` section holding one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "`");
+        return note.linesOutsideTheStepsFormat().stream().map(line -> linesGapOf(workplace, line)).toList();
+    }
+
+    private static String linesGapOf(Workplace workplace, String line) {
+        return "the `## " + DeliveryNote.AFTER_THE_MERGE_HEADING + "` section of the delivery note " + workplace.report() + " holds the line `" + line
+                + "`, which is neither a numbered step nor the single line `" + DeliveryNote.NO_STEPS_LINE + "`";
     }
 
     private List<String> requestGapsOf(Workplace workplace, Optional<MergeRequestView> request) {
