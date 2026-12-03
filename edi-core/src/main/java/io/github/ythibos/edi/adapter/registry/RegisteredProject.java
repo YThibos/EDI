@@ -102,7 +102,15 @@ record RegisteredProject(
     }
 
     private static String directoryOrNone(String directory) {
-        return directory == null || directory.isBlank() ? null : directory.strip().replaceAll("/+$", "");
+        return directory == null || directory.isBlank() ? null : withoutTrailingSlashes(directory.strip());
+    }
+
+    private static String withoutTrailingSlashes(String directory) {
+        int end = directory.length();
+        while (end > 0 && directory.charAt(end - 1) == '/') {
+            end--;
+        }
+        return directory.substring(0, end);
     }
 
     private static String commandOrNone(String command) {
