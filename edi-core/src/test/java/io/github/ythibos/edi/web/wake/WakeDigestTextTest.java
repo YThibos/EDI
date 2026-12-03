@@ -196,7 +196,7 @@ class WakeDigestTextTest {
                 .orElseThrow())), 0, 1, 0, PRESENT, true);
 
         assertThat(digest.text(delivery)).contains("1. fit-lamp: I could not record the captain's answer on board 3 round 2: D58 (\"D58 B, simpler\"):"
-                + " D58 is already answered: \"D58 A\". Put it before the captain once more.\n");
+                + " D58 is already answered: \"D58 A\". Settle it as the reason says, or put it before the captain once more when the captain's words do not settle it.\n");
     }
 
     @Test

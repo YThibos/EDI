@@ -30,6 +30,7 @@ import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskState;
 import io.github.ythibos.edi.domain.tracker.TicketDetails;
 import io.github.ythibos.edi.domain.tracker.TicketSettlement;
+import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.testing.Cards;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.TrackerFixtures;
@@ -138,6 +139,61 @@ class ClosingATicketDecisionTest {
 
         assertThat(keyed.task().intake().workKey()).isEqualTo(WorkKey.parse("GDN-3"));
         assertThat(keyed.closedDecision()).isNull();
+    }
+
+    @Test
+    void keyingATaskSettlesTheWakeAnotherAnswerRaisedAboutItsTicketDecision() {
+        DecisionNumber ticketDecision = home.decisions().ofTask(LAMPS).orElseThrow().number();
+        home.addTask().add(TrackerFixtures.ship("weed-beds", "garden", "Weed the beds", null), Actor.PRIMARY);
+        DecisionNumber naming = home.raiseDecision().raise(TaskReference.parse("weed-beds"), Cards.card("Does this settle " + ticketDecision + "?"),
+                Actor.PRIMARY);
+        home.answerDecision().answer(new TaskReference.ByDecision(naming), new GivenAnswer(naming + " A", new OptionKey('A'), "", AnswerChannel.CHAT),
+                Actor.PRIMARY);
+        int beforeTheKey = maybeOvertakenWakes();
+        CallingSession session = session("It books on SVC-2.");
+
+        home.keyTask().key(THE_LAMPS, WorkKey.parse("SVC-2"), new Citation.Verbatim("It books on SVC-2."), session, Actor.PRIMARY);
+
+        assertThat(beforeTheKey).isEqualTo(1);
+        assertThat(maybeOvertakenWakes()).isZero();
+    }
+
+    @Test
+    void wakesThePrimaryToKeyDropOrKeepATicketDecisionAnotherAnswerNamesAndNeverToCloseItAsOvertaken() {
+        DecisionNumber ticketDecision = home.decisions().ofTask(LAMPS).orElseThrow().number();
+        DecisionNumber naming = answeredDecisionNaming(ticketDecision);
+
+        assertThat(home.wakes().unacknowledged()).filteredOn(queued -> queued.wake().kind() == WakeKind.MAYBE_OVERTAKEN)
+                .singleElement().extracting(queued -> queued.wake().detail()).asString()
+                .contains("edi task key fix-lamps <KEY>", "edi task drop fix-lamps", "edi decision keep " + ticketDecision + " --despite " + naming)
+                .doesNotContain("--overtaken-by");
+    }
+
+    @Test
+    void refusesToCloseATicketDecisionAsOvertakenAndNamesTheWaysThatCloseIt() {
+        DecisionNumber ticketDecision = home.decisions().ofTask(LAMPS).orElseThrow().number();
+        DecisionNumber naming = answeredDecisionNaming(ticketDecision);
+
+        assertThatThrownBy(() -> home.answerDecision().answer(new TaskReference.ByDecision(ticketDecision),
+                new GivenAnswer("That settles the lamps' ticket.", null, "", AnswerChannel.CHAT, naming), Actor.PRIMARY)).isInstanceOf(Refusal.class)
+                .hasMessage(ticketDecision + " chooses the ticket of fix-lamps, so it is never closed as overtaken: it closes only by one of its options, by "
+                        + "edi task key fix-lamps <KEY> or by edi task drop fix-lamps on the captain's drop word; otherwise edi decision keep "
+                        + ticketDecision + " --despite " + naming + " keeps it open.");
+        assertThat(home.decisions().ofTask(LAMPS).orElseThrow().isOpen()).isTrue();
+        assertThat(home.ticketProposalStore().of(LAMPS).orElseThrow().isSettled()).isFalse();
+    }
+
+    private DecisionNumber answeredDecisionNaming(DecisionNumber ticketDecision) {
+        home.addTask().add(TrackerFixtures.ship("weed-beds", "garden", "Weed the beds", null), Actor.PRIMARY);
+        DecisionNumber naming = home.raiseDecision().raise(TaskReference.parse("weed-beds"), Cards.card("Does this settle " + ticketDecision + "?"),
+                Actor.PRIMARY);
+        home.answerDecision().answer(new TaskReference.ByDecision(naming), new GivenAnswer(naming + " A", new OptionKey('A'), "", AnswerChannel.CHAT),
+                Actor.PRIMARY);
+        return naming;
+    }
+
+    private int maybeOvertakenWakes() {
+        return (int) home.wakes().unacknowledged().stream().filter(queued -> queued.wake().kind() == WakeKind.MAYBE_OVERTAKEN).count();
     }
 
     @Test

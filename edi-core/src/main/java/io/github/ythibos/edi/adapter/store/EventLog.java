@@ -47,6 +47,8 @@ import io.github.ythibos.edi.domain.event.DomainEvent.CloneRefreshed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ContextLimitReached;
 import io.github.ythibos.edi.domain.event.DomainEvent.CallTicked;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionAnswered;
+import io.github.ythibos.edi.domain.event.DomainEvent.DecisionKeptOpen;
+import io.github.ythibos.edi.domain.event.DomainEvent.DecisionMaybeOvertaken;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionRaised;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionRoundClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.DeclaredWaitEnded;
@@ -416,6 +418,10 @@ public class EventLog {
             case ResearchQueuedFirst queued -> payload.put("research", queued.research().value()).put("category", queued.category().value());
             case ReviewCounted counted -> payload.put("rounds", counted.review().rounds()).put("findings", counted.review().findings());
             case RecheckAsked asked -> payload.put("number", asked.number().toString()).put("note", asked.note());
+            case DecisionMaybeOvertaken maybe -> payload.put("number", maybe.number().toString())
+                    .put("namedBy", maybe.namedBy().toString())
+                    .put("asksForTheTicket", maybe.asksForTheTicket());
+            case DecisionKeptOpen kept -> payload.put("number", kept.number().toString()).put("despite", kept.despite().toString());
             case BoardArmed armed -> withEach(payload.put("board", armed.board().value()).put("file", armed.file()), "bound",
                     armed.bound().stream().map(DecisionNumber::toString).toList());
             case BoardRoundPosted posted -> payload.put("board", posted.board().value()).put("link", posted.link()).put("questions", posted.questions());
@@ -578,9 +584,10 @@ public class EventLog {
     }
 
     private static ObjectNode withAnswer(ObjectNode payload, CaptainAnswer answer) {
-        return payload.put("verbatim", answer.verbatim())
+        payload.put("verbatim", answer.verbatim())
                 .put("option", Columns.textOf(answer.option()))
                 .put("interpretation", answer.interpretation())
                 .put("channel", answer.channel().word());
+        return answer.closesAsOvertaken() ? payload.put("overtakenBy", answer.overtakenBy().toString()) : payload;
     }
 }

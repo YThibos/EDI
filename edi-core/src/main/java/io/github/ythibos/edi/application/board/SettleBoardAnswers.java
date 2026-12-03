@@ -65,8 +65,9 @@ public class SettleBoardAnswers {
     private void settled(BoardAnswer answer) {
         try {
             if (!wasAlreadyRecorded(answer)) {
-                answerDecision.answer(new TaskReference.ByDecision(answer.decision()),
-                        new GivenAnswer(answer.verbatim(), answer.option(), "", AnswerChannel.BOARD), Actor.CAPTAIN);
+                requireItsDecisionOpen(answer);
+                answer.requireAClosingChoice();
+                answerDecision.answer(new TaskReference.ByDecision(answer.decision()), givenBy(answer), Actor.CAPTAIN);
             }
             transaction.executeWithoutResult(_ -> boards.save(answer.settled(clock.now())));
         } catch (Refusal | UnknownDecision | IllegalArgumentException refused) {
@@ -76,6 +77,14 @@ public class SettleBoardAnswers {
 
     private boolean wasAlreadyRecorded(BoardAnswer answer) {
         return answer.repeats(transaction.execute(_ -> decisions.get(answer.decision()).answer()));
+    }
+
+    private void requireItsDecisionOpen(BoardAnswer answer) {
+        transaction.executeWithoutResult(_ -> decisions.get(answer.decision()).requireOpen());
+    }
+
+    private static GivenAnswer givenBy(BoardAnswer answer) {
+        return new GivenAnswer(answer.verbatim(), answer.option(), "", AnswerChannel.BOARD, answer.overtakenBy());
     }
 
     private void refusedBecause(BoardAnswer answer, String because) {

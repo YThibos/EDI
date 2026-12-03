@@ -110,9 +110,10 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
                     + " lists its steers, so carry the answer to its work unless a steer quoting it is already there.";
             case RECHECK_ASKED -> wake.task() + ": the captain asks to re-check " + wake.detail()
                     + "; verify the latest state against reality, then close it with evidence or keep it open with a note.";
+            case MAYBE_OVERTAKEN -> wake.task() + ": " + wake.detail() + "; until it is answered, closed or kept, I raise this again at every session start.";
             case BOARD_ANSWERED -> wake.task() + ": the captain answered on " + wake.detail() + "; its worker has them in its inbox.";
             case BOARD_ANSWER_REFUSED -> wake.task() + ": I could not record the captain's answer on " + endingItsSentence(wake.detail())
-                    + " Put it before the captain once more.";
+                    + " Settle it as the reason says, or put it before the captain once more when the captain's words do not settle it.";
             case BOARD_RECEIPT_NOT_SENT -> wake.task() + ": the captain's answers were taken but the board got no receipt, " + wake.detail()
                     + "; it may keep showing Working... until you reply on it with lavish-axi reply <file> --agent-reply.";
             case SLICE_DISPATCHED -> wake.task() + ": I dispatched it as slice " + wake.detail() + " under the plan's go, once its wait was met; "

@@ -17,6 +17,7 @@ public record BoardPrompt(String uid, String tag, String text, String prompt, St
 
     private static final String DECISION_FIELD = "decision";
     private static final String QUESTION_FIELD = "question";
+    private static final String OVERTAKER_FIELD = "overtakenBy";
     private static final List<String> OPTION_FIELDS = List.of("option", "answer");
     private static final String SEPARATORS = " \t\n:,;.-()";
     private static final String OPTION_ENDINGS = ",.:)";
@@ -39,8 +40,11 @@ public record BoardPrompt(String uid, String tag, String text, String prompt, St
     }
 
     public Optional<DecisionNumber> decisionNamed() {
-        String named = context.containsKey(DECISION_FIELD) ? context.get(DECISION_FIELD).strip() : firstWord(verbatim());
-        return DecisionNumber.isWritten(named) ? Optional.of(DecisionNumber.parse(named)) : Optional.empty();
+        return decisionIn(context.containsKey(DECISION_FIELD) ? context.get(DECISION_FIELD).strip() : firstWord(verbatim()));
+    }
+
+    public Optional<DecisionNumber> overtakerNamed() {
+        return Optional.ofNullable(context.get(OVERTAKER_FIELD)).map(String::strip).flatMap(BoardPrompt::decisionIn);
     }
 
     public Optional<String> questionNamed() {
@@ -49,6 +53,10 @@ public record BoardPrompt(String uid, String tag, String text, String prompt, St
 
     public Optional<OptionKey> optionChosen(DecisionCard card) {
         return optionGiven().map(BoardPrompt::optionIn).orElseGet(() -> optionTyped().filter(card::offers));
+    }
+
+    private static Optional<DecisionNumber> decisionIn(String named) {
+        return DecisionNumber.isWritten(named) ? Optional.of(DecisionNumber.parse(named)) : Optional.empty();
     }
 
     private static String firstWord(String words) {

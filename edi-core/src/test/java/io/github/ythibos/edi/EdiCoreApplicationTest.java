@@ -72,7 +72,7 @@ class EdiCoreApplicationTest {
         assertThat(store.sql("select name from sqlite_master where type = 'table' and name not like 'flyway%' and name not like 'sqlite%' order by name")
                 .query(String.class).list())
                 .containsExactly("adoption", "board", "board_answer", "board_decision", "call_tick", "captain_message", "captain_word", "clone_refresh", "console_session",
-                        "console_sign_in", "decision", "decision_option", "delivery", "dispatch", "dispatch_file", "event", "event_cursor", "health_sample",
+                        "console_sign_in", "decision", "decision_kept_open", "decision_option", "delivery", "dispatch", "dispatch_file", "event", "event_cursor", "health_sample",
                         "hold_notice", "inbox_message", "memory_check", "meta", "outage_entry", "pipeline_run", "plan", "plan_slice", "presence", "primary_session", "recovery_cost",
                         "rule_fired", "spark", "task",
                         "task_cost", "task_dependency", "task_hold", "task_project", "task_review", "ticket_candidate", "ticket_proposal", "turn_item",
