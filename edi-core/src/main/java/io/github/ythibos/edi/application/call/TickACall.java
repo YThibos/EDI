@@ -50,10 +50,6 @@ public class TickACall {
         this.transaction = transaction;
     }
 
-    public CallKey tick(CallKey call, Actor actor) {
-        return tick(call, actor, "");
-    }
-
     public CallKey tick(CallKey call, Actor actor, String verbatim) {
         return switch (call) {
             case CallKey.OfAStep step -> closedStep(step, verbatim, actor);

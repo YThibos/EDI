@@ -55,20 +55,20 @@ public class StepsAfterLanding {
     }
 
     public List<StepAfterLanding> open() {
-        return transaction.execute(_ -> StepAfterLanding.openAmong(events.stepsListedAfterMerges(), events.stepsClosedAfterMerges()));
+        return transaction.execute(_ -> StepAfterLanding.openAmong(events.stepEventsAfterMerges()));
     }
 
     public List<StepAfterLanding> openOf(TaskId task) {
         return open().stream().filter(step -> step.task().equals(task)).toList();
     }
 
-    public StepAfterLanding close(TaskId task, int number, String verbatim, Actor actor) {
-        return transaction.execute(_ -> {
+    public void close(TaskId task, int number, String verbatim, Actor actor) {
+        transaction.executeWithoutResult(_ -> {
             List<StepAfterLanding> open = openOf(task);
-            StepAfterLanding step = open.stream().filter(candidate -> candidate.number() == number).findFirst()
-                    .orElseThrow(() -> new Refusal(Rule.STEPS_AFTER_LANDING, noOpenStep(task, number, open)));
+            if (open.stream().noneMatch(candidate -> candidate.number() == number)) {
+                throw new Refusal(Rule.STEPS_AFTER_LANDING, noOpenStep(task, number, open));
+            }
             events.record(new StepAfterLandingClosed(task, number, verbatim), actor, clock.now());
-            return step;
         });
     }
 

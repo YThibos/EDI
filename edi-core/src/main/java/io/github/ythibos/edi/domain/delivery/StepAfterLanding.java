@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import io.github.ythibos.edi.domain.call.CallKey;
+import io.github.ythibos.edi.domain.event.DomainEvent;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -18,9 +19,10 @@ public record StepAfterLanding(TaskId task, int number, String text) {
         return new CallKey.OfAStep(task, number);
     }
 
-    public static List<StepAfterLanding> openAmong(List<StepsAfterLandingListed> listed, List<StepAfterLandingClosed> closed) {
-        Set<StepKey> closedKeys = closed.stream().map(step -> new StepKey(step.task(), step.step())).collect(Collectors.toSet());
-        return latestListingOfEachTask(listed).values().stream()
+    public static List<StepAfterLanding> openAmong(List<DomainEvent> stepEvents) {
+        Set<StepKey> closedKeys = stepEvents.stream().filter(StepAfterLandingClosed.class::isInstance).map(StepAfterLandingClosed.class::cast)
+                .map(step -> new StepKey(step.task(), step.step())).collect(Collectors.toSet());
+        return latestListingOfEachTask(stepEvents).values().stream()
                 .flatMap(listing -> numbered(listing).stream())
                 .filter(step -> !closedKeys.contains(new StepKey(step.task(), step.number())))
                 .toList();
@@ -32,9 +34,10 @@ public record StepAfterLanding(TaskId task, int number, String text) {
                 .toList();
     }
 
-    private static Map<TaskId, StepsAfterLandingListed> latestListingOfEachTask(List<StepsAfterLandingListed> listed) {
+    private static Map<TaskId, StepsAfterLandingListed> latestListingOfEachTask(List<DomainEvent> stepEvents) {
         Map<TaskId, StepsAfterLandingListed> latest = new LinkedHashMap<>();
-        listed.forEach(listing -> latest.put(listing.task(), listing));
+        stepEvents.stream().filter(StepsAfterLandingListed.class::isInstance).map(StepsAfterLandingListed.class::cast)
+                .forEach(listing -> latest.put(listing.task(), listing));
         return latest;
     }
 

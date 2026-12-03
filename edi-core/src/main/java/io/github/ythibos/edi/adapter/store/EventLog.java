@@ -287,19 +287,17 @@ public class EventLog {
                 .optional();
     }
 
-    public List<StepsAfterLandingListed> stepsListedAfterMerges() {
-        return store.sql("select task_id, payload from event where type = :type order by sequence")
-                .param("type", StepsAfterLandingListed.class.getSimpleName())
-                .query((row, _) -> new StepsAfterLandingListed(new TaskId(row.getString("task_id")),
-                        textsOf(json.readTree(row.getString("payload")).path("steps"))))
+    public List<DomainEvent> stepEventsAfterMerges() {
+        return store.sql("select type, task_id, payload from event where type in (:types) order by sequence")
+                .param("types", List.of(StepsAfterLandingListed.class.getSimpleName(), StepAfterLandingClosed.class.getSimpleName()))
+                .query((row, _) -> stepEvent(row.getString("type"), new TaskId(row.getString("task_id")), json.readTree(row.getString("payload"))))
                 .list();
     }
 
-    public List<StepAfterLandingClosed> stepsClosedAfterMerges() {
-        return store.sql("select task_id, payload from event where type = :type order by sequence")
-                .param("type", StepAfterLandingClosed.class.getSimpleName())
-                .query((row, _) -> closedStep(new TaskId(row.getString("task_id")), json.readTree(row.getString("payload"))))
-                .list();
+    private static DomainEvent stepEvent(String type, TaskId task, JsonNode payload) {
+        return type.equals(StepsAfterLandingListed.class.getSimpleName())
+                ? new StepsAfterLandingListed(task, textsOf(payload.path("steps")))
+                : closedStep(task, payload);
     }
 
     private static List<String> textsOf(JsonNode array) {

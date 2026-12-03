@@ -25,6 +25,7 @@ import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.report.Turn;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
@@ -98,8 +99,8 @@ class StepsAfterLandingTest {
 
         assertThat(waitingSteps()).extracting(waiting -> waiting.step().number()).containsExactly(2);
         assertThat(home.restarted().fleetSnapshot().snapshot().waiting().stepsAfterLanding()).hasSize(1);
-        assertThat(home.events().stepsClosedAfterMerges()).singleElement()
-                .satisfies(closed -> assertThat(closed.verbatim()).isEqualTo("I ran the script"));
+        assertThat(home.events().stepEventsAfterMerges()).filteredOn(StepAfterLandingClosed.class::isInstance).singleElement()
+                .isInstanceOfSatisfying(StepAfterLandingClosed.class, closed -> assertThat(closed.verbatim()).isEqualTo("I ran the script"));
     }
 
     @Test

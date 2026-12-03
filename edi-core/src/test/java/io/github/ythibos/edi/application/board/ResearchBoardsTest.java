@@ -422,7 +422,7 @@ class ResearchBoardsTest {
         Board armed = armQuietlyCarrying(CLOSE_OUT_CARD);
         DecisionNumber raised = armed.bound().getFirst();
         home.receiveBoardFeedback().receive(armed.id(), new BoardFeedback.Answered(List.of(closeOutChosen("A")), false));
-        home.tickACall().tick(new CallKey.OfABoard(armed.id()), Actor.CAPTAIN);
+        home.tickACall().tick(new CallKey.OfABoard(armed.id()), Actor.CAPTAIN, "");
 
         Board again = home.armBoard().arm(scout.id(), new TaskReference.ById(SCOUT), boardFile, BoardRounds.asking(2));
 
