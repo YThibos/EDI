@@ -37,8 +37,8 @@ class DispatchController {
     }
 
     @PostMapping("/brief")
-    Brief previewedBrief(@PathVariable String reference, @RequestBody DispatchBody body) {
-        return new Brief(dispatchTask.previewBrief(TaskReference.parse(reference), body.request()));
+    Brief previewedBrief(@PathVariable String reference, @RequestBody DispatchBody body, Caller caller) {
+        return new Brief(dispatchTask.previewBrief(TaskReference.parse(reference), body.request(), caller.callingSession()));
     }
 
     @GetMapping("/brief")

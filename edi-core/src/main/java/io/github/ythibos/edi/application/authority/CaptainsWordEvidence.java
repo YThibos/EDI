@@ -10,6 +10,7 @@ import io.github.ythibos.edi.adapter.store.CaptainMessageStore;
 import io.github.ythibos.edi.adapter.store.CaptainWordStore;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
+import io.github.ythibos.edi.adapter.store.PlanStore;
 import io.github.ythibos.edi.adapter.store.PrimarySessionStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.port.Clock;
@@ -27,6 +28,7 @@ import io.github.ythibos.edi.domain.authority.Exchange;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.CaptainSaid;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.CaptainsWord;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -40,29 +42,32 @@ public class CaptainsWordEvidence {
     private final PrimarySessions roles;
     private final TaskStore tasks;
     private final DecisionStore decisions;
+    private final PlanStore plans;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public CaptainsWordEvidence(CaptainWordStore words, CaptainMessageStore messages, PrimarySessionStore sessions, PrimarySessions roles, TaskStore tasks,
-            DecisionStore decisions, EventLog events, Clock clock, TransactionTemplate transaction) {
+            DecisionStore decisions, PlanStore plans, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.words = words;
         this.messages = messages;
         this.sessions = sessions;
         this.roles = roles;
         this.tasks = tasks;
         this.decisions = decisions;
+        this.plans = plans;
         this.events = events;
         this.clock = clock;
         this.transaction = transaction;
     }
 
-    public Authorisation record(CallingSession calling, Citation citation, TaskReference task, CaptainWordAct act, Actor actor) {
+    public Authorisation record(CallingSession calling, Citation citation, TaskReference task, WorkKey plan, CaptainWordAct act, Actor actor) {
         Exchange exchange = exchangeOf(calling);
         CitedWords cited = typedIn(exchange, citation);
         return transaction.execute(_ -> {
             TaskId concerned = task == null ? null : tasks.get(task).id();
-            Authorisation word = new Authorisation(exchange.session(), concerned, act, cited.verbatim(), clock.now());
+            WorkKey itsPlan = plan == null ? null : plans.get(plan).key();
+            Authorisation word = new Authorisation(exchange.session(), concerned, itsPlan, act, cited.verbatim(), clock.now());
             words.save(word);
             if (concerned != null) {
                 events.record(new CaptainSaid(concerned, word.verbatim()), actor, word.saidAt());
@@ -107,6 +112,13 @@ public class CaptainsWordEvidence {
                 .orElseThrow(() -> new Refusal(Rule.CAPTAINS_WORD, "To " + act.sentence() + ", you need the captain's word on " + task
                         + " in this session recorded for it: record it with edi captain said --task " + task + " --for " + act.word()
                         + " --message <n>, or have the captain choose a dialog option that opens with " + act.word() + " and names " + task + " and no other task."));
+    }
+
+    public CaptainsWord requireSaidForActOnPlan(WorkKey plan, CaptainWordAct act) {
+        return transaction.execute(_ -> CaptainsAuthority.saidForActOnPlan(plan, act, words.onThePlan(plan)))
+                .orElseThrow(() -> new Refusal(Rule.CAPTAINS_WORD, "The plan " + plan + " names an effort above high, so its slices need the captain's word"
+                        + " on the plan recorded for " + act.word() + ": record it with edi captain said --plan " + plan + " --for " + act.word()
+                        + " --message <n>."));
     }
 
     public CaptainsWord requireOnTheHome(CallingSession calling, CaptainWordAct act) {

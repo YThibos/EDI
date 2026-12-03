@@ -230,7 +230,7 @@ class CaptainsMessagesTest {
 
     private void record(CallingSession session, Citation citation, CaptainWordAct act) {
         CaptainWordAct recordedFor = act == CaptainWordAct.EFFORT_ABOVE_HIGH ? act : null;
-        home.captainsWord().record(session, citation, concernsTheHome(act) ? null : TaskReference.parse(LAMP.value()), recordedFor, Actor.PRIMARY);
+        home.captainsWord().record(session, citation, concernsTheHome(act) ? null : TaskReference.parse(LAMP.value()), null, recordedFor, Actor.PRIMARY);
     }
 
     private static boolean concernsTheHome(CaptainWordAct act) {
