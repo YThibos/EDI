@@ -140,4 +140,12 @@ class DeliveryNoteTest {
         assertThat(note.statesTheStepsAfterLanding()).isTrue();
         assertThat(note.stepsAfterLanding()).containsExactly("Run the script on the test server.", "Restart.");
     }
+
+    @Test
+    void readsAnIndentedLineAfterABlankLineAsTheContinuationOfTheStepAboveItInTheCheckAndInTheSteps() {
+        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Install the mapping on the test server:\n\n   ./install-mapping.sh\n\n2. Restart the gateway.\n");
+
+        assertThat(note.statesTheStepsAfterLanding()).isTrue();
+        assertThat(note.stepsAfterLanding()).containsExactly("Install the mapping on the test server: ./install-mapping.sh", "Restart the gateway.");
+    }
 }

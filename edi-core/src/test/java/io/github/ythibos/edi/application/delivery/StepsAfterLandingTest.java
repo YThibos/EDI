@@ -65,10 +65,11 @@ class StepsAfterLandingTest {
 
     @BeforeEach
     void deliverTheLampAsADraft() throws IOException {
-        home = WorkerFixtures.homeWithProjects(directory);
+        home = WorkerFixtures.homeWithProjects(directory).requiringDeliveryNotes();
         upstream = FixtureRepository.at(directory.resolve("upstream/harness"));
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        writeTheDeliveryNote(NOTHING_NOTE);
         DeliveryFixtures.deliveredAsADraft(home, dispatched);
     }
 
@@ -148,6 +149,39 @@ class StepsAfterLandingTest {
         assertThat(merged.stepsAfterLanding()).isEmpty();
         assertThat(waitingSteps()).isEmpty();
         assertThat(home.eventTypesOf(LAMP)).doesNotContain("StepsAfterLandingListed");
+    }
+
+    @Test
+    void listsOneEntryPointingAtTheNoteAndTheRequestWhenTheSectionOfAnOlderNoteIsNotANumberedList() throws IOException {
+        writeTheDeliveryNote("## Steps that remain after the merge\n\n- Run `edi up`.\n- Restart the gateway.\n");
+
+        MergedWork merged = theCaptainMerges();
+
+        String request = home.deliveries().of(LAMP).orElseThrow().address().url();
+        String entry = "The steps after the merge in the delivery note could not be read as a numbered list; read "
+                + home.home().taskDirectory(LAMP).resolve("report.md") + " for the request " + request + ".";
+        assertThat(merged.stepsAfterLanding()).extracting(StepAfterLanding::number, StepAfterLanding::text).containsExactly(tuple(1, entry));
+        assertThat(waitingSteps()).hasSize(1);
+
+        home.stepsAfterLanding().close(LAMP, 1, "I read the note", Actor.PRIMARY);
+
+        assertThat(waitingSteps()).isEmpty();
+    }
+
+    @Test
+    void listsTheSameSingleEntryForASectionWithALeadInLine() throws IOException {
+        writeTheDeliveryNote("## After the merge\n\nThese follow the merge:\n\n1. Restart the gateway.\n");
+
+        assertThat(theCaptainMerges().stepsAfterLanding()).hasSize(1).first().extracting(StepAfterLanding::text).asString()
+                .startsWith("The steps after the merge in the delivery note could not be read as a numbered list");
+    }
+
+    @Test
+    void listsNothingForANoteWithoutTheSection() throws IOException {
+        writeTheDeliveryNote("# Delivery note\n\n## What changed\n\n- The lamp is fitted.\n");
+
+        assertThat(theCaptainMerges().stepsAfterLanding()).isEmpty();
+        assertThat(waitingSteps()).isEmpty();
     }
 
     @Test

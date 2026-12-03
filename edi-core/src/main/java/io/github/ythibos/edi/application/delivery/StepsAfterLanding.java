@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.application.delivery;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 
@@ -10,6 +11,8 @@ import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.DeliveryNote;
+import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
@@ -32,11 +35,23 @@ public class StepsAfterLanding {
         this.transaction = transaction;
     }
 
-    public void listOnceMerged(TaskId task, Actor actor, Instant at) {
-        List<String> steps = notes.noteOf(task).stepsAfterLanding();
+    public void listOnceMerged(TaskId task, MergeRequestAddress request, Actor actor, Instant at) {
+        List<String> steps = stepsToList(task, request);
         if (!steps.isEmpty()) {
             events.record(new StepsAfterLandingListed(task, steps), actor, at);
         }
+    }
+
+    private List<String> stepsToList(TaskId task, MergeRequestAddress request) {
+        DeliveryNote note = notes.noteOf(task);
+        if (note.hasTheSectionAfterLanding() && !note.statesTheStepsAfterLanding()) {
+            return List.of(unreadableNote(notes.noteFileOf(task), request));
+        }
+        return note.stepsAfterLanding();
+    }
+
+    private static String unreadableNote(Path note, MergeRequestAddress request) {
+        return "The steps after the merge in the delivery note could not be read as a numbered list; read " + note + " for the request " + request.url() + ".";
     }
 
     public List<StepAfterLanding> open() {

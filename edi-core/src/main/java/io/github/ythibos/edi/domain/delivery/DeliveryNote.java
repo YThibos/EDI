@@ -32,7 +32,7 @@ public record DeliveryNote(List<String> stepsAfterLanding, String landingOrder, 
         List<Section> sections = sectionsOf(markdown.lines().toList());
         List<String> body = sectionHeaded(sections, STEPS_HEADING);
         List<String> content = body.stream().filter(line -> !line.isBlank()).toList();
-        return new DeliveryNote(numberedStepsIn(body), landingOrderIn(sectionHeaded(sections, ORDER_HEADING)), !content.isEmpty(),
+        return new DeliveryNote(numberedStepsIn(content), landingOrderIn(sectionHeaded(sections, ORDER_HEADING)), !content.isEmpty(),
                 linesOutsideTheStepsFormat(content));
     }
 

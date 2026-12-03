@@ -28,8 +28,12 @@ public class DeliveryNotesQuery {
         return notes;
     }
 
+    public Path noteFileOf(TaskId task) {
+        return home.taskDirectory(task).resolve(TaskLinksQuery.REPORT);
+    }
+
     public DeliveryNote noteOf(TaskId task) {
-        Path note = home.taskDirectory(task).resolve(TaskLinksQuery.REPORT);
+        Path note = noteFileOf(task);
         if (!Files.isRegularFile(note)) {
             return DeliveryNote.BLANK;
         }

@@ -248,7 +248,7 @@ public class FollowMerges {
         Instant now = clock.now();
         Delivery merged = records.observed(delivery, view, now);
         events.record(new DraftMerged(delivery.task(), view.address(), view.landedCommit()), actor, now);
-        steps.listOnceMerged(delivery.task(), actor, now);
+        steps.listOnceMerged(delivery.task(), view.address(), actor, now);
         Task task = movedToMerged(delivery.task(), view, merge, actor, now);
         refreshes.awaitTheMergeOf(task, view, now);
         return merged;
