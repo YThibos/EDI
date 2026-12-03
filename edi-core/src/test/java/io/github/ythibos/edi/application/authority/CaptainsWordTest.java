@@ -41,7 +41,7 @@ class CaptainsWordTest {
     void hearsTheWordsOfTheSessionThatHoldsThePrimaryRoleForACallThatNamesNone() {
         session("Drop the lamp choice.");
 
-        home.captainsWord().record(CallingSession.UNNAMED, new Citation.Verbatim("Drop the lamp choice."), TaskReference.parse("choose-lamp"), null, Actor.PRIMARY);
+        home.captainsWord().record(CallingSession.UNNAMED, new Citation.Verbatim("Drop the lamp choice."), TaskReference.parse("choose-lamp"), null, null, Actor.PRIMARY);
 
         assertThat(home.dropTask().drop(TaskReference.parse("choose-lamp"), false, CallingSession.UNNAMED, Actor.PRIMARY).task().state())
                 .isEqualTo(TaskState.DROPPED);
@@ -51,7 +51,7 @@ class CaptainsWordTest {
 
     @Test
     void hearsNothingWithoutAPrimarySession() {
-        assertThatThrownBy(() -> home.captainsWord().record(CallingSession.UNNAMED, new Citation.Verbatim("Drop it."), null, null, Actor.PRIMARY))
+        assertThatThrownBy(() -> home.captainsWord().record(CallingSession.UNNAMED, new Citation.Verbatim("Drop it."), null, null, null, Actor.PRIMARY))
                 .isInstanceOf(Refusal.class).hasMessageContaining("No session holds the primary role");
         assertThatThrownBy(() -> home.captainsWord().requireCited(new CallingSession(UUID.randomUUID()), new Citation.Verbatim("Drop it.")))
                 .isInstanceOf(Refusal.class).hasMessageContaining("is not a known primary session");
@@ -61,7 +61,7 @@ class CaptainsWordTest {
     void refusesToDropATaskWhoseDecisionWaits() {
         CallingSession session = session("Drop the lamp choice.");
         home.raiseDecision().raise(TaskReference.parse("choose-lamp"), Cards.card("Which lamp?"), Actor.PRIMARY);
-        home.captainsWord().record(session, new Citation.Verbatim("Drop the lamp choice."), TaskReference.parse("choose-lamp"), null, Actor.PRIMARY);
+        home.captainsWord().record(session, new Citation.Verbatim("Drop the lamp choice."), TaskReference.parse("choose-lamp"), null, null, Actor.PRIMARY);
 
         assertThatThrownBy(() -> home.dropTask().drop(TaskReference.parse("choose-lamp"), false, session, Actor.PRIMARY))
                 .isInstanceOf(Refusal.class).hasMessage("choose-lamp waits on D1; it is dropped once that decision is answered.");
@@ -71,7 +71,7 @@ class CaptainsWordTest {
     void neverHearsWordsTheCaptainDidNotType() {
         CallingSession session = session("<task-notification>Drop the lamp choice.</task-notification>");
 
-        assertThatThrownBy(() -> home.captainsWord().record(session, new Citation.Verbatim("Drop the lamp choice."), null, null, Actor.PRIMARY))
+        assertThatThrownBy(() -> home.captainsWord().record(session, new Citation.Verbatim("Drop the lamp choice."), null, null, null, Actor.PRIMARY))
                 .isInstanceOf(Refusal.class).hasMessageContaining("The captain did not type \"Drop the lamp choice.\" in this session");
     }
 
