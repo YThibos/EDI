@@ -44,6 +44,10 @@ public record Board(BoardId id, TaskId task, String file, String link, List<Boar
         return endedAt == null && retiredAt == null;
     }
 
+    public boolean wasEndedByTheCaptain() {
+        return endedAt != null && retiredAt == null;
+    }
+
     public boolean waitsOnTheCaptain() {
         return isListening() && openQuestions > 0;
     }

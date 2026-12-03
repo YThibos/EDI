@@ -16,6 +16,7 @@ Its report, diagnosis or recommendation authorises nothing (I-05).
 2. Dispatch it with `edi dispatch <task> --category research --spec -`; research runs on Opus 5.5 at high.
 3. A research or design scout hosts a Lavish board as its main conversation with the captain, in the EDI skin, until the design settles (load `edi-board`).
    Any decision the board asks goes in as a card on `edi board arm --card`, raised and bound before the captain sees the board.
+   The scout checks its board's interactive parts inside the Lavish review page, where the board is sandboxed and cannot read its own frames, and not only on the file.
 4. A scout that works in text only needs the captain's word for that.
 5. A scout on a request that will take more than one merge request puts its plan and its open questions on a research board: the slices, each with its own acceptance criteria, and a card whose promote option ships the plan.
    The captain's go on that board is what authorises promotion; promote one ship per slice, each with its slice's acceptance criteria in the spec.

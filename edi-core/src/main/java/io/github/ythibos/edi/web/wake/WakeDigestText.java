@@ -111,6 +111,9 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
             case RECHECK_ASKED -> wake.task() + ": the captain asks to re-check " + wake.detail()
                     + "; verify the latest state against reality, then close it with evidence or keep it open with a note.";
             case BOARD_ANSWERED -> wake.task() + ": the captain answered on " + wake.detail() + "; its worker has them in its inbox.";
+            case BOARD_ANSWERED_WORKER_GONE -> wake.task() + ": the captain answered on " + wake.detail() + ", but its worker is gone, so nobody reads"
+                    + " them; edi board show " + wake.task() + " reads them, and edi worker relaunch " + wake.task() + " brings the scout back to serve its"
+                    + " board.";
             case BOARD_ANSWER_REFUSED -> wake.task() + ": I could not record the captain's answer on " + endingItsSentence(wake.detail())
                     + " Put it before the captain once more.";
             case BOARD_RECEIPT_NOT_SENT -> wake.task() + ": the captain's answers were taken but the board got no receipt, " + wake.detail()

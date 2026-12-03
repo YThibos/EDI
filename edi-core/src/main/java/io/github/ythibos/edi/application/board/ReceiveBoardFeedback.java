@@ -12,7 +12,7 @@ import io.github.ythibos.edi.adapter.store.BoardStore;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.InboxStore;
-import io.github.ythibos.edi.adapter.store.WorkerStore;
+import io.github.ythibos.edi.application.dispatch.WorkerPlaces;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.ResearchBoardHost;
 import io.github.ythibos.edi.application.worker.InboxNotice;
@@ -35,7 +35,7 @@ public class ReceiveBoardFeedback {
     private final BoardStore boards;
     private final DecisionStore decisions;
     private final InboxStore inbox;
-    private final WorkerStore workers;
+    private final WorkerPlaces places;
     private final EventLog events;
     private final InboxNotice notice;
     private final SettleBoardAnswers settlement;
@@ -43,12 +43,12 @@ public class ReceiveBoardFeedback {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public ReceiveBoardFeedback(BoardStore boards, DecisionStore decisions, InboxStore inbox, WorkerStore workers, EventLog events,
+    public ReceiveBoardFeedback(BoardStore boards, DecisionStore decisions, InboxStore inbox, WorkerPlaces places, EventLog events,
             InboxNotice notice, SettleBoardAnswers settlement, ResearchBoardHost host, Clock clock, TransactionTemplate transaction) {
         this.boards = boards;
         this.decisions = decisions;
         this.inbox = inbox;
-        this.workers = workers;
+        this.places = places;
         this.events = events;
         this.notice = notice;
         this.settlement = settlement;
@@ -107,9 +107,10 @@ public class ReceiveBoardFeedback {
         InboxMessage message = InboxMessage.sent(saved.task(), inbox.nextNumber(saved.task()), BoardRoundMessage.of(saved, answered, answers), null, now);
         inbox.save(message);
         events.record(new SteerSent(saved.task(), message.number(), null), Actor.CORE, now);
-        events.record(new BoardAnswered(saved.task(), saved.id(), saved.rounds(), answered.prompts().size(), answered.sessionEnded()), Actor.CAPTAIN,
-                now);
-        return new RecordedRound(saved, message, workers.latestOf(saved.task()).filter(worker -> !worker.isRetired()).orElse(null));
+        Optional<Worker> scout = places.liveWorkerOf(saved.task());
+        events.record(new BoardAnswered(saved.task(), saved.id(), saved.rounds(), answered.prompts().size(), answered.sessionEnded(), scout.isEmpty()),
+                Actor.CAPTAIN, now);
+        return new RecordedRound(saved, message, scout.orElse(null));
     }
 
     private boolean closedWithoutNews(BoardId board) {

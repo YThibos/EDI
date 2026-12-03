@@ -422,7 +422,8 @@ public class EventLog {
             case BoardAnswered answered -> payload.put("board", answered.board().value())
                     .put("round", answered.round())
                     .put("prompts", answered.prompts())
-                    .put("sessionEnded", answered.sessionEnded());
+                    .put("sessionEnded", answered.sessionEnded())
+                    .put("workerGone", answered.workerGone());
             case BoardReceiptNotSent unsent -> payload.put("board", unsent.board().value())
                     .put("file", unsent.file())
                     .put("round", unsent.round())

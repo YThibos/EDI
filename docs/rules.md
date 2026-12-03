@@ -96,7 +96,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `cleanup.scout-report` | `CleanUpTask` | A scout is cleaned up only once its done was accepted and its report exists. |
 | `cleanup.no-worker-at-work` | `CopyRetirement` | A copy is retired only once no worker works in it. |
 | `mechanical.change-matches-its-brief` | `CheckMechanicalChange` | A mechanical change is accepted only when its diff matches its brief and its verify command passes. |
-| `board.own-task-board` | `ArmBoard` | A worker arms boards for its own task only. |
+| `board.own-task-board` | `ArmBoard`, `PostBoardRound` | A board is armed by its own task's worker, and by the primary only once that worker is gone. |
 | `board.file` | `ArmBoard`, `BoardRoundsQuery`, `PostBoardRound` | A research board is an existing file in its task's directory, armed once. |
 | `board.open-card` | `ArmBoard` | A board round answers a decision that waits on the captain only with that very card. |
 | `board.round-shape` | `BoardRound` | A board round names its link and puts a question or a decision before the captain. |

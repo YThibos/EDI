@@ -95,7 +95,9 @@ final class BriefSections {
                 + " --link <url> --questions <n>`, where the count leaves out its decision card.\n"
                 + "A decision the board asks is a card you pass with `--card <card.json>`, never one you only draw: the card as `edi decision raise --help`"
                 + " describes it, plus `question`, the `data-lavish-question` of its form, whose answer data is `{question, answer}` with the option's letter.\n"
-                + "EDI raises the card on your task and binds it before the captain sees the board, so his choice there is his word for it.";
+                + "EDI raises the card on your task and binds it before the captain sees the board, so his choice there is his word for it.\n"
+                + "Check the board's interactive parts in the Lavish review page at its link, where the board is sandboxed and cannot read its own frames,"
+                + " not only by opening the file, where it can.";
     }
 
     private static String localChecks(BriefFacts facts) {
