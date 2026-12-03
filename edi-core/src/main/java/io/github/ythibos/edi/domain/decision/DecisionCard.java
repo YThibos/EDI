@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.domain.decision;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -46,13 +47,15 @@ public record DecisionCard(String title, String context, List<DecisionOption> op
         return title.equals(other.title);
     }
 
-    public List<String> howItsChoicesDifferFrom(DecisionCard other) {
+    public Optional<String> firstOptionDifferingFrom(DecisionCard other) {
         if (options.size() != other.options.size()) {
-            return List.of("it offers " + options.size() + " options, not " + other.options.size());
+            return Optional.of("it offers " + options.size() + " options, not " + other.options.size());
         }
-        return IntStream.range(0, options.size()).boxed()
-                .flatMap(position -> differencesBetween(position, options.get(position), other.options.get(position)))
-                .toList();
+        return IntStream.range(0, options.size())
+                .filter(position -> !options.get(position).equals(other.options.get(position)))
+                .mapToObj(position -> "its option " + (position + 1) + " is " + wordingOf(options.get(position))
+                        + ", not " + wordingOf(other.options.get(position)))
+                .findFirst();
     }
 
     public boolean authorises(OptionKey chosen, CaptainWordAct act) {
@@ -67,15 +70,7 @@ public record DecisionCard(String title, String context, List<DecisionOption> op
         return options.stream().anyMatch(option -> option.key().equals(key));
     }
 
-    private static Stream<String> differencesBetween(int position, DecisionOption offered, DecisionOption expected) {
-        Stream<String> key = offered.key().equals(expected.key()) ? Stream.empty()
-                : Stream.of("its option " + (position + 1) + " is " + offered.key() + ", not " + expected.key());
-        Stream<String> authorisation = offered.authorises() == expected.authorises() ? Stream.empty()
-                : Stream.of("its option " + offered.key() + " authorises " + authorisationOf(offered) + ", not " + authorisationOf(expected));
-        return Stream.concat(key, authorisation);
-    }
-
-    private static String authorisationOf(DecisionOption option) {
-        return option.authorises() == null ? "nothing" : option.authorises().word();
+    private static String wordingOf(DecisionOption option) {
+        return option.key() + " \"" + option.text() + "\"" + (option.authorises() == null ? "" : " authorising " + option.authorises().word());
     }
 }

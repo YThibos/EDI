@@ -45,6 +45,9 @@ class ClosingATicketDecisionTest {
 
     private static final TaskId LAMPS = new TaskId("fix-lamps");
     private static final TaskReference THE_LAMPS = new TaskReference.ById(LAMPS);
+    private static final String BOOK_ON_SVC_40 = "Book it on SVC-40: Harbour lamps (To Do)";
+    private static final String CREATE_A_STORY = "Create a Story \"Fix the harbour lamps\" in SVC";
+    private static final String DROP_THIS_TASK = "Drop this task, with no ticket";
 
     @TempDir
     private Path directory;
@@ -220,28 +223,54 @@ class ClosingATicketDecisionTest {
 
     @Test
     void refusesAHandWrittenTicketCardWithAnotherNumberOfOptions() {
-        DecisionCard handWritten = handWritten(option('A', "Create a ticket"), option('B', "Drop this task", CaptainWordAct.DROP));
+        DecisionCard handWritten = handWritten(option('A', CREATE_A_STORY), option('B', DROP_THIS_TASK, CaptainWordAct.DROP));
 
         assertRefusedLeavingTheTicketDecisionAsItWas(handWritten,
-                "The ticket decision for fix-lamps offers its proposal's own choices, and this card differs: it offers 2 options, not 3.");
+                "The ticket decision for fix-lamps offers its proposal's own options, and this card differs: it offers 2 options, not 3.");
     }
 
     @Test
     void refusesAHandWrittenTicketCardWithItsKeysInAnotherOrder() {
-        DecisionCard handWritten = handWritten(option('B', "Book it on SVC-40"), option('A', "Create a ticket"),
-                option('C', "Drop this task", CaptainWordAct.DROP));
+        DecisionCard handWritten = handWritten(option('B', BOOK_ON_SVC_40), option('A', CREATE_A_STORY), option('C', DROP_THIS_TASK, CaptainWordAct.DROP));
 
-        assertRefusedLeavingTheTicketDecisionAsItWas(handWritten, "The ticket decision for fix-lamps offers its proposal's own choices,"
-                + " and this card differs: its option 1 is B, not A; its option 2 is A, not B.");
+        assertRefusedLeavingTheTicketDecisionAsItWas(handWritten, "The ticket decision for fix-lamps offers its proposal's own options,"
+                + " and this card differs: its option 1 is B \"" + BOOK_ON_SVC_40 + "\", not A \"" + BOOK_ON_SVC_40 + "\".");
     }
 
     @Test
     void refusesAHandWrittenTicketCardWhoseOptionAuthorisesAnotherAct() {
-        DecisionCard handWritten = handWritten(option('A', "Book it on SVC-40"), option('B', "Drop this task", CaptainWordAct.DROP),
-                option('C', "Create a ticket"));
+        DecisionCard handWritten = handWritten(option('A', BOOK_ON_SVC_40), option('B', CREATE_A_STORY, CaptainWordAct.DROP), option('C', DROP_THIS_TASK));
 
-        assertRefusedLeavingTheTicketDecisionAsItWas(handWritten, "The ticket decision for fix-lamps offers its proposal's own choices,"
-                + " and this card differs: its option B authorises drop, not nothing; its option C authorises nothing, not drop.");
+        assertRefusedLeavingTheTicketDecisionAsItWas(handWritten, "The ticket decision for fix-lamps offers its proposal's own options,"
+                + " and this card differs: its option 2 is B \"" + CREATE_A_STORY + "\" authorising drop, not B \"" + CREATE_A_STORY + "\".");
+    }
+
+    @Test
+    void refusesAHandWrittenTicketCardThatSwapsTheBookingAndTheCreation() {
+        DecisionCard handWritten = handWritten(option('A', CREATE_A_STORY), option('B', BOOK_ON_SVC_40), option('C', DROP_THIS_TASK, CaptainWordAct.DROP));
+
+        assertRefusedLeavingTheTicketDecisionAsItWas(handWritten, "The ticket decision for fix-lamps offers its proposal's own options,"
+                + " and this card differs: its option 1 is A \"" + CREATE_A_STORY + "\", not A \"" + BOOK_ON_SVC_40 + "\".");
+    }
+
+    @Test
+    void refusesAHandWrittenTicketCardThatBooksOnAnotherTicket() {
+        String bookOnSvc41 = "Book it on SVC-41: Harbour lamps (To Do)";
+        DecisionCard handWritten = handWritten(option('A', bookOnSvc41), option('B', CREATE_A_STORY), option('C', DROP_THIS_TASK, CaptainWordAct.DROP));
+
+        assertRefusedLeavingTheTicketDecisionAsItWas(handWritten, "The ticket decision for fix-lamps offers its proposal's own options,"
+                + " and this card differs: its option 1 is A \"" + bookOnSvc41 + "\", not A \"" + BOOK_ON_SVC_40 + "\".");
+    }
+
+    @Test
+    void raisesAHandWrittenTicketCardCarryingTheProposalsOwnOptionsUnderItsNumber() {
+        DecisionNumber ticket = home.decisions().ofTask(LAMPS).orElseThrow().number();
+        DecisionCard handWritten = handWritten(option('A', BOOK_ON_SVC_40), option('B', CREATE_A_STORY), option('C', DROP_THIS_TASK, CaptainWordAct.DROP));
+
+        DecisionNumber raisedAgain = home.raiseDecision().raise(THE_LAMPS, handWritten, Actor.PRIMARY);
+
+        assertThat(raisedAgain).isEqualTo(ticket);
+        assertThat(home.decisions().ofTask(LAMPS).orElseThrow().card()).isEqualTo(handWritten);
     }
 
     @Test
@@ -267,7 +296,7 @@ class ClosingATicketDecisionTest {
 
     @Test
     void theBookingOptionKeysTheTaskOnTheTicketItNames() {
-        assertThat(home.decisions().ofTask(LAMPS).orElseThrow().card().optionOf(new OptionKey('A')).text()).startsWith("Book it on SVC-40:");
+        assertThat(home.decisions().ofTask(LAMPS).orElseThrow().card().optionOf(new OptionKey('A')).text()).isEqualTo(BOOK_ON_SVC_40);
 
         home.answerDecision().answer(THE_LAMPS, new GivenAnswer("A", new OptionKey('A'), "", AnswerChannel.CHAT), Actor.PRIMARY);
 
@@ -277,7 +306,7 @@ class ClosingATicketDecisionTest {
 
     @Test
     void theCreateOptionCreatesTheDraftedTicket() {
-        assertThat(home.decisions().ofTask(LAMPS).orElseThrow().card().optionOf(new OptionKey('B')).text()).startsWith("Create ");
+        assertThat(home.decisions().ofTask(LAMPS).orElseThrow().card().optionOf(new OptionKey('B')).text()).isEqualTo(CREATE_A_STORY);
 
         home.answerDecision().answer(THE_LAMPS, new GivenAnswer("B, create it", new OptionKey('B'), "", AnswerChannel.CHAT), Actor.PRIMARY);
 

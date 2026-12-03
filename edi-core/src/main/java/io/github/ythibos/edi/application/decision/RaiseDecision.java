@@ -43,7 +43,7 @@ public class RaiseDecision {
         return transaction.execute(_ -> {
             Instant now = clock.now();
             Task task = tasks.get(reference);
-            requireTheTicketChoicesOn(task, card);
+            requireTheTicketOptionsOn(task, card);
             Decision decision = decisionOn(reference, task, card, now);
             decisions.save(decision);
             tasks.update(heldUntilItIsAnswered(task, decision));
@@ -52,8 +52,8 @@ public class RaiseDecision {
         });
     }
 
-    private void requireTheTicketChoicesOn(Task task, DecisionCard card) {
-        proposals.of(task.id()).filter(proposed -> !proposed.isSettled()).ifPresent(proposed -> proposed.proposal().requireItsOwnChoicesOn(card));
+    private void requireTheTicketOptionsOn(Task task, DecisionCard card) {
+        proposals.of(task.id()).filter(proposed -> !proposed.isSettled()).ifPresent(proposed -> proposed.proposal().requireItsOwnOptionsOn(card));
     }
 
     private Decision decisionOn(TaskReference reference, Task task, DecisionCard card, Instant now) {
