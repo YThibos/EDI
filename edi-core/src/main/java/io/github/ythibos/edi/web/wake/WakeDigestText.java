@@ -99,7 +99,8 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
             case DRAFT_MERGED -> wake.task() + ": the captain merged " + wake.detail() + "; you refresh the clone and clean up.";
             case DRAFT_CLOSED -> wake.task() + ": " + wake.detail() + " was closed without a merge; its work waits for the captain's word.";
             case DELIVERY_FAILED -> wake.task() + ": its delivery to the captain's checkout failed: " + wake.detail();
-            case CLEANUP_REFUSED -> wake.task() + " was not cleaned up after its merge: " + wake.detail();
+            case CLEANUP_REFUSED -> wake.task() + " was not cleaned up: " + wake.detail();
+            case RETIRED_ON_ITS_OWN -> wake.task() + " was retired on its own, " + wake.detail() + "; tell the captain once, as a done item of the turn report.";
             case FOLLOW_UP_HELD_BACK -> wake.task() + " was merged before these commits: " + wake.detail()
                     + "; I raise the decision to deliver them through a follow-up task or discard them once nothing holds it.";
             case DECISION_RAISED -> wake.task() + ": you raised " + wake.detail() + "; put it before the captain.";

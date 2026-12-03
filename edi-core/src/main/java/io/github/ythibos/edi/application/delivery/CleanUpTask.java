@@ -27,6 +27,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewCounted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCleanedUp;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCostRecorded;
+import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
 import io.github.ythibos.edi.domain.landing.LandedWork;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.StageTrigger.CleanUp;
@@ -78,6 +79,14 @@ public class CleanUpTask {
     }
 
     public Task cleanUp(TaskReference reference, Actor actor) {
+        return retired(reference, actor, Optional.empty());
+    }
+
+    public Task retireOnItsOwn(TaskId task, String reason) {
+        return retired(new TaskReference.ById(task), Actor.CORE, Optional.of(reason));
+    }
+
+    private Task retired(TaskReference reference, Actor actor, Optional<String> ownReason) {
         Workplace workplace = transaction.execute(_ -> context.of(tasks.get(reference).id()));
         workplace.task().requireReadyForCleanUp();
         requireTheWorkHandedOver(workplace);
@@ -87,7 +96,7 @@ public class CleanUpTask {
         TaskCost cost = taskCosts.countFor(workplace);
         PipelineReview review = reviewOf(workplace);
         retirement.retireLanded(workplace);
-        Task closed = closed(workplace, landing, cost, review, actor);
+        Task closed = closed(workplace, landing, cost, review, ownReason, actor);
         retirement.stopListeningFor(closed.id());
         return closed;
     }
@@ -147,20 +156,21 @@ public class CleanUpTask {
         return readings.reviewOf(workplace);
     }
 
-    private Task closed(Workplace workplace, Landing landing, TaskCost cost, PipelineReview review, Actor actor) {
+    private Task closed(Workplace workplace, Landing landing, TaskCost cost, PipelineReview review, Optional<String> ownReason, Actor actor) {
         return transaction.execute(_ -> {
             Instant now = clock.now();
             TaskId id = workplace.task().id();
             retirement.retireWorkers(id, "its task was cleaned up", now, actor);
             retirement.retireBoards(id, now, actor);
             Task landed = landedOnItsBase(tasks.get(id), landing, actor, now);
-            Task cleaned = stages.moved(landed, retirementOf(workplace), actor, now);
+            Task cleaned = stages.moved(landed, retirementOf(workplace, ownReason), actor, now);
             dependants.stopWaitingFor(cleaned);
             costs.save(cost);
             events.record(new TaskCostRecorded(cleaned.id(), cost), actor, now);
             reviews.save(cleaned.id(), review, now);
             events.record(new ReviewCounted(cleaned.id(), review), actor, now);
             events.record(new TaskCleanedUp(cleaned.id()), actor, now);
+            ownReason.ifPresent(reason -> events.record(new TaskRetiredOnItsOwn(cleaned.id(), reason), actor, now));
             return cleaned;
         });
     }
@@ -173,8 +183,9 @@ public class CleanUpTask {
         return merged.stage() == TaskStage.MERGED ? stages.moved(merged, landing.asObserved(), actor, now) : merged;
     }
 
-    private CleanUp retirementOf(Workplace workplace) {
-        return new CleanUp(retirement.leftoversOf(workplace), Files.isRegularFile(workplace.report()));
+    private CleanUp retirementOf(Workplace workplace, Optional<String> ownReason) {
+        return new CleanUp(retirement.leftoversOf(workplace), Files.isRegularFile(workplace.report()),
+                ownReason.map(CleanUp::onItsOwn).orElse(CleanUp.BY_HAND));
     }
 
     private record Landing(LandedWork work, String head) {

@@ -168,15 +168,17 @@ class WakeDigestTextTest {
                 queued(2, new Wake(WakeKind.DRAFT_CLOSED, LAMP, null, "https://github.com/example-owner/harness/pull/7", null)),
                 queued(3, new Wake(WakeKind.DELIVERY_FAILED, LAMP, null, "the captain's checkout has uncommitted work in lamp.txt", null)),
                 queued(4, new Wake(WakeKind.CLEANUP_REFUSED, LAMP, null, "notes.txt is not committed", null)),
-                queued(5, new Wake(WakeKind.FOLLOW_UP_HELD_BACK, LAMP, null, "b30e15a1c2d3 \"HRN-3 Fit the cap\", while it is held: decision D58 is open", null))),
+                queued(5, new Wake(WakeKind.FOLLOW_UP_HELD_BACK, LAMP, null, "b30e15a1c2d3 \"HRN-3 Fit the cap\", while it is held: decision D58 is open", null)),
+                queued(6, new Wake(WakeKind.RETIRED_ON_ITS_OWN, LAMP, null, "its branch is delivered to the captain's checkout", null))),
                 0, 1, 0, PRESENT, true);
 
         assertThat(digest.text(delivery)).contains("""
                 1. fit-lamp: the captain merged https://github.com/example-owner/harness/pull/7; you refresh the clone and clean up.
                 2. fit-lamp: https://github.com/example-owner/harness/pull/7 was closed without a merge; its work waits for the captain's word.
                 3. fit-lamp: its delivery to the captain's checkout failed: the captain's checkout has uncommitted work in lamp.txt
-                4. fit-lamp was not cleaned up after its merge: notes.txt is not committed
+                4. fit-lamp was not cleaned up: notes.txt is not committed
                 5. fit-lamp was merged before these commits: b30e15a1c2d3 "HRN-3 Fit the cap", while it is held: decision D58 is open; I raise the decision to deliver them through a follow-up task or discard them once nothing holds it.
+                6. fit-lamp was retired on its own, its branch is delivered to the captain's checkout; tell the captain once, as a done item of the turn report.
                 """);
     }
 

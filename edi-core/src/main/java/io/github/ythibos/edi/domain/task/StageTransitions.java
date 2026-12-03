@@ -221,7 +221,7 @@ public record StageTransitions(TaskId task, TaskKind kind) {
     private StageChange retired(TaskStage stage, CleanUp cleanUp) {
         requireFrom(stage, EnumSet.of(cleanedUpFrom()), RETIRED);
         refuseAnyOf(stage, cleanUpGapsOf(cleanUp));
-        return change(stage, RETIRED, "cleaned up");
+        return change(stage, RETIRED, cleanUp.reason());
     }
 
     private TaskStage cleanedUpFrom() {
