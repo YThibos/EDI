@@ -105,6 +105,16 @@ public class GitLabForge implements Forge {
     }
 
     @Override
+    public void requireTheBoundAccount(RegisteredForge forge) {
+        String user = calls.run(ForgeCommand.GLAB_API_USER, List.of("--hostname", forge.repository().host()), Map.of(), null);
+        String loggedIn = json.readTree(user).path("username").asString("");
+        if (!forge.account().equals(loggedIn)) {
+            throw new Refusal(Rule.FORGE_ACCOUNT, "glab is logged in to " + forge.repository().host() + " as " + (loggedIn.isEmpty() ? "nobody" : loggedIn)
+                    + ", but " + forge.repository() + " is bound to " + forge.account() + "; log that account in with glab auth login first.");
+        }
+    }
+
+    @Override
     public boolean mayChangeWorkflows(RegisteredForge forge) {
         return true;
     }
@@ -122,15 +132,6 @@ public class GitLabForge implements Forge {
 
     private MergeRequestView withTheChecksOnItsHead(RegisteredForge forge, MergeRequestView listed) {
         return listed.state() == MergeRequestState.OPEN ? view(forge, listed.address()) : listed;
-    }
-
-    private void requireTheBoundAccount(RegisteredForge forge) {
-        String user = calls.run(ForgeCommand.GLAB_API_USER, List.of("--hostname", forge.repository().host()), Map.of(), null);
-        String loggedIn = json.readTree(user).path("username").asString("");
-        if (!forge.account().equals(loggedIn)) {
-            throw new Refusal(Rule.FORGE_ACCOUNT, "glab is logged in to " + forge.repository().host() + " as " + (loggedIn.isEmpty() ? "nobody" : loggedIn)
-                    + ", but " + forge.repository() + " is bound to " + forge.account() + "; log that account in with glab auth login first.");
-        }
     }
 
     private static MergeRequestView viewOf(RegisteredForge forge, JsonNode request) {

@@ -256,6 +256,7 @@ class AuthorityAndInterfaceTest {
             forge.view(project, open.address());
             forge.openDraft(project, DraftProposal.forWork(branch, new BaseBranch("main"), "Fit the lamp", "The brass lamp."));
             forge.updateText(project, open, new RequestText("HRN-3 Fit the lamp", "The brass lamp, lit."));
+            forge.requireTheBoundAccount(project);
             forge.mayChangeWorkflows(project);
         }
     }

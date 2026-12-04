@@ -97,6 +97,11 @@ public class GitHubForge implements Forge {
     }
 
     @Override
+    public void requireTheBoundAccount(RegisteredForge forge) {
+        tokenOf(forge);
+    }
+
+    @Override
     public boolean mayChangeWorkflows(RegisteredForge forge) {
         String status = calls.run(ForgeCommand.GH_AUTH_STATUS, List.of("--hostname", forge.repository().host(), "--json", "hosts"), Map.of(), null);
         return StreamSupport.stream(json.readTree(status).path("hosts").path(forge.repository().host()).spliterator(), false)

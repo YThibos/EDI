@@ -81,7 +81,7 @@ public class PublishStage {
         }
     }
 
-    public void publish(ValidationId id) {
+    private void publish(ValidationId id) {
         Validation validation = transaction.execute(_ -> validations.get(id));
         if (!validation.isPublishing()) {
             return;
@@ -113,6 +113,7 @@ public class PublishStage {
         Publication composed = recorded(validation, Publication.composed(text));
         publishCheck.requireACleanText(clone, text);
         publishCheck.requireACleanPush(clone, new RevisionRange(validation.outgoing()), git.pushUrlOf(clone, ORIGIN), validation.head());
+        requireTheBoundAccountOf(workplace);
         Optional<MergeRequestView> open = records.openRequestFrom(workplace);
         git.publishHead(clone, validation.head(), workplace.dispatch().branch());
         recorded(validation, composed.pushedAt(validation.head()));
@@ -141,6 +142,11 @@ public class PublishStage {
     private Publication recorded(Validation validation, Publication publication) {
         transaction.executeWithoutResult(_ -> validations.savePublication(validation.id(), publication));
         return publication;
+    }
+
+    private void requireTheBoundAccountOf(Workplace workplace) {
+        RegisteredForge forge = workplace.project().requireForge();
+        forges.serving(forge).requireTheBoundAccount(forge);
     }
 
     private void delivered(Workplace workplace, DraftProposal proposal, Optional<MergeRequestView> open) {

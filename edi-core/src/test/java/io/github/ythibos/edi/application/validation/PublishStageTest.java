@@ -153,6 +153,22 @@ class PublishStageTest {
     }
 
     @Test
+    void refusesThePublicationBeforeAnythingIsPushedWhileTheForgesToolIsLoggedInAsAnotherAccount() throws IOException {
+        committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        Validation validation = validatedAndReviewed();
+        home.forge().loggedInAs("someone-else");
+
+        home.publishStage().publishTheValidatedHeads();
+
+        Validation refused = home.validations().get(validation.id());
+        assertThat(refused.outcome()).isEqualTo(ValidationOutcome.FAILED);
+        assertThat(refused.publish().findings()).singleElement().satisfies(finding -> assertThat(finding.description())
+                .startsWith("Publish was refused: The forge's tool is logged in as someone-else"));
+        assertThat(upstreamBranches()).doesNotContain(BRANCH.toString());
+        assertThat(home.forge().openedDrafts()).isEmpty();
+    }
+
+    @Test
     void refusesThePublicationOfATaskWhoseProjectIsNoLongerRegisteredAndFinishesTheRound() throws IOException {
         committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         Validation validation = validatedAndReviewed();

@@ -173,6 +173,17 @@ class GitLabForgeTest {
     }
 
     @Test
+    void requiresTheBoundAccountToBeTheOneGlabIsLoggedInAs() throws IOException {
+        standIns.answering("api-user", "{\"username\":\"someone-else\"}");
+        assertThatThrownBy(() -> forge.requireTheBoundAccount(FORGE)).isInstanceOf(Refusal.class)
+                .hasMessageContaining("glab is logged in to forge.example.org as someone-else");
+
+        standIns.answering("api-user", "{\"username\":\"example-owner\"}");
+        forge.requireTheBoundAccount(FORGE);
+        assertThat(standIns.calls()).last().isEqualTo("api user --hostname forge.example.org");
+    }
+
+    @Test
     void neitherNeedsAWorkflowScopeNorBindsGitTransport() {
         assertThat(forge.mayChangeWorkflows(FORGE)).isTrue();
         assertThat(forge.credentialHelperFor(FORGE)).isEmpty();

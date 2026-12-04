@@ -14,6 +14,7 @@ import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.Forge;
 import io.github.ythibos.edi.domain.branch.BranchName;
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
@@ -22,6 +23,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.publish.RequestText;
+import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 
 public final class FakeForge implements Forge {
@@ -35,6 +37,7 @@ public final class FakeForge implements Forge {
     private final List<MergeRequestAddress> updatedTexts = new ArrayList<>();
     private final Set<MergeRequestAddress> unreachable = new HashSet<>();
     private boolean workflowScope = true;
+    private String loggedIn;
     private int lastNumber;
     private Runnable duringTheNextView = () -> {
     };
@@ -113,6 +116,14 @@ public final class FakeForge implements Forge {
     }
 
     @Override
+    public synchronized void requireTheBoundAccount(RegisteredForge forge) {
+        if (loggedIn != null && !loggedIn.equals(forge.account())) {
+            throw new Refusal(Rule.FORGE_ACCOUNT, "The forge's tool is logged in as " + loggedIn + ", but " + forge.repository() + " is bound to "
+                    + forge.account() + ".");
+        }
+    }
+
+    @Override
     public synchronized boolean mayChangeWorkflows(RegisteredForge forge) {
         return workflowScope;
     }
@@ -178,6 +189,10 @@ public final class FakeForge implements Forge {
 
     public synchronized void withoutTheWorkflowScope() {
         workflowScope = false;
+    }
+
+    public synchronized void loggedInAs(String account) {
+        loggedIn = account;
     }
 
     public synchronized List<DraftProposal> openedDrafts() {

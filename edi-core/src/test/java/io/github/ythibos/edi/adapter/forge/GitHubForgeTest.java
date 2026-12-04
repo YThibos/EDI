@@ -200,6 +200,13 @@ class GitHubForgeTest {
     }
 
     @Test
+    void requiresTheBoundAccountByReadingItsTokenWhateverAccountIsActive() throws IOException {
+        forge.requireTheBoundAccount(FORGE);
+
+        assertThat(standIns.calls()).containsExactly("auth token --hostname github.com --user example-owner");
+    }
+
+    @Test
     void knowsWhetherTheBoundAccountMayChangeWorkflows() throws IOException {
         standIns.answering("auth-status", """
                 {"hosts":{"github.com":[{"login":"someone-else","scopes":"repo, workflow"},{"login":"example-owner","scopes":"gist, repo"}]}}""");
