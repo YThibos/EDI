@@ -9,6 +9,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.TaskStore;
+import io.github.ythibos.edi.adapter.store.TicketProposalStore;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionCard;
@@ -17,19 +18,23 @@ import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionRaised;
 import io.github.ythibos.edi.domain.task.Task;
+import io.github.ythibos.edi.domain.tracker.ProposedTicket;
 
 @Service
 public class RaiseDecision {
 
     private final TaskStore tasks;
     private final DecisionStore decisions;
+    private final TicketProposalStore proposals;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public RaiseDecision(TaskStore tasks, DecisionStore decisions, EventLog events, Clock clock, TransactionTemplate transaction) {
+    public RaiseDecision(TaskStore tasks, DecisionStore decisions, TicketProposalStore proposals, EventLog events, Clock clock,
+            TransactionTemplate transaction) {
         this.tasks = tasks;
         this.decisions = decisions;
+        this.proposals = proposals;
         this.events = events;
         this.clock = clock;
         this.transaction = transaction;
@@ -39,7 +44,9 @@ public class RaiseDecision {
         return transaction.execute(_ -> {
             Instant now = clock.now();
             Task task = tasks.get(reference);
-            Decision decision = decisionOn(reference, task, card, now);
+            Optional<Decision> waiting = waitingDecision(reference, task, card);
+            requireTheTicketCardOn(task, waiting, card);
+            Decision decision = raisedOn(waiting, task, card, now);
             decisions.save(decision);
             tasks.update(heldUntilItIsAnswered(task, decision));
             events.record(new DecisionRaised(task.id(), decision.number(), card), actor, now);
@@ -47,11 +54,8 @@ public class RaiseDecision {
         });
     }
 
-    private Decision decisionOn(TaskReference reference, Task task, DecisionCard card, Instant now) {
-        return openDecisionNamedBy(reference)
-                .or(() -> openDecisionAskingTheSameAs(card, task))
-                .map(waiting -> waiting.reraised(card, now))
-                .orElseGet(() -> Decision.raised(decisions.nextNumber(), task.id(), card, now));
+    private Optional<Decision> waitingDecision(TaskReference reference, Task task, DecisionCard card) {
+        return openDecisionNamedBy(reference).or(() -> openDecisionAskingTheSameAs(card, task));
     }
 
     private Optional<Decision> openDecisionNamedBy(TaskReference reference) {
@@ -63,6 +67,17 @@ public class RaiseDecision {
                 .filter(Decision::isOpen)
                 .filter(open -> open.card().asksTheSameAs(card))
                 .findFirst();
+    }
+
+    private void requireTheTicketCardOn(Task task, Optional<Decision> waiting, DecisionCard card) {
+        proposals.of(task.id()).filter(proposed -> !proposed.isSettled()).map(ProposedTicket::proposal).ifPresent(proposal -> {
+            waiting.ifPresent(open -> proposal.requireItsTitleKept(open.card(), card));
+            proposal.requireItsOwnOptionsOn(card);
+        });
+    }
+
+    private Decision raisedOn(Optional<Decision> waiting, Task task, DecisionCard card, Instant now) {
+        return waiting.map(open -> open.reraised(card, now)).orElseGet(() -> Decision.raised(decisions.nextNumber(), task.id(), card, now));
     }
 
     private static Task heldUntilItIsAnswered(Task task, Decision decision) {
