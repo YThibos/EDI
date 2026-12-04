@@ -46,6 +46,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.StatusReported;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerNotReceived;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerReceived;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCleanedUp;
+import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskNoted;
 import io.github.ythibos.edi.domain.event.DomainEvent.UsageLimitReached;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerDied;
@@ -129,6 +130,10 @@ class WakeRuleTest {
         assertThat(WakeRule.wakeFor(new DeliveryRefused(TASK, WORKER, List.of("not a draft")), Actor.CORE)).isEmpty();
         assertThat(WakeRule.wakeFor(new DraftRecorded(TASK, draft), Actor.CORE)).isEmpty();
         assertThat(WakeRule.wakeFor(new TaskCleanedUp(TASK), Actor.CORE)).isEmpty();
+        assertThat(WakeRule.wakeFor(new TaskRetiredOnItsOwn(TASK, "its report is filed and the scout was promoted to a ship", false), Actor.CORE))
+                .contains(new Wake(WakeKind.RETIRED_ON_ITS_OWN, TASK, null, "its report is filed and the scout was promoted to a ship", null));
+        assertThat(WakeRule.wakeFor(new TaskRetiredOnItsOwn(TASK, "its report is filed and the captain's answer authorised its promotion", true), Actor.CORE))
+                .contains(new Wake(WakeKind.RETIRED_OWING_ITS_PROMOTION, TASK, null, "its report is filed and the captain's answer authorised its promotion", null));
     }
 
     @Test

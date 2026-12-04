@@ -19,11 +19,17 @@ import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswerRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceNotDispatched;
+import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopMissed;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.primary.RoleReturn;
+import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.task.FinishedWork;
+import io.github.ythibos.edi.domain.task.ReasonToRetire;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.wake.Wake;
 import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.wake.WakeRule;
@@ -169,15 +175,30 @@ class WakeDigestTextTest {
                 queued(2, new Wake(WakeKind.DRAFT_CLOSED, LAMP, null, "https://github.com/example-owner/harness/pull/7", null)),
                 queued(3, new Wake(WakeKind.DELIVERY_FAILED, LAMP, null, "the captain's checkout has uncommitted work in lamp.txt", null)),
                 queued(4, new Wake(WakeKind.CLEANUP_REFUSED, LAMP, null, "notes.txt is not committed", null)),
-                queued(5, new Wake(WakeKind.FOLLOW_UP_HELD_BACK, LAMP, null, "b30e15a1c2d3 the worker's words: \"HRN-3 Fit the cap\", while it is held: decision D58 is open", null))),
+                queued(5, new Wake(WakeKind.FOLLOW_UP_HELD_BACK, LAMP, null, "b30e15a1c2d3 the worker's words: \"HRN-3 Fit the cap\", while it is held: decision D58 is open", null)),
+                queued(6, new Wake(WakeKind.RETIRED_ON_ITS_OWN, LAMP, null, "its branch is delivered to the captain's checkout", null))),
                 0, 1, 0, PRESENT, true);
 
         assertThat(digest.text(delivery)).contains("""
                 1. fit-lamp: the captain merged https://github.com/example-owner/harness/pull/7; you refresh the clone and clean up.
                 2. fit-lamp: https://github.com/example-owner/harness/pull/7 was closed without a merge; its work waits for the captain's word.
                 3. fit-lamp: its delivery to the captain's checkout failed: the captain's checkout has uncommitted work in lamp.txt
-                4. fit-lamp was not cleaned up after its merge: notes.txt is not committed
+                4. fit-lamp was not cleaned up: notes.txt is not committed
                 5. fit-lamp was merged before these commits: b30e15a1c2d3 the worker's words: "HRN-3 Fit the cap", while it is held: decision D58 is open; I raise the decision to deliver them through a follow-up task or discard them once nothing holds it.
+                6. fit-lamp was retired on its own, its branch is delivered to the captain's checkout; tell the captain once, as a done item of the turn report.
+                """);
+    }
+
+    @Test
+    void tellsThePrimaryToPromoteAScoutRetiredOnAnAnswerAuthorisingItsPromotionUnlessItHasSince() {
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(
+                queued(1, retiredOnItsOwn(new FinishedWork(TaskKind.SCOUT, TaskStage.DELIVERED, DeliveryMode.REPORT, true, false, true, false, false))),
+                queued(2, retiredOnItsOwn(new FinishedWork(TaskKind.SCOUT, TaskStage.DELIVERED, DeliveryMode.REPORT, true, true, true, false, false)))),
+                0, 1, 0, PRESENT, true);
+
+        assertThat(digest.text(delivery)).contains("""
+                1. fit-lamp was retired on its own, its report is filed and the captain's answer authorised its promotion, before its promotion was run; promote it with edi task promote fit-lamp, one ship per slice of its plan, unless you have done so since, and only then tell the captain once, as a done item of the turn report.
+                2. fit-lamp was retired on its own, its report is filed and the scout was promoted to a ship; tell the captain once, as a done item of the turn report.
                 """);
     }
 
@@ -254,5 +275,10 @@ class WakeDigestTextTest {
 
     private static QueuedWake queued(long number, Wake wake) {
         return new QueuedWake(number, wake, RAISED, UUID.randomUUID());
+    }
+
+    private static Wake retiredOnItsOwn(FinishedWork scout) {
+        ReasonToRetire reason = scout.reasonToRetire().orElseThrow();
+        return WakeRule.wakeFor(new TaskRetiredOnItsOwn(LAMP, reason.words(), reason.promotionOwed()), Actor.CORE).orElseThrow();
     }
 }

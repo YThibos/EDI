@@ -118,6 +118,7 @@ import io.github.ythibos.edi.application.delivery.ObservePipelines;
 import io.github.ythibos.edi.application.delivery.PipelineReadings;
 import io.github.ythibos.edi.application.delivery.PushedWorkCheck;
 import io.github.ythibos.edi.application.delivery.RecountTaskCosts;
+import io.github.ythibos.edi.application.delivery.RetireFinishedWork;
 import io.github.ythibos.edi.application.delivery.RequestStages;
 import io.github.ythibos.edi.application.delivery.RequestTextWatch;
 import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
@@ -892,6 +893,10 @@ public final class TestHome {
     public CleanUpTask cleanUpTask() {
         return new CleanUpTask(tasks, deliveries, taskCosts, reviews, events, workerContext(), landedWork(), costCounting(), pipelineReadings(), copyRetirement(),
                 dependantTasks(), taskStages(), clock, transaction);
+    }
+
+    public RetireFinishedWork retireFinishedWork() {
+        return new RetireFinishedWork(tasks, decisions, boards, events, workerContext(), cleanUpTask(), transaction);
     }
 
     public TaskCosts costCounting() {

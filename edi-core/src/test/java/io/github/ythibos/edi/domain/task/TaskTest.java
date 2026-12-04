@@ -157,7 +157,7 @@ class TaskTest {
         Task merged = moved(moved(moved(ship(), dispatch()), DONE), new StageTrigger.RequestMerged("7e23dd8", List.of()));
         Task landed = moved(merged, new StageTrigger.LandingObserved(true, List.of()));
 
-        Task cleaned = moved(landed, new StageTrigger.CleanUp(Set.of(), false));
+        Task cleaned = moved(landed, new StageTrigger.CleanUp(Set.of(), false, StageTrigger.CleanUp.BY_HAND));
 
         assertThat(List.of(merged.stage(), landed.stage(), cleaned.stage())).containsExactly(TaskStage.MERGED, TaskStage.LANDED, TaskStage.RETIRED);
         assertThat(List.of(merged.state(), landed.state(), cleaned.state())).containsExactly(TaskState.IN_FLIGHT, TaskState.IN_FLIGHT, TaskState.DONE);

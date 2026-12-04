@@ -270,6 +270,9 @@ public sealed interface DomainEvent {
     record TaskCleanedUp(TaskId task) implements DomainEvent {
     }
 
+    record TaskRetiredOnItsOwn(TaskId task, String reason, boolean promotionOwed) implements DomainEvent {
+    }
+
     record TaskCostRecorded(TaskId task, TaskCost cost) implements DomainEvent {
     }
 
