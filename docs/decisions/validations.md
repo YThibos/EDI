@@ -13,7 +13,7 @@ Its first slice needs a record a later stage, a stop of the core and the captain
 `domain/validation` holds the record: a `Validation` has its task, the head commit, its target branch and the base commit it shares with it, the intent it is judged against, a `ValidationRole` (`record` or `shadow`), its `ValidationStage`s in order and a `ValidationOutcome` (running, awaiting the worker, awaiting the captain, passed, failed or superseded).
 A stage keeps a `CommandEvidence` per command, with its exit, duration and log path, and its `Finding`s, each with a severity, a file and line where it has one, a description and a `FindingAction` (fix, ask-captain or note).
 `V42__validations_are_recorded.sql` adds `validation`, `validation_stage`, `validation_evidence` and `validation_finding`, and `ValidationStore` saves and reads them.
-The events `ValidationStarted`, `StageFinished`, `FindingsRaised`, `ValidationPassed` and `ValidationFailed` carry the task, so the task's timeline shows them; they wake nobody (`WakeRule`).
+The events `ValidationStarted`, `StageFinished`, `FindingsRaised`, `FindingsAnswered`, `ValidationPassed` and `ValidationFailed` carry the task, so the task's timeline shows them; they wake nobody (`WakeRule`).
 A project's registry entry sets `validation` (`ValidationSetting`): `no-mistakes` by default, `shadow`, or `edi`, and `quickChecks`, its fast checks.
 On a project set to `shadow`, `ObservePipelines` hands each new or changed run with a head to `StartValidation.shadow`, which starts a shadow validation of that head; a refusal there is logged and changes nothing else.
 `edi validate`, from a worker, validates its copy's head on a project set to `shadow` or `edi`, and is refused under `delivery.validated-by-edi` on one no-mistakes validates.
@@ -25,7 +25,7 @@ The plan's wording, the native quick build "when `NativeImageInput` says the cha
 `VerifyStage` runs the other commands through `ProjectBuild` in a detached worktree pinned at the head (`EdiHome.pinnedWorktreeOf`), writes each log under the task's `validations/<n>` directory and records each command's start and exit as it happens.
 `PinnedWorktrees` keeps the pinned worktree until the validation has settled, so the reviewer judges the same commit in it ([validation-reviewer](validation-reviewer.md)), and a validation superseded before it resumes goes through the queue once more, so its worktree is discarded.
 `ValidationQueue` runs one Verify at a time on the machine, on its own virtual thread, and `SupervisionRound` hands it every running validation whose Verify stage still runs in every round, so after a core start a stage a stop cut short runs again only the commands without a recorded exit.
-A validation settles once every stage has finished, Verify and the reviewer's Review ([validation-reviewer](validation-reviewer.md)), and fails when either stage failed.
+A validation settles once every stage has finished, Verify and the reviewer's Review ([validation-reviewer](validation-reviewer.md)), and a validation of record's BaseSync before them, and fails when any stage failed; a validation of record also carries its review round and scope, and its findings take the worker's answers ([validation-fix-loop](validation-fix-loop.md)).
 A shadow validation only records: it moves no stage, refuses no done and sends the worker nothing, and briefs do not change.
 
 ## Why
@@ -62,3 +62,4 @@ When a project is cut over from no-mistakes to `edi`, or when its native quick b
 - 02/12/2026: the record, the Verify stage, `edi validate`, `edi validation status` and the `shadow` setting landed as the first slice of the plan in `docs/research/EDI-105-validation-pipeline.md` (EDI-144).
 - 02/12/2026: the captain chose to run the native quick build on every Verify of a project whose CI does not run and that registers one, since the plan's "when `NativeImageInput` says" could not be applied by code (EDI-144).
 - 02/12/2026: the Review stage runs beside Verify, the validation settles once both have finished, and the pinned worktree is kept until then (EDI-145).
+- 02/12/2026: a validation of record starts with BaseSync, carries its review round and scope, takes the worker's answers to its findings, and starts another round on a head it failed at ([validation-fix-loop](validation-fix-loop.md), EDI-146).

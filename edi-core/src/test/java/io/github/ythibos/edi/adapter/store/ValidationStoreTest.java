@@ -23,6 +23,7 @@ import io.github.ythibos.edi.domain.validation.StageState;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
+import io.github.ythibos.edi.domain.validation.ReviewScope;
 import io.github.ythibos.edi.domain.validation.ValidationRole;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.validation.VerifyCheck;
@@ -86,7 +87,7 @@ class ValidationStoreTest {
 
     private static Validation started(ValidationId id, String head) {
         return new Validation(id, LAMP, head, new BaseBranch("main"), "1111", new PipelineIntent("## Captain's intent\n\nFit the lamp."),
-                ValidationRole.SHADOW, List.of(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))), ValidationOutcome.RUNNING,
+                ValidationRole.SHADOW, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))), ValidationOutcome.RUNNING,
                 TestHome.START);
     }
 }

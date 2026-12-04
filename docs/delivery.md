@@ -31,9 +31,15 @@ The review rules live in the project's `.edi/review.md`: each `##` section is he
 A shadow validation moves no stage, refuses no done and sends the worker nothing; `edi validation status` shows its reviewer's findings beside no-mistakes' findings for the same head.
 On a validation of record the reviewer's findings reach the worker as one inbox message.
 
+On a project EDI validates of record, each validation first checks that the head holds its target branch, and when it does not, tells the worker once per move of the target to merge it with a merge commit, never a rebase ([validation-fix-loop](decisions/validation-fix-loop.md)).
+The worker fixes each finding with a commit on top and answers it, or dismisses it with a reason the next review round reads; a finding raised again after its dismissal goes to the captain.
+The next round reviews only what changed since the last reviewed head, or only the resolution of a merge of the target, while Verify runs in full.
+
 ```sh
 edi validate                                        # a worker: validate the copy's head now
 edi validation status fit-the-lamp                  # the task's validations, their stages, evidence, findings and reviewer
+edi validation answer Review --fixed 1,3            # a worker: findings a commit on top fixed
+edi validation answer Review --dismiss 2 --why "..." # a worker: a finding dismissed, with the reason the next round reads
 edi review report --findings -                      # a reviewer: report its findings as JSON, once
 ```
 
@@ -41,6 +47,7 @@ edi review report --findings -                      # a reviewer: report its fin
 
 EDI records a task's merge request as soon as a pipeline run or a worker's status finds it on the forge, whether it is a draft, ready for review or already merged ([merge-following](decisions/merge-following.md)).
 EDI watches every open merge request, draft or ready for review, follows a merge into the base branch the forge reports by refreshing the clone before any follow-up work, and cleans up the task once its work is landed ([merge-following](decisions/merge-following.md), [cleanup](decisions/cleanup.md)).
+A merged task's steps after the merge come from its delivery note, show in the turn report and in the outcome of `edi merged`, and stay until the captain says he did each one, which `edi tick step:<task>:<number>` records on his cited word ([merge-following](decisions/merge-following.md)).
 A request that targets another branch, such as a slice branch, is named with its target on every surface, and its merge does not land the work, so the task stays in flight ([merge-following](decisions/merge-following.md)).
 
 ```sh
@@ -48,6 +55,7 @@ edi task add --kind ship --project EDI --title "Fit the lamp" --key EDI-14 --del
 edi deliver fit-the-lamp                            # open the draft from the pushed branch when the pipeline could not
 edi merged fit-the-lamp                             # the captain merged it: check the forge, refresh the clone, clean up
 edi merged https://github.com/owner/repo/pull/7     # the same, by the draft's address
+edi tick step:fit-the-lamp:1 --message 5            # close step 1 the delivery note listed for after the merge, on the captain's cited word
 edi cleanup fit-the-lamp                            # retire a landed task's copy, branch and workers
 edi task recount-costs --since 2026-11-02           # recount the pipeline's spend of the task costs counted since that day
 ```

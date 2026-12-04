@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class DeliveryNoteTest {
 
     @Test
-    void readsTheStepsThatRemainAfterTheMergeAsTheItemsOfTheirSection() {
+    void readsTheNumberedStepsOfTheAfterTheMergeSectionJoiningTheirIndentedContinuations() {
         DeliveryNote note = DeliveryNote.of("""
                 # Delivery note
 
@@ -17,12 +17,12 @@ class DeliveryNoteTest {
 
                 - The lamp is fitted.
 
-                ## Steps that remain after the merge
+                ## After the merge
 
-                - Run `edi up` so the core loads the new store.
-                - Watch the next two merges and confirm the cancelled jobs,
-                  then close the follow-up.
-                1. Tell the crew.
+                1. Run `edi up` so the core loads the new store.
+                2. Watch the next two merges and confirm the cancelled jobs,
+                   then close the follow-up.
+                3. Tell the crew.
 
                 worked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m
                 """);
@@ -33,16 +33,16 @@ class DeliveryNoteTest {
     }
 
     @Test
-    void readsTheSentencesOfASectionWithoutAListAndStopsAtTheNextSectionOfItsLevel() {
+    void readsTheStepsOfItsSubsectionsTooAndStopsAtTheNextSectionOfItsLevel() {
         DeliveryNote note = DeliveryNote.of("""
                 ## After the merge
 
-                Run the migration.
-                Restart the core.
+                1. Run the migration.
+                2. Restart the core.
 
                 ### On the desktop
 
-                - Restart there too.
+                3. Restart there too.
 
                 ## Merge order
 
@@ -59,31 +59,118 @@ class DeliveryNoteTest {
     }
 
     @Test
-    void readsAFencedCommentAsAStepRatherThanAsAHeadingThatEndsTheSection() {
+    void readsAFencedCommentAsALineOutsideTheStepsRatherThanAsAHeadingThatEndsTheSection() {
         DeliveryNote note = DeliveryNote.of("""
-                ## Steps that remain after the merge
+                ## After the merge
 
-                - Restart the core:
+                1. Restart the core:
 
                 ```bash
                 # restart the core
                 edi up
                 ```
 
-                - Tell the crew.
+                2. Tell the crew.
 
                 ## Evidence
 
                 - Tests pass.
                 """);
 
-        assertThat(note.stepsAfterLanding()).containsExactly("Restart the core:", "# restart the core", "edi up", "Tell the crew.");
+        assertThat(note.stepsAfterLanding()).containsExactly("Restart the core:", "Tell the crew.");
+        assertThat(note.linesOutsideTheStepsFormat()).containsExactly("# restart the core", "edi up");
     }
 
     @Test
     void findsNothingInANoteWithoutEitherSection() {
         DeliveryNote note = DeliveryNote.of("# Delivery note\n\n## What changed\n\n- The lamp is fitted.\n\nworked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m\n");
 
-        assertThat(note).isEqualTo(new DeliveryNote(List.of(), null));
+        assertThat(note).isEqualTo(DeliveryNote.BLANK);
+    }
+
+    @Test
+    void readsTheSingleLineNothingAsASectionWithoutSteps() {
+        DeliveryNote note = DeliveryNote.of("""
+                ## After the merge
+
+                Nothing.
+
+                worked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m
+                """);
+
+        assertThat(note.stepsAfterLanding()).isEmpty();
+        assertThat(note.statesTheStepsAfterLanding()).isTrue();
+    }
+
+    @Test
+    void statesTheStepsWhenTheSectionNumbersThem() {
+        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Run the script.\n2. Restart the gateway.\n");
+
+        assertThat(note.stepsAfterLanding()).containsExactly("Run the script.", "Restart the gateway.");
+        assertThat(note.statesTheStepsAfterLanding()).isTrue();
+    }
+
+    @Test
+    void doesNotStateTheStepsWhenTheSectionIsMissingOrEmpty() {
+        assertThat(DeliveryNote.of("## What changed\n\n- The lamp is fitted.\n").statesTheStepsAfterLanding()).isFalse();
+        assertThat(DeliveryNote.of("## After the merge\n\n## Evidence\n\n- Tests pass.\n").statesTheStepsAfterLanding()).isFalse();
+        assertThat(DeliveryNote.BLANK.statesTheStepsAfterLanding()).isFalse();
+    }
+
+    @Test
+    void namesTheLinesOfTheSectionThatAreNeitherNumberedStepsNorTheNothingLine() {
+        DeliveryNote note = DeliveryNote.of("## After the merge\n\nThese follow the merge:\n\n1. Run the script.\n- Restart the gateway.\n");
+
+        assertThat(note.statesTheStepsAfterLanding()).isFalse();
+        assertThat(note.linesOutsideTheStepsFormat()).containsExactly("These follow the merge:", "- Restart the gateway.");
+        assertThat(note.stepsAfterLanding()).containsExactly("Run the script.");
+    }
+
+    @Test
+    void refusesNoneAndNothingWithAStepAndAnyOtherSpellingOfTheNothingLine() {
+        assertThat(DeliveryNote.of("## After the merge\n\nNone.\n").linesOutsideTheStepsFormat()).containsExactly("None.");
+        assertThat(DeliveryNote.of("## After the merge\n\nNothing.\n1. Run the script.\n").linesOutsideTheStepsFormat()).containsExactly("Nothing.");
+        assertThat(DeliveryNote.of("## After the merge\n\nnothing.\n").statesTheStepsAfterLanding()).isFalse();
+    }
+
+    @Test
+    void keepsAnIndentedLineAsTheContinuationOfTheStepAboveIt() {
+        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Run the script\n   on the test server.\n2. Restart.\n");
+
+        assertThat(note.statesTheStepsAfterLanding()).isTrue();
+        assertThat(note.stepsAfterLanding()).containsExactly("Run the script on the test server.", "Restart.");
+    }
+
+    @Test
+    void readsAnIndentedLineAfterABlankLineAsTheContinuationOfTheStepAboveItInTheCheckAndInTheSteps() {
+        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Install the mapping on the test server:\n\n   ./install-mapping.sh\n\n2. Restart the gateway.\n");
+
+        assertThat(note.statesTheStepsAfterLanding()).isTrue();
+        assertThat(note.stepsAfterLanding()).containsExactly("Install the mapping on the test server: ./install-mapping.sh", "Restart the gateway.");
+    }
+
+    @Test
+    void takesOnlyTheSectionTitledExactlyAfterTheMergeOrStepsThatRemainAfterTheMergeAndNotAHeadingThatMerelyContainsTheWords() {
+        DeliveryNote note = DeliveryNote.of("""
+                ## Fixed after the merge request's first review
+
+                1. Renamed the port.
+                2. Dropped the alias.
+
+                ## after the MERGE
+
+                Nothing.
+                """);
+
+        assertThat(note.stepsAfterLanding()).isEmpty();
+        assertThat(note.statesTheStepsAfterLanding()).isTrue();
+        assertThat(DeliveryNote.of("## Fixed after the merge request's first review\n\n1. Renamed the port.\n").hasTheSectionAfterLanding()).isFalse();
+    }
+
+    @Test
+    void readsTheOlderTitleAndTakesTheFirstOfTheTwoTitlesWhenBothExist() {
+        assertThat(DeliveryNote.of("## Steps that remain after the merge\n\n1. Run `edi up`.\n").stepsAfterLanding()).containsExactly("Run `edi up`.");
+        assertThat(DeliveryNote.of("## Steps that remain after the merge\n\n1. First.\n\n## After the merge\n\n1. Second.\n").stepsAfterLanding())
+                .containsExactly("First.");
     }
 }

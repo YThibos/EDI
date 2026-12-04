@@ -64,23 +64,23 @@ class WakeDigestTextTest {
     @Test
     void remindsThePrimaryOfAnUnansweredQuestionWithHowLongItHasWaited() {
         WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.QUESTION_UNANSWERED, LAMP, WorkerId.first(LAMP),
-                "(lamp) Brass or oil?", RAISED))), 0, 1, 0, PRESENT, true);
+                "(lamp) the worker's words: \"Brass or oil?\"", RAISED))), 0, 1, 0, PRESENT, true);
 
-        assertThat(digest.text(delivery)).contains("1. fit-lamp#1 has waited 25 minutes on its question (lamp) Brass or oil?; answer it with"
+        assertThat(digest.text(delivery)).contains("1. fit-lamp#1 has waited 25 minutes on its question (lamp) the worker's words: \"Brass or oil?\"; answer it with"
                 + " edi steer fit-lamp --resolves and its key, or I raise it again.\n");
     }
 
     @Test
     void tellsThePrimaryWhatNeedsItOneNumberedLineAtATime() {
         WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(
-                queued(1, new Wake(WakeKind.NEEDS_DECISION, LAMP, WorkerId.first(LAMP), "(lamp) Brass or oil?", null)),
+                queued(1, new Wake(WakeKind.NEEDS_DECISION, LAMP, WorkerId.first(LAMP), "(lamp) the worker's words: \"Brass or oil?\"", null)),
                 queued(2, new Wake(WakeKind.WORKER_DIED, LAMP, WorkerId.first(LAMP), "its tmux server changed", null)),
                 queued(3, new Wake(WakeKind.USAGE_LIMIT, LAMP, WorkerId.first(LAMP), "session limit", Instant.parse("2026-10-16T14:10:00Z"))),
                 queued(4, new Wake(WakeKind.LOST_IN_OUTAGE, new TaskId("tune-horn"), null, "2: the machine restarted", null))), 1, 3, 1, PRESENT, true);
 
         assertThat(digest.text(delivery)).isEqualTo("""
                 EDI wake: 4 waiting.
-                1. fit-lamp#1 needs a decision: (lamp) Brass or oil?
+                1. fit-lamp#1 needs a decision: (lamp) the worker's words: "Brass or oil?"
                 2. fit-lamp#1 died: its tmux server changed; edi worker relaunch fit-lamp resumes its session.
                 3. fit-lamp#1 stopped on the session limit; you type one resume line after 2026-10-16 14:10 UTC.
                 4. tune-horn is on the outage hold list as number 2: the machine restarted; edi recover shows the list.
@@ -168,7 +168,7 @@ class WakeDigestTextTest {
                 queued(2, new Wake(WakeKind.DRAFT_CLOSED, LAMP, null, "https://github.com/example-owner/harness/pull/7", null)),
                 queued(3, new Wake(WakeKind.DELIVERY_FAILED, LAMP, null, "the captain's checkout has uncommitted work in lamp.txt", null)),
                 queued(4, new Wake(WakeKind.CLEANUP_REFUSED, LAMP, null, "notes.txt is not committed", null)),
-                queued(5, new Wake(WakeKind.FOLLOW_UP_HELD_BACK, LAMP, null, "b30e15a1c2d3 \"HRN-3 Fit the cap\", while it is held: decision D58 is open", null)),
+                queued(5, new Wake(WakeKind.FOLLOW_UP_HELD_BACK, LAMP, null, "b30e15a1c2d3 the worker's words: \"HRN-3 Fit the cap\", while it is held: decision D58 is open", null)),
                 queued(6, new Wake(WakeKind.RETIRED_ON_ITS_OWN, LAMP, null, "its branch is delivered to the captain's checkout", null))),
                 0, 1, 0, PRESENT, true);
 
@@ -177,7 +177,7 @@ class WakeDigestTextTest {
                 2. fit-lamp: https://github.com/example-owner/harness/pull/7 was closed without a merge; its work waits for the captain's word.
                 3. fit-lamp: its delivery to the captain's checkout failed: the captain's checkout has uncommitted work in lamp.txt
                 4. fit-lamp was not cleaned up: notes.txt is not committed
-                5. fit-lamp was merged before these commits: b30e15a1c2d3 "HRN-3 Fit the cap", while it is held: decision D58 is open; I raise the decision to deliver them through a follow-up task or discard them once nothing holds it.
+                5. fit-lamp was merged before these commits: b30e15a1c2d3 the worker's words: "HRN-3 Fit the cap", while it is held: decision D58 is open; I raise the decision to deliver them through a follow-up task or discard them once nothing holds it.
                 6. fit-lamp was retired on its own, its branch is delivered to the captain's checkout; tell the captain once, as a done item of the turn report.
                 """);
     }

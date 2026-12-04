@@ -32,6 +32,7 @@ import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
+import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
@@ -57,6 +58,7 @@ import io.github.ythibos.edi.domain.validation.FindingSeverity;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
+import io.github.ythibos.edi.domain.validation.ReviewScope;
 import io.github.ythibos.edi.domain.validation.ValidationRole;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.worker.BootId;
@@ -251,12 +253,25 @@ class ConfirmationTextTest {
         assertThat(text.text(new Confirmation.DraftDelivered(new DeliveredDraft(delivery, true)))).isEqualTo(
                 "Opened the draft https://github.com/example-owner/harness/pull/7 for lantern; you watch it until the captain merges it.\n");
         assertThat(text.text(new Confirmation.DraftDelivered(new DeliveredDraft(delivery, false)))).startsWith("Recorded the open draft ");
-        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, delivery.observed(merged, new BaseBranch("main"), Instant.parse("2026-10-16T10:00:00Z")), new CleanUp(true, null, false))))).isEqualTo(
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, delivery.observed(merged, new BaseBranch("main"), Instant.parse("2026-10-16T10:00:00Z")), new CleanUp(true, null, false), List.of())))).isEqualTo(
                 "Recorded the merge of https://github.com/example-owner/harness/pull/7 as 3333; lantern is cleaned up and done.\n");
-        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(false, "a commit is not landed", false)))))
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(false, "a commit is not landed", false), List.of()))))
                 .isEqualTo("The captain merged lantern locally; lantern is not cleaned up yet: a commit is not landed\n");
         assertThat(text.text(new Confirmation.CleanedUp(PresenterFixtures.lantern()))).isEqualTo(
                 "Cleaned up lantern: its work is landed, its isolated copy and branch are removed, and the task is done.\n");
+    }
+
+    @Test
+    void listsTheStepsAfterTheMergeInTheOutcomeOfAMergeAndSaysHowToCloseThem() {
+        MergedWork work = new MergedWork(LANTERN, null, new CleanUp(true, null, false),
+                List.of(new StepAfterLanding(LANTERN, 1, "Run the simulator script."), new StepAfterLanding(LANTERN, 2, "Restart the gateway.")));
+
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(work))).isEqualTo("""
+                The captain merged lantern locally; lantern is cleaned up and done.
+                The captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message:
+                  step:lantern:1  Run the simulator script.
+                  step:lantern:2  Restart the gateway.
+                """);
     }
 
     private String answerWith(TicketSettlement ticket) {
@@ -277,6 +292,6 @@ class ConfirmationTextTest {
 
     private static Validation reviewed(List<Finding> findings) {
         return new Validation(new ValidationId(7), LANTERN, "2222", new BaseBranch("main"), "1111", new PipelineIntent("Light the lantern."),
-                ValidationRole.SHADOW, List.of(ValidationStage.reviewing().reviewed(findings)), ValidationOutcome.RUNNING, PresenterFixtures.AT);
+                ValidationRole.SHADOW, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.reviewing().reviewed(findings)), ValidationOutcome.RUNNING, PresenterFixtures.AT);
     }
 }
