@@ -99,7 +99,7 @@ public enum Rule {
     SCOUT_REPORT(RuleArea.CLEANUP, "A scout is cleaned up only once its done was accepted and its report exists."),
     NO_WORKER_AT_WORK(RuleArea.CLEANUP, "A copy is retired only once no worker works in it."),
     CHANGE_MATCHES_ITS_BRIEF(RuleArea.MECHANICAL, "A mechanical change is accepted only when its diff matches its brief and its verify command passes."),
-    OWN_TASK_BOARD(RuleArea.BOARD, "A worker arms boards for its own task only."),
+    OWN_TASK_BOARD(RuleArea.BOARD, "A board is armed by its own task's worker, and by the primary only once that worker is gone."),
     BOARD_FILE(RuleArea.BOARD, "A research board is an existing file in its task's directory, armed once."),
     OPEN_CARD(RuleArea.BOARD, "A board round answers a decision that waits on the captain only with that very card."),
     ROUND_SHAPE(RuleArea.BOARD, "A board round names its link and puts a question or a decision before the captain."),

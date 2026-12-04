@@ -157,7 +157,7 @@ public final class WakeRule {
             case DecisionAnswered answered -> wake(WakeKind.DECISION_ANSWERED, answered, null,
                     answered.number() + " in the " + answered.answer().channel().word() + ": " + answered.answer().verbatim());
             case RecheckAsked asked -> wake(WakeKind.RECHECK_ASKED, asked, null, recheckOf(asked));
-            case BoardAnswered answered -> wake(WakeKind.BOARD_ANSWERED, answered, null, roundOf(answered));
+            case BoardAnswered answered -> wake(boardAnsweredKindOf(answered), answered, null, roundOf(answered));
             case BoardAnswerRefused refused -> wake(WakeKind.BOARD_ANSWER_REFUSED, refused, null, refusalOf(refused));
             case BoardReceiptNotSent unsent -> wake(WakeKind.BOARD_RECEIPT_NOT_SENT, unsent, null, receiptOf(unsent));
             case SliceDispatched dispatched -> wake(WakeKind.SLICE_DISPATCHED, dispatched, dispatched.worker(),
@@ -195,6 +195,10 @@ public final class WakeRule {
 
     private static String recheckOf(RecheckAsked asked) {
         return asked.note().isEmpty() ? asked.number().toString() : asked.number() + " (\"" + asked.note() + "\")";
+    }
+
+    private static WakeKind boardAnsweredKindOf(BoardAnswered answered) {
+        return answered.workerGone() ? WakeKind.BOARD_ANSWERED_WORKER_GONE : WakeKind.BOARD_ANSWERED;
     }
 
     private static String roundOf(BoardAnswered answered) {

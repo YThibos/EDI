@@ -118,13 +118,21 @@ public record Task(TaskId id, Intake intake, TaskStage stage, String notes, Hold
     }
 
     public void requireFreeToWork() {
+        requireFreeToWorkWhileItsBoardsAsk(List.of());
+    }
+
+    public void requireFreeToWorkWhileItsBoardsAsk(List<DecisionNumber> askedOnItsBoards) {
         refuseWhenClosed();
         if (intake.kind() == TaskKind.CAPTAIN) {
             throw new Refusal(Rule.TASK_STAGE, id + " is a captain item; only ships and scouts get a worker.");
         }
-        if (isHeld()) {
+        if (isHeldBeyondItsBoards(askedOnItsBoards)) {
             throw new Refusal(Rule.TASK_HOLD, id + " is held: " + reasonsItWaits() + ". Release it before dispatching it.");
         }
+    }
+
+    public boolean isHeldBeyondItsBoards(List<DecisionNumber> askedOnItsBoards) {
+        return isHeld() && !waitsOnlyOnItsOwnBoards(askedOnItsBoards);
     }
 
     public void requireReadyForCleanUp() {
@@ -168,5 +176,9 @@ public record Task(TaskId id, Intake intake, TaskStage stage, String notes, Hold
 
     private Task withHolds(Holds newHolds) {
         return new Task(id, intake, stage, notes, newHolds, created, closed);
+    }
+
+    private boolean waitsOnlyOnItsOwnBoards(List<DecisionNumber> askedOnItsBoards) {
+        return intake.kind() == TaskKind.SCOUT && holds.holdsOnlyOpenDecisionsAmong(askedOnItsBoards);
     }
 }

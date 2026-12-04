@@ -102,6 +102,43 @@ class ResearchBoardsTest {
     }
 
     @Test
+    void armsABoardWhoseSessionTheCaptainEndedAgainForThePrimaryWithItsOpenDecisionsOnceItsScoutsWorkerIsGone() throws InterruptedException,
+            IOException {
+        DecisionNumber shade = home.raiseDecision().raise(new TaskReference.ById(LAMP_CHOICE), Cards.card("Which shade?"), Actor.PRIMARY);
+        var firstPoll = home.boardHost().expectPolls(1);
+        Board ended = armQuietly(boardFile, decision, shade);
+        FakeBoardHost.await(firstPoll);
+        home.answerDecision().answer(new TaskReference.ByDecision(shade), new GivenAnswer(shade + " A", new OptionKey('A'), "", AnswerChannel.CHAT),
+                Actor.PRIMARY);
+        home.receiveBoardFeedback().receive(ended.id(), new BoardFeedback.Answered(List.of(typed("The board's buttons do nothing.")), true));
+        home.runtime().closeEveryWindow();
+        var pollAfterRearming = home.boardHost().expectPolls(1);
+
+        Board armed = home.postBoardRound().post(boardFile, "http://127.0.0.1:4387/session/9f8e7d", 1, Actor.PRIMARY);
+
+        FakeBoardHost.await(pollAfterRearming);
+        assertThat(armed.id()).isNotEqualTo(ended.id());
+        assertThat(armed.isListening()).isTrue();
+        assertThat(armed.waitsOnTheCaptain()).isTrue();
+        assertThat(armed.link()).isEqualTo("http://127.0.0.1:4387/session/9f8e7d");
+        assertThat(armed.bound()).containsExactly(decision);
+        assertThat(home.boards().listeningAt(boardFile.toRealPath().toString())).contains(armed);
+        assertThat(home.boardHost().listeners()).contains(armed.listener());
+        assertThat(home.eventTypesOf(SCOUT)).endsWith("BoardArmed");
+    }
+
+    @Test
+    void leavesABoardWhoseSessionTheCaptainEndedToItsScoutWhileItsWorkerStillServes() throws IOException {
+        Board ended = armQuietly(boardFile, decision);
+        home.receiveBoardFeedback().receive(ended.id(), new BoardFeedback.ClosedEmpty());
+
+        assertThatThrownBy(() -> home.postBoardRound().post(boardFile, BoardRounds.LINK, 1, Actor.PRIMARY)).isInstanceOf(Refusal.class)
+                .hasMessage("The captain ended the session of the board " + boardFile.toRealPath() + ", and lantern-research#1 still serves"
+                        + " lantern-research; it arms the board again with edi board arm.");
+        assertThat(home.boards().listening()).isEmpty();
+    }
+
+    @Test
     void refusesARoundOnAFileWhereNoBoardListens() throws IOException {
         Path unarmed = Files.writeString(home.home().taskDirectory(SCOUT).resolve("other.html"), "<!doctype html>\n");
 
@@ -172,7 +209,19 @@ class ResearchBoardsTest {
         assertThat(home.boards().unsettledAnswers()).isEmpty();
         assertThat(home.eventTypesOf(SCOUT)).endsWith("SteerSent", "BoardAnswered");
         assertThat(home.wakes().unacknowledged()).extracting(wake -> wake.wake().kind())
-                .contains(WakeKind.BOARD_ANSWERED, WakeKind.DECISION_ANSWERED);
+                .contains(WakeKind.BOARD_ANSWERED, WakeKind.DECISION_ANSWERED).doesNotContain(WakeKind.BOARD_ANSWERED_WORKER_GONE);
+    }
+
+    @Test
+    void wakesThePrimaryWhenARoundArrivesForAScoutWhoseWorkerIsGone() {
+        Board board = armQuietly(boardFile, decision);
+        home.runtime().closeEveryWindow();
+
+        home.receiveBoardFeedback().receive(board.id(), new BoardFeedback.Answered(List.of(typed("The board's buttons do nothing.")), true));
+
+        assertThat(home.wakes().unacknowledged()).extracting(wake -> wake.wake().kind())
+                .contains(WakeKind.BOARD_ANSWERED_WORKER_GONE).doesNotContain(WakeKind.BOARD_ANSWERED);
+        assertThat(home.jdbc().sql("select payload from event where type = 'BoardAnswered'").query(String.class).single()).contains("\"workerGone\":true");
     }
 
     @Test
@@ -442,6 +491,35 @@ class ResearchBoardsTest {
         assertThat(fresh.id()).isNotEqualTo(first.id());
         assertThat(fresh.bindings()).containsExactly(new BoardBinding(raised, CLOSE_OUT));
         assertThat(home.decisions().get(raised).answer().option()).isEqualTo(new OptionKey('A'));
+    }
+
+    @Test
+    void keepsTheOpenDecisionsOfABoardWhoseSessionTheCaptainEndedBoundUnderTheirQuestionWhenItsScoutArmsItAgain() {
+        DecisionNumber raised = armQuietlyCarrying(CLOSE_OUT_CARD).bound().getFirst();
+        Board ended = armQuietly(boardFile, raised, decision);
+        answerInChat();
+        home.receiveBoardFeedback().receive(ended.id(), new BoardFeedback.ClosedEmpty());
+
+        Board again = home.armBoard().arm(scout.id(), new TaskReference.ById(SCOUT), boardFile, BoardRounds.asking(1));
+        home.receiveBoardFeedback().receive(again.id(), new BoardFeedback.Answered(List.of(closeOutChosen("B")), false));
+
+        assertThat(again.id()).isNotEqualTo(ended.id());
+        assertThat(again.bindings()).containsExactly(new BoardBinding(raised, CLOSE_OUT));
+        assertThat(home.decisions().get(raised).answer().option()).isEqualTo(new OptionKey('B'));
+        assertThat(home.decisions().get(raised).answer().channel()).isEqualTo(AnswerChannel.BOARD);
+    }
+
+    @Test
+    void raisesTheRevisedCardOfABoardWhoseSessionTheCaptainEndedAgainUnderTheSameNumber() {
+        Board first = armQuietlyCarrying(CLOSE_OUT_CARD);
+        DecisionNumber raised = first.bound().getFirst();
+        home.receiveBoardFeedback().receive(first.id(), new BoardFeedback.ClosedEmpty());
+        BoardCard revised = new BoardCard(CLOSE_OUT, Cards.authorising("Close the lantern work out now?", CaptainWordAct.PROMOTE));
+
+        Board fresh = armQuietlyCarrying(revised);
+
+        assertThat(fresh.bindings()).containsExactly(new BoardBinding(raised, CLOSE_OUT));
+        assertThat(home.decisions().get(raised).card()).isEqualTo(revised.card());
     }
 
     @Test

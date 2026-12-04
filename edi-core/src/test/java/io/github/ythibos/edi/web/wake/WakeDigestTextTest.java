@@ -16,6 +16,7 @@ import io.github.ythibos.edi.domain.board.BoardId;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswerRefused;
+import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceNotDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopMissed;
@@ -197,6 +198,16 @@ class WakeDigestTextTest {
 
         assertThat(digest.text(delivery)).contains("1. fit-lamp: I could not record the captain's answer on board 3 round 2: D58 (\"D58 B, simpler\"):"
                 + " D58 is already answered: \"D58 A\". Put it before the captain once more.\n");
+    }
+
+    @Test
+    void tellsThePrimaryThatNobodyReadsABoardRoundWhoseScoutsWorkerIsGone() {
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, WakeRule.wakeFor(
+                new BoardAnswered(LAMP, new BoardId(3), 2, 1, true, true), Actor.CAPTAIN).orElseThrow())), 0, 1, 0, PRESENT, true);
+
+        assertThat(digest.text(delivery)).contains("1. fit-lamp: the captain answered on board 3 round 2: 1 prompt, and the captain ended the session,"
+                + " but its worker is gone, so nobody reads them; edi board show fit-lamp reads them, and edi worker relaunch fit-lamp brings the scout"
+                + " back to serve its board.\n");
     }
 
     @Test

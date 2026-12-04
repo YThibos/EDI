@@ -804,9 +804,9 @@ public final class TestHome {
     }
 
     public LaunchWorker launchWorkerOn(WorkerRuntime workerRuntime) {
-        return new LaunchWorker(home, tasks, dispatches, workers, adoptions, leaveTheOutageList(), events, registry, machineProfile(), dispatchRulesFile(),
-                isolatedCopies(), new WorkerPlaces(workers, tasks, pipelineRuns, workerRuntime, processes), new WorkerBriefs(), writtenBriefs(), gatherBriefFacts(),
-                resumeNotes(), new Handovers(git, resumeNotes(), pipelineRuns, researchBeforeImplementation(), transaction),
+        return new LaunchWorker(home, tasks, dispatches, workers, adoptions, boards, leaveTheOutageList(), events, registry, machineProfile(),
+                dispatchRulesFile(), isolatedCopies(), new WorkerPlaces(workers, tasks, pipelineRuns, workerRuntime, processes), new WorkerBriefs(),
+                writtenBriefs(), gatherBriefFacts(), resumeNotes(), new Handovers(git, resumeNotes(), pipelineRuns, researchBeforeImplementation(), transaction),
                 workerTokens(), workerRuntime, pipeline, processes, machineBoot(), taskStages(), meters, clock, transaction);
     }
 
@@ -1257,7 +1257,7 @@ public final class TestHome {
     }
 
     public RelaunchWorker relaunchWorker() {
-        return new RelaunchWorker(tasks, workers, workerList(), launchWorker(), transaction);
+        return new RelaunchWorker(tasks, workers, boards, workerList(), launchWorker(), transaction);
     }
 
     public StopWorker stopWorker() {
@@ -1297,7 +1297,7 @@ public final class TestHome {
     }
 
     public PostBoardRound postBoardRound() {
-        return new PostBoardRound(boards, events, clock, transaction);
+        return new PostBoardRound(boards, decisions, workerPlaces(), boardListeners(), events, clock, transaction);
     }
 
     public BoardRoundsQuery boardRounds() {
@@ -1305,7 +1305,8 @@ public final class TestHome {
     }
 
     public ReceiveBoardFeedback receiveBoardFeedback() {
-        return new ReceiveBoardFeedback(boards, decisions, inbox, workers, events, new InboxNotice(runtime), settleBoardAnswers(), boardHost, clock, transaction);
+        return new ReceiveBoardFeedback(boards, decisions, inbox, workerPlaces(), events, new InboxNotice(runtime), settleBoardAnswers(), boardHost, clock,
+                transaction);
     }
 
     public SettleBoardAnswers settleBoardAnswers() {

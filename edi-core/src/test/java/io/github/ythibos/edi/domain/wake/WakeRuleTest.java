@@ -158,8 +158,10 @@ class WakeRuleTest {
         assertThat(WakeRule.wakeFor(new RecheckAsked(TASK, D58, ""), Actor.CAPTAIN)).contains(new Wake(WakeKind.RECHECK_ASKED, TASK, null, "D58", null));
         assertThat(WakeRule.wakeFor(new RecheckAsked(TASK, D58, "the lamp came in"), Actor.CAPTAIN)).map(Wake::detail)
                 .contains("D58 (\"the lamp came in\")");
-        assertThat(WakeRule.wakeFor(new BoardAnswered(TASK, board, 2, 1, true), Actor.CAPTAIN))
+        assertThat(WakeRule.wakeFor(new BoardAnswered(TASK, board, 2, 1, true, false), Actor.CAPTAIN))
                 .contains(new Wake(WakeKind.BOARD_ANSWERED, TASK, null, "board 3 round 2: 1 prompt, and the captain ended the session", null));
+        assertThat(WakeRule.wakeFor(new BoardAnswered(TASK, board, 2, 3, false, true), Actor.CAPTAIN))
+                .contains(new Wake(WakeKind.BOARD_ANSWERED_WORKER_GONE, TASK, null, "board 3 round 2: 3 prompts", null));
         assertThat(WakeRule.wakeFor(new BoardAnswerRefused(TASK, D58, board, 2, "D58 B, simpler", "D58 is already answered"), Actor.CORE))
                 .contains(new Wake(WakeKind.BOARD_ANSWER_REFUSED, TASK, null, "board 3 round 2: D58 (\"D58 B, simpler\"): D58 is already answered", null));
         assertThat(WakeRule.wakeFor(new BoardReceiptNotSent(TASK, board, "/tmp/board.html", 2, "the session is not open"), Actor.CORE))

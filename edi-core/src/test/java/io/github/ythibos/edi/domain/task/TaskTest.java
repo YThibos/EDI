@@ -197,6 +197,21 @@ class TaskTest {
     }
 
     @Test
+    void isFreeToWorkAsAScoutHeldOnlyByTheDecisionsItsOwnBoardsAsk() {
+        Task scout = moved(scout(), dispatch());
+        Task deferred = scout.held(DECISION).held(DEFERRAL);
+
+        scout.held(DECISION).requireFreeToWorkWhileItsBoardsAsk(List.of(D58, D59));
+        assertThat(scout.held(DECISION).isHeldBeyondItsBoards(List.of(D58))).isFalse();
+        assertThat(scout.held(DECISION).isHeldBeyondItsBoards(List.of(D59))).isTrue();
+        assertThat(moved(ship(), dispatch()).held(DECISION).isHeldBeyondItsBoards(List.of(D58))).isTrue();
+        assertThatThrownBy(() -> deferred.requireFreeToWorkWhileItsBoardsAsk(List.of(D58))).isInstanceOf(Refusal.class)
+                .hasMessage("light-research is held: D58 waits for its answer; deferred: after the season. Release it before dispatching it.");
+        assertThatThrownBy(() -> scout.held(DECISION).requireFreeToWork()).isInstanceOf(Refusal.class)
+                .hasMessage("light-research is held: D58 waits for its answer. Release it before dispatching it.");
+    }
+
+    @Test
     void followsItsProjectsDeliveryUnlessTheCaptainAskedForAnotherOne() {
         Intake ownWay = new Intake(TaskKind.SHIP, "Fit", List.of(new ProjectName("harness")), null, null, List.of(), DeliveryMode.LOCAL_APPLY, null);
 
@@ -249,6 +264,11 @@ class TaskTest {
 
     private static Task captainItem() {
         return Task.queued(new TaskId("lamp-choice"), new Intake(TaskKind.CAPTAIN, "Choose the lamp", List.of(), null, null, List.of(), null, null), "", AT);
+    }
+
+    private static Task scout() {
+        return Task.queued(new TaskId("light-research"),
+                new Intake(TaskKind.SCOUT, "Research the light", List.of(new ProjectName("harness")), null, null, List.of(), null, null), "", AT);
     }
 
     private static Task ship() {
