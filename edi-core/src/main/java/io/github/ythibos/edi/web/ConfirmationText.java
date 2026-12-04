@@ -57,6 +57,7 @@ import io.github.ythibos.edi.web.Confirmation.ReviewReported;
 import io.github.ythibos.edi.web.Confirmation.StatusRecorded;
 import io.github.ythibos.edi.web.Confirmation.Steered;
 import io.github.ythibos.edi.web.Confirmation.StopRequested;
+import io.github.ythibos.edi.web.Confirmation.Looked;
 import io.github.ythibos.edi.web.Confirmation.Ticked;
 import io.github.ythibos.edi.web.Confirmation.Validating;
 import io.github.ythibos.edi.web.Confirmation.WorkDiscarded;
@@ -104,6 +105,7 @@ class ConfirmationText implements TextPresenter<Confirmation> {
             case RecheckAsked asked -> "You asked for a re-check of " + asked.number() + " against reality; it stays open until it is answered.";
             case Ticked ticked -> "Ticked " + ticked.call() + " off the captain's list; it leaves the sitrep page and the reports.";
             case CaptainHeard heard -> captainHeard(heard);
+            case Looked looked -> "Recorded that the captain looked at the " + looked.look().source().word() + ".";
             case Promoted promoted -> "Promoted the scout " + promoted.promoted().scout() + " to the ship " + promoted.promoted().ship().id()
                     + ", queued on the captain's word.";
             case Dropped dropped -> dropped(dropped.dropped());
