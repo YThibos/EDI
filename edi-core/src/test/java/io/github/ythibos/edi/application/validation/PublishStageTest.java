@@ -130,7 +130,7 @@ class PublishStageTest {
         Validation failed = home.validations().get(validation.id());
         assertThat(failed.outcome()).isEqualTo(ValidationOutcome.FAILED);
         assertThat(failed.publish().findings()).singleElement().satisfies(finding -> assertThat(finding.description())
-                .contains("A draft's title is one line that starts with its work key HRN-4"));
+                .startsWith("Publish could not run: A draft's title is one line that starts with its work key HRN-4"));
         assertThat(upstreamBranches()).doesNotContain("feature/HRN-4");
         assertThat(home.forge().openedDrafts()).isEmpty();
     }
