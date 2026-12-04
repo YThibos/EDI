@@ -270,6 +270,9 @@ public sealed interface DomainEvent {
     record TaskCleanedUp(TaskId task) implements DomainEvent {
     }
 
+    record TaskRetiredOnItsOwn(TaskId task, String reason, boolean promotionOwed) implements DomainEvent {
+    }
+
     record TaskCostRecorded(TaskId task, TaskCost cost) implements DomainEvent {
     }
 
@@ -402,7 +405,7 @@ public sealed interface DomainEvent {
     record BoardRoundPosted(TaskId task, BoardId board, String link, int questions) implements DomainEvent {
     }
 
-    record BoardAnswered(TaskId task, BoardId board, int round, int prompts, boolean sessionEnded) implements DomainEvent {
+    record BoardAnswered(TaskId task, BoardId board, int round, int prompts, boolean sessionEnded, boolean workerGone) implements DomainEvent {
     }
 
     record BoardReceiptNotSent(TaskId task, BoardId board, String file, int round, String because) implements DomainEvent {

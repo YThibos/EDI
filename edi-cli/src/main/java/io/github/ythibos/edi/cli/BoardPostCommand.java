@@ -8,13 +8,14 @@ import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
-@Command(name = "post", description = "Puts a new round of a listening research board before the captain, when its scout cannot arm it again.")
+@Command(name = "post", description = "Puts a new round of a research board before the captain, when its scout cannot arm it again; a board whose session"
+        + " the captain ended is armed again with its open decisions, once its scout's worker is gone.")
 final class BoardPostCommand implements Callable<Integer> {
 
     @Mixin
     private CoreExchange core;
 
-    @Parameters(paramLabel = "HTML", description = "The listening board's HTML file.")
+    @Parameters(paramLabel = "HTML", description = "The board's HTML file.")
     private Path board;
 
     @Option(names = "--link", required = true, paramLabel = "URL", description = "The link lavish-axi printed for the board, which the captain opens.")

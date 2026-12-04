@@ -63,10 +63,17 @@ public sealed interface StageTrigger {
         }
     }
 
-    record CleanUp(Set<Leftover> leftovers, boolean reportFiled) implements StageTrigger {
+    record CleanUp(Set<Leftover> leftovers, boolean reportFiled, String reason) implements StageTrigger {
+
+        public static final String BY_HAND = "cleaned up";
 
         public CleanUp {
             leftovers = Set.copyOf(leftovers);
+            Objects.requireNonNull(reason, "A clean-up says why the task was retired.");
+        }
+
+        public static String onItsOwn(String reason) {
+            return "retired on its own: " + reason;
         }
     }
 

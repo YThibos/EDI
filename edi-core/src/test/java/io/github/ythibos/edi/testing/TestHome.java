@@ -41,6 +41,7 @@ import io.github.ythibos.edi.adapter.store.BoardStore;
 import io.github.ythibos.edi.adapter.store.CallTickStore;
 import io.github.ythibos.edi.adapter.store.CaptainMessageStore;
 import io.github.ythibos.edi.adapter.store.CaptainWordStore;
+import io.github.ythibos.edi.adapter.store.CaptainsLookStore;
 import io.github.ythibos.edi.adapter.store.CloneRefreshStore;
 import io.github.ythibos.edi.adapter.store.ConsoleAccessStore;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
@@ -117,6 +118,7 @@ import io.github.ythibos.edi.application.delivery.ObservePipelines;
 import io.github.ythibos.edi.application.delivery.PipelineReadings;
 import io.github.ythibos.edi.application.delivery.PushedWorkCheck;
 import io.github.ythibos.edi.application.delivery.RecountTaskCosts;
+import io.github.ythibos.edi.application.delivery.RetireFinishedWork;
 import io.github.ythibos.edi.application.delivery.RequestStages;
 import io.github.ythibos.edi.application.delivery.RequestTextWatch;
 import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
@@ -141,6 +143,8 @@ import io.github.ythibos.edi.application.fleet.TaskLinksQuery;
 import io.github.ythibos.edi.application.follow.EventFollowers;
 import io.github.ythibos.edi.application.ledger.EmitFleetLedger;
 import io.github.ythibos.edi.application.lifecycle.StopTheCore;
+import io.github.ythibos.edi.application.look.CaptainsDeltaQuery;
+import io.github.ythibos.edi.application.look.RecordTheCaptainsLook;
 import io.github.ythibos.edi.application.memory.DailyMemoryCheck;
 import io.github.ythibos.edi.application.memory.MemoryQuery;
 import io.github.ythibos.edi.application.memory.WorkaroundTickets;
@@ -805,9 +809,9 @@ public final class TestHome {
     }
 
     public LaunchWorker launchWorkerOn(WorkerRuntime workerRuntime) {
-        return new LaunchWorker(home, tasks, dispatches, workers, adoptions, leaveTheOutageList(), events, registry, machineProfile(), dispatchRulesFile(),
-                isolatedCopies(), new WorkerPlaces(workers, tasks, pipelineRuns, workerRuntime, processes), new WorkerBriefs(), writtenBriefs(), gatherBriefFacts(),
-                resumeNotes(), new Handovers(git, resumeNotes(), pipelineRuns, researchBeforeImplementation(), transaction),
+        return new LaunchWorker(home, tasks, dispatches, workers, adoptions, boards, leaveTheOutageList(), events, registry, machineProfile(),
+                dispatchRulesFile(), isolatedCopies(), new WorkerPlaces(workers, tasks, pipelineRuns, workerRuntime, processes), new WorkerBriefs(),
+                writtenBriefs(), gatherBriefFacts(), resumeNotes(), new Handovers(git, resumeNotes(), pipelineRuns, researchBeforeImplementation(), transaction),
                 workerTokens(), workerRuntime, pipeline, processes, machineBoot(), taskStages(), meters, clock, transaction);
     }
 
@@ -890,6 +894,10 @@ public final class TestHome {
     public CleanUpTask cleanUpTask() {
         return new CleanUpTask(tasks, deliveries, taskCosts, reviews, events, workerContext(), landedWork(), costCounting(), pipelineReadings(), copyRetirement(),
                 dependantTasks(), taskStages(), clock, transaction);
+    }
+
+    public RetireFinishedWork retireFinishedWork() {
+        return new RetireFinishedWork(tasks, decisions, boards, events, workerContext(), cleanUpTask(), transaction);
     }
 
     public TaskCosts costCounting() {
@@ -1176,7 +1184,19 @@ public final class TestHome {
 
     public PrimaryHooks primaryHooks() {
         return new PrimaryHooks(primarySessions, primarySessions(), captainMessages, changePresence(), presenceQuery(), returnBriefs(), tasks, turnItems,
-                events, processes, wakeStreams(), wakes, runtime, firedRules(), undeliveredAnswers(), clock, transaction);
+                events, processes, wakeStreams(), wakes, runtime, firedRules(), undeliveredAnswers(), recordTheCaptainsLook(), clock, transaction);
+    }
+
+    public CaptainsLookStore captainsLooks() {
+        return new CaptainsLookStore(jdbc);
+    }
+
+    public RecordTheCaptainsLook recordTheCaptainsLook() {
+        return new RecordTheCaptainsLook(captainsLooks(), clock, transaction);
+    }
+
+    public CaptainsDeltaQuery captainsDelta() {
+        return new CaptainsDeltaQuery(captainsLooks(), events, tasks, transaction);
     }
 
     public UndeliveredAnswersQuery undeliveredAnswers() {
@@ -1263,7 +1283,7 @@ public final class TestHome {
     }
 
     public RelaunchWorker relaunchWorker() {
-        return new RelaunchWorker(tasks, workers, workerList(), launchWorker(), transaction);
+        return new RelaunchWorker(tasks, workers, boards, workerList(), launchWorker(), transaction);
     }
 
     public StopWorker stopWorker() {
@@ -1303,7 +1323,7 @@ public final class TestHome {
     }
 
     public PostBoardRound postBoardRound() {
-        return new PostBoardRound(boards, events, clock, transaction);
+        return new PostBoardRound(boards, decisions, workerPlaces(), boardListeners(), events, clock, transaction);
     }
 
     public BoardRoundsQuery boardRounds() {
@@ -1311,7 +1331,8 @@ public final class TestHome {
     }
 
     public ReceiveBoardFeedback receiveBoardFeedback() {
-        return new ReceiveBoardFeedback(boards, decisions, inbox, workers, events, new InboxNotice(runtime), settleBoardAnswers(), boardHost, clock, transaction);
+        return new ReceiveBoardFeedback(boards, decisions, inbox, workerPlaces(), events, new InboxNotice(runtime), settleBoardAnswers(), boardHost, clock,
+                transaction);
     }
 
     public SettleBoardAnswers settleBoardAnswers() {

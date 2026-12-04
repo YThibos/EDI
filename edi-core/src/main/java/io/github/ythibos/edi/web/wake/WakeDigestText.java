@@ -99,7 +99,11 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
             case DRAFT_MERGED -> wake.task() + ": the captain merged " + wake.detail() + "; you refresh the clone and clean up.";
             case DRAFT_CLOSED -> wake.task() + ": " + wake.detail() + " was closed without a merge; its work waits for the captain's word.";
             case DELIVERY_FAILED -> wake.task() + ": its delivery to the captain's checkout failed: " + wake.detail();
-            case CLEANUP_REFUSED -> wake.task() + " was not cleaned up after its merge: " + wake.detail();
+            case CLEANUP_REFUSED -> wake.task() + " was not cleaned up: " + wake.detail();
+            case RETIRED_ON_ITS_OWN -> wake.task() + " was retired on its own, " + wake.detail() + "; tell the captain once, as a done item of the turn report.";
+            case RETIRED_OWING_ITS_PROMOTION -> wake.task() + " was retired on its own, " + wake.detail() + ", before its promotion was run;"
+                    + " promote it with edi task promote " + wake.task() + ", one ship per slice of its plan, unless you have done so since,"
+                    + " and only then tell the captain once, as a done item of the turn report.";
             case FOLLOW_UP_HELD_BACK -> wake.task() + " was merged before these commits: " + wake.detail()
                     + "; I raise the decision to deliver them through a follow-up task or discard them once nothing holds it.";
             case DECISION_RAISED -> wake.task() + ": you raised " + wake.detail() + "; put it before the captain.";
@@ -111,6 +115,9 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
             case RECHECK_ASKED -> wake.task() + ": the captain asks to re-check " + wake.detail()
                     + "; verify the latest state against reality, then close it with evidence or keep it open with a note.";
             case BOARD_ANSWERED -> wake.task() + ": the captain answered on " + wake.detail() + "; its worker has them in its inbox.";
+            case BOARD_ANSWERED_WORKER_GONE -> wake.task() + ": the captain answered on " + wake.detail() + ", but its worker is gone, so nobody reads"
+                    + " them; edi board show " + wake.task() + " reads them, and edi worker relaunch " + wake.task() + " brings the scout back to serve its"
+                    + " board.";
             case BOARD_ANSWER_REFUSED -> wake.task() + ": I could not record the captain's answer on " + endingItsSentence(wake.detail())
                     + " Put it before the captain once more.";
             case BOARD_RECEIPT_NOT_SENT -> wake.task() + ": the captain's answers were taken but the board got no receipt, " + wake.detail()

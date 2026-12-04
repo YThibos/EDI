@@ -24,7 +24,7 @@ A task can wait on the captain, be parked for the night and have a dead worker a
 | WORKING, DELIVERED, CHANGING, READY | MERGED | the core following the forge, or `edi merged` (`RequestMerged`) | the forge reports the request merged into the base branch; the merged head is recorded, with the commits after it |
 | MERGED | LANDED | the core (`LandingObserved`) | the commit the merge landed is in the base and no commit follows the merged head; a commit after it keeps the task MERGED and is named |
 | LANDED | RETIRED | the core's cleanup, retried each delivery round until it holds (`CleanUp`) | the copy, branch, workers and boards are retired (`Leftover`) |
-| DELIVERED (a scout) | RETIRED | `edi cleanup` (`CleanUp`) | the report exists, and the copy, branch, workers and boards are retired |
+| DELIVERED (a scout) | RETIRED | `edi cleanup`, or the core once the scout is promoted or the captain's answer authorised its promotion (`CleanUp`) | the report exists, and the copy, branch, workers and boards are retired |
 | QUEUED (a captain item) | RETIRED | the answer to its decision, or `edi release` once one is answered (`CaptainItemAnswered`) | its question is answered and nothing else holds it |
 | any but RETIRED and DROPPED | DROPPED | `edi task drop` (`Drop`) | the captain's word, and the work landed unless discarding it is part of that word |
 
@@ -104,3 +104,4 @@ When a delivery mode appears whose work is neither merged nor reported, or when 
 - 02/12/2026: a followed merge into the base moves every other DELIVERED or READY task with an open request on that base to CHANGING, steers it and every CHANGING task with such a request once to merge the base and re-run its pipeline, which closes the base-moved trigger EDI-86 left open (EDI-67).
 - 02/12/2026: the page, the report and the digest read the stage: a delivered scout is "report ready" and no longer comes back under Ongoing once its decision is answered, and a merged task names the work that has not landed (EDI-65).
 - 02/12/2026: the base-moved steer names the work key its merge commit's subject starts with, and a followed merge of a move BaseSync already steered a task about neither moves nor steers it again (EDI-146).
+- 03/12/2026: the core retires finished work itself, with a reason on the stage change, and a ship delivered to the captain's checkout or by report passes through MERGED and LANDED to RETIRED the same way once its delivery is confirmed, and a scout that raised no decision, or whose answers authorised no promotion, and was never promoted stays DELIVERED, shown as report ready, until the captain promotes, drops or cleans it up (EDI-156, [cleanup](cleanup.md)).

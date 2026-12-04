@@ -16,6 +16,7 @@ import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.TurnItemStore;
 import io.github.ythibos.edi.adapter.store.WakeStore;
 import io.github.ythibos.edi.application.decision.UndeliveredAnswersQuery;
+import io.github.ythibos.edi.application.look.RecordTheCaptainsLook;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.application.presence.ChangePresence;
@@ -62,13 +63,14 @@ public class PrimaryHooks {
     private final WorkerRuntime runtime;
     private final FiredRules firedRules;
     private final UndeliveredAnswersQuery undeliveredAnswers;
+    private final RecordTheCaptainsLook captainsLook;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public PrimaryHooks(PrimarySessionStore sessions, PrimarySessions roles, CaptainMessageStore captainMessages, ChangePresence presence,
             PresenceQuery presenceNow, ReturnBriefQuery returnBriefs, TaskStore tasks, TurnItemStore turnItems, EventLog events, ProcessTable processes,
-            WakeStreams streams, WakeStore wakes, WorkerRuntime runtime, FiredRules firedRules, UndeliveredAnswersQuery undeliveredAnswers, Clock clock,
-            TransactionTemplate transaction) {
+            WakeStreams streams, WakeStore wakes, WorkerRuntime runtime, FiredRules firedRules, UndeliveredAnswersQuery undeliveredAnswers,
+            RecordTheCaptainsLook captainsLook, Clock clock, TransactionTemplate transaction) {
         this.sessions = sessions;
         this.roles = roles;
         this.captainMessages = captainMessages;
@@ -84,6 +86,7 @@ public class PrimaryHooks {
         this.runtime = runtime;
         this.firedRules = firedRules;
         this.undeliveredAnswers = undeliveredAnswers;
+        this.captainsLook = captainsLook;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -157,7 +160,14 @@ public class PrimaryHooks {
     }
 
     public void reportRendered(UUID id) {
-        transaction.executeWithoutResult(_ -> sessions.get(id).ifPresent(session -> sessions.save(session.reported(clock.now()))));
+        transaction.executeWithoutResult(_ -> sessions.get(id).ifPresent(this::reportShown));
+    }
+
+    private void reportShown(PrimarySession session) {
+        sessions.save(session.reported(clock.now()));
+        if (session.isInATurnTheCaptainTyped()) {
+            captainsLook.ofAReportShownAtTheEndOfATypedTurn();
+        }
     }
 
     private void claim(PrimarySession claimant, Instant now) {

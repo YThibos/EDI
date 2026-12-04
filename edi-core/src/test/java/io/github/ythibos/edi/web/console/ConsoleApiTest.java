@@ -163,6 +163,21 @@ class ConsoleApiTest {
     }
 
     @Test
+    void recordsTheCaptainsLookAtThePageOnlyFromTheConsoleWithItsHeader() throws Exception {
+        String cookie = signedInCookie();
+
+        HttpResponse<String> withoutHeader = send(withTheCookie("/api/captains-look", cookie).POST(BodyPublishers.noBody()));
+        HttpResponse<String> forged = send(withTheCookie("/api/captains-look", ConsoleSessionCookie.nameServedOn(port()) + "=forged")
+                .header(CONSOLE_HEADER, "1").POST(BodyPublishers.noBody()));
+        HttpResponse<String> looked = send(withTheCookie("/api/captains-look", cookie).header(CONSOLE_HEADER, "1").POST(BodyPublishers.noBody()));
+
+        assertThat(withoutHeader.statusCode()).isEqualTo(403);
+        assertThat(forged.statusCode()).isEqualTo(401);
+        assertThat(looked.statusCode()).isEqualTo(200);
+        assertThat(looked.body()).isEqualTo("Recorded that the captain looked at the page.\n");
+    }
+
+    @Test
     void recordsAConsoleAnswerVerbatimOnlyWithTheConsolesHeader() throws Exception {
         String cookie = signedInCookie();
         String number = raisedDecision("console-lamp");

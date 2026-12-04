@@ -179,7 +179,9 @@ class WorkerBriefsTest {
 
         assertThat(brief).contains("`edi board arm <board.html> --task fit-lamp --link <url> --questions <n>`",
                 "A decision the board asks is a card you pass with `--card <card.json>`",
-                "EDI raises the card on your task and binds it before the captain sees the board");
+                "EDI raises the card on your task and binds it before the captain sees the board",
+                "Check the board's interactive parts in the Lavish review page at its link, where the board is sandboxed and cannot read its own frames,"
+                        + " not only by opening the file, where it can.");
         assertThat(briefs.briefFor(BriefFixtures.shipFollowing(null, "", false))).doesNotContain("edi board arm");
     }
 

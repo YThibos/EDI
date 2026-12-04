@@ -9,6 +9,7 @@ import { ConsoleHeader } from '../console/console-header';
 import { HudStrip } from '../console/hud-strip';
 import { FinishingList } from '../console/finishing-list';
 import { OngoingList } from '../console/ongoing-list';
+import { PageLook } from '../console/page-look';
 import { PersonalityDesk } from '../console/personality-desk';
 import { LimitStop } from '../console/sitrep';
 import { SitrepReading } from '../console/sitrep-reading';
@@ -23,7 +24,7 @@ const STRIP = '52px';
   imports: [RouterOutlet, AccessNotice, ConsoleHeader, PersonalityDesk, HudStrip, CaptainsList, OngoingList, FinishingList, ChartedList, ColumnBorderHandle],
   templateUrl: './sitrep-page.html',
   styleUrl: './sitrep-page.css',
-  providers: [SitrepReading],
+  providers: [SitrepReading, PageLook],
 })
 export class SitrepPage {
   protected readonly reading = inject(SitrepReading);
@@ -46,6 +47,10 @@ export class SitrepPage {
     const sitrep = this.reading.sitrep();
     return sitrep?.usageLimit ? standingStillOn(sitrep.usageLimit, sitrep.zone) : null;
   });
+
+  constructor() {
+    inject(PageLook);
+  }
 }
 
 function shareOfTheRow(share: number): string {
