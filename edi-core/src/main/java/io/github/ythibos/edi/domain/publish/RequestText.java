@@ -16,7 +16,11 @@ public record RequestText(String title, String description) {
     }
 
     public static String placeOf(String part, int line) {
-        return part.equals(TITLE) ? "the title" : "line " + line + " of the " + part;
+        return part.equals(TITLE) ? placeOfWhole(TITLE) : "line " + line + " of the " + part;
+    }
+
+    public static String placeOfWhole(String part) {
+        return "the " + part;
     }
 
     List<TextLine> lines() {

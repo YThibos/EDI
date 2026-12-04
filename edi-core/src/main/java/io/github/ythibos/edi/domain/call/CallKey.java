@@ -9,7 +9,9 @@ public sealed interface CallKey {
 
     String BOARD = "board:";
     String REVIEW = "review:";
+    String STEP = "step:";
     int MOST_BOARD_DIGITS = 18;
+    int MOST_STEP_DIGITS = 3;
 
     static CallKey parse(String text) {
         String written = text == null ? "" : text.strip();
@@ -22,7 +24,24 @@ public sealed interface CallKey {
         if (written.startsWith(REVIEW) && TaskId.isWritten(written.substring(REVIEW.length()))) {
             return new OfAReview(new TaskId(written.substring(REVIEW.length())));
         }
-        throw new IllegalArgumentException("A call on the captain's list is a D number, board:<number> or review:<task>, such as D58: " + text);
+        if (written.startsWith(STEP) && isStep(written.substring(STEP.length()))) {
+            return step(written.substring(STEP.length()));
+        }
+        throw new IllegalArgumentException("A call on the captain's list is a D number, board:<number>, review:<task> or step:<task>:<number>, such as D58: " + text);
+    }
+
+    private static boolean isStep(String written) {
+        int separator = written.lastIndexOf(':');
+        return separator > 0 && TaskId.isWritten(written.substring(0, separator)) && isStepNumber(written.substring(separator + 1));
+    }
+
+    private static boolean isStepNumber(String digits) {
+        return !digits.isEmpty() && digits.length() <= MOST_STEP_DIGITS && AsciiCharacters.isDigits(digits) && Integer.parseInt(digits) > 0;
+    }
+
+    private static CallKey step(String written) {
+        int separator = written.lastIndexOf(':');
+        return new OfAStep(new TaskId(written.substring(0, separator)), Integer.parseInt(written.substring(separator + 1)));
     }
 
     private static boolean isBoardNumber(String digits) {
@@ -50,6 +69,14 @@ public sealed interface CallKey {
         @Override
         public String toString() {
             return REVIEW + task.value();
+        }
+    }
+
+    record OfAStep(TaskId task, int number) implements CallKey {
+
+        @Override
+        public String toString() {
+            return STEP + task.value() + ":" + number;
         }
     }
 }

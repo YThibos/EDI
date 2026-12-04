@@ -86,6 +86,6 @@ class ValidationTest {
 
     private static Validation validationWith(ValidationStage verify) {
         return new Validation(new ValidationId(7), new TaskId("fit-lamp"), "2222", new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."),
-                ValidationRole.SHADOW, List.of(verify), ValidationOutcome.RUNNING, START);
+                ValidationRole.SHADOW, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(verify), ValidationOutcome.RUNNING, START);
     }
 }

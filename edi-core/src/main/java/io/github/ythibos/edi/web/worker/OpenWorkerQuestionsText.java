@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.worker.OpenWorkerQuestions;
 import io.github.ythibos.edi.application.worker.OpenWorkerQuestions.OpenQuestion;
+import io.github.ythibos.edi.domain.status.WorkerWords;
 import io.github.ythibos.edi.web.text.TextPresenter;
 import io.github.ythibos.edi.web.text.Words;
 
@@ -28,6 +29,6 @@ class OpenWorkerQuestionsText implements TextPresenter<OpenWorkerQuestions> {
 
     private static String line(OpenQuestion question) {
         return "  " + question.worker() + " (" + question.question().key() + "), " + Words.quantity((int) question.waited().toMinutes(), "minute")
-                + ": " + question.question().text() + "\n";
+                + ", " + WorkerWords.quoted(question.question().text()) + "\n";
     }
 }

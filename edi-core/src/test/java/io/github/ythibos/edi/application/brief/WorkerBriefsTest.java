@@ -157,6 +157,13 @@ class WorkerBriefsTest {
     }
 
     @Test
+    void asksADraftReviewShipForItsAfterTheMergeSectionAsNumberedStepsOrTheSingleNothingLine() {
+        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains("In that note, put the steps that remain after the merge under `## After the merge`,"
+                + " one numbered step per line, or the single line `Nothing.` when there is none; EDI refuses a done without that section,"
+                + " and lists each step to the captain when the merge is recorded.\n");
+    }
+
+    @Test
     void asksForTheReasonTheNativeBuildWasSkippedInTheReportWhenNoMergeRequestCarriesIt() {
         String brief = briefs.briefFor(BriefFixtures.shipBuildingANativeImage(DeliveryMode.REPORT));
 

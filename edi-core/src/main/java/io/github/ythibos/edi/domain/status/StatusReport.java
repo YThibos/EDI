@@ -2,11 +2,15 @@ package io.github.ythibos.edi.domain.status;
 
 import java.time.Instant;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.rule.Rule;
 
 public record StatusReport(StatusState state, StatusKey key, Instant until, String text) {
+
+    private static final String SETTLED_BY_MESSAGE = "resolved by message ";
+    private static final Pattern SETTLEMENT = Pattern.compile(Pattern.quote(SETTLED_BY_MESSAGE) + "\\d+");
 
     public StatusReport {
         Objects.requireNonNull(state, "A status names its state.");
@@ -28,7 +32,11 @@ public record StatusReport(StatusState state, StatusKey key, Instant until, Stri
     }
 
     public static StatusReport resolvedBy(StatusKey key, int message) {
-        return new StatusReport(StatusState.RESOLVED, key, null, "resolved by message " + message);
+        return new StatusReport(StatusState.RESOLVED, key, null, SETTLED_BY_MESSAGE + message);
+    }
+
+    public boolean isSettledByASteer() {
+        return state == StatusState.RESOLVED && SETTLEMENT.matcher(text).matches();
     }
 
     public boolean isForThePrimary() {

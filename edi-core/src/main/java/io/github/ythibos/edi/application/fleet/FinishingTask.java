@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
+import io.github.ythibos.edi.domain.status.WorkerWords;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskStage;
@@ -48,7 +49,7 @@ public record FinishingTask(Task task, Delivery delivery, List<BranchCommit> com
     }
 
     private static String named(BranchCommit commit) {
-        return commit.subject().isEmpty() ? "commit " + commit.shortId() : "commit " + commit.shortId() + " \"" + commit.subject() + "\"";
+        return commit.subject().isEmpty() ? "commit " + commit.shortId() : "commit " + commit.shortId() + " " + WorkerWords.quoted(commit.subject());
     }
 
     public Optional<Delivery> requestMergedElsewhere() {

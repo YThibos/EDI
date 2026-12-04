@@ -18,13 +18,17 @@ class CallKeyTest {
         assertThat(CallKey.parse("review:fit-lamp")).isEqualTo(new CallKey.OfAReview(new TaskId("fit-lamp")));
         assertThat(CallKey.parse("review:fit-lamp")).hasToString("review:fit-lamp");
         assertThat(CallKey.parse("board:12")).hasToString("board:12");
+        assertThat(CallKey.parse("step:fit-lamp:2")).isEqualTo(new CallKey.OfAStep(new TaskId("fit-lamp"), 2));
+        assertThat(CallKey.parse("step:fit-lamp:2")).hasToString("step:fit-lamp:2");
     }
 
     @Test
     void refusesAnythingElse() {
         assertThatThrownBy(() -> CallKey.parse("board:0")).isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("A call on the captain's list is a D number, board:<number> or review:<task>, such as D58: board:0");
+                .hasMessage("A call on the captain's list is a D number, board:<number>, review:<task> or step:<task>:<number>, such as D58: board:0");
         assertThatThrownBy(() -> CallKey.parse("review:Fit Lamp")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> CallKey.parse("step:fit-lamp")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> CallKey.parse("step:fit-lamp:0")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> CallKey.parse("fit-lamp")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> CallKey.parse(null)).isInstanceOf(IllegalArgumentException.class);
     }

@@ -40,6 +40,7 @@ import io.github.ythibos.edi.web.Confirmation.Deferred;
 import io.github.ythibos.edi.web.Confirmation.Dispatched;
 import io.github.ythibos.edi.web.Confirmation.DraftDelivered;
 import io.github.ythibos.edi.web.Confirmation.Dropped;
+import io.github.ythibos.edi.web.Confirmation.FindingsAnswered;
 import io.github.ythibos.edi.web.Confirmation.Held;
 import io.github.ythibos.edi.web.Confirmation.Keyed;
 import io.github.ythibos.edi.web.Confirmation.MergedWorkFollowedUp;
@@ -113,6 +114,7 @@ class ConfirmationText implements TextPresenter<Confirmation> {
                     + " on the captain's word" + discardedOf(discarded.discarded().discarded());
             case Validating validating -> validating(validating.validation());
             case ReviewReported reported -> reviewReported(reported.validation());
+            case FindingsAnswered answered -> findingsAnswered(answered);
             case CoreStopping stopping -> coreStopping(stopping);
         };
     }
@@ -126,6 +128,14 @@ class ConfirmationText implements TextPresenter<Confirmation> {
     private static String reviewReported(Validation validation) {
         return "The review of validation " + validation.id().value() + " is recorded with "
                 + Words.quantity(validation.review().findings().size(), "finding") + "; your review is over, and I close this session.";
+    }
+
+    private static String findingsAnswered(FindingsAnswered answered) {
+        String which = answered.stage().word() + " " + (answered.numbers().size() == 1 ? "finding " : "findings ")
+                + answered.numbers().stream().distinct().map(String::valueOf).collect(Collectors.joining(", ")) + " of validation "
+                + answered.validation().id().value();
+        String next = answered.answer().isADismissal() ? "; the next review round reads your reason" : "";
+        return "Answered " + which + " as " + answered.answer().words() + next + ". Run edi validate once every fix finding is answered.";
     }
 
     private static String dropped(DroppedTask dropped) {

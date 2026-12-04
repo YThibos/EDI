@@ -18,6 +18,7 @@ import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.task.TaskState;
@@ -41,7 +42,7 @@ public class BaseMoves {
 
     public List<StoredSteer> afterTheMergeOf(MergeRequestView merged, Actor actor, Instant at) {
         return openRequestsOnTheBaseOf(merged).stream()
-                .map(request -> steering.baseMovedUnder(request.task(), merged, actor, at))
+                .map(request -> steering.baseMovedUnder(request.task(), workKeyOf(request), merged, actor, at))
                 .flatMap(Optional::stream)
                 .toList();
     }
@@ -74,5 +75,9 @@ public class BaseMoves {
             LOG.warn("Could not tell whether the base of {} moved: {}", request.task(), unplaced.getMessage());
             return false;
         }
+    }
+
+    private WorkKey workKeyOf(Delivery request) {
+        return context.of(request.task()).dispatch().branch().workKey();
     }
 }

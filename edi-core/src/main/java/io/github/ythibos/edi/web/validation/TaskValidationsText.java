@@ -10,7 +10,10 @@ import io.github.ythibos.edi.application.validation.TaskValidations.Reading;
 import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.validation.CommandEvidence;
 import io.github.ythibos.edi.domain.validation.Finding;
+import io.github.ythibos.edi.domain.validation.KeyedFinding;
+import io.github.ythibos.edi.domain.validation.ReviewScope;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.web.text.Moments;
@@ -54,14 +57,28 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
                 .line("Validation " + validation.id().value() + " at " + validation.head() + ", " + validation.role().words() + ": "
                         + validation.outcome().words())
                 .line("  Against " + validation.target() + " from " + validation.baseCommit() + ", started " + moments.minute(validation.started()));
-        validation.stages().forEach(stage -> stageOf(stage, isStillRunning(validation, stage), table));
+        validation.stage(StageName.REVIEW).ifPresent(_ -> roundOf(validation, table));
+        validation.stages().forEach(stage -> stageOf(validation, stage, table));
     }
 
-    private static void stageOf(ValidationStage stage, boolean stillRunning, Table table) {
+    private static void roundOf(Validation validation, Table table) {
+        table.line("  Review round " + validation.round() + ", reading " + scopeOf(validation.scope()));
+    }
+
+    private static String scopeOf(ReviewScope scope) {
+        return switch (scope.kind()) {
+            case WHOLE_CHANGE -> "the whole change";
+            case DELTA -> "the delta since " + scope.from();
+            case CONFLICT_FIX -> "the conflict fix of " + scope.mergingCommit() + " since " + scope.from();
+        };
+    }
+
+    private static void stageOf(Validation validation, ValidationStage stage, Table table) {
+        boolean stillRunning = isStillRunning(validation, stage);
         table.line("  " + stage.name().word() + ": " + stateOf(stage, stillRunning));
         stage.evidence().forEach(evidence -> table.row(evidence.command().check().words(), evidence.command().commandLine(),
                 stateOf(evidence, stillRunning), durationOf(evidence), evidence.log()));
-        stage.findings().forEach(finding -> table.line(INDENT + findingOf(finding)));
+        stage.keyedFindingsOf(validation.id()).forEach(keyed -> table.line(INDENT + findingOf(keyed)));
     }
 
     private static boolean isStillRunning(Validation validation, ValidationStage stage) {
@@ -123,8 +140,17 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
         return finding.severity() + ", " + finding.action() + ": " + finding.place().map(place -> place + " ").orElse("") + finding.description();
     }
 
-    private static String findingOf(Finding finding) {
-        return finding.severity().word() + ", " + finding.action().word() + ": " + finding.place().map(place -> place + " ").orElse("")
-                + finding.description();
+    private static String findingOf(KeyedFinding keyed) {
+        Finding finding = keyed.finding();
+        return keyed.key().number() + ". " + finding.severity().word() + ", " + finding.action().word() + ": "
+                + finding.place().map(place -> place + " ").orElse("") + finding.description() + raisedAgainOf(finding) + answerOf(finding);
+    }
+
+    private static String raisedAgainOf(Finding finding) {
+        return finding.raisedAgainAfter() == null ? "" : " (raised again after " + finding.raisedAgainAfter().text() + " was dismissed)";
+    }
+
+    private static String answerOf(Finding finding) {
+        return finding.answer() == null ? "" : " - " + finding.answer().words();
     }
 }
