@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.event.DomainEvent.FindingsAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.FindingsRaised;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
@@ -395,6 +396,8 @@ public class EventLog {
                     .put("baseCommit", started.validation().baseCommit());
             case StageFinished finished -> withStage(withValidation(payload, finished.validation()), finished.stage());
             case FindingsRaised raised -> withFindings(withStage(withValidation(payload, raised.validation()), raised.stage()), raised.stage());
+            case FindingsAnswered answered -> withAnswer(withValidation(payload, answered.validation()).put("stage", answered.stage().word()),
+                    answered);
             case ValidationPassed passed -> withValidation(payload, passed.validation());
             case ValidationFailed failed -> withValidation(payload, failed.validation());
             case ReviewerLaunched launched -> withReviewer(withValidation(payload, launched.validation()), launched.reviewer());
@@ -537,8 +540,15 @@ public class EventLog {
                 .put("line", finding.line())
                 .put("description", finding.description())
                 .put("action", finding.action().word())
-                .put("rulesCommit", finding.rulesCommit()));
+                .put("rulesCommit", finding.rulesCommit())
+                .put("raisedAgainAfter", finding.raisedAgainAfter() == null ? null : finding.raisedAgainAfter().text()));
         return payload;
+    }
+
+    private static ObjectNode withAnswer(ObjectNode payload, FindingsAnswered answered) {
+        ArrayNode numbers = payload.putArray("findings");
+        answered.numbers().forEach(numbers::add);
+        return payload.put("answer", answered.answer().kind().word()).put("reason", answered.answer().reason());
     }
 
     private static ObjectNode withTokens(ObjectNode payload, TokenUsage tokens) {

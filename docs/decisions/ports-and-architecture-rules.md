@@ -23,6 +23,7 @@ Everything else is a concrete class used directly: the store, git, the ledger wr
 - only `adapter.process` starts programs, each external program is a constant of the closed enum `Program`, and each constant is used only by the adapter that owns it, such as `GIT` by `adapter.git` and `GH` and `GLAB` by `adapter.forge`;
 - every time read and every read of the machine's time zone goes through the `Clock` port, outside `adapter.clock` ([time-zones](time-zones.md));
 - no class or method names a merge operation (`NameAMergeOperation`), which `CommandArchitectureRulesTest` applies to `edi-cli` too ([delivery](delivery.md));
+- no method of `adapter.git` runs a git command that rewrites history: a rebase, an amend or a forced push (`RewriteHistory`, [validation-fix-loop](validation-fix-loop.md));
 - nothing loads classes at runtime, and nothing chooses machine differences at build time;
 - every interface in `application` is a port, only adapters implement ports, adapters reach the application only through ports, and nothing depends on the web layer.
 
@@ -50,3 +51,4 @@ When a third production implementation or a new untestable integration appears, 
 
 - 15/10/2026: the captain asked whether hexagonal architecture and domain-driven design suit the harness without creating complexity; slice S0 declared the six ports, empty, so the inventory held from the first commit, and each later slice gave its port operations with their first caller.
 - 22/10/2026: the time zone joined the `Clock` port and its rule (EDI-33).
+- 02/12/2026: the git adapter's calls are checked for any that rewrites history (EDI-146).

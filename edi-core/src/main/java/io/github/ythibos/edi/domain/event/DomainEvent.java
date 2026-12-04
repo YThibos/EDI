@@ -29,7 +29,9 @@ import io.github.ythibos.edi.domain.task.Hold;
 import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.StageChange;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.FindingAnswer;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.worker.DeathCause;
@@ -287,6 +289,18 @@ public sealed interface DomainEvent {
     }
 
     record FindingsRaised(Validation validation, ValidationStage stage) implements DomainEvent {
+
+        @Override
+        public TaskId task() {
+            return validation.task();
+        }
+    }
+
+    record FindingsAnswered(Validation validation, StageName stage, List<Integer> numbers, FindingAnswer answer) implements DomainEvent {
+
+        public FindingsAnswered {
+            numbers = List.copyOf(numbers);
+        }
 
         @Override
         public TaskId task() {

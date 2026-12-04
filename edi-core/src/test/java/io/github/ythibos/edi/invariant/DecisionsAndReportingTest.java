@@ -57,6 +57,7 @@ import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.StageTrigger.RequestMerged;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -579,7 +580,7 @@ class DecisionsAndReportingTest {
             Worker lamp = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
             home.deliveries().save(Delivery.of(lamp.id().task(), request(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
             reportDone(home, lamp);
-            home.inOneTransaction(() -> home.steerWorker().baseMovedUnder(lamp.id().task(), anotherRequestMergedIntoMain(), Actor.CORE, TestHome.START));
+            home.inOneTransaction(() -> home.steerWorker().baseMovedUnder(lamp.id().task(), WorkKey.parse("HRN-3"), anotherRequestMergedIntoMain(), Actor.CORE, TestHome.START));
 
             String report = captainReport(home, Turn.NONE).replaceAll("\n[║ ]*", " ");
             ConsoleSitrep onTheConsole = consoleSitrep(home);

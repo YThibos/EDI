@@ -14,7 +14,7 @@ The captain chose the reviewer to be a supervised EDI session through `WorkerRun
 `PinnedWorktrees` creates the worktree at the head for whichever stage needs it first and discards it only once the validation has settled, so Verify and the reviewer share it.
 A reviewer is a `Reviewer` record in `validation_reviewer` (`V43__a_reviewer_judges_each_validation.sql`), one row per validation and round, never a `Worker`: it takes no worker slot, has no inbox and is never resumed as a worker.
 `ReviewerLaunches` launches one reviewer at a time on the machine, for the oldest running validation whose Review stage has no reviewer yet, and none while another reviewer reviews or while any serving worker stands on a usage limit (`Worker.limitPark`).
-It writes the brief, `ReviewBrief`, to the validation's directory: the change from the base commit to the head and its changed paths, the validation's `PipelineIntent`, the sections of the project's review rules that apply to the changed paths, how to judge and how to report.
+It writes the brief, `ReviewBrief`, to the validation's directory: what its review scope reads and the paths it changes, the findings the worker answered on earlier rounds ([validation-fix-loop](validation-fix-loop.md)), the validation's `PipelineIntent`, the sections of the project's review rules that apply to the changed paths and to the files of the answered findings, how to judge and how to report.
 The review rules live in the project's `.edi/review.md`, read at the head from the project's clone: each `##` section is headed by comma-separated path globs in backticks, or `Everywhere`, and holds the rules for those paths (`ReviewRules`).
 EDI's own file is seeded from `.no-mistakes.yaml`: its `document.instructions` as `Everywhere`, and each `review.path_instructions` entry as a section of its path.
 The reviewer records the last commit that touched the rules file at the head, and every finding it raises carries that commit (`Finding.rulesCommit`), so the ruleset each finding was judged against is known.
@@ -38,7 +38,7 @@ A reviewer that stops before it has reported is turned back by its `Stop` hook w
 A reviewer whose `StopFailure` is not a usage limit ends the same way at once; one on a usage limit is left to supervision to park and resume.
 `SupervisionRound` supervises the reviewers in every round (`SuperviseReviewers`): a reviewer whose transcript ends on a usage limit is parked on it, and at the reset the round types one line that resumes it, so its validation stays running; a reviewer whose session is gone fails its Review stage as not run; a reviewer whose validation was superseded is closed.
 On a shadow validation the findings, the round and the tokens stay on the validation and its reviewer, `edi validation status` prints them beside the findings of no-mistakes' review of the same head (`Pipeline.reviewFindingsAt`), and nothing reaches the worker, `task_cost` or `PipelineReviewStore`.
-On a validation of record the findings reach the worker as one inbox message (`ReviewFindingsMessage`), each `ask-captain` finding with a key to raise it as a decision, never one the worker may answer, and `PipelineReadings` takes the pipeline's tokens and its review from the reviewers of the task's validations of record in place of no-mistakes' readings.
+On a validation of record the findings reach the worker as one inbox message (`FindingsMessage`), numbered for its answers, each `ask-captain` finding with a key to raise it as a decision, never one the worker may dismiss, and `PipelineReadings` takes the pipeline's tokens and its review from the reviewers of the task's validations of record in place of no-mistakes' readings.
 
 ## Why
 
@@ -76,7 +76,7 @@ Leaving shadow findings on the validation compares EDI's reviewer with no-mistak
 
 ## When to revisit
 
-When the fix loop lets the worker answer findings and the reviewer re-reads a fix as a delta review, or when a project is cut over from no-mistakes to `edi`.
+When a project is cut over from no-mistakes to `edi`.
 
 ## How we got here
 
@@ -92,3 +92,4 @@ When the fix loop lets the worker answer findings and the reviewer re-reads a fi
 - 02/12/2026: the review found a quote inside a comment that hid an arithmetic command from the plain grammar, so a reviewer's script holds no comment (EDI-145).
 - 02/12/2026: the review found a quote inside a comment of a command substitution that hid an arithmetic command, so a reviewer's script holds no `$` or backtick outside single quotes (EDI-145).
 - 02/12/2026: the review found `rg --hostname-bin` and `test -v` running code, so `rg` takes only listed reading options and `test` and `[` only reading operators (EDI-145).
+- 02/12/2026: a review round after a fix reads only its scope and every dismissal, and a finding it raises again names the dismissal ([validation-fix-loop](validation-fix-loop.md), EDI-146).
