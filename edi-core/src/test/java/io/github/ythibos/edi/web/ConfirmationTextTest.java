@@ -278,6 +278,6 @@ class ConfirmationTextTest {
 
     private static Validation reviewed(List<Finding> findings) {
         return new Validation(new ValidationId(7), LANTERN, "2222", new BaseBranch("main"), "1111", new PipelineIntent("Light the lantern."),
-                ValidationRole.SHADOW, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.reviewing().reviewed(findings)), ValidationOutcome.RUNNING, PresenterFixtures.AT);
+                ValidationRole.SHADOW, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.reviewing().reviewed(findings)), ValidationOutcome.RUNNING, PresenterFixtures.AT);
     }
 }

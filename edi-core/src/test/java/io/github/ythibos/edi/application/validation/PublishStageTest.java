@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.application.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
@@ -28,6 +30,7 @@ import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.FindingAction;
 import io.github.ythibos.edi.domain.validation.Publication;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.StageState;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
@@ -47,6 +50,13 @@ class PublishStageTest {
     private static final BranchName BRANCH = BranchName.parse("feature/HRN-3");
     private static final String QUICK_CHECKS = "./mvnw -B -ntp test -Pfast";
     private static final String DELIVERY_NOTE = "The brass lamp hangs at the bow.\n";
+    private static final String WITHOUT_THE_HARNESS = """
+            projects:
+              - name: EDI
+                tracker: { kind: edi, projectKey: EDI }
+                forge: { kind: github, path: example-owner/EDI, account: example-owner }
+                base: main
+            """;
 
     @TempDir
     private Path directory;
@@ -142,6 +152,42 @@ class PublishStageTest {
             assertThat(publication.composed().description()).contains("Generated with an assistant");
         });
         assertThat(home.deliveries().of(LAMP)).isEmpty();
+    }
+
+    @Test
+    void settlesTheStageItCouldNotRunWhenTheTasksProjectIsNoLongerRegisteredAndPublishesNothing() throws IOException {
+        committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        Validation validation = validatedAndReviewed();
+        home.registering(WITHOUT_THE_HARNESS);
+
+        assertThatThrownBy(() -> home.publishStage().publishTheValidatedHeads()).isInstanceOf(Refusal.class)
+                .hasMessage("harness is not a registered project; add it to the project registry first.");
+
+        Validation failed = home.validations().get(validation.id());
+        assertThat(failed.outcome()).isEqualTo(ValidationOutcome.FAILED);
+        assertThat(failed.publish().findings()).singleElement().satisfies(finding -> assertThat(finding.description())
+                .contains("harness is not a registered project"));
+        assertThat(upstreamBranches()).doesNotContain(BRANCH.toString());
+        assertThat(home.forge().openedDrafts()).isEmpty();
+    }
+
+    @Test
+    void passesAValidationOfATaskThatIsNotDeliveredAsADraftWithoutPublishingIt() throws IOException {
+        WorkerFixtures.harnessOnTheForgeAt(home, forge.host(), "validation: edi", "quickChecks: " + QUICK_CHECKS, "delivery: local-branch")
+                .queueingValidationsByHand();
+        committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        Validation validation = home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
+        home.verifyTheQueuedValidations();
+        reviewedWithoutFindings();
+
+        home.publishStage().publishTheValidatedHeads();
+
+        Validation passed = home.validations().get(validation.id());
+        assertThat(passed.outcome()).isEqualTo(ValidationOutcome.PASSED);
+        assertThat(passed.stage(StageName.PUBLISH)).isEmpty();
+        assertThat(home.validations().publicationOf(validation.id())).isEmpty();
+        assertThat(upstreamBranches()).doesNotContain(BRANCH.toString());
+        assertThat(home.forge().openedDrafts()).isEmpty();
     }
 
     @Test

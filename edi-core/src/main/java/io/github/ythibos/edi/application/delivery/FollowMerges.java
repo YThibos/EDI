@@ -308,7 +308,7 @@ public class FollowMerges {
     private Optional<FoundRequest> requestOf(TaskId task, String url) {
         try {
             Workplace workplace = transaction.execute(_ -> context.of(task));
-            return records.followsARequest(workplace) && workplace.project().forge().repository().holds(url)
+            return workplace.followsARequest() && workplace.project().forge().repository().holds(url)
                     ? records.requestFrom(workplace).filter(request -> request.address().url().equals(url))
                             .map(request -> new FoundRequest(task, request))
                     : Optional.empty();
@@ -320,7 +320,7 @@ public class FollowMerges {
 
     private MergedWork requestFollowedFor(TaskId task, Actor actor) {
         Workplace workplace = transaction.execute(_ -> context.of(task));
-        if (!records.followsARequest(workplace)) {
+        if (!workplace.followsARequest()) {
             return new MergedWork(task, null, cleanedUpAfter(new TaskReference.ById(task), actor).triedAgainOnTheCaptainsWord());
         }
         return requestFollowedOnTheCaptainsWord(task, records.requireTheRequestFrom(workplace), actor);

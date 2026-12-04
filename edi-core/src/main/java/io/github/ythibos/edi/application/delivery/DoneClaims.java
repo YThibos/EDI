@@ -95,7 +95,7 @@ public class DoneClaims {
     }
 
     private Optional<MergeRequestView> requestOf(Workplace workplace) {
-        return records.followsARequest(workplace) ? records.requestFrom(workplace) : Optional.empty();
+        return workplace.followsARequest() ? records.requestFrom(workplace) : Optional.empty();
     }
 
     private List<String> snapshotVersionsIn(Workplace workplace) {

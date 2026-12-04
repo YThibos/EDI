@@ -1,4 +1,4 @@
-# A validation of record publishes its validated head from the project's clone on the bound account and posts the request text EDI composed, and a shadow one only composes and checks it
+# A validation of a draft-review ship publishes its validated head from the project's clone on the bound account and posts the request text EDI composed, and a shadow one only composes and checks it
 
 **Kind:** Design
 
@@ -11,7 +11,8 @@ Landing compares the merged head with the head a done delivered ([merge-followin
 
 ## Decision
 
-Once every other stage of a validation has passed, `Validation.afterAStageFinished` starts its `Publish` stage, and `SupervisionRound` hands every validation whose Publish stage runs to `PublishStage` in each round, so a stop of the core resumes it.
+A validation publishes only when its task follows a request, a `draft-review` ship of a project that registers a forge (`Workplace.followsARequest`); `StartValidation` decides that when the validation starts and stores it on the validation (`Validation.publishes`), and any other validation settles once Review and Verify have finished, with no Publish stage.
+Once every other stage of a validation that publishes has passed, `Validation.afterAStageFinished` starts its `Publish` stage, and `SupervisionRound` hands every validation whose Publish stage runs to `PublishStage` in each round, so a stop of the core resumes it.
 `PublishStage` composes the request's text first (`RequestDescription`):
 
 - the title is the work key and the task's title (`DraftProposal.titleOf`);
@@ -20,14 +21,14 @@ Once every other stage of a validation has passed, `Validation.afterAStageFinish
 - then the worker's delivery note, the task directory's `report.md`, when it holds one;
 - and nothing else of the record: neither the intent nor the rest of the notes or the spec, and no log path.
 
-`V46__edi_publishes_a_validated_head.sql` adds the `Publish` stage and `validation_publication`, which keeps the composed text, the published head and, beside a shadow validation's text, the text no-mistakes posted (`Publication`, `ValidationStore.savePublication`); `edi validation status` prints them (`TaskValidationsText`).
-On a validation of record the text must pass the request-text check, whose refusal names its place, such as `line 12 of the description` (`PublishCheck.requireACleanText`).
+`V46__edi_publishes_a_validated_head.sql` adds whether a validation publishes, false for every validation started before it, the `Publish` stage and `validation_publication`, which keeps the composed text, the published head and, beside a shadow validation's text, the text no-mistakes posted (`Publication`, `ValidationStore.savePublication`); `edi validation status` prints them (`TaskValidationsText`).
+On a validation of record the text must pass the request-text check, whose refusal names its place, such as `line 12 of the description` (`PublishCheck.requireACleanText`); in EDI's own repository that check keeps sparing EDI's decision and board codes, as for a push ([publish-guard](publish-guard.md)).
 The outgoing commits from the base commit to the head must pass the push checks on the push URL of the project's registered clone (`PublishCheck.requireACleanPush`): `PublicationTargets` finds the project from its registered clone as from an isolated copy, so the registered-target and `workflow`-scope checks apply to the clone too.
 An open request from the branch that is already merged refuses the publication before anything is pushed (`DeliveryRecords.openRequestFrom`).
 `Git.publishHead` then pushes the validated head's commit to `refs/heads/<branch>` on the clone's `origin`, never with a force and never prompting for a credential, through the clone's credential helper, which asks `gh` for the bound account's token whatever account is active ([forge-adapters](forge-adapters.md)); a branch that cannot take the head without a force refuses the push.
 The pushed head is recorded on the validation as its published head, and EDI opens the draft through `Forge.openDraft`, or replaces the open request's title and description through `Forge.updateText` (`gh pr edit`, `glab mr update`), and records the request as `DraftOpened` or `DraftRecorded` by the core.
 The done's delivered head is the published head of the task's latest validation of record when that validation passed, and the request's head otherwise (`DeliveryRecords.deliveredAt`, `ValidationStore.publishedHeadOf`).
-A refusal fails the Publish stage, and so the validation, with a `note` finding that names the cause, such as `Publish was refused: This work is published only to ...` (`Finding.ofARefusal`); a forge or git failure fails it as a stage that could not run, and the worker answers neither (`StageName.isAnsweredByTheWorker`).
+A refusal fails the Publish stage, and so the validation, with a `note` finding that names the cause, such as `Publish was refused: This work is published only to ...` (`Finding.ofARefusal`); a failure to read the task's record, a forge failure or a git failure fails it as a stage that could not run, and the worker answers neither (`StageName.isAnsweredByTheWorker`).
 A shadow validation composes the text, records it beside the text no-mistakes posted on the open request (`Forge.textOf`) and checks it, and pushes, posts and updates nothing.
 `edi deliver` still opens a draft by hand for a task whose validation did not publish, behind the same checks ([delivery](delivery.md)).
 
@@ -42,6 +43,8 @@ A shadow validation records what EDI would have posted beside what no-mistakes p
 
 ## Alternatives rejected
 
+- Publishing for every validation of record, whatever the task's delivery - a `local-branch`, `local-apply` or `report` task, a scout or a project without a forge would get a push and a draft it never asked for, or fail at Publish.
+- Refusing EDI's decision and board codes in EDI's own request texts too - in EDI's own repository they are its own words, as for its commits.
 - Pushing from the worker's isolated copy - its `pre-push` hook calls the core back, and the worker may point the copy's own push URL elsewhere.
 - Pushing the copy's branch - it may hold commits that no stage judged.
 - Composing the description from the pipeline's intent - the intent carries the task's notes as written for the worker, with its instructions and internal codes.
@@ -57,6 +60,8 @@ A shadow validation records what EDI would have posted beside what no-mistakes p
 - Bad: an open request's title and description written by hand are replaced by the composed text on every validation of record that publishes.
 - Bad: a refused publication reaches the worker only through `edi validation status` and the task's timeline, and a new validation is needed once the cause is fixed.
 - Bad: a delivery note that names a machine path or an internal code is refused at Publish rather than at the worker's done.
+- Bad: an EDI task's request may carry a decision or board code copied from its spec or delivery note.
+- Bad: a validation running when V46 is applied publishes nothing, and its task is delivered by hand or validated again.
 
 ## When to revisit
 
@@ -65,3 +70,4 @@ When the ready mark arrives with the Checks stage (EDI-148), when a project publ
 ## How we got here
 
 - 04/12/2026: the Publish stage pushes the validated head from the clone on the bound account, posts or updates the request with the text EDI composed and checked, records the published head as the delivered head, and in shadow only composes and checks the text beside no-mistakes' (EDI-147).
+- 04/12/2026: the captain chose that only a validation of a `draft-review` ship of a project with a forge publishes, and that EDI's own request texts keep EDI's codes, as its commits do (D162 A, EDI-147).

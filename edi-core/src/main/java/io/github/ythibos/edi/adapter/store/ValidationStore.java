@@ -35,7 +35,7 @@ import io.github.ythibos.edi.domain.validation.VerifyCommand;
 public class ValidationStore {
 
     private static final String SELECT_VALIDATIONS =
-            "select id, task_id, head_commit, target_branch, base_commit, intent, role, review_round, review_scope, scope_from, scope_merge, outcome,"
+            "select id, task_id, head_commit, target_branch, base_commit, intent, role, publishes, review_round, review_scope, scope_from, scope_merge, outcome,"
                     + " started_at from validation ";
 
     private final JdbcClient store;
@@ -145,9 +145,10 @@ public class ValidationStore {
 
     private void saveTheValidation(Validation validation) {
         store.sql("""
-                        insert into validation (id, task_id, head_commit, target_branch, base_commit, intent, role, review_round, review_scope,
-                                                scope_from, scope_merge, outcome, started_at)
-                        values (:id, :task, :head, :target, :base, :intent, :role, :round, :scope, :scopeFrom, :scopeMerge, :outcome, :started)
+                        insert into validation (id, task_id, head_commit, target_branch, base_commit, intent, role, publishes, review_round,
+                                                review_scope, scope_from, scope_merge, outcome, started_at)
+                        values (:id, :task, :head, :target, :base, :intent, :role, :publishes, :round, :scope, :scopeFrom, :scopeMerge, :outcome,
+                                :started)
                         on conflict (id) do update set outcome = excluded.outcome""")
                 .param("id", validation.id().value())
                 .param("task", validation.task().value())
@@ -156,6 +157,7 @@ public class ValidationStore {
                 .param("base", validation.baseCommit())
                 .param("intent", validation.intent().text())
                 .param("role", validation.role().word())
+                .param("publishes", validation.publishes())
                 .param("round", validation.round())
                 .param("scope", validation.scope().kind().words())
                 .param("scopeFrom", validation.scope().from())
@@ -237,6 +239,7 @@ public class ValidationStore {
                 row.getString("base_commit"),
                 new PipelineIntent(row.getString("intent")),
                 ValidationRole.named(row.getString("role")),
+                row.getBoolean("publishes"),
                 row.getInt("review_round"),
                 scopeOf(row),
                 stagesOf(id),

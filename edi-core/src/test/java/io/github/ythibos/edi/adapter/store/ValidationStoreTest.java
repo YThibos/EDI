@@ -111,7 +111,7 @@ class ValidationStoreTest {
 
     private static Validation started(ValidationId id, String head, ValidationRole role) {
         return new Validation(id, LAMP, head, new BaseBranch("main"), "1111", new PipelineIntent("## Captain's intent\n\nFit the lamp."),
-                role, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))), ValidationOutcome.RUNNING,
+                role, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))), ValidationOutcome.RUNNING,
                 TestHome.START);
     }
 }

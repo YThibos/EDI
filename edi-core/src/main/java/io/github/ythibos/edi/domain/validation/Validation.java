@@ -20,6 +20,7 @@ public record Validation(
         String baseCommit,
         PipelineIntent intent,
         ValidationRole role,
+        boolean publishes,
         int round,
         ReviewScope scope,
         List<ValidationStage> stages,
@@ -62,12 +63,12 @@ public record Validation(
     }
 
     public Validation startingItsStage(ValidationStage stage) {
-        return new Validation(id, task, head, target, baseCommit, intent, role, round, scope, Stream.concat(stages.stream(), Stream.of(stage)).toList(),
-                outcome, started);
+        return new Validation(id, task, head, target, baseCommit, intent, role, publishes, round, scope,
+                Stream.concat(stages.stream(), Stream.of(stage)).toList(), outcome, started);
     }
 
     public Validation withStage(ValidationStage changed) {
-        return new Validation(id, task, head, target, baseCommit, intent, role, round, scope,
+        return new Validation(id, task, head, target, baseCommit, intent, role, publishes, round, scope,
                 stages.stream().map(stage -> stage.name() == changed.name() ? changed : stage).toList(), outcome, started);
     }
 
@@ -137,11 +138,11 @@ public record Validation(
     }
 
     private boolean awaitsItsPublication() {
-        return stage(StageName.PUBLISH).isEmpty() && stages.stream().allMatch(ValidationStage::passed);
+        return publishes && stage(StageName.PUBLISH).isEmpty() && stages.stream().allMatch(ValidationStage::passed);
     }
 
     private Validation withOutcome(ValidationOutcome concluded) {
-        return new Validation(id, task, head, target, baseCommit, intent, role, round, scope, stages, concluded, started);
+        return new Validation(id, task, head, target, baseCommit, intent, role, publishes, round, scope, stages, concluded, started);
     }
 
     private static void requireACommit(String commit, String message) {

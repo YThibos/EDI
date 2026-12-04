@@ -20,7 +20,6 @@ import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftRecorded;
-import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -44,12 +43,8 @@ public class DeliveryRecords {
         this.clock = clock;
     }
 
-    public boolean followsARequest(Workplace workplace) {
-        return workplace.isAShip() && workplace.delivery() == DeliveryMode.DRAFT_REVIEW && workplace.project().forge() != null;
-    }
-
     public boolean awaitsTheRequestOf(Workplace workplace) {
-        return followsARequest(workplace) && followedDeliveryOf(workplace.task().id()).isEmpty();
+        return workplace.followsARequest() && followedDeliveryOf(workplace.task().id()).isEmpty();
     }
 
     public Optional<Delivery> followedDeliveryOf(TaskId task) {

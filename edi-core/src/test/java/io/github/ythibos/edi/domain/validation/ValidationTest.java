@@ -51,6 +51,17 @@ class ValidationTest {
     }
 
     @Test
+    void passesWithoutAPublishStageOnceEveryCommandExitedCleanlyWhenItPublishesNothing() {
+        Validation validation = validationWith(ValidationStage.verifying(List.of(PUBLISH_CHECK))
+                .withEvidence(PUBLISH_CHECK.startedAt(START).exitedWith(0, START.plusSeconds(1))), false);
+
+        Validation verified = validation.withStage(validation.verify().finished()).afterAStageFinished();
+
+        assertThat(verified.stages()).extracting(ValidationStage::name).containsExactly(StageName.VERIFY);
+        assertThat(verified.outcome()).isEqualTo(ValidationOutcome.PASSED);
+    }
+
+    @Test
     void failsWithANoteNamingTheCauseWhenItsPublicationIsRefused() {
         Validation validation = validationWith(ValidationStage.verifying(List.of(PUBLISH_CHECK))
                 .withEvidence(PUBLISH_CHECK.startedAt(START).exitedWith(0, START.plusSeconds(1))));
@@ -107,7 +118,11 @@ class ValidationTest {
     }
 
     private static Validation validationWith(ValidationStage verify) {
+        return validationWith(verify, true);
+    }
+
+    private static Validation validationWith(ValidationStage verify, boolean publishes) {
         return new Validation(new ValidationId(7), new TaskId("fit-lamp"), "2222", new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."),
-                ValidationRole.SHADOW, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(verify), ValidationOutcome.RUNNING, START);
+                ValidationRole.SHADOW, publishes, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(verify), ValidationOutcome.RUNNING, START);
     }
 }

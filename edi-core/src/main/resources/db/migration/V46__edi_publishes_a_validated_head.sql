@@ -1,5 +1,7 @@
 pragma defer_foreign_keys = on;
 
+alter table validation add column publishes integer not null default 0 check (publishes in (0, 1));
+
 create temporary table validation_stage_kept as select * from validation_stage;
 
 drop table validation_stage;

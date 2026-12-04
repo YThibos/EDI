@@ -75,13 +75,14 @@ public class PublishStage {
         if (!validation.isPublishing()) {
             return;
         }
-        ValidationStage published = publishedOrRefused(transaction.execute(_ -> context.of(validation.task())), validation);
+        ValidationStage published = publishedOrRefused(validation);
         transaction.executeWithoutResult(_ -> finished(validations.get(id), published));
         worktrees.discardOnceSettled(id);
     }
 
-    private ValidationStage publishedOrRefused(Workplace workplace, Validation validation) {
+    private ValidationStage publishedOrRefused(Validation validation) {
         try {
+            Workplace workplace = transaction.execute(_ -> context.of(validation.task()));
             if (validation.isOfRecord()) {
                 publishOnTheForge(workplace, validation);
             } else {

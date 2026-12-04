@@ -163,7 +163,7 @@ class TaskValidationsTextTest {
     }
 
     private static Validation validation(long id, String head, ValidationStage verify) {
-        return new Validation(new ValidationId(id), LAMP, head, new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."), ValidationRole.SHADOW,
+        return new Validation(new ValidationId(id), LAMP, head, new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."), ValidationRole.SHADOW, true,
                 Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(verify), ValidationOutcome.RUNNING, STARTED);
     }
 }
