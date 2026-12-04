@@ -7,6 +7,12 @@ import io.github.ythibos.edi.domain.project.DeliveryMode;
 public record FinishedWork(TaskKind kind, TaskStage stage, DeliveryMode delivery, boolean reportFiled, boolean promoted, boolean promotionAuthorised,
         boolean somethingOpen, boolean deliveryConfirmed) {
 
+    private static final String PROMOTION_AUTHORISED = "its report is filed and the captain's answer authorised its promotion";
+
+    public static boolean leavesItsPromotionOwed(String reasonToRetire) {
+        return PROMOTION_AUTHORISED.equals(reasonToRetire);
+    }
+
     public Optional<String> reasonToRetire() {
         if (stage != TaskStage.DELIVERED || somethingOpen) {
             return Optional.empty();
@@ -25,7 +31,7 @@ public record FinishedWork(TaskKind kind, TaskStage stage, DeliveryMode delivery
         if (promoted) {
             return Optional.of("its report is filed and the scout was promoted to a ship");
         }
-        return promotionAuthorised ? Optional.of("its report is filed and the captain's answer authorised its promotion") : Optional.empty();
+        return promotionAuthorised ? Optional.of(PROMOTION_AUTHORISED) : Optional.empty();
     }
 
     private Optional<String> reasonToRetireAShip() {

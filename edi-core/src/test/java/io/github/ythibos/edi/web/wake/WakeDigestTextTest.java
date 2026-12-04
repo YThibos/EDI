@@ -18,11 +18,16 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswerRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceNotDispatched;
+import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopMissed;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.primary.RoleReturn;
+import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.task.FinishedWork;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.wake.Wake;
 import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.wake.WakeRule;
@@ -183,6 +188,19 @@ class WakeDigestTextTest {
     }
 
     @Test
+    void tellsThePrimaryThatAScoutRetiredOnAnAnswerAuthorisingItsPromotionStillOwesThatPromotion() {
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(
+                queued(1, retiredOnItsOwn(new FinishedWork(TaskKind.SCOUT, TaskStage.DELIVERED, DeliveryMode.REPORT, true, false, true, false, false))),
+                queued(2, retiredOnItsOwn(new FinishedWork(TaskKind.SCOUT, TaskStage.DELIVERED, DeliveryMode.REPORT, true, true, true, false, false)))),
+                0, 1, 0, PRESENT, true);
+
+        assertThat(digest.text(delivery)).contains("""
+                1. fit-lamp was retired on its own, its report is filed and the captain's answer authorised its promotion; its promotion is still owed: run edi task promote fit-lamp now, and tell the captain of the retirement as a done item of the turn report only once the ship is queued.
+                2. fit-lamp was retired on its own, its report is filed and the scout was promoted to a ship; tell the captain once, as a done item of the turn report.
+                """);
+    }
+
+    @Test
     void tellsThePrimaryToCarryAnAnsweredDecisionUnlessASteerAlreadyQuotesIt() {
         WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(
                 queued(1, new Wake(WakeKind.DECISION_ANSWERED, LAMP, null, "D58 in the console: A: LED, keep one oil lamp", null))), 0, 1, 0, PRESENT, true);
@@ -245,5 +263,9 @@ class WakeDigestTextTest {
 
     private static QueuedWake queued(long number, Wake wake) {
         return new QueuedWake(number, wake, RAISED, UUID.randomUUID());
+    }
+
+    private static Wake retiredOnItsOwn(FinishedWork scout) {
+        return WakeRule.wakeFor(new TaskRetiredOnItsOwn(LAMP, scout.reasonToRetire().orElseThrow()), Actor.CORE).orElseThrow();
     }
 }
