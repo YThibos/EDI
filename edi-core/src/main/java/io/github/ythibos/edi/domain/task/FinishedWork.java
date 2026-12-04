@@ -35,7 +35,7 @@ public record FinishedWork(TaskKind kind, TaskStage stage, DeliveryMode delivery
             case DRAFT_REVIEW -> Optional.empty();
             case LOCAL_BRANCH -> deliveryConfirmed ? Optional.of(ReasonToRetire.because("its branch is delivered to the captain's checkout")) : Optional.empty();
             case LOCAL_APPLY -> deliveryConfirmed ? Optional.of(ReasonToRetire.because("its change is applied to the captain's checkout")) : Optional.empty();
-            case REPORT -> Optional.of(ReasonToRetire.because("its report delivery is accepted"));
+            case REPORT -> Optional.of(ReasonToRetire.REPORT_DELIVERY_ACCEPTED);
         };
     }
 }
