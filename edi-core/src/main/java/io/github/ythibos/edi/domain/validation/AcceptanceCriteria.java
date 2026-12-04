@@ -10,8 +10,8 @@ import java.util.stream.Stream;
 
 public record AcceptanceCriteria(String text) {
 
-    private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s+(.+?)\\s*#*\\s*$");
-    private static final Pattern FENCE = Pattern.compile("^ {0,3}(`{3,}|~{3,}).*$");
+    private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s(.*)$");
+    private static final Pattern FENCE = Pattern.compile("^ {0,3}(`{3,}|~{3,})");
     private static final String HEADING_WORDS = "acceptance criteria";
 
     public AcceptanceCriteria {
@@ -37,7 +37,7 @@ public record AcceptanceCriteria(String text) {
         String openFence = null;
         for (int number = 0; number < lines.size(); number++) {
             Matcher fence = FENCE.matcher(lines.get(number));
-            if (fence.matches() && (openFence == null || fence.group(1).startsWith(openFence))) {
+            if (fence.lookingAt() && (openFence == null || fence.group(1).startsWith(openFence))) {
                 openFence = openFence == null ? fence.group(1) : null;
             } else if (openFence == null) {
                 headingAt(number, lines.get(number)).ifPresent(headings::add);
@@ -48,7 +48,16 @@ public record AcceptanceCriteria(String text) {
 
     private static Optional<Heading> headingAt(int number, String line) {
         Matcher heading = HEADING.matcher(line);
-        return heading.matches() ? Optional.of(new Heading(number, heading.group(1).length(), heading.group(2))) : Optional.empty();
+        return heading.matches() ? Optional.of(new Heading(number, heading.group(1).length(), withoutTheClosingHashes(heading.group(2)))) : Optional.empty();
+    }
+
+    private static String withoutTheClosingHashes(String words) {
+        String stripped = words.strip();
+        int end = stripped.length();
+        while (end > 0 && stripped.charAt(end - 1) == '#') {
+            end--;
+        }
+        return end == 0 || Character.isWhitespace(stripped.charAt(end - 1)) ? stripped.substring(0, end).strip() : stripped;
     }
 
     private static Optional<AcceptanceCriteria> bodyBelow(List<String> lines, Heading criteria, List<Heading> headings) {
