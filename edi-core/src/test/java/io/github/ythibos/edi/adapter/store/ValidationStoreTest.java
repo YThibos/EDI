@@ -12,12 +12,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
+import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.CommandEvidence;
 import io.github.ythibos.edi.domain.validation.Finding;
 import io.github.ythibos.edi.domain.validation.FindingAction;
 import io.github.ythibos.edi.domain.validation.FindingSeverity;
+import io.github.ythibos.edi.domain.validation.Publication;
 import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.StageState;
 import io.github.ythibos.edi.domain.validation.Validation;
@@ -54,12 +56,12 @@ class ValidationStoreTest {
 
     @Test
     void keepsAValidationWithItsStagesEvidenceAndFindings() {
-        Validation started = started(new ValidationId(1), "2222");
+        Validation started = started(new ValidationId(1), "2222", ValidationRole.SHADOW);
         Validation concluded = started.withStage(new ValidationStage(StageName.VERIFY, StageState.FAILED,
                 List.of(QUICK_CHECKS.startedAt(TestHome.START).exitedWith(1, TestHome.START.plusSeconds(190)), PUBLISH_CHECK.startedAt(TestHome.START)),
                 List.of(Finding.raised(FindingSeverity.ERROR, null, null, "the quick checks exited 1", FindingAction.FIX),
                         Finding.raised(FindingSeverity.WARNING, "src/Lamp.java", 12, "A long method.", FindingAction.NOTE))))
-                .settledOnceEveryStageFinished();
+                .afterAStageFinished();
 
         home.inOneTransaction(() -> {
             validations.save(started);
@@ -73,8 +75,8 @@ class ValidationStoreTest {
     @Test
     void numbersTheValidationsAndFindsTheLatestAndTheRunningOnes() {
         home.inOneTransaction(() -> {
-            validations.save(started(validations.nextId(), "2222").superseded());
-            validations.save(started(validations.nextId(), "3333"));
+            validations.save(started(validations.nextId(), "2222", ValidationRole.SHADOW).superseded());
+            validations.save(started(validations.nextId(), "3333", ValidationRole.SHADOW));
         });
 
         Optional<Validation> latest = home.transaction().execute(_ -> validations.latestOf(LAMP));
@@ -85,9 +87,31 @@ class ValidationStoreTest {
         assertThat(running).containsExactly(new ValidationId(2));
     }
 
-    private static Validation started(ValidationId id, String head) {
+    @Test
+    void keepsWhatAValidationPublishedAndGivesTheTaskThePublishedHeadOnlyOfItsLatestPassedValidationOfRecord() {
+        RequestText composed = new RequestText("HRN-3 Fit the lamp", "## Verification\n\nVerify ran these checks on 2222:");
+        RequestText posted = new RequestText("HRN-3 Fit the lamp", "No-mistakes wrote this.");
+        Validation passed = started(new ValidationId(1), "2222", ValidationRole.RECORD).withStage(ValidationStage.verifying(List.of()).finished())
+                .afterAStageFinished().withStage(ValidationStage.publishing().published()).afterAStageFinished();
+        home.inOneTransaction(() -> {
+            validations.save(passed);
+            validations.savePublication(passed.id(), Publication.composed(composed).besideThePosted(Optional.of(posted)).pushedAt("2222"));
+        });
+
+        Optional<Publication> kept = home.transaction().execute(_ -> validations.publicationOf(passed.id()));
+        Optional<String> delivered = home.transaction().execute(_ -> validations.publishedHeadOf(LAMP));
+        assertThat(kept).contains(new Publication(composed, "2222", posted));
+        assertThat(delivered).contains("2222");
+
+        home.inOneTransaction(() -> validations.save(started(validations.nextId(), "3333", ValidationRole.RECORD)));
+
+        Optional<String> deliveredOnceANewerValidationRuns = home.transaction().execute(_ -> validations.publishedHeadOf(LAMP));
+        assertThat(deliveredOnceANewerValidationRuns).isEmpty();
+    }
+
+    private static Validation started(ValidationId id, String head, ValidationRole role) {
         return new Validation(id, LAMP, head, new BaseBranch("main"), "1111", new PipelineIntent("## Captain's intent\n\nFit the lamp."),
-                ValidationRole.SHADOW, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))), ValidationOutcome.RUNNING,
+                role, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))), ValidationOutcome.RUNNING,
                 TestHome.START);
     }
 }

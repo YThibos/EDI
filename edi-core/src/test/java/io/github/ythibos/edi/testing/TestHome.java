@@ -220,6 +220,7 @@ import io.github.ythibos.edi.application.tracker.WalkTicket;
 import io.github.ythibos.edi.application.validation.EndReview;
 import io.github.ythibos.edi.application.validation.FinishedStages;
 import io.github.ythibos.edi.application.validation.PinnedWorktrees;
+import io.github.ythibos.edi.application.validation.PublishStage;
 import io.github.ythibos.edi.application.validation.ReportReview;
 import io.github.ythibos.edi.application.validation.ReviewerLaunches;
 import io.github.ythibos.edi.application.validation.AnswerFindings;
@@ -853,7 +854,7 @@ public final class TestHome {
     }
 
     public HandoverStages handoverStages() {
-        return new HandoverStages(tasks, inbox, deliveries, taskStages());
+        return new HandoverStages(tasks, inbox, deliveryRecords(), taskStages());
     }
 
     public Forges forges() {
@@ -861,7 +862,7 @@ public final class TestHome {
     }
 
     public DeliveryRecords deliveryRecords() {
-        return new DeliveryRecords(forges(), workerContext(), deliveries, events, clock);
+        return new DeliveryRecords(forges(), workerContext(), deliveries, validations, events, clock);
     }
 
     public DoneClaims doneClaims() {
@@ -1025,6 +1026,11 @@ public final class TestHome {
             pinnedWorktrees = new PinnedWorktrees(validations, workerContext(), git, home, transaction);
         }
         return pinnedWorktrees;
+    }
+
+    public PublishStage publishStage() {
+        return new PublishStage(validations, workerContext(), git, publishCheck(), forges(), deliveryRecords(), finishedStages(), pinnedWorktrees(),
+                transaction);
     }
 
     public FinishedStages finishedStages() {

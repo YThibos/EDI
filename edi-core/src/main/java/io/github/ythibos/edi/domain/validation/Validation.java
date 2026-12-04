@@ -20,6 +20,7 @@ public record Validation(
         String baseCommit,
         PipelineIntent intent,
         ValidationRole role,
+        boolean publishes,
         int round,
         ReviewScope scope,
         List<ValidationStage> stages,
@@ -57,21 +58,32 @@ public record Validation(
         return stage(StageName.REVIEW).orElseThrow(() -> new IllegalStateException(id + " has no Review stage."));
     }
 
+    public ValidationStage publish() {
+        return stage(StageName.PUBLISH).orElseThrow(() -> new IllegalStateException(id + " has no Publish stage."));
+    }
+
     public Validation startingItsStage(ValidationStage stage) {
-        return new Validation(id, task, head, target, baseCommit, intent, role, round, scope, Stream.concat(stages.stream(), Stream.of(stage)).toList(),
-                outcome, started);
+        return new Validation(id, task, head, target, baseCommit, intent, role, publishes, round, scope,
+                Stream.concat(stages.stream(), Stream.of(stage)).toList(), outcome, started);
     }
 
     public Validation withStage(ValidationStage changed) {
-        return new Validation(id, task, head, target, baseCommit, intent, role, round, scope,
+        return new Validation(id, task, head, target, baseCommit, intent, role, publishes, round, scope,
                 stages.stream().map(stage -> stage.name() == changed.name() ? changed : stage).toList(), outcome, started);
     }
 
-    public Validation settledOnceEveryStageFinished() {
+    public Validation afterAStageFinished() {
         if (stages.stream().anyMatch(ValidationStage::isRunning)) {
             return this;
         }
+        if (awaitsItsPublication()) {
+            return startingItsStage(ValidationStage.publishing());
+        }
         return withOutcome(stages.stream().allMatch(ValidationStage::passed) ? ValidationOutcome.PASSED : ValidationOutcome.FAILED);
+    }
+
+    public boolean isPublishing() {
+        return isRunning() && stage(StageName.PUBLISH).filter(ValidationStage::isRunning).isPresent();
     }
 
     public Validation answered(StageName name, List<Integer> numbers, FindingAnswer answer) {
@@ -125,8 +137,12 @@ public record Validation(
         return baseCommit + ".." + head;
     }
 
+    private boolean awaitsItsPublication() {
+        return publishes && stage(StageName.PUBLISH).isEmpty() && stages.stream().allMatch(ValidationStage::passed);
+    }
+
     private Validation withOutcome(ValidationOutcome concluded) {
-        return new Validation(id, task, head, target, baseCommit, intent, role, round, scope, stages, concluded, started);
+        return new Validation(id, task, head, target, baseCommit, intent, role, publishes, round, scope, stages, concluded, started);
     }
 
     private static void requireACommit(String commit, String message) {

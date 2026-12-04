@@ -5,9 +5,9 @@ import java.util.List;
 
 import org.springframework.stereotype.Component;
 
-import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.InboxStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
+import io.github.ythibos.edi.application.delivery.DeliveryRecords;
 import io.github.ythibos.edi.application.delivery.DoneClaims.ClaimedDone;
 import io.github.ythibos.edi.application.task.TaskStages;
 import io.github.ythibos.edi.domain.event.Actor;
@@ -24,13 +24,13 @@ public class HandoverStages {
 
     private final TaskStore tasks;
     private final InboxStore inbox;
-    private final DeliveryStore deliveries;
+    private final DeliveryRecords records;
     private final TaskStages stages;
 
-    public HandoverStages(TaskStore tasks, InboxStore inbox, DeliveryStore deliveries, TaskStages stages) {
+    public HandoverStages(TaskStore tasks, InboxStore inbox, DeliveryRecords records, TaskStages stages) {
         this.tasks = tasks;
         this.inbox = inbox;
-        this.deliveries = deliveries;
+        this.records = records;
         this.stages = stages;
     }
 
@@ -40,7 +40,7 @@ public class HandoverStages {
             stages.moved(task, claimed.done().withMessagesWaiting(messagesWaitingFor(task.id())), actor, at);
         }
         if (task.stage().isOngoing() || task.stage().isHandedOver()) {
-            claimed.request().ifPresent(request -> deliveries.saveDeliveredHead(task.id(), request.headCommit()));
+            claimed.request().ifPresent(request -> records.deliveredAt(task.id(), request));
         }
     }
 

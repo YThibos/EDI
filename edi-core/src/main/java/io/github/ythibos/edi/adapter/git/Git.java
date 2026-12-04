@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -48,6 +49,9 @@ public class Git {
     private static final String LITERAL_PATH = ":(literal)";
     private static final String FETCH_RECORD = "FETCH_HEAD";
     private static final String FETCHED_FROM = " of ";
+    private static final String ORIGIN = "origin";
+    private static final String BRANCHES = "refs/heads/";
+    private static final Map<String, String> NO_PROMPT_FOR_A_CREDENTIAL = Map.of("GIT_TERMINAL_PROMPT", "0");
 
     private final ExternalPrograms programs;
 
@@ -72,7 +76,12 @@ public class Git {
     }
 
     public void fetchOrigin(Path clone) {
-        git(clone, "fetch", "--quiet", "origin");
+        git(clone, "fetch", "--quiet", ORIGIN);
+    }
+
+    public void publishHead(Path clone, String head, BranchName branch) {
+        programs.run(ProgramCall.of(Program.GIT, null, clone, commandLineOf("push", "--quiet", ORIGIN, head + ":" + BRANCHES + branch))
+                .withVariables(NO_PROMPT_FOR_A_CREDENTIAL)).outputOfSuccess();
     }
 
     public boolean hasRef(Path repository, String ref) {

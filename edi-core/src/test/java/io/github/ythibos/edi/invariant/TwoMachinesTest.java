@@ -36,13 +36,18 @@ import io.github.ythibos.edi.domain.publish.PublishVerdict;
 import io.github.ythibos.edi.domain.publish.RevisionRange;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
+import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.Validation;
+import io.github.ythibos.edi.domain.validation.ValidationOutcome;
 import io.github.ythibos.edi.domain.worker.LoginName;
+import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.InstalledPrograms;
 import io.github.ythibos.edi.testing.MachineFixture;
 import io.github.ythibos.edi.testing.PrePushHook;
 import io.github.ythibos.edi.testing.PrePushHook.HookRun;
 import io.github.ythibos.edi.testing.PrePushHook.RunningHook;
+import io.github.ythibos.edi.testing.RecordingProjectBuild;
 import io.github.ythibos.edi.testing.SyntheticSecrets;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.TestProcesses;
@@ -258,6 +263,35 @@ class TwoMachinesTest {
             assertThat(push.refused()).isTrue();
             assertThat(push.output()).contains("This work is published only to https://github.com/example-owner/harness")
                     .doesNotContain(elsewhere.substring(elsewhere.indexOf(':', 6) + 1, elsewhere.indexOf('@')));
+            assertThat(home.forge().openedDrafts()).isEmpty();
+            assertThat(home.deliveries().of(new TaskId("fit-lamp"))).isEmpty();
+        }
+
+        @Test
+        @DisplayName("AT-43 EDI's own Publish refuses a project clone whose origin points at another repository and pushes nothing")
+        @Tag("adapter")
+        void aChangedOriginOfTheCloneIsRefusedAtPublish() throws IOException {
+            TestHome home = WorkerFixtures.homeWithProjects(directory);
+            home.buildingWith(new RecordingProjectBuild(home.clock()));
+            WorkerFixtures.harnessWith(home, "validation: edi", "quickChecks: ./mvnw -B -ntp test -Pfast").queueingValidationsByHand();
+            Worker worker = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
+            FixtureRepository.at(home.home().worktreeOf(new ProjectName("harness"), new TaskId("fit-lamp")))
+                    .write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
+            FixtureRepository clone = FixtureRepository.at(home.registry().entryOf(new ProjectName("harness")).projectClone());
+            clone.run("remote", "set-url", "--push", "origin", "https://github.com/someone-else/harness.git");
+            Validation validation = home.startValidation().validateTheCopyOf(new TaskId("fit-lamp"), Actor.worker(worker.id()));
+            home.verifyTheQueuedValidations();
+            Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
+            home.reportReview().report(reviewer.validation(), "{\"findings\": []}");
+
+            home.publishStage().publishTheValidatedHeads();
+
+            Validation refused = home.validations().get(validation.id());
+            assertThat(refused.outcome()).isEqualTo(ValidationOutcome.FAILED);
+            assertThat(refused.publish().findings()).singleElement().satisfies(finding -> assertThat(finding.description())
+                    .isEqualTo("Publish was refused: This work is published only to https://github.com/example-owner/harness,"
+                            + " the repository its project registers, and the push goes to github.com/someone-else/harness."));
+            assertThat(home.validations().publicationOf(validation.id())).hasValueSatisfying(publication -> assertThat(publication.head()).isEmpty());
             assertThat(home.forge().openedDrafts()).isEmpty();
             assertThat(home.deliveries().of(new TaskId("fit-lamp"))).isEmpty();
         }

@@ -78,7 +78,16 @@ public final class WorkerFixtures {
     }
 
     public static TestHome harnessWith(TestHome home, String... settings) throws IOException {
-        return home.registering(REGISTRY.replace("    verify: \"true\"\n", "    verify: \"true\"\n    " + String.join("\n    ", settings) + "\n"));
+        return home.registering(withHarnessSettings(REGISTRY, settings));
+    }
+
+    public static TestHome harnessOnTheForgeAt(TestHome home, String host, String... settings) throws IOException {
+        String onTheHost = GITHUB_HARNESS.replace("kind: github,", "kind: github, host: " + host + ",");
+        return home.registering(withHarnessSettings(REGISTRY.replace(GITHUB_HARNESS, onTheHost), settings));
+    }
+
+    private static String withHarnessSettings(String registry, String... settings) {
+        return registry.replace("    verify: \"true\"\n", "    verify: \"true\"\n    " + String.join("\n    ", settings) + "\n");
     }
 
     public static TestHome homeWithHarnessOnTheLogin(Path directory, String login, Path configDirectory) throws IOException {
@@ -127,9 +136,13 @@ public final class WorkerFixtures {
     }
 
     public static Worker dispatchedShip(TestHome home, String id, String key) {
-        home.storing(List.of(queuedShip(id, "harness", key)));
+        return dispatched(home, queuedShip(id, "harness", key));
+    }
+
+    public static Worker dispatched(TestHome home, Task task) {
+        home.storing(List.of(task));
         return home.dispatchTask()
-                .dispatch(new TaskReference.ById(new TaskId(id)), new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), null),
+                .dispatch(new TaskReference.ById(task.id()), new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), null),
                         CallingSession.UNNAMED, Actor.PRIMARY)
                 .launched()
                 .worker();
