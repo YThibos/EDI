@@ -71,9 +71,9 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
     }
 
     public ValidationStage answered(List<Integer> numbers, FindingAnswer answer) {
-        if (!name.isAnsweredByTheWorker()) {
-            throw new Refusal(Rule.VALIDATION_ANSWER, name.word() + " is answered by merging the target, never with an answer.");
-        }
+        name.whyItTakesNoAnswer().ifPresent(why -> {
+            throw new Refusal(Rule.VALIDATION_ANSWER, why);
+        });
         if (isRunning()) {
             throw new Refusal(Rule.VALIDATION_ANSWER, name.word() + " still runs, so its findings are not raised yet.");
         }

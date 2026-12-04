@@ -2,6 +2,7 @@ package io.github.ythibos.edi.domain.validation;
 
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Optional;
 
 public enum StageName {
     BASE_SYNC("BaseSync"),
@@ -38,6 +39,14 @@ public enum StageName {
     }
 
     public boolean isAnsweredByTheWorker() {
-        return this == REVIEW || this == VERIFY;
+        return whyItTakesNoAnswer().isEmpty();
+    }
+
+    public Optional<String> whyItTakesNoAnswer() {
+        return switch (this) {
+            case BASE_SYNC -> Optional.of(word + " is answered by merging the target, never with an answer.");
+            case PUBLISH -> Optional.of(word + " takes no answer: its finding names a cause outside the head, so fix that cause and validate again.");
+            case REVIEW, VERIFY -> Optional.empty();
+        };
     }
 }

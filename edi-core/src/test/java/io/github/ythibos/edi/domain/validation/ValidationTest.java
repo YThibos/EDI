@@ -2,6 +2,7 @@ package io.github.ythibos.edi.domain.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -9,6 +10,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.task.BaseBranch;
@@ -75,6 +77,18 @@ class ValidationTest {
             assertThat(finding.action()).isEqualTo(FindingAction.NOTE);
         });
         assertThat(refused.findingsAwaitingTheirFix()).isEmpty();
+    }
+
+    @Test
+    void refusesAnAnswerToARefusedPublicationNamingWhatClearsIt() {
+        Validation validation = validationWith(ValidationStage.verifying(List.of(PUBLISH_CHECK))
+                .withEvidence(PUBLISH_CHECK.startedAt(START).exitedWith(0, START.plusSeconds(1))));
+        Validation verified = validation.withStage(validation.verify().finished()).afterAStageFinished();
+        Validation refused = verified.withStage(verified.publish().refused("line 3 of the description is an attribution line.")).afterAStageFinished();
+
+        assertThatThrownBy(() -> refused.answered(StageName.PUBLISH, List.of(1), FindingAnswer.dismissed("The note was mine.")))
+                .isInstanceOf(Refusal.class)
+                .hasMessage("Publish takes no answer: its finding names a cause outside the head, so fix that cause and validate again.");
     }
 
     @Test
