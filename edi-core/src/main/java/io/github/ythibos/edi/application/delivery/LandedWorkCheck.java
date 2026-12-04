@@ -109,7 +109,7 @@ public class LandedWorkCheck {
 
     private CaptainsCopy captainsCopyOf(Workplace workplace, String head) {
         Path checkout = workplace.project().captainCheckout();
-        if (workplace.delivery() != DeliveryMode.LOCAL_BRANCH) {
+        if (!workplace.isAShip() || workplace.delivery() != DeliveryMode.LOCAL_BRANCH) {
             return CaptainsCopy.NOT_DELIVERED_THERE;
         }
         boolean holdsTheHead = checkout != null && git.commitAt(checkout, BRANCHES + workplace.dispatch().branch()).filter(head::equals).isPresent();

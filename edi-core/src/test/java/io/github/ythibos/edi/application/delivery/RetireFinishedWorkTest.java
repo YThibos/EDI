@@ -86,6 +86,20 @@ class RetireFinishedWorkTest {
     }
 
     @Test
+    void retiresAScoutInAProjectDeliveredToTheCaptainsCheckoutWhoseCheckoutNeverHoldsItsBranch() throws IOException {
+        deliversToTheCaptainsCheckout();
+        deliveredScout();
+        TaskReference caves = new TaskReference.ById(CAVES);
+        home.raiseDecision().raise(caves, Cards.authorising("Ship the cave plan?", CaptainWordAct.PROMOTE), Actor.PRIMARY);
+
+        choosesOptionA(caves);
+        home.retireFinishedWork().retire();
+
+        assertThat(home.tasks().get(CAVES).state()).isEqualTo(TaskState.DONE);
+        assertThat(home.eventTypesOf(CAVES)).doesNotContain("CleanupRefused").endsWith("TaskCleanedUp", "TaskRetiredOnItsOwn");
+    }
+
+    @Test
     void keepsAScoutWhoseAnswerChoseToDigFurther() throws IOException {
         deliveredScout();
         TaskReference caves = new TaskReference.ById(CAVES);
@@ -200,6 +214,14 @@ class RetireFinishedWorkTest {
     }
 
     private DispatchOutcome deliveredToTheCaptainsCheckout() throws IOException {
+        deliversToTheCaptainsCheckout();
+        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip(LAMP.value(), "harness", "HRN-3"));
+        DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        home.recordStatus().report(dispatched.launched().worker().id(), StatusState.DONE, null, null, "The lamp is fitted.");
+        return dispatched;
+    }
+
+    private void deliversToTheCaptainsCheckout() throws IOException {
         FixtureRepository checkout = FixtureRepository.at(home.home().root().resolve("projects/harness")).clonedInto(directory.resolve("checkouts/harness"));
         home.registering("""
                 projects:
@@ -209,10 +231,6 @@ class RetireFinishedWorkTest {
                     delivery: local-branch
                     captainCheckout: %s
                 """.formatted(checkout.root()));
-        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip(LAMP.value(), "harness", "HRN-3"));
-        DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
-        home.recordStatus().report(dispatched.launched().worker().id(), StatusState.DONE, null, null, "The lamp is fitted.");
-        return dispatched;
     }
 
     private void choosesOptionA(TaskReference task) {
