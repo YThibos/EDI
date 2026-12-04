@@ -1,6 +1,5 @@
 package io.github.ythibos.edi.web.validation;
 
-import java.time.Duration;
 import java.util.List;
 
 import org.springframework.stereotype.Component;
@@ -9,8 +8,10 @@ import io.github.ythibos.edi.application.validation.TaskValidations;
 import io.github.ythibos.edi.application.validation.TaskValidations.Reading;
 import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.validation.CommandEvidence;
+import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.validation.Finding;
 import io.github.ythibos.edi.domain.validation.KeyedFinding;
+import io.github.ythibos.edi.domain.validation.Publication;
 import io.github.ythibos.edi.domain.validation.ReviewScope;
 import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.StageName;
@@ -25,7 +26,6 @@ import io.github.ythibos.edi.web.text.Words;
 class TaskValidationsText implements TextPresenter<TaskValidations> {
 
     private static final String INDENT = "    ";
-    private static final long SECONDS_IN_A_MINUTE = 60;
     private static final String DID_NOT_FINISH = "did not finish";
 
     private final Moments moments;
@@ -50,6 +50,7 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
         validationOf(reading.validation(), table);
         reading.reviewer().ifPresent(reviewer -> table.line("  " + reviewerOf(reviewer)));
         reading.pipelineFindings().ifPresent(findings -> pipelineReviewOf(findings, table));
+        reading.publication().ifPresent(publication -> publicationOf(publication, table));
     }
 
     private void validationOf(Validation validation, Table table) {
@@ -77,7 +78,7 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
         boolean stillRunning = isStillRunning(validation, stage);
         table.line("  " + stage.name().word() + ": " + stateOf(stage, stillRunning));
         stage.evidence().forEach(evidence -> table.row(evidence.command().check().words(), evidence.command().commandLine(),
-                stateOf(evidence, stillRunning), durationOf(evidence), evidence.log()));
+                stateOf(evidence, stillRunning), evidence.durationInWords(), evidence.log()));
         stage.keyedFindingsOf(validation.id()).forEach(keyed -> table.line(INDENT + findingOf(keyed)));
     }
 
@@ -97,15 +98,6 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
             return "not run";
         }
         return stillRunning ? "running" : DID_NOT_FINISH;
-    }
-
-    private static String durationOf(CommandEvidence evidence) {
-        Duration duration = evidence.duration();
-        if (duration == null) {
-            return "";
-        }
-        long seconds = duration.toSeconds();
-        return seconds < SECONDS_IN_A_MINUTE ? seconds + "s" : seconds / SECONDS_IN_A_MINUTE + "m " + seconds % SECONDS_IN_A_MINUTE + "s";
     }
 
     private String reviewerOf(Reviewer reviewer) {
@@ -138,6 +130,17 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
 
     private static String pipelineFindingOf(PipelineFinding finding) {
         return finding.severity() + ", " + finding.action() + ": " + finding.place().map(place -> place + " ").orElse("") + finding.description();
+    }
+
+    private static void publicationOf(Publication publication, Table table) {
+        publication.head().ifPresent(head -> table.line("  Published " + head));
+        requestTextOf("Request text composed", publication.composed(), table);
+        publication.postedBeside().ifPresent(posted -> requestTextOf("Request text no-mistakes posted", posted, table));
+    }
+
+    private static void requestTextOf(String heading, RequestText text, Table table) {
+        table.line("  " + heading + ": " + text.title());
+        text.description().lines().forEach(line -> table.line(line.isBlank() ? "" : INDENT + line));
     }
 
     private static String findingOf(KeyedFinding keyed) {

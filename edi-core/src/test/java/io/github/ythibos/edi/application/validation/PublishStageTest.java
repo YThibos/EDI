@@ -1,0 +1,227 @@
+package io.github.ythibos.edi.application.validation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import io.github.ythibos.edi.domain.branch.BranchName;
+import io.github.ythibos.edi.domain.delivery.DraftProposal;
+import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.PipelineRun;
+import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.publish.RequestText;
+import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.task.BaseBranch;
+import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.FindingAction;
+import io.github.ythibos.edi.domain.validation.Publication;
+import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.StageState;
+import io.github.ythibos.edi.domain.validation.Validation;
+import io.github.ythibos.edi.domain.validation.ValidationOutcome;
+import io.github.ythibos.edi.domain.worker.DoneCheck;
+import io.github.ythibos.edi.domain.worker.Worker;
+import io.github.ythibos.edi.testing.FixtureRepository;
+import io.github.ythibos.edi.testing.RecordingProjectBuild;
+import io.github.ythibos.edi.testing.StandInGitServer;
+import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.WorkerFixtures;
+
+@Tag("adapter")
+class PublishStageTest {
+
+    private static final TaskId LAMP = new TaskId("fit-lamp");
+    private static final ProjectName HARNESS = new ProjectName("harness");
+    private static final BranchName BRANCH = BranchName.parse("feature/HRN-3");
+    private static final String QUICK_CHECKS = "./mvnw -B -ntp test -Pfast";
+    private static final String DELIVERY_NOTE = "The brass lamp hangs at the bow.\n";
+
+    @TempDir
+    private Path directory;
+
+    private TestHome home;
+    private StandInGitServer forge;
+    private Worker worker;
+
+    @BeforeEach
+    void dispatchAShipWhoseProjectsRepositoryIsServedByAStandInForge() throws IOException {
+        assumeTrue(StandInGitServer.canServe(), "git http-backend is not installed, so no forge can be stood in for a push");
+        home = WorkerFixtures.homeWithProjects(directory);
+        home.buildingWith(new RecordingProjectBuild(home.clock()));
+        forge = StandInGitServer.serving(directory.resolve("upstream/harness"), "example-owner/harness");
+        projectValidatedBy("edi");
+        FixtureRepository.at(home.registry().entryOf(HARNESS).projectClone()).run("remote", "set-url", "--push", "origin", forge.url());
+        worker = WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
+    }
+
+    @AfterEach
+    void stopTheForgeAndTheQueue() {
+        if (forge != null) {
+            forge.close();
+            home.validationQueue().close();
+        }
+    }
+
+    @Test
+    void pushesTheValidatedHeadToItsBranchAndOpensADraftWhoseDescriptionListsEachVerifyCommandWithItsResult() throws IOException {
+        String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        Files.writeString(Files.createDirectories(home.home().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
+        Validation validation = validatedAndReviewed();
+        home.forge().pushed(BRANCH, head);
+
+        home.publishStage().publishTheValidatedHeads();
+
+        Validation published = home.validations().get(validation.id());
+        assertThat(published.outcome()).isEqualTo(ValidationOutcome.PASSED);
+        assertThat(published.publish().state()).isEqualTo(StageState.PASSED);
+        assertThat(upstreamBranchHead()).isEqualTo(head);
+        assertThat(home.validations().publicationOf(validation.id())).map(Publication::publishedHead).contains(head);
+        DraftProposal draft = home.forge().openedDrafts().getFirst();
+        assertThat(home.forge().openedDrafts()).hasSize(1);
+        assertThat(draft.title()).isEqualTo("HRN-3 Work on fit-lamp");
+        assertThat(draft.description()).contains(
+                "## Verification",
+                "Verify ran these checks on " + head + ":",
+                "- the quick checks, `" + QUICK_CHECKS + "`: passed in 3m 0s",
+                "- the publish check, `edi publish-check --range " + validation.outgoing() + "`: passed in 0s",
+                "## Delivery note\n\nThe brass lamp hangs at the bow.")
+                .doesNotContain("Captain's intent", "Do the work on fit-lamp.", home.home().root().toString());
+        assertThat(home.deliveries().of(LAMP)).hasValueSatisfying(delivery -> assertThat(delivery.headCommit()).isEqualTo(head));
+        assertThat(home.eventTypesOf(LAMP)).containsSubsequence("StageFinished", "DraftOpened", "StageFinished", "ValidationPassed");
+        assertThat(home.home().pinnedWorktreeOf(validation.id())).doesNotExist();
+    }
+
+    @Test
+    void updatesTheTextOfTheRequestAlreadyOpenInsteadOfOpeningASecond() throws IOException {
+        String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        MergeRequestView open = home.forge().opensADraft(registeredForge(), BRANCH, new BaseBranch("main"), head);
+        home.forge().describes(open.address(), new RequestText("HRN-3 Fit the lamp", "Written by hand."));
+        validatedAndReviewed();
+
+        home.publishStage().publishTheValidatedHeads();
+
+        assertThat(home.forge().openedDrafts()).isEmpty();
+        assertThat(home.forge().updatedTexts()).containsExactly(open.address());
+        RequestText posted = home.forge().textOf(registeredForge(), open.address());
+        assertThat(posted.title()).isEqualTo("HRN-3 Work on fit-lamp");
+        assertThat(posted.description()).startsWith("## Verification").doesNotContain("Written by hand.");
+        assertThat(home.eventTypesOf(LAMP)).contains("DraftRecorded").doesNotContain("DraftOpened");
+    }
+
+    @Test
+    void refusesADescriptionThatCarriesAnAttributionLineNamingTheLineAndPublishesNothing() throws IOException {
+        committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        Files.writeString(Files.createDirectories(home.home().taskDirectory(LAMP)).resolve("report.md"),
+                DELIVERY_NOTE + "\nGenerated with an assistant\n");
+        Validation validation = validatedAndReviewed();
+
+        home.publishStage().publishTheValidatedHeads();
+
+        Validation refused = home.validations().get(validation.id());
+        assertThat(refused.outcome()).isEqualTo(ValidationOutcome.FAILED);
+        assertThat(refused.publish().findings()).singleElement().satisfies(finding -> {
+            assertThat(finding.description()).startsWith("Publish was refused: ").contains("line 12 of the description");
+            assertThat(finding.action()).isEqualTo(FindingAction.NOTE);
+        });
+        assertThat(upstreamBranches()).doesNotContain(BRANCH.toString());
+        assertThat(home.forge().openedDrafts()).isEmpty();
+        assertThat(home.validations().publicationOf(validation.id())).hasValueSatisfying(publication -> {
+            assertThat(publication.head()).isEmpty();
+            assertThat(publication.composed().description()).contains("Generated with an assistant");
+        });
+        assertThat(home.deliveries().of(LAMP)).isEmpty();
+    }
+
+    @Test
+    void composesAndChecksTheTextInShadowBesideTheDescriptionNoMistakesPostedAndPushesAndPostsNothing() throws IOException {
+        projectValidatedBy("shadow");
+        String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        MergeRequestView open = home.forge().opensADraft(registeredForge(), BRANCH, new BaseBranch("main"), head);
+        RequestText noMistakes = new RequestText("HRN-3 Fit the lamp", "No-mistakes wrote this.");
+        home.forge().describes(open.address(), noMistakes);
+        home.pipeline().runs(BRANCH, new PipelineRun("RUN-1", "running", "review", false, head, null, false));
+        home.observePipelines().observe();
+        home.verifyTheQueuedValidations();
+        reviewedWithoutFindings();
+        Validation validation = home.validations().latestOf(LAMP).orElseThrow();
+
+        home.publishStage().publishTheValidatedHeads();
+
+        assertThat(home.validations().get(validation.id()).outcome()).isEqualTo(ValidationOutcome.PASSED);
+        assertThat(home.validations().publicationOf(validation.id())).hasValueSatisfying(publication -> {
+            assertThat(publication.head()).isEmpty();
+            assertThat(publication.composed().title()).isEqualTo("HRN-3 Work on fit-lamp");
+            assertThat(publication.composed().description()).contains("Verify ran these checks on " + head);
+            assertThat(publication.postedBeside()).contains(noMistakes);
+        });
+        assertThat(upstreamBranches()).doesNotContain(BRANCH.toString());
+        assertThat(home.forge().openedDrafts()).isEmpty();
+        assertThat(home.forge().updatedTexts()).isEmpty();
+        assertThat(home.forge().textOf(registeredForge(), open.address())).isEqualTo(noMistakes);
+    }
+
+    @Test
+    void givesTheDoneThePublishedHeadAsItsDeliveredHead() throws IOException {
+        String published = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        validatedAndReviewed();
+        home.forge().pushed(BRANCH, published);
+        home.publishStage().publishTheValidatedHeads();
+        String polished = committed("brass.txt", "polished\n", "HRN-3 Polish the brass");
+        FixtureRepository.at(directory.resolve("upstream/harness")).run("fetch", "--quiet", copy().toString(), "HEAD:refs/heads/" + BRANCH);
+        home.forge().movesTheHeadOf(home.deliveries().of(LAMP).orElseThrow().address(), polished);
+
+        home.recordStatus().report(worker.id(), StatusState.DONE, null, null, home.deliveries().of(LAMP).orElseThrow().address().url());
+
+        assertThat(home.workers().get(worker.id()).orElseThrow().doneCheck()).isEqualTo(DoneCheck.ACCEPTED);
+        assertThat(home.deliveries().of(LAMP)).hasValueSatisfying(delivery -> assertThat(delivery.deliveredHead()).isEqualTo(published));
+    }
+
+    private void projectValidatedBy(String validation) throws IOException {
+        WorkerFixtures.harnessOnTheForgeAt(home, forge.host(), "validation: " + validation, "quickChecks: " + QUICK_CHECKS).queueingValidationsByHand();
+    }
+
+    private String committed(String file, String content, String subject) throws IOException {
+        return FixtureRepository.at(copy()).write(file, content).commit(subject).head();
+    }
+
+    private Path copy() {
+        return home.home().worktreeOf(HARNESS, LAMP);
+    }
+
+    private Validation validatedAndReviewed() {
+        Validation validation = home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
+        home.verifyTheQueuedValidations();
+        reviewedWithoutFindings();
+        assertThat(home.validations().get(validation.id()).isPublishing()).isTrue();
+        return validation;
+    }
+
+    private void reviewedWithoutFindings() {
+        Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
+        home.reportReview().report(reviewer.validation(), "{\"findings\": []}");
+    }
+
+    private RegisteredForge registeredForge() {
+        return home.registry().entryOf(HARNESS).requireForge();
+    }
+
+    private String upstreamBranchHead() throws IOException {
+        return FixtureRepository.at(directory.resolve("upstream/harness")).run("rev-parse", "refs/heads/" + BRANCH).strip();
+    }
+
+    private List<String> upstreamBranches() throws IOException {
+        return FixtureRepository.at(directory.resolve("upstream/harness")).run("for-each-ref", "--format=%(refname:short)", "refs/heads/").lines().toList();
+    }
+}

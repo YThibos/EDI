@@ -80,7 +80,7 @@ class ValidationsTest {
         pipelineValidates(LAMP, head, "review");
         pipelineValidates(LAMP, head, "test");
         home.verifyTheQueuedValidations();
-        reviewedWithoutFindings(home);
+        reviewedWithoutFindingsAndPublished(home);
 
         Validation validation = onlyValidationOf(LAMP);
         assertThat(validation.role()).isEqualTo(ValidationRole.SHADOW);
@@ -98,8 +98,9 @@ class ValidationsTest {
         assertThat(build.worktreesRunIn()).containsExactly(home.home().pinnedWorktreeOf(validation.id()));
         assertThat(home.home().pinnedWorktreeOf(validation.id())).doesNotExist();
         assertThat(validation.review().state()).isEqualTo(StageState.PASSED);
+        assertThat(validation.publish().state()).isEqualTo(StageState.PASSED);
         assertThat(home.eventTypesOf(LAMP)).containsSubsequence("ValidationStarted", "StageFinished", "ReviewerLaunched", "StageFinished",
-                "ValidationPassed").doesNotContain("FindingsRaised");
+                "StageFinished", "ValidationPassed").doesNotContain("FindingsRaised", "DraftOpened");
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.WORKING);
         assertThat(home.inbox().allOf(LAMP)).isEmpty();
     }
@@ -113,7 +114,7 @@ class ValidationsTest {
         pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"), "review");
         home.verifyTheQueuedValidations();
         ValidationOutcome whileReviewing = onlyValidationOf(LAMP).outcome();
-        reviewedWithoutFindings(home);
+        reviewedWithoutFindingsAndPublished(home);
 
         Validation validation = onlyValidationOf(LAMP);
         assertThat(whileReviewing).isEqualTo(ValidationOutcome.RUNNING);
@@ -199,7 +200,7 @@ class ValidationsTest {
 
         pipelineValidates(LAMP, next, "review");
         home.verifyTheQueuedValidations();
-        reviewedWithoutFindings(home);
+        reviewedWithoutFindingsAndPublished(home);
 
         assertThat(home.validations().of(LAMP)).extracting(Validation::outcome).containsExactly(ValidationOutcome.SUPERSEDED, ValidationOutcome.PASSED);
         assertThat(build.worktreesRunIn()).containsExactly(home.home().pinnedWorktreeOf(new ValidationId(2)));
@@ -218,7 +219,7 @@ class ValidationsTest {
         TestHome restarted = home.restarted().buildingWith(build).queueingValidationsByHand();
         restarted.validationQueue().resumeTheUnfinished();
         restarted.verifyTheQueuedValidations();
-        reviewedWithoutFindings(restarted);
+        reviewedWithoutFindingsAndPublished(restarted);
 
         assertThat(cutShort).extracting(CommandEvidence::isRecorded).containsExactly(true, false, false);
         assertThat(cutShort.get(1).started()).isNotNull();
@@ -243,7 +244,7 @@ class ValidationsTest {
 
         pipelineValidates(LAMP, committed(LAMP, "brass.txt", "HRN-3 Polish the brass"), "review");
         home.verifyTheQueuedValidations();
-        reviewedWithoutFindings(home);
+        reviewedWithoutFindingsAndPublished(home);
 
         assertThat(keptForTheResume).isTrue();
         assertThat(home.validations().of(LAMP)).extracting(Validation::outcome).containsExactly(ValidationOutcome.SUPERSEDED, ValidationOutcome.PASSED);
@@ -273,7 +274,7 @@ class ValidationsTest {
         restarted.validationQueue().resumeTheUnfinished();
         restarted.verifyTheQueuedValidations();
         boolean keptForTheReview = pinned.toFile().isDirectory();
-        reviewedWithoutFindings(restarted);
+        reviewedWithoutFindingsAndPublished(restarted);
 
         assertThat(stoppedWithTheCore).isTrue();
         assertThat(keptForTheReview).isTrue();
@@ -331,9 +332,10 @@ class ValidationsTest {
         home.validations().save(validation.withStage(verify));
     }
 
-    private static void reviewedWithoutFindings(TestHome reviewing) {
+    private static void reviewedWithoutFindingsAndPublished(TestHome reviewing) {
         Reviewer reviewer = reviewing.reviewerLaunches().launchTheNextInTurn().orElseThrow();
         reviewing.reportReview().report(reviewer.validation(), "{\"findings\": []}");
+        reviewing.publishStage().publishTheValidatedHeads();
     }
 
     private Validation onlyValidationOf(TaskId task) {

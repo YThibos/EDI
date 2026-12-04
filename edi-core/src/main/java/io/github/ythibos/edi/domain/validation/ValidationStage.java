@@ -37,6 +37,10 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
         return new ValidationStage(StageName.BASE_SYNC, StageState.FAILED, List.of(), List.of(Finding.ofATargetAhead(targetRef, targetCommit)));
     }
 
+    public static ValidationStage publishing() {
+        return new ValidationStage(StageName.PUBLISH, StageState.RUNNING, List.of(), List.of());
+    }
+
     public List<CommandEvidence> commandsToRun() {
         return evidence.stream().filter(command -> !command.isRecorded()).toList();
     }
@@ -52,6 +56,14 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
 
     public ValidationStage reviewed(List<Finding> raised) {
         return new ValidationStage(name, raised.stream().anyMatch(Finding::callsForAction) ? StageState.FAILED : StageState.PASSED, evidence, raised);
+    }
+
+    public ValidationStage published() {
+        return new ValidationStage(name, StageState.PASSED, evidence, List.of());
+    }
+
+    public ValidationStage refused(String why) {
+        return new ValidationStage(name, StageState.FAILED, evidence, List.of(Finding.ofARefusal(name, why)));
     }
 
     public ValidationStage couldNotRun(String why) {

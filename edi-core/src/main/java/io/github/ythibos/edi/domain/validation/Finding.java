@@ -46,6 +46,10 @@ public record Finding(
         return raised(FindingSeverity.ERROR, null, null, stage.word() + " could not run: " + why, FindingAction.NOTE);
     }
 
+    public static Finding ofARefusal(StageName stage, String why) {
+        return raised(FindingSeverity.ERROR, null, null, stage.word() + " was refused: " + why, FindingAction.NOTE);
+    }
+
     public static Finding ofATargetAhead(String targetRef, String targetCommit) {
         return raised(FindingSeverity.ERROR, null, null, targetRef + " moved to " + targetCommit + ", which the head does not hold: merge it into the"
                 + " branch with a merge commit, never a rebase, and validate again.", FindingAction.FIX);

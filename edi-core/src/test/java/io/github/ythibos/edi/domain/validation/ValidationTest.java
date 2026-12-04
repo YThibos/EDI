@@ -33,16 +33,37 @@ class ValidationTest {
     }
 
     @Test
-    void passesWhenEveryCommandExitedCleanly() {
+    void startsItsPublishStageOnceEveryCommandExitedCleanlyAndPassesOncePublished() {
         Validation validation = validationWith(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
                 .withEvidence(QUICK_CHECKS.startedAt(START).exitedWith(0, START.plusSeconds(200)))
                 .withEvidence(PUBLISH_CHECK.startedAt(START).exitedWith(0, START.plusSeconds(1))));
 
-        Validation concluded = validation.withStage(validation.verify().finished()).settledOnceEveryStageFinished();
+        Validation verified = validation.withStage(validation.verify().finished()).afterAStageFinished();
+        Validation published = verified.withStage(verified.publish().published()).afterAStageFinished();
 
-        assertThat(concluded.verify().state()).isEqualTo(StageState.PASSED);
-        assertThat(concluded.verify().findings()).isEmpty();
-        assertThat(concluded.outcome()).isEqualTo(ValidationOutcome.PASSED);
+        assertThat(verified.verify().state()).isEqualTo(StageState.PASSED);
+        assertThat(verified.verify().findings()).isEmpty();
+        assertThat(verified.outcome()).isEqualTo(ValidationOutcome.RUNNING);
+        assertThat(verified.isPublishing()).isTrue();
+        assertThat(published.stages()).extracting(ValidationStage::name).containsExactly(StageName.VERIFY, StageName.PUBLISH);
+        assertThat(published.isPublishing()).isFalse();
+        assertThat(published.outcome()).isEqualTo(ValidationOutcome.PASSED);
+    }
+
+    @Test
+    void failsWithANoteNamingTheCauseWhenItsPublicationIsRefused() {
+        Validation validation = validationWith(ValidationStage.verifying(List.of(PUBLISH_CHECK))
+                .withEvidence(PUBLISH_CHECK.startedAt(START).exitedWith(0, START.plusSeconds(1))));
+        Validation verified = validation.withStage(validation.verify().finished()).afterAStageFinished();
+
+        Validation refused = verified.withStage(verified.publish().refused("line 3 of the description is an attribution line.")).afterAStageFinished();
+
+        assertThat(refused.outcome()).isEqualTo(ValidationOutcome.FAILED);
+        assertThat(refused.publish().findings()).singleElement().satisfies(finding -> {
+            assertThat(finding.description()).isEqualTo("Publish was refused: line 3 of the description is an attribution line.");
+            assertThat(finding.action()).isEqualTo(FindingAction.NOTE);
+        });
+        assertThat(refused.findingsAwaitingTheirFix()).isEmpty();
     }
 
     @Test
@@ -51,13 +72,14 @@ class ValidationTest {
                 .withEvidence(QUICK_CHECKS.startedAt(START).exitedWith(1, START.plusSeconds(200)))
                 .withEvidence(PUBLISH_CHECK.startedAt(START)));
 
-        Validation concluded = validation.withStage(validation.verify().finished()).settledOnceEveryStageFinished();
+        Validation concluded = validation.withStage(validation.verify().finished()).afterAStageFinished();
 
         assertThat(concluded.outcome()).isEqualTo(ValidationOutcome.FAILED);
         assertThat(concluded.verify().findings()).extracting(Finding::description).containsExactly(
                 "the quick checks exited 1; its output is in /logs/quick-checks.log",
                 "the publish check did not finish; its output is in /logs/publish-check.log");
         assertThat(concluded.verify().findings()).extracting(Finding::action).containsOnly(FindingAction.FIX);
+        assertThat(concluded.stage(StageName.PUBLISH)).isEmpty();
     }
 
     @Test

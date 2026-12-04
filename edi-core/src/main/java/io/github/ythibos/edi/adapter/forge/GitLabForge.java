@@ -94,6 +94,13 @@ public class GitLabForge implements Forge {
     }
 
     @Override
+    public void updateText(RegisteredForge forge, MergeRequestAddress address, RequestText text) {
+        requireTheBoundAccount(forge);
+        calls.run(ForgeCommand.GLAB_MR_UPDATE, List.of(String.valueOf(address.number()), "-R", forge.repository().url(),
+                "--title", text.title(), "--description", text.description(), "--yes"), Map.of(), null);
+    }
+
+    @Override
     public boolean mayChangeWorkflows(RegisteredForge forge) {
         return true;
     }

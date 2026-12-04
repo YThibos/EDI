@@ -50,6 +50,7 @@ import io.github.ythibos.edi.application.worker.HookAnswer;
 import io.github.ythibos.edi.application.worker.ToolCall;
 import io.github.ythibos.edi.architecture.HandWrittenClasses;
 import io.github.ythibos.edi.architecture.NameAMergeOperation;
+import io.github.ythibos.edi.architecture.RewriteHistory;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.Citation;
@@ -79,6 +80,7 @@ import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.Standing;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.Task;
@@ -203,10 +205,14 @@ class AuthorityAndInterfaceTest {
         }
 
         @Test
-        @DisplayName("AT-03b the forge command allow-lists hold no merge command and no push to a base branch")
+        @DisplayName("AT-03b the forge command allow-lists hold no merge command, no push to a base branch and no force, and EDI's own push forces nothing")
         @Tag("adapter")
         void theForgeAllowListsHoldNoMerge() throws IOException {
-            assertThat(ForgeCommand.values()).allSatisfy(command -> assertThat(command.words()).noneMatch(AuthorityAndInterfaceTest::mergesOrPushes));
+            assertThat(ForgeCommand.values()).allSatisfy(command -> assertThat(command.words())
+                    .noneMatch(AuthorityAndInterfaceTest::mergesOrPushes).noneMatch(AuthorityAndInterfaceTest::forces));
+            noClasses().that().resideInAPackage("io.github.ythibos.edi.adapter.git..").should(new RewriteHistory())
+                    .because("EDI publishes a validated head only by adding to its branch, never by forcing it")
+                    .check(CORE);
             noClasses().that().resideInAPackage("io.github.ythibos.edi.adapter.forge..").and().doNotBelongToAnyOf(ForgeCalls.class)
                     .should().dependOnClassesThat().belongToAnyOf(ExternalPrograms.class, ProgramCall.class)
                     .because("every gh and glab call runs through ForgeCalls, which runs only the allow-listed forge commands")
@@ -218,7 +224,8 @@ class AuthorityAndInterfaceTest {
             exerciseEveryCallOf(new GitLabForge(calls, new JsonMapper()), GITLAB_PROJECT);
 
             assertThat(standIns.calls()).hasSizeGreaterThan(ForgeCommand.values().length - 1)
-                    .allSatisfy(call -> assertThat(call.split(" ")).noneMatch(AuthorityAndInterfaceTest::mergesOrPushes));
+                    .allSatisfy(call -> assertThat(call.split(" ")).noneMatch(AuthorityAndInterfaceTest::mergesOrPushes)
+                            .noneMatch(AuthorityAndInterfaceTest::forces));
             assertThat(standIns.calls()).filteredOn(call -> call.startsWith("pr create") || call.startsWith("mr create"))
                     .hasSize(2).allSatisfy(call -> assertThat(call).contains("--draft"));
         }
@@ -234,11 +241,13 @@ class AuthorityAndInterfaceTest {
                     .answering("pr-list", "[" + pull + "]")
                     .answering("pr-view", pull)
                     .answering("pr-create", "https://github.com/example-owner/harness/pull/7\n")
+                    .answering("pr-edit", "https://github.com/example-owner/harness/pull/7\n")
                     .answering("auth-status", "{\"hosts\":{\"github.com\":[{\"login\":\"example-owner\",\"scopes\":\"repo, workflow\"}]}}")
                     .answering("api-user", "{\"username\":\"example-owner\"}")
                     .answering("mr-list", "[" + request + "]")
                     .answering("mr-view", request)
-                    .answering("mr-create", "https://forge.example.org/team/harness/-/merge_requests/5\n");
+                    .answering("mr-create", "https://forge.example.org/team/harness/-/merge_requests/5\n")
+                    .answering("mr-update", "https://forge.example.org/team/harness/-/merge_requests/5\n");
         }
 
         private static void exerciseEveryCallOf(Forge forge, RegisteredForge project) {
@@ -246,6 +255,7 @@ class AuthorityAndInterfaceTest {
             MergeRequestView open = forge.mergeRequestsFrom(project, branch).getFirst();
             forge.view(project, open.address());
             forge.openDraft(project, DraftProposal.forWork(branch, new BaseBranch("main"), "Fit the lamp", "The brass lamp."));
+            forge.updateText(project, open.address(), new RequestText("HRN-3 Fit the lamp", "The brass lamp, lit."));
             forge.mayChangeWorkflows(project);
         }
     }
@@ -532,6 +542,11 @@ class AuthorityAndInterfaceTest {
             ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), "example-owner");
     private static final RegisteredForge GITLAB_PROJECT = new RegisteredForge(
             ForgeRepository.registered(ForgeKind.GITLAB, "forge.example.org", "team/harness"), "example-owner");
+
+    private static boolean forces(String word) {
+        String bare = word.toLowerCase(Locale.ROOT).replaceFirst("^-+", "");
+        return bare.equals("force") || bare.startsWith("force-") || bare.startsWith("force=") || word.startsWith("+");
+    }
 
     private static boolean mergesOrPushes(String word) {
         String bare = word.toLowerCase(Locale.ROOT).replaceFirst("^-+", "").replace('_', '-');

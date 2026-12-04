@@ -51,7 +51,7 @@ The check applies to a repository that `PublicationTargets.publishesToAProjectsR
 Each time EDI records or views a delivered request that is still open ([merge-following](merge-following.md)), it reads the request's title and description as well, and checks them again whenever the request's head or text differs from what it last read, in the project's registered clone (`RequestTextWatch`, `Delivery.textRead`); a read the forge or the check fails is logged and tried again at the next view, and never fails the done or the `edi merged` that led to it.
 A text that fails records `RequestTextRefused` with its findings and a `publish.request-text-clean` firing, wakes the task's worker with a message that names each place, and keeps the task out of READY, so its request reads as changing with its text refused, until its worker reports done again on a text that passes (`Delivery.textRefused`, `StageTransitions.readinessGapsOf`, [task-lifecycle](task-lifecycle.md)).
 Every agent EDI starts runs with the coding assistant's attribution for commits and pull requests switched off through the documented `attribution` setting, an empty `commit` and `pr` and a `sessionUrl` of `false` ([docs/verification/claude-code.md](../verification/claude-code.md)): the worker and the primary through their settings files, `claude/worker/settings.json` and `claude/primary/settings.json`, and the external pipeline's agents through the settings file their arguments name (`PipelineAgentSettings`, [pipeline-agent](pipeline-agent.md)).
-The forges read a request's text through `Forge.textOf`; EDI posts no comment and edits no request, and once EDI's own Publish slice (EDI-147, issue 91) posts the pipeline's descriptions, the check sits in that slice's posting path.
+The forges read a request's text through `Forge.textOf`; EDI posts no comment, and edits a request's title and description only with the text it composed, which the check passes first in the validation's Publish stage, where the core also runs the push checks itself before it pushes from the project's registered clone (`PublishCheck.requireACleanText`, `PublishCheck.requireACleanPush`, [validation-publish](validation-publish.md)).
 
 ## Why
 
@@ -66,7 +66,7 @@ A sentence in memory did not keep the captain out of a project's story files, si
 
 ## Alternatives rejected
 
-- Rewriting the request's text or commenting on it - EDI posts no comment and edits no request; it refuses and wakes, and the worker rewrites the text.
+- Rewriting a refused text or commenting on it - EDI posts no comment and replaces no text with anything but its own checked composition; it refuses and wakes, and the worker rewrites the text.
 - Sparing EDI's own repository from the attribution lines - nothing is ever delivered under an agent's or a tool's name, in any repository.
 - Checking a request's text only when `edi deliver` posts it and at the done - the pipeline's agent rewrote a description after the done.
 - Reading the text again only when the head changes - an agent may rewrite a description without pushing.
@@ -104,7 +104,7 @@ A sentence in memory did not keep the captain out of a project's story files, si
 
 ## When to revisit
 
-When the deny-list is reworked, which the captain has asked for, or EDI pushes from a repository other than an isolated copy.
+When the deny-list is reworked, which the captain has asked for, or EDI pushes from a repository other than an isolated copy or a registered clone.
 
 ## How we got here
 
@@ -118,3 +118,4 @@ When the deny-list is reworked, which the captain has asked for, or EDI pushes f
 - 04/11/2026: gitleaks reported nothing for a generated AWS key that spelt FALSE, since its global allowlist matches a value that starts with true, holds false or ends in null, whatever the case, so a generated secret is drawn again until that allowlist no longer lets it through (EDI-177).
 - 24/11/2026: a project's story files carried the captain into its tracker, copied from the briefs, so a push, a request's text and a tracker write of any project but EDI are refused when they carry "captain", "commander" or an internal decision or question code, on the captain's word of 9 November 2026 (EDI-237).
 - 01/12/2026: a merged request carried a "Generated with" line the pipeline's agent wrote after the done, and others carried home paths, the word "brief" and decision codes, so one list of attribution lines serves the commit hook and the text check of every project, the vocabulary gains "brief", a delivered request's text is read again whenever its head or text changes, and every agent EDI starts runs with attribution off, on the captain's word of 24 November 2026 and his answer Q6 A (EDI-331).
+- 04/12/2026: the validation's Publish stage composes the request's text, checks it and the outgoing commits in the core, and only then pushes from the registered clone and posts or updates the request (EDI-147).

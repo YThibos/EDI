@@ -149,6 +149,22 @@ class GitLabForgeTest {
     }
 
     @Test
+    void updatesTheTitleAndDescriptionOfAMergeRequestOnlyAsTheBoundAccount() throws IOException {
+        MergeRequestAddress address = new MergeRequestAddress(FORGE.repository(), 5);
+        RequestText text = new RequestText("HRN-3 Fit the lamp", "The brass lamp.");
+        standIns.answering("api-user", "{\"username\":\"someone-else\"}");
+
+        assertThatThrownBy(() -> forge.updateText(FORGE, address, text)).isInstanceOf(Refusal.class)
+                .hasMessageContaining("glab is logged in to forge.example.org as someone-else");
+        assertThat(standIns.calls()).noneMatch(call -> call.startsWith("mr update"));
+
+        standIns.answering("api-user", "{\"username\":\"example-owner\"}");
+        forge.updateText(FORGE, address, text);
+        assertThat(standIns.calls()).last().isEqualTo("mr update 5 -R https://forge.example.org/team/harness --title HRN-3 Fit the lamp"
+                + " --description The brass lamp. --yes");
+    }
+
+    @Test
     void neitherNeedsAWorkflowScopeNorBindsGitTransport() {
         assertThat(forge.mayChangeWorkflows(FORGE)).isTrue();
         assertThat(forge.credentialHelperFor(FORGE)).isEmpty();

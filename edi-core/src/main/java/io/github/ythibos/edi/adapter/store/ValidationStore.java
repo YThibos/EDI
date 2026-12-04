@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
+import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.CommandEvidence;
@@ -18,6 +19,7 @@ import io.github.ythibos.edi.domain.validation.FindingAction;
 import io.github.ythibos.edi.domain.validation.FindingAnswer;
 import io.github.ythibos.edi.domain.validation.FindingKey;
 import io.github.ythibos.edi.domain.validation.FindingSeverity;
+import io.github.ythibos.edi.domain.validation.Publication;
 import io.github.ythibos.edi.domain.validation.ReviewScope;
 import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.StageState;
@@ -76,15 +78,69 @@ public class ValidationStore {
     }
 
     public List<ValidationId> verifying() {
+        return runningAt(StageName.VERIFY);
+    }
+
+    public List<ValidationId> publishing() {
+        return runningAt(StageName.PUBLISH);
+    }
+
+    public void savePublication(ValidationId id, Publication publication) {
+        store.sql("""
+                        insert into validation_publication (validation_id, title, description, published_head, posted_title, posted_description)
+                        values (:id, :title, :description, :head, :postedTitle, :postedDescription)
+                        on conflict (validation_id) do update set title = excluded.title, description = excluded.description,
+                            published_head = excluded.published_head, posted_title = excluded.posted_title,
+                            posted_description = excluded.posted_description""")
+                .param("id", id.value())
+                .param("title", publication.composed().title())
+                .param("description", publication.composed().description())
+                .param("head", publication.publishedHead())
+                .param("postedTitle", publication.postedBeside().map(RequestText::title).orElse(null))
+                .param("postedDescription", publication.postedBeside().map(RequestText::description).orElse(null))
+                .update();
+    }
+
+    public Optional<Publication> publicationOf(ValidationId id) {
+        return store.sql("""
+                        select title, description, published_head, posted_title, posted_description from validation_publication
+                        where validation_id = :id""")
+                .param("id", id.value())
+                .query((row, _) -> new Publication(
+                        new RequestText(row.getString("title"), row.getString("description")),
+                        row.getString("published_head"),
+                        postedTextOf(row)))
+                .optional();
+    }
+
+    public Optional<String> publishedHeadOf(TaskId task) {
+        return store.sql("""
+                        select publication.published_head from validation
+                        join validation_publication publication on publication.validation_id = validation.id
+                        where validation.id = (select max(id) from validation where task_id = :task and role = :record)
+                          and validation.outcome = :passed and publication.published_head is not null""")
+                .param("task", task.value())
+                .param("record", ValidationRole.RECORD.word())
+                .param("passed", ValidationOutcome.PASSED.words())
+                .query((row, _) -> row.getString("published_head"))
+                .optional();
+    }
+
+    private List<ValidationId> runningAt(StageName stage) {
         return store.sql("""
                         select validation.id from validation
-                        join validation_stage verify on verify.validation_id = validation.id and verify.name = :verify and verify.state = :running
+                        join validation_stage running on running.validation_id = validation.id and running.name = :stage and running.state = :running
                         where validation.outcome = :outcome order by validation.id""")
-                .param("verify", StageName.VERIFY.word())
+                .param("stage", stage.word())
                 .param("running", StageState.RUNNING.word())
                 .param("outcome", ValidationOutcome.RUNNING.words())
                 .query((row, _) -> new ValidationId(row.getLong("id")))
                 .list();
+    }
+
+    private static RequestText postedTextOf(ResultSet row) throws SQLException {
+        String title = row.getString("posted_title");
+        return title == null ? null : new RequestText(title, row.getString("posted_description"));
     }
 
     private void saveTheValidation(Validation validation) {

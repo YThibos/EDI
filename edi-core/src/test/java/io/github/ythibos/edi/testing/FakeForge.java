@@ -32,6 +32,7 @@ public final class FakeForge implements Forge {
     private final Map<String, String> pushedHeads = new HashMap<>();
     private final List<DraftProposal> openedDrafts = new ArrayList<>();
     private final Map<Integer, RequestText> texts = new HashMap<>();
+    private final List<MergeRequestAddress> updatedTexts = new ArrayList<>();
     private final Set<MergeRequestAddress> unreachable = new HashSet<>();
     private boolean workflowScope = true;
     private int lastNumber;
@@ -94,6 +95,17 @@ public final class FakeForge implements Forge {
     public synchronized RequestText textOf(RegisteredForge forge, MergeRequestAddress address) {
         view(forge, address);
         return texts.getOrDefault(address.number(), new RequestText("", ""));
+    }
+
+    @Override
+    public synchronized void updateText(RegisteredForge forge, MergeRequestAddress address, RequestText text) {
+        view(forge, address);
+        updatedTexts.add(address);
+        texts.put(address.number(), text);
+    }
+
+    public synchronized List<MergeRequestAddress> updatedTexts() {
+        return List.copyOf(updatedTexts);
     }
 
     public synchronized void describes(MergeRequestAddress address, RequestText text) {

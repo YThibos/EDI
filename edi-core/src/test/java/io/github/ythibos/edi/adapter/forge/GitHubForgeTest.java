@@ -187,6 +187,16 @@ class GitHubForgeTest {
     }
 
     @Test
+    void updatesTheTitleAndDescriptionOfAPullRequestUnderTheBoundAccountWithItsBodyOnStandardInput() throws IOException {
+        forge.updateText(FORGE, new MergeRequestAddress(FORGE.repository(), 7), new RequestText("HRN-3 Fit the lamp", "The brass lamp.\nAt the bow."));
+
+        assertThat(standIns.calls()).containsExactly("auth token --hostname github.com --user example-owner",
+                "pr edit 7 --repo github.com/example-owner/harness --title HRN-3 Fit the lamp --body-file -");
+        assertThat(standIns.tokens()).endsWith(ForgeStandIns.TOKEN);
+        assertThat(standIns.body()).isEqualTo("The brass lamp.\nAt the bow.");
+    }
+
+    @Test
     void knowsWhetherTheBoundAccountMayChangeWorkflows() throws IOException {
         standIns.answering("auth-status", """
                 {"hosts":{"github.com":[{"login":"someone-else","scopes":"repo, workflow"},{"login":"example-owner","scopes":"gist, repo"}]}}""");

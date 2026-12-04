@@ -6,7 +6,8 @@ import java.util.Locale;
 public enum StageName {
     BASE_SYNC("BaseSync"),
     REVIEW("Review"),
-    VERIFY("Verify");
+    VERIFY("Verify"),
+    PUBLISH("Publish");
 
     private final String word;
 
@@ -37,6 +38,6 @@ public enum StageName {
     }
 
     public boolean isAnsweredByTheWorker() {
-        return this != BASE_SYNC;
+        return this == REVIEW || this == VERIFY;
     }
 }

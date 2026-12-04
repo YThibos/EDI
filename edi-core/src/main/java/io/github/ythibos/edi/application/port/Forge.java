@@ -25,6 +25,8 @@ public interface Forge {
 
     RequestText textOf(RegisteredForge forge, MergeRequestAddress address);
 
+    void updateText(RegisteredForge forge, MergeRequestAddress address, RequestText text);
+
     boolean mayChangeWorkflows(RegisteredForge forge);
 
     Optional<String> credentialHelperFor(RegisteredForge forge);

@@ -91,6 +91,12 @@ public class GitHubForge implements Forge {
     }
 
     @Override
+    public void updateText(RegisteredForge forge, MergeRequestAddress address, RequestText text) {
+        asTheBoundAccount(forge, ForgeCommand.GH_PR_EDIT, List.of(String.valueOf(address.number()), "--repo", repositoryOf(forge),
+                "--title", text.title(), "--body-file", "-"), text.description());
+    }
+
+    @Override
     public boolean mayChangeWorkflows(RegisteredForge forge) {
         String status = calls.run(ForgeCommand.GH_AUTH_STATUS, List.of("--hostname", forge.repository().host(), "--json", "hosts"), Map.of(), null);
         return StreamSupport.stream(json.readTree(status).path("hosts").path(forge.repository().host()).spliterator(), false)
