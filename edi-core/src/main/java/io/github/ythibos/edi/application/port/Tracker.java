@@ -24,6 +24,8 @@ public interface Tracker {
 
     void fill(WorkKey key, TicketDraft draft);
 
+    void describe(WorkKey key, String description);
+
     Ticket verified(WorkKey key);
 
     Optional<Ticket> found(WorkKey key);

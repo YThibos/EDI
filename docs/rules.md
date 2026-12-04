@@ -107,7 +107,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `spark.sorted-once` | `Spark`, `SparkSorting` | A spark is sorted once, and a dropped spark says why. |
 | `tracker.configured` | `JiraProjects`, `JiraTracker`, `KeysFile`, `NoWorkflow`, `TrackedProject`, `TrackerSettings`, `Trackers` | A tracker is reached only with the settings and keys this machine names for it. |
 | `tracker.answered` | `JiraCalls`, `JiraTracker`, `NothingFound`, `WalkTicket` | A tracker call that is refused or finds nothing is reported, never taken as done. |
-| `tracker.ticket-update` | `FollowTickets`, `TicketProposals` | A ticket update the tracker refuses is recorded, and the work goes on without it. |
+| `tracker.ticket-update` | `FollowTickets`, `PushStory`, `TicketProposals` | A ticket update the tracker refuses is recorded, and the work goes on without it. |
 | `tracker.text-clean` | `PlainlyWordedTracker` | Text written to a project's tracker never carries internal vocabulary. |
 | `wake.one-wake-stream` | `StreamPoll`, `WaitController`, `WaitForWakes`, `WakeStreams` | The primary session has exactly one live wake stream. |
 | `wake.wait-read` | `WaitCommand` | edi wait runs only where its output is read. |

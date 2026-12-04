@@ -98,6 +98,12 @@ public class JiraTracker implements Tracker {
     }
 
     @Override
+    public void describe(WorkKey key, String description) {
+        ObjectNode fields = json.createObjectNode().put("description", description);
+        calls.write(settings(), "PUT", API + "/issue/" + key, withFields(fields), "the description of " + key);
+    }
+
+    @Override
     public Ticket verified(WorkKey key) {
         return ticketOf(calls.read(settings(), API + "/issue/" + key, Map.of("fields", TICKET_FIELDS), "the ticket " + key));
     }

@@ -44,6 +44,11 @@ public class GitHubIssuesTracker implements Tracker {
     }
 
     @Override
+    @SuppressWarnings("java:S1186") // the issue is the story, so there is no other description to write
+    public void describe(WorkKey key, String description) {
+    }
+
+    @Override
     public Ticket verified(WorkKey key) {
         return Ticket.keyedOnly(key);
     }

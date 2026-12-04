@@ -49,6 +49,7 @@ import io.github.ythibos.edi.domain.task.HoldKind;
 import io.github.ythibos.edi.domain.task.HoldUntil;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.tracker.StoryPush;
 import io.github.ythibos.edi.domain.tracker.Ticket;
 import io.github.ythibos.edi.domain.tracker.TicketSettlement;
 import io.github.ythibos.edi.domain.validation.Finding;
@@ -252,10 +253,21 @@ class ConfirmationTextTest {
         assertThat(text.text(new Confirmation.DraftDelivered(new DeliveredDraft(delivery, true)))).isEqualTo(
                 "Opened the draft https://github.com/example-owner/harness/pull/7 for lantern; you watch it until the captain merges it.\n");
         assertThat(text.text(new Confirmation.DraftDelivered(new DeliveredDraft(delivery, false)))).startsWith("Recorded the open draft ");
-        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, delivery.observed(merged, new BaseBranch("main"), Instant.parse("2026-10-16T10:00:00Z")), new CleanUp(true, null, false))))).isEqualTo(
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, delivery.observed(merged, new BaseBranch("main"), Instant.parse("2026-10-16T10:00:00Z")), new CleanUp(true, null, false), Optional.empty())))).isEqualTo(
                 "Recorded the merge of https://github.com/example-owner/harness/pull/7 as 3333; lantern is cleaned up and done.\n");
-        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(false, "a commit is not landed", false)))))
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(false, "a commit is not landed", false), Optional.empty()))))
                 .isEqualTo("The captain merged lantern locally; lantern is not cleaned up yet: a commit is not landed\n");
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(true, null, false),
+                Optional.of(new StoryPush.Pushed(WorkKey.parse("HRN-3"), "stories/HRN-3.md")))))).isEqualTo(
+                "The captain merged lantern locally; lantern is cleaned up and done. The story of HRN-3 was pushed to its ticket from stories/HRN-3.md.\n");
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(true, null, false),
+                Optional.of(new StoryPush.Skipped(WorkKey.parse("HRN-3"), "no story file in the story directory is named after HRN-3")))))).isEqualTo(
+                "The captain merged lantern locally; lantern is cleaned up and done."
+                        + " The story of HRN-3 was not pushed: no story file in the story directory is named after HRN-3.\n");
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(true, null, false),
+                Optional.of(new StoryPush.Failed(WorkKey.parse("HRN-3"), "JIRA cannot be reached")))))).isEqualTo(
+                "The captain merged lantern locally; lantern is cleaned up and done."
+                        + " The push of the story of HRN-3 failed, and is recorded on the task and in the turn report: JIRA cannot be reached\n");
         assertThat(text.text(new Confirmation.CleanedUp(PresenterFixtures.lantern()))).isEqualTo(
                 "Cleaned up lantern: its work is landed, its isolated copy and branch are removed, and the task is done.\n");
     }

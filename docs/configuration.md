@@ -44,6 +44,7 @@ A project's entry names:
 - its `delivery`, `draft-review` (the default) or `local-branch` with a `captainCheckout` (see [Delivery](delivery.md));
 - its `tracker`, `{ kind: jira|edi|github|none, projectKey: KEY }`;
 - its `login`, the Claude login its workers run on, `default` when the entry names none (see [Claude logins](#claude-logins));
+- `storyDirectory`, the directory of its repository that holds its story files, which a merged task's ticket takes its description from when the tracker is JIRA ([trackers-and-time](trackers-and-time.md));
 - `production`, the branch its released work reaches, which `edi tracker drift` compares its Done tickets with ([trackers-and-time-booking](decisions/trackers-and-time-booking.md));
 - `craftRules: true` when its briefs carry the craftsmanship rules;
 - `nativeBuild`, the command of its local native build, when its briefs say when a change needs one ([local-native-builds](decisions/local-native-builds.md));

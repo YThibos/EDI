@@ -233,6 +233,10 @@ public class Git {
         return path.equals(BUILD_FILE) || path.endsWith("/" + BUILD_FILE);
     }
 
+    public List<String> pathsUnder(Path repository, String revision, String directory) {
+        return nulSeparated(git(repository, "ls-tree", "-r", "-z", "--name-only", revision, "--", directory + "/")).stream().sorted().toList();
+    }
+
     public String contentAt(Path repository, String commit, String path) {
         return git(repository, "show", commit + ":" + path);
     }

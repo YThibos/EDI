@@ -21,6 +21,8 @@ import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerResumed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StageFinished;
+import io.github.ythibos.edi.domain.event.DomainEvent.StoryNotPushed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StoryPushed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationPassed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
@@ -416,6 +418,8 @@ public class EventLog {
             case TicketUpdateRefused refused -> payload.put("key", refused.key().toString())
                     .put("update", refused.update())
                     .put("because", refused.because());
+            case StoryPushed pushed -> payload.put("key", pushed.key().toString()).put("file", pushed.file());
+            case StoryNotPushed notPushed -> payload.put("key", notPushed.key().toString()).put("because", notPushed.because());
             case ResearchQueuedFirst queued -> payload.put("research", queued.research().value()).put("category", queued.category().value());
             case ReviewCounted counted -> payload.put("rounds", counted.review().rounds()).put("findings", counted.review().findings());
             case RecheckAsked asked -> payload.put("number", asked.number().toString()).put("note", asked.note());
