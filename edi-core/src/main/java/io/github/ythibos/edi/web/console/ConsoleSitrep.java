@@ -17,6 +17,7 @@ public record ConsoleSitrep(
         List<Card> decisions,
         List<Board> boards,
         List<Review> reviews,
+        List<Step> steps,
         List<Question> workerQuestions,
         DealtWithShown dealtWith,
         List<Ongoing> ongoing,
@@ -33,6 +34,7 @@ public record ConsoleSitrep(
         decisions = List.copyOf(decisions);
         boards = List.copyOf(boards);
         reviews = List.copyOf(reviews);
+        steps = List.copyOf(steps);
         workerQuestions = List.copyOf(workerQuestions);
         ongoing = List.copyOf(ongoing);
         finishing = List.copyOf(finishing);
@@ -72,6 +74,9 @@ public record ConsoleSitrep(
     }
 
     public record Review(String task, String title, List<String> projects, String url, String stackedOn, AfterLanding afterLanding) {
+    }
+
+    public record Step(String call, String task, String title, List<String> projects, int number, String text) {
     }
 
     public record AfterLanding(List<String> steps, String landingOrder) {

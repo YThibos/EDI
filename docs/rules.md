@@ -85,6 +85,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `delivery.review-report` | `ReportReview`, `ReviewReport` | A review is reported once, by the reviewer of a running review, as findings that each name a severity, a description and an action. |
 | `delivery.validation-answer` | `AnswerFindings`, `Finding`, `FindingAnswer`, `StartValidation`, `Validation`, `ValidationStage` | A finding of a validation of record is answered once by its task's worker, as fixed after a commit on top or dismissed with a reason, never an ask-captain finding dismissed, and the next validation starts only once every fix finding is answered. |
 | `delivery.not-merged-yet` | `DeliverDraft` | A merged request is followed, never delivered again. |
+| `delivery.steps-after-landing` | `StepsAfterLanding` | A merged task's steps after the merge stay on the captain's list until he says he did each one. |
 | `delivery.recorded` | `DeliverDraft`, `DeliveryRecords`, `FollowMerges` | Only a recorded delivery is followed. |
 | `delivery.request-followed` | `FollowMerges` | A merge is followed only in the registered repository, and only once the forge shows it merged into the base branch. |
 | `publish.outgoing-clean` | `DeliverDraft`, `PublishCheckController` | Nothing outgoing carries a secret, a denied term, a personal path, a network address, a SNAPSHOT version or, for a project other than EDI, internal vocabulary. |

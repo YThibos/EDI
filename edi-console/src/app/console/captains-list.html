@@ -4,15 +4,15 @@
   }
   <ul class="sr-list__entries">
     @for (entry of entries(); track entry.key) {
-      <li class="sr-entry" [class.sr-entry--stops]="stopsAWorker(entry)" [class.sr-entry--dealt]="entry.dealtWith" [class.sr-entry--open]="expanded() === entry.key">
+      <li class="sr-entry" [class.sr-entry--stops]="stopsAWorker(entry)" [class.sr-entry--dealt]="entry.dealtWith" [class.sr-entry--tickable]="canBeTicked(entry)" [class.sr-entry--open]="expanded() === entry.key">
         <div class="sr-entry__line">
           <input
             class="sr-entry__tick"
             type="checkbox"
             [checked]="ticking() === entry.key"
-            [disabled]="!entry.dealtWith || ticking() !== null"
-            [attr.aria-label]="entry.dealtWith ? 'Tick ' + entry.key + ' off the list' : entry.key + ' waits on you; it ticks off once dealt with'"
-            [attr.title]="entry.dealtWith ? 'Tick it off the list' : 'Ticks off once dealt with'"
+            [disabled]="!canBeTicked(entry) || ticking() !== null"
+            [attr.aria-label]="canBeTicked(entry) ? 'Tick ' + entry.key + ' off the list' : entry.key + ' waits on you; it ticks off once dealt with'"
+            [attr.title]="canBeTicked(entry) ? 'Tick it off the list' : 'Ticks off once dealt with'"
             (change)="tick(entry)"
           />
           <div class="sr-entry__main">
@@ -53,6 +53,10 @@
               <div class="sr-entry__sub">ready for your review · {{ projectsOf(entry.review.projects, entry.review.task) }}{{ targetOf(entry.review.stackedOn) }}</div>
               <a class="sr-entry__link" [href]="entry.review.url" target="_blank" rel="noopener">{{ entry.review.url }}</a>
               <app-link-chips [links]="links()[entry.review.task]" />
+            } @else if (entry.kind === 'step') {
+              <div class="sr-entry__title"><a class="sr-row__open" [routerLink]="['/task', entry.step.task]">{{ entry.step.title }}</a></div>
+              <div class="sr-entry__sub">yours after the merge · step {{ entry.step.number }} · {{ projectsOf(entry.step.projects, entry.step.task) }}</div>
+              <p class="sr-entry__order">{{ entry.step.text }}</p>
             } @else if (entry.kind === 'settled-review') {
               <div class="sr-entry__title"><a class="sr-row__open" [routerLink]="['/task', entry.review.task]">{{ entry.review.title }}</a></div>
               <div class="sr-entry__sub">{{ entry.review.state }} · {{ projectsOf(entry.review.projects, entry.review.task) }}</div>
@@ -69,6 +73,8 @@
             <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>board</span>
           } @else if (entry.kind === 'review') {
             <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>review</span>
+          } @else if (entry.kind === 'step') {
+            <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>step</span>
           } @else if (entry.kind === 'settled-review') {
             <span class="sr-badge sr-badge--online"><span class="sr-badge__dot"></span>{{ entry.review.state }}</span>
           } @else if (entry.kind === 'answered') {

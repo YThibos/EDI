@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.PipelineStep;
 import io.github.ythibos.edi.domain.mechanical.ExpectedChange;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
@@ -231,8 +232,10 @@ final class BriefSections {
     private static String shipDone(BriefFacts facts) {
         return switch (facts.delivery()) {
             case DRAFT_REVIEW -> evidenceOfTheMergeRequest(facts) + "\n"
-                    + "In that note, put any steps that remain after the merge under `## Steps that remain after the merge`, and any order the merge"
-                    + " must keep under `## Merge order`; the sitrep page shows both with the review.\n"
+                    + "In that note, put the steps that remain after the merge under `## " + DeliveryNote.AFTER_THE_MERGE_HEADING
+                    + "`, one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "` when there is none; EDI refuses a done"
+                    + " without that section, and lists each step to the captain when the merge is recorded.\n"
+                    + "Put any order the merge must keep under `## Merge order`; the sitrep page shows it with the review.\n"
                     + "Then run `edi status done -- <the merge request's full URL>`.\n"
                     + "EDI accepts it only when the merge request from `" + facts.dispatch().branch() + "` to `" + facts.base()
                     + "` is open, as a draft or ready for review, or merged, at your last commit, and the branch adds no `-SNAPSHOT` version.";
