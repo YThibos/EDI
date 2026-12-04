@@ -12,6 +12,8 @@ No pushed `pom.xml` may carry a SNAPSHOT version (I-11), and a ship's done, whic
 A project's business team reads its tracker's stories and tasks and its wiki, where the project's story files and decision records are published, and on 9 November 2026 one project's story files held 73 references to the captain, copied from briefs that quote him; EDI's own way of addressing the captain, and its internal decision and question codes, must stay invisible to those readers, while in EDI's own repository they are part of the domain.
 A pull request's or merge request's title and description are published too, and the review of 29 October 2026 found internal addresses, hostnames, an account, home paths and work keys in 17 of 87 descriptions whose every commit had passed the guard.
 Everything is delivered in the captain's name alone, with no co-author, agent or tool attribution, in any repository (I-09).
+gitleaks 8.30.1 reads a file in a chunk of 100,000 bytes and then reads ahead up to 25,000 bytes for a blank line; when it finds none it cuts the file at that byte, mid-line, so a secret across the cut lands in two fragments and neither matches, and every later cut falls where its buffering leaves it (gitleaks issue 1651, open, with no release that fixes it).
+On 2 December 2026 a scan of one file of 100,000 generated keys missed 47 at those cuts in every run, while the push scan found all 100,000 committed in one commit and every key in 400 trials of 5,000 run side by side; the push misses EDI-168 saw came before EDI-177 and match the odds of a key drawn with FALSE in it.
 On 24 November 2026 the external pipeline's agent rewrote a merged request's description after its done and ended it with the coding assistant's "Generated with" line, and two other requests carried home paths, the word "brief" and decision and board codes copied from the task's notes into the pipeline's intent; the text check knew no attribution line, and nothing read a request's text again after the done.
 
 ## Decision
@@ -35,14 +37,16 @@ A generated secret is drawn again while the global allowlist of gitleaks' defaul
 
 A request's title and description pass the same guard before EDI posts or accepts them (`PublishCheck.checkText`, `TextVerdict`):
 
-- the gitleaks scan, over the title and the description written to a scan workspace (`Gitleaks.secretsIn(RequestText)`);
+- the gitleaks scan, over the title and the description written to a scan workspace (`Gitleaks.secretsIn(RequestText)`), which refuses a title or a description longer than the 100,000 bytes gitleaks reads whole, counted in UTF-8 bytes, as too long to scan, naming the part and the limit;
 - the deny-list, sparing the project's own names as for a push, on the title and every line of the description;
 - a home path, such as `/home/<name>`, `/Users/<name>`, `/root`, `/mnt/<drive>/Users/<name>` or `C:\Users\<name>` (`HomePaths`);
 - an IP address outside the documentation ranges (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 and 2001:db8::/32), loopback and private ranges included, and any host given with its port, such as `localhost:5490`, whatever the deny-list names (`NetworkAddresses`); a file name with its line number, such as `ApiTest.java:192`, is not a host;
 - an attribution line, for every project, EDI included: a "Generated with" line, a co-author trailer, a sign-off trailer naming a model, an agent or a tool, or the coding assistant's address (`AgentAttribution`);
 - for a project other than EDI, the internal-vocabulary check on the title and every line of the description.
 
-A finding names its place, `the title` or `line 3 of the description`, and its rule or deny-list entry, never the value.
+A finding names its place, `the title`, `the description` or `line 3 of the description`, and its rule or deny-list entry, never the value.
+The push scan needs no limit: `gitleaks git` reads each hunk of the outgoing commits whole, and `GitleaksTest` proves it with a key across gitleaks' first cut in a committed file, beside the refusals at, over and in multi-byte text past the limit.
+The request text is the only text the guard scans with gitleaks: a tracker write passes the internal-vocabulary check alone (`PlainlyWordedTracker`), and EDI posts no comment and writes no issue body, so no other text carries the limit.
 `AgentAttribution` is the one list of attribution lines: each entry names its commit rule and a pattern that Java and POSIX extended regular expressions read alike, matched without regard to case on a line stripped of its leading space.
 The request-text check and `DraftProposal` read it, and `WorktreeHooks` writes one check per entry into each copy's `commit-msg` hook, which refuses a commit message holding the line under the entry's rule: `commit.generated-with-line`, `commit.co-author-trailer`, `commit.model-sign-off` or `commit.assistant-address`.
 An internal-vocabulary finding is the exception: it names the word or code it found, which is never personal, and says to write "developer" instead, or to leave the code out and say the question and its answer in plain words.
@@ -74,6 +78,8 @@ A sentence in memory did not keep the captain out of a project's story files, si
 - A registry marking that selects the projects the list applies to - drops every term for an unmarked project, another account's name included.
 - A list that applies whole to every project - refuses an employer's own commits for naming their own hosts.
 - A per-project exemption list, or sparing a term that contains an own name - more configuration, or a broader term such as an employer's domain let through.
+- Scanning a long description in overlapping pieces that gitleaks reads whole, or as a commit in a throwaway repository with `gitleaks git` - machinery for a text no forge holds in practice, since GitHub accepts at most 65,536 characters.
+- Leaving the text scan as it is until a gitleaks release fixes the cut - a secret at a cut passes silently, and a silent miss becomes a refusal.
 - gitleaks alone, regular expressions in the list, or honouring a repository's gitleaks configuration - no personal terms, patterns mistyped into matching nothing, or a branch that switches the scan off.
 - The internal-vocabulary check on every added line of a project - refuses a project's own code, such as a field or a library named for a commander, which no tracker or wiki reader sees.
 - A story file known by its path - each project keeps its stories where it likes, while the `key:` line is what its sync script reads.
@@ -101,10 +107,14 @@ A sentence in memory did not keep the captain out of a project's story files, si
 - Bad: a SNAPSHOT version committed and then removed again before a push must be squashed out of the unpushed commits.
 - Bad: the parent's lines are found as the first `<parent>` to the first `</parent>` after it in the file, so a `pom.xml` that writes either in a comment above the real one may have its parent misplaced, which refuses the reference rather than admitting another line.
 - Bad: a commit already on the remote branch or in the base is not judged again by a push, so a tightened rule reaches it only through a ship's done and CI.
+- Good: a secret in a request text is found wherever it falls, since every part gitleaks scans fits in its first chunk.
+- Bad: a title or description longer than 100,000 bytes is refused even without a secret and must be shortened.
+- Bad: what the limit cannot contain: gitleaks skips a part whose first bytes it takes for a binary file or an archive, such as a description opening with `%PDF-` or `BZh`, and reports nothing for it; and in a push it scans no binary file, an archive included, since the guard sets no archive depth.
 
 ## When to revisit
 
 When the deny-list is reworked, which the captain has asked for, or EDI pushes from a repository other than an isolated copy or a registered clone.
+When a gitleaks release reads a file without cutting a line, which gitleaks issue 1651 tracks: the request text's size limit can then go.
 
 ## How we got here
 
@@ -118,4 +128,5 @@ When the deny-list is reworked, which the captain has asked for, or EDI pushes f
 - 04/11/2026: gitleaks reported nothing for a generated AWS key that spelt FALSE, since its global allowlist matches a value that starts with true, holds false or ends in null, whatever the case, so a generated secret is drawn again until that allowlist no longer lets it through (EDI-177).
 - 24/11/2026: a project's story files carried the captain into its tracker, copied from the briefs, so a push, a request's text and a tracker write of any project but EDI are refused when they carry "captain", "commander" or an internal decision or question code, on the captain's word of 9 November 2026 (EDI-237).
 - 01/12/2026: a merged request carried a "Generated with" line the pipeline's agent wrote after the done, and others carried home paths, the word "brief" and decision codes, so one list of attribution lines serves the commit hook and the text check of every project, the vocabulary gains "brief", a delivered request's text is read again whenever its head or text changes, and every agent EDI starts runs with attribution off, on the captain's word of 24 November 2026 and his answer Q6 A (EDI-331).
+- 02/12/2026: gitleaks cuts a file it reads at 100,000 bytes plus up to 25,000 bytes of look-ahead and misses a secret across the cut, which the push scan never does, so a request text longer than gitleaks reads whole is refused as too long to scan, answer B settled from the captain's rule that a silent miss becomes a refusal (EDI-170).
 - 04/12/2026: the validation's Publish stage composes the request's text, checks it and the outgoing commits in the core, and only then pushes from the registered clone and posts or updates the request (EDI-147).

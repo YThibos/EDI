@@ -45,8 +45,8 @@ class WorkerDetailTextTest {
                 fit-lamp#1, implementation, on claude-opus-5-5 at high
                 State: busy since 2026-10-15 09:31 UTC.
                 Last status, 2026-10-15 09:32 UTC: working
-                  Fitting the lamp.
-                  The bracket comes next.
+                  the worker's words: "Fitting the lamp.
+                  The bracket comes next."
                 Steers (0)
                 Pipeline: run run-7 at its review step, running.
                 """);
@@ -64,8 +64,8 @@ class WorkerDetailTextTest {
                 fit-lamp#1, implementation, on claude-opus-5-5 at high
                 State: busy since 2026-10-15 09:31 UTC.
                 Last status, 2026-10-15 09:32 UTC: needs-decision (lamp-colour)
-                  Brass or copper?
-                  The brass one is heavier.
+                  the worker's words: "Brass or copper?
+                  The brass one is heavier."
                 Open question lamp-colour: it waits on the primary since 2026-10-15 09:32 UTC; edi steer fit-lamp --resolves lamp-colour answers it.
                 Steers (2)
                   1  sent 2026-10-15 09:33 UTC, acknowledged 2026-10-15 09:34 UTC
@@ -75,6 +75,19 @@ class WorkerDetailTextTest {
                      Keep the old screws.
                 Pipeline: no run yet.
                 """);
+    }
+
+    @Test
+    void showsTheSettlementOfAQuestionAsEdisOwnWordsWithoutTheWorkersLabel() {
+        Worker settled = launched().promptSubmitted(AT.plusSeconds(60))
+                .reported(new StatusReport(StatusState.NEEDS_DECISION, COLOUR, null, "Brass or copper?"), AT.plusSeconds(120))
+                .settledBy(InboxMessage.sent(LAMP, 2, "Copper, polished.", COLOUR, AT.plusSeconds(180)), AT.plusSeconds(180));
+
+        assertThat(text.text(new WorkerDetail(settled, List.of(), null))).contains("""
+                Last status, 2026-10-15 09:33 UTC: resolved (lamp-colour)
+                  resolved by message 2
+                Steers (0)
+                """).doesNotContain("the worker's words");
     }
 
     @Test
@@ -88,7 +101,7 @@ class WorkerDetailTextTest {
                 State: idle since 2026-10-15 09:32 UTC.
                 Done check: accepted.
                 Last status, 2026-10-15 09:32 UTC: done
-                  The lamp is fitted.
+                  the worker's words: "The lamp is fitted."
                 Steers (0)
                 Pipeline: run run-8, passed.
                 """);

@@ -65,7 +65,7 @@ class WaitForWakesTest {
         assertThat(delivery.wakes()).extracting(queued -> queued.wake().kind()).containsExactly(WakeKind.NEEDS_DECISION);
         assertThat(delivery.ongoing()).isOne();
         assertThat(delivery.streamContinues()).isTrue();
-        assertThat(delivery.wakes().getFirst().wake().detail()).isEqualTo("(lamp) Brass or oil?");
+        assertThat(delivery.wakes().getFirst().wake().detail()).isEqualTo("(lamp) the worker's words: \"Brass or oil?\"");
     }
 
     @Test

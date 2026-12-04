@@ -86,6 +86,7 @@ public enum Rule {
             + " or dismissed with a reason, never an ask-captain finding dismissed, and the next validation starts only once every fix finding is"
             + " answered."),
     NOT_MERGED_YET(RuleArea.DELIVERY, "A merged request is followed, never delivered again."),
+    STEPS_AFTER_LANDING(RuleArea.DELIVERY, "A merged task's steps after the merge stay on the captain's list until he says he did each one."),
     DELIVERY_RECORDED(RuleArea.DELIVERY, "Only a recorded delivery is followed."),
     REQUEST_FOLLOWED(RuleArea.DELIVERY, "A merge is followed only in the registered repository, and only once the forge shows it merged into the base branch."),
     OUTGOING_CLEAN(RuleArea.PUBLISH, "Nothing outgoing carries a secret, a denied term, a personal path, a network address, a SNAPSHOT version or, for a project other than EDI, internal vocabulary."),

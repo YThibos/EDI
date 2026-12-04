@@ -60,8 +60,6 @@ import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.TestProcesses;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 import io.github.ythibos.edi.web.PresenterFixtures;
-import io.github.ythibos.edi.web.primary.SessionStartDigestText;
-import io.github.ythibos.edi.web.worker.WorkerListText;
 
 @DisplayName("4.5 Supervision and recovery")
 class SupervisionAndRecoveryTest {
@@ -99,7 +97,7 @@ class SupervisionAndRecoveryTest {
 
             assertThat(restarted.primarySessions().standingOf(afterTheRestart)).isEqualTo(Standing.PRIMARY);
             assertThat(digestOf(restarted, afterTheRestart)).isEqualTo(preCrashDigest)
-                    .contains("This session is the primary", "D1  choose-lamp  Which lamp?", "fit-lamp#1  idle since", "working: Fitting the brass lamp.",
+                    .contains("This session is the primary", "D1  choose-lamp  Which lamp?", "fit-lamp#1  idle since", "working, the worker's words: \"Fitting the brass lamp.\"",
                             "Queued: 1.");
         }
 
@@ -339,7 +337,7 @@ class SupervisionAndRecoveryTest {
             home.judgeWorkers().judge();
 
             assertThat(serving.entries().getFirst().health()).isEqualTo(new WorkerHealth.Dead(DeathCause.SERVER_CHANGED));
-            assertThat(PresenterFixtures.workerListText().text(serving)).contains("fit-lamp#1  dead: its tmux server changed", "working: Fitting the lamp.")
+            assertThat(PresenterFixtures.workerListText().text(serving)).contains("fit-lamp#1  dead: its tmux server changed", "working, the worker's words: \"Fitting the lamp.\"")
                     .doesNotContain("busy");
             assertThat(home.eventTypesOf(new TaskId("fit-lamp"))).containsOnlyOnce("WorkerDied");
         }

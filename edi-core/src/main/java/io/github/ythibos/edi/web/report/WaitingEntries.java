@@ -6,6 +6,7 @@ import java.util.stream.Stream;
 
 import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ReadyForReview;
+import io.github.ythibos.edi.application.fleet.StepAfterLandingWaiting;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.application.fleet.WaitingOnTheCaptain;
 import io.github.ythibos.edi.application.fleet.WorkerQuestion;
@@ -22,6 +23,7 @@ final class WaitingEntries {
                         waiting.decisions().stream().map(open -> call(open, wording, showing)),
                         waiting.boards().stream().map(board -> boardQuestions(board, wording)),
                         waiting.reviews().stream().map(ready -> review(ready, wording)),
+                        waiting.stepsAfterLanding().stream().map(waitingStep -> stepAfterLanding(waitingStep, wording)),
                         waiting.workerQuestions().stream().map(question -> workerWaiting(question, wording)))
                 .flatMap(Function.identity())
                 .toList();
@@ -49,7 +51,12 @@ final class WaitingEntries {
 
     private static DecisionZone.Entry review(ReadyForReview ready, TurnWording wording) {
         return new DecisionZone.Review(wording.projectsOf(ready.task()), wording.textOf(ready.task()), ready.delivery().address().url(),
-                ready.delivery().stackedOn());
+                ready.delivery().stackedOn(), ready.stepsAfterLanding());
+    }
+
+    private static DecisionZone.Entry stepAfterLanding(StepAfterLandingWaiting waiting, TurnWording wording) {
+        return new DecisionZone.AfterLanding(wording.projectsOf(waiting.task()), wording.textOf(waiting.task()), waiting.step().number(),
+                waiting.step().text(), waiting.step().call());
     }
 
     private static DecisionZone.Entry workerWaiting(WorkerQuestion question, TurnWording wording) {

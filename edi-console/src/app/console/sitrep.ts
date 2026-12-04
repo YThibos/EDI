@@ -9,6 +9,7 @@ export interface Sitrep {
   decisions: DecisionCard[];
   boards: WaitingBoard[];
   reviews: ReadyForReview[];
+  steps: StepAfterLanding[];
   workerQuestions: WorkerQuestion[];
   dealtWith: DealtWith;
   ongoing: OngoingTask[];
@@ -88,6 +89,15 @@ export interface ReadyForReview {
   url: string;
   stackedOn?: string | null;
   afterLanding: AfterLanding;
+}
+
+export interface StepAfterLanding {
+  call: string;
+  task: string;
+  title: string;
+  projects: string[];
+  number: number;
+  text: string;
 }
 
 export interface AfterLanding {

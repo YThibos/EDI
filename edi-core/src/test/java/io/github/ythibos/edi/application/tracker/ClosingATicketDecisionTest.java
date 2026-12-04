@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -16,19 +17,28 @@ import io.github.ythibos.edi.application.decision.AnsweredDecision;
 import io.github.ythibos.edi.application.decision.GivenAnswer;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
+import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.authority.Citation;
 import io.github.ythibos.edi.domain.decision.AnswerChannel;
 import io.github.ythibos.edi.domain.decision.Decision;
+import io.github.ythibos.edi.domain.decision.DecisionCard;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.decision.DecisionOption;
 import io.github.ythibos.edi.domain.decision.OptionKey;
+import io.github.ythibos.edi.domain.decision.Recommendation;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.SessionSource;
+import io.github.ythibos.edi.domain.project.ProjectKey;
 import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskState;
+import io.github.ythibos.edi.domain.tracker.ProjectTicket;
+import io.github.ythibos.edi.domain.tracker.Ticket;
 import io.github.ythibos.edi.domain.tracker.TicketDetails;
+import io.github.ythibos.edi.domain.tracker.TicketProposal;
 import io.github.ythibos.edi.domain.tracker.TicketSettlement;
 import io.github.ythibos.edi.testing.Cards;
 import io.github.ythibos.edi.testing.TestHome;
@@ -38,6 +48,9 @@ class ClosingATicketDecisionTest {
 
     private static final TaskId LAMPS = new TaskId("fix-lamps");
     private static final TaskReference THE_LAMPS = new TaskReference.ById(LAMPS);
+    private static final String BOOK_ON_SVC_40 = "Book it on SVC-40: Harbour lamps (To Do)";
+    private static final String CREATE_A_STORY = "Create a Story \"Fix the harbour lamps\" in SVC";
+    private static final String DROP_THIS_TASK = "Drop this task, with no ticket";
 
     @TempDir
     private Path directory;
@@ -180,6 +193,184 @@ class ClosingATicketDecisionTest {
         assertThat(keyed.closedDecision()).isEqualTo(ticket);
         assertThat(keyed.task().holds().openDecisions()).containsExactly(bulb);
         assertThat(home.decisions().open()).extracting(Decision::number).containsExactly(bulb);
+    }
+
+    @Test
+    void aTicketDecisionRaisedAgainKeepsItsNumberAndGainsTheDropOption() {
+        DecisionNumber ticket = home.decisions().ofTask(LAMPS).orElseThrow().number();
+        TicketProposal proposal = proposalOfTheLamps();
+        raisedBeforeTheDropOption(proposal);
+        assertThat(home.decisions().ofTask(LAMPS).orElseThrow().card().authorises(new OptionKey('C'), CaptainWordAct.DROP)).isFalse();
+
+        DecisionNumber raisedAgain = home.raiseDecision().raise(THE_LAMPS, proposal.card(), Actor.PRIMARY);
+
+        assertThat(raisedAgain).isEqualTo(ticket);
+        assertThat(home.decisions().open()).extracting(Decision::number).containsExactly(ticket);
+        assertThat(home.decisions().ofTask(LAMPS).orElseThrow().card().authorises(new OptionKey('C'), CaptainWordAct.DROP)).isTrue();
+    }
+
+    @Test
+    void aTicketDecisionRaisedAgainIsClosedByTheDropOptionItGained() {
+        TicketProposal proposal = proposalOfTheLamps();
+        raisedBeforeTheDropOption(proposal);
+        home.raiseDecision().raise(THE_LAMPS, proposal.card(), Actor.PRIMARY);
+        CallingSession session = session("C, drop it");
+
+        AnsweredDecision answered = home.answerDecision().answer(THE_LAMPS, new GivenAnswer("C, drop it", new OptionKey('C'), "", AnswerChannel.CHAT),
+                Actor.PRIMARY);
+
+        assertThat(answered.ticket()).isEqualTo(new TicketSettlement.DropChosen());
+        assertThat(home.dropTask().drop(THE_LAMPS, false, session, Actor.PRIMARY).task().state()).isEqualTo(TaskState.DROPPED);
+        assertThat(home.decisions().open()).isEmpty();
+    }
+
+    @Test
+    void refusesAHandWrittenTicketCardWithAnotherNumberOfOptions() {
+        DecisionCard handWritten = handWritten(option('A', CREATE_A_STORY), option('B', DROP_THIS_TASK, CaptainWordAct.DROP));
+
+        assertRefusedLeavingTheTicketDecisionAsItWas(THE_LAMPS, handWritten,
+                "The ticket decision for fix-lamps offers its proposal's own options, and this card differs: it offers 2 options, not 3.");
+    }
+
+    @Test
+    void refusesAHandWrittenTicketCardWithItsKeysInAnotherOrder() {
+        DecisionCard handWritten = handWritten(option('B', BOOK_ON_SVC_40), option('A', CREATE_A_STORY), option('C', DROP_THIS_TASK, CaptainWordAct.DROP));
+
+        assertRefusedLeavingTheTicketDecisionAsItWas(THE_LAMPS, handWritten, "The ticket decision for fix-lamps offers its proposal's own options,"
+                + " and this card differs: its option 1 is B \"" + BOOK_ON_SVC_40 + "\", not A \"" + BOOK_ON_SVC_40 + "\".");
+    }
+
+    @Test
+    void refusesAHandWrittenTicketCardWhoseOptionAuthorisesAnotherAct() {
+        DecisionCard handWritten = handWritten(option('A', BOOK_ON_SVC_40), option('B', CREATE_A_STORY, CaptainWordAct.DROP), option('C', DROP_THIS_TASK));
+
+        assertRefusedLeavingTheTicketDecisionAsItWas(THE_LAMPS, handWritten, "The ticket decision for fix-lamps offers its proposal's own options,"
+                + " and this card differs: its option 2 is B \"" + CREATE_A_STORY + "\" authorising drop, not B \"" + CREATE_A_STORY + "\".");
+    }
+
+    @Test
+    void refusesAHandWrittenTicketCardThatSwapsTheBookingAndTheCreation() {
+        DecisionCard handWritten = handWritten(option('A', CREATE_A_STORY), option('B', BOOK_ON_SVC_40), option('C', DROP_THIS_TASK, CaptainWordAct.DROP));
+
+        assertRefusedLeavingTheTicketDecisionAsItWas(THE_LAMPS, handWritten, "The ticket decision for fix-lamps offers its proposal's own options,"
+                + " and this card differs: its option 1 is A \"" + CREATE_A_STORY + "\", not A \"" + BOOK_ON_SVC_40 + "\".");
+    }
+
+    @Test
+    void refusesAHandWrittenTicketCardThatBooksOnAnotherTicket() {
+        String bookOnSvc41 = "Book it on SVC-41: Harbour lamps (To Do)";
+        DecisionCard handWritten = handWritten(option('A', bookOnSvc41), option('B', CREATE_A_STORY), option('C', DROP_THIS_TASK, CaptainWordAct.DROP));
+
+        assertRefusedLeavingTheTicketDecisionAsItWas(THE_LAMPS, handWritten, "The ticket decision for fix-lamps offers its proposal's own options,"
+                + " and this card differs: its option 1 is A \"" + bookOnSvc41 + "\", not A \"" + BOOK_ON_SVC_40 + "\".");
+    }
+
+    @Test
+    void refusesToRaiseTheTicketDecisionAgainByItsNumberUnderAnotherTitle() {
+        DecisionNumber ticket = home.decisions().ofTask(LAMPS).orElseThrow().number();
+        DecisionCard retitled = new DecisionCard("Which ticket for the lamps?", "Which ticket do the lamps book on?",
+                List.of(option('A', DROP_THIS_TASK, CaptainWordAct.DROP), option('B', CREATE_A_STORY)), new Recommendation(new OptionKey('A'), "it is cheapest"));
+
+        assertRefusedLeavingTheTicketDecisionAsItWas(new TaskReference.ByDecision(ticket), retitled,
+                "The ticket decision for fix-lamps is raised again only under its proposal's title: Ticket for \"Fix the harbour lamps\".");
+    }
+
+    @Test
+    void raisesAHandWrittenTicketCardCarryingTheProposalsOwnOptionsUnderItsNumber() {
+        DecisionNumber ticket = home.decisions().ofTask(LAMPS).orElseThrow().number();
+        DecisionCard handWritten = handWritten(option('A', BOOK_ON_SVC_40), option('B', CREATE_A_STORY), option('C', DROP_THIS_TASK, CaptainWordAct.DROP));
+
+        DecisionNumber raisedAgain = home.raiseDecision().raise(THE_LAMPS, handWritten, Actor.PRIMARY);
+
+        assertThat(raisedAgain).isEqualTo(ticket);
+        assertThat(home.decisions().ofTask(LAMPS).orElseThrow().card()).isEqualTo(handWritten);
+    }
+
+    @Test
+    void raisesTheProposalsOwnCardAtIntake() {
+        assertThat(home.decisions().ofTask(LAMPS).orElseThrow().card()).isEqualTo(proposalOfTheLamps().card());
+    }
+
+    @Test
+    void raisesTheProposalsOwnCardAgainAfterARefusedChoiceAndItsDropStillDrops() {
+        home.jira().failsNextWith(new Refusal(Rule.TRACKER_ANSWERED, "JIRA found nothing for the ticket SVC-40 (HTTP 404)."));
+        AnsweredDecision refused = home.answerDecision().answer(THE_LAMPS, new GivenAnswer("A", new OptionKey('A'), "", AnswerChannel.CHAT),
+                Actor.PRIMARY);
+        Decision raisedAgain = home.decisions().open().getFirst();
+
+        AnsweredDecision dropped = home.answerDecision().answer(new TaskReference.ByDecision(raisedAgain.number()),
+                new GivenAnswer("C, drop it", new OptionKey('C'), "", AnswerChannel.CHAT), Actor.PRIMARY);
+
+        assertThat(refused.ticket()).isEqualTo(new TicketSettlement.AskedAgain("JIRA found nothing for the ticket SVC-40 (HTTP 404)."));
+        assertThat(raisedAgain.card().options()).isEqualTo(proposalOfTheLamps().card().options());
+        assertThat(dropped.ticket()).isEqualTo(new TicketSettlement.DropChosen());
+        assertThat(home.jira().created()).isEmpty();
+    }
+
+    @Test
+    void theBookingOptionKeysTheTaskOnTheTicketItNames() {
+        assertThat(home.decisions().ofTask(LAMPS).orElseThrow().card().optionOf(new OptionKey('A')).text()).isEqualTo(BOOK_ON_SVC_40);
+
+        home.answerDecision().answer(THE_LAMPS, new GivenAnswer("A", new OptionKey('A'), "", AnswerChannel.CHAT), Actor.PRIMARY);
+
+        assertThat(home.tasks().get(LAMPS).intake().workKey()).isEqualTo(WorkKey.parse("SVC-40"));
+        assertThat(home.jira().created()).isEmpty();
+    }
+
+    @Test
+    void theCreateOptionCreatesTheDraftedTicket() {
+        assertThat(home.decisions().ofTask(LAMPS).orElseThrow().card().optionOf(new OptionKey('B')).text()).isEqualTo(CREATE_A_STORY);
+
+        home.answerDecision().answer(THE_LAMPS, new GivenAnswer("B, create it", new OptionKey('B'), "", AnswerChannel.CHAT), Actor.PRIMARY);
+
+        assertThat(home.jira().created()).singleElement().satisfies(draft -> assertThat(draft.summary()).isEqualTo("Fix the harbour lamps"));
+        assertThat(home.tasks().get(LAMPS).intake().workKey()).isEqualTo(keyJiraIssuedFor("Fix the harbour lamps"));
+    }
+
+    private WorkKey keyJiraIssuedFor(String summary) {
+        return home.jira().ticketsOf(new ProjectKey("SVC")).stream()
+                .map(ProjectTicket::ticket)
+                .filter(ticket -> ticket.summary().equals(summary))
+                .map(Ticket::key)
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private TicketProposal proposalOfTheLamps() {
+        return home.ticketProposalStore().of(LAMPS).orElseThrow().proposal();
+    }
+
+    private void raisedBeforeTheDropOption(TicketProposal proposal) {
+        Decision open = home.decisions().ofTask(LAMPS).orElseThrow();
+        home.decisions().save(open.reraised(withoutTheDrop(proposal.card()), home.clock().now()));
+    }
+
+    private DecisionCard handWritten(DecisionOption... options) {
+        return new DecisionCard(proposalOfTheLamps().card().title(), "Which ticket do the lamps book on?", List.of(options),
+                new Recommendation(new OptionKey('A'), "it matches the work"));
+    }
+
+    private static DecisionOption option(char key, String text) {
+        return new DecisionOption(new OptionKey(key), text);
+    }
+
+    private static DecisionOption option(char key, String text, CaptainWordAct authorises) {
+        return new DecisionOption(new OptionKey(key), text, authorises);
+    }
+
+    private void assertRefusedLeavingTheTicketDecisionAsItWas(TaskReference reference, DecisionCard handWritten, String reason) {
+        Decision before = home.decisions().ofTask(LAMPS).orElseThrow();
+        Task heldBefore = home.tasks().get(LAMPS);
+
+        assertThatThrownBy(() -> home.raiseDecision().raise(reference, handWritten, Actor.PRIMARY)).isInstanceOfSatisfying(Refusal.class,
+                refusal -> assertThat(refusal.rule()).isEqualTo(Rule.TICKET_CHOICE)).hasMessage(reason);
+        assertThat(home.decisions().open()).containsExactly(before);
+        assertThat(home.tasks().get(LAMPS).holds()).isEqualTo(heldBefore.holds());
+    }
+
+    private static DecisionCard withoutTheDrop(DecisionCard card) {
+        return new DecisionCard(card.title(), card.context(), card.options().stream().filter(option -> !option.authorises(CaptainWordAct.DROP)).toList(),
+                card.recommendation());
     }
 
     private CallingSession session(String typed) {

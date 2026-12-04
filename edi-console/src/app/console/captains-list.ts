@@ -3,7 +3,7 @@ import { Component, inject, input, linkedSignal, output, signal } from '@angular
 import { RouterLink } from '@angular/router';
 
 import { refusalOf } from './answer-sentence';
-import { ListEntry, callOf, opensFurther, stopsAWorker } from './captains-list-entries';
+import { ListEntry, callOf, canBeTicked, opensFurther, stopsAWorker } from './captains-list-entries';
 import { ConsoleApi } from './console-api';
 import { DecisionCardView } from './decision-card';
 import { LinkChips } from './link-chips';
@@ -34,6 +34,7 @@ export class CaptainsList {
   protected readonly ticking = signal<string | null>(null);
   protected readonly refusal = signal<string | null>(null);
   protected readonly opensFurther = opensFurther;
+  protected readonly canBeTicked = canBeTicked;
   protected readonly projectsOf = projectsOf;
 
   protected toggle(entry: ListEntry): void {

@@ -119,6 +119,7 @@ import io.github.ythibos.edi.application.delivery.PushedWorkCheck;
 import io.github.ythibos.edi.application.delivery.RecountTaskCosts;
 import io.github.ythibos.edi.application.delivery.RequestStages;
 import io.github.ythibos.edi.application.delivery.RequestTextWatch;
+import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
 import io.github.ythibos.edi.application.delivery.TaskCosts;
 import io.github.ythibos.edi.application.dispatch.AwayLimit;
 import io.github.ythibos.edi.application.dispatch.DispatchTask;
@@ -264,6 +265,7 @@ public final class TestHome {
     public static final Instant START = Instant.parse("2026-10-15T09:00:00Z");
 
     private final EdiHome home;
+    private boolean requiringDeliveryNotes;
     private final JdbcClient jdbc;
     private final TransactionTemplate transaction;
     private final TaskStore tasks;
@@ -585,7 +587,7 @@ public final class TestHome {
     }
 
     public RaiseDecision raiseDecision() {
-        return new RaiseDecision(tasks, decisions, events, clock, transaction);
+        return new RaiseDecision(tasks, decisions, ticketProposals, events, clock, transaction);
     }
 
     public DecisionRoundQuery decisionRounds() {
@@ -637,7 +639,7 @@ public final class TestHome {
     }
 
     public FleetSnapshotQuery fleetSnapshot() {
-        return new FleetSnapshotQuery(tasks, decisions, workers, pipelineRuns, deliveries, inbox, boards, events, clock, transaction);
+        return new FleetSnapshotQuery(tasks, decisions, workers, pipelineRuns, deliveries, inbox, boards, events, deliveryNotes(), stepsAfterLanding(), clock, transaction);
     }
 
     public ForkMigrationPlanner forkMigrationPlanner() {
@@ -860,7 +862,7 @@ public final class TestHome {
     }
 
     public DoneClaims doneClaims() {
-        return new DoneClaims(workerContext(), git, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), observePipelines(), events, clock,
+        return new DoneClaims(workerContext(), git, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), observePipelines(), notesOfTheDone(), events, clock,
                 transaction);
     }
 
@@ -941,7 +943,11 @@ public final class TestHome {
 
     public FollowMerges followMerges() {
         return new FollowMerges(tasks, deliveries, events, registry, workerContext(), forges(), deliveryRecords(), cloneRefreshes(), cleanUpTask(),
-                landedWork(), taskStages(), requestStages(), steerWorker(), baseMoves(), followUpDecision(), requestTextWatch(), clock, transaction);
+                landedWork(), taskStages(), requestStages(), steerWorker(), baseMoves(), followUpDecision(), requestTextWatch(), stepsAfterLanding(), clock, transaction);
+    }
+
+    public StepsAfterLanding stepsAfterLanding() {
+        return new StepsAfterLanding(events, deliveryNotes(), clock, transaction);
     }
 
     public BaseMoves baseMoves() {
@@ -1333,11 +1339,20 @@ public final class TestHome {
     }
 
     public TickACall tickACall() {
-        return new TickACall(decisions, boards, deliveries, callTicks, events, clock, transaction);
+        return new TickACall(decisions, boards, deliveries, stepsAfterLanding(), callTicks, events, clock, transaction);
     }
 
     public DeliveryNotesQuery deliveryNotes() {
         return new DeliveryNotesQuery(home);
+    }
+
+    public TestHome requiringDeliveryNotes() {
+        requiringDeliveryNotes = true;
+        return this;
+    }
+
+    private DeliveryNotesQuery notesOfTheDone() {
+        return requiringDeliveryNotes ? deliveryNotes() : new NothingAfterTheMergeNotes(home);
     }
 
     public List<String> eventTypesOf(TaskId task) {

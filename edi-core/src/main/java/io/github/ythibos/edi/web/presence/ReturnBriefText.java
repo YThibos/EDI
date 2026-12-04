@@ -11,10 +11,12 @@ import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ReadyForReview;
+import io.github.ythibos.edi.application.fleet.StepAfterLandingWaiting;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.application.fleet.WaitingOnTheCaptain;
 import io.github.ythibos.edi.application.presence.ReturnBrief;
 import io.github.ythibos.edi.application.presence.Setback;
+import io.github.ythibos.edi.domain.status.WorkerWords;
 import io.github.ythibos.edi.web.text.TextPresenter;
 import io.github.ythibos.edi.web.text.WaitingWords;
 import io.github.ythibos.edi.web.text.Words;
@@ -60,7 +62,8 @@ public class ReturnBriefText implements TextPresenter<ReturnBrief> {
         return Stream.of(
                         waiting.decisions().stream().map(open -> List.of(decisionLine(open))),
                         waiting.boards().stream().map(ReturnBriefText::boardWithItsDecisions),
-                        waiting.reviews().stream().map(ready -> List.of(reviewLine(ready))))
+                        waiting.reviews().stream().map(ready -> List.of(reviewLine(ready))),
+                        waiting.stepsAfterLanding().stream().map(step -> List.of(stepLine(step))))
                 .flatMap(Function.identity())
                 .toList();
     }
@@ -82,12 +85,17 @@ public class ReturnBriefText implements TextPresenter<ReturnBrief> {
     }
 
     private static String reviewLine(ReadyForReview ready) {
-        return WaitingWords.review(ready.task().intake().title(), ready.delivery().address().url(), ready.delivery().stackedOn());
+        return WaitingWords.review(ready.task().intake().title(), ready.delivery().address().url(), ready.delivery().stackedOn(),
+                ready.stepsAfterLanding());
+    }
+
+    private static String stepLine(StepAfterLandingWaiting waiting) {
+        return WaitingWords.stepAfterLanding(waiting.task().intake().title(), waiting.step().number(), waiting.step().text(), waiting.step().call());
     }
 
     private static String setbackLine(Setback setback) {
         return setback.title() + ": " + switch (setback.event()) {
-            case "StatusReported" -> "failed: " + setback.detail();
+            case "StatusReported" -> "failed, " + WorkerWords.quoted(setback.detail());
             case "WorkerDied" -> "its worker stopped unexpectedly";
             case "LostInOutage" -> "its worker was lost in an outage and waits on the recovery list";
             case "WorkerLaunchFailed", "DeferredLaunchFailed" -> "its worker did not start";
