@@ -136,9 +136,13 @@ public final class WorkerFixtures {
     }
 
     public static Worker dispatchedShip(TestHome home, String id, String key) {
-        home.storing(List.of(queuedShip(id, "harness", key)));
+        return dispatched(home, queuedShip(id, "harness", key));
+    }
+
+    public static Worker dispatched(TestHome home, Task task) {
+        home.storing(List.of(task));
         return home.dispatchTask()
-                .dispatch(new TaskReference.ById(new TaskId(id)), new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), null),
+                .dispatch(new TaskReference.ById(task.id()), new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), null),
                         CallingSession.UNNAMED, Actor.PRIMARY)
                 .launched()
                 .worker();

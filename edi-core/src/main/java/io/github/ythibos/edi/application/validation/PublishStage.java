@@ -112,12 +112,13 @@ public class PublishStage {
         RequestText text = composedFor(workplace, validation);
         Publication composed = recorded(validation, Publication.composed(text));
         publishCheck.requireACleanText(clone, text);
+        DraftProposal proposal = new DraftProposal(workplace.dispatch().branch(), validation.target(), text.title(), text.description());
         publishCheck.requireACleanPush(clone, new RevisionRange(validation.outgoing()), git.pushUrlOf(clone, ORIGIN), validation.head());
         requireTheBoundAccountOf(workplace);
         Optional<MergeRequestView> open = records.openRequestFrom(workplace);
-        git.publishHead(clone, validation.head(), workplace.dispatch().branch());
+        git.publishHead(clone, validation.head(), proposal.branch());
         recorded(validation, composed.pushedAt(validation.head()));
-        delivered(workplace, new DraftProposal(workplace.dispatch().branch(), validation.target(), text.title(), text.description()), open);
+        delivered(workplace, proposal, open);
     }
 
     private RequestText composedFor(Workplace workplace, Validation validation) {

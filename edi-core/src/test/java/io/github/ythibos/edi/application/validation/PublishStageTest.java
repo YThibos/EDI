@@ -21,10 +21,14 @@ import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.BaseBranch;
+import io.github.ythibos.edi.domain.task.Intake;
+import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.validation.FindingAction;
 import io.github.ythibos.edi.domain.validation.Publication;
 import io.github.ythibos.edi.domain.validation.Reviewer;
@@ -109,6 +113,26 @@ class PublishStageTest {
         assertThat(home.deliveries().of(LAMP)).hasValueSatisfying(delivery -> assertThat(delivery.headCommit()).isEqualTo(head));
         assertThat(home.eventTypesOf(LAMP)).containsSubsequence("StageFinished", "DraftOpened", "StageFinished", "ValidationPassed");
         assertThat(home.home().pinnedWorktreeOf(validation.id())).doesNotExist();
+    }
+
+    @Test
+    void refusesATitleOfTwoLinesBeforeAnythingIsPushed() throws IOException {
+        TaskId mast = new TaskId("fit-mast");
+        Worker rigger = WorkerFixtures.dispatched(home, Task.queued(mast, new Intake(TaskKind.SHIP, "Fit the mast\nand the sail", List.of(HARNESS),
+                WorkKey.parse("HRN-4"), null, List.of(), null, null), "Fit the mast.", TestHome.START));
+        FixtureRepository.at(home.home().worktreeOf(HARNESS, mast)).write("mast.txt", "oak\n").commit("HRN-4 Fit the mast");
+        Validation validation = home.startValidation().validateTheCopyOf(mast, Actor.worker(rigger.id()));
+        home.verifyTheQueuedValidations();
+        reviewedWithoutFindings();
+
+        home.publishStage().publishTheValidatedHeads();
+
+        Validation failed = home.validations().get(validation.id());
+        assertThat(failed.outcome()).isEqualTo(ValidationOutcome.FAILED);
+        assertThat(failed.publish().findings()).singleElement().satisfies(finding -> assertThat(finding.description())
+                .contains("A draft's title is one line that starts with its work key HRN-4"));
+        assertThat(upstreamBranches()).doesNotContain("feature/HRN-4");
+        assertThat(home.forge().openedDrafts()).isEmpty();
     }
 
     @Test
