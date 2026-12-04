@@ -34,6 +34,7 @@ On a validation of record the reviewer's findings reach the worker as one inbox 
 On a project EDI validates of record, each validation first checks that the head holds its target branch, and when it does not, tells the worker once per move of the target to merge it with a merge commit, never a rebase ([validation-fix-loop](decisions/validation-fix-loop.md)).
 The worker fixes each finding with a commit on top and answers it, or dismisses it with a reason the next review round reads; a finding raised again after its dismissal goes to the captain.
 The next round reviews only what changed since the last reviewed head, or only the resolution of a merge of the target, while Verify runs in full.
+On a `draft-review` ship of a project with a forge, a validation of record whose other stages passed then pushes the validated head on the project's bound account and opens or updates the draft, with a title and description EDI composes from the task's acceptance criteria, the Verify evidence and the worker's delivery note; a shadow validation only composes and checks that text, and `edi validation status` shows it beside the text no-mistakes posted ([validation-publish](decisions/validation-publish.md)).
 
 ```sh
 edi validate                                        # a worker: validate the copy's head now
@@ -58,7 +59,7 @@ edi cleanup fit-the-lamp                            # retire a landed task's cop
 edi task recount-costs --since 2026-11-02           # recount the pipeline's spend of the task costs counted since that day
 ```
 
-`edi deliver` opens the draft the pipeline could not ([delivery](decisions/delivery.md)).
+`edi deliver` opens the draft the pipeline, or a validation, did not ([delivery](decisions/delivery.md)).
 `edi task show` names a task's stage and the stages it reached, a ship's draft, its latest pipeline run, its active time and, once cleaned up, what it cost.
 `edi task recount-costs` reads the pipeline's spend of each task cost counted since a day again and records every cost it changes ([cleanup](decisions/cleanup.md)).
 A cleanup that finds unlanded work lists every uncommitted path and unlanded commit and changes nothing.
@@ -76,4 +77,4 @@ An isolated copy's `pre-push` hook checks only the commits a push adds to both i
 
 A push from a project's isolated copy, and the check in the project's registered clone, may still name that project's own forge host and account and, for a project tracked on JIRA, the tracker's host and the name of its keys file ([publish-guard](decisions/publish-guard.md)); every other term applies to every project.
 
-A request's title and description pass the same check when `edi deliver` posts or records them, when a done is accepted, and again whenever EDI sees the request's head or text change; they also never carry a line that attributes the work to a tool, in any project, and a text that fails wakes the task's worker and keeps the request from reading as ready for review until its worker reports done again on a rewritten text ([publish-guard](decisions/publish-guard.md)).
+A request's title and description pass the same check when `edi deliver` or a validation's Publish stage posts or records them, when a done is accepted, and again whenever EDI sees the request's head or text change; they also never carry a line that attributes the work to a tool, in any project, and a text that fails wakes the task's worker and keeps the request from reading as ready for review until its worker reports done again on a rewritten text ([publish-guard](decisions/publish-guard.md)).
