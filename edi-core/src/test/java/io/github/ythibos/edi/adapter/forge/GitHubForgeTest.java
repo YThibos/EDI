@@ -188,7 +188,10 @@ class GitHubForgeTest {
 
     @Test
     void updatesTheTitleAndDescriptionOfAPullRequestUnderTheBoundAccountWithItsBodyOnStandardInput() throws IOException {
-        forge.updateText(FORGE, new MergeRequestAddress(FORGE.repository(), 7), new RequestText("HRN-3 Fit the lamp", "The brass lamp.\nAt the bow."));
+        MergeRequestView open = new MergeRequestView(new MergeRequestAddress(FORGE.repository(), 7), MergeRequestState.OPEN, true, "feature/HRN-3", "main",
+                "1111111111111111111111111111111111111111", HeadChecks.UNDECIDED, null, null);
+
+        forge.updateText(FORGE, open, new RequestText("HRN-3 Fit the lamp", "The brass lamp.\nAt the bow."));
 
         assertThat(standIns.calls()).containsExactly("auth token --hostname github.com --user example-owner",
                 "pr edit 7 --repo github.com/example-owner/harness --title HRN-3 Fit the lamp --body-file -");

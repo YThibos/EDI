@@ -255,7 +255,7 @@ class AuthorityAndInterfaceTest {
             MergeRequestView open = forge.mergeRequestsFrom(project, branch).getFirst();
             forge.view(project, open.address());
             forge.openDraft(project, DraftProposal.forWork(branch, new BaseBranch("main"), "Fit the lamp", "The brass lamp."));
-            forge.updateText(project, open.address(), new RequestText("HRN-3 Fit the lamp", "The brass lamp, lit."));
+            forge.updateText(project, open, new RequestText("HRN-3 Fit the lamp", "The brass lamp, lit."));
             forge.mayChangeWorkflows(project);
         }
     }

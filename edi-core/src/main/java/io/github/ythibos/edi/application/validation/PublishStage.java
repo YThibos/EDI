@@ -8,6 +8,8 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -41,6 +43,7 @@ import io.github.ythibos.edi.domain.validation.ValidationStage;
 @Service
 public class PublishStage {
 
+    private static final Logger LOG = LoggerFactory.getLogger(PublishStage.class);
     private static final String ORIGIN = "origin";
 
     private final ValidationStore validations;
@@ -67,7 +70,15 @@ public class PublishStage {
     }
 
     public void publishTheValidatedHeads() {
-        transaction.execute(_ -> validations.publishing()).forEach(this::publish);
+        transaction.execute(_ -> validations.publishing()).forEach(this::publishOrLogWhyNot);
+    }
+
+    private void publishOrLogWhyNot(ValidationId id) {
+        try {
+            publish(id);
+        } catch (RuntimeException failed) {
+            LOG.warn("Could not finish publishing validation {}: {}", id.value(), failed.getMessage());
+        }
     }
 
     public void publish(ValidationId id) {
@@ -143,7 +154,7 @@ public class PublishStage {
     }
 
     private static MergeRequestView describedAgain(Forge serving, RegisteredForge forge, MergeRequestView posted, RequestText text) {
-        serving.updateText(forge, posted.address(), text);
+        serving.updateText(forge, posted, text);
         return serving.view(forge, posted.address());
     }
 

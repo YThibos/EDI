@@ -1,7 +1,6 @@
 package io.github.ythibos.edi.application.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
@@ -15,7 +14,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
@@ -155,18 +153,17 @@ class PublishStageTest {
     }
 
     @Test
-    void settlesTheStageItCouldNotRunWhenTheTasksProjectIsNoLongerRegisteredAndPublishesNothing() throws IOException {
+    void refusesThePublicationOfATaskWhoseProjectIsNoLongerRegisteredAndFinishesTheRound() throws IOException {
         committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         Validation validation = validatedAndReviewed();
         home.registering(WITHOUT_THE_HARNESS);
 
-        assertThatThrownBy(() -> home.publishStage().publishTheValidatedHeads()).isInstanceOf(Refusal.class)
-                .hasMessage("harness is not a registered project; add it to the project registry first.");
+        home.publishStage().publishTheValidatedHeads();
 
         Validation failed = home.validations().get(validation.id());
         assertThat(failed.outcome()).isEqualTo(ValidationOutcome.FAILED);
         assertThat(failed.publish().findings()).singleElement().satisfies(finding -> assertThat(finding.description())
-                .contains("harness is not a registered project"));
+                .isEqualTo("Publish was refused: harness is not a registered project; add it to the project registry first."));
         assertThat(upstreamBranches()).doesNotContain(BRANCH.toString());
         assertThat(home.forge().openedDrafts()).isEmpty();
     }

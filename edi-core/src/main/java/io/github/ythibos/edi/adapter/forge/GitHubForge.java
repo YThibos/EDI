@@ -91,8 +91,8 @@ public class GitHubForge implements Forge {
     }
 
     @Override
-    public void updateText(RegisteredForge forge, MergeRequestAddress address, RequestText text) {
-        asTheBoundAccount(forge, ForgeCommand.GH_PR_EDIT, List.of(String.valueOf(address.number()), "--repo", repositoryOf(forge),
+    public void updateText(RegisteredForge forge, MergeRequestView open, RequestText text) {
+        asTheBoundAccount(forge, ForgeCommand.GH_PR_EDIT, List.of(String.valueOf(open.address().number()), "--repo", repositoryOf(forge),
                 "--title", text.title(), "--body-file", "-"), text.description());
     }
 

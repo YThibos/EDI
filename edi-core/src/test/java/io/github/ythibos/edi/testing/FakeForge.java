@@ -98,10 +98,10 @@ public final class FakeForge implements Forge {
     }
 
     @Override
-    public synchronized void updateText(RegisteredForge forge, MergeRequestAddress address, RequestText text) {
-        view(forge, address);
-        updatedTexts.add(address);
-        texts.put(address.number(), text);
+    public synchronized void updateText(RegisteredForge forge, MergeRequestView open, RequestText text) {
+        view(forge, open.address());
+        updatedTexts.add(open.address());
+        texts.put(open.address().number(), text);
     }
 
     public synchronized List<MergeRequestAddress> updatedTexts() {
