@@ -115,7 +115,7 @@ class CleanUpTaskTest {
 
         assertThatThrownBy(() -> cleanUp("fit-lamp")).isInstanceOf(Refusal.class)
                 .hasMessage("fit-lamp is not cleaned up, because its work is not landed: commit " + copy.head().substring(0, 12)
-                        + " \"HRN-3 Fit the lamp\" is not in origin/main. Nothing is discarded without the captain's word.");
+                        + " the worker's words: \"HRN-3 Fit the lamp\" is not in origin/main. Nothing is discarded without the captain's word.");
         assertThat(copy.root()).isDirectory();
         assertThat(home.tasks().get(LAMP).state()).isEqualTo(TaskState.IN_FLIGHT);
         assertThat(home.eventTypesOf(LAMP)).endsWith("CleanupRefused");

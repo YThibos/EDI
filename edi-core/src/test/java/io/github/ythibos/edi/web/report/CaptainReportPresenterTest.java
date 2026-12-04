@@ -178,7 +178,7 @@ class CaptainReportPresenterTest {
         String quiet = rendered(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), Turn.NONE);
 
         assertThat(questioned).contains("╔══ NEEDS YOUR DECISION ══ nothing open ══",
-                "║  Waiting on EDI: Stow the fit-lamp asks \"The socket is missing.\" - waiting 5 minutes\n").doesNotContain("Nothing waiting on you");
+                "║  Waiting on EDI: Stow the fit-lamp - the worker's words: \"The socket is missing.\" - waiting 5 minutes\n").doesNotContain("Nothing waiting on you");
         assertThat(quiet).contains("║  Nothing waiting on you\n").doesNotContain("Waiting on EDI");
     }
 

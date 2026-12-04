@@ -494,7 +494,7 @@ class ApiTest {
 
         assertThat(shown.statusCode()).isEqualTo(200);
         assertThat(shown.body()).startsWith("api-show#1, implementation, on claude-sonnet-5-5 at high\nState: starting since ")
-                .contains("needs-decision (lamp-colour)\n  Brass or copper?\n  The brass one is heavier.\n",
+                .contains("needs-decision (lamp-colour)\n  the worker's words: \"Brass or copper?\n  The brass one is heavier.\"\n",
                         "Open question lamp-colour: it waits on the primary since ", "Steers (0)\nPipeline: no run yet.\n");
         assertRefusal(get("/api/tasks/api-never-dispatched/worker", TEXT), 404, "No task is called api-never-dispatched.");
     }
@@ -767,7 +767,7 @@ class ApiTest {
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
 
         assertThat(beforeTheStream.body()).isEqualTo("No edi wait is live, and no task is in flight.\n");
-        assertThat(woken.body()).contains("api-primary-wait#1 is blocked: (lamp) The lamp is missing.");
+        assertThat(woken.body()).contains("api-primary-wait#1 is blocked: (lamp) the worker's words: \"The lamp is missing.\"");
         assertThat(live.body()).startsWith("The wake stream is live: edi wait --follow has run since ");
         assertThat(new JsonMapper().readTree(forAWorker.body()).path("sighting").asString()).isEqualTo("FOLLOWING");
         assertThat(ended.statusCode()).isEqualTo(204);
@@ -788,7 +788,7 @@ class ApiTest {
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
 
         assertThat(woken.statusCode()).isEqualTo(200);
-        assertThat(woken.body()).startsWith("EDI wake: ").contains("api-wake#1 needs a decision: (lamp) Brass or oil?",
+        assertThat(woken.body()).startsWith("EDI wake: ").contains("api-wake#1 needs a decision: (lamp) the worker's words: \"Brass or oil?\"",
                 "Handle these, then start edi wait in the background again.");
         assertRefusal(sessionless, 409, "edi wait runs inside the primary's Claude Code session, which names itself in CLAUDE_CODE_SESSION_ID.");
         assertThat(get("/api/recovery", TEXT).body()).startsWith("The outage hold list is empty.\nRecovery so far: 0 relaunches counted");

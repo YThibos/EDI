@@ -338,7 +338,7 @@ class DecisionsAndReportingTest {
             ConsoleSitrep.Ongoing settled = consoleSitrep(home).ongoing().getFirst();
             String settledReport = captainReport(home, Turn.NONE);
 
-            assertThat(report).contains("nothing open", "Waiting on EDI: Work on fit-lamp asks \"Fix the review finding or skip it?\"")
+            assertThat(report).contains("nothing open", "Waiting on EDI: Work on fit-lamp - the worker's words: \"Fix the review finding or skip it?\"")
                     .doesNotContain("Nothing waiting on you");
             assertThat(settledReport).contains("Nothing waiting on you").doesNotContain("Waiting on EDI");
             assertThat(brief).contains("Needs your decision (0)");
@@ -546,7 +546,7 @@ class DecisionsAndReportingTest {
             Worker mast = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("paint-mast", "harness", "HRN-5"), CategoryId.IMPLEMENTATION);
             home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(mast.id().task()),
                     new RequestMerged("def456", List.of(new BranchCommit("b30e15a9f1c2d3e4", "Varnish the mast", false))), Actor.CORE, TestHome.START));
-            String refusal = "commit b30e15a9f1c2 \"Varnish the mast\" is not in origin/main";
+            String refusal = "commit b30e15a9f1c2 the worker's words: \"Varnish the mast\" is not in origin/main";
             home.events().record(new CleanupRefused(mast.id().task(), List.of(refusal)), Actor.CORE, TestHome.START);
 
             String report = captainReport(home, Turn.NONE).replaceAll("\n[║ ]*", " ");

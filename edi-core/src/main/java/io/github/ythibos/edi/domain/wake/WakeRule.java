@@ -107,6 +107,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.WorkerQuestionUnanswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerTurnEnded;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
+import io.github.ythibos.edi.domain.status.WorkerWords;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
 public final class WakeRule {
@@ -136,9 +137,9 @@ public final class WakeRule {
             case WorkerBusyTooLong busy -> Optional.of(new Wake(WakeKind.BUSY_TOO_LONG, busy.task(), busy.worker(), "", busy.busySince()));
             case HeavyRunsAtOnce atOnce -> wake(WakeKind.HEAVY_RUNS_AT_ONCE, atOnce, atOnce.worker(), runsOf(atOnce));
             case DeclaredWaitEnded ended -> Optional.of(new Wake(WakeKind.WAIT_ENDED, ended.task(), ended.worker(),
-                    ended.pause().text(), ended.pause().until()));
+                    WorkerWords.quoted(ended.pause().text()), ended.pause().until()));
             case WorkerQuestionUnanswered unanswered -> Optional.of(new Wake(WakeKind.QUESTION_UNANSWERED, unanswered.task(), unanswered.worker(),
-                    "(" + unanswered.question().key() + ") " + unanswered.question().text(), unanswered.askedAt()));
+                    "(" + unanswered.question().key() + ") " + WorkerWords.quoted(unanswered.question().text()), unanswered.askedAt()));
             case HoldDateArrived due -> wake(WakeKind.HOLD_DUE, due, null, due.until().toString());
             case DraftMerged merged -> wake(WakeKind.DRAFT_MERGED, merged, null, merged.address().url());
             case DraftClosed closed -> wake(WakeKind.DRAFT_CLOSED, closed, null, closed.address().url());
@@ -186,7 +187,7 @@ public final class WakeRule {
     }
 
     private static String heldBackOf(FollowUpHeldBack heldBack) {
-        return heldBack.notLanded().stream().map(commit -> commit.shortId() + " \"" + commit.subject() + "\"").collect(Collectors.joining(", "))
+        return heldBack.notLanded().stream().map(commit -> commit.shortId() + " " + WorkerWords.quoted(commit.subject())).collect(Collectors.joining(", "))
                 + ", while it is held: " + heldBack.heldBy();
     }
 
@@ -222,7 +223,7 @@ public final class WakeRule {
             case WORKING, PAUSED, RESOLVED -> null;
         };
         String key = report.key() == null ? "" : "(" + report.key() + ") ";
-        return kind == null ? Optional.empty() : wake(kind, reported, reported.worker(), key + report.text());
+        return kind == null ? Optional.empty() : wake(kind, reported, reported.worker(), key + WorkerWords.quoted(report.text()));
     }
 
     private static Optional<Wake> wake(WakeKind kind, DomainEvent event, WorkerId worker, String detail) {

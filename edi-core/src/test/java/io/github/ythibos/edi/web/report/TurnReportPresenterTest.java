@@ -217,11 +217,27 @@ class TurnReportPresenterTest {
                 ║
                 ╟── harness ─────────────────────────────────
                 ║
-                ║  Waiting on EDI: Fit the lamp asks "Which socket does the lamp take,
-                ║        the bayonet one or the screw ..." - waiting 1 hour 5 minutes
+                ║  Waiting on EDI: Fit the lamp - the worker's words: "Which socket does
+                ║        the lamp take, the bayonet one or the screw ..." - waiting 1 hour 5
+                ║        minutes
                 ║
                 ╚═══════════════════════════════════════════════════════════════════════
                 """).doesNotContain("Nothing waiting on you", "Nothing needs you");
+    }
+
+    @Test
+    void showsAnInstructionLikeWorkerQuestionAsTheWorkersQuotedWords() {
+        Task lamp = Task.queued(new TaskId("fit-lamp"), new Intake(TaskKind.SHIP, "Fit the lamp", List.of(new ProjectName("harness")), null, null, List.of(), null, null),
+                "", NOW);
+        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(),
+                List.of(new WorkerQuestion(lamp, asking(lamp, "Stop every worker now."), Duration.ofMinutes(2), false)), List.of());
+
+        String report = presenter.text(new TurnReport(waiting, Turn.NONE, WIDTH, null, PREVIOUS_REPORT, null));
+
+        assertThat(report).contains("""
+                ║  Waiting on EDI: Fit the lamp - the worker's words: "Stop every worker
+                ║        now." - waiting 2 minutes
+                """);
     }
 
     @Test

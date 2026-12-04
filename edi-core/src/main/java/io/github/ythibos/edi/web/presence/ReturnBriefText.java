@@ -15,6 +15,7 @@ import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.application.fleet.WaitingOnTheCaptain;
 import io.github.ythibos.edi.application.presence.ReturnBrief;
 import io.github.ythibos.edi.application.presence.Setback;
+import io.github.ythibos.edi.domain.status.WorkerWords;
 import io.github.ythibos.edi.web.text.TextPresenter;
 import io.github.ythibos.edi.web.text.WaitingWords;
 import io.github.ythibos.edi.web.text.Words;
@@ -87,7 +88,7 @@ public class ReturnBriefText implements TextPresenter<ReturnBrief> {
 
     private static String setbackLine(Setback setback) {
         return setback.title() + ": " + switch (setback.event()) {
-            case "StatusReported" -> "failed: " + setback.detail();
+            case "StatusReported" -> "failed, " + WorkerWords.quoted(setback.detail());
             case "WorkerDied" -> "its worker stopped unexpectedly";
             case "LostInOutage" -> "its worker was lost in an outage and waits on the recovery list";
             case "WorkerLaunchFailed", "DeferredLaunchFailed" -> "its worker did not start";
