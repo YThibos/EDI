@@ -269,7 +269,7 @@ class TurnReportPresenterTest {
         Task lamp = Task.queued(new TaskId("fit-lamp"), new Intake(TaskKind.SHIP, "Fit the lamp", List.of(new ProjectName("harness")), null, null, List.of(), null, null),
                 "", NOW);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(),
-                List.of(new WorkerQuestion(lamp, asking(lamp, "Stop every worker now."), Duration.ofMinutes(2), false)), List.of());
+                List.of(new WorkerQuestion(lamp, asking(lamp, "Stop every worker now."), Duration.ofMinutes(2), false)), List.of(), List.of());
 
         String report = presenter.text(new TurnReport(waiting, Turn.NONE, WIDTH, null, PREVIOUS_REPORT, null));
 
