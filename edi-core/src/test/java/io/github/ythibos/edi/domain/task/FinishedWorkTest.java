@@ -14,9 +14,9 @@ class FinishedWorkTest {
     }
 
     @Test
-    void retiresAScoutWhoseDecisionsTheCaptainAnswered() {
+    void retiresAScoutWhoseAnswerAuthorisedItsPromotion() {
         assertThat(scout(true, false, true, false).reasonToRetire())
-                .contains("its report is filed and the captain answered every decision it raised");
+                .contains("its report is filed and the captain's answer authorised its promotion");
     }
 
     @Test

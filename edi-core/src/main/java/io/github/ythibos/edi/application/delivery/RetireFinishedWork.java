@@ -20,6 +20,7 @@ import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.event.DomainEvent.BranchDeliveredToCaptain;
@@ -74,8 +75,10 @@ public class RetireFinishedWork {
     private void retiredOnItsOwn(Task task) {
         try {
             reasonToRetire(task.id()).ifPresent(reason -> cleanUp.retireOnItsOwn(task.id(), reason));
-        } catch (Refusal | ProgramFailure | UncheckedIOException unretired) {
-            LOG.warn("Could not retire {} on its own: {}", task.id(), unretired.getMessage());
+        } catch (Refusal refused) {
+            LOG.debug("{} stays as it is: {}", task.id(), refused.getMessage());
+        } catch (ProgramFailure | UncheckedIOException failed) {
+            LOG.warn("Could not retire {} on its own: {}", task.id(), failed.getMessage());
         }
     }
 
@@ -86,13 +89,21 @@ public class RetireFinishedWork {
     private FinishedWork finishedWorkOf(Workplace workplace) {
         TaskId task = workplace.task().id();
         List<LoggedEvent> history = events.ofTask(task);
+        List<Decision> raised = decisions.everyOneOfTask(task);
         return new FinishedWork(workplace.kind(), workplace.task().stage(), workplace.delivery(), Files.isRegularFile(workplace.report()),
-                history.stream().anyMatch(event -> event.isA(ScoutPromoted.class)), decisions.everyOneOfTask(task).stream().anyMatch(decision -> !decision.isOpen()),
-                somethingIsOpenOn(task), isDeliveryConfirmedBy(history));
+                wasPromoted(history), promotionWasAuthorisedBy(raised), somethingIsOpenOn(task, raised), isDeliveryConfirmedBy(history));
     }
 
-    private boolean somethingIsOpenOn(TaskId task) {
-        return decisions.everyOneOfTask(task).stream().anyMatch(Decision::isOpen) || boards.listeningOf(task).stream().anyMatch(Board::waitsOnTheCaptain);
+    private static boolean wasPromoted(List<LoggedEvent> history) {
+        return history.stream().anyMatch(event -> event.isA(ScoutPromoted.class));
+    }
+
+    private static boolean promotionWasAuthorisedBy(List<Decision> raised) {
+        return raised.stream().anyMatch(decision -> decision.authorises(CaptainWordAct.PROMOTE));
+    }
+
+    private boolean somethingIsOpenOn(TaskId task, List<Decision> raised) {
+        return raised.stream().anyMatch(Decision::isOpen) || boards.listeningOf(task).stream().anyMatch(Board::waitsOnTheCaptain);
     }
 
     private static boolean isDeliveryConfirmedBy(List<LoggedEvent> history) {

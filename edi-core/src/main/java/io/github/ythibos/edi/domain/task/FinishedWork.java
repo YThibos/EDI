@@ -4,7 +4,7 @@ import java.util.Optional;
 
 import io.github.ythibos.edi.domain.project.DeliveryMode;
 
-public record FinishedWork(TaskKind kind, TaskStage stage, DeliveryMode delivery, boolean reportFiled, boolean promoted, boolean aDecisionAnswered,
+public record FinishedWork(TaskKind kind, TaskStage stage, DeliveryMode delivery, boolean reportFiled, boolean promoted, boolean promotionAuthorised,
         boolean somethingOpen, boolean deliveryConfirmed) {
 
     public Optional<String> reasonToRetire() {
@@ -25,7 +25,7 @@ public record FinishedWork(TaskKind kind, TaskStage stage, DeliveryMode delivery
         if (promoted) {
             return Optional.of("its report is filed and the scout was promoted to a ship");
         }
-        return aDecisionAnswered ? Optional.of("its report is filed and the captain answered every decision it raised") : Optional.empty();
+        return promotionAuthorised ? Optional.of("its report is filed and the captain's answer authorised its promotion") : Optional.empty();
     }
 
     private Optional<String> reasonToRetireAShip() {

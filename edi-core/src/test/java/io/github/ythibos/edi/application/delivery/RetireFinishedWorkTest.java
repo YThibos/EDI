@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.domain.decision.AnswerChannel;
+import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.application.decision.GivenAnswer;
 import io.github.ythibos.edi.domain.decision.TaskReference;
@@ -64,22 +65,49 @@ class RetireFinishedWorkTest {
     }
 
     @Test
-    void retiresAScoutOnceTheCaptainAnsweredEveryDecisionItRaised() throws IOException {
+    void retiresAScoutOnceTheCaptainsAnswerAuthorisedItsPromotion() throws IOException {
         deliveredScout();
         TaskReference caves = new TaskReference.ById(CAVES);
-        home.raiseDecision().raise(caves, Cards.card("Which cave first?"), Actor.PRIMARY);
+        home.raiseDecision().raise(caves, Cards.authorising("Ship the cave plan?", CaptainWordAct.PROMOTE), Actor.PRIMARY);
 
         home.retireFinishedWork().retire();
 
         assertThat(home.tasks().get(CAVES).state()).isEqualTo(TaskState.IN_FLIGHT);
 
-        home.answerDecision().answer(caves, new GivenAnswer("A", new OptionKey('A'), "", AnswerChannel.CHAT), Actor.PRIMARY);
+        choosesOptionA(caves);
         home.retireFinishedWork().retire();
 
         assertThat(home.tasks().get(CAVES).state()).isEqualTo(TaskState.DONE);
         assertThat(report()).isRegularFile();
         assertThat(home.events().stagesOf(CAVES)).extracting(StageReached::reason)
-                .endsWith("retired on its own: its report is filed and the captain answered every decision it raised");
+                .endsWith("retired on its own: its report is filed and the captain's answer authorised its promotion");
+    }
+
+    @Test
+    void keepsAScoutWhoseAnswerChoseToDigFurther() throws IOException {
+        deliveredScout();
+        TaskReference caves = new TaskReference.ById(CAVES);
+        home.raiseDecision().raise(caves, Cards.card("Dig further into the east cave?"), Actor.PRIMARY);
+
+        choosesOptionA(caves);
+        home.retireFinishedWork().retire();
+
+        assertThat(home.tasks().get(CAVES).stage()).isEqualTo(TaskStage.DELIVERED);
+        assertThat(home.eventTypesOf(CAVES)).doesNotContain("TaskRetiredOnItsOwn");
+    }
+
+    @Test
+    void keepsAScoutWhoseAnswerChoseToDropIt() throws IOException {
+        DispatchOutcome dispatched = deliveredScout();
+        TaskReference caves = new TaskReference.ById(CAVES);
+        home.raiseDecision().raise(caves, Cards.authorising("Drop the cave scout?", CaptainWordAct.DROP), Actor.PRIMARY);
+
+        choosesOptionA(caves);
+        home.retireFinishedWork().retire();
+
+        assertThat(home.tasks().get(CAVES).stage()).isEqualTo(TaskStage.DELIVERED);
+        assertThat(dispatched.launched().worktree()).isDirectory();
+        assertThat(home.eventTypesOf(CAVES)).doesNotContain("TaskRetiredOnItsOwn");
     }
 
     @Test
@@ -182,6 +210,10 @@ class RetireFinishedWorkTest {
         DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         home.recordStatus().report(dispatched.launched().worker().id(), StatusState.DONE, null, null, "The lamp is fitted.");
         return dispatched;
+    }
+
+    private void choosesOptionA(TaskReference task) {
+        home.answerDecision().answer(task, new GivenAnswer("A", new OptionKey('A'), "", AnswerChannel.CHAT), Actor.PRIMARY);
     }
 
     private Path report() {
