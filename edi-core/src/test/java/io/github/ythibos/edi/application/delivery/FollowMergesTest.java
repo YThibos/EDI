@@ -262,7 +262,7 @@ class FollowMergesTest {
 
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.MERGED);
         assertThat(home.landedWork().of(home.workerContext().of(LAMP)).findings())
-                .containsExactly("commit " + late.substring(0, 12) + " \"HRN-3 Fit the cap\" is not in origin/main");
+                .containsExactly("commit " + late.substring(0, 12) + " the worker's words: \"HRN-3 Fit the cap\" is not in origin/main");
         assertThat(copy.root()).isDirectory();
     }
 
@@ -633,7 +633,7 @@ class FollowMergesTest {
         });
         assertThat(home.wakes().unacknowledged()).filteredOn(queued -> queued.wake().kind() == WakeKind.FOLLOW_UP_HELD_BACK).singleElement()
                 .satisfies(queued -> assertThat(queued.wake().detail())
-                        .isEqualTo(late.substring(0, 12) + " \"HRN-3 Fit the cap\", while it is held: decision " + open + " is open"));
+                        .isEqualTo(late.substring(0, 12) + " the worker's words: \"HRN-3 Fit the cap\", while it is held: decision " + open + " is open"));
 
         home.followMerges().raiseTheFollowUpsHeldBack();
         assertThat(home.decisions().everyOneOfTask(LAMP)).hasSize(1);

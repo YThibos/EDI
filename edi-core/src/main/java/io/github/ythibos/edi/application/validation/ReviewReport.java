@@ -2,12 +2,14 @@ package io.github.ythibos.edi.application.validation;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.validation.Finding;
 import io.github.ythibos.edi.domain.validation.FindingAction;
+import io.github.ythibos.edi.domain.validation.FindingKey;
 import io.github.ythibos.edi.domain.validation.FindingSeverity;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -21,7 +23,8 @@ final class ReviewReport {
     private static final String LINE = "line";
     private static final String DESCRIPTION = "description";
     private static final String ACTION = "action";
-    private static final Set<String> FIELDS_OF_A_FINDING = Set.of(SEVERITY, FILE, LINE, DESCRIPTION, ACTION);
+    private static final String RAISED_AGAIN = "raisedAgain";
+    private static final Set<String> FIELDS_OF_A_FINDING = Set.of(SEVERITY, FILE, LINE, DESCRIPTION, ACTION, RAISED_AGAIN);
 
     private ReviewReport() {
     }
@@ -64,12 +67,14 @@ final class ReviewReport {
         requireKnownFields(finding, path);
         String file = optionalText(finding, FILE, path);
         Integer line = lineOf(finding, file, path);
-        return Finding.raised(severityOf(finding, path), file, line, descriptionOf(finding, path), actionOf(finding, path));
+        Finding raised = Finding.raised(severityOf(finding, path), file, line, descriptionOf(finding, path), actionOf(finding, path));
+        return raisedAgainAfterOf(finding, path).map(raised::raisedAgainAfter).orElse(raised);
     }
 
     private static void requireKnownFields(JsonNode finding, String path) {
         finding.propertyNames().stream().filter(field -> !FIELDS_OF_A_FINDING.contains(field)).findFirst().ifPresent(field -> {
-            throw refused(path + "." + field + " is not a field of a finding, which holds a severity, a file, a line, a description and an action.");
+            throw refused(path + "." + field + " is not a field of a finding, which holds a severity, a file, a line, a description, an action and"
+                    + " the dismissal it raises again.");
         });
     }
 
@@ -92,6 +97,18 @@ final class ReviewReport {
             return FindingAction.named(action);
         } catch (IllegalArgumentException unknown) {
             throw refused(path + "." + ACTION + " is fix, ask-captain or note, not " + action + ".");
+        }
+    }
+
+    private static Optional<FindingKey> raisedAgainAfterOf(JsonNode finding, String path) {
+        String key = optionalText(finding, RAISED_AGAIN, path);
+        if (key == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(FindingKey.parse(key));
+        } catch (IllegalArgumentException malformed) {
+            throw refused(path + "." + RAISED_AGAIN + " is the key of a dismissed finding, such as review-12-3, not " + key + ".");
         }
     }
 

@@ -3,6 +3,7 @@ package io.github.ythibos.edi.web.worker;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.worker.WorkerList;
+import io.github.ythibos.edi.domain.status.WorkerWords;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.web.text.Table;
 import io.github.ythibos.edi.web.text.TextPresenter;
@@ -37,6 +38,6 @@ public class WorkerListText implements TextPresenter<WorkerList> {
     public static String lastStatusOf(Worker worker) {
         return worker.lastStatus() == null
                 ? "no status yet"
-                : worker.lastStatus().report().state().word() + ": " + worker.lastStatus().report().text();
+                : worker.lastStatus().report().state().word() + ", " + WorkerWords.reported(worker.lastStatus().report());
     }
 }

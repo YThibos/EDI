@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 import org.springframework.stereotype.Service;
@@ -32,16 +33,18 @@ public class VerifyStage {
     private final ProjectBuild build;
     private final PublishCheck publishCheck;
     private final FinishedStages finishedStages;
+    private final FindingsToTheWorker findingsToTheWorker;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public VerifyStage(ValidationStore validations, PinnedWorktrees worktrees, ProjectBuild build, PublishCheck publishCheck,
-            FinishedStages finishedStages, Clock clock, TransactionTemplate transaction) {
+            FinishedStages finishedStages, FindingsToTheWorker findingsToTheWorker, Clock clock, TransactionTemplate transaction) {
         this.validations = validations;
         this.worktrees = worktrees;
         this.build = build;
         this.publishCheck = publishCheck;
         this.finishedStages = finishedStages;
+        this.findingsToTheWorker = findingsToTheWorker;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -52,8 +55,9 @@ public class VerifyStage {
             runEachCommand(validation, worktrees.cloneOf(validation), worktrees.pinnedAtTheHeadOf(validation));
         }
         if (!theCoreStops()) {
-            transaction.executeWithoutResult(_ -> finish(validations.get(id)));
+            Optional<Validation> verified = transaction.execute(_ -> finish(validations.get(id)));
             worktrees.discardOnceSettled(id);
+            verified.ifPresent(finished -> findingsToTheWorker.deliverWhenDue(finished, StageName.VERIFY));
         }
     }
 
@@ -131,9 +135,10 @@ public class VerifyStage {
         return Thread.currentThread().isInterrupted();
     }
 
-    private void finish(Validation validation) {
-        if (isVerifying(validation)) {
-            finishedStages.recorded(validation.withStage(validation.verify().finished()), StageName.VERIFY);
+    private Optional<Validation> finish(Validation validation) {
+        if (!isVerifying(validation)) {
+            return Optional.empty();
         }
+        return Optional.of(finishedStages.recorded(validation.withStage(validation.verify().finished()), StageName.VERIFY));
     }
 }

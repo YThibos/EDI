@@ -57,7 +57,7 @@ class RemindOfUnansweredQuestionsTest {
         assertThat(beforeTheInterval).isEmpty();
         assertThat(atTheInterval).singleElement().satisfies(wake -> {
             assertThat(wake.worker()).isEqualTo(lamp.id());
-            assertThat(wake.detail()).isEqualTo("(socket) Which socket does the lamp take?");
+            assertThat(wake.detail()).isEqualTo("(socket) the worker's words: \"Which socket does the lamp take?\"");
             assertThat(wake.moment()).isEqualTo(TestHome.START);
         });
         assertThat(reminders()).hasSize(2);

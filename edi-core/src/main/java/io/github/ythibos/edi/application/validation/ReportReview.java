@@ -3,9 +3,8 @@ package io.github.ythibos.edi.application.validation;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -15,11 +14,10 @@ import io.github.ythibos.edi.application.access.Tokens;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.application.worker.HookAnswer;
-import io.github.ythibos.edi.application.worker.SteerWorker;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.validation.Finding;
-import io.github.ythibos.edi.domain.validation.ReviewFindingsMessage;
+import io.github.ythibos.edi.domain.validation.ReviewHistory;
 import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
@@ -36,28 +34,27 @@ public class ReportReview {
             + " times, though told to report each time";
     static final String STOPPED_ON_AN_ERROR = "the reviewer's session stopped on an error before it reported: ";
 
-    private static final Logger LOG = LoggerFactory.getLogger(ReportReview.class);
-
     private final ReviewerStore reviewers;
     private final ValidationStore validations;
     private final FinishedStages finishedStages;
     private final PinnedWorktrees worktrees;
     private final EndReview endReview;
     private final WorkerRuntime runtime;
-    private final SteerWorker steer;
+    private final FindingsToTheWorker findingsToTheWorker;
     private final JsonMapper json;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public ReportReview(ReviewerStore reviewers, ValidationStore validations, FinishedStages finishedStages, PinnedWorktrees worktrees,
-            EndReview endReview, WorkerRuntime runtime, SteerWorker steer, JsonMapper json, Clock clock, TransactionTemplate transaction) {
+            EndReview endReview, WorkerRuntime runtime, FindingsToTheWorker findingsToTheWorker, JsonMapper json, Clock clock,
+            TransactionTemplate transaction) {
         this.reviewers = reviewers;
         this.validations = validations;
         this.finishedStages = finishedStages;
         this.worktrees = worktrees;
         this.endReview = endReview;
         this.runtime = runtime;
-        this.steer = steer;
+        this.findingsToTheWorker = findingsToTheWorker;
         this.json = json;
         this.clock = clock;
         this.transaction = transaction;
@@ -94,7 +91,7 @@ public class ReportReview {
         Validation reviewed = transaction.execute(_ -> recorded(id, findings, spent));
         runtime.close(reviewer.window());
         worktrees.discardOnceSettled(id);
-        deliverToTheWorkerWhenOfRecord(reviewed);
+        findingsToTheWorker.deliverWhenDue(reviewed, StageName.REVIEW);
         return reviewed;
     }
 
@@ -125,19 +122,20 @@ public class ReportReview {
         if (!validation.isRunning() || !validation.review().isRunning()) {
             throw reviewIsOver(id);
         }
+        requireADismissalForEachFindingRaisedAgain(findings, ReviewHistory.before(id, validations.of(validation.task())));
         reviewers.update(reviewer.reported(spent, clock.now()));
         return finishedStages.recorded(validation.withStage(validation.review().reviewed(findings)), StageName.REVIEW);
     }
 
-    private void deliverToTheWorkerWhenOfRecord(Validation reviewed) {
-        ReviewFindingsMessage message = new ReviewFindingsMessage(reviewed);
-        if (!reviewed.isOfRecord() || !message.isDue()) {
-            return;
-        }
-        try {
-            steer.carryOn(reviewed.task(), message.text());
-        } catch (RuntimeException undelivered) {
-            LOG.warn("The findings of {} could not reach the worker of {}: {}", reviewed.id(), reviewed.task(), undelivered.getMessage());
-        }
+    private static void requireADismissalForEachFindingRaisedAgain(List<Finding> findings, ReviewHistory history) {
+        IntStream.range(0, findings.size())
+                .filter(index -> findings.get(index).raisedAgainAfter() != null)
+                .filter(index -> history.dismissal(findings.get(index).raisedAgainAfter()).isEmpty())
+                .findFirst()
+                .ifPresent(index -> {
+                    throw new Refusal(Rule.REVIEW_REPORT, "The review report is refused: findings[" + index + "].raisedAgain names "
+                            + findings.get(index).raisedAgainAfter().text() + ", which no earlier round dismissed; leave it out for a finding raised"
+                            + " for the first time.");
+                });
     }
 }

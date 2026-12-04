@@ -111,7 +111,7 @@ class StoredStageTest {
     void dropsAQueuedTaskOnTheCaptainsWord() {
         home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3")));
         CallingSession session = session("Drop the lamp.");
-        home.captainsWord().record(session, new Citation.Verbatim("Drop the lamp."), TaskReference.parse("fit-lamp"), null, Actor.PRIMARY);
+        home.captainsWord().record(session, new Citation.Verbatim("Drop the lamp."), TaskReference.parse("fit-lamp"), null, null, Actor.PRIMARY);
 
         home.dropTask().drop(TaskReference.parse("fit-lamp"), false, session, Actor.PRIMARY);
 

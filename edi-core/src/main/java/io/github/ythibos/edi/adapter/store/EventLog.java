@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.event.DomainEvent.FindingsAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.FindingsRaised;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
@@ -79,6 +80,8 @@ import io.github.ythibos.edi.domain.event.DomainEvent.SliceNotDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SlicePlanned;
 import io.github.ythibos.edi.domain.event.DomainEvent.StageChanged;
 import io.github.ythibos.edi.domain.event.DomainEvent.StatusReported;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerAcknowledged;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerNotReceived;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerReceived;
@@ -285,6 +288,27 @@ public class EventLog {
                 .optional();
     }
 
+    public List<DomainEvent> stepEventsAfterMerges() {
+        return store.sql("select type, task_id, payload from event where type in (:types) order by sequence")
+                .param("types", List.of(StepsAfterLandingListed.class.getSimpleName(), StepAfterLandingClosed.class.getSimpleName()))
+                .query((row, _) -> stepEvent(row.getString("type"), new TaskId(row.getString("task_id")), json.readTree(row.getString("payload"))))
+                .list();
+    }
+
+    private static DomainEvent stepEvent(String type, TaskId task, JsonNode payload) {
+        return type.equals(StepsAfterLandingListed.class.getSimpleName())
+                ? new StepsAfterLandingListed(task, textsOf(payload.path("steps")))
+                : closedStep(task, payload);
+    }
+
+    private static List<String> textsOf(JsonNode array) {
+        return array.valueStream().map(text -> text.asString("")).toList();
+    }
+
+    private static StepAfterLandingClosed closedStep(TaskId task, JsonNode payload) {
+        return new StepAfterLandingClosed(task, payload.path("step").asInt(), payload.path("verbatim").asString());
+    }
+
     private static List<String> findingsOf(JsonNode payload) {
         return payload.path("findings").valueStream().map(finding -> finding.asString("")).toList();
     }
@@ -379,6 +403,8 @@ public class EventLog {
             case DraftOpened opened -> payload.put("url", opened.address().url());
             case DraftMerged merged -> payload.put("url", merged.address().url()).put("landedCommit", merged.landedCommit());
             case DraftClosed closed -> payload.put("url", closed.address().url());
+            case StepsAfterLandingListed listed -> withEach(payload, "steps", listed.steps());
+            case StepAfterLandingClosed closed -> payload.put("step", closed.step()).put("verbatim", closed.verbatim());
             case RequestTextRefused refused -> withEach(payload.put("url", refused.address().url()), "findings", refused.findings());
             case CloneRefreshed refreshed -> payload.put("project", refreshed.project().value()).put("commit", refreshed.commit());
             case ChangeAppliedToCaptain applied -> withEach(payload, "files", applied.files());
@@ -395,6 +421,8 @@ public class EventLog {
                     .put("baseCommit", started.validation().baseCommit());
             case StageFinished finished -> withStage(withValidation(payload, finished.validation()), finished.stage());
             case FindingsRaised raised -> withFindings(withStage(withValidation(payload, raised.validation()), raised.stage()), raised.stage());
+            case FindingsAnswered answered -> withAnswer(withValidation(payload, answered.validation()).put("stage", answered.stage().word()),
+                    answered);
             case ValidationPassed passed -> withValidation(payload, passed.validation());
             case ValidationFailed failed -> withValidation(payload, failed.validation());
             case ReviewerLaunched launched -> withReviewer(withValidation(payload, launched.validation()), launched.reviewer());
@@ -537,8 +565,15 @@ public class EventLog {
                 .put("line", finding.line())
                 .put("description", finding.description())
                 .put("action", finding.action().word())
-                .put("rulesCommit", finding.rulesCommit()));
+                .put("rulesCommit", finding.rulesCommit())
+                .put("raisedAgainAfter", finding.raisedAgainAfter() == null ? null : finding.raisedAgainAfter().text()));
         return payload;
+    }
+
+    private static ObjectNode withAnswer(ObjectNode payload, FindingsAnswered answered) {
+        ArrayNode numbers = payload.putArray("findings");
+        answered.numbers().forEach(numbers::add);
+        return payload.put("answer", answered.answer().kind().word()).put("reason", answered.answer().reason());
     }
 
     private static ObjectNode withTokens(ObjectNode payload, TokenUsage tokens) {
