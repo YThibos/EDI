@@ -81,6 +81,8 @@ class RetireFinishedWorkTest {
         assertThat(report()).isRegularFile();
         assertThat(home.events().stagesOf(CAVES)).extracting(StageReached::reason)
                 .endsWith("retired on its own: its report is filed and the captain's answer authorised its promotion");
+        assertThat(home.wakes().unacknowledged()).extracting(queued -> queued.wake().kind())
+                .contains(WakeKind.RETIRED_OWING_ITS_PROMOTION).doesNotContain(WakeKind.RETIRED_ON_ITS_OWN);
     }
 
     @Test
@@ -143,6 +145,7 @@ class RetireFinishedWorkTest {
 
         assertThat(home.wakes().unacknowledged()).filteredOn(queued -> queued.wake().kind() == WakeKind.RETIRED_ON_ITS_OWN).hasSize(1)
                 .allSatisfy(queued -> assertThat(queued.wake().detail()).isEqualTo("its report is filed and the scout was promoted to a ship"));
+        assertThat(home.wakes().unacknowledged()).extracting(queued -> queued.wake().kind()).doesNotContain(WakeKind.RETIRED_OWING_ITS_PROMOTION);
     }
 
     @Test

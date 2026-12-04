@@ -28,7 +28,7 @@ Its report, diagnosis or recommendation authorises nothing (I-05).
 - Relay its findings as findings, in outcomes, never as a bare completion notice.
 - The core retires it once it is promoted or the captain's answer authorised its promotion, and its wake says so once.
 - When it was promoted, record its retirement as a done item.
-- When it retired on an answer that authorised its promotion, that promotion is still owed: run `edi task promote <scout>` now, and record the retirement as a done item only once the ship is queued.
+- When it retired on an answer that authorised its promotion, that promotion had not been run when it retired: promote it with `edi task promote <scout>`, one ship per slice of its plan, unless you have done so since, and only then record its retirement as a done item.
 - A scout that raised no decision, or whose answers authorised no promotion, and was never promoted stays report ready: tell the captain where its report is, and clean it up with `edi cleanup <task>` once they have seen it.
 
 ## Promotion to a ship

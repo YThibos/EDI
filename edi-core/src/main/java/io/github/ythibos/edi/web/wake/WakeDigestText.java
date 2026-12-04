@@ -9,7 +9,6 @@ import org.springframework.stereotype.Component;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.wake.WakeDelivery;
 import io.github.ythibos.edi.domain.primary.RoleReturn;
-import io.github.ythibos.edi.domain.task.FinishedWork;
 import io.github.ythibos.edi.domain.wake.Wake;
 import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.web.presence.PresenceWords;
@@ -101,7 +100,10 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
             case DRAFT_CLOSED -> wake.task() + ": " + wake.detail() + " was closed without a merge; its work waits for the captain's word.";
             case DELIVERY_FAILED -> wake.task() + ": its delivery to the captain's checkout failed: " + wake.detail();
             case CLEANUP_REFUSED -> wake.task() + " was not cleaned up: " + wake.detail();
-            case RETIRED_ON_ITS_OWN -> retiredOnItsOwn(wake);
+            case RETIRED_ON_ITS_OWN -> wake.task() + " was retired on its own, " + wake.detail() + "; tell the captain once, as a done item of the turn report.";
+            case RETIRED_OWING_ITS_PROMOTION -> wake.task() + " was retired on its own, " + wake.detail() + ", before its promotion was run;"
+                    + " promote it with edi task promote " + wake.task() + ", one ship per slice of its plan, unless you have done so since,"
+                    + " and only then tell the captain once, as a done item of the turn report.";
             case FOLLOW_UP_HELD_BACK -> wake.task() + " was merged before these commits: " + wake.detail()
                     + "; I raise the decision to deliver them through a follow-up task or discard them once nothing holds it.";
             case DECISION_RAISED -> wake.task() + ": you raised " + wake.detail() + "; put it before the captain.";
@@ -137,14 +139,6 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
     private String stopMissedBy(String who, Wake wake) {
         return who + " ended its turn at " + moments.minute(wake.moment()) + " while you could not take its stop hook, so you sent it a message to carry on:"
                 + " message " + wake.detail();
-    }
-
-    private static String retiredOnItsOwn(Wake wake) {
-        String retired = wake.task() + " was retired on its own, " + wake.detail();
-        return FinishedWork.leavesItsPromotionOwed(wake.detail())
-                ? retired + "; its promotion is still owed: run edi task promote " + wake.task()
-                        + " now, and tell the captain of the retirement as a done item of the turn report only once the ship is queued."
-                : retired + "; tell the captain once, as a done item of the turn report.";
     }
 
     private static String whoTookUp(Wake slice) {

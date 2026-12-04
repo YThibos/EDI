@@ -7,13 +7,7 @@ import io.github.ythibos.edi.domain.project.DeliveryMode;
 public record FinishedWork(TaskKind kind, TaskStage stage, DeliveryMode delivery, boolean reportFiled, boolean promoted, boolean promotionAuthorised,
         boolean somethingOpen, boolean deliveryConfirmed) {
 
-    private static final String PROMOTION_AUTHORISED = "its report is filed and the captain's answer authorised its promotion";
-
-    public static boolean leavesItsPromotionOwed(String reasonToRetire) {
-        return PROMOTION_AUTHORISED.equals(reasonToRetire);
-    }
-
-    public Optional<String> reasonToRetire() {
+    public Optional<ReasonToRetire> reasonToRetire() {
         if (stage != TaskStage.DELIVERED || somethingOpen) {
             return Optional.empty();
         }
@@ -24,22 +18,24 @@ public record FinishedWork(TaskKind kind, TaskStage stage, DeliveryMode delivery
         };
     }
 
-    private Optional<String> reasonToRetireAScout() {
+    private Optional<ReasonToRetire> reasonToRetireAScout() {
         if (!reportFiled) {
             return Optional.empty();
         }
         if (promoted) {
-            return Optional.of("its report is filed and the scout was promoted to a ship");
+            return Optional.of(ReasonToRetire.because("its report is filed and the scout was promoted to a ship"));
         }
-        return promotionAuthorised ? Optional.of(PROMOTION_AUTHORISED) : Optional.empty();
+        return promotionAuthorised
+                ? Optional.of(ReasonToRetire.owingItsPromotion("its report is filed and the captain's answer authorised its promotion"))
+                : Optional.empty();
     }
 
-    private Optional<String> reasonToRetireAShip() {
+    private Optional<ReasonToRetire> reasonToRetireAShip() {
         return switch (delivery) {
             case DRAFT_REVIEW -> Optional.empty();
-            case LOCAL_BRANCH -> deliveryConfirmed ? Optional.of("its branch is delivered to the captain's checkout") : Optional.empty();
-            case LOCAL_APPLY -> deliveryConfirmed ? Optional.of("its change is applied to the captain's checkout") : Optional.empty();
-            case REPORT -> Optional.of("its report delivery is accepted");
+            case LOCAL_BRANCH -> deliveryConfirmed ? Optional.of(ReasonToRetire.because("its branch is delivered to the captain's checkout")) : Optional.empty();
+            case LOCAL_APPLY -> deliveryConfirmed ? Optional.of(ReasonToRetire.because("its change is applied to the captain's checkout")) : Optional.empty();
+            case REPORT -> Optional.of(ReasonToRetire.because("its report delivery is accepted"));
         };
     }
 }

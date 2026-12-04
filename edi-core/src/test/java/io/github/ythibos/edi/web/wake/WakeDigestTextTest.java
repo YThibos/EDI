@@ -25,6 +25,7 @@ import io.github.ythibos.edi.domain.primary.RoleReturn;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.FinishedWork;
+import io.github.ythibos.edi.domain.task.ReasonToRetire;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskStage;
@@ -188,14 +189,14 @@ class WakeDigestTextTest {
     }
 
     @Test
-    void tellsThePrimaryThatAScoutRetiredOnAnAnswerAuthorisingItsPromotionStillOwesThatPromotion() {
+    void tellsThePrimaryToPromoteAScoutRetiredOnAnAnswerAuthorisingItsPromotionUnlessItHasSince() {
         WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(
                 queued(1, retiredOnItsOwn(new FinishedWork(TaskKind.SCOUT, TaskStage.DELIVERED, DeliveryMode.REPORT, true, false, true, false, false))),
                 queued(2, retiredOnItsOwn(new FinishedWork(TaskKind.SCOUT, TaskStage.DELIVERED, DeliveryMode.REPORT, true, true, true, false, false)))),
                 0, 1, 0, PRESENT, true);
 
         assertThat(digest.text(delivery)).contains("""
-                1. fit-lamp was retired on its own, its report is filed and the captain's answer authorised its promotion; its promotion is still owed: run edi task promote fit-lamp now, and tell the captain of the retirement as a done item of the turn report only once the ship is queued.
+                1. fit-lamp was retired on its own, its report is filed and the captain's answer authorised its promotion, before its promotion was run; promote it with edi task promote fit-lamp, one ship per slice of its plan, unless you have done so since, and only then tell the captain once, as a done item of the turn report.
                 2. fit-lamp was retired on its own, its report is filed and the scout was promoted to a ship; tell the captain once, as a done item of the turn report.
                 """);
     }
@@ -266,6 +267,7 @@ class WakeDigestTextTest {
     }
 
     private static Wake retiredOnItsOwn(FinishedWork scout) {
-        return WakeRule.wakeFor(new TaskRetiredOnItsOwn(LAMP, scout.reasonToRetire().orElseThrow()), Actor.CORE).orElseThrow();
+        ReasonToRetire reason = scout.reasonToRetire().orElseThrow();
+        return WakeRule.wakeFor(new TaskRetiredOnItsOwn(LAMP, reason.words(), reason.promotionOwed()), Actor.CORE).orElseThrow();
     }
 }

@@ -149,7 +149,7 @@ public final class WakeRule {
             case BranchDeliveryFailed failed -> wake(WakeKind.DELIVERY_FAILED, failed, null, failed.because());
             case ChangeNotApplied notApplied -> wake(WakeKind.DELIVERY_FAILED, notApplied, null, notApplied.because());
             case CleanupRefused refused -> wake(WakeKind.CLEANUP_REFUSED, refused, null, String.join("; ", refused.findings()));
-            case TaskRetiredOnItsOwn retired -> wake(WakeKind.RETIRED_ON_ITS_OWN, retired, null, retired.reason());
+            case TaskRetiredOnItsOwn retired -> wake(retiredKindOf(retired), retired, null, retired.reason());
             case FollowUpHeldBack heldBack -> wake(WakeKind.FOLLOW_UP_HELD_BACK, heldBack, null, heldBackOf(heldBack));
             case DecisionRaised raised -> wake(WakeKind.DECISION_RAISED, raised, null, raised.number() + " " + raised.card().title());
             case DecisionRoundClosed closed -> wake(WakeKind.DECISION_ROUND, closed, null, closed.number() + " " + closed.title());
@@ -188,6 +188,10 @@ public final class WakeRule {
         return "a " + atOnce.run().words() + " while " + atOnce.beside().stream()
                 .map(other -> other.worker() + " runs a " + other.run().words())
                 .collect(Collectors.joining(" and "));
+    }
+
+    private static WakeKind retiredKindOf(TaskRetiredOnItsOwn retired) {
+        return retired.promotionOwed() ? WakeKind.RETIRED_OWING_ITS_PROMOTION : WakeKind.RETIRED_ON_ITS_OWN;
     }
 
     private static String heldBackOf(FollowUpHeldBack heldBack) {

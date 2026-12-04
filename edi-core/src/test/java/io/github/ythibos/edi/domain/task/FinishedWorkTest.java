@@ -10,13 +10,13 @@ class FinishedWorkTest {
 
     @Test
     void retiresAPromotedScoutWithItsReport() {
-        assertThat(scout(true, true, false, false).reasonToRetire()).contains("its report is filed and the scout was promoted to a ship");
+        assertThat(scout(true, true, false, false).reasonToRetire()).contains(new ReasonToRetire("its report is filed and the scout was promoted to a ship", false));
     }
 
     @Test
-    void retiresAScoutWhoseAnswerAuthorisedItsPromotion() {
+    void retiresAScoutWhoseAnswerAuthorisedItsPromotionWithThatPromotionOwed() {
         assertThat(scout(true, false, true, false).reasonToRetire())
-                .contains("its report is filed and the captain's answer authorised its promotion");
+                .contains(new ReasonToRetire("its report is filed and the captain's answer authorised its promotion", true));
     }
 
     @Test
@@ -41,9 +41,9 @@ class FinishedWorkTest {
 
     @Test
     void retiresAShipDeliveredToTheCaptainOnceTheDeliveryIsConfirmed() {
-        assertThat(ship(DeliveryMode.LOCAL_BRANCH, true).reasonToRetire()).contains("its branch is delivered to the captain's checkout");
-        assertThat(ship(DeliveryMode.LOCAL_APPLY, true).reasonToRetire()).contains("its change is applied to the captain's checkout");
-        assertThat(ship(DeliveryMode.REPORT, false).reasonToRetire()).contains("its report delivery is accepted");
+        assertThat(ship(DeliveryMode.LOCAL_BRANCH, true).reasonToRetire()).contains(new ReasonToRetire("its branch is delivered to the captain's checkout", false));
+        assertThat(ship(DeliveryMode.LOCAL_APPLY, true).reasonToRetire()).contains(new ReasonToRetire("its change is applied to the captain's checkout", false));
+        assertThat(ship(DeliveryMode.REPORT, false).reasonToRetire()).contains(new ReasonToRetire("its report delivery is accepted", false));
     }
 
     @Test

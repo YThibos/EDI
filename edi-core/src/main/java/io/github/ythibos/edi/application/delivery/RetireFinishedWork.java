@@ -29,6 +29,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.ChangeAppliedToCaptain;
 import io.github.ythibos.edi.domain.event.DomainEvent.ChangeNotApplied;
 import io.github.ythibos.edi.domain.event.DomainEvent.ScoutPromoted;
 import io.github.ythibos.edi.domain.task.FinishedWork;
+import io.github.ythibos.edi.domain.task.ReasonToRetire;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
@@ -82,7 +83,7 @@ public class RetireFinishedWork {
         }
     }
 
-    private Optional<String> reasonToRetire(TaskId task) {
+    private Optional<ReasonToRetire> reasonToRetire(TaskId task) {
         return transaction.execute(_ -> finishedWorkOf(context.of(task)).reasonToRetire());
     }
 
