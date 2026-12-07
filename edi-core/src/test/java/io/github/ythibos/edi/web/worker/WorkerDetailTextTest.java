@@ -114,7 +114,7 @@ class WorkerDetailTextTest {
 
         assertThat(text.text(new WorkerDetail(stopped, List.of(), null))).isEqualTo("""
                 fit-lamp#1, implementation, on claude-opus-5-5 at high
-                State: stopped on an error since 2026-10-15 09:32 UTC (overloaded); edi worker stop fit-lamp, then edi worker relaunch fit-lamp puts it right.
+                State: stopped on an error since 2026-10-15 09:32 UTC (overloaded).
                 Last status: none yet.
                 Steers (0)
                 Pipeline: no run yet.

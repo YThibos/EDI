@@ -16,7 +16,7 @@ import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerSilentSinceLaunch;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStillStoppedOnAnError;
-import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopMissed;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStoppedOnAnError;
 import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.SupervisionRules;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -25,7 +25,7 @@ import io.github.ythibos.edi.domain.worker.WorkerHealth;
 @Service
 public class RaiseWorkersAtAStandstill {
 
-    private static final Set<String> ERROR_STOP_RAISES = Set.of(WorkerStillStoppedOnAnError.class.getSimpleName(), WorkerStopMissed.class.getSimpleName());
+    private static final Set<String> ERROR_STOP_RAISES = Set.of(WorkerStoppedOnAnError.class.getSimpleName(), WorkerStillStoppedOnAnError.class.getSimpleName());
     private static final Set<String> SILENCE_RAISES = Set.of(WorkerSilentSinceLaunch.class.getSimpleName());
 
     private final WorkerListQuery workers;

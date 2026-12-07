@@ -185,7 +185,7 @@ class MissedStopTest {
     }
 
     @Test
-    void wakesAWorkerWhoseTurnEndedOnAnApiErrorOnceTheHookGraceHasPassed() throws IOException {
+    void raisesAWorkerWhoseTurnEndedOnAnApiErrorOnceTheHookGraceHasPassedAndTypesItNothing() throws IOException {
         TestHome home = homeWithAHarness();
         Worker lamp = busyWorker(home);
         Instant ended = home.clock().now();
@@ -196,12 +196,13 @@ class MissedStopTest {
         assertThat(home.noticeMissedStops().notice()).isEmpty();
 
         assertThat(healthOf(home, lamp)).isEqualTo(new WorkerHealth.StoppedOnAnError(new ErrorStop(ended, "overloaded")));
-        assertThat(home.runtime().typedLines()).containsExactly("EDI_OP: message 1 waiting: run edi inbox");
-        assertThat(home.eventTypesOf(lamp.id().task())).containsOnlyOnce("WorkerStoppedOnAnError", "WorkerStopMissed");
+        assertThat(home.runtime().typedLines()).isEmpty();
+        assertThat(home.inbox().unacknowledgedOf(lamp.id().task())).isEmpty();
+        assertThat(home.eventTypesOf(lamp.id().task())).containsOnlyOnce("WorkerStoppedOnAnError").doesNotContain("WorkerStopMissed");
         assertThat(home.events().ofTask(lamp.id().task())).filteredOn(event -> event.isA(WorkerStoppedOnAnError.class))
-                .extracting(LoggedEvent::at).containsExactly(ended);
-        assertThat(home.wakes().unacknowledged()).extracting(queued -> queued.wake().kind())
-                .containsExactly(WakeKind.STOPPED_ON_AN_ERROR, WakeKind.STOP_MISSED);
+                .extracting(LoggedEvent::at).containsExactly(ended.plus(NoticeMissedStops.HOOK_GRACE));
+        assertThat(home.wakes().unacknowledged()).extracting(queued -> queued.wake().kind() + " " + queued.wake().moment())
+                .containsExactly(WakeKind.STOPPED_ON_AN_ERROR + " " + ended);
     }
 
     @Test

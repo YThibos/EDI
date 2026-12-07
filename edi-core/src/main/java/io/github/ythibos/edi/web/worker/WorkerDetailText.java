@@ -67,8 +67,7 @@ public class WorkerDetailText implements TextPresenter<WorkerDetail> {
             return "its context is full since " + moments.minute(worker.contextFullSince());
         }
         if (worker.isStoppedOnAnError()) {
-            return healthWords.stoppedOnAnError(worker.errorStop()) + " (" + worker.errorStop().error() + "); edi worker stop " + worker.id().task()
-                    + ", then edi worker relaunch " + worker.id().task() + " puts it right";
+            return healthWords.stoppedOnAnError(worker.errorStop()) + " (" + worker.errorStop().error() + ")";
         }
         return worker.activity().word() + " since " + moments.minute(worker.activitySince());
     }

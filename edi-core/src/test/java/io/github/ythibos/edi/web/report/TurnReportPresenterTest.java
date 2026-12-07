@@ -50,7 +50,6 @@ import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.worker.BootId;
-import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -271,9 +270,8 @@ class TurnReportPresenterTest {
     void drawsAWorkerStoppedOnAnErrorAsAFailureThatNeedsEdi() {
         Task lamp = Task.queued(new TaskId("fit-lamp"), new Intake(TaskKind.SHIP, "Fit the lamp", List.of(new ProjectName("harness")), null, null, List.of(), null, null),
                 "", NOW);
-        Worker stopped = asking(lamp, "Which socket?").promptSubmitted(NOW).stoppedOnAnError(new ErrorStop(NOW, "overloaded"));
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                List.of(new ErrorStoppedWorker(lamp, stopped, Duration.ofMinutes(16))));
+                List.of(new ErrorStoppedWorker(lamp, Duration.ofMinutes(16))));
 
         String report = presenter.text(new TurnReport(waiting, Turn.NONE, WIDTH, null, PREVIOUS_REPORT, null));
 

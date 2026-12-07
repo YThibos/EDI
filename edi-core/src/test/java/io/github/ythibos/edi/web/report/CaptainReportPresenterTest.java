@@ -239,7 +239,7 @@ class CaptainReportPresenterTest {
         Task horn = filed("tune-horn", 0);
         Worker stopped = workerOn(lamp).promptSubmitted(FIRST_DAY).stoppedOnAnError(new ErrorStop(FIRST_DAY, "overloaded"));
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                List.of(new ErrorStoppedWorker(lamp, stopped, Duration.ofMinutes(15))));
+                List.of(new ErrorStoppedWorker(lamp, Duration.ofMinutes(15))));
 
         String report = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(new OngoingTask(lamp, stopped, null, null, null),
                 new OngoingTask(horn, workerOn(horn), null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of()), Turn.NONE);
