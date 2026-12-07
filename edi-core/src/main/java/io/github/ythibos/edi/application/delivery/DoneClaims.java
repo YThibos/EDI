@@ -21,8 +21,8 @@ import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
-import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.delivery.SnapshotVersions;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.DeliveryRefused;
@@ -86,7 +86,7 @@ public class DoneClaims {
         return switch (workplace.kind()) {
             case SHIP -> claimedByTheShip(workplace);
             case SCOUT -> new ClaimedDone(doneReportedIn(workplace, List.of(), List.of()), Optional.empty());
-            case CAPTAIN -> new ClaimedDone(new DoneReported(List.of(), List.of(), List.of(), false, List.of(), false), Optional.empty());
+            case CAPTAIN -> new ClaimedDone(new DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), false), Optional.empty());
         };
     }
 
@@ -139,8 +139,13 @@ public class DoneClaims {
             return List.of(workplace.project().project().name() + " registers no forge, so no merge request can carry this work");
         }
         return request.map(found -> gapsOfTheRequest(workplace, found))
-                .orElseGet(() -> List.of(records.noRequestFrom(workplace)
-                        + "; the pipeline opens it as a draft, and edi deliver opens it when the pipeline cannot"));
+                .orElseGet(() -> List.of(records.noRequestFrom(workplace) + "; " + whoOpensTheRequestOf(workplace)));
+    }
+
+    private static String whoOpensTheRequestOf(Workplace workplace) {
+        return workplace.project().validation().isEdisOfRecord()
+                ? "EDI opens it as a draft once `edi validate` passes"
+                : "the pipeline opens it as a draft, and edi deliver opens it when the pipeline cannot";
     }
 
     private List<String> gapsOfTheRequest(Workplace workplace, MergeRequestView request) {
@@ -172,7 +177,7 @@ public class DoneClaims {
     }
 
     private DoneReported doneReportedIn(Workplace workplace, List<String> snapshotVersions, List<String> handOverGaps) {
-        return new DoneReported(uncommittedPathsIn(workplace), snapshotVersions, messagesWaitingFor(workplace), pipelineRunning(workplace), handOverGaps,
+        return new DoneReported(uncommittedPathsIn(workplace), snapshotVersions, messagesWaitingFor(workplace), heldByItsRun(workplace), handOverGaps,
                 isFiled(workplace.report()));
     }
 
@@ -184,9 +189,9 @@ public class DoneClaims {
         return transaction.execute(_ -> inbox.unacknowledgedOf(workplace.task().id())).stream().map(InboxMessage::number).toList();
     }
 
-    private boolean pipelineRunning(Workplace workplace) {
+    private Optional<String> heldByItsRun(Workplace workplace) {
         pipelines.observeAfresh(workplace);
-        return transaction.execute(_ -> runsOfRecord.latestOf(workplace.task().id())).filter(RunOfRecord::isAtWork).isPresent();
+        return transaction.execute(_ -> runsOfRecord.latestOf(workplace.task().id())).flatMap(RunOfRecord::whatHoldsTheDone);
     }
 
     private void refuseAnyGapOf(WorkerId worker, Workplace workplace, DoneReported done) {

@@ -18,7 +18,6 @@ import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.InboxStore;
-import io.github.ythibos.edi.adapter.store.PipelineRunStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.delivery.RunsOfRecord;
@@ -49,7 +48,6 @@ public class FleetSnapshotQuery {
     private final TaskStore tasks;
     private final DecisionStore decisions;
     private final WorkerStore workers;
-    private final PipelineRunStore pipelineRuns;
     private final RunsOfRecord runsOfRecord;
     private final DeliveryStore deliveries;
     private final InboxStore inbox;
@@ -60,14 +58,12 @@ public class FleetSnapshotQuery {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public FleetSnapshotQuery(TaskStore tasks, DecisionStore decisions, WorkerStore workers, PipelineRunStore pipelineRuns, RunsOfRecord runsOfRecord,
-            DeliveryStore deliveries,
+    public FleetSnapshotQuery(TaskStore tasks, DecisionStore decisions, WorkerStore workers, RunsOfRecord runsOfRecord, DeliveryStore deliveries,
             InboxStore inbox, BoardStore boards, EventLog events, DeliveryNotesQuery notes, StepsAfterLanding stepsAfterLanding, Clock clock,
             TransactionTemplate transaction) {
         this.tasks = tasks;
         this.decisions = decisions;
         this.workers = workers;
-        this.pipelineRuns = pipelineRuns;
         this.runsOfRecord = runsOfRecord;
         this.deliveries = deliveries;
         this.inbox = inbox;
@@ -214,7 +210,7 @@ public class FleetSnapshotQuery {
     private List<OngoingTask> ongoingAmong(List<Task> inFlight, List<ChangingRequest> changing) {
         return inFlight.stream()
                 .filter(task -> isUnderway(task, changing))
-                .map(task -> new OngoingTask(task, workers.latestOf(task.id()).orElse(null), pipelineRuns.latestOf(task.id()).orElse(null),
+                .map(task -> new OngoingTask(task, workers.latestOf(task.id()).orElse(null), runsOfRecord.latestOf(task.id()).orElse(null),
                         deliveries.of(task.id()).orElse(null), whatMoved(task)))
                 .toList();
     }

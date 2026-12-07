@@ -11,9 +11,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.git.Git;
 import io.github.ythibos.edi.adapter.process.ProgramFailure;
-import io.github.ythibos.edi.adapter.store.PipelineRunStore;
 import io.github.ythibos.edi.application.brief.BriefFacts;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
+import io.github.ythibos.edi.application.delivery.RunsOfRecord;
+import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -32,15 +32,15 @@ public class Handovers {
 
     private final Git git;
     private final ResumeNotes resumeNotes;
-    private final PipelineRunStore pipelineRuns;
+    private final RunsOfRecord runsOfRecord;
     private final ResearchBeforeImplementation research;
     private final TransactionTemplate transaction;
 
-    public Handovers(Git git, ResumeNotes resumeNotes, PipelineRunStore pipelineRuns, ResearchBeforeImplementation research,
+    public Handovers(Git git, ResumeNotes resumeNotes, RunsOfRecord runsOfRecord, ResearchBeforeImplementation research,
             TransactionTemplate transaction) {
         this.git = git;
         this.resumeNotes = resumeNotes;
-        this.pipelineRuns = pipelineRuns;
+        this.runsOfRecord = runsOfRecord;
         this.research = research;
         this.transaction = transaction;
     }
@@ -99,15 +99,9 @@ public class Handovers {
     }
 
     private List<String> thePipeline(TaskId task) {
-        String run = transaction.execute(_ -> pipelineRuns.latestOf(task)).map(Handovers::describedRun)
+        String run = transaction.execute(_ -> runsOfRecord.latestOf(task)).map(RunOfRecord::inTheHandover)
                 .orElse("No pipeline run is recorded for the task yet.");
         return List.of("## The pipeline", "", run, "");
-    }
-
-    private static String describedRun(PipelineRun run) {
-        String step = run.step() == null ? "" : ", at its " + run.step() + " step";
-        String mergeRequest = run.mergeRequestUrl() == null ? "" : ", for " + run.mergeRequestUrl();
-        return "The latest pipeline run, " + run.id() + ", is " + run.status() + step + mergeRequest + ".";
     }
 
     private List<String> thePlan(TaskId task, Path brief) {

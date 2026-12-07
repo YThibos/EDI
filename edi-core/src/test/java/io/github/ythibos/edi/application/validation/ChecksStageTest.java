@@ -106,7 +106,7 @@ class ChecksStageTest {
         Validation validation = published();
         MergeRequestAddress request = requestAddress();
 
-        assertThatThrownBy(this::reportedDone).isInstanceOf(Refusal.class).hasMessageContaining("its pipeline run is still running");
+        assertThatThrownBy(this::reportedDone).isInstanceOf(Refusal.class).hasMessageContaining("its validation is still running");
         home.forge().showsTheChecksOf(request, HeadChecks.PASSED);
         home.forge().showsTheMergeabilityOf(request, Mergeability.MERGEABLE);
         deliveryRound(home);

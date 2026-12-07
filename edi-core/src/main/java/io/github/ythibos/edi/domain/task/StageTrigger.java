@@ -2,6 +2,7 @@ package io.github.ythibos.edi.domain.task;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 import io.github.ythibos.edi.domain.landing.BranchCommit;
@@ -19,7 +20,7 @@ public sealed interface StageTrigger {
             List<String> uncommittedPaths,
             List<String> snapshotVersions,
             List<Integer> unacknowledgedMessages,
-            boolean pipelineRunning,
+            Optional<String> heldByItsRun,
             List<String> handOverGaps,
             boolean reportFiled) implements StageTrigger {
 
@@ -31,7 +32,7 @@ public sealed interface StageTrigger {
         }
 
         public DoneReported withMessagesWaiting(List<Integer> waiting) {
-            return new DoneReported(uncommittedPaths, snapshotVersions, waiting, pipelineRunning, handOverGaps, reportFiled);
+            return new DoneReported(uncommittedPaths, snapshotVersions, waiting, heldByItsRun, handOverGaps, reportFiled);
         }
     }
 

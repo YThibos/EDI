@@ -105,9 +105,8 @@ class TaskDetailText implements TextPresenter<TaskDetail> {
 
     private List<String> deliveryLinesOf(TaskDetail detail) {
         List<String> lines = new ArrayList<>();
-        if (detail.pipelineRun() != null) {
-            lines.add("Pipeline: run " + detail.pipelineRun().id() + " " + detail.pipelineRun().status()
-                    + (detail.pipelineRun().step() == null ? "" : " at " + detail.pipelineRun().step()));
+        if (detail.runOfRecord() != null) {
+            lines.add(detail.runOfRecord().inTheTaskDetail());
         }
         if (detail.delivery() != null) {
             Delivery delivery = detail.delivery();

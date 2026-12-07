@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Nested;
@@ -100,7 +101,7 @@ class StageTransitionsTest {
 
         @Test
         void deliversAScoutWithItsReport() {
-            DoneReported reported = new DoneReported(List.of(), List.of(), List.of(), false, List.of(), true);
+            DoneReported reported = new DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), true);
 
             assertThat(SCOUT.move(TaskStage.WORKING, reported).to()).isEqualTo(TaskStage.DELIVERED);
         }
@@ -113,7 +114,7 @@ class StageTransitionsTest {
 
         @Test
         void refusesADoneWithEveryGapNamed() {
-            DoneReported unfinished = new DoneReported(List.of("lamp.txt"), List.of("pom.xml:12"), List.of(2, 3), true,
+            DoneReported unfinished = new DoneReported(List.of("lamp.txt"), List.of("pom.xml:12"), List.of(2, 3), Optional.of("its pipeline run is still running"),
                     List.of("the request shows head 1a2b, but the isolated copy is at 3c4d"), false);
 
             assertThatThrownBy(() -> SHIP.move(TaskStage.WORKING, unfinished)).isInstanceOf(Refusal.class)
@@ -374,7 +375,7 @@ class StageTransitionsTest {
         @Test
         void aSteerAfterADoneHoldsTheMergeOfTheOldHeadAsUnlandedWork() {
             StageChange steered = SHIP.move(TaskStage.DELIVERED, new Change(ChangeCause.STEER_SENT));
-            DoneReported doneWithTheSteerUnread = new DoneReported(List.of(), List.of(), List.of(2), true, List.of(), false);
+            DoneReported doneWithTheSteerUnread = new DoneReported(List.of(), List.of(), List.of(2), Optional.of("its pipeline run is still running"), List.of(), false);
 
             assertThat(steered.to()).isEqualTo(TaskStage.CHANGING);
             assertThatThrownBy(() -> SHIP.move(steered.to(), doneWithTheSteerUnread)).isInstanceOf(Refusal.class)
@@ -390,7 +391,7 @@ class StageTransitionsTest {
 
         @Test
         void anAnswerToAFinishedScoutsDecisionLeavesItDeliveredAndNotOngoing() {
-            TaskStage delivered = SCOUT.move(TaskStage.WORKING, new DoneReported(List.of(), List.of(), List.of(), false, List.of(), true)).to();
+            TaskStage delivered = SCOUT.move(TaskStage.WORKING, new DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), true)).to();
             Holds waitingOnD38 = Holds.none().with(new OpenDecision(new DecisionNumber(38), "Which lamp?", RAISED));
 
             Holds afterTheAnswer = waitingOnD38.answered(new DecisionNumber(38));
@@ -428,7 +429,7 @@ class StageTransitionsTest {
     }
 
     private static DoneReported aCleanDone() {
-        return new DoneReported(List.of(), List.of(), List.of(), false, List.of(), false);
+        return new DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), false);
     }
 
     private static ForgeObserved readyOnTheForge() {

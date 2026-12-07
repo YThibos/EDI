@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import io.github.ythibos.edi.domain.Refusal;
@@ -148,13 +149,37 @@ public record Validation(
 
     @Override
     public String whatStillChanges(Delivery request) {
-        if (isRunning()) {
-            return "its validation is still at work in " + stagesThat(ValidationStage::isRunning);
-        }
-        if (!passed()) {
-            return "its validation " + outcome.words() + " in " + stagesThat(stage -> !stage.passed());
-        }
-        return "its validation passed at " + head + ", not at its request's head";
+        return "its validation " + whereItStands() + (passed() ? ", not at its request's head" : "");
+    }
+
+    @Override
+    public Optional<String> whatHoldsTheDone() {
+        return isRunning() ? Optional.of("its validation is still running") : Optional.empty();
+    }
+
+    @Override
+    public Optional<String> stepAtWork() {
+        return isRunning() ? Optional.of(namesOfTheStagesThat(ValidationStage::isRunning)) : Optional.empty();
+    }
+
+    @Override
+    public Optional<String> activityInTheSitrep() {
+        return stepAtWork().map(stages -> "validation " + stages);
+    }
+
+    @Override
+    public String inTheHandover() {
+        return "The latest validation, " + id.value() + ", " + whereItStands() + ".";
+    }
+
+    @Override
+    public String inTheTaskDetail() {
+        return "Validation " + id.value() + " " + whereItStands();
+    }
+
+    @Override
+    public String inTheWorkerDetail() {
+        return inTheTaskDetail() + ".";
     }
 
     public boolean passed() {
@@ -193,9 +218,23 @@ public record Validation(
         return new Validation(id, task, head, target, baseCommit, intent, role, publishes, round, scope, stages, concluded, started);
     }
 
+    private String whereItStands() {
+        return switch (outcome) {
+            case RUNNING -> "is still at work in " + stagesThat(ValidationStage::isRunning);
+            case PASSED -> "passed at " + head;
+            case FAILED -> "failed in " + stagesThat(stage -> !stage.passed());
+            case AWAITING_THE_WORKER, AWAITING_THE_CAPTAIN -> "is " + outcome.words() + " after " + stagesThat(stage -> !stage.passed());
+            case SUPERSEDED -> "was superseded";
+        };
+    }
+
     private String stagesThat(Predicate<ValidationStage> hold) {
-        List<String> names = stages.stream().filter(hold).map(stage -> stage.name().word()).toList();
-        return "its " + String.join(" and ", names) + (names.size() == 1 ? " stage" : " stages");
+        long held = stages.stream().filter(hold).count();
+        return "its " + namesOfTheStagesThat(hold) + (held == 1 ? " stage" : " stages");
+    }
+
+    private String namesOfTheStagesThat(Predicate<ValidationStage> hold) {
+        return stages.stream().filter(hold).map(stage -> stage.name().word()).collect(Collectors.joining(" and "));
     }
 
     private static void requireACommit(String commit, String message) {

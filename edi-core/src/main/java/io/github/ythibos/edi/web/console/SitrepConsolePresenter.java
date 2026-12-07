@@ -35,7 +35,7 @@ import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionCard;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
+import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
@@ -317,11 +317,10 @@ public class SitrepConsolePresenter {
     }
 
     private static String activityOf(OngoingTask ongoing) {
-        PipelineRun run = ongoing.pipelineRun();
-        if (run != null && run.isRunning()) {
-            return "pipeline " + run.currentStep();
-        }
-        Worker worker = ongoing.worker();
+        return Optional.ofNullable(ongoing.runOfRecord()).flatMap(RunOfRecord::activityInTheSitrep).orElseGet(() -> activityOf(ongoing.worker()));
+    }
+
+    private static String activityOf(Worker worker) {
         if (worker == null) {
             return "no worker yet";
         }

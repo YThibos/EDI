@@ -62,9 +62,7 @@ public record StageTransitions(TaskId task, TaskKind kind) {
         if (!done.unacknowledgedMessages().isEmpty()) {
             gaps.add(unacknowledgedGapOf(done.unacknowledgedMessages()));
         }
-        if (done.pipelineRunning()) {
-            gaps.add("its pipeline run is still running");
-        }
+        done.heldByItsRun().ifPresent(gaps::add);
         gaps.addAll(handOverGapsOf(done));
         return gaps;
     }

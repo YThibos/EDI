@@ -7,6 +7,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,13 +20,16 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.ythibos.edi.application.fleet.ChangingRequest;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.branch.BranchName;
+import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
+import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -34,15 +40,20 @@ import io.github.ythibos.edi.domain.validation.ValidationRole;
 import io.github.ythibos.edi.domain.worker.DoneCheck;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.FixtureRepository;
+import io.github.ythibos.edi.testing.ManualClock;
 import io.github.ythibos.edi.testing.RecordingProjectBuild;
 import io.github.ythibos.edi.testing.StandInGitServer;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
+import io.github.ythibos.edi.web.PresenterFixtures;
+import io.github.ythibos.edi.web.console.ConsoleSitrep;
+import io.github.ythibos.edi.web.worker.WorkerDetailText;
 
 @Tag("adapter")
 class ValidationOfRecordStagesTest {
 
     private static final TaskId LAMP = new TaskId("fit-lamp");
+    private static final TaskReference TASK = new TaskReference.ById(LAMP);
     private static final ProjectName HARNESS = new ProjectName("harness");
     private static final BranchName BRANCH = BranchName.parse("feature/HRN-3");
     private static final String DELIVERY_NOTE = "The brass lamp hangs at the bow.\n\n## After the merge\n\nNothing.\n";
@@ -85,8 +96,64 @@ class ValidationOfRecordStagesTest {
         assertThat(stage()).isEqualTo(TaskStage.CHANGING);
         assertThat(home.fleetSnapshot().snapshot().changing()).extracting(ChangingRequest::whyChanging)
                 .containsExactly("its head is validated again; its validation is still at work in its Review and Verify stages");
-        assertThatThrownBy(this::reportedDone).isInstanceOf(Refusal.class).hasMessageContaining("its pipeline run is still running");
+        assertThatThrownBy(this::reportedDone).isInstanceOf(Refusal.class).hasMessageContaining("its validation is still running");
         assertThat(home.inbox().allOf(LAMP)).extracting(InboxMessage::body).noneMatch(body -> body.contains("changing again"));
+        assertThat(home.taskLinks().linksOf(List.of(home.tasks().get(LAMP))).get(LAMP).request().step()).isEqualTo("Review and Verify");
+    }
+
+    @Test
+    void aDoneBeforeAnyValidationOfRecordIsHeldUntilEdiValidatePassesAndNamesNeitherThePipelineNorEdiDeliver() throws IOException {
+        projectValidatedBy("edi");
+        committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        Files.writeString(Files.createDirectories(home.home().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
+
+        assertThatThrownBy(() -> home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "https://github.com/example-owner/harness/pull/1"))
+                .isInstanceOf(Refusal.class)
+                .hasMessageContaining("no validation of record has passed yet: run `edi validate`")
+                .hasMessageContaining("EDI opens it as a draft once `edi validate` passes")
+                .hasMessageNotContaining("edi deliver")
+                .hasMessageNotContaining("pipeline");
+        assertThat(stage()).isEqualTo(TaskStage.WORKING);
+    }
+
+    @Test
+    void aTaskDeliveredBeforeTheCutOverIsNotReadyForReviewUntilAValidationOfRecordPasses() throws IOException {
+        projectValidatedBy("no-mistakes");
+        String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        Files.writeString(Files.createDirectories(home.home().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
+        MergeRequestView request = home.forge().opensADraft(home.registry().entryOf(HARNESS).requireForge(), BRANCH, new BaseBranch("main"), head);
+        home.forge().pushed(BRANCH, head);
+        reportedDone(request.address());
+        projectValidatedBy("edi");
+
+        home.forge().marksReady(request.address());
+        checksPassOn(request.address());
+
+        assertThat(stage()).isEqualTo(TaskStage.DELIVERED);
+    }
+
+    @Test
+    void beforeAnyValidationOfRecordTheTaskTheWorkerAndTheHandoverSayNoneHasRunYet() throws IOException {
+        projectValidatedBy("edi");
+
+        String handover = handedOver();
+
+        assertThat(taskShown()).isEqualTo("No validation has run yet");
+        assertThat(workerShown()).endsWith("\nNo validation has run yet.\n");
+        assertThat(handover).contains("## The pipeline\n\nNo validation of the task has run yet.\n").doesNotContain("pipeline run");
+    }
+
+    @Test
+    void whileItsValidationOfRecordRunsTheSitrepTheTaskTheWorkerAndTheHandoverNameItAndItsStagesAtWork() throws IOException {
+        projectValidatedBy("edi");
+        committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        Validation running = home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
+        long number = running.id().value();
+
+        assertThat(sitrep().ongoing()).extracting(ConsoleSitrep.Ongoing::doing).containsExactly("validation Review and Verify");
+        assertThat(taskShown()).isEqualTo("Validation " + number + " is still at work in its Review and Verify stages");
+        assertThat(workerShown()).endsWith("\nValidation " + number + " is still at work in its Review and Verify stages.\n");
+        assertThat(handedOver()).contains("\nThe latest validation, " + number + ", is still at work in its Review and Verify stages.\n");
     }
 
     @Test
@@ -178,5 +245,26 @@ class ValidationOfRecordStagesTest {
 
     private TaskStage stage() {
         return home.tasks().get(LAMP).stage();
+    }
+
+    private ConsoleSitrep sitrep() {
+        Instant now = home.clock().now();
+        return PresenterFixtures.sitrepConsolePresenter().present(home.fleetSnapshot().snapshot(), now, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT,
+                Presence.presentSince(now), _ -> Map.of(), _ -> Map.of());
+    }
+
+    private String taskShown() {
+        return home.taskDetail().detail(TASK).runOfRecord().inTheTaskDetail();
+    }
+
+    private String workerShown() {
+        return new WorkerDetailText(PresenterFixtures.moments()).text(home.workerDetail().detail(TASK));
+    }
+
+    private String handedOver() throws IOException {
+        home.runtime().closeEveryWindow();
+        home.runtime().leaveNoTranscriptOf(worker.session());
+        home.relaunchWorker().relaunch(TASK, Actor.PRIMARY);
+        return Files.readString(home.home().taskDirectory(LAMP).resolve("handover.md"));
     }
 }
