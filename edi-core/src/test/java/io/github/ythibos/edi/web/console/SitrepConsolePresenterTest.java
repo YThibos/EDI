@@ -280,7 +280,7 @@ class SitrepConsolePresenterTest {
     }
 
     @Test
-    void putsAnErrorStopBeforeARunningPipelineAndGivesItsTimeOnlyWhenTheRowSaysNothingAfterTheStop() {
+    void putsAnErrorStopBeforeARunningPipelineAndGivesItsTimeBesideAStackedRequestsNote() {
         Task horn = ship("horn", "Tune the horn");
         Task bell = ship("bell", "Polish the bell");
         Instant stoppedAt = NOW.minus(Duration.ofMinutes(15));
@@ -294,7 +294,7 @@ class SitrepConsolePresenterTest {
 
         assertThat(sitrep.ongoing()).extracting(ConsoleSitrep.Ongoing::task, ConsoleSitrep.Ongoing::doing, ConsoleSitrep.Ongoing::stoppedOnAnErrorAt)
                 .containsExactly(tuple("horn", "stopped on an error", stoppedAt),
-                        tuple("bell", "stopped on an error - targets feature/EDI-7, not the base: merging it does not land the work", null));
+                        tuple("bell", "stopped on an error - targets feature/EDI-7, not the base: merging it does not land the work", stoppedAt));
     }
 
     @Test

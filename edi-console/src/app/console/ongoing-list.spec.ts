@@ -60,6 +60,22 @@ describe('OngoingList', () => {
     expect(list.querySelector('.sr-badge')?.classList).toContain('sr-badge--danger');
   });
 
+  it('gives the time of an error stop before the note on a stacked request', async () => {
+    fixture.componentRef.setInput('zone', 'Europe/Brussels');
+    const list = await listed([
+      {
+        ...KEYED_LAMP,
+        state: 'error',
+        doing: 'stopped on an error - targets feature/EDI-7, not the base: merging it does not land the work',
+        stoppedOnAnErrorAt: '2026-12-03T18:35:00Z',
+      },
+    ]);
+
+    expect(texts(list, '.sr-row__sub')[0]).toBe(
+      'stopped on an error since 19:35 CET - targets feature/EDI-7, not the base: merging it does not land the work · ship · harness',
+    );
+  });
+
   it('shows the question a worker asks of EDI under its task, with how long it has waited', async () => {
     fixture.componentRef.setInput('generated', '2026-10-15T06:20:00Z');
     fixture.componentRef.setInput('workerQuestions', [

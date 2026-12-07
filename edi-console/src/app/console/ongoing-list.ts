@@ -8,6 +8,8 @@ import { shipTime } from './stardate';
 import { toneOf } from './tone';
 import { askedOfMe, questionsByTask } from './worker-questions';
 
+const STOPPED_ON_AN_ERROR = 'stopped on an error';
+
 @Component({
   selector: 'app-ongoing-list',
   imports: [RouterLink, LinkChips],
@@ -29,7 +31,8 @@ export class OngoingList {
       return `${ongoing.doing} until ${shipTime(ongoing.limitResetsAt, this.zone())}`;
     }
     if (ongoing.stoppedOnAnErrorAt) {
-      return `${ongoing.doing} since ${shipTime(ongoing.stoppedOnAnErrorAt, this.zone())}`;
+      const note = ongoing.doing.slice(STOPPED_ON_AN_ERROR.length);
+      return `${STOPPED_ON_AN_ERROR} since ${shipTime(ongoing.stoppedOnAnErrorAt, this.zone())}${note}`;
     }
     return ongoing.doing;
   }

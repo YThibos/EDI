@@ -246,14 +246,13 @@ public class SitrepConsolePresenter {
     private static Ongoing ongoing(OngoingTask ongoing, FleetSnapshot fleet) {
         Task task = ongoing.task();
         Optional<String> whyChanging = fleet.whyChanging(ongoing);
-        String doing = doingOf(ongoing);
         return new Ongoing(task.id().value(), keyOf(task.intake()), titleAfterItsKey(task.intake()), task.intake().kind().word(), projectsOf(task),
-                stateOf(ongoing.worker(), whyChanging), doing, draftOf(ongoing.delivery()), whyChanging.orElse(null), limitResetOf(ongoing),
-                errorStopOf(ongoing.worker(), doing));
+                stateOf(ongoing.worker(), whyChanging), doingOf(ongoing), draftOf(ongoing.delivery()), whyChanging.orElse(null), limitResetOf(ongoing),
+                errorStopOf(ongoing.worker()));
     }
 
-    private static Instant errorStopOf(Worker worker, String doing) {
-        return isStoppedOnAnError(worker) && doing.equals(STOPPED_ON_AN_ERROR) ? worker.errorStop().endedAt() : null;
+    private static Instant errorStopOf(Worker worker) {
+        return isStoppedOnAnError(worker) ? worker.errorStop().endedAt() : null;
     }
 
     private static boolean isStoppedOnAnError(Worker worker) {
