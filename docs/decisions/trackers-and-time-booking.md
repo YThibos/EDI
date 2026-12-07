@@ -55,7 +55,6 @@ Measuring from the event log, which already records every status with its time, 
 - Pushing the story from an event follower of the clone refresh - it runs after the command returns, so `edi merged` could not say what was pushed.
 - Pushing from the task's isolated copy or the captain's checkout - either can be behind the base branch, as the clone is not once its refresh is verified.
 - Finding the story by scanning every file's `key:` line - a file named after one ticket with another's key could then never be told from the right one, and the registry would not need to name a directory.
-
 - Reading the whole workflow from the tracker in one call - JIRA's REST version 2 offers a ticket's transitions only from its current status, so the graph can only be learnt by visiting statuses.
 - Checking the tracker text at each use case that writes it - a later writer, such as a comment or a worklog, would have to remember the check.
 - JIRA's Java client library - a large dependency with reflection for the eight calls EDI makes.
