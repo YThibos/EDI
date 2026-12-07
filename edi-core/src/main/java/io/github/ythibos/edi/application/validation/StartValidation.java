@@ -21,7 +21,6 @@ import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.application.port.Clock;
-import io.github.ythibos.edi.application.worker.SteerWorker;
 import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
@@ -58,12 +57,12 @@ public class StartValidation {
     private final ValidationQueue queue;
     private final ReviewScopes reviewScopes;
     private final FinishedStages finishedStages;
-    private final SteerWorker steering;
+    private final TargetMoves targetMoves;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public StartValidation(WorkerContext context, DeliveryStore deliveries, ValidationStore validations, EventLog events, Git git, EdiHome home,
-            ValidationQueue queue, ReviewScopes reviewScopes, FinishedStages finishedStages, SteerWorker steering, Clock clock,
+            ValidationQueue queue, ReviewScopes reviewScopes, FinishedStages finishedStages, TargetMoves targetMoves, Clock clock,
             TransactionTemplate transaction) {
         this.context = context;
         this.deliveries = deliveries;
@@ -74,7 +73,7 @@ public class StartValidation {
         this.queue = queue;
         this.reviewScopes = reviewScopes;
         this.finishedStages = finishedStages;
-        this.steering = steering;
+        this.targetMoves = targetMoves;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -163,18 +162,8 @@ public class StartValidation {
             Validation begun = begun(subject, ReviewPlan.FIRST_ROUND, actor);
             return finishedStages.recorded(begun.startingItsStage(ValidationStage.behindTheTarget(targetRef, targetCommit)), StageName.BASE_SYNC);
         });
-        steerToTheMovedTarget(subject, targetCommit, actor);
+        targetMoves.steerTheWorkerOf(subject.workplace(), subject.target(), targetCommit, actor);
         return failed;
-    }
-
-    private void steerToTheMovedTarget(Subject subject, String targetCommit, Actor actor) {
-        Workplace workplace = subject.workplace();
-        try {
-            transaction.execute(_ -> steering.baseMovedPast(workplace.task().id(), workplace.dispatch().branch().workKey(), subject.target(),
-                    targetCommit, actor, clock.now())).ifPresent(steering::announced);
-        } catch (RuntimeException unsteered) {
-            LOG.warn("The worker of {} could not be told that {} moved: {}", workplace.task().id(), subject.target(), unsteered.getMessage());
-        }
     }
 
     private Validation started(Subject subject, ReviewPlan plan, Actor actor) {

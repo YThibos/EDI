@@ -214,7 +214,7 @@ final class BriefSections {
                 + "; it rewrites the intent when the task is noted, so pass it unchanged.\n"
                 + "Answer each gate yourself and never pass `--yes`; an ask-user finding is not yours to answer,"
                 + " so report it with `edi status needs-decision --key nm-<run>-<step>` and stop.\n"
-                + "The pipeline pushes the branch and opens the merge request as a draft; mark it ready for review once " + whenItIsReadyForReview(facts) + ".";
+                + "The pipeline pushes the branch and opens the merge request as a draft; " + whoMarksItReadyForReview(facts) + ".";
     }
 
     private static String skippedSteps(BriefFacts facts) {
@@ -225,6 +225,16 @@ final class BriefSections {
         String base = "origin/" + facts.base();
         return "Before each run, fetch, and when the branch is behind `" + base + "` run `git merge --no-ff -m \"" + facts.dispatch().branch().workKey()
                 + " Merge " + base + " into " + facts.dispatch().branch() + "\" " + base + "`; never rebase.";
+    }
+
+    private static String whoMarksItReadyForReview(BriefFacts facts) {
+        return facts.project().validation().marksTheRequestReady()
+                ? "leave it a draft, since EDI marks it ready for review once " + whenEdiMarksItReady(facts)
+                : "mark it ready for review once " + whenItIsReadyForReview(facts);
+    }
+
+    private static String whenEdiMarksItReady(BriefFacts facts) {
+        return facts.project().ciRuns() ? "its checks pass at the head EDI published" : "its validation passes";
     }
 
     private static String whenItIsReadyForReview(BriefFacts facts) {

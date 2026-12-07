@@ -16,8 +16,11 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.event.Actor;
@@ -80,7 +83,7 @@ class ValidationsTest {
         pipelineValidates(LAMP, head, "review");
         pipelineValidates(LAMP, head, "test");
         home.verifyTheQueuedValidations();
-        reviewedWithoutFindingsAndPublished(home);
+        reviewedWithoutFindingsPublishedAndShownReady(home);
 
         Validation validation = onlyValidationOf(LAMP);
         assertThat(validation.role()).isEqualTo(ValidationRole.SHADOW);
@@ -99,8 +102,10 @@ class ValidationsTest {
         assertThat(home.home().pinnedWorktreeOf(validation.id())).doesNotExist();
         assertThat(validation.review().state()).isEqualTo(StageState.PASSED);
         assertThat(validation.publish().state()).isEqualTo(StageState.PASSED);
+        assertThat(validation.checks().state()).isEqualTo(StageState.PASSED);
+        assertThat(home.forge().markedReady()).isEmpty();
         assertThat(home.eventTypesOf(LAMP)).containsSubsequence("ValidationStarted", "StageFinished", "ReviewerLaunched", "StageFinished",
-                "StageFinished", "ValidationPassed").doesNotContain("FindingsRaised", "DraftOpened");
+                "StageFinished", "StageFinished", "ValidationPassed").doesNotContain("FindingsRaised", "DraftOpened");
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.WORKING);
         assertThat(home.inbox().allOf(LAMP)).isEmpty();
     }
@@ -114,7 +119,7 @@ class ValidationsTest {
         pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"), "review");
         home.verifyTheQueuedValidations();
         ValidationOutcome whileReviewing = onlyValidationOf(LAMP).outcome();
-        reviewedWithoutFindingsAndPublished(home);
+        reviewedWithoutFindingsPublishedAndShownReady(home);
 
         Validation validation = onlyValidationOf(LAMP);
         assertThat(whileReviewing).isEqualTo(ValidationOutcome.RUNNING);
@@ -200,7 +205,7 @@ class ValidationsTest {
 
         pipelineValidates(LAMP, next, "review");
         home.verifyTheQueuedValidations();
-        reviewedWithoutFindingsAndPublished(home);
+        reviewedWithoutFindingsPublishedAndShownReady(home);
 
         assertThat(home.validations().of(LAMP)).extracting(Validation::outcome).containsExactly(ValidationOutcome.SUPERSEDED, ValidationOutcome.PASSED);
         assertThat(build.worktreesRunIn()).containsExactly(home.home().pinnedWorktreeOf(new ValidationId(2)));
@@ -219,7 +224,7 @@ class ValidationsTest {
         TestHome restarted = home.restarted().buildingWith(build).queueingValidationsByHand();
         restarted.validationQueue().resumeTheUnfinished();
         restarted.verifyTheQueuedValidations();
-        reviewedWithoutFindingsAndPublished(restarted);
+        reviewedWithoutFindingsPublishedAndShownReady(restarted);
 
         assertThat(cutShort).extracting(CommandEvidence::isRecorded).containsExactly(true, false, false);
         assertThat(cutShort.get(1).started()).isNotNull();
@@ -244,7 +249,7 @@ class ValidationsTest {
 
         pipelineValidates(LAMP, committed(LAMP, "brass.txt", "HRN-3 Polish the brass"), "review");
         home.verifyTheQueuedValidations();
-        reviewedWithoutFindingsAndPublished(home);
+        reviewedWithoutFindingsPublishedAndShownReady(home);
 
         assertThat(keptForTheResume).isTrue();
         assertThat(home.validations().of(LAMP)).extracting(Validation::outcome).containsExactly(ValidationOutcome.SUPERSEDED, ValidationOutcome.PASSED);
@@ -274,7 +279,7 @@ class ValidationsTest {
         restarted.validationQueue().resumeTheUnfinished();
         restarted.verifyTheQueuedValidations();
         boolean keptForTheReview = pinned.toFile().isDirectory();
-        reviewedWithoutFindingsAndPublished(restarted);
+        reviewedWithoutFindingsPublishedAndShownReady(restarted);
 
         assertThat(stoppedWithTheCore).isTrue();
         assertThat(keptForTheReview).isTrue();
@@ -332,10 +337,17 @@ class ValidationsTest {
         home.validations().save(validation.withStage(verify));
     }
 
-    private static void reviewedWithoutFindingsAndPublished(TestHome reviewing) {
+    private static void reviewedWithoutFindingsPublishedAndShownReady(TestHome reviewing) {
         Reviewer reviewer = reviewing.reviewerLaunches().launchTheNextInTurn().orElseThrow();
         reviewing.reportReview().report(reviewer.validation(), "{\"findings\": []}");
         reviewing.publishStage().publishTheValidatedHeads();
+        Validation published = reviewing.validations().get(reviewer.validation());
+        RegisteredForge forge = reviewing.registry().entryOf(HARNESS).requireForge();
+        MergeRequestView request = reviewing.forge().opensADraft(forge, BranchName.parse("feature/HRN-3"), new BaseBranch("main"), published.head());
+        reviewing.forge().showsTheChecksOf(request.address(), HeadChecks.PASSED);
+        reviewing.forge().showsTheMergeabilityOf(request.address(), Mergeability.MERGEABLE);
+        reviewing.followMerges().followTheRequestOf(published.task());
+        reviewing.checksStage().readThePublishedRequests();
     }
 
     private Validation onlyValidationOf(TaskId task) {

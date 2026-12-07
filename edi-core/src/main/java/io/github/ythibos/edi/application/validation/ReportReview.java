@@ -90,7 +90,7 @@ public class ReportReview {
         TokenUsage spent = runtime.tokensSpentIn(reviewer.transcript(), reviewer.launchedAt());
         Validation reviewed = transaction.execute(_ -> recorded(id, findings, spent));
         runtime.close(reviewer.window());
-        worktrees.discardOnceSettled(id);
+        worktrees.discardOnceNoLongerRead(id);
         findingsToTheWorker.deliverWhenDue(reviewed, StageName.REVIEW);
         return reviewed;
     }

@@ -6,7 +6,7 @@ EDI never merges: every change reaches the captain as a draft the captain merges
 
 A project's registry entry sets its `delivery` (see [Configuration](configuration.md#the-project-registry)):
 
-- `draft-review`, the default: the validation pipeline pushes the branch and opens a draft merge or pull request, which the worker marks ready for review once its checks are green, or once the pipeline passes on a project whose CI does not run ([pipeline-steps](decisions/pipeline-steps.md)).
+- `draft-review`, the default: the validation pipeline pushes the branch and opens a draft merge or pull request, which the worker marks ready for review once its checks are green, or once the pipeline passes on a project whose CI does not run, unless the project's validation is EDI's, which marks it itself ([validation-checks](decisions/validation-checks.md), [pipeline-steps](decisions/pipeline-steps.md)).
 - `local-branch`: the work arrives in the project's `captainCheckout` by a ref-only fetch ([delivery](decisions/delivery.md)).
 - `local-apply`, which one task may ask for with `--delivery local-apply`: the work arrives in the captain's checkout as an uncommitted patch.
 - `report`, which one task may ask for with `--delivery report`, for an operation on the machine with nothing to commit: the worker's report in the task directory is the delivery, its done counts once the report exists and the copy holds no change, and EDI then retires the task.
@@ -35,6 +35,7 @@ On a project EDI validates of record, each validation first checks that the head
 The worker fixes each finding with a commit on top and answers it, or dismisses it with a reason the next review round reads; a finding raised again after its dismissal goes to the captain.
 The next round reviews only what changed since the last reviewed head, or only the resolution of a merge of the target, while Verify runs in full.
 On a `draft-review` ship of a project with a forge, a validation of record whose other stages passed then pushes the validated head on the project's bound account and opens or updates the draft, with a title and description EDI composes from the task's acceptance criteria, the Verify evidence and the worker's delivery note; a shadow validation only composes and checks that text, and `edi validation status` shows it beside the text no-mistakes posted ([validation-publish](decisions/validation-publish.md)).
+Its Checks stage then reads the request's checks and mergeability at the published head in each delivery round: a failing check or a conflict with the target goes back to the worker to fix on top or to merge the target, and once the checks pass, or at once where the project's CI does not run, EDI marks the request ready for review and stops watching it; a shadow validation reads them and marks nothing ([validation-checks](decisions/validation-checks.md)).
 
 ```sh
 edi validate                                        # a worker: validate the copy's head now

@@ -242,6 +242,7 @@ class AuthorityAndInterfaceTest {
                     .answering("pr-view", pull)
                     .answering("pr-create", "https://github.com/example-owner/harness/pull/7\n")
                     .answering("pr-edit", "https://github.com/example-owner/harness/pull/7\n")
+                    .answering("pr-ready", "")
                     .answering("auth-status", "{\"hosts\":{\"github.com\":[{\"login\":\"example-owner\",\"scopes\":\"repo, workflow\"}]}}")
                     .answering("api-user", "{\"username\":\"example-owner\"}")
                     .answering("mr-list", "[" + request + "]")
@@ -256,6 +257,7 @@ class AuthorityAndInterfaceTest {
             forge.view(project, open.address());
             forge.openDraft(project, DraftProposal.forWork(branch, new BaseBranch("main"), "Fit the lamp", "The brass lamp."));
             forge.updateText(project, open, new RequestText("HRN-3 Fit the lamp", "The brass lamp, lit."));
+            forge.markReady(project, open.address());
             forge.requireTheBoundAccount(project);
             forge.mayChangeWorkflows(project);
         }

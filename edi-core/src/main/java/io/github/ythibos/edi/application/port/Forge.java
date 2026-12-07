@@ -23,6 +23,8 @@ public interface Forge {
 
     MergeRequestView openDraft(RegisteredForge forge, DraftProposal proposal);
 
+    void markReady(RegisteredForge forge, MergeRequestAddress address);
+
     RequestText textOf(RegisteredForge forge, MergeRequestAddress address);
 
     void updateText(RegisteredForge forge, MergeRequestView open, RequestText text);

@@ -23,6 +23,7 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.task.BaseBranch;
@@ -68,7 +69,7 @@ class GitLabForgeTest {
                 .answering("mr-view", withAHeadPipeline(REQUEST.formatted("opened", "null", "null", "null"), "success"));
 
         assertThat(forge.mergeRequestsFrom(FORGE, BRANCH)).containsExactly(new MergeRequestView(new MergeRequestAddress(FORGE.repository(), 5), MergeRequestState.OPEN, true,
-                "feature/HRN-3", "main", "2222", HeadChecks.PASSED, null, null));
+                "feature/HRN-3", "main", "2222", HeadChecks.PASSED, Mergeability.UNDECIDED, null, null));
         assertThat(standIns.calls()).containsExactly("mr list -R https://forge.example.org/team/harness --source-branch feature/HRN-3 --all -F json",
                 "mr view 5 -R https://forge.example.org/team/harness -F json");
     }
@@ -83,6 +84,18 @@ class GitLabForgeTest {
         standIns.answering("mr-view", REQUEST.formatted("opened", "null", "null", "null"));
         assertThat(forge.view(FORGE, new MergeRequestAddress(FORGE.repository(), 5)).checks()).as("no pipeline on the head")
                 .isEqualTo(HeadChecks.UNDECIDED);
+    }
+
+    @Test
+    void readsWhetherTheMergeRequestConflictsWithItsTarget() throws IOException {
+        assertThat(mergeabilityWith("\"has_conflicts\":false,\"detailed_merge_status\":\"mergeable\"")).isEqualTo(Mergeability.MERGEABLE);
+        assertThat(mergeabilityWith("\"has_conflicts\":false,\"detailed_merge_status\":\"not_approved\"")).as("blocked for another reason")
+                .isEqualTo(Mergeability.MERGEABLE);
+        assertThat(mergeabilityWith("\"has_conflicts\":true,\"detailed_merge_status\":\"broken_status\"")).isEqualTo(Mergeability.CONFLICTING);
+        assertThat(mergeabilityWith("\"has_conflicts\":false,\"detailed_merge_status\":\"conflict\"")).isEqualTo(Mergeability.CONFLICTING);
+        assertThat(mergeabilityWith("\"has_conflicts\":false,\"detailed_merge_status\":\"checking\"")).as("not checked yet")
+                .isEqualTo(Mergeability.UNDECIDED);
+        assertThat(mergeabilityWith("\"has_conflicts\":false")).as("no detailed status").isEqualTo(Mergeability.UNDECIDED);
     }
 
     @Test
@@ -167,9 +180,23 @@ class GitLabForgeTest {
                 + " --description The brass lamp. --yes");
     }
 
+    @Test
+    void marksAMergeRequestReadyForReviewOnlyAsTheBoundAccount() throws IOException {
+        MergeRequestAddress address = new MergeRequestAddress(FORGE.repository(), 5);
+        standIns.answering("api-user", "{\"username\":\"someone-else\"}");
+
+        assertThatThrownBy(() -> forge.markReady(FORGE, address)).isInstanceOf(Refusal.class)
+                .hasMessageContaining("glab is logged in to forge.example.org as someone-else");
+        assertThat(standIns.calls()).noneMatch(call -> call.startsWith("mr update"));
+
+        standIns.answering("api-user", "{\"username\":\"example-owner\"}");
+        forge.markReady(FORGE, address);
+        assertThat(standIns.calls()).last().isEqualTo("mr update 5 -R https://forge.example.org/team/harness --ready --yes");
+    }
+
     private static MergeRequestView openRequest(boolean draft) {
         return new MergeRequestView(new MergeRequestAddress(FORGE.repository(), 5), MergeRequestState.OPEN, draft, "feature/HRN-3", "main", "2222",
-                HeadChecks.UNDECIDED, null, null);
+                HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
     }
 
     @Test
@@ -187,6 +214,11 @@ class GitLabForgeTest {
     void neitherNeedsAWorkflowScopeNorBindsGitTransport() {
         assertThat(forge.mayChangeWorkflows(FORGE)).isTrue();
         assertThat(forge.credentialHelperFor(FORGE)).isEmpty();
+    }
+
+    private Mergeability mergeabilityWith(String fields) throws IOException {
+        standIns.answering("mr-view", REQUEST.formatted("opened", "null", "null", "null").replace("\"sha\":\"2222\"", "\"sha\":\"2222\"," + fields));
+        return forge.view(FORGE, new MergeRequestAddress(FORGE.repository(), 5)).mergeability();
     }
 
     private HeadChecks checksWithAPipeline(String status) throws IOException {

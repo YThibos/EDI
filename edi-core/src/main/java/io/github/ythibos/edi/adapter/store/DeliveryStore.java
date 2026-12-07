@@ -15,12 +15,13 @@ import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 @Component
 public class DeliveryStore {
 
-    private static final String SELECT_DELIVERIES = "select task_id, provider, host, path, number, url, draft, head_commit, checks, state,"
+    private static final String SELECT_DELIVERIES = "select task_id, provider, host, path, number, url, draft, head_commit, checks, mergeability, state,"
             + " landed_commit, stacked_on, delivered_head, recorded_at, observed_at, text_read, text_refused from delivery ";
 
     private final JdbcClient store;
@@ -32,13 +33,13 @@ public class DeliveryStore {
     public void save(Delivery delivery) {
         ForgeRepository repository = delivery.address().repository();
         store.sql("""
-                        insert into delivery (task_id, provider, host, path, number, url, draft, head_commit, checks, state, landed_commit,
-                                              stacked_on, delivered_head, recorded_at, observed_at, text_read, text_refused)
-                        values (:task, :provider, :host, :path, :number, :url, :draft, :head, :checks, :state, :landed, :stackedOn,
-                                :deliveredHead, :recorded, :observed, :textRead, :textRefused)
+                        insert into delivery (task_id, provider, host, path, number, url, draft, head_commit, checks, mergeability, state,
+                                              landed_commit, stacked_on, delivered_head, recorded_at, observed_at, text_read, text_refused)
+                        values (:task, :provider, :host, :path, :number, :url, :draft, :head, :checks, :mergeability, :state, :landed,
+                                :stackedOn, :deliveredHead, :recorded, :observed, :textRead, :textRefused)
                         on conflict (task_id) do update set provider = excluded.provider, host = excluded.host, path = excluded.path,
                             number = excluded.number, url = excluded.url, draft = excluded.draft, head_commit = excluded.head_commit,
-                            checks = excluded.checks, state = excluded.state, landed_commit = excluded.landed_commit,
+                            checks = excluded.checks, mergeability = excluded.mergeability, state = excluded.state, landed_commit = excluded.landed_commit,
                             stacked_on = excluded.stacked_on, observed_at = excluded.observed_at, text_read = excluded.text_read,
                             text_refused = excluded.text_refused""")
                 .param("task", delivery.task().value())
@@ -50,6 +51,7 @@ public class DeliveryStore {
                 .param("draft", delivery.draft() ? 1 : 0)
                 .param("head", delivery.headCommit())
                 .param("checks", delivery.checks().word())
+                .param("mergeability", delivery.mergeability().word())
                 .param("state", delivery.state().word())
                 .param("landed", delivery.landedCommit())
                 .param("stackedOn", delivery.stackedOn())
@@ -103,6 +105,7 @@ public class DeliveryStore {
                 row.getInt("draft") == 1,
                 row.getString("head_commit"),
                 HeadChecks.named(row.getString("checks")),
+                Mergeability.named(row.getString("mergeability")),
                 MergeRequestState.named(row.getString("state")),
                 row.getString("landed_commit"),
                 row.getString("stacked_on"),

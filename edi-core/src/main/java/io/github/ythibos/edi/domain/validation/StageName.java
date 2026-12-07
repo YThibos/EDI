@@ -8,7 +8,8 @@ public enum StageName {
     BASE_SYNC("BaseSync"),
     REVIEW("Review"),
     VERIFY("Verify"),
-    PUBLISH("Publish");
+    PUBLISH("Publish"),
+    CHECKS("Checks");
 
     private final String word;
 
@@ -38,6 +39,10 @@ public enum StageName {
         return word.toLowerCase(Locale.ROOT);
     }
 
+    public boolean readsThePinnedHead() {
+        return this == REVIEW || this == VERIFY;
+    }
+
     public boolean isAnsweredByTheWorker() {
         return whyItTakesNoAnswer().isEmpty();
     }
@@ -46,6 +51,8 @@ public enum StageName {
         return switch (this) {
             case BASE_SYNC -> Optional.of(word + " is answered by merging the target, never with an answer.");
             case PUBLISH -> Optional.of(word + " takes no answer: its finding names a cause outside the head, so fix that cause and validate again.");
+            case CHECKS -> Optional.of(word + " is answered by a head whose request passes them, never with an answer: commit the fix on top and"
+                    + " validate again.");
             case REVIEW, VERIFY -> Optional.empty();
         };
     }

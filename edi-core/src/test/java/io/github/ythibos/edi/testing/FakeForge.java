@@ -21,6 +21,7 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -35,6 +36,7 @@ public final class FakeForge implements Forge {
     private final List<DraftProposal> openedDrafts = new ArrayList<>();
     private final Map<Integer, RequestText> texts = new HashMap<>();
     private final List<MergeRequestAddress> updatedTexts = new ArrayList<>();
+    private final List<MergeRequestAddress> markedReady = new ArrayList<>();
     private final Set<MergeRequestAddress> unreachable = new HashSet<>();
     private boolean workflowScope = true;
     private String loggedIn;
@@ -95,6 +97,17 @@ public final class FakeForge implements Forge {
     }
 
     @Override
+    public synchronized void markReady(RegisteredForge forge, MergeRequestAddress address) {
+        view(forge, address);
+        markedReady.add(address);
+        marksReady(address);
+    }
+
+    public synchronized List<MergeRequestAddress> markedReady() {
+        return List.copyOf(markedReady);
+    }
+
+    @Override
     public synchronized RequestText textOf(RegisteredForge forge, MergeRequestAddress address) {
         view(forge, address);
         return texts.getOrDefault(address.number(), new RequestText("", ""));
@@ -152,7 +165,7 @@ public final class FakeForge implements Forge {
     public synchronized MergeRequestView marksReady(MergeRequestAddress address) {
         MergeRequestView request = mergeRequests.get(address.number());
         MergeRequestView ready = new MergeRequestView(address, request.state(), false, request.sourceBranch(), request.targetBranch(),
-                request.headCommit(), request.checks(), request.landedCommit(), request.mergedAt());
+                request.headCommit(), request.checks(), request.mergeability(), request.landedCommit(), request.mergedAt());
         mergeRequests.put(address.number(), ready);
         return ready;
     }
@@ -160,19 +173,25 @@ public final class FakeForge implements Forge {
     public synchronized void showsTheChecksOf(MergeRequestAddress address, HeadChecks checks) {
         MergeRequestView request = mergeRequests.get(address.number());
         mergeRequests.put(address.number(), new MergeRequestView(address, request.state(), request.draft(), request.sourceBranch(),
-                request.targetBranch(), request.headCommit(), checks, request.landedCommit(), request.mergedAt()));
+                request.targetBranch(), request.headCommit(), checks, request.mergeability(), request.landedCommit(), request.mergedAt()));
+    }
+
+    public synchronized void showsTheMergeabilityOf(MergeRequestAddress address, Mergeability mergeability) {
+        MergeRequestView request = mergeRequests.get(address.number());
+        mergeRequests.put(address.number(), new MergeRequestView(address, request.state(), request.draft(), request.sourceBranch(),
+                request.targetBranch(), request.headCommit(), request.checks(), mergeability, request.landedCommit(), request.mergedAt()));
     }
 
     public synchronized void movesTheHeadOf(MergeRequestAddress address, String head) {
         MergeRequestView request = mergeRequests.get(address.number());
         mergeRequests.put(address.number(), new MergeRequestView(address, request.state(), request.draft(), request.sourceBranch(),
-                request.targetBranch(), head, HeadChecks.UNDECIDED, request.landedCommit(), request.mergedAt()));
+                request.targetBranch(), head, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, request.landedCommit(), request.mergedAt()));
     }
 
     public synchronized void retargets(MergeRequestAddress address, String targetBranch) {
         MergeRequestView request = mergeRequests.get(address.number());
         mergeRequests.put(address.number(), new MergeRequestView(address, request.state(), request.draft(), request.sourceBranch(), targetBranch,
-                request.headCommit(), request.checks(), request.landedCommit(), request.mergedAt()));
+                request.headCommit(), request.checks(), request.mergeability(), request.landedCommit(), request.mergedAt()));
     }
 
     public synchronized MergeRequestView merges(MergeRequestAddress address, String landedCommit) {
@@ -203,7 +222,7 @@ public final class FakeForge implements Forge {
         MergeRequestAddress address = MergeRequestView.openAmong(mergeRequestsFrom(forge, branch))
                 .map(MergeRequestView::address)
                 .orElseGet(() -> new MergeRequestAddress(forge.repository(), ++lastNumber));
-        MergeRequestView request = new MergeRequestView(address, MergeRequestState.OPEN, draft, branch.toString(), base.name(), head, HeadChecks.UNDECIDED, null, null);
+        MergeRequestView request = new MergeRequestView(address, MergeRequestState.OPEN, draft, branch.toString(), base.name(), head, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
         mergeRequests.put(address.number(), request);
         return request;
     }
@@ -211,7 +230,7 @@ public final class FakeForge implements Forge {
     private MergeRequestView changed(MergeRequestAddress address, MergeRequestState state, String landedCommit, Instant mergedAt) {
         MergeRequestView request = mergeRequests.get(address.number());
         MergeRequestView changed = new MergeRequestView(address, state, request.draft(), request.sourceBranch(), request.targetBranch(),
-                request.headCommit(), request.checks(), landedCommit, mergedAt);
+                request.headCommit(), request.checks(), request.mergeability(), landedCommit, mergedAt);
         mergeRequests.put(address.number(), changed);
         return changed;
     }
