@@ -6,6 +6,7 @@ import io.github.ythibos.edi.application.delivery.DeliverDraft.DeliveredDraft;
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.task.Task;
+import io.github.ythibos.edi.domain.tracker.StoryPush;
 
 final class DeliverySentences {
 
@@ -24,7 +25,16 @@ final class DeliverySentences {
         String cleanUp = work.cleanUp().done()
                 ? work.task() + " is cleaned up and done."
                 : work.task() + " is not cleaned up yet: " + work.cleanUp().refusal();
-        return merge + "; " + cleanUp + stepsOf(work);
+        return merge + "; " + cleanUp + work.story().map(DeliverySentences::storyLine).orElse("") + stepsOf(work);
+    }
+
+    private static String storyLine(StoryPush push) {
+        return " " + switch (push) {
+            case StoryPush.Pushed pushed -> "The story of " + pushed.key() + " was pushed to its ticket from " + pushed.file() + ".";
+            case StoryPush.Skipped skipped -> "The story of " + skipped.key() + " was not pushed: " + skipped.because() + ".";
+            case StoryPush.Failed failed -> "The push of the story of " + failed.key() + " failed, and is recorded on the task and in the turn report: "
+                    + failed.because();
+        };
     }
 
     private static String stepsOf(MergedWork work) {

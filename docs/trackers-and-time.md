@@ -23,6 +23,17 @@ A JIRA ticket joins the active sprint when work starts, links the draft, and mov
 An evergreen ticket only gets worklogs: EDI never places it in a sprint, links a draft to it or moves it after a merge, and EDI knows a ticket as evergreen only while the machine profile lists it.
 [examples/edi-home/config/machine.yaml](../examples/edi-home/config/machine.yaml) shows a profile with JIRA; a machine without JIRA or time booking sets `tracker.kind: none` and leaves `time` out.
 
+## The story of a merged ticket
+
+A project whose tracker is JIRA names `storyDirectory` in its registry entry, the directory of its repository that holds its story files.
+Once a task's merge is recorded and the project's clone holds it, the core finds the story file named after the task's work key on the freshly fetched base branch and writes its text, as it is, to the ticket's description, so a merged ticket never shows a stale description.
+The ticket's status, sprint, assignee and comments stay the tracker's own.
+A story file is a Markdown file named after the work key, such as `SVC-40.md` or `SVC-40-harbour-lamps.md`, that holds a `key:` line naming the same key.
+A project without `storyDirectory`, a task with no key and a task that books time on an evergreen ticket push nothing.
+A ticket with no story file, with several, or whose file carries another key, or none, is skipped, and the line `edi merged` prints names why.
+A push the tracker refuses or cannot take is recorded on the task and reaches the primary as a ticket refusal, and the task's clean-up goes on.
+Each task is pushed once, and the text goes through the same vocabulary check as every other write to the project's tracker.
+
 ## Walking a ticket and finding drift
 
 `edi tracker walk <KEY> "<state>"` moves a ticket to a state with one call, as the primary only.

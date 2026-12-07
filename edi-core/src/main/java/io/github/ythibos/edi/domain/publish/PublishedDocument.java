@@ -2,14 +2,13 @@ package io.github.ythibos.edi.domain.publish;
 
 import java.util.Locale;
 import java.util.function.Function;
-import java.util.regex.Pattern;
 
 import io.github.ythibos.edi.domain.mechanical.ProtectedFile;
+import io.github.ythibos.edi.domain.tracker.StoryKeyLine;
 
 final class PublishedDocument {
 
     private static final String MARKDOWN = ".md";
-    private static final Pattern STORY_KEY_LINE = Pattern.compile("^key:[ \\t]*[A-Z][A-Z0-9]*-\\d+[ \\t\\r]*$", Pattern.MULTILINE);
 
     private PublishedDocument() {
     }
@@ -23,6 +22,6 @@ final class PublishedDocument {
     }
 
     private static boolean isAStoryFile(String content) {
-        return STORY_KEY_LINE.matcher(content).find();
+        return StoryKeyLine.appearsIn(content);
     }
 }
