@@ -62,6 +62,10 @@ public class WorkerContext {
             return kind() == TaskKind.SHIP;
         }
 
+        public boolean followsARequest() {
+            return isAShip() && delivery() == DeliveryMode.DRAFT_REVIEW && project.forge() != null;
+        }
+
         public Path report() {
             return taskDirectory.resolve(REPORT_FILE);
         }

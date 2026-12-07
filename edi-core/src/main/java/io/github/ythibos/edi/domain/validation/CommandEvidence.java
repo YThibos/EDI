@@ -7,6 +7,7 @@ import java.util.Objects;
 public record CommandEvidence(VerifyCommand command, String log, Instant started, Integer exit, Duration duration) {
 
     private static final int SUCCESS = 0;
+    private static final long SECONDS_IN_A_MINUTE = 60;
 
     public CommandEvidence {
         Objects.requireNonNull(command, "Evidence is the evidence of a command.");
@@ -36,5 +37,13 @@ public record CommandEvidence(VerifyCommand command, String log, Instant started
 
     public boolean passed() {
         return isRecorded() && exit == SUCCESS;
+    }
+
+    public String durationInWords() {
+        if (duration == null) {
+            return "";
+        }
+        long seconds = duration.toSeconds();
+        return seconds < SECONDS_IN_A_MINUTE ? seconds + "s" : seconds / SECONDS_IN_A_MINUTE + "m " + seconds % SECONDS_IN_A_MINUTE + "s";
     }
 }

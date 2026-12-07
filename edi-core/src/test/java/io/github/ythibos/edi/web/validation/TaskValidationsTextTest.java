@@ -13,12 +13,14 @@ import io.github.ythibos.edi.application.validation.TaskValidations;
 import io.github.ythibos.edi.application.validation.TaskValidations.Reading;
 import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
+import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.CommandEvidence;
 import io.github.ythibos.edi.domain.validation.Finding;
 import io.github.ythibos.edi.domain.validation.FindingAction;
 import io.github.ythibos.edi.domain.validation.FindingSeverity;
+import io.github.ythibos.edi.domain.validation.Publication;
 import io.github.ythibos.edi.domain.validation.ReviewRules;
 import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.Validation;
@@ -53,7 +55,7 @@ class TaskValidationsTextTest {
         Validation failed = validation(1, "2222", ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
                 .withEvidence(QUICK_CHECKS.startedAt(STARTED).exitedWith(1, STARTED.plusSeconds(192)))
                 .withEvidence(PUBLISH_CHECK.startedAt(STARTED.plusSeconds(192)).exitedWith(0, STARTED.plusSeconds(194)))
-                .finished()).settledOnceEveryStageFinished();
+                .finished()).afterAStageFinished();
         Validation running = validation(2, "3333", ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
                 .withEvidence(QUICK_CHECKS.startedAt(STARTED.plusSeconds(300))));
 
@@ -95,7 +97,7 @@ class TaskValidationsTextTest {
     void printsTheReviewerOfEachValidationAndBesideAShadowOneTheReviewNoMistakesMadeOfTheSameHead() {
         Validation shadow = validation(1, "2222", ValidationStage.verifying(List.of()).finished());
         shadow = shadow.startingItsStage(ValidationStage.reviewing()).withStage(ValidationStage.reviewing().reviewed(List.of(
-                Finding.raised(FindingSeverity.ERROR, "src/Lamp.java", 12, "An explanatory comment.", FindingAction.FIX)))).settledOnceEveryStageFinished();
+                Finding.raised(FindingSeverity.ERROR, "src/Lamp.java", 12, "An explanatory comment.", FindingAction.FIX)))).afterAStageFinished();
         Reviewer reported = Reviewer.launched(shadow, UUID.randomUUID(), LoginName.DEFAULT, new WorkerWindow("edi", 1, STARTED, "@1", 2), STARTED,
                 new BootId("boot"), new ReviewRules("abc123", List.of())).reported(new TokenUsage(100, 2000, 300, 40), STARTED.plusSeconds(600));
         Validation running = validation(2, "3333", ValidationStage.verifying(List.of())).startingItsStage(ValidationStage.reviewing());
@@ -103,8 +105,9 @@ class TaskValidationsTextTest {
                 new BootId("boot"), ReviewRules.NONE).parkedOn(new UsageLimit("session limit", STARTED.plusSeconds(3600)), STARTED.plusSeconds(60));
 
         String printed = text.text(new TaskValidations(LAMP, List.of(
-                new Reading(shadow, Optional.of(reported), Optional.of(List.of(new PipelineFinding("warning", "src/Lamp.java", 12, "Dim.", "auto-fix")))),
-                new Reading(running, Optional.of(parked), Optional.empty()))));
+                new Reading(shadow, Optional.of(reported), Optional.of(List.of(new PipelineFinding("warning", "src/Lamp.java", 12, "Dim.", "auto-fix"))),
+                        Optional.empty()),
+                new Reading(running, Optional.of(parked), Optional.empty(), Optional.empty()))));
 
         assertThat(printed).contains("""
                   Review: failed
@@ -119,7 +122,7 @@ class TaskValidationsTextTest {
 
     @Test
     void printsTheReviewRoundAndItsScopeOnlyForAValidationWithAReviewStage() {
-        Validation behind = validation(1, "2222", ValidationStage.behindTheTarget("origin/main", "4444")).settledOnceEveryStageFinished();
+        Validation behind = validation(1, "2222", ValidationStage.behindTheTarget("origin/main", "4444")).afterAStageFinished();
         Validation reviewing = validation(2, "3333", ValidationStage.reviewing());
 
         assertThat(text.text(new TaskValidations(LAMP, List.of(Reading.unreviewed(behind), Reading.unreviewed(reviewing))))).isEqualTo("""
@@ -138,8 +141,29 @@ class TaskValidationsTextTest {
                 """);
     }
 
+    @Test
+    void printsThePublishedHeadTheRequestTextEdiComposedAndBesideItTheTextNoMistakesPosted() {
+        Validation published = validation(1, "2222", ValidationStage.verifying(List.of()).finished()).afterAStageFinished()
+                .withStage(ValidationStage.publishing().published()).afterAStageFinished();
+        Publication publication = Publication.composed(new RequestText("HRN-3 Fit the lamp", "## Verification\n\nVerify ran these checks on 2222:"))
+                .besideThePosted(Optional.of(new RequestText("HRN-3 Fit the lamp", "No-mistakes wrote this."))).pushedAt("2222");
+
+        String printed = text.text(new TaskValidations(LAMP, List.of(new Reading(published, Optional.empty(), Optional.empty(), Optional.of(publication)))));
+
+        assertThat(printed).endsWith("""
+                  Publish: passed
+                  Published 2222
+                  Request text composed: HRN-3 Fit the lamp
+                    ## Verification
+
+                    Verify ran these checks on 2222:
+                  Request text no-mistakes posted: HRN-3 Fit the lamp
+                    No-mistakes wrote this.
+                """);
+    }
+
     private static Validation validation(long id, String head, ValidationStage verify) {
-        return new Validation(new ValidationId(id), LAMP, head, new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."), ValidationRole.SHADOW,
+        return new Validation(new ValidationId(id), LAMP, head, new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."), ValidationRole.SHADOW, true,
                 Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(verify), ValidationOutcome.RUNNING, STARTED);
     }
 }
