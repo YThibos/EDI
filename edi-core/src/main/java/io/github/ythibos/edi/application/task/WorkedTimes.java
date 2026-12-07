@@ -35,7 +35,6 @@ public class WorkedTimes {
             WorkerSessionEnded.class.getSimpleName(),
             WorkerDied.class.getSimpleName(),
             UsageLimitReached.class.getSimpleName(),
-            WorkerStoppedOnAnError.class.getSimpleName(),
             WorkerTurnEnded.class.getSimpleName());
 
     private static final Set<String> STRETCH_STARTS = Set.of(
@@ -67,6 +66,14 @@ public class WorkedTimes {
         if (STRETCH_STARTS.contains(event.type())) {
             return Optional.of(WorkMark.working(event.at()));
         }
+        if (event.isA(WorkerStoppedOnAnError.class)) {
+            return Optional.of(WorkMark.stopped(errorStoppedAt(event)));
+        }
         return STRETCH_ENDINGS.contains(event.type()) ? Optional.of(WorkMark.stopped(event.at())) : Optional.empty();
+    }
+
+    private static Instant errorStoppedAt(LoggedEvent event) {
+        String stoppedAt = event.text("stoppedAt");
+        return stoppedAt == null ? event.at() : Instant.parse(stoppedAt);
     }
 }

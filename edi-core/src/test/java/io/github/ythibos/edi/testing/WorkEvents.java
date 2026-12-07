@@ -82,6 +82,11 @@ public final class WorkEvents {
         return recorded(new WorkerStoppedOnAnError(task, worker, new ErrorStop(home.clock().now(), "overloaded")), Actor.worker(worker));
     }
 
+    public WorkEvents stoppedOnAnErrorUnnoticedFor(Duration unnoticed) {
+        WorkerId worker = WorkerId.first(task);
+        return recorded(new WorkerStoppedOnAnError(task, worker, new ErrorStop(home.clock().now().minus(unnoticed), "overloaded")), Actor.CORE);
+    }
+
     public WorkEvents receivedASteer() {
         return recorded(new SteerReceived(task, 1, "stop hook"), Actor.worker(WorkerId.first(task)));
     }
