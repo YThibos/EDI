@@ -193,12 +193,13 @@ public class LaunchWorker {
         copies.requireIsolated(worktree, incarnation.project());
         Path taskDirectory = createdDirectory(home.taskDirectory(dispatch.task()));
         Path stateDirectory = createdDirectory(home.workerState(incarnation.worker()));
-        IssuedToken token = tokens.issueInto(stateDirectory);
         String reason = reasonFor(incarnation, because);
         String firstPrompt = firstPromptFor(incarnation, worktree, reason);
         prepareThePipelineFor(incarnation);
-        WorkerWindow window = runtime.launch(launchOf(incarnation, worktree, taskDirectory, stateDirectory, token, firstPrompt));
-        return transaction.execute(_ -> recorded(incarnation, start, window, token, worktree, reason, actor));
+        return tokens.launchedWithATokenIn(stateDirectory, token -> {
+            WorkerWindow window = runtime.launch(launchOf(incarnation, worktree, taskDirectory, stateDirectory, token, firstPrompt));
+            return transaction.execute(_ -> recorded(incarnation, start, window, token, worktree, reason, actor));
+        });
     }
 
     private Optional<StageChange> startOf(Incarnation incarnation) {
