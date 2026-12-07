@@ -62,15 +62,11 @@ public record Delivery(
     }
 
     public ForgeObserved asTheForgeShowsIt(Optional<? extends RunOfRecord> latestRun) {
-        return new ForgeObserved(draft, latestRunPassed(latestRun), checksFailed(), isAtItsDeliveredHead(), textRefused);
+        return new ForgeObserved(draft, latestRun.flatMap(run -> run.whatHoldsTheReview(this)), checksFailed(), isAtItsDeliveredHead(), textRefused);
     }
 
     private boolean isAtItsDeliveredHead() {
         return deliveredHead != null && deliveredHead.equals(headCommit);
-    }
-
-    private boolean latestRunPassed(Optional<? extends RunOfRecord> latestRun) {
-        return latestRun.filter(run -> run.stillChanges(this)).isEmpty();
     }
 
     public boolean checksPassed() {

@@ -259,6 +259,16 @@ class DeliveryClaimsTest {
     }
 
     @Test
+    void holdsTheReviewOfARequestWhosePipelineRunHasNotPassedInThePipelinesWords() {
+        PipelineRun reviewing = new PipelineRun("01RUN", "running", "review", false, HEAD, null, false);
+        PipelineRun completed = new PipelineRun("01RUN", "completed", null, false, HEAD, null, false);
+
+        assertThat(request(false).asTheForgeShowsIt(Optional.of(reviewing)).heldByItsRun()).contains("its latest pipeline run has not passed");
+        assertThat(request(false).asTheForgeShowsIt(Optional.of(completed)).heldByItsRun()).isEmpty();
+        assertThat(request(false).asTheForgeShowsIt(Optional.empty()).heldByItsRun()).isEmpty();
+    }
+
+    @Test
     void stopsChangingTheRequestOnceItEndsWhateverItsCiStepEndedIn() {
         for (String ended : List.of("checks_passed", "handed_off", "ci_monitor_interrupted", "failed", "cancelled")) {
             assertThat(new PipelineRun("01RUN", ended, "ci", false, HEAD, ADDRESS.url(), false).stillChanges(request(false))).as(ended + " in its CI step")

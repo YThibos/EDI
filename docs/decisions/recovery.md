@@ -82,4 +82,4 @@ When Claude Code changes `--resume` or its limit records, can compact or clear a
 - 24/11/2026: the outage hold became a kind of its own beside a task's other holds, where it had been an approval recognised by its reason and skipped on a task already held (EDI-87).
 - 25/11/2026: a restart showed a dead worker's task with "unpushed work: none" while its commits sat only in the validation pipeline's repository, so the list counts the commits the registered forge's remote does not hold and says "not verified" when it cannot tell that remote (EDI-299).
 - 03/12/2026: a scout's board kept the captain's remark unread after a machine restart, and its relaunch was refused because the board's own decision held its task, so a scout held only by decisions its own boards bind is relaunched (EDI-275).
-- 07/12/2026: the handover names the task's run of record, so where EDI validates it names the latest validation of record in place of a no-mistakes run (EDI-149).
+- 07/12/2026: the handover names the task's run of record under a heading of its own, so where EDI validates "The validation" names the latest validation of record in place of a no-mistakes run (EDI-149).

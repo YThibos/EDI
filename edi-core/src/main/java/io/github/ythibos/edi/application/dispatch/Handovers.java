@@ -3,6 +3,7 @@ package io.github.ythibos.edi.application.dispatch;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -47,7 +48,7 @@ public class Handovers {
 
     public String handoverFor(BriefFacts fresh, Worker earlier, Path brief, String because) {
         TaskId task = fresh.task().id();
-        return Stream.of(opening(fresh, earlier, because), theBranch(fresh), thePipeline(task), thePlan(task, brief), whereItStood(earlier), CARRYING_ON)
+        return Stream.of(opening(fresh, earlier, because), theBranch(fresh), theRunOfRecord(task), thePlan(task, brief), whereItStood(earlier), CARRYING_ON)
                 .flatMap(List::stream)
                 .collect(Collectors.joining("\n", "", "\n"));
     }
@@ -98,10 +99,10 @@ public class Handovers {
         }
     }
 
-    private List<String> thePipeline(TaskId task) {
-        String run = transaction.execute(_ -> runsOfRecord.latestOf(task)).map(RunOfRecord::inTheHandover)
-                .orElse("No pipeline run is recorded for the task yet.");
-        return List.of("## The pipeline", "", run, "");
+    private List<String> theRunOfRecord(TaskId task) {
+        Optional<RunOfRecord> run = transaction.execute(_ -> runsOfRecord.latestOf(task));
+        return List.of("## " + run.map(RunOfRecord::headingInTheHandover).orElse("The pipeline"), "",
+                run.map(RunOfRecord::inTheHandover).orElse("No pipeline run is recorded for the task yet."), "");
     }
 
     private List<String> thePlan(TaskId task, Path brief) {

@@ -138,11 +138,6 @@ public record Validation(
     }
 
     @Override
-    public boolean isAtWork() {
-        return isRunning();
-    }
-
-    @Override
     public boolean stillChanges(Delivery request) {
         return !passedAt(request.headCommit());
     }
@@ -165,6 +160,11 @@ public record Validation(
     @Override
     public Optional<String> activityInTheSitrep() {
         return stepAtWork().map(stages -> "validation " + stages);
+    }
+
+    @Override
+    public String headingInTheHandover() {
+        return "The validation";
     }
 
     @Override

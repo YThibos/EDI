@@ -32,6 +32,7 @@ import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.BaseBranch;
+import io.github.ythibos.edi.domain.task.StageReached;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.validation.Reviewer;
@@ -133,6 +134,27 @@ class ValidationOfRecordStagesTest {
     }
 
     @Test
+    void aReadyTaskWhoseProjectMovesToEdiIsNoLongerReadyAndSaysNoValidationOfItsHeadHasPassed() throws IOException {
+        projectValidatedBy("no-mistakes");
+        String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        Files.writeString(Files.createDirectories(home.home().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
+        MergeRequestView request = home.forge().opensADraft(home.registry().entryOf(HARNESS).requireForge(), BRANCH, new BaseBranch("main"), head);
+        home.forge().pushed(BRANCH, head);
+        reportedDone(request.address());
+        home.forge().marksReady(request.address());
+        checksPassOn(request.address());
+        TaskStage readyThroughNoMistakes = stage();
+        projectValidatedBy("edi");
+
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(readyThroughNoMistakes).isEqualTo(TaskStage.READY);
+        assertThat(stage()).isEqualTo(TaskStage.DELIVERED);
+        assertThat(home.events().stagesOf(LAMP)).last().extracting(StageReached::reason)
+                .isEqualTo("its request is no longer ready: no validation of its head has passed yet");
+    }
+
+    @Test
     void beforeAnyValidationOfRecordTheTaskTheWorkerAndTheHandoverSayNoneHasRunYet() throws IOException {
         projectValidatedBy("edi");
 
@@ -140,7 +162,7 @@ class ValidationOfRecordStagesTest {
 
         assertThat(taskShown()).isEqualTo("No validation has run yet");
         assertThat(workerShown()).endsWith("\nNo validation has run yet.\n");
-        assertThat(handover).contains("## The pipeline\n\nNo validation of the task has run yet.\n").doesNotContain("pipeline run");
+        assertThat(handover).contains("## The validation\n\nNo validation of the task has run yet.\n").doesNotContain("pipeline");
     }
 
     @Test
@@ -153,7 +175,7 @@ class ValidationOfRecordStagesTest {
         assertThat(sitrep().ongoing()).extracting(ConsoleSitrep.Ongoing::doing).containsExactly("validation Review and Verify");
         assertThat(taskShown()).isEqualTo("Validation " + number + " is still at work in its Review and Verify stages");
         assertThat(workerShown()).endsWith("\nValidation " + number + " is still at work in its Review and Verify stages.\n");
-        assertThat(handedOver()).contains("\nThe latest validation, " + number + ", is still at work in its Review and Verify stages.\n");
+        assertThat(handedOver()).contains("## The validation\n\nThe latest validation, " + number + ", is still at work in its Review and Verify stages.\n");
     }
 
     @Test

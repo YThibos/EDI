@@ -170,12 +170,9 @@ class ValidationTest {
         Validation failed = running.withStage(running.verify().couldNotRun("the core stopped")).afterAStageFinished();
         Validation passed = running.withStage(running.verify().finished()).afterAStageFinished();
 
-        assertThat(running.isAtWork()).isTrue();
         assertThat(running.whatStillChanges(requestAt("2222"))).isEqualTo("its validation is still at work in its Verify stage");
-        assertThat(failed.isAtWork()).isFalse();
         assertThat(failed.stillChanges(requestAt("2222"))).isTrue();
         assertThat(failed.whatStillChanges(requestAt("2222"))).isEqualTo("its validation failed in its Verify stage");
-        assertThat(passed.isAtWork()).isFalse();
         assertThat(passed.stillChanges(requestAt("2222"))).isFalse();
         assertThat(passed.stillChanges(requestAt("3333"))).isTrue();
         assertThat(passed.whatStillChanges(requestAt("3333"))).isEqualTo("its validation passed at 2222, not at its request's head");
@@ -186,9 +183,9 @@ class ValidationTest {
         Validation running = validationWith(ValidationStage.verifying(List.of()), false);
         Validation passed = running.withStage(running.verify().finished()).afterAStageFinished();
 
-        assertThat(requestAt("2222").asTheForgeShowsIt(Optional.of(running)).latestRunPassed()).isFalse();
-        assertThat(requestAt("2222").asTheForgeShowsIt(Optional.of(passed)).latestRunPassed()).isTrue();
-        assertThat(requestAt("3333").asTheForgeShowsIt(Optional.of(passed)).latestRunPassed()).isFalse();
+        assertThat(requestAt("2222").asTheForgeShowsIt(Optional.of(running)).heldByItsRun()).contains("its validation is still at work in its Verify stage");
+        assertThat(requestAt("2222").asTheForgeShowsIt(Optional.of(passed)).heldByItsRun()).isEmpty();
+        assertThat(requestAt("3333").asTheForgeShowsIt(Optional.of(passed)).heldByItsRun()).contains("its validation passed at 2222, not at its request's head");
     }
 
     @Test

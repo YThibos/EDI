@@ -75,9 +75,7 @@ public record StageTransitions(TaskId task, TaskKind kind) {
         if (view.draft()) {
             gaps.add("its request is a draft");
         }
-        if (!view.latestRunPassed()) {
-            gaps.add("its latest pipeline run has not passed");
-        }
+        view.heldByItsRun().ifPresent(gaps::add);
         if (view.checksFailing()) {
             gaps.add("its checks fail on its head");
         }

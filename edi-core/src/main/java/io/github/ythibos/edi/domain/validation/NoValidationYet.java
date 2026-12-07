@@ -19,11 +19,6 @@ public record NoValidationYet(TaskId task) implements RunOfRecord {
     }
 
     @Override
-    public boolean isAtWork() {
-        return false;
-    }
-
-    @Override
     public boolean stillChanges(Delivery request) {
         return true;
     }
@@ -46,6 +41,11 @@ public record NoValidationYet(TaskId task) implements RunOfRecord {
     @Override
     public Optional<String> activityInTheSitrep() {
         return Optional.empty();
+    }
+
+    @Override
+    public String headingInTheHandover() {
+        return "The validation";
     }
 
     @Override
