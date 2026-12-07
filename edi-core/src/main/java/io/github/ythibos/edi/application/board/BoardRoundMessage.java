@@ -24,7 +24,7 @@ final class BoardRoundMessage {
         round.prompts().forEach(prompt -> lines.addAll(promptLines(prompt)));
         if (!answers.isEmpty()) {
             lines.add("These go to their decisions as the captain's answers: "
-                    + answers.stream().map(BoardRoundMessage::answerWords).collect(Collectors.joining("; ")) + ".");
+                    + answers.stream().map(BoardAnswer::whatItAnswers).collect(Collectors.joining("; ")) + ".");
         }
         if (round.sessionEnded()) {
             lines.add("The captain ended the board session, so its answers no longer reach you.");
@@ -56,9 +56,5 @@ final class BoardRoundMessage {
 
     private static String attachmentWords(BoardAttachment attachment) {
         return attachment.mime().isEmpty() ? attachment.path() : attachment.path() + " (" + attachment.mime() + ")";
-    }
-
-    private static String answerWords(BoardAnswer answer) {
-        return answer.option() == null ? answer.decision() + " in the captain's words" : answer.decision() + " option " + answer.option();
     }
 }

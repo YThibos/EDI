@@ -3,6 +3,7 @@ package io.github.ythibos.edi.domain.tracker;
 import java.time.Instant;
 import java.util.Objects;
 
+import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.TaskId;
 
@@ -37,6 +38,14 @@ public record ProposedTicket(
 
     public boolean isSettled() {
         return settledAt != null;
+    }
+
+    public boolean awaitsItsChoiceIn(Decision decision) {
+        return !isSettled() && isAskedBy(decision);
+    }
+
+    public boolean isAskedBy(Decision decision) {
+        return decision.card().asksTheSameAs(proposal.card());
     }
 
     public boolean triedToCreate() {

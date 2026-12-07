@@ -395,6 +395,12 @@ public sealed interface DomainEvent {
         }
     }
 
+    record DecisionMaybeOvertaken(TaskId task, DecisionNumber number, DecisionNumber namedBy, boolean asksForTheTicket) implements DomainEvent {
+    }
+
+    record DecisionKeptOpen(TaskId task, DecisionNumber number, DecisionNumber despite) implements DomainEvent {
+    }
+
     record BoardArmed(TaskId task, BoardId board, String file, List<DecisionNumber> bound) implements DomainEvent {
 
         public BoardArmed {

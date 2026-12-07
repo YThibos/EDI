@@ -106,6 +106,31 @@ class DecisionTest {
         assertThatIllegalArgumentException().isThrownBy(() -> answer(" \n ", A));
     }
 
+    @Test
+    void namesTheOtherDecisionsItsCardAndItsChosenOptionNameButNotAnUnchosenOptionOrItself() {
+        DecisionCard card = new DecisionCard("Which lamp, after D12?", "D58 follows D13 and D12.",
+                List.of(new DecisionOption(A, "Take over D14"), new DecisionOption(B, "Wait for D15")), new Recommendation(A, "D16 asked for it"));
+
+        Decision answered = Decision.raised(D58, new TaskId("lamp-choice"), card, AT).answered(answer("D58 A", A));
+
+        assertThat(answered.othersItsAnswerNames()).extracting(DecisionNumber::toString).containsExactly("D12", "D13", "D16", "D14");
+    }
+
+    @Test
+    void closesAsOvertakenByAnotherDecisionOnlyWithNoOptionChosen() {
+        Decision open = Decision.raised(D58, new TaskId("lamp-choice"), card("Which lamp?"), AT);
+
+        Decision closed = open.answered(new CaptainAnswer("D59 settles it", null, "", AT, AnswerChannel.CHAT, new DecisionNumber(59)));
+
+        assertThat(closed.isOpen()).isFalse();
+        assertThat(closed.answer().closesAsOvertaken()).isTrue();
+        assertThat(closed.answerForItsWorker()).isEqualTo("Answer to D58 Which lamp?\nClosed as overtaken by D59\nThe captain's words: \"D59 settles it\"");
+        assertThatThrownBy(() -> open.answered(new CaptainAnswer("itself", null, "", AT, AnswerChannel.CHAT, D58))).isInstanceOf(Refusal.class)
+                .hasMessage("D58 cannot be overtaken by itself; name the decision whose answer settled it.");
+        assertThatIllegalArgumentException().isThrownBy(() -> new CaptainAnswer("both", A, "", AT, AnswerChannel.CHAT, new DecisionNumber(59)))
+                .withMessage("A decision closed as overtaken by D59 chooses none of its options.");
+    }
+
     private static DecisionCard card(String title) {
         return new DecisionCard(title, "", List.of(new DecisionOption(A, "LED"), new DecisionOption(B, "Oil")), new Recommendation(A, "lasts longer"));
     }

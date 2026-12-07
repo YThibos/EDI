@@ -31,17 +31,19 @@ public class AnswerDecision {
     private final TicketProposals proposals;
     private final DecisionReleases releases;
     private final SteerWorker steering;
+    private final OvertakenDecisions overtaken;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public AnswerDecision(TaskStore tasks, DecisionStore decisions, EventLog events, TicketProposals proposals, DecisionReleases releases,
-            SteerWorker steering, Clock clock, TransactionTemplate transaction) {
+            SteerWorker steering, OvertakenDecisions overtaken, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.decisions = decisions;
         this.events = events;
         this.proposals = proposals;
         this.releases = releases;
         this.steering = steering;
+        this.overtaken = overtaken;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -56,12 +58,20 @@ public class AnswerDecision {
         Instant now = clock.now();
         Task task = tasks.get(reference);
         Decision decision = decisionOf(reference, task);
-        proposals.requireAChoiceIn(decision, given.option());
+        proposals.requireAChoiceIn(decision, given);
+        requireAKnownOvertaker(given);
         Decision decided = decision.answered(given.recordedAt(now));
         decisions.save(decided);
         events.record(new DecisionAnswered(task.id(), decided.number(), decided.answer()), actor, now);
+        overtaken.answered(decided);
         Task released = releases.released(task, decided.number(), actor, now);
         return new RecordedAnswer(decided, released, steering.carryTheAnswerOf(decided, actor));
+    }
+
+    private void requireAKnownOvertaker(GivenAnswer given) {
+        if (given.overtakenBy() != null) {
+            decisions.requireNumbered(given.overtakenBy());
+        }
     }
 
     private Decision decisionOf(TaskReference reference, Task task) {

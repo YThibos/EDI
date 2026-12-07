@@ -49,7 +49,7 @@ class BoardRoundsText implements TextPresenter<AnsweredRounds> {
     }
 
     private static String answerLine(BoardAnswer answer) {
-        String chosen = answer.option() == null ? answer.decision() + " in the captain's words" : answer.decision() + " option " + answer.option();
+        String chosen = answer.whatItAnswers();
         if (answer.refusedBecause() != null) {
             return chosen + ": refused, " + answer.refusedBecause();
         }
