@@ -46,7 +46,8 @@ public class ValidationStatusQuery {
 
     private TaskValidations recordedOf(Task task) {
         return new TaskValidations(task.id(), validations.of(task.id()).stream()
-                .map(validation -> Reading.unreviewed(validation).reviewedBy(reviewers.latestOf(validation.id())))
+                .map(validation -> Reading.unreviewed(validation).reviewedBy(reviewers.latestOf(validation.id()))
+                        .publishedAs(validations.publicationOf(validation.id())))
                 .toList());
     }
 

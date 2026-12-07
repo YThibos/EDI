@@ -199,7 +199,7 @@ public class StartValidation {
         TaskId task = subject.workplace().task().id();
         validations.latestOf(task).filter(Validation::isRunning).map(Validation::superseded).ifPresent(validations::save);
         Validation begun = new Validation(validations.nextId(), task, subject.head(), subject.target(), subject.baseCommit(),
-                intentOf(subject.workplace()), subject.role(), plan.round(), plan.scope(), List.of(), ValidationOutcome.RUNNING, now);
+                intentOf(subject.workplace()), subject.role(), subject.workplace().followsARequest(), plan.round(), plan.scope(), List.of(), ValidationOutcome.RUNNING, now);
         validations.save(begun);
         events.record(new ValidationStarted(begun), actor, now);
         return begun;

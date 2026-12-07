@@ -25,6 +25,10 @@ public interface Forge {
 
     RequestText textOf(RegisteredForge forge, MergeRequestAddress address);
 
+    void updateText(RegisteredForge forge, MergeRequestView open, RequestText text);
+
+    void requireTheBoundAccount(RegisteredForge forge);
+
     boolean mayChangeWorkflows(RegisteredForge forge);
 
     Optional<String> credentialHelperFor(RegisteredForge forge);

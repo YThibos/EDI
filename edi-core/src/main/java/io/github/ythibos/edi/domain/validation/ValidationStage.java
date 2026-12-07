@@ -37,6 +37,10 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
         return new ValidationStage(StageName.BASE_SYNC, StageState.FAILED, List.of(), List.of(Finding.ofATargetAhead(targetRef, targetCommit)));
     }
 
+    public static ValidationStage publishing() {
+        return new ValidationStage(StageName.PUBLISH, StageState.RUNNING, List.of(), List.of());
+    }
+
     public List<CommandEvidence> commandsToRun() {
         return evidence.stream().filter(command -> !command.isRecorded()).toList();
     }
@@ -54,14 +58,22 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
         return new ValidationStage(name, raised.stream().anyMatch(Finding::callsForAction) ? StageState.FAILED : StageState.PASSED, evidence, raised);
     }
 
+    public ValidationStage published() {
+        return new ValidationStage(name, StageState.PASSED, evidence, List.of());
+    }
+
+    public ValidationStage refused(String why) {
+        return new ValidationStage(name, StageState.FAILED, evidence, List.of(Finding.ofARefusal(name, why)));
+    }
+
     public ValidationStage couldNotRun(String why) {
         return new ValidationStage(name, StageState.FAILED, evidence, List.of(Finding.ofAStageThatCouldNotRun(name, why)));
     }
 
     public ValidationStage answered(List<Integer> numbers, FindingAnswer answer) {
-        if (!name.isAnsweredByTheWorker()) {
-            throw new Refusal(Rule.VALIDATION_ANSWER, name.word() + " is answered by merging the target, never with an answer.");
-        }
+        name.whyItTakesNoAnswer().ifPresent(why -> {
+            throw new Refusal(Rule.VALIDATION_ANSWER, why);
+        });
         if (isRunning()) {
             throw new Refusal(Rule.VALIDATION_ANSWER, name.word() + " still runs, so its findings are not raised yet.");
         }
