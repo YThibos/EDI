@@ -144,7 +144,7 @@ public class DoneClaims {
 
     private static String whoOpensTheRequestOf(Workplace workplace) {
         return workplace.project().validation().isEdisOfRecord()
-                ? "EDI opens it as a draft once `edi validate` passes"
+                ? "`edi validate` opens it as a draft once its validation passes"
                 : "the pipeline opens it as a draft, and edi deliver opens it when the pipeline cannot";
     }
 

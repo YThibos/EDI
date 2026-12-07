@@ -111,7 +111,7 @@ class ValidationOfRecordStagesTest {
         assertThatThrownBy(() -> home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "https://github.com/example-owner/harness/pull/1"))
                 .isInstanceOf(Refusal.class)
                 .hasMessageContaining("no validation of record has passed yet: run `edi validate`")
-                .hasMessageContaining("EDI opens it as a draft once `edi validate` passes")
+                .hasMessageContaining("`edi validate` opens it as a draft once its validation passes")
                 .hasMessageNotContaining("edi deliver")
                 .hasMessageNotContaining("pipeline");
         assertThat(stage()).isEqualTo(TaskStage.WORKING);
