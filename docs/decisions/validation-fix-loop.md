@@ -20,7 +20,7 @@ The worker then gets the base-moved steer, which tells it to merge the target wi
 `base_move_steer` records each target commit a task was steered about, from BaseSync and from a followed merge (`SteerWorker.baseMovedUnder`, by the request's landed commit) alike, so a worker gets one steer per move of its target, never a second, and a followed merge of a move already steered leaves its task where it is.
 
 Each finding of the Review and Verify stages is numbered in its stage and keyed by its stage, validation and number, such as `review-12-3` (`FindingKey`).
-The findings of either stage reach the worker as one inbox message when they call for action (`FindingsMessage`, `FindingsToTheWorker`).
+The findings of either stage reach the worker as one inbox message when they call for action (`FindingsMessage`, `ValidationToTheWorker`).
 The worker answers them with `edi validation answer <stage> --fixed <numbers>` once a commit on top of the validated head fixes them, or `--dismiss <numbers> --why "<reason>"` (`AnswerFindings`).
 `delivery.validation-answer` refuses an answer that names no finding, a dismissal without a reason, a dismissal of an `ask-captain` finding, an answer to a note, a second answer to a finding, a fix while the copy's head is not a descendant of the validated head, and a new validation of record while any `fix` finding of the task's latest one has no answer.
 BaseSync takes no answer: the merge it asks for is the answer, and the next validation checks it.
@@ -76,3 +76,4 @@ When a project is cut over from no-mistakes to `edi`, or when the shadow period 
 ## How we got here
 
 - 02/12/2026: the fix loop, the delta and conflict-fix review scopes, BaseSync and the rule against rewriting history landed as the third slice of the plan in `docs/research/EDI-105-validation-pipeline.md` (EDI-146).
+- 07/12/2026: the class that carries the findings to the worker also tells it when its validation of record passed, so it is named `ValidationToTheWorker` (EDI-149).

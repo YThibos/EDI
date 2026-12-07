@@ -49,7 +49,7 @@ A project's entry names:
 - `nativeBuild`, the command of its local native build, when its briefs say when a change needs one ([local-native-builds](decisions/local-native-builds.md));
 - `ciRuns: false` when its forge's CI does not run, so its validation pipeline runs skip the CI step as well as the rebase step every run skips ([pipeline-steps](decisions/pipeline-steps.md)), and EDI's own validation reads no check before it marks the request ready ([validation-checks](decisions/validation-checks.md));
 - `quickChecks`, the command of its fast checks, which EDI's own validation runs in its Verify stage where the project's CI runs ([validations](decisions/validations.md));
-- `validation`, who validates its changes: `no-mistakes` (the default), `shadow`, where EDI also validates each head a no-mistakes run validates and only records the outcome, or `edi` ([validations](decisions/validations.md)).
+- `validation`, who validates its changes: `no-mistakes` (the default), `shadow`, where EDI also validates each head a no-mistakes run validates and only records the outcome, or `edi`, where the worker runs `edi validate` in place of the pipeline and EDI's own validation is the one of record ([validations](decisions/validations.md)).
 
 A project keeps the rules EDI's reviewer judges its changes by in its own repository, in `.edi/review.md`, one `##` section per set of path globs or `Everywhere` ([validation-reviewer](decisions/validation-reviewer.md)).
 
