@@ -12,7 +12,7 @@ EDI already views every open request in its delivery round and keeps the checks 
 ## Decision
 
 Once the Publish stage of a validation passed, `Validation.afterAStageFinished` starts its `Checks` stage, so a validation that publishes passes only once its request is ready for review.
-`DeliveryRound` asks `ChecksStage` to read every validation whose Checks stage runs right after `FollowMerges` has viewed the open requests, every `edi.delivery.drafts`, and `ChecksStage` reads the task's stored `Delivery`, never the forge: the checks on its head (`HeadChecks`) and, new with this stage, its mergeability (`Mergeability`), which the forge's view now carries (`MergeRequestView.mergeability`, [forge-adapters](forge-adapters.md)) and `V48__edi_reads_a_published_requests_checks.sql` keeps in `delivery.mergeability`.
+`DeliveryRound` asks `ChecksStage` to read every validation whose Checks stage runs right after `FollowMerges` has viewed the open requests, every `edi.delivery.drafts`, and `ChecksStage` reads the task's stored `Delivery`, never the forge: the checks on its head (`HeadChecks`) and, new with this stage, its mergeability (`Mergeability`), which the forge's view now carries (`MergeRequestView.mergeability`, [forge-adapters](forge-adapters.md)) and `V49__edi_reads_a_published_requests_checks.sql` keeps in `delivery.mergeability`.
 A validation whose task is closed, dropped or retired, ends its Checks stage as one that could not run, with a note naming the task's stage, before its stored request is judged or the forge is called, so only requests of tasks in flight are judged, the same ones `FollowMerges` views.
 `ChecksVerdict` judges the stored request against the validated head, which is the head Publish pushed:
 
