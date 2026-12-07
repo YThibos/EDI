@@ -3,6 +3,7 @@ package io.github.ythibos.edi.adapter.registry;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 
@@ -41,6 +42,7 @@ public record ProjectEntry(
         boolean ciRuns,
         ValidationSetting validation,
         List<ShipBriefRule> shipBriefRules,
+        String storyDirectory,
         LoginName login) {
 
     public ProjectEntry {
@@ -73,6 +75,10 @@ public record ProjectEntry(
 
     public boolean buildsANativeImage() {
         return nativeBuild != null;
+    }
+
+    public Optional<String> stories() {
+        return Optional.ofNullable(storyDirectory);
     }
 
     public OptionalInt workerCapacity() {

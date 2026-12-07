@@ -28,6 +28,7 @@ public final class FakeJira implements Tracker {
     private final Map<WorkKey, FakeTicket> tickets = new LinkedHashMap<>();
     private final List<TicketDraft> created = new ArrayList<>();
     private final Map<WorkKey, TicketDraft> filled = new LinkedHashMap<>();
+    private final Map<WorkKey, String> descriptions = new LinkedHashMap<>();
     private String activeSprint = "Sprint 7";
     private RuntimeException nextFailure;
     private TicketWalk.Stopped nextWalkStop;
@@ -67,6 +68,13 @@ public final class FakeJira implements Tracker {
             throw fieldsRefusal;
         }
         filled.put(key, draft);
+    }
+
+    @Override
+    public synchronized void describe(WorkKey key, String description) {
+        failIfAsked();
+        ticket(key);
+        descriptions.put(key, description);
     }
 
     @Override
@@ -176,6 +184,10 @@ public final class FakeJira implements Tracker {
 
     public synchronized Optional<TicketDraft> fieldsOf(WorkKey key) {
         return Optional.ofNullable(filled.get(key));
+    }
+
+    public synchronized Optional<String> descriptionOf(String key) {
+        return Optional.ofNullable(descriptions.get(WorkKey.parse(key)));
     }
 
     public synchronized String statusOf(String key) {

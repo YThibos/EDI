@@ -120,6 +120,16 @@ class JiraTrackerTest {
     }
 
     @Test
+    void replacesOnlyTheDescriptionOfATicketWithTheTextAsItIs() {
+        tracker.describe(LAMPS, "key: SVC-40\n- [x] Fit the lamp\n");
+
+        Exchange write = jira.exchanges().getLast();
+        assertThat(write.method()).isEqualTo("PUT");
+        assertThat(write.path()).isEqualTo("/rest/api/2/issue/SVC-40");
+        assertThat(write.body()).isEqualTo("{\"fields\":{\"description\":\"key: SVC-40\\n- [x] Fit the lamp\\n\"}}");
+    }
+
+    @Test
     void verifiesATicketAndRefusesOneThatDoesNotExist() {
         assertThat(tracker.verified(LAMPS)).isEqualTo(new Ticket(LAMPS, "Harbour lamps", "To Do"));
         assertThatThrownBy(() -> tracker.verified(WorkKey.parse("SVC-9"))).isInstanceOf(Refusal.class)
