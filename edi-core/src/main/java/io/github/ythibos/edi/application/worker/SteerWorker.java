@@ -16,6 +16,7 @@ import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionsOfATask;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StatusReported;
@@ -95,6 +96,10 @@ public class SteerWorker {
         return storedForItsWorker(task, catchUpWithTheTarget(target, targetCommit, key), actor);
     }
 
+    public Optional<StoredSteer> checksFailOn(TaskId task, MergeRequestAddress request, String head, Actor actor) {
+        return storedForItsWorker(task, fixTheChecksOf(request, head), actor).map(stored -> changing(stored, actor));
+    }
+
     public Steered announced(StoredSteer stored) {
         return new Steered(stored.message(), stored.worker(), notice.deliver(stored.worker(), stored.message()));
     }
@@ -163,6 +168,12 @@ public class SteerWorker {
         return "Your task is changing again because " + ChangeCause.BASE_MOVED.sentence() + ": origin/" + target + " moved to " + targetCommit
                 + ", which the head you validated does not hold. " + catchingUpWithTheBase("origin/" + target, key) + " validate again with edi"
                 + " validate, and once your request holds, report done again with edi status done.";
+    }
+
+    private static String fixTheChecksOf(MergeRequestAddress request, String head) {
+        return "Your task is changing again because the checks of " + request + " fail at " + head + ", the head you validated. Read them on the"
+                + " forge and fix them with a commit on top, never by rewriting history, then validate again with edi validate, and once your request"
+                + " holds, report done again with edi status done.";
     }
 
     private static String catchingUpWithTheBase(String target, WorkKey key) {

@@ -85,6 +85,10 @@ public class ValidationStore {
         return runningAt(StageName.PUBLISH);
     }
 
+    public List<ValidationId> readingTheirChecks() {
+        return runningAt(StageName.CHECKS);
+    }
+
     public void savePublication(ValidationId id, Publication publication) {
         store.sql("""
                         insert into validation_publication (validation_id, title, description, published_head, posted_title, posted_description)
@@ -117,11 +121,13 @@ public class ValidationStore {
         return store.sql("""
                         select publication.published_head from validation
                         join validation_publication publication on publication.validation_id = validation.id
+                        join validation_stage publish on publish.validation_id = validation.id and publish.name = :publish and publish.state = :passed
                         where validation.id = (select max(id) from validation where task_id = :task and role = :record)
-                          and validation.outcome = :passed and publication.published_head is not null""")
+                          and publication.published_head is not null""")
                 .param("task", task.value())
                 .param("record", ValidationRole.RECORD.word())
-                .param("passed", ValidationOutcome.PASSED.words())
+                .param("publish", StageName.PUBLISH.word())
+                .param("passed", StageState.PASSED.word())
                 .query((row, _) -> row.getString("published_head"))
                 .optional();
     }

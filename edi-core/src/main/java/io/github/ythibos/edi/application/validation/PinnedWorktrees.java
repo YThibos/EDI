@@ -38,10 +38,10 @@ public class PinnedWorktrees {
         return worktree;
     }
 
-    public synchronized void discardOnceSettled(ValidationId id) {
+    public synchronized void discardOnceNoLongerRead(ValidationId id) {
         Validation validation = transaction.execute(_ -> validations.get(id));
         Path worktree = home.pinnedWorktreeOf(id);
-        if (!validation.isRunning() && Files.isDirectory(worktree)) {
+        if (!validation.readsItsPinnedHead() && Files.isDirectory(worktree)) {
             git.discardWorktree(cloneOf(validation), worktree);
         }
     }

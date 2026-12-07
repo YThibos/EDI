@@ -21,6 +21,7 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.task.BaseBranch;
@@ -55,11 +56,11 @@ class GitHubForgeTest {
         standIns.answering("pr-list", "[" + OPEN_DRAFT + "]");
 
         assertThat(forge.mergeRequestsFrom(FORGE, BRANCH)).containsExactly(new MergeRequestView(new MergeRequestAddress(FORGE.repository(), 7), MergeRequestState.OPEN, true,
-                "feature/HRN-3", "main", "1111111111111111111111111111111111111111", HeadChecks.UNDECIDED, null, null));
+                "feature/HRN-3", "main", "1111111111111111111111111111111111111111", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null));
         assertThat(standIns.calls()).containsExactly(
                 "auth token --hostname github.com --user example-owner",
                 "pr list --repo github.com/example-owner/harness --head feature/HRN-3 --state all --json "
-                        + "number,url,state,isDraft,headRefName,baseRefName,headRefOid,statusCheckRollup,mergeCommit,mergedAt");
+                        + "number,url,state,isDraft,headRefName,baseRefName,headRefOid,statusCheckRollup,mergeable,mergeCommit,mergedAt");
         assertThat(standIns.tokens()).containsExactly("none", ForgeStandIns.TOKEN);
     }
 
@@ -132,6 +133,23 @@ class GitHubForgeTest {
     }
 
     @Test
+    void readsWhetherThePullRequestConflictsWithItsBase() throws IOException {
+        assertThat(mergeabilityWith("\"MERGEABLE\"")).isEqualTo(Mergeability.MERGEABLE);
+        assertThat(mergeabilityWith("\"CONFLICTING\"")).isEqualTo(Mergeability.CONFLICTING);
+        assertThat(mergeabilityWith("\"UNKNOWN\"")).as("not computed yet").isEqualTo(Mergeability.UNDECIDED);
+        assertThat(mergeabilityWith("null")).as("no mergeable field").isEqualTo(Mergeability.UNDECIDED);
+    }
+
+    @Test
+    void marksAPullRequestReadyForReviewUnderTheBoundAccount() throws IOException {
+        forge.markReady(FORGE, new MergeRequestAddress(FORGE.repository(), 7));
+
+        assertThat(standIns.calls()).containsExactly("auth token --hostname github.com --user example-owner",
+                "pr ready 7 --repo github.com/example-owner/harness");
+        assertThat(standIns.tokens()).endsWith(ForgeStandIns.TOKEN);
+    }
+
+    @Test
     void readsTheTitleAndDescriptionOfAPullRequestUnderTheBoundAccount() throws IOException {
         standIns.answering("pr-view", "{\"title\":\"HRN-3 Fit the lamp\",\"body\":\"Fits the lamp.\\nIn the hall.\"}");
 
@@ -189,7 +207,7 @@ class GitHubForgeTest {
     @Test
     void updatesTheTitleAndDescriptionOfAPullRequestUnderTheBoundAccountWithItsBodyOnStandardInput() throws IOException {
         MergeRequestView open = new MergeRequestView(new MergeRequestAddress(FORGE.repository(), 7), MergeRequestState.OPEN, true, "feature/HRN-3", "main",
-                "1111111111111111111111111111111111111111", HeadChecks.UNDECIDED, null, null);
+                "1111111111111111111111111111111111111111", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
 
         forge.updateText(FORGE, open, new RequestText("HRN-3 Fit the lamp", "The brass lamp.\nAt the bow."));
 
@@ -232,6 +250,11 @@ class GitHubForgeTest {
 
     private static String statusContext(String context, String state, String startedAt) {
         return "{\"__typename\":\"StatusContext\",\"context\":\"" + context + "\",\"state\":\"" + state + "\",\"startedAt\":\"" + startedAt + "\"}";
+    }
+
+    private Mergeability mergeabilityWith(String mergeable) throws IOException {
+        standIns.answering("pr-view", OPEN_DRAFT.replace("\"mergedAt\":null", "\"mergedAt\":null,\"mergeable\":" + mergeable));
+        return forge.view(FORGE, new MergeRequestAddress(FORGE.repository(), 7)).mergeability();
     }
 
     private HeadChecks checksWith(String rollup) throws IOException {

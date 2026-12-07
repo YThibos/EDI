@@ -1,7 +1,7 @@
 # The GitHub command: the calls EDI makes
 
 Verified on gh 2.96.0 (`gh --version`) on WSL2 Ubuntu 24.04, 16/10/2026, with two accounts logged in to `github.com`.
-Every call was read-only; `gh pr create` and `gh pr edit` are exercised against a recording stand-in in the tests, never against the forge.
+Every call was read-only, apart from `gh pr ready`; `gh pr create`, `gh pr edit` and `gh pr ready` are exercised against a recording stand-in in the tests.
 
 | Call | Result on 2.96.0 |
 |---|---|
@@ -9,6 +9,8 @@ Every call was read-only; `gh pr create` and `gh pr edit` are exercised against 
 | `gh auth status --hostname github.com --json hosts` | Prints `{"hosts":{"github.com":[...]}}` with one object per account, carrying `login`, `active`, `state` and `scopes` as one comma-separated string such as `gist, read:org, repo, workflow`. |
 | `gh pr view <n> --repo github.com/<owner>/<repo> --json number,url,state,isDraft,headRefName,baseRefName,headRefOid,mergeCommit,mergedAt` | Prints one object; `state` is `OPEN`, `MERGED` or `CLOSED`, `isDraft` a boolean, `mergeCommit` is `null` until the merge, then `{"oid": "<commit>"}`, and `mergedAt` is `null` until the merge, then a UTC moment such as `2026-10-21T12:37:04Z`; `mergedAt` verified on 22/10/2026 with `gh pr list --state all`. |
 | `gh pr list --repo ... --head <branch> --state all --json ...` | Prints an array of the same objects for every pull request from that branch, open, merged or closed, and an empty array when there is none; verified again on 21/10/2026 on a merged pull request, which showed `MERGED`, `isDraft` false and its `mergeCommit`. |
+| `mergeable` | Added to the fields EDI reads; verified on 07/12/2026 with `gh pr list --state open --json number,isDraft,mergeable`, which printed `"mergeable":"CONFLICTING"` for a pull request that conflicts with its base; the other values, `MERGEABLE` and `UNKNOWN` while GitHub has not computed the merge, are GitHub's documented ones and were not observed live, and EDI reads anything but `MERGEABLE` and `CONFLICTING` as undecided. |
+| `gh pr ready <n> --repo github.com/<owner>/<repo>` | Verified on 07/12/2026 on a draft pull request whose checks had passed: prints `✓ Pull request <owner>/<repo>#<n> is marked as "ready for review"`, exits 0, and `isDraft` then reads `false`. |
 | `--repo <host>/<owner>/<repo>` | Accepted with the host written out, so the registered host is named on every call. |
 | `GH_TOKEN` in the environment | Used for the call instead of the stored login. |
 

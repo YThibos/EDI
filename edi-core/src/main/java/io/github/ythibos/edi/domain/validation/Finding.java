@@ -4,6 +4,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.rule.Rule;
 
 public record Finding(
@@ -52,6 +53,16 @@ public record Finding(
 
     public static Finding ofATargetAhead(String targetRef, String targetCommit) {
         return raised(FindingSeverity.ERROR, null, null, targetRef + " moved to " + targetCommit + ", which the head does not hold: merge it into the"
+                + " branch with a merge commit, never a rebase, and validate again.", FindingAction.FIX);
+    }
+
+    public static Finding ofFailingChecks(MergeRequestAddress request, String head) {
+        return raised(FindingSeverity.ERROR, null, null, "The checks of " + request + " fail at " + head + ": read them on the forge, fix them with a"
+                + " commit on top, never by rewriting history, and validate again.", FindingAction.FIX);
+    }
+
+    public static Finding ofAConflictWithTheTarget(MergeRequestAddress request, String targetRef, String targetCommit) {
+        return raised(FindingSeverity.ERROR, null, null, request + " conflicts with " + targetRef + " at " + targetCommit + ": merge it into the"
                 + " branch with a merge commit, never a rebase, and validate again.", FindingAction.FIX);
     }
 

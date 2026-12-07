@@ -88,7 +88,7 @@ public class PublishStage {
         }
         ValidationStage published = publishedOrRefused(validation);
         transaction.executeWithoutResult(_ -> finished(validations.get(id), published));
-        worktrees.discardOnceSettled(id);
+        worktrees.discardOnceNoLongerRead(id);
     }
 
     private ValidationStage publishedOrRefused(Validation validation) {

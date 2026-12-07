@@ -34,6 +34,7 @@ import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
@@ -192,7 +193,7 @@ class SitrepConsolePresenterTest {
     void carriesTheStepsAfterLandingAndTheMergeOrderFromEachReviewsDeliveryNote() {
         Task lamp = ship("fit-lamp", "Fit the lamp");
         Task bell = ship("bell", "Polish the bell");
-        Delivery merged = new Delivery(bell.id(), DRAFT, false, "abc123", HeadChecks.PASSED, MergeRequestState.MERGED, "def456", null, null, NOW, NOW, null, false);
+        Delivery merged = new Delivery(bell.id(), DRAFT, false, "abc123", HeadChecks.PASSED, Mergeability.UNDECIDED, MergeRequestState.MERGED, "def456", null, null, NOW, NOW, null, false);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(new ReadyForReview(lamp, delivery(lamp), 0)), List.of(), List.of(), List.of());
         DealtWith settled = new DealtWith(List.of(), List.of(), List.of(new DealtWith.SettledRequest(bell, merged)));
         DeliveryNote note = new DeliveryNote(List.of("Run edi up."), "Merges after #329.", true, List.of());
@@ -362,7 +363,7 @@ class SitrepConsolePresenterTest {
     }
 
     private static Delivery delivery(Task task) {
-        return new Delivery(task.id(), DRAFT, true, "abc123", HeadChecks.UNDECIDED, MergeRequestState.OPEN, null, null, null, NOW, NOW, null, false);
+        return new Delivery(task.id(), DRAFT, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null, null, null, NOW, NOW, null, false);
     }
 
     private static LandedTask landed(String id) {

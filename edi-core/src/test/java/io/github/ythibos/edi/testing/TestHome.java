@@ -227,9 +227,11 @@ import io.github.ythibos.edi.application.validation.PublishStage;
 import io.github.ythibos.edi.application.validation.ReportReview;
 import io.github.ythibos.edi.application.validation.ReviewerLaunches;
 import io.github.ythibos.edi.application.validation.AnswerFindings;
+import io.github.ythibos.edi.application.validation.ChecksStage;
 import io.github.ythibos.edi.application.validation.FindingsToTheWorker;
 import io.github.ythibos.edi.application.validation.ReviewScopes;
 import io.github.ythibos.edi.application.validation.StartValidation;
+import io.github.ythibos.edi.application.validation.TargetMoves;
 import io.github.ythibos.edi.application.validation.SuperviseReviewers;
 import io.github.ythibos.edi.application.validation.ValidationQueue;
 import io.github.ythibos.edi.application.validation.ValidationStatusQuery;
@@ -997,7 +999,11 @@ public final class TestHome {
 
     public StartValidation startValidation() {
         return new StartValidation(workerContext(), deliveries, validations, events, git, home, validationQueue(), reviewScopes(), finishedStages(),
-                steerWorker(), clock, transaction);
+                targetMoves(), clock, transaction);
+    }
+
+    public TargetMoves targetMoves() {
+        return new TargetMoves(steerWorker(), clock, transaction);
     }
 
     public ReviewScopes reviewScopes() {
@@ -1043,6 +1049,11 @@ public final class TestHome {
     public PublishStage publishStage() {
         return new PublishStage(validations, workerContext(), git, publishCheck(), forges(), deliveryRecords(), finishedStages(), pinnedWorktrees(),
                 transaction);
+    }
+
+    public ChecksStage checksStage() {
+        return new ChecksStage(validations, deliveries, tasks, workerContext(), forges(), followMerges(), git, finishedStages(), steerWorker(),
+                targetMoves(), transaction);
     }
 
     public FinishedStages finishedStages() {

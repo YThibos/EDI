@@ -20,6 +20,7 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
@@ -53,13 +54,13 @@ class DeliveryStoresTest {
 
     @Test
     void keepsADeliveryAndFindsItByTaskUrlAndState() {
-        Delivery open = Delivery.of(LAMP, new MergeRequestView(DRAFT, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "2222", HeadChecks.UNDECIDED, null, null), new BaseBranch("main"), TestHome.START);
+        Delivery open = Delivery.of(LAMP, new MergeRequestView(DRAFT, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "2222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null), new BaseBranch("main"), TestHome.START);
         home.deliveries().save(open);
-        Delivery merged = open.observed(new MergeRequestView(DRAFT, MergeRequestState.MERGED, true, "feature/HRN-3", "main", "2222", HeadChecks.PASSED, "3333",
+        Delivery merged = open.observed(new MergeRequestView(DRAFT, MergeRequestState.MERGED, true, "feature/HRN-3", "main", "2222", HeadChecks.PASSED, Mergeability.MERGEABLE, "3333",
                 TestHome.START.plusSeconds(600)), new BaseBranch("main"), TestHome.START.plusSeconds(600));
         home.deliveries().save(merged);
 
-        assertThat(home.deliveries().of(LAMP)).contains(merged);
+        assertThat(home.deliveries().of(LAMP)).contains(merged).hasValueSatisfying(kept -> assertThat(kept.isMergeable()).isTrue());
         assertThat(home.deliveries().at(DRAFT.url())).contains(merged);
         assertThat(home.deliveries().inState(MergeRequestState.MERGED)).containsExactly(merged);
         assertThat(home.deliveries().inState(MergeRequestState.OPEN)).isEmpty();
@@ -67,10 +68,10 @@ class DeliveryStoresTest {
 
     @Test
     void keepsTheBranchARequestIsStackedOnAndNothingForARequestOnTheBase() {
-        MergeRequestView stacked = new MergeRequestView(DRAFT, MergeRequestState.OPEN, true, "feature/HRN-3", "slice/lamps", "2222", HeadChecks.UNDECIDED, null, null);
+        MergeRequestView stacked = new MergeRequestView(DRAFT, MergeRequestState.OPEN, true, "feature/HRN-3", "slice/lamps", "2222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
         Delivery onASlice = Delivery.of(LAMP, stacked, new BaseBranch("main"), TestHome.START);
         home.deliveries().save(onASlice);
-        Delivery retargeted = onASlice.observed(new MergeRequestView(DRAFT, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "2222", HeadChecks.UNDECIDED, null,
+        Delivery retargeted = onASlice.observed(new MergeRequestView(DRAFT, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "2222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null,
                 null), new BaseBranch("main"), TestHome.START.plusSeconds(60));
 
         assertThat(home.deliveries().of(LAMP)).hasValueSatisfying(stored -> assertThat(stored.stackedOn()).isEqualTo("slice/lamps"));
@@ -82,7 +83,7 @@ class DeliveryStoresTest {
 
     @Test
     void refusesADeliveryWhosePartsDoNotRebuildItsUrl() {
-        home.deliveries().save(Delivery.of(LAMP, new MergeRequestView(DRAFT, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "2222", HeadChecks.UNDECIDED, null, null), new BaseBranch("main"), TestHome.START));
+        home.deliveries().save(Delivery.of(LAMP, new MergeRequestView(DRAFT, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "2222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null), new BaseBranch("main"), TestHome.START));
         home.jdbc().sql("update delivery set url = 'https://forge.example.org/elsewhere/-/merge_requests/5'").update();
 
         assertThatIllegalStateException().isThrownBy(() -> home.deliveries().of(LAMP)).withMessageContaining("the record is refused");

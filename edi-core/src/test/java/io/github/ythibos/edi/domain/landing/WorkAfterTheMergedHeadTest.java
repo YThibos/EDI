@@ -17,6 +17,7 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 class WorkAfterTheMergedHeadTest {
@@ -24,7 +25,7 @@ class WorkAfterTheMergedHeadTest {
     private static final TaskId LAMP = new TaskId("fit-lamp");
     private static final MergeRequestView MERGED = new MergeRequestView(
             new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, "github.com", "example-owner/harness"), 7), MergeRequestState.MERGED,
-            false, "feature/HRN-3", "main", "7e23dd8036558de2", HeadChecks.PASSED, "c0ffee0000000000", Instant.parse("2026-11-24T09:00:00Z"));
+            false, "feature/HRN-3", "main", "7e23dd8036558de2", HeadChecks.PASSED, Mergeability.UNDECIDED, "c0ffee0000000000", Instant.parse("2026-11-24T09:00:00Z"));
     private static final BranchCommit CAP = new BranchCommit("b30e15a1c2d3e4f5", "HRN-3 Fit the cap", false);
     private static final BranchCommit SPEC = new BranchCommit("d4e5f6a7b8c9d0e1", "HRN-3 Amend the spec", false);
 

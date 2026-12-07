@@ -19,6 +19,7 @@ public record MergeRequestView(
         String targetBranch,
         String headCommit,
         HeadChecks checks,
+        Mergeability mergeability,
         String landedCommit,
         Instant mergedAt) {
 
@@ -27,6 +28,7 @@ public record MergeRequestView(
     public MergeRequestView {
         Objects.requireNonNull(address, "A merge request is seen at its address.");
         Objects.requireNonNull(state, () -> address + " is seen open, merged or closed.");
+        Objects.requireNonNull(mergeability, () -> address + " is seen mergeable, conflicting or undecided.");
         if (state == MergeRequestState.MERGED && (landedCommit == null || landedCommit.isBlank())) {
             throw new IllegalArgumentException(address + " is merged, so the forge names the commit it landed on its base.");
         }

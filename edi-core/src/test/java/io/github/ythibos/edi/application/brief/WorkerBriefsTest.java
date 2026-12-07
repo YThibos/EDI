@@ -144,6 +144,16 @@ class WorkerBriefsTest {
     }
 
     @Test
+    void leavesTheReadyMarkToEdiOnAProjectWhoseValidationIsEdis() {
+        String draft = "The pipeline pushes the branch and opens the merge request as a draft; leave it a draft, since EDI marks it ready for review once ";
+
+        assertThat(briefs.briefFor(BriefFixtures.shipValidatedByEdiWhereCi(true))).contains(draft + "its checks pass at the head EDI published.\n")
+                .doesNotContain("mark it ready");
+        assertThat(briefs.briefFor(BriefFixtures.shipValidatedByEdiWhereCi(false))).contains(draft + "its validation passes.\n")
+                .doesNotContain("mark it ready");
+    }
+
+    @Test
     void takesTheLocalVerificationAsTheEvidenceOfDoneWhereTheProjectsCiDoesNotRun() {
         String report = "`/home/developer/.edi/data/tasks/fit-lamp/report.md`";
 

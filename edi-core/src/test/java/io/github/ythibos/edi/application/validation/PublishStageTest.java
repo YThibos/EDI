@@ -96,8 +96,9 @@ class PublishStageTest {
         home.publishStage().publishTheValidatedHeads();
 
         Validation published = home.validations().get(validation.id());
-        assertThat(published.outcome()).isEqualTo(ValidationOutcome.PASSED);
+        assertThat(published.outcome()).isEqualTo(ValidationOutcome.RUNNING);
         assertThat(published.publish().state()).isEqualTo(StageState.PASSED);
+        assertThat(published.isReadingItsChecks()).isTrue();
         assertThat(upstreamBranchHead()).isEqualTo(head);
         assertThat(home.validations().publicationOf(validation.id())).map(Publication::publishedHead).contains(head);
         DraftProposal draft = home.forge().openedDrafts().getFirst();
@@ -111,8 +112,8 @@ class PublishStageTest {
                 "## Delivery note\n\nThe brass lamp hangs at the bow.")
                 .doesNotContain("Captain's intent", "Do the work on fit-lamp.", home.home().root().toString());
         assertThat(home.deliveries().of(LAMP)).hasValueSatisfying(delivery -> assertThat(delivery.headCommit()).isEqualTo(head));
-        assertThat(home.eventTypesOf(LAMP)).containsSubsequence("StageFinished", "DraftOpened", "StageFinished", "ValidationPassed");
-        assertThat(home.home().pinnedWorktreeOf(validation.id())).doesNotExist();
+        assertThat(home.eventTypesOf(LAMP)).containsSubsequence("StageFinished", "DraftOpened", "StageFinished").doesNotContain("ValidationPassed");
+        assertThat(home.home().pinnedWorktreeOf(validation.id())).as("no stage left reads it").doesNotExist();
     }
 
     @Test
@@ -242,7 +243,7 @@ class PublishStageTest {
 
         home.publishStage().publishTheValidatedHeads();
 
-        assertThat(home.validations().get(validation.id()).outcome()).isEqualTo(ValidationOutcome.PASSED);
+        assertThat(home.validations().get(validation.id()).isReadingItsChecks()).isTrue();
         assertThat(home.validations().publicationOf(validation.id())).hasValueSatisfying(publication -> {
             assertThat(publication.head()).isEmpty();
             assertThat(publication.composed().title()).isEqualTo("HRN-3 Work on fit-lamp");

@@ -25,6 +25,10 @@ public enum ValidationSetting {
         return word;
     }
 
+    public boolean marksTheRequestReady() {
+        return this == EDI;
+    }
+
     public Optional<ValidationRole> roleOfEdisValidations() {
         return switch (this) {
             case NO_MISTAKES -> Optional.empty();
