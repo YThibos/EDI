@@ -13,13 +13,20 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.delivery.PipelineIntent;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.HoldKind;
 import io.github.ythibos.edi.domain.task.HoldUntil;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.ReviewScope;
+import io.github.ythibos.edi.domain.validation.Validation;
+import io.github.ythibos.edi.domain.validation.ValidationOutcome;
+import io.github.ythibos.edi.domain.validation.ValidationRole;
+import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerWindow;
@@ -52,6 +59,20 @@ class JudgeWorkersTest {
 
         assertThat(eventsOf("fit-lamp").stream().filter("WorkerStale"::equals)).hasSize(2);
         assertThat(wakeKinds()).containsExactly(WakeKind.WORKER_STALE, WakeKind.WORKER_STALE);
+    }
+
+    @Test
+    void neverCountsAWorkerStaleWhileItsValidationOfRecordRuns() throws IOException {
+        home.registering("projects:\n  - name: harness\n    base: main\n    validation: edi\n");
+        Worker lamp = startedWorker("fit-lamp", "HRN-3");
+        home.validations().save(new Validation(home.validations().nextId(), lamp.id().task(), "2222", new BaseBranch("main"), "1111",
+                new PipelineIntent("Fit the lamp."), ValidationRole.RECORD, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE,
+                List.of(ValidationStage.verifying(List.of())), ValidationOutcome.RUNNING, home.clock().now()));
+
+        home.clock().advance(Duration.ofMinutes(40));
+        home.judgeWorkers().judge();
+
+        assertThat(eventsOf("fit-lamp")).doesNotContain("WorkerStale");
     }
 
     @Test

@@ -11,7 +11,7 @@ import io.github.ythibos.edi.domain.worker.WorkerId;
 
 public final class Handovers {
 
-    private static final ClaimedDone A_CLEAN_DONE = new ClaimedDone(new DoneReported(List.of(), List.of(), List.of(), false, List.of(), true),
+    private static final ClaimedDone A_CLEAN_DONE = new ClaimedDone(new DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), true),
             Optional.empty());
 
     private Handovers() {

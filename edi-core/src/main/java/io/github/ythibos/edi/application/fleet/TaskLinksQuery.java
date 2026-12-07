@@ -17,12 +17,12 @@ import io.github.ythibos.edi.adapter.store.BoardStore;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
-import io.github.ythibos.edi.adapter.store.PipelineRunStore;
+import io.github.ythibos.edi.application.delivery.RunsOfRecord;
 import io.github.ythibos.edi.application.tracker.Trackers;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.delivery.Delivery;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
+import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.task.Task;
@@ -39,19 +39,19 @@ public class TaskLinksQuery {
     private final Trackers trackers;
     private final DispatchStore dispatches;
     private final DeliveryStore deliveries;
-    private final PipelineRunStore pipelineRuns;
+    private final RunsOfRecord runsOfRecord;
     private final BoardStore boards;
     private final DecisionStore decisions;
     private final TransactionTemplate transaction;
 
     public TaskLinksQuery(EdiHome home, ProjectRegistry registry, Trackers trackers, DispatchStore dispatches, DeliveryStore deliveries,
-            PipelineRunStore pipelineRuns, BoardStore boards, DecisionStore decisions, TransactionTemplate transaction) {
+            RunsOfRecord runsOfRecord, BoardStore boards, DecisionStore decisions, TransactionTemplate transaction) {
         this.home = home;
         this.registry = registry;
         this.trackers = trackers;
         this.dispatches = dispatches;
         this.deliveries = deliveries;
-        this.pipelineRuns = pipelineRuns;
+        this.runsOfRecord = runsOfRecord;
         this.boards = boards;
         this.decisions = decisions;
         this.transaction = transaction;
@@ -67,7 +67,7 @@ public class TaskLinksQuery {
 
     private TaskLinks linksOf(Task task) {
         Optional<ProjectEntry> project = task.intake().projects().stream().findFirst().flatMap(this::registered);
-        Optional<PipelineRun> run = pipelineRuns.latestOf(task.id());
+        Optional<RunOfRecord> run = runsOfRecord.latestOf(task.id());
         return new TaskLinks(
                 task.intake().workKey() == null ? null : task.intake().workKey().toString(),
                 project.flatMap(entry -> task.intake().workKey() == null ? Optional.empty() : trackers.browseAddressOf(entry, task.intake().workKey()))
@@ -87,9 +87,9 @@ public class TaskLinksQuery {
         }
     }
 
-    private static TaskLinks.Request requestOf(Delivery delivery, Optional<PipelineRun> run) {
+    private static TaskLinks.Request requestOf(Delivery delivery, Optional<RunOfRecord> run) {
         return new TaskLinks.Request(delivery.address().url(), delivery.address().number(), delivery.state().word(),
-                run.filter(PipelineRun::isRunning).map(PipelineRun::step).orElse(null));
+                run.flatMap(RunOfRecord::stepAtWork).orElse(null));
     }
 
     private static TaskLinks.Branch branchOf(Dispatch dispatch, Optional<ProjectEntry> project) {

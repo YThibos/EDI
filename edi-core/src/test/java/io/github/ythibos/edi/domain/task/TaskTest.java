@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -25,7 +26,7 @@ class TaskTest {
     private static final DecisionNumber D58 = new DecisionNumber(58);
     private static final DecisionNumber D59 = new DecisionNumber(59);
     private static final Hold.OpenDecision DECISION = new Hold.OpenDecision(D58, "Which lamp?", AT);
-    private static final StageTrigger.DoneReported DONE = new StageTrigger.DoneReported(List.of(), List.of(), List.of(), false, List.of(), true);
+    private static final StageTrigger.DoneReported DONE = new StageTrigger.DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), true);
 
     @Test
     void entersTheQueueWithItsNotes() {

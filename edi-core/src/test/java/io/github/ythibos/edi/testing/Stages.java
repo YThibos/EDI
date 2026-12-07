@@ -2,6 +2,7 @@ package io.github.ythibos.edi.testing;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
@@ -12,7 +13,7 @@ import io.github.ythibos.edi.domain.task.Task;
 
 public final class Stages {
 
-    private static final StageTrigger.DoneReported DONE = new StageTrigger.DoneReported(List.of(), List.of(), List.of(), false, List.of(), true);
+    private static final StageTrigger.DoneReported DONE = new StageTrigger.DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), true);
 
     private Stages() {
     }

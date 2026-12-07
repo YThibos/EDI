@@ -63,11 +63,10 @@ public class ObservePipelines {
         workplacesWithAPipeline().forEach(this::observe);
     }
 
-    public Optional<PipelineRun> latestRunOf(Workplace workplace) {
+    public void observeAfresh(Workplace workplace) {
         if (runsAPipeline(workplace)) {
             observe(workplace);
         }
-        return transaction.execute(_ -> runs.latestOf(workplace.task().id()));
     }
 
     private List<Workplace> workplacesWithAPipeline() {
@@ -78,7 +77,8 @@ public class ObservePipelines {
     }
 
     private static boolean runsAPipeline(Workplace workplace) {
-        return workplace.isAShip() && workplace.delivery() == DeliveryMode.DRAFT_REVIEW && Files.isDirectory(workplace.worktree());
+        return workplace.isAShip() && workplace.delivery() == DeliveryMode.DRAFT_REVIEW && !workplace.project().validation().isEdisOfRecord()
+                && Files.isDirectory(workplace.worktree());
     }
 
     private void observe(Workplace workplace) {
