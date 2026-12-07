@@ -270,13 +270,31 @@ class SitrepConsolePresenterTest {
     void presentsAWorkerStoppedOnAnErrorAsAnErrorSinceItsStopAndNeverAsIdle() {
         Task horn = ship("horn", "Tune the horn");
         Instant stoppedAt = NOW.minus(Duration.ofMinutes(15));
-        Worker stopped = workerOn(horn).promptSubmitted(stoppedAt).stoppedOnAnError(new ErrorStop(stoppedAt, "overloaded"));
+        Worker stopped = stoppedOnAnError(horn, stoppedAt);
 
         ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(new OngoingTask(horn, stopped, null, null, null)),
                 List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(sitrep.ongoing()).extracting(ConsoleSitrep.Ongoing::state, ConsoleSitrep.Ongoing::doing, ConsoleSitrep.Ongoing::stoppedOnAnErrorAt)
                 .containsExactly(tuple("error", "stopped on an error", stoppedAt));
+    }
+
+    @Test
+    void putsAnErrorStopBeforeARunningPipelineAndGivesItsTimeOnlyWhenTheRowSaysNothingAfterTheStop() {
+        Task horn = ship("horn", "Tune the horn");
+        Task bell = ship("bell", "Polish the bell");
+        Instant stoppedAt = NOW.minus(Duration.ofMinutes(15));
+        PipelineRun reviewing = new PipelineRun("01RUN", "running", "review", false, "abc123", null, false);
+        Delivery stacked = new Delivery(bell.id(), DRAFT, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null,
+                "feature/EDI-7", null, NOW, NOW, null, false);
+
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(
+                new OngoingTask(horn, stoppedOnAnError(horn, stoppedAt), reviewing, null, null),
+                new OngoingTask(bell, stoppedOnAnError(bell, stoppedAt), null, stacked, null)), List.of(), List.of(), List.of(), List.of(), List.of()));
+
+        assertThat(sitrep.ongoing()).extracting(ConsoleSitrep.Ongoing::task, ConsoleSitrep.Ongoing::doing, ConsoleSitrep.Ongoing::stoppedOnAnErrorAt)
+                .containsExactly(tuple("horn", "stopped on an error", stoppedAt),
+                        tuple("bell", "stopped on an error - targets feature/EDI-7, not the base: merging it does not land the work", null));
     }
 
     @Test
@@ -370,6 +388,10 @@ class SitrepConsolePresenterTest {
         return Worker.launched(WorkerId.first(task.id()), UUID.randomUUID(), CategoryId.IMPLEMENTATION,
                 new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH), new WorkerWindow("edi", 1L, PresenterFixtures.AT, "@1", 2L),
                 new WorkerLaunch(LaunchKind.DISPATCH, PresenterFixtures.AT, new BootId("boot"), LoginName.DEFAULT));
+    }
+
+    private static Worker stoppedOnAnError(Task task, Instant stoppedAt) {
+        return workerOn(task).promptSubmitted(stoppedAt).stoppedOnAnError(new ErrorStop(stoppedAt, "overloaded"));
     }
 
     private static Worker doneOn(Task task) {

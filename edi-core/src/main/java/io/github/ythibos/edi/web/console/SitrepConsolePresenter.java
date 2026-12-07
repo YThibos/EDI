@@ -78,6 +78,7 @@ public class SitrepConsolePresenter {
     private static final String ON_THE_USAGE_LIMIT = "usage limit";
     private static final String ON_AN_ERROR = "error";
     private static final String CHANGING = "changing";
+    private static final String STOPPED_ON_AN_ERROR = "stopped on an error";
     private static final String AFTER_A_LEADING_KEY = "\\b[\\s:|-]*";
 
     private final PresenceWords presenceWords;
@@ -245,14 +246,18 @@ public class SitrepConsolePresenter {
     private static Ongoing ongoing(OngoingTask ongoing, FleetSnapshot fleet) {
         Task task = ongoing.task();
         Optional<String> whyChanging = fleet.whyChanging(ongoing);
+        String doing = doingOf(ongoing);
         return new Ongoing(task.id().value(), keyOf(task.intake()), titleAfterItsKey(task.intake()), task.intake().kind().word(), projectsOf(task),
-                stateOf(ongoing.worker(), whyChanging), doingOf(ongoing), draftOf(ongoing.delivery()), whyChanging.orElse(null), limitResetOf(ongoing),
-                errorStopOf(ongoing));
+                stateOf(ongoing.worker(), whyChanging), doing, draftOf(ongoing.delivery()), whyChanging.orElse(null), limitResetOf(ongoing),
+                errorStopOf(ongoing.worker(), doing));
     }
 
-    private static Instant errorStopOf(OngoingTask ongoing) {
-        Worker worker = ongoing.worker();
-        return worker != null && worker.isStoppedOnAnError() ? worker.errorStop().endedAt() : null;
+    private static Instant errorStopOf(Worker worker, String doing) {
+        return isStoppedOnAnError(worker) && doing.equals(STOPPED_ON_AN_ERROR) ? worker.errorStop().endedAt() : null;
+    }
+
+    private static boolean isStoppedOnAnError(Worker worker) {
+        return worker != null && worker.isStoppedOnAnError();
     }
 
     private static Finishing finishing(FinishingTask finishing) {
@@ -327,19 +332,19 @@ public class SitrepConsolePresenter {
     }
 
     private static String activityOf(OngoingTask ongoing) {
+        Worker worker = ongoing.worker();
+        if (isStoppedOnAnError(worker)) {
+            return STOPPED_ON_AN_ERROR;
+        }
         PipelineRun run = ongoing.pipelineRun();
         if (run != null && run.isRunning()) {
             return "pipeline " + run.currentStep();
         }
-        Worker worker = ongoing.worker();
         if (worker == null) {
             return "no worker yet";
         }
         if (standsOnTheLimit(worker)) {
             return "stopped on the " + worker.limitPark().limit().name();
-        }
-        if (worker.isStoppedOnAnError()) {
-            return "stopped on an error";
         }
         return worker.lastStatus() == null ? worker.activity().word() : reportedDoing(worker.lastStatus().report());
     }

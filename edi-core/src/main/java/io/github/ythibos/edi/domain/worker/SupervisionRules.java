@@ -75,8 +75,12 @@ public record SupervisionRules(Duration staleAfter, Duration pauseResurface, Dur
         return !now.isBefore(lastRaised.plus(questionReminder));
     }
 
-    public boolean raisesTheSilence(Worker worker, WorkerHealth health, Optional<Instant> lastRaised, Instant now) {
-        return isAtItsWork(health) && worker.isSilentSinceItsLaunch() && !now.isBefore(silenceDueAt(worker, lastRaised));
+    public boolean isSilentAtItsWork(Worker worker, WorkerHealth health) {
+        return isAtItsWork(health) && worker.isSilentSinceItsLaunch();
+    }
+
+    public boolean silenceIsDue(Worker worker, Optional<Instant> lastRaised, Instant now) {
+        return !now.isBefore(silenceDueAt(worker, lastRaised));
     }
 
     private WorkerHealth activityHealthOf(Worker worker, Instant now) {

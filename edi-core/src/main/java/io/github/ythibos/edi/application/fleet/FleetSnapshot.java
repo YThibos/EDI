@@ -1,5 +1,7 @@
 package io.github.ythibos.edi.application.fleet;
 
+import static java.util.function.Predicate.not;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -22,11 +24,19 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
         return waiting.isEmpty() && ongoing.isEmpty() && finishing.isEmpty();
     }
 
+    public List<OngoingTask> running() {
+        return ongoing.stream().filter(not(this::isStoppedOnAnError)).toList();
+    }
+
     public Optional<ChangingRequest> comingBackOf(TaskId task) {
         return ChangingRequest.comingBackOf(task, changing);
     }
 
     public Optional<String> whyChanging(OngoingTask ongoing) {
         return ongoing.whyChanging(changing);
+    }
+
+    private boolean isStoppedOnAnError(OngoingTask candidate) {
+        return waiting.errorStopped().stream().anyMatch(stopped -> stopped.task().id().equals(candidate.task().id()));
     }
 }

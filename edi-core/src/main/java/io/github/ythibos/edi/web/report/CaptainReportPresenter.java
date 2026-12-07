@@ -120,7 +120,7 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
     }
 
     private static List<ReportItem> ongoingItems(FleetSnapshot fleet, TurnWording wording) {
-        return fleet.ongoing().stream()
+        return fleet.running().stream()
                 .map(ongoing -> new ReportItem(wording.projectsOf(ongoing.task()),
                         WaitingWords.ongoing(wording.textWithStateOf(ongoing.task()), ongoing) + comingBack(fleet, ongoing)))
                 .toList();

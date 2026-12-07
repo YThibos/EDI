@@ -56,6 +56,47 @@ class WorkersAtAStandstillTest {
     }
 
     @Test
+    void remindsOfANewErrorStopTenMinutesAfterItAndNotFromTheRemindersOfAnEarlierOne() throws IOException {
+        TestHome home = harness();
+        Worker lamp = briefed(home, "fit-lamp", "HRN-3");
+        home.workerHooks().stopFailed(lamp.id(), "overloaded", null);
+        home.clock().advance(SupervisionRules.QUESTION_REMINDER);
+        home.raiseWorkersAtAStandstill().raise();
+        home.workerHooks().promptSubmitted(lamp.id(), "Carry on.", null);
+        home.clock().advance(Duration.ofMinutes(50));
+        home.workerHooks().stopFailed(lamp.id(), "overloaded", null);
+        home.clock().advance(Duration.ofSeconds(30));
+        home.raiseWorkersAtAStandstill().raise();
+        List<Wake> thirtySecondsAfterTheSecondStop = wakesOf(home, WakeKind.STOPPED_ON_AN_ERROR);
+        home.clock().advance(SupervisionRules.QUESTION_REMINDER.minusSeconds(30));
+        home.raiseWorkersAtAStandstill().raise();
+
+        assertThat(thirtySecondsAfterTheSecondStop).hasSize(3);
+        assertThat(wakesOf(home, WakeKind.STOPPED_ON_AN_ERROR)).hasSize(4);
+    }
+
+    @Test
+    void remindsOfAnErrorStopFoundLateTenMinutesAfterItWasRaisedAndNotAtOnce() throws IOException {
+        TestHome home = harness();
+        Worker lamp = briefed(home, "fit-lamp", "HRN-3");
+        home.runtime().transcriptEndsOn(new ErrorStop(home.clock().now(), "overloaded"));
+        home.clock().advance(Duration.ofMinutes(30));
+        home.noticeMissedStops().notice();
+        home.raiseWorkersAtAStandstill().raise();
+        List<Wake> inTheRoundThatFoundIt = wakesOf(home, WakeKind.STOPPED_ON_AN_ERROR);
+        home.clock().advance(SupervisionRules.QUESTION_REMINDER.minusSeconds(1));
+        home.raiseWorkersAtAStandstill().raise();
+        List<Wake> aSecondBeforeTheInterval = wakesOf(home, WakeKind.STOPPED_ON_AN_ERROR);
+        home.clock().advance(Duration.ofSeconds(1));
+        home.raiseWorkersAtAStandstill().raise();
+
+        assertThat(healthOf(home, lamp)).isInstanceOf(WorkerHealth.StoppedOnAnError.class);
+        assertThat(inTheRoundThatFoundIt).hasSize(1);
+        assertThat(aSecondBeforeTheInterval).hasSize(1);
+        assertThat(wakesOf(home, WakeKind.STOPPED_ON_AN_ERROR)).hasSize(2);
+    }
+
+    @Test
     void listsAWorkerStoppedOnAnErrorAsSoAndNeverAsIdle() throws IOException {
         TestHome home = harness();
         Worker lamp = briefed(home, "fit-lamp", "HRN-3");

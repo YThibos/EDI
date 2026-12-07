@@ -14,7 +14,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.ythibos.edi.application.fleet.DealtWith;
+import io.github.ythibos.edi.application.fleet.ErrorStoppedWorker;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
+import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ReadyForReview;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
@@ -53,6 +55,7 @@ import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.worker.BootId;
+import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.HeavyRun;
 import io.github.ythibos.edi.domain.worker.HeavyRuns;
 import io.github.ythibos.edi.domain.worker.HeavyRuns.WorkerRun;
@@ -230,6 +233,21 @@ class CaptainReportPresenterTest {
                 """);
     }
 
+    @Test
+    void countsATaskWhoseWorkerStoppedOnAnErrorAsAFailureAndNotAsRunningWork() {
+        Task lamp = filed("fit-lamp", 0);
+        Task horn = filed("tune-horn", 0);
+        Worker stopped = workerOn(lamp).promptSubmitted(FIRST_DAY).stoppedOnAnError(new ErrorStop(FIRST_DAY, "overloaded"));
+        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(new ErrorStoppedWorker(lamp, stopped, Duration.ofMinutes(15))));
+
+        String report = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(new OngoingTask(lamp, stopped, null, null, null),
+                new OngoingTask(horn, workerOn(horn), null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of()), Turn.NONE);
+
+        assertThat(report).contains("Failed, needs EDI: Stow the fit-lamp - its worker stopped on an error", "Stow the tune-horn")
+                .containsOnlyOnce("Stow the fit-lamp");
+    }
+
     private static WaitingOnTheCaptain waitingFor(Decision decision) {
         return new WaitingOnTheCaptain(List.of(new OpenDecision(decision, PresenterFixtures.captainItem(), false)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
@@ -237,6 +255,11 @@ class CaptainReportPresenterTest {
     private String rendered(FleetSnapshot fleet, Turn turn) {
         return presenter.text(new CaptainReport(fleet, turn, ReportWidth.standard(), Presence.presentSince(TestHome.START),
                 null, null));
+    }
+
+    private static Worker workerOn(Task task) {
+        return Worker.launched(WorkerId.first(task.id()), UUID.randomUUID(), CategoryId.IMPLEMENTATION, new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH),
+                new WorkerWindow("edi", 1L, FIRST_DAY, "@1", 2L), new WorkerLaunch(LaunchKind.DISPATCH, FIRST_DAY, new BootId("boot"), LoginName.DEFAULT));
     }
 
     private static Task filed(String item, int daysLater) {
