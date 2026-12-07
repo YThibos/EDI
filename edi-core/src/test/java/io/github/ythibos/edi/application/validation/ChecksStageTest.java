@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.application.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.Citation;
 import io.github.ythibos.edi.domain.branch.BranchName;
@@ -81,12 +83,13 @@ class ChecksStageTest {
 
     @Test
     void marksTheRequestReadyOnceItsChecksPassAtThePublishedHeadAndTheReadyGuardThenReadsItReady() throws IOException {
-        Validation validation = publishedAndDone();
+        Validation validation = published();
         MergeRequestAddress request = requestAddress();
         home.forge().showsTheChecksOf(request, HeadChecks.PASSED);
         home.forge().showsTheMergeabilityOf(request, Mergeability.MERGEABLE);
 
         deliveryRound(home);
+        reportedDone();
 
         Validation ready = home.validations().get(validation.id());
         assertThat(home.forge().markedReady()).containsExactly(request);
@@ -99,8 +102,24 @@ class ChecksStageTest {
     }
 
     @Test
+    void refusesTheDoneWhileItsChecksAreReadAndTellsTheWorkerOnceTheValidationPassed() throws IOException {
+        Validation validation = published();
+        MergeRequestAddress request = requestAddress();
+
+        assertThatThrownBy(this::reportedDone).isInstanceOf(Refusal.class).hasMessageContaining("its pipeline run is still running");
+        home.forge().showsTheChecksOf(request, HeadChecks.PASSED);
+        home.forge().showsTheMergeabilityOf(request, Mergeability.MERGEABLE);
+        deliveryRound(home);
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.WORKING);
+        assertThat(home.inbox().allOf(LAMP)).extracting(InboxMessage::body).last().asString()
+                .startsWith(validation.id() + " passed at " + validation.head() + ": I published that head and marked its merge request ready for review.")
+                .contains("Report done with the merge request's full URL");
+    }
+
+    @Test
     void endsWithTheReadyMarkSoNothingKeepsWatchingTheRequest() throws IOException {
-        publishedAndDone();
+        published();
         MergeRequestAddress request = requestAddress();
         home.forge().showsTheChecksOf(request, HeadChecks.PASSED);
         home.forge().showsTheMergeabilityOf(request, Mergeability.MERGEABLE);
@@ -116,7 +135,7 @@ class ChecksStageTest {
 
     @Test
     void marksNothingWhileTheChecksArePendingAndReadsThemAgainAfterACoreRestart() throws IOException {
-        Validation validation = publishedAndDone();
+        Validation validation = published();
         String published = validation.head();
         deliveryRound(home);
         boolean stillReadingBeforeTheStop = home.validations().get(validation.id()).isReadingItsChecks();
@@ -135,7 +154,7 @@ class ChecksStageTest {
 
     @Test
     void sendsAFailingCheckBackToTheWorkerAsAFixFindingAndMarksNothing() throws IOException {
-        Validation validation = publishedAndDone();
+        Validation validation = published();
         MergeRequestAddress request = requestAddress();
         home.forge().showsTheChecksOf(request, HeadChecks.FAILED);
         home.forge().showsTheMergeabilityOf(request, Mergeability.MERGEABLE);
@@ -152,12 +171,12 @@ class ChecksStageTest {
         assertThat(home.forge().markedReady()).isEmpty();
         assertThat(home.inbox().allOf(LAMP)).extracting(InboxMessage::body).last().asString()
                 .contains("the checks of " + request + " fail at " + validation.head(), "commit on top, never by rewriting history", "edi validate");
-        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(home.tasks().get(LAMP).stage()).as("a done waits for the validation, so nothing was handed over").isEqualTo(TaskStage.WORKING);
     }
 
     @Test
     void sendsAConflictWithTheTargetBackThroughTheMergeTheTargetSteerAndRewritesNothing() throws IOException {
-        Validation validation = publishedAndDone();
+        Validation validation = published();
         MergeRequestAddress request = requestAddress();
         String moved = FixtureRepository.at(directory.resolve("upstream/harness")).write("lamp.txt", "copper\n").commit("HRN-2 Fit a copper lamp").head();
         home.forge().showsTheMergeabilityOf(request, Mergeability.CONFLICTING);
@@ -176,12 +195,12 @@ class ChecksStageTest {
                 .singleElement().asString().contains("origin/main moved to " + moved, "merge commit whose subject starts with HRN-3", "never a rebase");
         assertThat(upstreamBranchHead()).as("nothing rebased or forced the published branch").isEqualTo(validation.head());
         assertThat(home.forge().markedReady()).isEmpty();
-        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(home.tasks().get(LAMP).stage()).as("a done waits for the validation, so nothing was handed over").isEqualTo(TaskStage.WORKING);
     }
 
     @Test
     void waitsForAnotherReadingOfAConflictTheForgeShowsWhileThePublishedHeadHoldsItsTarget() throws IOException {
-        Validation validation = publishedAndDone();
+        Validation validation = published();
         home.forge().showsTheMergeabilityOf(requestAddress(), Mergeability.CONFLICTING);
 
         deliveryRound(home);
@@ -193,7 +212,7 @@ class ChecksStageTest {
     @Test
     void marksTheRequestReadyAfterVerifyAndPublishWithoutReadingAnyCheckWhereTheProjectsCiDoesNotRun() throws IOException {
         projectValidatedBy("edi", "ciRuns: false");
-        Validation validation = publishedAndDone();
+        Validation validation = published();
         MergeRequestAddress request = requestAddress();
         home.forge().showsTheChecksOf(request, HeadChecks.FAILED);
         home.forge().showsTheMergeabilityOf(request, Mergeability.MERGEABLE);
@@ -230,7 +249,7 @@ class ChecksStageTest {
 
     @Test
     void stopsReadingTheChecksOfARequestClosedBeforeTheyPassed() throws IOException {
-        Validation validation = publishedAndDone();
+        Validation validation = published();
         home.forge().closes(requestAddress());
 
         deliveryRound(home);
@@ -246,11 +265,12 @@ class ChecksStageTest {
 
     @Test
     void endsTheChecksOfADroppedTaskWithoutMarkingItsRequestReady() throws IOException {
-        Validation validation = publishedAndDone();
+        Validation validation = published();
         MergeRequestAddress request = requestAddress();
         home.forge().showsTheChecksOf(request, HeadChecks.PASSED);
         home.forge().showsTheMergeabilityOf(request, Mergeability.MERGEABLE);
         home.followMerges().watchTheOpenDrafts();
+        home.runtime().close(worker.window());
         home.dropTask().drop(new TaskReference.ById(LAMP), true, captainSays("Drop fit-lamp and its work."), Actor.PRIMARY);
 
         deliveryRound(home);
@@ -273,7 +293,7 @@ class ChecksStageTest {
         WorkerFixtures.harnessOnTheForgeAt(home, forge.host(), all).queueingValidationsByHand();
     }
 
-    private Validation publishedAndDone() throws IOException {
+    private Validation published() throws IOException {
         String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         Files.writeString(Files.createDirectories(home.home().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
         Validation validation = home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
@@ -281,9 +301,13 @@ class ChecksStageTest {
         reviewedWithoutFindings();
         home.forge().pushed(BRANCH, head);
         home.publishStage().publishTheValidatedHeads();
-        home.recordStatus().report(worker.id(), StatusState.DONE, null, null, requestAddress().url());
         assertThat(home.validations().get(validation.id()).isReadingItsChecks()).isTrue();
         return validation;
+    }
+
+    private void reportedDone() {
+        home.inbox().unacknowledgedOf(LAMP).forEach(message -> home.workerInbox().acknowledge(worker.id(), message.number()));
+        home.recordStatus().report(worker.id(), StatusState.DONE, null, null, requestAddress().url());
     }
 
     private String committed(String file, String content, String subject) throws IOException {

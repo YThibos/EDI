@@ -16,7 +16,10 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
+import io.github.ythibos.edi.domain.delivery.HeadChecks;
+import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.event.Actor;
@@ -262,14 +265,23 @@ class PublishStageTest {
         validatedAndReviewed();
         home.forge().pushed(BRANCH, published);
         home.publishStage().publishTheValidatedHeads();
+        readyForReview(home.deliveries().of(LAMP).orElseThrow().address());
         String polished = committed("brass.txt", "polished\n", "HRN-3 Polish the brass");
         FixtureRepository.at(directory.resolve("upstream/harness")).run("fetch", "--quiet", copy().toString(), "HEAD:refs/heads/" + BRANCH);
         home.forge().movesTheHeadOf(home.deliveries().of(LAMP).orElseThrow().address(), polished);
 
+        home.workerInbox().acknowledge(worker.id(), 1);
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, home.deliveries().of(LAMP).orElseThrow().address().url());
 
         assertThat(home.workers().get(worker.id()).orElseThrow().doneCheck()).isEqualTo(DoneCheck.ACCEPTED);
         assertThat(home.deliveries().of(LAMP)).hasValueSatisfying(delivery -> assertThat(delivery.deliveredHead()).isEqualTo(published));
+    }
+
+    private void readyForReview(MergeRequestAddress request) {
+        home.forge().showsTheChecksOf(request, HeadChecks.PASSED);
+        home.forge().showsTheMergeabilityOf(request, Mergeability.MERGEABLE);
+        home.followMerges().watchTheOpenDrafts();
+        home.checksStage().readThePublishedRequests();
     }
 
     private void projectValidatedBy(String validation) throws IOException {

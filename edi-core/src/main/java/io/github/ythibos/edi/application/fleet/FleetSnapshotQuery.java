@@ -21,6 +21,7 @@ import io.github.ythibos.edi.adapter.store.InboxStore;
 import io.github.ythibos.edi.adapter.store.PipelineRunStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
+import io.github.ythibos.edi.application.delivery.RunsOfRecord;
 import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.board.Board;
@@ -49,6 +50,7 @@ public class FleetSnapshotQuery {
     private final DecisionStore decisions;
     private final WorkerStore workers;
     private final PipelineRunStore pipelineRuns;
+    private final RunsOfRecord runsOfRecord;
     private final DeliveryStore deliveries;
     private final InboxStore inbox;
     private final BoardStore boards;
@@ -58,13 +60,15 @@ public class FleetSnapshotQuery {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public FleetSnapshotQuery(TaskStore tasks, DecisionStore decisions, WorkerStore workers, PipelineRunStore pipelineRuns, DeliveryStore deliveries,
+    public FleetSnapshotQuery(TaskStore tasks, DecisionStore decisions, WorkerStore workers, PipelineRunStore pipelineRuns, RunsOfRecord runsOfRecord,
+            DeliveryStore deliveries,
             InboxStore inbox, BoardStore boards, EventLog events, DeliveryNotesQuery notes, StepsAfterLanding stepsAfterLanding, Clock clock,
             TransactionTemplate transaction) {
         this.tasks = tasks;
         this.decisions = decisions;
         this.workers = workers;
         this.pipelineRuns = pipelineRuns;
+        this.runsOfRecord = runsOfRecord;
         this.deliveries = deliveries;
         this.inbox = inbox;
         this.boards = boards;
@@ -103,7 +107,7 @@ public class FleetSnapshotQuery {
     }
 
     private ChangingRequest changing(Task task, Delivery delivery) {
-        return new ChangingRequest(task, delivery, whatMoved(task), pipelineRuns.latestOf(task.id()).orElse(null), unacknowledgedSteersOf(task));
+        return new ChangingRequest(task, delivery, whatMoved(task), runsOfRecord.latestOf(task.id()).orElse(null), unacknowledgedSteersOf(task));
     }
 
     private String whatMoved(Task task) {

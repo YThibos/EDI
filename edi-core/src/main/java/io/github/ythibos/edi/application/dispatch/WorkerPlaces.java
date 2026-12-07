@@ -7,12 +7,11 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.adapter.process.ProcessTable;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
-import io.github.ythibos.edi.adapter.store.PipelineRunStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
+import io.github.ythibos.edi.application.delivery.RunsOfRecord;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.domain.Refusal;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -24,14 +23,14 @@ public class WorkerPlaces {
 
     private final WorkerStore workers;
     private final TaskStore tasks;
-    private final PipelineRunStore pipelineRuns;
+    private final RunsOfRecord runsOfRecord;
     private final WorkerRuntime runtime;
     private final ProcessTable processes;
 
-    public WorkerPlaces(WorkerStore workers, TaskStore tasks, PipelineRunStore pipelineRuns, WorkerRuntime runtime, ProcessTable processes) {
+    public WorkerPlaces(WorkerStore workers, TaskStore tasks, RunsOfRecord runsOfRecord, WorkerRuntime runtime, ProcessTable processes) {
         this.workers = workers;
         this.tasks = tasks;
-        this.pipelineRuns = pipelineRuns;
+        this.runsOfRecord = runsOfRecord;
         this.runtime = runtime;
         this.processes = processes;
     }
@@ -77,7 +76,7 @@ public class WorkerPlaces {
     }
 
     private boolean hasItsPipelineRunning(Worker worker) {
-        return pipelineRuns.latestOf(worker.id().task()).filter(PipelineRun::isRunning).isPresent();
+        return runsOfRecord.isRunningFor(worker.id().task());
     }
 
     private boolean runsAHeavyRun(Worker worker) {

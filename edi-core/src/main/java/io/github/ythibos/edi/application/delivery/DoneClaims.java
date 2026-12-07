@@ -21,7 +21,7 @@ import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
+import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.delivery.SnapshotVersions;
 import io.github.ythibos.edi.domain.event.Actor;
@@ -47,13 +47,14 @@ public class DoneClaims {
     private final Forges forges;
     private final PublishCheck publishCheck;
     private final ObservePipelines pipelines;
+    private final RunsOfRecord runsOfRecord;
     private final DeliveryNotesQuery notes;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public DoneClaims(WorkerContext context, Git git, InboxStore inbox, DeliveryRecords records, LandedWorkCheck landedWork, Forges forges,
-            PublishCheck publishCheck, ObservePipelines pipelines, DeliveryNotesQuery notes, EventLog events, Clock clock,
+            PublishCheck publishCheck, ObservePipelines pipelines, RunsOfRecord runsOfRecord, DeliveryNotesQuery notes, EventLog events, Clock clock,
             TransactionTemplate transaction) {
         this.context = context;
         this.git = git;
@@ -63,6 +64,7 @@ public class DoneClaims {
         this.forges = forges;
         this.publishCheck = publishCheck;
         this.pipelines = pipelines;
+        this.runsOfRecord = runsOfRecord;
         this.notes = notes;
         this.events = events;
         this.clock = clock;
@@ -183,7 +185,8 @@ public class DoneClaims {
     }
 
     private boolean pipelineRunning(Workplace workplace) {
-        return pipelines.latestRunOf(workplace).filter(PipelineRun::isAtWork).isPresent();
+        pipelines.observeAfresh(workplace);
+        return transaction.execute(_ -> runsOfRecord.latestOf(workplace.task().id())).filter(RunOfRecord::isAtWork).isPresent();
     }
 
     private void refuseAnyGapOf(WorkerId worker, Workplace workplace, DoneReported done) {

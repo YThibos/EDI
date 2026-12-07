@@ -90,9 +90,13 @@ public final class BriefFixtures {
     }
 
     public static BriefFacts shipValidatedByEdiWhereCi(boolean ciRuns) {
+        return shipValidatedBy(ValidationSetting.EDI, ciRuns);
+    }
+
+    public static BriefFacts shipValidatedBy(ValidationSetting validation, boolean ciRuns) {
         Task task = Task.queued(TASK, intake(TaskKind.SHIP), "Fit the lamp in the hall.", TestHome.START);
         ProjectEntry harness = project(new Project(new ProjectName("harness"), new ProjectKey("HRN")), DeliveryMode.DRAFT_REVIEW, AiScaffolding.COMMITTED,
-                null, ciRuns, ValidationSetting.EDI);
+                null, ciRuns, validation);
         return new BriefFacts(task, WorkerId.first(TASK), harness, dispatch(CategoryId.IMPLEMENTATION, ""), ROUTE, new BaseBranch("main"), worktree(),
                 taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null, false);
     }

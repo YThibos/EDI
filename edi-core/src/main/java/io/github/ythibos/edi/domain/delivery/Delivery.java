@@ -61,7 +61,7 @@ public record Delivery(
         return deliveredHead != null && !isAtItsDeliveredHead();
     }
 
-    public ForgeObserved asTheForgeShowsIt(Optional<PipelineRun> latestRun) {
+    public ForgeObserved asTheForgeShowsIt(Optional<? extends RunOfRecord> latestRun) {
         return new ForgeObserved(draft, latestRunPassed(latestRun), checksFailed(), isAtItsDeliveredHead(), textRefused);
     }
 
@@ -69,7 +69,7 @@ public record Delivery(
         return deliveredHead != null && deliveredHead.equals(headCommit);
     }
 
-    private boolean latestRunPassed(Optional<PipelineRun> latestRun) {
+    private boolean latestRunPassed(Optional<? extends RunOfRecord> latestRun) {
         return latestRun.filter(run -> run.stillChanges(this)).isEmpty();
     }
 

@@ -4,10 +4,13 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
+import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -25,7 +28,7 @@ public record Validation(
         ReviewScope scope,
         List<ValidationStage> stages,
         ValidationOutcome outcome,
-        Instant started) {
+        Instant started) implements RunOfRecord {
 
     public static final int FIRST_ROUND = 1;
 
@@ -128,12 +131,38 @@ public record Validation(
         return withOutcome(ValidationOutcome.SUPERSEDED);
     }
 
+    @Override
     public boolean isRunning() {
         return outcome == ValidationOutcome.RUNNING;
     }
 
+    @Override
+    public boolean isAtWork() {
+        return isRunning();
+    }
+
+    @Override
+    public boolean stillChanges(Delivery request) {
+        return !passedAt(request.headCommit());
+    }
+
+    @Override
+    public String whatStillChanges(Delivery request) {
+        if (isRunning()) {
+            return "its validation is still at work in " + stagesThat(ValidationStage::isRunning);
+        }
+        if (!passed()) {
+            return "its validation " + outcome.words() + " in " + stagesThat(stage -> !stage.passed());
+        }
+        return "its validation passed at " + head + ", not at its request's head";
+    }
+
     public boolean passed() {
         return outcome == ValidationOutcome.PASSED;
+    }
+
+    public boolean passedAt(String commit) {
+        return passed() && validates(commit);
     }
 
     public boolean settledShortOfAPass() {
@@ -162,6 +191,11 @@ public record Validation(
 
     private Validation withOutcome(ValidationOutcome concluded) {
         return new Validation(id, task, head, target, baseCommit, intent, role, publishes, round, scope, stages, concluded, started);
+    }
+
+    private String stagesThat(Predicate<ValidationStage> hold) {
+        List<String> names = stages.stream().filter(hold).map(stage -> stage.name().word()).toList();
+        return "its " + String.join(" and ", names) + (names.size() == 1 ? " stage" : " stages");
     }
 
     private static void requireACommit(String commit, String message) {

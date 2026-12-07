@@ -122,6 +122,7 @@ import io.github.ythibos.edi.application.delivery.PushedWorkCheck;
 import io.github.ythibos.edi.application.delivery.RecountTaskCosts;
 import io.github.ythibos.edi.application.delivery.RetireFinishedWork;
 import io.github.ythibos.edi.application.delivery.RequestStages;
+import io.github.ythibos.edi.application.delivery.RunsOfRecord;
 import io.github.ythibos.edi.application.delivery.RequestTextWatch;
 import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
 import io.github.ythibos.edi.application.delivery.TaskCosts;
@@ -227,7 +228,7 @@ import io.github.ythibos.edi.application.validation.ReportReview;
 import io.github.ythibos.edi.application.validation.ReviewerLaunches;
 import io.github.ythibos.edi.application.validation.AnswerFindings;
 import io.github.ythibos.edi.application.validation.ChecksStage;
-import io.github.ythibos.edi.application.validation.FindingsToTheWorker;
+import io.github.ythibos.edi.application.validation.ValidationToTheWorker;
 import io.github.ythibos.edi.application.validation.ReviewScopes;
 import io.github.ythibos.edi.application.validation.StartValidation;
 import io.github.ythibos.edi.application.validation.TargetMoves;
@@ -651,7 +652,7 @@ public final class TestHome {
     }
 
     public FleetSnapshotQuery fleetSnapshot() {
-        return new FleetSnapshotQuery(tasks, decisions, workers, pipelineRuns, deliveries, inbox, boards, events, deliveryNotes(), stepsAfterLanding(), clock, transaction);
+        return new FleetSnapshotQuery(tasks, decisions, workers, pipelineRuns, runsOfRecord(), deliveries, inbox, boards, events, deliveryNotes(), stepsAfterLanding(), clock, transaction);
     }
 
     public ForkMigrationPlanner forkMigrationPlanner() {
@@ -805,7 +806,7 @@ public final class TestHome {
     }
 
     public WorkerPlaces workerPlaces() {
-        return new WorkerPlaces(workers, tasks, pipelineRuns, runtime, processes);
+        return new WorkerPlaces(workers, tasks, runsOfRecord(), runtime, processes);
     }
 
     public WorkerTokens workerTokens() {
@@ -818,7 +819,7 @@ public final class TestHome {
 
     public LaunchWorker launchWorkerOn(WorkerRuntime workerRuntime) {
         return new LaunchWorker(home, tasks, dispatches, workers, adoptions, boards, leaveTheOutageList(), events, registry, machineProfile(),
-                dispatchRulesFile(), isolatedCopies(), new WorkerPlaces(workers, tasks, pipelineRuns, workerRuntime, processes), new WorkerBriefs(),
+                dispatchRulesFile(), isolatedCopies(), new WorkerPlaces(workers, tasks, runsOfRecord(), workerRuntime, processes), new WorkerBriefs(),
                 writtenBriefs(), gatherBriefFacts(), resumeNotes(), new Handovers(git, resumeNotes(), pipelineRuns, researchBeforeImplementation(), transaction),
                 workerTokens(), workerRuntime, pipeline, processes, machineBoot(), taskStages(), meters, clock, transaction);
     }
@@ -874,7 +875,7 @@ public final class TestHome {
     }
 
     public DoneClaims doneClaims() {
-        return new DoneClaims(workerContext(), git, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), observePipelines(), notesOfTheDone(), events, clock,
+        return new DoneClaims(workerContext(), git, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), observePipelines(), runsOfRecord(), notesOfTheDone(), events, clock,
                 transaction);
     }
 
@@ -971,7 +972,7 @@ public final class TestHome {
     }
 
     public RequestStages requestStages() {
-        return new RequestStages(tasks, deliveries, pipelineRuns, taskStages(), steerWorker(), clock, transaction);
+        return new RequestStages(tasks, deliveries, runsOfRecord(), taskStages(), steerWorker(), clock, transaction);
     }
 
     public RequestTextWatch requestTextWatch() {
@@ -993,7 +994,11 @@ public final class TestHome {
 
     public StartValidation startValidation() {
         return new StartValidation(workerContext(), deliveries, validations, events, git, home, validationQueue(), reviewScopes(), finishedStages(),
-                targetMoves(), clock, transaction);
+                targetMoves(), handoverStages(), clock, transaction);
+    }
+
+    public RunsOfRecord runsOfRecord() {
+        return new RunsOfRecord(tasks, registry, pipelineRuns, validations);
     }
 
     public TargetMoves targetMoves() {
@@ -1008,8 +1013,8 @@ public final class TestHome {
         return new AnswerFindings(validations, workerContext(), git, events, clock, transaction);
     }
 
-    public FindingsToTheWorker findingsToTheWorker() {
-        return new FindingsToTheWorker(steerWorker());
+    public ValidationToTheWorker validationToTheWorker() {
+        return new ValidationToTheWorker(steerWorker());
     }
 
     public ValidationQueue validationQueue() {
@@ -1030,7 +1035,7 @@ public final class TestHome {
     }
 
     public VerifyStage verifyStage() {
-        return new VerifyStage(validations, pinnedWorktrees(), build, publishCheck(), finishedStages(), findingsToTheWorker(), clock, transaction);
+        return new VerifyStage(validations, pinnedWorktrees(), build, publishCheck(), finishedStages(), validationToTheWorker(), clock, transaction);
     }
 
     public PinnedWorktrees pinnedWorktrees() {
@@ -1047,7 +1052,7 @@ public final class TestHome {
 
     public ChecksStage checksStage() {
         return new ChecksStage(validations, deliveries, tasks, workerContext(), forges(), followMerges(), git, finishedStages(), steerWorker(),
-                targetMoves(), transaction);
+                targetMoves(), validationToTheWorker(), transaction);
     }
 
     public FinishedStages finishedStages() {
@@ -1068,7 +1073,7 @@ public final class TestHome {
     }
 
     public ReportReview reportReview() {
-        return new ReportReview(reviewers, validations, finishedStages(), pinnedWorktrees(), endReview(), runtime, findingsToTheWorker(), json, clock,
+        return new ReportReview(reviewers, validations, finishedStages(), pinnedWorktrees(), endReview(), runtime, validationToTheWorker(), json, clock,
                 transaction);
     }
 
@@ -1291,7 +1296,7 @@ public final class TestHome {
     }
 
     public JudgeWorkers judgeWorkers() {
-        return new JudgeWorkers(workerList(), inbox, pipelineRuns, notices, events, outageHoldList(), countRecoveryCost(), machineProfile(), clock,
+        return new JudgeWorkers(workerList(), inbox, runsOfRecord(), notices, events, outageHoldList(), countRecoveryCost(), machineProfile(), clock,
                 transaction);
     }
 

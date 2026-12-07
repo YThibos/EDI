@@ -6,11 +6,11 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import io.github.ythibos.edi.domain.delivery.Delivery;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
+import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 
-public record ChangingRequest(Task task, Delivery delivery, String whatMovedIt, PipelineRun latestRun, List<Integer> unacknowledgedSteers) {
+public record ChangingRequest(Task task, Delivery delivery, String whatMovedIt, RunOfRecord latestRun, List<Integer> unacknowledgedSteers) {
 
     public ChangingRequest {
         unacknowledgedSteers = List.copyOf(unacknowledgedSteers);
@@ -35,17 +35,7 @@ public record ChangingRequest(Task task, Delivery delivery, String whatMovedIt, 
     }
 
     private Optional<String> pipelineStillChanging() {
-        return Optional.ofNullable(latestRun).filter(run -> run.stillChanges(delivery)).map(ChangingRequest::whatThePipelineDoes);
-    }
-
-    private static String whatThePipelineDoes(PipelineRun run) {
-        if (!run.isRunning()) {
-            return "its pipeline failed in its " + run.step() + " step";
-        }
-        if (run.awaitsGreenChecks()) {
-            return "its checks are not green yet";
-        }
-        return run.step() == null ? "its pipeline is still at work" : "its pipeline is still at work in its " + run.step() + " step";
+        return Optional.ofNullable(latestRun).filter(run -> run.stillChanges(delivery)).map(run -> run.whatStillChanges(delivery));
     }
 
     private Optional<String> checksFailing() {

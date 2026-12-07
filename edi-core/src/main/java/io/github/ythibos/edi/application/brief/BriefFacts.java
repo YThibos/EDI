@@ -54,6 +54,10 @@ public record BriefFacts(
         return task.intake().kind() == TaskKind.SHIP && delivery() == DeliveryMode.DRAFT_REVIEW;
     }
 
+    public boolean deliversThroughNoMistakes() {
+        return deliversThroughThePipeline() && !project.validation().isEdisOfRecord();
+    }
+
     public boolean followsAPlan() {
         return plan != null;
     }

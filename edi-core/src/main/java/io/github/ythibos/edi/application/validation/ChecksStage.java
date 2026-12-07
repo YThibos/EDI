@@ -43,10 +43,12 @@ public class ChecksStage {
     private final FinishedStages finishedStages;
     private final SteerWorker steering;
     private final TargetMoves targetMoves;
+    private final ValidationToTheWorker toTheWorker;
     private final TransactionTemplate transaction;
 
     public ChecksStage(ValidationStore validations, DeliveryStore deliveries, TaskStore tasks, WorkerContext context, Forges forges, FollowMerges merges,
-            Git git, FinishedStages finishedStages, SteerWorker steering, TargetMoves targetMoves, TransactionTemplate transaction) {
+            Git git, FinishedStages finishedStages, SteerWorker steering, TargetMoves targetMoves, ValidationToTheWorker toTheWorker,
+            TransactionTemplate transaction) {
         this.validations = validations;
         this.deliveries = deliveries;
         this.tasks = tasks;
@@ -57,6 +59,7 @@ public class ChecksStage {
         this.finishedStages = finishedStages;
         this.steering = steering;
         this.targetMoves = targetMoves;
+        this.toTheWorker = toTheWorker;
         this.transaction = transaction;
     }
 
@@ -112,6 +115,7 @@ public class ChecksStage {
         finished(validation, validation.checks().readyForReview());
         if (validation.isOfRecord()) {
             merges.followTheRequestOf(validation.task());
+            toTheWorker.tellAfter(transaction.execute(_ -> validations.get(validation.id())), StageName.CHECKS);
         }
     }
 

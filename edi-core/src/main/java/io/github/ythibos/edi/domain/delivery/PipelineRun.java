@@ -4,7 +4,7 @@ import java.util.Objects;
 import java.util.Set;
 
 public record PipelineRun(String id, String status, String step, boolean stoppedByThePipelineService, String headCommit, String mergeRequestUrl,
-        boolean checksPassed) {
+        boolean checksPassed) implements RunOfRecord {
 
     private static final Set<String> FINISHED =
             Set.of("completed", "failed", "cancelled", "canceled", "aborted", "checks_passed", "handed_off", "ci_monitor_interrupted");
@@ -24,16 +24,30 @@ public record PipelineRun(String id, String status, String step, boolean stopped
         return new PipelineRun(id, status, step, stoppedByThePipelineService, headCommit, mergeRequestUrl, passed);
     }
 
+    @Override
     public boolean isRunning() {
         return !FINISHED.contains(status);
     }
 
+    @Override
     public boolean isAtWork() {
         return isRunning() && !onlyWatchesPassedChecks();
     }
 
+    @Override
     public boolean stillChanges(Delivery request) {
         return isRunning() ? isAtWork() : failedInAStepOfItsOwn() && !request.checksPassed();
+    }
+
+    @Override
+    public String whatStillChanges(Delivery request) {
+        if (!isRunning()) {
+            return "its pipeline failed in its " + step + " step";
+        }
+        if (awaitsGreenChecks()) {
+            return "its checks are not green yet";
+        }
+        return step == null ? "its pipeline is still at work" : "its pipeline is still at work in its " + step + " step";
     }
 
     public boolean awaitsGreenChecks() {

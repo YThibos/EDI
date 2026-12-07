@@ -7,7 +7,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.store.DeliveryStore;
-import io.github.ythibos.edi.adapter.store.PipelineRunStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.task.TaskStages;
@@ -26,13 +25,13 @@ public class RequestStages {
 
     private final TaskStore tasks;
     private final DeliveryStore deliveries;
-    private final PipelineRunStore runs;
+    private final RunsOfRecord runs;
     private final TaskStages stages;
     private final SteerWorker steering;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public RequestStages(TaskStore tasks, DeliveryStore deliveries, PipelineRunStore runs, TaskStages stages, SteerWorker steering, Clock clock,
+    public RequestStages(TaskStore tasks, DeliveryStore deliveries, RunsOfRecord runs, TaskStages stages, SteerWorker steering, Clock clock,
             TransactionTemplate transaction) {
         this.tasks = tasks;
         this.deliveries = deliveries;

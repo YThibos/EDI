@@ -7,13 +7,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
+import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.MergeRequestState;
+import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.task.BaseBranch;
@@ -159,10 +165,44 @@ class ValidationTest {
     }
 
     @Test
+    void holdsTheRequestBackAsTheRunOfRecordUntilItPassedAtTheRequestsHead() {
+        Validation running = validationWith(ValidationStage.verifying(List.of()), false);
+        Validation failed = running.withStage(running.verify().couldNotRun("the core stopped")).afterAStageFinished();
+        Validation passed = running.withStage(running.verify().finished()).afterAStageFinished();
+
+        assertThat(running.isAtWork()).isTrue();
+        assertThat(running.whatStillChanges(requestAt("2222"))).isEqualTo("its validation is still at work in its Verify stage");
+        assertThat(failed.isAtWork()).isFalse();
+        assertThat(failed.stillChanges(requestAt("2222"))).isTrue();
+        assertThat(failed.whatStillChanges(requestAt("2222"))).isEqualTo("its validation failed in its Verify stage");
+        assertThat(passed.isAtWork()).isFalse();
+        assertThat(passed.stillChanges(requestAt("2222"))).isFalse();
+        assertThat(passed.stillChanges(requestAt("3333"))).isTrue();
+        assertThat(passed.whatStillChanges(requestAt("3333"))).isEqualTo("its validation passed at 2222, not at its request's head");
+    }
+
+    @Test
+    void letsTheReadyGuardThroughOnlyWithItsPassAtTheDeliveredHead() {
+        Validation running = validationWith(ValidationStage.verifying(List.of()), false);
+        Validation passed = running.withStage(running.verify().finished()).afterAStageFinished();
+
+        assertThat(requestAt("2222").asTheForgeShowsIt(Optional.of(running)).latestRunPassed()).isFalse();
+        assertThat(requestAt("2222").asTheForgeShowsIt(Optional.of(passed)).latestRunPassed()).isTrue();
+        assertThat(requestAt("3333").asTheForgeShowsIt(Optional.of(passed)).latestRunPassed()).isFalse();
+    }
+
+    @Test
     void givesEachProjectSettingItsRole() {
         assertThat(ValidationSetting.named("no-mistakes").roleOfEdisValidations()).isEmpty();
         assertThat(ValidationSetting.named("shadow").roleOfEdisValidations()).contains(ValidationRole.SHADOW);
         assertThat(ValidationSetting.named("edi").roleOfEdisValidations()).contains(ValidationRole.RECORD);
+    }
+
+    private static Delivery requestAt(String head) {
+        MergeRequestAddress address = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 7);
+        MergeRequestView view = new MergeRequestView(address, MergeRequestState.OPEN, false, "feature/HRN-3", "main", head, HeadChecks.PASSED,
+                Mergeability.MERGEABLE, null, null);
+        return Delivery.of(new TaskId("fit-lamp"), view, new BaseBranch("main"), START);
     }
 
     private static Validation validationWith(ValidationStage verify) {
