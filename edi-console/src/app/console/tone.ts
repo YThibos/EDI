@@ -10,6 +10,7 @@ const TONES: Record<string, Tone> = {
   starting: 'info',
   'with me': 'info',
   'usage limit': 'neutral',
+  error: 'danger',
   busy: 'online',
   idle: 'neutral',
   delivered: 'warn',

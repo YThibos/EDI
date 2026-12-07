@@ -96,6 +96,23 @@ class PresenceTextsTest {
     }
 
     @Test
+    void briefsAWorkerStoppedOnAnErrorAsAFailureThatNeedsThePrimaryAndNotAsRunningWork() throws IOException {
+        TestHome home = homeWithADecisionAndWork();
+        Worker lamp = home.workers().latestOf(new TaskId("fit-lamp")).orElseThrow();
+        home.workerHooks().sessionStarted(lamp.id(), lamp.session(), null);
+        home.workerHooks().promptSubmitted(lamp.id(), "Read the brief.", null);
+        home.workerHooks().stopFailed(lamp.id(), "overloaded", null);
+
+        String brief = PresenterFixtures.returnBriefText().text(home.returnBriefs().since(PRESENT.quiet(NOW)));
+
+        assertThat(brief).endsWith("""
+                Failed (1)
+                  Work on fit-lamp: its worker stopped on an error and needs me; I stop and relaunch it
+                Running (0)
+                """);
+    }
+
+    @Test
     void briefsAChangingTaskWithoutARequestWithItsReasonAndAFinishedScoutUnderFinishing() throws IOException {
         TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
         Worker depth = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queued("sound-depth", TaskKind.SCOUT, "harness", "HRN-4"), CategoryId.RESEARCH);

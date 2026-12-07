@@ -45,7 +45,7 @@ public class NoticeFullContexts {
     }
 
     private static boolean takesPrompts(WorkerHealth health) {
-        return health instanceof WorkerHealth.Busy || health instanceof WorkerHealth.Idle;
+        return health instanceof WorkerHealth.Busy || health instanceof WorkerHealth.Idle || health instanceof WorkerHealth.StoppedOnAnError;
     }
 
     private Optional<Instant> fullSinceOf(Worker worker) {

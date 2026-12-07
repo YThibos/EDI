@@ -15,6 +15,7 @@ const KEYED_LAMP: OngoingTask = {
   draft: null,
   comingBack: null,
   limitResetsAt: null,
+  stoppedOnAnErrorAt: null,
 };
 
 const UNKEYED_HORN: OngoingTask = { ...KEYED_LAMP, task: 'tune-horn', key: null, title: 'Tune the horn' };
@@ -48,6 +49,15 @@ describe('OngoingList', () => {
 
     expect(texts(list, '.sr-row__sub')[0]).toBe('stopped on the session limit until 18:00 CEST · ship · harness');
     expect(texts(list, '.sr-badge')).toEqual(['usage limit']);
+  });
+
+  it('marks a worker stopped on an error as a failure since its local time', async () => {
+    fixture.componentRef.setInput('zone', 'Europe/Brussels');
+    const list = await listed([{ ...KEYED_LAMP, state: 'error', doing: 'stopped on an error', stoppedOnAnErrorAt: '2026-12-03T18:35:00Z' }]);
+
+    expect(texts(list, '.sr-row__sub')[0]).toBe('stopped on an error since 19:35 CET · ship · harness');
+    expect(texts(list, '.sr-badge')).toEqual(['error']);
+    expect(list.querySelector('.sr-badge')?.classList).toContain('sr-badge--danger');
   });
 
   it('shows the question a worker asks of EDI under its task, with how long it has waited', async () => {

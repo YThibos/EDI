@@ -97,9 +97,9 @@ public class NoticeMissedStops {
     }
 
     private Worker stoppedOnAnError(Worker worker, ErrorStop stop) {
-        Worker idle = worker.turnEnded(stop.endedAt());
+        Worker idle = worker.stoppedOnAnError(stop);
         workers.update(idle);
-        events.record(new WorkerStoppedOnAnError(idle.id().task(), idle.id(), stop.error()), Actor.CORE, stop.endedAt());
+        events.record(new WorkerStoppedOnAnError(idle.id().task(), idle.id(), stop), Actor.CORE, stop.endedAt());
         return idle;
     }
 

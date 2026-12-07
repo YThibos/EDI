@@ -52,6 +52,9 @@ import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskNoted;
 import io.github.ythibos.edi.domain.event.DomainEvent.UsageLimitReached;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerDied;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerSilentSinceLaunch;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStillStoppedOnAnError;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStoppedOnAnError;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerQuestionUnanswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStale;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
@@ -61,6 +64,7 @@ import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.DeathCause;
+import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.UsageLimit;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
@@ -109,6 +113,12 @@ class WakeRuleTest {
         assertThat(WakeRule.wakeFor(new UsageLimitReached(TASK, WORKER, new UsageLimit("session limit", RESET)), THE_WORKER))
                 .contains(new Wake(WakeKind.USAGE_LIMIT, TASK, WORKER, "session limit", RESET));
         assertThat(WakeRule.wakeFor(new WorkerStale(TASK, WORKER, RESET), Actor.CORE)).contains(new Wake(WakeKind.WORKER_STALE, TASK, WORKER, "", RESET));
+        assertThat(WakeRule.wakeFor(new WorkerStoppedOnAnError(TASK, WORKER, new ErrorStop(RESET, "overloaded")), THE_WORKER))
+                .contains(new Wake(WakeKind.STOPPED_ON_AN_ERROR, TASK, WORKER, "overloaded", RESET));
+        assertThat(WakeRule.wakeFor(new WorkerStillStoppedOnAnError(TASK, WORKER, new ErrorStop(RESET, "overloaded")), Actor.CORE))
+                .contains(new Wake(WakeKind.STOPPED_ON_AN_ERROR, TASK, WORKER, "overloaded", RESET));
+        assertThat(WakeRule.wakeFor(new WorkerSilentSinceLaunch(TASK, WORKER, RESET), Actor.CORE))
+                .contains(new Wake(WakeKind.SILENT_SINCE_LAUNCH, TASK, WORKER, "", RESET));
         assertThat(WakeRule.wakeFor(new WorkerQuestionUnanswered(TASK, WORKER, new StatusReport(StatusState.NEEDS_DECISION, new StatusKey("lamp"), null,
                 "Brass or oil?"), RESET), Actor.CORE)).contains(new Wake(WakeKind.QUESTION_UNANSWERED, TASK, WORKER, "(lamp) the worker's words: \"Brass or oil?\"", RESET));
     }

@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
+import io.github.ythibos.edi.application.fleet.ErrorStoppedWorker;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ReadyForReview;
 import io.github.ythibos.edi.application.fleet.StepAfterLandingWaiting;
@@ -24,7 +25,8 @@ final class WaitingEntries {
                         waiting.boards().stream().map(board -> boardQuestions(board, wording)),
                         waiting.reviews().stream().map(ready -> review(ready, wording)),
                         waiting.stepsAfterLanding().stream().map(waitingStep -> stepAfterLanding(waitingStep, wording)),
-                        waiting.workerQuestions().stream().map(question -> workerWaiting(question, wording)))
+                        waiting.workerQuestions().stream().map(question -> workerWaiting(question, wording)),
+                        waiting.errorStopped().stream().map(stopped -> errorStopped(stopped, wording)))
                 .flatMap(Function.identity())
                 .toList();
     }
@@ -62,5 +64,9 @@ final class WaitingEntries {
     private static DecisionZone.Entry workerWaiting(WorkerQuestion question, TurnWording wording) {
         return new DecisionZone.WorkerWaiting(wording.projectsOf(question.task()), wording.textOf(question.task()), question.question(),
                 question.waited());
+    }
+
+    private static DecisionZone.Entry errorStopped(ErrorStoppedWorker stopped, TurnWording wording) {
+        return new DecisionZone.ErrorStopped(wording.projectsOf(stopped.task()), wording.textOf(stopped.task()), stopped.stoppedFor());
     }
 }

@@ -195,12 +195,13 @@ class MissedStopTest {
         assertThat(home.noticeMissedStops().notice()).extracting(Worker::id).containsExactly(lamp.id());
         assertThat(home.noticeMissedStops().notice()).isEmpty();
 
-        assertThat(healthOf(home, lamp)).isEqualTo(new WorkerHealth.Idle(ended));
+        assertThat(healthOf(home, lamp)).isEqualTo(new WorkerHealth.StoppedOnAnError(new ErrorStop(ended, "overloaded")));
         assertThat(home.runtime().typedLines()).containsExactly("EDI_OP: message 1 waiting: run edi inbox");
         assertThat(home.eventTypesOf(lamp.id().task())).containsOnlyOnce("WorkerStoppedOnAnError", "WorkerStopMissed");
         assertThat(home.events().ofTask(lamp.id().task())).filteredOn(event -> event.isA(WorkerStoppedOnAnError.class))
                 .extracting(LoggedEvent::at).containsExactly(ended);
-        assertThat(home.wakes().unacknowledged()).extracting(queued -> queued.wake().kind()).containsExactly(WakeKind.STOP_MISSED);
+        assertThat(home.wakes().unacknowledged()).extracting(queued -> queued.wake().kind())
+                .containsExactly(WakeKind.STOPPED_ON_AN_ERROR, WakeKind.STOP_MISSED);
     }
 
     @Test
@@ -229,7 +230,7 @@ class MissedStopTest {
 
         assertThat(home.runtime().typedLines()).isEmpty();
         assertThat(home.eventTypesOf(lamp.id().task())).containsOnlyOnce("WorkerStoppedOnAnError").doesNotContain("WorkerStopMissed");
-        assertThat(home.wakes().unacknowledged()).isEmpty();
+        assertThat(home.wakes().unacknowledged()).extracting(queued -> queued.wake().kind()).containsExactly(WakeKind.STOPPED_ON_AN_ERROR);
     }
 
     @Test

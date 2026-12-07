@@ -33,7 +33,7 @@ public record TurnReport(WaitingOnTheCaptain waiting, Turn turn, ReportWidth wid
     }
 
     public boolean isNamedIn(Reply reply) {
-        return everyWorkerQuestionIsEscalated() && namesEveryWaitingEntry(reply) && saysEveryRecordedItem(reply);
+        return waiting.errorStopped().isEmpty() && everyWorkerQuestionIsEscalated() && namesEveryWaitingEntry(reply) && saysEveryRecordedItem(reply);
     }
 
     private boolean everyWorkerQuestionIsEscalated() {

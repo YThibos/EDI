@@ -85,6 +85,11 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
                     + " shows the pane.";
             case LIMIT_RESUME_HELD_BACK -> who + ": its usage limit reset, but its pane shows " + wake.detail() + ", so you typed nothing.";
             case WORKER_DIED -> who + " died: " + wake.detail() + "; edi worker relaunch " + wake.task() + " resumes its session.";
+            case STOPPED_ON_AN_ERROR -> who + "'s turn ended on an error at " + moments.minute(wake.moment()) + " (" + wake.detail()
+                    + "), so it does nothing and cannot report; " + stopAndRelaunch(wake) + " puts it right, or I raise it again.";
+            case SILENT_SINCE_LAUNCH -> who + " has reported no status and ended no turn in the " + waitedSince(wake) + " since its launch at "
+                    + moments.minute(wake.moment()) + ", so it may never have started its work; " + stopAndRelaunch(wake)
+                    + " puts it right, or I raise it again.";
             case ON_ANOTHER_LOGIN -> who + " ran on " + wake.detail() + ", so I stopped it; edi worker relaunch " + wake.task()
                     + " launches it again on its recorded login.";
             case LOST_IN_OUTAGE -> who + " is on the outage hold list as number " + wake.detail() + "; edi recover shows the list.";
@@ -128,6 +133,10 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
             case SLICE_NOT_DISPATCHED -> wake.task() + ": I could not dispatch slice " + endingItsSentence(wake.detail())
                     + " I try again each round, and tell you again only if the reason changes.";
         };
+    }
+
+    private static String stopAndRelaunch(Wake wake) {
+        return "edi worker stop " + wake.task() + ", then edi worker relaunch " + wake.task();
     }
 
     private String waitedSince(Wake wake) {

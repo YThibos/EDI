@@ -3,7 +3,8 @@ package io.github.ythibos.edi.application.fleet;
 import java.util.List;
 
 public record WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoard> boards, List<ReadyForReview> reviews,
-        List<WorkerQuestion> workerQuestions, List<ChangingRequest> changingAgain, List<StepAfterLandingWaiting> stepsAfterLanding) {
+        List<WorkerQuestion> workerQuestions, List<ChangingRequest> changingAgain, List<StepAfterLandingWaiting> stepsAfterLanding,
+        List<ErrorStoppedWorker> errorStopped) {
 
     public WaitingOnTheCaptain {
         decisions = List.copyOf(decisions);
@@ -12,6 +13,7 @@ public record WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoar
         workerQuestions = List.copyOf(workerQuestions);
         changingAgain = List.copyOf(changingAgain);
         stepsAfterLanding = List.copyOf(stepsAfterLanding);
+        errorStopped = List.copyOf(errorStopped);
     }
 
     public int count() {
@@ -23,6 +25,6 @@ public record WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoar
     }
 
     public boolean hasNothingWaiting() {
-        return isEmpty() && workerQuestions.isEmpty() && changingAgain.isEmpty();
+        return isEmpty() && workerQuestions.isEmpty() && changingAgain.isEmpty() && errorStopped.isEmpty();
     }
 }

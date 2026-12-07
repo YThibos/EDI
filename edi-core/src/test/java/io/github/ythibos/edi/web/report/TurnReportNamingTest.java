@@ -92,7 +92,7 @@ class TurnReportNamingTest {
     void isNeverNamedWhileAStepAfterTheMergeWaitsOnTheCaptain() {
         TurnReport report = report(Turn.NONE);
         TurnReport withAStep = new TurnReport(new WaitingOnTheCaptain(report.waiting().decisions(), List.of(), report.waiting().reviews(), List.of(),
-                List.of(), List.of(new StepAfterLandingWaiting(fitting, new StepAfterLanding(fitting.id(), 1, "Run the script.")))), Turn.NONE, WIDTH, null, null,
+                List.of(), List.of(new StepAfterLandingWaiting(fitting, new StepAfterLanding(fitting.id(), 1, "Run the script."))), List.of()), Turn.NONE, WIDTH, null, null,
                 null);
         Reply namingEveryItem = Reply.of("D41 is yours, and " + ADDRESS + " is ready for review. Run the script.");
 
@@ -103,7 +103,7 @@ class TurnReportNamingTest {
     @Test
     void isNamedOnlyWhenTheReplySaysEveryRecordedItemInItsOwnWords() {
         Turn turn = new Turn(List.of(new TurnItem(List.of("harness"), "Fitted the lamp bracket")), List.of(new TurnItem(List.of(), "Choose the paint")), Map.of());
-        TurnReport report = new TurnReport(new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), turn, WIDTH, null, null, null);
+        TurnReport report = new TurnReport(new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), turn, WIDTH, null, null, null);
 
         assertThat(report.isNamedIn(Reply.of("I **fitted the  lamp bracket**.\nNext: choose the paint."))).isTrue();
         assertThat(report.isNamedIn(Reply.of("I fitted the lamp bracket."))).isFalse();
@@ -116,7 +116,7 @@ class TurnReportNamingTest {
     private TurnReport report(Turn turn, List<WorkerQuestion> questions) {
         MergeRequestAddress request = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 14);
         ReadyForReview ready = new ReadyForReview(fitting, new Delivery(fitting.id(), request, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null, null, null, NOW, NOW, null, false), 0);
-        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(new OpenDecision(raised(41, lamp), lamp, false)), List.of(), List.of(ready), questions, List.of(), List.of());
+        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(new OpenDecision(raised(41, lamp), lamp, false)), List.of(), List.of(ready), questions, List.of(), List.of(), List.of());
         return new TurnReport(waiting, turn, WIDTH, null, null, null);
     }
 

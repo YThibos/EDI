@@ -76,6 +76,7 @@ public class SitrepConsolePresenter {
     private static final String WITHOUT_A_WORKER = "waiting";
     private static final String WITH_ME = "with me";
     private static final String ON_THE_USAGE_LIMIT = "usage limit";
+    private static final String ON_AN_ERROR = "error";
     private static final String CHANGING = "changing";
     private static final String AFTER_A_LEADING_KEY = "\\b[\\s:|-]*";
 
@@ -245,7 +246,13 @@ public class SitrepConsolePresenter {
         Task task = ongoing.task();
         Optional<String> whyChanging = fleet.whyChanging(ongoing);
         return new Ongoing(task.id().value(), keyOf(task.intake()), titleAfterItsKey(task.intake()), task.intake().kind().word(), projectsOf(task),
-                stateOf(ongoing.worker(), whyChanging), doingOf(ongoing), draftOf(ongoing.delivery()), whyChanging.orElse(null), limitResetOf(ongoing));
+                stateOf(ongoing.worker(), whyChanging), doingOf(ongoing), draftOf(ongoing.delivery()), whyChanging.orElse(null), limitResetOf(ongoing),
+                errorStopOf(ongoing));
+    }
+
+    private static Instant errorStopOf(OngoingTask ongoing) {
+        Worker worker = ongoing.worker();
+        return worker != null && worker.isStoppedOnAnError() ? worker.errorStop().endedAt() : null;
     }
 
     private static Finishing finishing(FinishingTask finishing) {
@@ -302,6 +309,9 @@ public class SitrepConsolePresenter {
         if (standsOnTheLimit(worker)) {
             return ON_THE_USAGE_LIMIT;
         }
+        if (worker.isStoppedOnAnError()) {
+            return ON_AN_ERROR;
+        }
         if (worker.lastStatus() == null) {
             return worker.activity().word();
         }
@@ -327,6 +337,9 @@ public class SitrepConsolePresenter {
         }
         if (standsOnTheLimit(worker)) {
             return "stopped on the " + worker.limitPark().limit().name();
+        }
+        if (worker.isStoppedOnAnError()) {
+            return "stopped on an error";
         }
         return worker.lastStatus() == null ? worker.activity().word() : reportedDoing(worker.lastStatus().report());
     }

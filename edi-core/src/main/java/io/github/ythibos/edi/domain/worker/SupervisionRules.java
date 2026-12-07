@@ -15,6 +15,7 @@ public record SupervisionRules(Duration staleAfter, Duration pauseResurface, Dur
     public static final Duration PAUSE_RESURFACE = Duration.ofHours(4);
     public static final Duration BUSY_CEILING = Duration.ofHours(3);
     public static final Duration QUESTION_REMINDER = Duration.ofMinutes(10);
+    public static final Duration SILENT_AFTER_LAUNCH = Duration.ofMinutes(10);
     private static final Set<StatusState> AWAITING_THE_PRIMARY =
             EnumSet.of(StatusState.DONE, StatusState.NEEDS_DECISION, StatusState.BLOCKED, StatusState.FAILED, StatusState.PAUSED);
 
@@ -50,6 +51,9 @@ public record SupervisionRules(Duration staleAfter, Duration pauseResurface, Dur
         if (worker.limitPark() != null) {
             return new WorkerHealth.LimitParked(worker.limitPark().limit());
         }
+        if (worker.isStoppedOnAnError()) {
+            return new WorkerHealth.StoppedOnAnError(worker.errorStop());
+        }
         return activityHealthOf(worker, now);
     }
 
@@ -58,13 +62,21 @@ public record SupervisionRules(Duration staleAfter, Duration pauseResurface, Dur
             case WorkerHealth.Dead _ -> Optional.of(new WorkerNotice(NoticeKind.DIED, worker.launchedAt()));
             case WorkerHealth.Busy busy -> busyTooLong(busy, now);
             case WorkerHealth.Idle _ -> waitEnded(worker, now).or(() -> stale(worker, awaited, now));
-            case WorkerHealth.Starting _, WorkerHealth.Waiting _, WorkerHealth.LimitParked _, WorkerHealth.ContextFull _, WorkerHealth.Stopped _,
-                    WorkerHealth.LaunchFailed _, WorkerHealth.Finished _ -> Optional.empty();
+            case WorkerHealth.Starting _, WorkerHealth.Waiting _, WorkerHealth.LimitParked _, WorkerHealth.ContextFull _,
+                    WorkerHealth.StoppedOnAnError _, WorkerHealth.Stopped _, WorkerHealth.LaunchFailed _, WorkerHealth.Finished _ -> Optional.empty();
         };
     }
 
     public boolean remindsOfTheQuestion(Worker worker, Instant lastRaised, Instant now) {
-        return worker.waitsOnThePrimary() && !worker.isRetired() && !now.isBefore(lastRaised.plus(questionReminder));
+        return worker.waitsOnThePrimary() && !worker.isRetired() && remindsAgain(lastRaised, now);
+    }
+
+    public boolean remindsAgain(Instant lastRaised, Instant now) {
+        return !now.isBefore(lastRaised.plus(questionReminder));
+    }
+
+    public boolean raisesTheSilence(Worker worker, WorkerHealth health, Optional<Instant> lastRaised, Instant now) {
+        return isAtItsWork(health) && worker.isSilentSinceItsLaunch() && !now.isBefore(silenceDueAt(worker, lastRaised));
     }
 
     private WorkerHealth activityHealthOf(Worker worker, Instant now) {
@@ -103,5 +115,13 @@ public record SupervisionRules(Duration staleAfter, Duration pauseResurface, Dur
             return Optional.empty();
         }
         return Optional.of(new WorkerNotice(NoticeKind.STALE, quietSince));
+    }
+
+    private static boolean isAtItsWork(WorkerHealth health) {
+        return health instanceof WorkerHealth.Starting || health instanceof WorkerHealth.Busy || health instanceof WorkerHealth.Idle;
+    }
+
+    private Instant silenceDueAt(Worker worker, Optional<Instant> lastRaised) {
+        return lastRaised.map(raised -> raised.plus(questionReminder)).orElseGet(() -> worker.launchedAt().plus(SILENT_AFTER_LAUNCH));
     }
 }

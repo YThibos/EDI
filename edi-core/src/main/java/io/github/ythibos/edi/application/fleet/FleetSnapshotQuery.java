@@ -119,11 +119,18 @@ public class FleetSnapshotQuery {
         List<OpenDecision> open = decisionsOf(openDecisions);
         List<WaitingBoard> waitingBoards = waitingBoards(open);
         return new WaitingOnTheCaptain(boundToNoWaitingBoard(open, waitingBoards), waitingBoards, reviews,
-                questionsOfWorkersAmong(inFlight, now), changingAgainAmong(changing), stepsWaitingAfterLanding());
+                questionsOfWorkersAmong(inFlight, now), changingAgainAmong(changing), stepsWaitingAfterLanding(), errorStoppedAmong(inFlight, now));
     }
 
     private List<StepAfterLandingWaiting> stepsWaitingAfterLanding() {
         return stepsAfterLanding.open().stream().map(step -> new StepAfterLandingWaiting(tasks.get(step.task()), step)).toList();
+    }
+
+    private List<ErrorStoppedWorker> errorStoppedAmong(List<Task> inFlight, Instant now) {
+        return inFlight.stream()
+                .flatMap(task -> workers.latestOf(task.id()).filter(Worker::isStoppedOnAnError)
+                        .map(worker -> new ErrorStoppedWorker(task, worker, Duration.between(worker.errorStop().endedAt(), now))).stream())
+                .toList();
     }
 
     private DealtWith dealtWith() {

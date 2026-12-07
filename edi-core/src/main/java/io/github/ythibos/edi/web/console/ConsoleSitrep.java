@@ -109,7 +109,7 @@ public record ConsoleSitrep(
     }
 
     public record Ongoing(String task, String key, String title, String kind, List<String> projects, String state, String doing, String draft,
-            String comingBack, Instant limitResetsAt) {
+            String comingBack, Instant limitResetsAt, Instant stoppedOnAnErrorAt) {
     }
 
     public record Finishing(String task, String key, String title, String kind, List<String> projects, String state, String note, String notLanded,

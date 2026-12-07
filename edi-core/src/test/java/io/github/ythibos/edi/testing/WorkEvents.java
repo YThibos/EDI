@@ -31,6 +31,7 @@ import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.StageChange;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
+import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.UsageLimit;
 import io.github.ythibos.edi.domain.worker.WorkerId;
@@ -78,7 +79,7 @@ public final class WorkEvents {
 
     public WorkEvents stoppedOnAnError() {
         WorkerId worker = WorkerId.first(task);
-        return recorded(new WorkerStoppedOnAnError(task, worker, "overloaded"), Actor.worker(worker));
+        return recorded(new WorkerStoppedOnAnError(task, worker, new ErrorStop(home.clock().now(), "overloaded")), Actor.worker(worker));
     }
 
     public WorkEvents receivedASteer() {

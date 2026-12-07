@@ -818,6 +818,26 @@ class ApiTest {
     }
 
     @Test
+    void wakesThePrimaryWhenAWorkersFirstTurnEndsOnAnErrorAndShowsItStoppedOnIt() throws Exception {
+        String worker = workerTokenFor("api-error-stop");
+        UUID primary = UUID.randomUUID();
+        primaryHook(primary, "session-start", "{\"source\":\"startup\"}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Watch the lamp.\"}");
+        hook(worker, "session-start", "{}");
+        hook(worker, "user-prompt-submit", "{\"prompt\":\"EDI_OP: brief waiting: read brief.md and follow it\"}");
+        HttpResponse<String> stopped = hook(worker, "stop-failure", "{\"error\":\"overloaded\"}");
+
+        HttpResponse<String> woken = send(waitIn(primary));
+        HttpResponse<String> shown = get("/api/tasks/api-error-stop/worker", TEXT);
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(stopped.statusCode()).isEqualTo(204);
+        assertThat(woken.body()).contains("api-error-stop#1's turn ended on an error at ", " (overloaded), so it does nothing and cannot report;"
+                + " edi worker stop api-error-stop, then edi worker relaunch api-error-stop puts it right, or I raise it again.");
+        assertThat(shown.body()).contains("State: stopped on an error since ").doesNotContain("idle since");
+    }
+
+    @Test
     void changesThePresenceAndRefusesAnAwayMandateTheCaptainDidNotType() throws Exception {
         UUID primary = UUID.randomUUID();
         primaryHook(primary, "session-start", "{}");

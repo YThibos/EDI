@@ -111,6 +111,10 @@ public final class WaitingWords {
         return "Waiting on EDI: " + task + " - " + WorkerWords.quoted(inAFewWords(question)) + " - waiting " + forHowLong(waited);
     }
 
+    public static String errorStopped(String task, Duration stoppedFor) {
+        return "Failed, needs EDI: " + task + " - its worker stopped on an error and does nothing - stopped " + forHowLong(stoppedFor) + " ago";
+    }
+
     private static String waiting(int questions) {
         return questions > 0 ? Words.quantity(questions, "question") + " waiting" : "waiting";
     }

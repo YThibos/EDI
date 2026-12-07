@@ -161,6 +161,7 @@ export interface OngoingTask {
   draft: string | null;
   comingBack: string | null;
   limitResetsAt: string | null;
+  stoppedOnAnErrorAt: string | null;
 }
 
 export interface FinishingTask {

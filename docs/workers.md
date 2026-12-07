@@ -48,6 +48,8 @@ It reads each working worker's transcript for a full context, which Claude Code 
 It reads each busy worker's transcript for a turn that ended while EDI could not take its stop hook, such as during a core outage, marks the worker idle, sends it a message to carry on so the steers that waited reach it, and wakes the primary ([supervision](decisions/supervision.md)).
 The machine profile's `supervision` section sets when an idle worker has waited too long, when a paused one resurfaces, and how often an unanswered question is raised again.
 A worker's `needs-decision` or `blocked` comes back to the primary as a `question-unanswered` wake every `supervision.questionReminder` (ten minutes) until a steer that resolves its key is sent, except while the captain is away; `edi health` lists each open question with its age.
+A worker whose turn ended on an error does nothing and cannot report, so every listing shows it as `stopped on an error since <time>`, and a `stopped-on-an-error` wake raises it at once and every `supervision.questionReminder` until it works, reports, or is stopped; `edi worker stop` then `edi worker relaunch` puts it right ([supervision](decisions/supervision.md)).
+A worker that has reported no status and ended no turn ten minutes after its launch is raised the same way, as a `silent-since-launch` wake.
 
 ## Recovery
 

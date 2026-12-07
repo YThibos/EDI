@@ -7,6 +7,7 @@ import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
+import io.github.ythibos.edi.application.fleet.ErrorStoppedWorker;
 import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
@@ -43,7 +44,7 @@ public class ReturnBriefText implements TextPresenter<ReturnBrief> {
         List<String> lines = new ArrayList<>(List.of(INSTRUCTION, "While you were away (" + presenceWords.of(brief.left()) + "):"));
         lines.addAll(section("Needs your decision", waitingItems(brief.waiting()), Function.identity()));
         lines.addAll(section("Landed", brief.landed(), oneLine(landed -> landed.task().intake().title())));
-        lines.addAll(section("Failed", brief.setbacks(), oneLine(ReturnBriefText::setbackLine)));
+        lines.addAll(section("Failed", failuresOf(brief), Function.identity()));
         lines.addAll(section("Running", brief.running(), oneLine(ongoing -> runningLine(ongoing, brief))));
         lines.addAll(finishingSection(brief.finishing()));
         return String.join("\n", lines) + "\n";
@@ -91,6 +92,18 @@ public class ReturnBriefText implements TextPresenter<ReturnBrief> {
 
     private static String stepLine(StepAfterLandingWaiting waiting) {
         return WaitingWords.stepAfterLanding(waiting.task().intake().title(), waiting.step().number(), waiting.step().text(), waiting.step().call());
+    }
+
+    private static List<List<String>> failuresOf(ReturnBrief brief) {
+        return Stream.concat(
+                        brief.waiting().errorStopped().stream().map(ReturnBriefText::errorStoppedLine),
+                        brief.setbacks().stream().map(ReturnBriefText::setbackLine))
+                .map(List::of)
+                .toList();
+    }
+
+    private static String errorStoppedLine(ErrorStoppedWorker stopped) {
+        return stopped.task().intake().title() + ": its worker stopped on an error and needs me; I stop and relaunch it";
     }
 
     private static String setbackLine(Setback setback) {

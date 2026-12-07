@@ -25,7 +25,13 @@ export class OngoingList {
   protected readonly questionOf = computed(() => questionsByTask(this.workerQuestions()));
 
   protected doing(ongoing: OngoingTask): string {
-    return ongoing.limitResetsAt ? `${ongoing.doing} until ${shipTime(ongoing.limitResetsAt, this.zone())}` : ongoing.doing;
+    if (ongoing.limitResetsAt) {
+      return `${ongoing.doing} until ${shipTime(ongoing.limitResetsAt, this.zone())}`;
+    }
+    if (ongoing.stoppedOnAnErrorAt) {
+      return `${ongoing.doing} since ${shipTime(ongoing.stoppedOnAnErrorAt, this.zone())}`;
+    }
+    return ongoing.doing;
   }
 
   protected askedOfMe(question: WorkerQuestion): string {

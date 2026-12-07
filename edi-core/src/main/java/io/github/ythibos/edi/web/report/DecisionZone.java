@@ -77,6 +77,7 @@ final class DecisionZone {
             case ChangingAgain changing -> singleLine(WaitingWords.changingAgain(changing.title(), changing.url(), changing.why(), changing.stackedOn()),
                     boxWidth);
             case WorkerWaiting worker -> singleLine(WaitingWords.workerQuestion(worker.title(), worker.question(), worker.waited()), boxWidth);
+            case ErrorStopped stopped -> singleLine(WaitingWords.errorStopped(stopped.title(), stopped.stoppedFor()), boxWidth);
         };
     }
 
@@ -195,6 +196,14 @@ final class DecisionZone {
     }
 
     record WorkerWaiting(ProjectSet projects, String title, String question, Duration waited) implements Entry {
+
+        @Override
+        public int open() {
+            return 0;
+        }
+    }
+
+    record ErrorStopped(ProjectSet projects, String title, Duration stoppedFor) implements Entry {
 
         @Override
         public int open() {

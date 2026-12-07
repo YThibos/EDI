@@ -28,6 +28,7 @@ import io.github.ythibos.edi.application.worker.NoticeHeavyRunsAtOnce;
 import io.github.ythibos.edi.application.worker.NoticeMissedLaunches;
 import io.github.ythibos.edi.application.worker.NoticeMissedStops;
 import io.github.ythibos.edi.application.worker.NoticeOverdueSteers;
+import io.github.ythibos.edi.application.worker.RaiseWorkersAtAStandstill;
 import io.github.ythibos.edi.application.worker.RemindOfUnansweredQuestions;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
@@ -54,6 +55,7 @@ public class SupervisionRound implements AutoCloseable {
     private final FollowThePresence presence;
     private final NoticeTheUnreadableCalendar unreadableCalendar;
     private final NoticeHeavyRunsAtOnce heavyRuns;
+    private final RaiseWorkersAtAStandstill standstills;
     private final RemindOfUnansweredQuestions unansweredQuestions;
     private final CloseDecisionRounds decisionRounds;
     private final TakeInSpooledFirings spooledFirings;
@@ -67,7 +69,7 @@ public class SupervisionRound implements AutoCloseable {
             NoticeMissedStops missedStops, JudgeWorkers judgeWorkers, ResumeAfterUsageLimits usageLimits,
             NoticeDueHolds dueHolds, TicketProposals ticketProposals,
             FollowThePresence presence, NoticeTheUnreadableCalendar unreadableCalendar, NoticeHeavyRunsAtOnce heavyRuns,
-            RemindOfUnansweredQuestions unansweredQuestions, CloseDecisionRounds decisionRounds, TakeInSpooledFirings spooledFirings,
+            RaiseWorkersAtAStandstill standstills, RemindOfUnansweredQuestions unansweredQuestions, CloseDecisionRounds decisionRounds, TakeInSpooledFirings spooledFirings,
             CoreMeters meters) {
         this.overdueSteers = overdueSteers;
         this.missedLaunches = missedLaunches;
@@ -87,6 +89,7 @@ public class SupervisionRound implements AutoCloseable {
         this.presence = presence;
         this.unreadableCalendar = unreadableCalendar;
         this.heavyRuns = heavyRuns;
+        this.standstills = standstills;
         this.unansweredQuestions = unansweredQuestions;
         this.decisionRounds = decisionRounds;
         this.spooledFirings = spooledFirings;
@@ -109,6 +112,7 @@ public class SupervisionRound implements AutoCloseable {
         attempt("notice workers whose context is full", fullContexts::notice);
         attempt("wake workers whose stop was missed", missedStops::notice);
         attempt("judge the workers", judgeWorkers::judge);
+        attempt("raise the workers at a standstill", standstills::raise);
         attempt("raise unanswered worker questions again", unansweredQuestions::remind);
         attempt("close the round of decisions that is due", decisionRounds::closeTheDueRound);
         attempt("resume a worker after its usage limit", usageLimits::resumeTheNextOneDue);
