@@ -152,6 +152,7 @@ class TaskValidationsTextTest {
 
         assertThat(printed).endsWith("""
                   Publish: passed
+                  Checks: running
                   Published 2222
                   Request text composed: HRN-3 Fit the lamp
                     ## Verification

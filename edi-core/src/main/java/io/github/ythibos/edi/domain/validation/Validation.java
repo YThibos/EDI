@@ -62,6 +62,10 @@ public record Validation(
         return stage(StageName.PUBLISH).orElseThrow(() -> new IllegalStateException(id + " has no Publish stage."));
     }
 
+    public ValidationStage checks() {
+        return stage(StageName.CHECKS).orElseThrow(() -> new IllegalStateException(id + " has no Checks stage."));
+    }
+
     public Validation startingItsStage(ValidationStage stage) {
         return new Validation(id, task, head, target, baseCommit, intent, role, publishes, round, scope,
                 Stream.concat(stages.stream(), Stream.of(stage)).toList(), outcome, started);
@@ -79,11 +83,22 @@ public record Validation(
         if (awaitsItsPublication()) {
             return startingItsStage(ValidationStage.publishing());
         }
+        if (awaitsItsChecks()) {
+            return startingItsStage(ValidationStage.readingTheChecks());
+        }
         return withOutcome(stages.stream().allMatch(ValidationStage::passed) ? ValidationOutcome.PASSED : ValidationOutcome.FAILED);
     }
 
     public boolean isPublishing() {
         return isRunning() && stage(StageName.PUBLISH).filter(ValidationStage::isRunning).isPresent();
+    }
+
+    public boolean isReadingItsChecks() {
+        return isRunning() && stage(StageName.CHECKS).filter(ValidationStage::isRunning).isPresent();
+    }
+
+    public boolean readsItsPinnedHead() {
+        return isRunning() && stages.stream().anyMatch(stage -> stage.isRunning() && stage.name().readsThePinnedHead());
     }
 
     public Validation answered(StageName name, List<Integer> numbers, FindingAnswer answer) {
@@ -139,6 +154,10 @@ public record Validation(
 
     private boolean awaitsItsPublication() {
         return publishes && stage(StageName.PUBLISH).isEmpty() && stages.stream().allMatch(ValidationStage::passed);
+    }
+
+    private boolean awaitsItsChecks() {
+        return publishes && stage(StageName.CHECKS).isEmpty() && stages.stream().allMatch(ValidationStage::passed);
     }
 
     private Validation withOutcome(ValidationOutcome concluded) {

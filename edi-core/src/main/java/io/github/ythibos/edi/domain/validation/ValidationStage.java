@@ -41,6 +41,10 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
         return new ValidationStage(StageName.PUBLISH, StageState.RUNNING, List.of(), List.of());
     }
 
+    public static ValidationStage readingTheChecks() {
+        return new ValidationStage(StageName.CHECKS, StageState.RUNNING, List.of(), List.of());
+    }
+
     public List<CommandEvidence> commandsToRun() {
         return evidence.stream().filter(command -> !command.isRecorded()).toList();
     }
@@ -60,6 +64,14 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
 
     public ValidationStage published() {
         return new ValidationStage(name, StageState.PASSED, evidence, List.of());
+    }
+
+    public ValidationStage readyForReview() {
+        return new ValidationStage(name, StageState.PASSED, evidence, List.of());
+    }
+
+    public ValidationStage failedOnTheRequest(Finding finding) {
+        return new ValidationStage(name, StageState.FAILED, evidence, List.of(finding));
     }
 
     public ValidationStage refused(String why) {

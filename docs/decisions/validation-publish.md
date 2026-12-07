@@ -29,7 +29,7 @@ The forge's account check must pass before anything is pushed (`Forge.requireThe
 An open request from the branch that is already merged refuses the publication before anything is pushed (`DeliveryRecords.openRequestFrom`).
 `Git.publishHead` then pushes the validated head's commit to `refs/heads/<branch>` on the clone's `origin`, never with a force and never prompting for a credential, on GitHub through the clone's credential helper, which asks `gh` for the bound account's token whatever account is active, and on GitLab, which binds no helper, through the machine's git credential for the host, as an isolated copy's push does ([forge-adapters](forge-adapters.md)); a branch that cannot take the head without a force refuses the push.
 The pushed head is recorded on the validation as its published head, and EDI opens the draft through `Forge.openDraft`, or replaces the open request's title and description through `Forge.updateText` (`gh pr edit`, or `glab mr update` with `--draft` for a draft, since GitLab keeps a draft's state in its title), and records the request as `DraftOpened` or `DraftRecorded` by the core.
-The done's delivered head is the published head of the task's latest validation of record when that validation passed, and the request's head otherwise (`DeliveryRecords.deliveredAt`, `ValidationStore.publishedHeadOf`).
+The done's delivered head is the published head of the task's latest validation of record when its Publish stage passed, whether or not its Checks stage has finished ([validation-checks](validation-checks.md)), and the request's head otherwise (`DeliveryRecords.deliveredAt`, `ValidationStore.publishedHeadOf`).
 A refusal, from the checks or from reading the task's record, such as a project no longer registered, fails the Publish stage, and so the validation, with a `note` finding that names the cause, such as `Publish was refused: This work is published only to ...` (`Finding.ofARefusal`); a draft the record cannot make, a forge failure or a git failure fails it as a stage that could not run, and the worker answers neither (`StageName.isAnsweredByTheWorker`).
 A validation whose publication fails in any other way is logged and left to the next round, and the round goes on to the next validation.
 A shadow validation composes the text, records it beside the text no-mistakes posted on the open request (`Forge.textOf`) and checks it, and pushes, posts and updates nothing.
@@ -69,10 +69,11 @@ A shadow validation records what EDI would have posted beside what no-mistakes p
 
 ## When to revisit
 
-When the ready mark arrives with the Checks stage (EDI-148), when a project publishes to more than one repository, or when a project is cut over from no-mistakes and the shadow comparison has served its purpose.
+When a project publishes to more than one repository, or when a project is cut over from no-mistakes and the shadow comparison has served its purpose.
 
 ## How we got here
 
 - 04/12/2026: the Publish stage pushes the validated head from the clone on the bound account, posts or updates the request with the text EDI composed and checked, records the published head as the delivered head, and in shadow only composes and checks the text beside no-mistakes' (EDI-147).
 - 04/12/2026: the captain chose that only a validation of a `draft-review` ship of a project with a forge publishes, and that EDI's own request texts keep EDI's codes, as its commits do (D162 A, EDI-147).
 - 04/12/2026: the captain chose that the bound account is checked before the push, so a GitLab publication is refused before anything leaves the machine while `glab` is logged in as someone else, and left binding GitLab's git transport to its own item (EDI-147).
+- 07/12/2026: the Checks stage follows Publish and marks the request ready ([validation-checks](validation-checks.md)), so the delivered head is the published head once Publish passed rather than once the whole validation passed (EDI-148).

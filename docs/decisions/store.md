@@ -62,3 +62,4 @@ When EDI needs concurrent writers from more than one process, long-running reade
 - 02/12/2026: `V43__a_reviewer_judges_each_validation.sql` rebuilt `validation_stage` to allow `Review`, added `validation_finding.rules_commit` and `validation_reviewer` ([validation-reviewer](validation-reviewer.md), EDI-145).
 - 02/12/2026: `V44__the_captains_word_is_on_a_plan.sql` added `captain_word.plan_key`, the plan a word for one act is on ([captains-word](captains-word.md), EDI-71).
 - 03/12/2026: `V46__the_captains_last_look_is_recorded.sql` added `captains_look`, one row holding the captain's last look and where it came from, a report in a typed turn or the console page ([captain-report](captain-report.md), EDI-90).
+- 07/12/2026: `V48__edi_reads_a_published_requests_checks.sql` added `delivery.mergeability` and rebuilt `validation_stage` to allow `Checks` ([validation-checks](validation-checks.md), EDI-148).

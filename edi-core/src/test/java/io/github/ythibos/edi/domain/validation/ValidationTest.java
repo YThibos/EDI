@@ -11,6 +11,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.ForgeKind;
+import io.github.ythibos.edi.domain.delivery.ForgeRepository;
+import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.task.BaseBranch;
@@ -35,21 +38,52 @@ class ValidationTest {
     }
 
     @Test
-    void startsItsPublishStageOnceEveryCommandExitedCleanlyAndPassesOncePublished() {
+    void startsItsPublishStageOnceEveryCommandExitedCleanlyThenReadsItsChecksAndPassesOnceTheRequestIsReadyForReview() {
         Validation validation = validationWith(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
                 .withEvidence(QUICK_CHECKS.startedAt(START).exitedWith(0, START.plusSeconds(200)))
                 .withEvidence(PUBLISH_CHECK.startedAt(START).exitedWith(0, START.plusSeconds(1))));
 
         Validation verified = validation.withStage(validation.verify().finished()).afterAStageFinished();
         Validation published = verified.withStage(verified.publish().published()).afterAStageFinished();
+        Validation ready = published.withStage(published.checks().readyForReview()).afterAStageFinished();
 
         assertThat(verified.verify().state()).isEqualTo(StageState.PASSED);
         assertThat(verified.verify().findings()).isEmpty();
         assertThat(verified.outcome()).isEqualTo(ValidationOutcome.RUNNING);
         assertThat(verified.isPublishing()).isTrue();
-        assertThat(published.stages()).extracting(ValidationStage::name).containsExactly(StageName.VERIFY, StageName.PUBLISH);
+        assertThat(published.stages()).extracting(ValidationStage::name).containsExactly(StageName.VERIFY, StageName.PUBLISH, StageName.CHECKS);
         assertThat(published.isPublishing()).isFalse();
-        assertThat(published.outcome()).isEqualTo(ValidationOutcome.PASSED);
+        assertThat(published.isReadingItsChecks()).isTrue();
+        assertThat(published.readsItsPinnedHead()).isFalse();
+        assertThat(published.outcome()).isEqualTo(ValidationOutcome.RUNNING);
+        assertThat(ready.isReadingItsChecks()).isFalse();
+        assertThat(ready.outcome()).isEqualTo(ValidationOutcome.PASSED);
+    }
+
+    @Test
+    void failsOnAFailingCheckOrAConflictWithAFixFindingThatTheNextHeadAnswersRatherThanTheWorker() {
+        MergeRequestAddress request = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 7);
+        Validation validation = validationWith(ValidationStage.verifying(List.of(PUBLISH_CHECK))
+                .withEvidence(PUBLISH_CHECK.startedAt(START).exitedWith(0, START.plusSeconds(1))));
+        Validation verified = validation.withStage(validation.verify().finished()).afterAStageFinished();
+        Validation published = verified.withStage(verified.publish().published()).afterAStageFinished();
+
+        Validation failing = published.withStage(published.checks().failedOnTheRequest(Finding.ofFailingChecks(request, "2222"))).afterAStageFinished();
+        Validation conflicting = published.withStage(published.checks()
+                .failedOnTheRequest(Finding.ofAConflictWithTheTarget(request, "origin/main", "3333"))).afterAStageFinished();
+
+        assertThat(failing.outcome()).isEqualTo(ValidationOutcome.FAILED);
+        assertThat(failing.checks().findings()).singleElement().satisfies(finding -> {
+            assertThat(finding.description()).isEqualTo("The checks of https://github.com/example-owner/harness/pull/7 fail at 2222: read them on the"
+                    + " forge, fix them with a commit on top, never by rewriting history, and validate again.");
+            assertThat(finding.action()).isEqualTo(FindingAction.FIX);
+        });
+        assertThat(conflicting.checks().findings()).singleElement().satisfies(finding -> assertThat(finding.description()).isEqualTo(
+                "https://github.com/example-owner/harness/pull/7 conflicts with origin/main at 3333: merge it into the branch with a merge commit,"
+                        + " never a rebase, and validate again."));
+        assertThat(failing.findingsAwaitingTheirFix()).isEmpty();
+        assertThatThrownBy(() -> failing.answered(StageName.CHECKS, List.of(1), FindingAnswer.fixed())).isInstanceOf(Refusal.class)
+                .hasMessageStartingWith("Checks is answered by a head whose request passes them");
     }
 
     @Test

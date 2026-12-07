@@ -38,7 +38,7 @@ public class EndReview {
     public void closeTheReviewer(Reviewer reviewer) {
         runtime.close(reviewer.window());
         endedIfReviewing(reviewer);
-        worktrees.discardOnceSettled(reviewer.validation());
+        worktrees.discardOnceNoLongerRead(reviewer.validation());
     }
 
     public void failAsNotRun(Reviewer reviewer, String why) {
@@ -54,7 +54,7 @@ public class EndReview {
                 finishedStages.recorded(validation.withStage(validation.review().couldNotRun(why)), StageName.REVIEW);
             }
         });
-        worktrees.discardOnceSettled(id);
+        worktrees.discardOnceNoLongerRead(id);
     }
 
     private void endedIfReviewing(Reviewer reviewer) {

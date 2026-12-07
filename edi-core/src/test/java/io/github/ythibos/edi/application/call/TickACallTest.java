@@ -37,6 +37,7 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
@@ -274,13 +275,13 @@ class TickACallTest {
 
     private static MergeRequestView nextRequest() {
         MergeRequestAddress next = new MergeRequestAddress(REQUEST.repository(), 8);
-        return new MergeRequestView(next, MergeRequestState.MERGED, false, "feature/HRN-3", "main", "abc124", HeadChecks.PASSED, "def457",
+        return new MergeRequestView(next, MergeRequestState.MERGED, false, "feature/HRN-3", "main", "abc124", HeadChecks.PASSED, Mergeability.UNDECIDED, "def457",
                 TestHome.START.plus(Duration.ofHours(1)));
     }
 
     private static MergeRequestView request(MergeRequestState state) {
         boolean merged = state == MergeRequestState.MERGED;
-        return new MergeRequestView(REQUEST, state, false, "feature/HRN-3", "main", "abc123", HeadChecks.PASSED, merged ? "def456" : null,
+        return new MergeRequestView(REQUEST, state, false, "feature/HRN-3", "main", "abc123", HeadChecks.PASSED, Mergeability.UNDECIDED, merged ? "def456" : null,
                 merged ? TestHome.START : null);
     }
 }

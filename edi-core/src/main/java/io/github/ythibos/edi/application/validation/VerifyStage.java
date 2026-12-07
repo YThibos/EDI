@@ -56,7 +56,7 @@ public class VerifyStage {
         }
         if (!theCoreStops()) {
             Optional<Validation> verified = transaction.execute(_ -> finish(validations.get(id)));
-            worktrees.discardOnceSettled(id);
+            worktrees.discardOnceNoLongerRead(id);
             verified.ifPresent(finished -> findingsToTheWorker.deliverWhenDue(finished, StageName.VERIFY));
         }
     }
@@ -68,7 +68,7 @@ public class VerifyStage {
                 finishedStages.recorded(validation.withStage(validation.verify().couldNotRun(why)), StageName.VERIFY);
             }
         });
-        worktrees.discardOnceSettled(id);
+        worktrees.discardOnceNoLongerRead(id);
     }
 
     private Validation read(ValidationId id) {

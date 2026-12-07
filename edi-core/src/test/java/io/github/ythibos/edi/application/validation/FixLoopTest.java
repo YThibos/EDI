@@ -21,6 +21,7 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.project.ProjectName;
@@ -277,7 +278,7 @@ class FixLoopTest {
 
     private static MergeRequestView mergedInto(String target, String landed) {
         MergeRequestAddress address = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 9);
-        return new MergeRequestView(address, MergeRequestState.MERGED, false, "feature/HRN-9", target, landed, HeadChecks.UNDECIDED, landed,
+        return new MergeRequestView(address, MergeRequestState.MERGED, false, "feature/HRN-9", target, landed, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, landed,
                 TestHome.START);
     }
 

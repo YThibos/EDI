@@ -15,6 +15,7 @@ public record Delivery(
         boolean draft,
         String headCommit,
         HeadChecks checks,
+        Mergeability mergeability,
         MergeRequestState state,
         String landedCommit,
         String stackedOn,
@@ -27,13 +28,14 @@ public record Delivery(
     public Delivery {
         Objects.requireNonNull(task, "A delivery is the delivery of a task.");
         Objects.requireNonNull(address, () -> "The delivery of " + task + " names its merge request.");
+        Objects.requireNonNull(mergeability, () -> "The delivery of " + task + " is mergeable, conflicting or undecided.");
         Objects.requireNonNull(state, () -> "The delivery of " + task + " is open, merged or closed.");
         Objects.requireNonNull(recordedAt, () -> "The delivery of " + task + " records when it was first seen.");
         Objects.requireNonNull(observedAt, () -> "The delivery of " + task + " records when it was last looked at.");
     }
 
     public static Delivery of(TaskId task, MergeRequestView view, BaseBranch base, Instant at) {
-        return new Delivery(task, view.address(), view.draft(), view.headCommit(), view.checks(), view.state(), view.landedCommit(),
+        return new Delivery(task, view.address(), view.draft(), view.headCommit(), view.checks(), view.mergeability(), view.state(), view.landedCommit(),
                 view.stackedOn(base), null, at, at, null, false);
     }
 
@@ -41,12 +43,13 @@ public record Delivery(
         if (!view.address().equals(address)) {
             throw new IllegalArgumentException("The delivery of " + task + " is " + address + ", not " + view.address() + ".");
         }
-        return new Delivery(task, address, view.draft(), view.headCommit(), view.checks(), view.state(), view.landedCommit(),
+        return new Delivery(task, address, view.draft(), view.headCommit(), view.checks(), view.mergeability(), view.state(), view.landedCommit(),
                 view.stackedOn(base), deliveredHead, recordedAt, at, textRead, textRefused);
     }
 
     public Delivery withTextRead(String reading, TextVerdict verdict) {
-        return new Delivery(task, address, draft, headCommit, checks, state, landedCommit, stackedOn, deliveredHead, recordedAt, observedAt, reading,
+        return new Delivery(task, address, draft, headCommit, checks, mergeability, state, landedCommit, stackedOn, deliveredHead, recordedAt, observedAt,
+                reading,
                 !verdict.allowsPosting());
     }
 
@@ -76,6 +79,14 @@ public record Delivery(
 
     public boolean checksFailed() {
         return checks == HeadChecks.FAILED;
+    }
+
+    public boolean isMergeable() {
+        return mergeability == Mergeability.MERGEABLE;
+    }
+
+    public boolean conflictsWithItsTarget() {
+        return mergeability == Mergeability.CONFLICTING;
     }
 
     public boolean isOpen() {

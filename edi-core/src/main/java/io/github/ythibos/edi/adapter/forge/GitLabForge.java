@@ -6,6 +6,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
@@ -21,6 +22,7 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -32,6 +34,8 @@ public class GitLabForge implements Forge {
 
     private static final String PASSED_PIPELINE = "success";
     private static final String FAILED_PIPELINE = "failed";
+    private static final String CONFLICT = "conflict";
+    private static final Set<String> UNSETTLED_MERGE_STATUSES = Set.of("", "unchecked", "checking", "preparing", "approvals_syncing");
     private static final int REQUESTS_PER_PAGE = 100;
 
     private final ForgeCalls calls;
@@ -84,6 +88,13 @@ public class GitLabForge implements Forge {
                 "--title", proposal.title(), "--description", proposal.description(), "--yes"), Map.of(), null);
         return MergeRequestView.openAmong(mergeRequestsFrom(forge, proposal.branch()))
                 .orElseThrow(() -> new ProgramFailure("glab opened no merge request from " + proposal.branch() + " on " + forge.repository() + "."));
+    }
+
+    @Override
+    public void markReady(RegisteredForge forge, MergeRequestAddress address) {
+        requireTheBoundAccount(forge);
+        calls.run(ForgeCommand.GLAB_MR_UPDATE, List.of(String.valueOf(address.number()), "-R", forge.repository().url(), "--ready", "--yes"), Map.of(),
+                null);
     }
 
     @Override
@@ -148,6 +159,7 @@ public class GitLabForge implements Forge {
                 request.path("target_branch").asString(null),
                 request.path("sha").asString(null),
                 checksOn(request),
+                mergeabilityOf(request),
                 state == MergeRequestState.MERGED ? landedCommitOf(request) : null,
                 state == MergeRequestState.MERGED ? mergedAtOf(address, request) : null);
     }
@@ -158,6 +170,14 @@ public class GitLabForge implements Forge {
             return HeadChecks.PASSED;
         }
         return FAILED_PIPELINE.equals(pipeline) ? HeadChecks.FAILED : HeadChecks.UNDECIDED;
+    }
+
+    private static Mergeability mergeabilityOf(JsonNode request) {
+        String status = request.path("detailed_merge_status").asString("");
+        if (request.path("has_conflicts").asBoolean(false) || CONFLICT.equals(status)) {
+            return Mergeability.CONFLICTING;
+        }
+        return UNSETTLED_MERGE_STATUSES.contains(status) ? Mergeability.UNDECIDED : Mergeability.MERGEABLE;
     }
 
     private static MergeRequestState stateOf(String word) {

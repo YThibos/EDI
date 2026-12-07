@@ -24,6 +24,7 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import tools.jackson.databind.JsonNode;
@@ -32,12 +33,14 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class GitHubForge implements Forge {
 
-    private static final String FIELDS = "number,url,state,isDraft,headRefName,baseRefName,headRefOid,statusCheckRollup,mergeCommit,mergedAt";
+    private static final String FIELDS = "number,url,state,isDraft,headRefName,baseRefName,headRefOid,statusCheckRollup,mergeable,mergeCommit,mergedAt";
     private static final String MOST_OPEN_REQUESTS = "1000";
     private static final String TEXT_FIELDS = "title,body";
     private static final String WORKFLOW_SCOPE = "workflow";
     private static final Set<String> PASSING_CHECK = Set.of("SUCCESS", "NEUTRAL", "SKIPPED");
     private static final Set<String> FAILING_CHECK = Set.of("FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE");
+    private static final String MERGEABLE = "MERGEABLE";
+    private static final String CONFLICTING = "CONFLICTING";
     private static final Pattern WORKFLOW_RUN = Pattern.compile("/actions/runs/(\\d+)/");
 
     private final ForgeCalls calls;
@@ -81,6 +84,11 @@ public class GitHubForge implements Forge {
                 proposal.description());
         return MergeRequestView.openAmong(mergeRequestsFrom(forge, proposal.branch()))
                 .orElseThrow(() -> new ProgramFailure("gh opened no pull request from " + proposal.branch() + " on " + forge.repository() + "."));
+    }
+
+    @Override
+    public void markReady(RegisteredForge forge, MergeRequestAddress address) {
+        asTheBoundAccount(forge, ForgeCommand.GH_PR_READY, List.of(String.valueOf(address.number()), "--repo", repositoryOf(forge)), null);
     }
 
     @Override
@@ -147,6 +155,7 @@ public class GitHubForge implements Forge {
                 pull.path("baseRefName").asString(null),
                 pull.path("headRefOid").asString(null),
                 checksOn(pull),
+                mergeabilityOf(pull),
                 pull.path("mergeCommit").path("oid").asString(null),
                 state == MergeRequestState.MERGED ? mergedAtOf(address, pull) : null);
     }
@@ -157,6 +166,14 @@ public class GitHubForge implements Forge {
             return HeadChecks.FAILED;
         }
         return !outcomes.isEmpty() && outcomes.stream().allMatch(PASSING_CHECK::contains) ? HeadChecks.PASSED : HeadChecks.UNDECIDED;
+    }
+
+    private static Mergeability mergeabilityOf(JsonNode pull) {
+        return switch (pull.path("mergeable").asString("")) {
+            case MERGEABLE -> Mergeability.MERGEABLE;
+            case CONFLICTING -> Mergeability.CONFLICTING;
+            default -> Mergeability.UNDECIDED;
+        };
     }
 
     private static Stream<JsonNode> latestRunOfEachCheck(JsonNode pull) {
