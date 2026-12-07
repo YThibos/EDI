@@ -44,12 +44,19 @@ public class DecisionLines {
 
     private List<String> answerLines(CaptainAnswer answer) {
         List<String> lines = new ArrayList<>();
-        String option = answer.choosesAnOption() ? "option " + answer.option() + ", " : "";
-        lines.add(INDENT + "Answered " + moments.minute(answer.answeredAt()) + " (" + option + answer.channel().word() + "):");
+        lines.add(INDENT + closingOf(answer) + " " + moments.minute(answer.answeredAt()) + " (" + optionOf(answer) + answer.channel().word() + "):");
         lines.add(Words.indented(answer.verbatim(), INDENT + INDENT));
         if (!answer.interpretation().isEmpty()) {
             lines.add(INDENT + "Interpretation: " + answer.interpretation());
         }
         return lines;
+    }
+
+    private static String closingOf(CaptainAnswer answer) {
+        return answer.closesAsOvertaken() ? "Closed as overtaken by " + answer.overtakenBy() : "Answered";
+    }
+
+    private static String optionOf(CaptainAnswer answer) {
+        return answer.choosesAnOption() ? "option " + answer.option() + ", " : "";
     }
 }

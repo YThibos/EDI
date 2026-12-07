@@ -12,10 +12,12 @@ public class DeliveryRound {
 
     private final ObservePipelines pipelines;
     private final FollowMerges merges;
+    private final RetireFinishedWork finishedWork;
 
-    public DeliveryRound(ObservePipelines pipelines, FollowMerges merges) {
+    public DeliveryRound(ObservePipelines pipelines, FollowMerges merges, RetireFinishedWork finishedWork) {
         this.pipelines = pipelines;
         this.merges = merges;
+        this.finishedWork = finishedWork;
     }
 
     @Scheduled(fixedDelayString = "${edi.delivery.pipelines:PT60S}", initialDelayString = "${edi.delivery.pipelines:PT60S}")
@@ -28,6 +30,7 @@ public class DeliveryRound {
         attempt("watch the open drafts", merges::watchTheOpenDrafts);
         attempt("finish merges that waited for their clone", merges::finishEarlierMerges);
         attempt("raise the follow-up decisions held back", merges::raiseTheFollowUpsHeldBack);
+        attempt("retire the finished work", finishedWork::retire);
     }
 
     private static void attempt(String part, Runnable work) {

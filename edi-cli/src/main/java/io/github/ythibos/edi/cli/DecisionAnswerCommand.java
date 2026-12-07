@@ -25,9 +25,14 @@ final class DecisionAnswerCommand implements Callable<Integer> {
     @Option(names = "--interpretation", paramLabel = "TEXT", description = "How the answer is understood.")
     private String interpretation;
 
+    @Option(names = "--overtaken-by", paramLabel = "D", description = "Closes the decision as overtaken by the decision whose answer settled it, "
+            + "choosing none of its options.")
+    private String overtakenBy;
+
     @Override
     public Integer call() {
         return core.post("/api/decisions/" + CoreExchange.encoded(decision) + "/answer",
-                words.addedTo(new JsonBody(), core).with("option", option).with("interpretation", interpretation));
+                words.addedTo(new JsonBody(), core).with("option", option).with("interpretation", interpretation)
+                .with("overtakenBy", overtakenBy));
     }
 }

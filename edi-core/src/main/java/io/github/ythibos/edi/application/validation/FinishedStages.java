@@ -31,7 +31,7 @@ public class FinishedStages {
 
     public Validation recorded(Validation withItsStageFinished, StageName stage) {
         Instant now = clock.now();
-        Validation settled = withItsStageFinished.settledOnceEveryStageFinished();
+        Validation settled = withItsStageFinished.afterAStageFinished();
         ValidationStage finished = settled.stage(stage).orElseThrow();
         validations.save(settled);
         events.record(new StageFinished(settled, finished), Actor.CORE, now);

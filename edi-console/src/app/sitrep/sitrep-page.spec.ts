@@ -406,6 +406,7 @@ describe('SitrepPage', () => {
 
   it('puts the links of each row under it, by its task', async () => {
     const fixture = TestBed.createComponent(SitrepPage);
+    http.expectOne('/api/captains-look').flush('Recorded that the captain looked at the page.\n');
     http.expectOne('/api/sitrep').flush(
       sitrepFixture({
         links: {
@@ -463,8 +464,23 @@ describe('SitrepPage', () => {
     expect(text(page, 'app-personality-desk .sr-desk__foot')).toContain("While the demo holds, I speak with the demo's levels on top of these.");
   });
 
+  it('tells the core the captain looked when the page opens and when its window regains focus', async () => {
+    const fixture = TestBed.createComponent(SitrepPage);
+    const opened = http.expectOne('/api/captains-look');
+    opened.flush('Recorded that the captain looked at the page.\n');
+    http.expectOne('/api/sitrep').flush(sitrepFixture());
+    await fixture.whenStable();
+
+    window.dispatchEvent(new Event('focus'));
+
+    expect(opened.request.method).toBe('POST');
+    http.expectOne('/api/captains-look').flush('Recorded that the captain looked at the page.\n');
+    http.expectOne('/api/sitrep').flush(sitrepFixture());
+  });
+
   it('asks the captain to sign in when the console has no session', async () => {
     const fixture = TestBed.createComponent(SitrepPage);
+    http.expectOne('/api/captains-look').flush('Recorded that the captain looked at the page.\n');
     http.expectOne('/api/sitrep').flush('This call needs a console session.', { status: 401, statusText: 'Unauthorized' });
     await fixture.whenStable();
 
@@ -473,6 +489,7 @@ describe('SitrepPage', () => {
 
   async function rendered(sitrep = sitrepFixture()): Promise<ComponentFixture<SitrepPage>> {
     const fixture = TestBed.createComponent(SitrepPage);
+    http.expectOne('/api/captains-look').flush('Recorded that the captain looked at the page.\n');
     http.expectOne('/api/sitrep').flush(sitrep);
     await fixture.whenStable();
     return fixture;

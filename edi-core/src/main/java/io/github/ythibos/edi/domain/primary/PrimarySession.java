@@ -73,6 +73,10 @@ public record PrimarySession(
         return new PrimarySession(id, startedAt, process, claimedAt, turn, typedAt, notification, notifiedAt, limit, limitReachedAt, endedAt, at);
     }
 
+    public boolean isInATurnTheCaptainTyped() {
+        return turn != null && typedAt != null && !typedAt.isBefore(turn.startedAt());
+    }
+
     public boolean isEnded() {
         return endedAt != null;
     }

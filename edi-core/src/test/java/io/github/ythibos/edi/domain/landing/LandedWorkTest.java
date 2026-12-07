@@ -27,7 +27,7 @@ class LandedWorkTest {
         assertThat(unlanded.findings()).containsExactly(
                 "lamp.txt is not committed",
                 "vendor/tool/ is a repository nested in the copy, and nothing of it is landed",
-                "commit 111111111111 \"HRN-3 Fit the lamp\" is not in origin/main",
+                "commit 111111111111 the worker's words: \"HRN-3 Fit the lamp\" is not in origin/main",
                 "the captain's checkout does not hold the branch's head");
     }
 
@@ -41,7 +41,7 @@ class LandedWorkTest {
 
         assertThat(merged.isLanded()).isFalse();
         assertThat(merged.unlandedCommits()).containsExactly(late);
-        assertThat(merged.findings()).containsExactly("commit 444444444444 \"HRN-3 Fit the cap\" is not in origin/main");
+        assertThat(merged.findings()).containsExactly("commit 444444444444 the worker's words: \"HRN-3 Fit the cap\" is not in origin/main");
     }
 
     private static LandedWork work(List<String> uncommitted, List<String> nested, List<BranchCommit> commits, boolean content, CaptainsCopy copy) {

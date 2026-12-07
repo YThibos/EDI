@@ -2,6 +2,7 @@ package io.github.ythibos.edi.application.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -16,8 +17,11 @@ import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.task.StageReached;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.task.TaskState;
+import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
@@ -53,6 +57,21 @@ class ReportDeliveryTest {
     }
 
     @Test
+    void recordsTheRetirementWithItsReasonAndWakesThePrimaryOnce() throws IOException {
+        DispatchOutcome dispatched = reportDelivery();
+        writeTheReport();
+
+        done(dispatched);
+        home.retireFinishedWork().retire();
+
+        assertThat(home.events().stagesOf(SHELF)).extracting(StageReached::stage, StageReached::reason).endsWith(
+                tuple(TaskStage.RETIRED, "retired on its own: its report delivery is accepted"));
+        assertThat(home.eventTypesOf(SHELF)).containsOnlyOnce("TaskRetiredOnItsOwn");
+        assertThat(home.wakes().unacknowledged()).filteredOn(queued -> queued.wake().kind() == WakeKind.RETIRED_ON_ITS_OWN).singleElement()
+                .satisfies(queued -> assertThat(queued.wake().detail()).isEqualTo("its report delivery is accepted"));
+    }
+
+    @Test
     void refusesADoneWithoutItsReport() {
         DispatchOutcome dispatched = reportDelivery();
 
@@ -70,7 +89,7 @@ class ReportDeliveryTest {
 
         assertThatThrownBy(() -> done(dispatched)).isInstanceOf(Refusal.class)
                 .hasMessageContaining("a report delivery carries no change, yet notes.txt is not committed and commit ")
-                .hasMessageContaining("\"HRN-8 Fit the shelf\" is not in origin/main");
+                .hasMessageContaining("the worker's words: \"HRN-8 Fit the shelf\" is not in origin/main");
         assertThat(home.tasks().get(SHELF).state()).isEqualTo(TaskState.IN_FLIGHT);
         assertThat(dispatched.launched().worktree()).isDirectory();
     }

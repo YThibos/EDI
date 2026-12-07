@@ -196,6 +196,7 @@ describe('TaskPanel', () => {
   it('opens a row\'s panel from its title, at an address that survives a reload', async () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/');
+    http.expectOne('/api/captains-look').flush('');
     http.expectOne('/api/sitrep').flush(sitrepFixture());
     await harness.fixture.whenStable();
     const page = harness.fixture.nativeElement as HTMLElement;
@@ -232,6 +233,7 @@ describe('TaskPanel', () => {
   async function opened(address: string, detail: TaskDetail = LAMP): Promise<HTMLElement> {
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(address);
+    http.expectOne('/api/captains-look').flush('');
     http.expectOne('/api/sitrep').flush(sitrepFixture());
     await harness.fixture.whenStable();
     http.expectOne('/api/tasks/fit-lamp').flush(detail);

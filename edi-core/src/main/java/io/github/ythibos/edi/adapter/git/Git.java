@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -32,6 +33,7 @@ import io.github.ythibos.edi.domain.publish.AddedLine;
 import io.github.ythibos.edi.domain.publish.OutgoingChanges;
 import io.github.ythibos.edi.domain.publish.OutgoingCommit;
 import io.github.ythibos.edi.domain.publish.RevisionRange;
+import io.github.ythibos.edi.domain.validation.NewCommit;
 
 @Component
 public class Git {
@@ -47,6 +49,9 @@ public class Git {
     private static final String LITERAL_PATH = ":(literal)";
     private static final String FETCH_RECORD = "FETCH_HEAD";
     private static final String FETCHED_FROM = " of ";
+    private static final String ORIGIN = "origin";
+    private static final String BRANCHES = "refs/heads/";
+    private static final Map<String, String> NO_PROMPT_FOR_A_CREDENTIAL = Map.of("GIT_TERMINAL_PROMPT", "0");
 
     private final ExternalPrograms programs;
 
@@ -71,7 +76,12 @@ public class Git {
     }
 
     public void fetchOrigin(Path clone) {
-        git(clone, "fetch", "--quiet", "origin");
+        git(clone, "fetch", "--quiet", ORIGIN);
+    }
+
+    public void publishHead(Path clone, String head, BranchName branch) {
+        programs.run(ProgramCall.of(Program.GIT, null, clone, commandLineOf("push", "--quiet", ORIGIN, head + ":" + BRANCHES + branch))
+                .withVariables(NO_PROMPT_FOR_A_CREDENTIAL)).outputOfSuccess();
     }
 
     public boolean hasRef(Path repository, String ref) {
@@ -126,6 +136,10 @@ public class Git {
 
     public List<String> pathsChangedBetween(Path repository, String base, String head) {
         return nulSeparated(git(repository, "diff", "--name-only", "-z", "--no-renames", base, head, "--")).stream().sorted().toList();
+    }
+
+    public List<String> pathsResolvedIn(Path repository, String merge) {
+        return nulSeparated(git(repository, "diff-tree", "--cc", "--name-only", "-z", "--no-commit-id", merge)).stream().sorted().toList();
     }
 
     public Optional<String> lastCommitTouching(Path repository, String head, String path) {
@@ -183,6 +197,17 @@ public class Git {
                 .map(line -> line.split(NUL, 2))
                 .map(commit -> new BranchCommit(commit[0], commit.length > 1 ? commit[1] : "", false))
                 .toList();
+    }
+
+    public List<NewCommit> commitsSince(Path repository, String from, String head, String targetRef) {
+        return git(repository, "rev-list", "--topo-order", "--reverse", "--parents", head, "^" + from, "^" + targetRef, "--").lines()
+                .map(line -> List.of(line.split(" ")))
+                .map(ids -> new NewCommit(ids.getFirst(), ids.subList(1, ids.size()), mergesIn(repository, ids, targetRef)))
+                .toList();
+    }
+
+    private boolean mergesIn(Path repository, List<String> commitAndParents, String targetRef) {
+        return commitAndParents.stream().skip(2).anyMatch(mergedParent -> isAncestor(repository, mergedParent, targetRef));
     }
 
     public Set<WorkKey> workKeysOpeningCommitsOn(Path repository, String ref) {

@@ -459,7 +459,7 @@ class NativeSmokeIT {
 
         CommandRun dispatched = edi(STUB_SPEC, "dispatch", "native-worker", "--category", "implementation", "--spec", "-");
         workerServer().ifPresent(server -> processes.register(server.pid()));
-        CommandRun done = awaitOutput(List.of("worker", "list"), "done: the stub worker finished");
+        CommandRun done = awaitOutput(List.of("worker", "list"), "done, the worker's words: \"the stub worker finished\"");
         awaitOutput(List.of("worker", "peek", "native-worker"), "shows idle-prompt");
         Path worktree = home.resolve("worktrees/harness/native-worker");
         CommandRun steered = edi("Look at the lamp again.", "steer", "native-worker");
@@ -473,7 +473,7 @@ class NativeSmokeIT {
         JsonNode pipelineGuard = JSON.readTree(Files.readString(home.resolve("state/pipeline/settings.json"))).path("hooks").path("PreToolUse").get(0);
         assertThat(pipelineGuard.path("matcher").asString()).isEqualTo("Bash|Monitor|Read");
         assertThat(pipelineGuard.path("hooks").get(0).path("command").asString()).isEqualTo("EDI_HOME='" + home + "' edi hook pre-tool-use");
-        assertThat(done.output()).contains("native-worker#1", "done: the stub worker finished");
+        assertThat(done.output()).contains("native-worker#1", "done, the worker's words: \"the stub worker finished\"");
         assertThat(gitOutput(worktree, "log", "--format=%s", "-1")).isEqualTo("HRN-7 Add the stub file\n");
         assertThat(steered.output()).isEqualTo("Message 1 waits for native-worker#1; its idle prompt was told to run edi inbox.\n");
         assertThat(acknowledged.output()).contains("task dispatched", "worker started", "status reported", "tool call refused", "steer sent",
@@ -484,7 +484,7 @@ class NativeSmokeIT {
         assertThat(gitOutput(home.resolve("checkouts/harness"), "rev-parse", "refs/heads/feature/HRN-7")).isEqualTo(gitOutput(worktree, "rev-parse", "HEAD"));
         CommandRun cleanup = edi("", "cleanup", "native-worker");
         assertThat(cleanup.exitCode()).isOne();
-        assertThat(cleanup.output()).contains("native-worker is not cleaned up, because its work is not landed", "\"HRN-7 Add the stub file\" is not in origin/main");
+        assertThat(cleanup.output()).contains("native-worker is not cleaned up, because its work is not landed", "the worker's words: \"HRN-7 Add the stub file\" is not in origin/main");
         assertThat(edi("", "rules").output()).containsPattern("\n  guard\\.signal-by-pattern +1 +1 refused +last ")
                 .containsPattern("\n  cleanup\\.landed-before-discard +1 +1 refused +last ");
         assertThat(worktree).isDirectory();

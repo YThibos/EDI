@@ -9,6 +9,7 @@ import io.github.ythibos.edi.application.worker.WorkerDetail;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.status.StatusReport;
+import io.github.ythibos.edi.domain.status.WorkerWords;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.web.text.Moments;
 import io.github.ythibos.edi.web.text.TextPresenter;
@@ -77,7 +78,7 @@ public class WorkerDetailText implements TextPresenter<WorkerDetail> {
         StatusReport report = worker.lastStatus().report();
         List<String> lines = new ArrayList<>(List.of("Last status, " + moments.minute(worker.lastStatus().at()) + ": " + report.state().word()
                 + (report.key() == null ? "" : " (" + report.key() + ")")));
-        report.text().lines().forEach(line -> lines.add(INDENT + line));
+        WorkerWords.reported(report).lines().forEach(line -> lines.add(INDENT + line));
         return lines;
     }
 

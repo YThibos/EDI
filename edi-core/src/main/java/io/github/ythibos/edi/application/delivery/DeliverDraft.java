@@ -1,7 +1,5 @@
 package io.github.ythibos.edi.application.delivery;
 
-import static java.util.function.Predicate.not;
-
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -29,10 +27,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftOpened;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftRecorded;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
-import io.github.ythibos.edi.domain.publish.PublishVerdict;
-import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.publish.RevisionRange;
-import io.github.ythibos.edi.domain.publish.TextVerdict;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.TaskId;
 
@@ -65,9 +60,9 @@ public class DeliverDraft {
         RegisteredForge forge = requireADraftReviewShip(workplace);
         String head = requireTheCopy(workplace);
         requireACleanPublication(workplace);
-        Optional<MergeRequestView> open = openRequestOf(workplace);
+        Optional<MergeRequestView> open = records.openRequestFrom(workplace);
         MergeRequestView request = open.orElseGet(() -> forges.serving(forge).openDraft(forge, aCleanProposalFor(workplace)));
-        open.ifPresent(posted -> requireACleanText(workplace, forges.serving(forge).textOf(forge, posted.address())));
+        open.ifPresent(posted -> publishCheck.requireACleanText(workplace.worktree(), forges.serving(forge).textOf(forge, posted.address())));
         requireTheDeliveryOf(workplace, request, head);
         return recorded(workplace, request, open.isEmpty(), actor);
     }
@@ -88,38 +83,15 @@ public class DeliverDraft {
     }
 
     private void requireACleanPublication(Workplace workplace) {
-        RevisionRange outgoing = new RevisionRange(workplace.baseRef() + "..HEAD");
-        PublishVerdict verdict = publishCheck.checkPush(workplace.worktree(), outgoing, git.pushUrlOf(workplace.worktree(), ORIGIN));
-        if (!verdict.allowsPush()) {
-            throw new Refusal(Rule.OUTGOING_CLEAN, "The publish check refuses " + workplace.dispatch().branch() + ": "
-                    + String.join("; ", verdict.findings().stream().map(Object::toString).toList()) + ".");
-        }
-    }
-
-    private Optional<MergeRequestView> openRequestOf(Workplace workplace) {
-        Optional<MergeRequestView> found = records.requestFrom(workplace);
-        requireNoLandingYet(workplace, found);
-        return found.filter(not(MergeRequestView::isMerged));
-    }
-
-    private static void requireNoLandingYet(Workplace workplace, Optional<MergeRequestView> found) {
-        found.filter(request -> request.isMergedIntoTheBase(workplace.base())).ifPresent(merged -> {
-            throw new Refusal(Rule.NOT_MERGED_YET, merged.address() + " is merged already; edi merged " + workplace.task().id() + " follows its merge.");
-        });
+        publishCheck.requireACleanPush(workplace.worktree(), new RevisionRange(workplace.baseRef() + "..HEAD"),
+                git.pushUrlOf(workplace.worktree(), ORIGIN), workplace.dispatch().branch().toString());
     }
 
     private DraftProposal aCleanProposalFor(Workplace workplace) {
         DraftProposal proposal = DraftProposal.forWork(workplace.dispatch().branch(), workplace.base(), workplace.task().intake().title(),
                 deliveryNoteOf(workplace));
-        requireACleanText(workplace, new RequestText(proposal.title(), proposal.description()));
+        publishCheck.requireACleanText(workplace.worktree(), proposal.text());
         return proposal;
-    }
-
-    private void requireACleanText(Workplace workplace, RequestText text) {
-        TextVerdict verdict = publishCheck.checkText(workplace.worktree(), text);
-        if (!verdict.allowsPosting()) {
-            throw new Refusal(Rule.REQUEST_TEXT_CLEAN, verdict.refusal());
-        }
     }
 
     private static String deliveryNoteOf(Workplace workplace) {

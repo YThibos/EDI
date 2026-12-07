@@ -9,8 +9,8 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.ParameterException;
 import picocli.CommandLine.Spec;
 
-@Command(name = "said", description = "Records the captain's word in this session from a message they typed: on one task, or on matters that"
-        + " concern no single task, such as touching a secret.")
+@Command(name = "said", description = "Records the captain's word in this session from a message they typed: on one task, on one plan, or on matters"
+        + " that concern no single task, such as touching a secret.")
 final class CaptainSaidCommand implements Callable<Integer> {
 
     @Mixin
@@ -25,15 +25,29 @@ final class CaptainSaidCommand implements Callable<Integer> {
     @Option(names = "--task", paramLabel = "TASK", description = "The task the word is on: a task id, or the D number of its decision.")
     private String task;
 
-    @Option(names = "--for", paramLabel = "ACT", description = "The one act this word is for: effort-above-high, which lets edi dispatch run this task"
-            + " above high; a word without it never lifts effort.")
+    @Option(names = "--plan", paramLabel = "PLAN", description = "The plan the word is on, by its umbrella work key: it runs every slice of the plan at the"
+            + " effort the plan names, for as long as the plan lasts, and lifts no task outside it.")
+    private String plan;
+
+    @Option(names = "--for", paramLabel = "ACT", description = "The one act this word is for: effort-above-high, which lets edi dispatch run this task,"
+            + " or every slice of this plan at its effort, above high; a word without it never lifts effort.")
     private String act;
 
     @Override
     public Integer call() {
-        if (act != null && task == null) {
-            throw new ParameterException(spec.commandLine(), "A word for one act is on one task, so --for takes --task.");
+        requireTheActOnATaskOrAPlan();
+        return core.post("/api/captain/said", words.addedTo(new JsonBody(), core).with("task", task).with("plan", plan).with("for", act));
+    }
+
+    private void requireTheActOnATaskOrAPlan() {
+        if (task != null && plan != null) {
+            throw new ParameterException(spec.commandLine(), "A word is on one task or on one plan, so --task and --plan do not go together.");
         }
-        return core.post("/api/captain/said", words.addedTo(new JsonBody(), core).with("task", task).with("for", act));
+        if (act != null && task == null && plan == null) {
+            throw new ParameterException(spec.commandLine(), "A word for one act is on one task or on one plan, so --for takes --task or --plan.");
+        }
+        if (plan != null && act == null) {
+            throw new ParameterException(spec.commandLine(), "A word on a plan is for one act, so --plan takes --for.");
+        }
     }
 }

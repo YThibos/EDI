@@ -72,7 +72,7 @@ class TickACallTest {
         home.clock().advance(Duration.ofDays(30));
 
         DealtWith untilTicked = home.fleetSnapshot().snapshot().dealtWith();
-        home.tickACall().tick(D58, Actor.CAPTAIN);
+        home.tickACall().tick(D58, Actor.CAPTAIN, "");
         DealtWith ticked = home.fleetSnapshot().snapshot().dealtWith();
         DealtWith afterARestart = home.restarted().fleetSnapshot().snapshot().dealtWith();
 
@@ -84,7 +84,7 @@ class TickACallTest {
 
     @Test
     void refusesToTickADecisionThatStillWaitsOnTheCaptain() {
-        assertThatThrownBy(() -> home.tickACall().tick(D58, Actor.PRIMARY)).isInstanceOf(Refusal.class)
+        assertThatThrownBy(() -> home.tickACall().tick(D58, Actor.PRIMARY, "")).isInstanceOf(Refusal.class)
                 .satisfies(refused -> assertThat(((Refusal) refused).rule()).isEqualTo(Rule.TICKED_WHEN_DEALT_WITH))
                 .hasMessageContaining("D58 still waits on the captain");
         assertThat(home.fleetSnapshot().snapshot().waiting().decisions()).hasSize(1);
@@ -96,11 +96,11 @@ class TickACallTest {
         home.deliveries().save(Delivery.of(LAMP, request(MergeRequestState.OPEN), MAIN, TestHome.START));
         CallKey review = CallKey.parse("review:fit-lamp");
 
-        assertThatThrownBy(() -> home.tickACall().tick(review, Actor.CAPTAIN)).isInstanceOf(Refusal.class);
+        assertThatThrownBy(() -> home.tickACall().tick(review, Actor.CAPTAIN, "")).isInstanceOf(Refusal.class);
 
         home.deliveries().save(home.deliveries().of(LAMP).orElseThrow().observed(request(MergeRequestState.MERGED), MAIN, TestHome.START));
         List<DealtWith.SettledRequest> merged = home.fleetSnapshot().snapshot().dealtWith().reviews();
-        home.tickACall().tick(review, Actor.PRIMARY);
+        home.tickACall().tick(review, Actor.PRIMARY, "");
 
         assertThat(merged).extracting(settled -> settled.task().id()).containsExactly(LAMP);
         assertThat(home.fleetSnapshot().snapshot().dealtWith().reviews()).isEmpty();
@@ -110,7 +110,7 @@ class TickACallTest {
     void listsTheNextRequestOfATaskAgainOnceItSettlesAlthoughTheEarlierOneWasTicked() {
         home.addTask().add(ship("fit-lamp", "Fit the lamp"), Actor.PRIMARY);
         home.deliveries().save(Delivery.of(LAMP, request(MergeRequestState.CLOSED), MAIN, TestHome.START));
-        home.tickACall().tick(CallKey.parse("review:fit-lamp"), Actor.CAPTAIN);
+        home.tickACall().tick(CallKey.parse("review:fit-lamp"), Actor.CAPTAIN, "");
 
         home.deliveries().save(Delivery.of(LAMP, nextRequest(), MAIN, TestHome.START.plus(Duration.ofHours(1))));
 
@@ -126,7 +126,7 @@ class TickACallTest {
 
         home.boards().update(armed.ended(TestHome.START));
         List<DealtWith.SettledBoard> ended = home.fleetSnapshot().snapshot().dealtWith().boards();
-        home.tickACall().tick(board, Actor.CAPTAIN);
+        home.tickACall().tick(board, Actor.CAPTAIN, "");
 
         assertThat(ended).extracting(endedBoard -> endedBoard.board().id()).containsExactly(armed.id());
         assertThat(home.fleetSnapshot().snapshot().dealtWith().boards()).isEmpty();
@@ -139,11 +139,11 @@ class TickACallTest {
         Board armed = home.boards().arm(new TaskId("lantern"), file.toString(), BoardRounds.asking(2), TestHome.START);
         CallKey board = callOf(armed);
 
-        assertThatThrownBy(() -> home.tickACall().tick(board, Actor.CAPTAIN)).isInstanceOf(Refusal.class)
+        assertThatThrownBy(() -> home.tickACall().tick(board, Actor.CAPTAIN, "")).isInstanceOf(Refusal.class)
                 .hasMessageContaining(board + " still waits on the captain");
         home.boards().update(armed.answeredOnceMore());
         FleetSnapshot roundAnswered = home.fleetSnapshot().snapshot();
-        home.tickACall().tick(board, Actor.CAPTAIN);
+        home.tickACall().tick(board, Actor.CAPTAIN, "");
         FleetSnapshot ticked = home.fleetSnapshot().snapshot();
         Board askingAgain = home.postBoardRound().post(file, BoardRounds.LINK, 1, Actor.PRIMARY);
         FleetSnapshot laterRound = home.fleetSnapshot().snapshot();
@@ -200,11 +200,11 @@ class TickACallTest {
                 TestHome.START);
         CallKey board = CallKey.parse("board:" + armed.id());
 
-        assertThatThrownBy(() -> home.tickACall().tick(board, Actor.CAPTAIN)).isInstanceOf(Refusal.class)
+        assertThatThrownBy(() -> home.tickACall().tick(board, Actor.CAPTAIN, "")).isInstanceOf(Refusal.class)
                 .satisfies(refused -> assertThat(((Refusal) refused).rule()).isEqualTo(Rule.TICKED_WHEN_DEALT_WITH));
         answerTheLampDecision();
         List<DealtWith.SettledBoard> decided = home.fleetSnapshot().snapshot().dealtWith().boards();
-        home.tickACall().tick(board, Actor.CAPTAIN);
+        home.tickACall().tick(board, Actor.CAPTAIN, "");
 
         assertThat(decided).extracting(settled -> settled.board().id()).containsExactly(armed.id());
         assertThat(home.fleetSnapshot().snapshot().dealtWith().boards()).isEmpty();
@@ -217,11 +217,11 @@ class TickACallTest {
         home.addTask().add(ship("lantern", "Rework the lantern"), Actor.PRIMARY);
         Board armed = home.boards().arm(new TaskId("lantern"), boardFile().toString(), BoardRounds.binding(new DecisionNumber(58)), TestHome.START);
         home.receiveBoardFeedback().receive(armed.id(), new BoardFeedback.ClosedEmpty());
-        home.tickACall().tick(callOf(armed), Actor.CAPTAIN);
+        home.tickACall().tick(callOf(armed), Actor.CAPTAIN, "");
 
         answerTheLampDecision();
         List<DealtWith.Answered> answered = home.fleetSnapshot().snapshot().dealtWith().decisions();
-        home.tickACall().tick(D58, Actor.CAPTAIN);
+        home.tickACall().tick(D58, Actor.CAPTAIN, "");
 
         assertThat(answered).extracting(decision -> decision.decision().number()).containsExactly(new DecisionNumber(58));
         assertThat(home.fleetSnapshot().snapshot().dealtWith().isEmpty()).isTrue();
@@ -235,9 +235,9 @@ class TickACallTest {
 
         answerTheLampDecision();
         List<DealtWith.Answered> beforeTheBoardsTick = home.fleetSnapshot().snapshot().dealtWith().decisions();
-        home.tickACall().tick(callOf(armed), Actor.CAPTAIN);
+        home.tickACall().tick(callOf(armed), Actor.CAPTAIN, "");
         List<DealtWith.Answered> afterTheBoardsTick = home.fleetSnapshot().snapshot().dealtWith().decisions();
-        home.tickACall().tick(D58, Actor.CAPTAIN);
+        home.tickACall().tick(D58, Actor.CAPTAIN, "");
 
         assertThat(beforeTheBoardsTick).extracting(decision -> decision.decision().number()).containsExactly(new DecisionNumber(58));
         assertThat(afterTheBoardsTick).extracting(decision -> decision.decision().number()).containsExactly(new DecisionNumber(58));
@@ -246,8 +246,8 @@ class TickACallTest {
 
     @Test
     void knowsNoCallThatIsNotOnTheList() {
-        assertThatThrownBy(() -> home.tickACall().tick(CallKey.parse("board:41"), Actor.CAPTAIN)).isInstanceOf(UnknownCall.class);
-        assertThatThrownBy(() -> home.tickACall().tick(CallKey.parse("review:fit-lamp"), Actor.CAPTAIN)).isInstanceOf(UnknownCall.class);
+        assertThatThrownBy(() -> home.tickACall().tick(CallKey.parse("board:41"), Actor.CAPTAIN, "")).isInstanceOf(UnknownCall.class);
+        assertThatThrownBy(() -> home.tickACall().tick(CallKey.parse("review:fit-lamp"), Actor.CAPTAIN, "")).isInstanceOf(UnknownCall.class);
     }
 
     private void answerTheLampDecision() {
@@ -256,7 +256,8 @@ class TickACallTest {
     }
 
     private Path boardFile() throws IOException {
-        return Files.writeString(directory.resolve("board.html"), "<!doctype html>\n").toRealPath();
+        Path taskDirectory = Files.createDirectories(home.home().taskDirectory(new TaskId("lantern")));
+        return Files.writeString(taskDirectory.resolve("board.html"), "<!doctype html>\n").toRealPath();
     }
 
     private static CallKey callOf(Board board) {
@@ -267,7 +268,7 @@ class TickACallTest {
         home.addTask().add(ship("lantern", "Rework the lantern"), Actor.PRIMARY);
         Board answered = home.boards().arm(new TaskId("lantern"), file.toString(), BoardRounds.asking(1), TestHome.START).answeredOnceMore();
         home.boards().update(answered);
-        home.tickACall().tick(callOf(answered), Actor.CAPTAIN);
+        home.tickACall().tick(callOf(answered), Actor.CAPTAIN, "");
         assertThat(home.fleetSnapshot().snapshot().dealtWith().boards()).isEmpty();
         return answered;
     }

@@ -48,6 +48,7 @@ public enum Rule {
     TASK_DISPATCHED(RuleArea.TASK, "A task's worker, brief and copy exist only once it is dispatched."),
     ANSWERED_ONCE(RuleArea.DECISION, "A decision is answered once, and a new question is a new decision."),
     CAPTAIN_VOICE(RuleArea.DECISION, "What reaches the captain speaks in outcomes, not in internal labels (I-22)."),
+    OVERTAKEN_BY_ANOTHER(RuleArea.DECISION, "A decision closes as overtaken only by another decision, on the captain's words."),
     TICKET_CHOICE(RuleArea.DECISION, "The captain's ticket choice is one of the options offered."),
     TICKED_WHEN_DEALT_WITH(RuleArea.DECISION, "An entry leaves the captain's list only when ticked, and is ticked only once it no longer waits."),
     WAITS_MET(RuleArea.DISPATCH, "A task is dispatched only once each task it waits for is merged or landed, as its wait names."),
@@ -82,7 +83,11 @@ public enum Rule {
             + " before it on its task validated."),
     REVIEW_REPORT(RuleArea.DELIVERY, "A review is reported once, by the reviewer of a running review, as findings that each name a severity, a"
             + " description and an action."),
+    VALIDATION_ANSWER(RuleArea.DELIVERY, "A finding of a validation of record is answered once by its task's worker, as fixed after a commit on top"
+            + " or dismissed with a reason, never an ask-captain finding dismissed, and the next validation starts only once every fix finding is"
+            + " answered."),
     NOT_MERGED_YET(RuleArea.DELIVERY, "A merged request is followed, never delivered again."),
+    STEPS_AFTER_LANDING(RuleArea.DELIVERY, "A merged task's steps after the merge stay on the captain's list until he says he did each one."),
     DELIVERY_RECORDED(RuleArea.DELIVERY, "Only a recorded delivery is followed."),
     REQUEST_FOLLOWED(RuleArea.DELIVERY, "A merge is followed only in the registered repository, and only once the forge shows it merged into the base branch."),
     OUTGOING_CLEAN(RuleArea.PUBLISH, "Nothing outgoing carries a secret, a denied term, a personal path, a network address, a SNAPSHOT version or, for a project other than EDI, internal vocabulary."),
@@ -95,9 +100,10 @@ public enum Rule {
     SCOUT_REPORT(RuleArea.CLEANUP, "A scout is cleaned up only once its done was accepted and its report exists."),
     NO_WORKER_AT_WORK(RuleArea.CLEANUP, "A copy is retired only once no worker works in it."),
     CHANGE_MATCHES_ITS_BRIEF(RuleArea.MECHANICAL, "A mechanical change is accepted only when its diff matches its brief and its verify command passes."),
-    OWN_TASK_BOARD(RuleArea.BOARD, "A worker arms boards for its own task only."),
+    OWN_TASK_BOARD(RuleArea.BOARD, "A board is armed by its own task's worker, and by the primary only once that worker is gone."),
     BOARD_FILE(RuleArea.BOARD, "A research board is an existing file in its task's directory, armed once."),
     OPEN_CARD(RuleArea.BOARD, "A board round answers a decision that waits on the captain only with that very card."),
+    NAMED_DECISION_BOUND(RuleArea.BOARD, "A board that names an open decision binds it, so the captain's answer there reaches it."),
     ROUND_SHAPE(RuleArea.BOARD, "A board round names its link and puts a question or a decision before the captain."),
     BOARD_LISTENING(RuleArea.BOARD, "A round is posted only to a board that still listens."),
     BOARD_ANSWER(RuleArea.BOARD, "A board's answer settles a decision only when it answers that decision's card."),

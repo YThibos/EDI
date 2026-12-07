@@ -114,7 +114,7 @@ class WaitControllerTest {
             assertThat(second.body()).contains("already live as edi wait --follow in process " + ProcessHandle.current().pid());
             assertThat(woken.statusCode()).isEqualTo(200);
             assertThat(woken.headers().firstValue("EDI-Wakes")).hasValueSatisfying(numbers -> assertThat(numbers).matches("\\d+"));
-            assertThat(woken.body()).startsWith("EDI wake: ").contains("held-wake#1 needs a decision: (buoy) Bell or whistle?")
+            assertThat(woken.body()).startsWith("EDI wake: ").contains("held-wake#1 needs a decision: (buoy) the worker's words: \"Bell or whistle?\"")
                     .endsWith("Handle these; the wake stream keeps running and prints the next.\n");
         }
     }

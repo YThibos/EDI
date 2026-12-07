@@ -83,7 +83,7 @@ class BoardTest {
         BoardPrompt choice = prompt("D58: option=A; note: LED", Map.of("decision", "D58", "option", "A"));
 
         assertThat(board.answeredOnceMore().answersIn(round(choice), LAMP_CARDS, ANSWERED))
-                .containsExactly(new BoardAnswer(board.id(), 1, D58, "D58: option=A; note: LED", new OptionKey('A'), ANSWERED, null, null));
+                .containsExactly(new BoardAnswer(board.id(), 1, D58, "D58: option=A; note: LED", new OptionKey('A'), null, ANSWERED, null, null));
     }
 
     @Test
@@ -92,7 +92,7 @@ class BoardTest {
         BoardPrompt otherQuestion = prompt("Deck colour: option A", Map.of("question", "deck-colour", "answer", "A"));
 
         assertThat(board.answeredOnceMore().answersIn(round(choice, otherQuestion), LAMP_CARDS, ANSWERED))
-                .containsExactly(new BoardAnswer(board.id(), 1, D59, "Spare bulbs decision: option B", new OptionKey('B'), ANSWERED, null, null));
+                .containsExactly(new BoardAnswer(board.id(), 1, D59, "Spare bulbs decision: option B", new OptionKey('B'), null, ANSWERED, null, null));
     }
 
     @Test
@@ -118,12 +118,34 @@ class BoardTest {
     }
 
     @Test
-    void recordsWordsThatChooseNoOptionAsTheCaptainsFreeTextAnswer() {
+    void readsWordsThatChooseNoOptionAsAnAnswerThatChoosesNone() {
         BoardPrompt pronoun = prompt("D58 I prefer B, it is simpler", Map.of());
 
         assertThat(board.answeredOnceMore().answersIn(round(pronoun), LAMP_CARDS, ANSWERED))
                 .extracting(BoardAnswer::decision, BoardAnswer::option, BoardAnswer::verbatim)
                 .containsExactly(tuple(D58, null, "D58 I prefer B, it is simpler"));
+    }
+
+    @Test
+    void readsTheDecisionThatOvertakesTheBoundOneFromTheContextOfTheChoiceThatClosesIt() {
+        BoardPrompt closing = prompt("Close D58 as overtaken: yes", Map.of("decision", "D58", "overtakenBy", " D59 "));
+        BoardPrompt notANumber = prompt("Close D58 as overtaken: yes", Map.of("decision", "D58", "overtakenBy", "the spare bulbs one"));
+
+        assertThat(board.answeredOnceMore().answersIn(round(closing), LAMP_CARDS, ANSWERED))
+                .extracting(BoardAnswer::decision, BoardAnswer::option, BoardAnswer::overtakenBy)
+                .containsExactly(tuple(D58, null, D59));
+        assertThat(board.answeredOnceMore().answersIn(round(notANumber), LAMP_CARDS, ANSWERED))
+                .extracting(BoardAnswer::overtakenBy)
+                .containsOnlyNulls();
+    }
+
+    @Test
+    void refusesToCloseItsDecisionWithAnAnswerThatChoosesNoOptionAndNamesNoOvertaker() {
+        BoardAnswer wordsOnly = board.answeredOnceMore().answersIn(round(prompt("D58 No, keep it open", Map.of())), LAMP_CARDS, ANSWERED).getFirst();
+
+        assertThatThrownBy(wordsOnly::requireAClosingChoice).isInstanceOf(Refusal.class)
+                .hasMessage("D58 was not closed: the board's answer chose none of its options and named no decision that overtook it; the primary "
+                        + "reads the captain's words and answers D58, closes it as overtaken or keeps it in the chat.");
     }
 
     @Test

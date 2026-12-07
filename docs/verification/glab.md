@@ -1,7 +1,7 @@
 # The GitLab command: the calls EDI makes
 
 Verified on glab 1.106.0 (`glab --version`) on WSL2 Ubuntu 24.04, 16/10/2026, against an on-premises GitLab.
-Every call was read-only; `glab mr create` is exercised against a recording stand-in in the tests, never against the forge.
+Every call was read-only; `glab mr create` and `glab mr update` are exercised against a recording stand-in in the tests, never against the forge.
 
 | Call | Result on 1.106.0 |
 |---|---|

@@ -42,7 +42,7 @@ public class PublicationTargets {
     }
 
     public void requireRegistered(Path repository, String remoteUrl, OutgoingChanges changes) {
-        projectCopiedTo(repository).ifPresent(project -> {
+        projectHeldIn(repository).ifPresent(project -> {
             RegisteredForge forge = project.requireForge();
             forge.requirePublicationAt(remoteUrl);
             requireTheWorkflowScope(forge, changes);
@@ -61,13 +61,17 @@ public class PublicationTargets {
     }
 
     public OwnNames ownNamesOf(Path repository) {
-        return projectCopiedTo(repository).or(() -> projectClonedTo(repository)).map(this::ownNamesOf).orElseGet(OwnNames::none);
+        return projectHeldIn(repository).map(this::ownNamesOf).orElseGet(OwnNames::none);
     }
 
     public boolean publishesToAProjectsReaders(Path repository) {
-        return projectCopiedTo(repository).or(() -> projectClonedTo(repository))
+        return projectHeldIn(repository)
                 .filter(project -> !project.project().name().isEdiItself())
                 .isPresent();
+    }
+
+    private Optional<ProjectEntry> projectHeldIn(Path repository) {
+        return projectCopiedTo(repository).or(() -> projectClonedTo(repository));
     }
 
     private Optional<ProjectName> projectWithACopyAt(Path real) {

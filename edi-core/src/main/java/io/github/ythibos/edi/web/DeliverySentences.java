@@ -1,7 +1,10 @@
 package io.github.ythibos.edi.web;
 
+import java.util.stream.Collectors;
+
 import io.github.ythibos.edi.application.delivery.DeliverDraft.DeliveredDraft;
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
+import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.tracker.StoryPush;
 
@@ -22,7 +25,7 @@ final class DeliverySentences {
         String cleanUp = work.cleanUp().done()
                 ? work.task() + " is cleaned up and done."
                 : work.task() + " is not cleaned up yet: " + work.cleanUp().refusal();
-        return merge + "; " + cleanUp + work.story().map(DeliverySentences::storyLine).orElse("");
+        return merge + "; " + cleanUp + work.story().map(DeliverySentences::storyLine).orElse("") + stepsOf(work);
     }
 
     private static String storyLine(StoryPush push) {
@@ -32,6 +35,18 @@ final class DeliverySentences {
             case StoryPush.Failed failed -> "The push of the story of " + failed.key() + " failed, and is recorded on the task and in the turn report: "
                     + failed.because();
         };
+    }
+
+    private static String stepsOf(MergedWork work) {
+        if (work.stepsAfterLanding().isEmpty()) {
+            return "";
+        }
+        String steps = work.stepsAfterLanding().stream().map(DeliverySentences::stepOf).collect(Collectors.joining("\n"));
+        return "\nThe captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message:\n" + steps;
+    }
+
+    private static String stepOf(StepAfterLanding step) {
+        return "  " + step.call() + "  " + step.text();
     }
 
     static String cleanedUp(Task task) {

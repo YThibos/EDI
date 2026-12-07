@@ -1,6 +1,8 @@
 package io.github.ythibos.edi.domain.decision;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
@@ -45,8 +47,23 @@ public record DecisionCard(String title, String context, List<DecisionOption> op
         return title.equals(other.title);
     }
 
+    public Optional<String> firstOptionDifferingFrom(DecisionCard other) {
+        if (options.size() != other.options.size()) {
+            return Optional.of("it offers " + options.size() + " options, not " + other.options.size());
+        }
+        return IntStream.range(0, options.size())
+                .filter(position -> !options.get(position).equals(other.options.get(position)))
+                .mapToObj(position -> "its option " + (position + 1) + " is " + wordingOf(options.get(position))
+                        + ", not " + wordingOf(other.options.get(position)))
+                .findFirst();
+    }
+
     public boolean authorises(OptionKey chosen, CaptainWordAct act) {
         return options.stream().anyMatch(option -> option.key().equals(chosen) && option.authorises(act));
+    }
+
+    public String statement() {
+        return String.join("\n", title, context, recommendation.why());
     }
 
     public String wording() {
@@ -55,5 +72,9 @@ public record DecisionCard(String title, String context, List<DecisionOption> op
 
     private static boolean offers(List<DecisionOption> options, OptionKey key) {
         return options.stream().anyMatch(option -> option.key().equals(key));
+    }
+
+    private static String wordingOf(DecisionOption option) {
+        return option.key() + " \"" + option.text() + "\"" + (option.authorises() == null ? "" : " authorising " + option.authorises().word());
     }
 }

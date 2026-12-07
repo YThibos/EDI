@@ -14,7 +14,7 @@ public final class ForgeStandIns {
             place='%s'
             printf '%%s\\n' "$*" >> "$place/calls.log"
             printf '%%s\\n' "${GH_TOKEN:-none}" >> "$place/tokens.log"
-            if [ "$1 $2" = "pr create" ]; then
+            if [ "$1 $2" = "pr create" ] || [ "$1 $2" = "pr edit" ]; then
                 cat > "$place/body.txt"
             fi
             answer="$place/answers/$1-$2"

@@ -25,6 +25,7 @@ import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ParkedTask;
 import io.github.ythibos.edi.application.fleet.ReadyForReview;
+import io.github.ythibos.edi.application.fleet.StepAfterLandingWaiting;
 import io.github.ythibos.edi.application.fleet.TaskLinks;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.application.fleet.WorkerQuestion;
@@ -62,6 +63,7 @@ import io.github.ythibos.edi.web.console.ConsoleSitrep.Recommendation;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Review;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.SettledBoard;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.SettledReview;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.Step;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Question;
 import io.github.ythibos.edi.web.presence.PresenceWords;
 import io.github.ythibos.edi.web.text.WaitingWords;
@@ -99,6 +101,7 @@ public class SitrepConsolePresenter {
                 fleet.waiting().decisions().stream().map(SitrepConsolePresenter::card).toList(),
                 fleet.waiting().boards().stream().map(SitrepConsolePresenter::board).toList(),
                 fleet.waiting().reviews().stream().map(ready -> review(ready, notes)).toList(),
+                fleet.waiting().stepsAfterLanding().stream().map(SitrepConsolePresenter::step).toList(),
                 fleet.waiting().workerQuestions().stream().map(SitrepConsolePresenter::workerQuestion).toList(),
                 dealtWithShown(fleet.dealtWith(), notes),
                 fleet.ongoing().stream().map(ongoing -> ongoing(ongoing, fleet)).toList(),
@@ -138,6 +141,7 @@ public class SitrepConsolePresenter {
                         fleet.waiting().decisions().stream().map(OpenDecision::task),
                         fleet.waiting().boards().stream().map(WaitingBoard::task),
                         fleet.waiting().reviews().stream().map(ReadyForReview::task),
+                        fleet.waiting().stepsAfterLanding().stream().map(StepAfterLandingWaiting::task),
                         fleet.dealtWith().decisions().stream().map(DealtWith.Answered::task),
                         fleet.dealtWith().boards().stream().map(DealtWith.SettledBoard::task),
                         fleet.dealtWith().reviews().stream().map(SettledRequest::task),
@@ -193,6 +197,12 @@ public class SitrepConsolePresenter {
         Task task = ready.task();
         return new Review(task.id().value(), task.intake().title(), projectsOf(task), ready.delivery().address().url(), ready.delivery().stackedOn(),
                 afterLanding(task, notes));
+    }
+
+    private static Step step(StepAfterLandingWaiting waiting) {
+        Task task = waiting.task();
+        return new Step(waiting.step().call().toString(), task.id().value(), task.intake().title(), projectsOf(task), waiting.step().number(),
+                waiting.step().text());
     }
 
     private static AfterLanding afterLanding(Task task, Map<TaskId, DeliveryNote> notes) {

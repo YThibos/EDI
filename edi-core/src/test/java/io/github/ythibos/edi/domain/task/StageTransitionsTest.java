@@ -271,12 +271,12 @@ class StageTransitionsTest {
 
         @Test
         void retiresALandedShipWithNothingLeftBehind() {
-            assertThat(SHIP.move(TaskStage.LANDED, new CleanUp(Set.of(), false)).to()).isEqualTo(TaskStage.RETIRED);
+            assertThat(SHIP.move(TaskStage.LANDED, new CleanUp(Set.of(), false, CleanUp.BY_HAND)).to()).isEqualTo(TaskStage.RETIRED);
         }
 
         @Test
         void refusesACleanUpThatLeftSomethingBehind() {
-            CleanUp partial = new CleanUp(Set.of(Leftover.BOARD, Leftover.COPY), false);
+            CleanUp partial = new CleanUp(Set.of(Leftover.BOARD, Leftover.COPY), false, CleanUp.BY_HAND);
 
             assertThatThrownBy(() -> SHIP.move(TaskStage.LANDED, partial)).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp stays landed: its isolated copy is not retired; a board is not retired.");
@@ -284,24 +284,24 @@ class StageTransitionsTest {
 
         @Test
         void refusesAShipThatHasNotLanded() {
-            assertThatThrownBy(() -> SHIP.move(TaskStage.MERGED, new CleanUp(Set.of(), true))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SHIP.move(TaskStage.MERGED, new CleanUp(Set.of(), true, CleanUp.BY_HAND))).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp is merged, and a task becomes retired only from landed.");
         }
 
         @Test
         void retiresADeliveredScoutWithItsReport() {
-            assertThat(SCOUT.move(TaskStage.DELIVERED, new CleanUp(Set.of(), true)).to()).isEqualTo(TaskStage.RETIRED);
+            assertThat(SCOUT.move(TaskStage.DELIVERED, new CleanUp(Set.of(), true, CleanUp.BY_HAND)).to()).isEqualTo(TaskStage.RETIRED);
         }
 
         @Test
         void refusesAScoutWithoutItsReport() {
-            assertThatThrownBy(() -> SCOUT.move(TaskStage.DELIVERED, new CleanUp(Set.of(), false))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SCOUT.move(TaskStage.DELIVERED, new CleanUp(Set.of(), false, CleanUp.BY_HAND))).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp stays delivered: its report.md is not filed.");
         }
 
         @Test
         void refusesAScoutThatHasNotDelivered() {
-            assertThatThrownBy(() -> SCOUT.move(TaskStage.WORKING, new CleanUp(Set.of(), true))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SCOUT.move(TaskStage.WORKING, new CleanUp(Set.of(), true, CleanUp.BY_HAND))).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp is working, and a task becomes retired only from delivered.");
         }
     }

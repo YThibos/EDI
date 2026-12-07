@@ -22,6 +22,8 @@ import io.github.ythibos.edi.domain.event.DomainEvent.CloneRefreshed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ContextLimitReached;
 import io.github.ythibos.edi.domain.event.DomainEvent.CallTicked;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionAnswered;
+import io.github.ythibos.edi.domain.event.DomainEvent.DecisionKeptOpen;
+import io.github.ythibos.edi.domain.event.DomainEvent.DecisionMaybeOvertaken;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionRaised;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionRoundClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.DeclaredWaitEnded;
@@ -30,8 +32,11 @@ import io.github.ythibos.edi.domain.event.DomainEvent.DeliveryRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.DispatchDeferred;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftMerged;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftOpened;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftRecorded;
+import io.github.ythibos.edi.domain.event.DomainEvent.FindingsAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.FindingsRaised;
 import io.github.ythibos.edi.domain.event.DomainEvent.FollowUpHeldBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.HeavyRunsAtOnce;
@@ -69,6 +74,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.StoryPushed;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskAdded;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskAdopted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCleanedUp;
+import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCostRecorded;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCostRecounted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskDispatched;
@@ -108,6 +114,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.WorkerQuestionUnanswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerTurnEnded;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
+import io.github.ythibos.edi.domain.status.WorkerWords;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
 public final class WakeRule {
@@ -137,15 +144,16 @@ public final class WakeRule {
             case WorkerBusyTooLong busy -> Optional.of(new Wake(WakeKind.BUSY_TOO_LONG, busy.task(), busy.worker(), "", busy.busySince()));
             case HeavyRunsAtOnce atOnce -> wake(WakeKind.HEAVY_RUNS_AT_ONCE, atOnce, atOnce.worker(), runsOf(atOnce));
             case DeclaredWaitEnded ended -> Optional.of(new Wake(WakeKind.WAIT_ENDED, ended.task(), ended.worker(),
-                    ended.pause().text(), ended.pause().until()));
+                    WorkerWords.quoted(ended.pause().text()), ended.pause().until()));
             case WorkerQuestionUnanswered unanswered -> Optional.of(new Wake(WakeKind.QUESTION_UNANSWERED, unanswered.task(), unanswered.worker(),
-                    "(" + unanswered.question().key() + ") " + unanswered.question().text(), unanswered.askedAt()));
+                    "(" + unanswered.question().key() + ") " + WorkerWords.quoted(unanswered.question().text()), unanswered.askedAt()));
             case HoldDateArrived due -> wake(WakeKind.HOLD_DUE, due, null, due.until().toString());
             case DraftMerged merged -> wake(WakeKind.DRAFT_MERGED, merged, null, merged.address().url());
             case DraftClosed closed -> wake(WakeKind.DRAFT_CLOSED, closed, null, closed.address().url());
             case BranchDeliveryFailed failed -> wake(WakeKind.DELIVERY_FAILED, failed, null, failed.because());
             case ChangeNotApplied notApplied -> wake(WakeKind.DELIVERY_FAILED, notApplied, null, notApplied.because());
             case CleanupRefused refused -> wake(WakeKind.CLEANUP_REFUSED, refused, null, String.join("; ", refused.findings()));
+            case TaskRetiredOnItsOwn retired -> wake(retiredKindOf(retired), retired, null, retired.reason());
             case FollowUpHeldBack heldBack -> wake(WakeKind.FOLLOW_UP_HELD_BACK, heldBack, null, heldBackOf(heldBack));
             case DecisionRaised raised -> wake(WakeKind.DECISION_RAISED, raised, null, raised.number() + " " + raised.card().title());
             case DecisionRoundClosed closed -> wake(WakeKind.DECISION_ROUND, closed, null, closed.number() + " " + closed.title());
@@ -155,7 +163,8 @@ public final class WakeRule {
             case DecisionAnswered answered -> wake(WakeKind.DECISION_ANSWERED, answered, null,
                     answered.number() + " in the " + answered.answer().channel().word() + ": " + answered.answer().verbatim());
             case RecheckAsked asked -> wake(WakeKind.RECHECK_ASKED, asked, null, recheckOf(asked));
-            case BoardAnswered answered -> wake(WakeKind.BOARD_ANSWERED, answered, null, roundOf(answered));
+            case DecisionMaybeOvertaken maybe -> wake(WakeKind.MAYBE_OVERTAKEN, maybe, null, overtakingOf(maybe));
+            case BoardAnswered answered -> wake(boardAnsweredKindOf(answered), answered, null, roundOf(answered));
             case BoardAnswerRefused refused -> wake(WakeKind.BOARD_ANSWER_REFUSED, refused, null, refusalOf(refused));
             case BoardReceiptNotSent unsent -> wake(WakeKind.BOARD_RECEIPT_NOT_SENT, unsent, null, receiptOf(unsent));
             case SliceDispatched dispatched -> wake(WakeKind.SLICE_DISPATCHED, dispatched, dispatched.worker(),
@@ -168,12 +177,12 @@ public final class WakeRule {
                     WorkerNotified _, WorkerSessionEnded _, WorkerTurnEnded _, WorkerStoppedOnAnError _, LimitResumeTyped _, RecoveryChosen _, RecoveryFailed _,
                     WorkerStopRequested _, RecoveryCostRecorded _, DeliveryRefused _, DraftRecorded _, DraftOpened _, RequestTextRefused _, CloneRefreshed _,
                     ChangeAppliedToCaptain _, TaskCleanedUp _, TaskCostRecorded _, TaskCostRecounted _, PipelineRunSeen _, PipelineRunFinished _,
-                    ValidationStarted _, StageFinished _, FindingsRaised _, ValidationPassed _, ValidationFailed _,
+                    ValidationStarted _, StageFinished _, FindingsRaised _, FindingsAnswered _, ValidationPassed _, ValidationFailed _,
                     ReviewerLaunched _, ReviewerParked _, ReviewerResumed _,
                     TicketCreated _, TicketChoiceRefused _, TicketAddedToSprint _, TicketLinked _, TicketTransitioned _,
                     StoryPushed _, StoryNotPushed _, ResearchQueuedFirst _,
                     ReviewCounted _, BoardArmed _, BoardRoundPosted _, BoardClosed _, BoardRetired _, CaptainSaid _, ScoutPromoted _, SlicePlanned _, TaskDropped _,
-                    WorkDiscarded _, TaskImported _, TaskAdopted _ -> Optional.empty();
+                    WorkDiscarded _, TaskImported _, TaskAdopted _, StepsAfterLandingListed _, StepAfterLandingClosed _, DecisionKeptOpen _ -> Optional.empty();
         };
     }
 
@@ -187,13 +196,33 @@ public final class WakeRule {
                 .collect(Collectors.joining(" and "));
     }
 
+    private static WakeKind retiredKindOf(TaskRetiredOnItsOwn retired) {
+        return retired.promotionOwed() ? WakeKind.RETIRED_OWING_ITS_PROMOTION : WakeKind.RETIRED_ON_ITS_OWN;
+    }
+
     private static String heldBackOf(FollowUpHeldBack heldBack) {
-        return heldBack.notLanded().stream().map(commit -> commit.shortId() + " \"" + commit.subject() + "\"").collect(Collectors.joining(", "))
+        return heldBack.notLanded().stream().map(commit -> commit.shortId() + " " + WorkerWords.quoted(commit.subject())).collect(Collectors.joining(", "))
                 + ", while it is held: " + heldBack.heldBy();
     }
 
     private static String recheckOf(RecheckAsked asked) {
         return asked.note().isEmpty() ? asked.number().toString() : asked.number() + " (\"" + asked.note() + "\")";
+    }
+
+    private static String overtakingOf(DecisionMaybeOvertaken maybe) {
+        return maybe.number() + " is still open, and the answer to " + maybe.namedBy() + " names it: " + closingOf(maybe) + "; otherwise edi decision keep "
+                + maybe.number() + " --despite " + maybe.namedBy() + " keeps it open";
+    }
+
+    private static String closingOf(DecisionMaybeOvertaken maybe) {
+        return maybe.asksForTheTicket()
+                ? maybe.number() + " chooses the ticket of " + maybe.task() + ", so if that answer settled it, key the task with edi task key " + maybe.task()
+                        + " <KEY> or drop it with edi task drop " + maybe.task() + " on the captain's drop word"
+                : "if that answer settled it, edi decision answer " + maybe.number() + " --overtaken-by " + maybe.namedBy() + " closes it on the captain's words";
+    }
+
+    private static WakeKind boardAnsweredKindOf(BoardAnswered answered) {
+        return answered.workerGone() ? WakeKind.BOARD_ANSWERED_WORKER_GONE : WakeKind.BOARD_ANSWERED;
     }
 
     private static String roundOf(BoardAnswered answered) {
@@ -224,7 +253,7 @@ public final class WakeRule {
             case WORKING, PAUSED, RESOLVED -> null;
         };
         String key = report.key() == null ? "" : "(" + report.key() + ") ";
-        return kind == null ? Optional.empty() : wake(kind, reported, reported.worker(), key + report.text());
+        return kind == null ? Optional.empty() : wake(kind, reported, reported.worker(), key + WorkerWords.quoted(report.text()));
     }
 
     private static Optional<Wake> wake(WakeKind kind, DomainEvent event, WorkerId worker, String detail) {

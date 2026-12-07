@@ -107,7 +107,7 @@ A task takes its size from `edi task add --size`, or else from the `Size` row of
 `edi brief` and the dispatch's answer name the model and the rule that chose it, with the size it matched.
 A note that rewrites a live worker's brief keeps the model the worker was launched on, and names it "as at its launch" when the rules no longer choose it or no longer load.
 The `pipeline` entry names the model and effort of the validation pipeline's agent, and EDI writes it into the pipeline's own configuration at every worker launch ([pipeline-agent](decisions/pipeline-agent.md)).
-An effort in the file is `low`, `medium` or `high`; only the captain's word recorded on one task with `--for effort-above-high` lifts that task to `xhigh` or `max`, through `edi dispatch --override-effort`, never through the file.
+An effort in the file is `low`, `medium` or `high`; only the captain's word recorded on one task with `--for effort-above-high` lifts that task to `xhigh` or `max`, through `edi dispatch --override-effort`, and the same word recorded on a plan with `edi captain said --plan <plan> --for effort-above-high` lifts every slice of a plan that names such an effort, never through the file.
 `"researchFirst": true` on `implementation-unplanned` or `bugfix` plans that work in a research task first (see [Trackers and time](trackers-and-time.md)).
 
 ## The personal configuration

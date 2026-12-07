@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.decision.Decision;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.CaptainsWord;
 import io.github.ythibos.edi.domain.task.TaskId;
 
@@ -29,6 +30,10 @@ public final class CaptainsAuthority {
         return latest(Stream.concat(
                 heardOnTask(task, exchange, heard.words()).filter(word -> word.isFor(act)).map(CaptainsAuthority::said),
                 chosenInADialog(exchange, heard.answers(), answer -> answer.authorises(act, task, heard.knownTasks()))));
+    }
+
+    public static Optional<CaptainsWord> saidForActOnPlan(WorkKey plan, CaptainWordAct act, List<Authorisation> words) {
+        return latest(words.stream().filter(word -> word.concernsThePlan(plan)).filter(word -> word.isFor(act)).map(CaptainsAuthority::said));
     }
 
     public static Optional<CaptainsWord> onTheHome(CaptainWordAct act, Exchange exchange, Heard heard) {

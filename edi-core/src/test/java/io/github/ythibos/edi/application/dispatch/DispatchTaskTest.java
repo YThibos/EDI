@@ -104,7 +104,7 @@ class DispatchTaskTest {
         CaptainOverride captains = new CaptainOverride(new Route(new ModelId("claude-opus-5-5"), EffortLevel.MEDIUM), "the horn is subtle");
 
         String brief = home.dispatchTask().previewBrief(TaskReference.parse("fit-horn"),
-                new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), captains));
+                new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), captains), CallingSession.UNNAMED);
         DispatchOutcome outcome = home.dispatchTask().dispatch(TaskReference.parse("fit-horn"),
                 new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), captains), CallingSession.UNNAMED, Actor.PRIMARY);
 

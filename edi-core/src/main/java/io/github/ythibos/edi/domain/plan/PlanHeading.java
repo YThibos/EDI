@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.domain.plan;
 
 import java.util.Objects;
+import java.util.Optional;
 
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
 import io.github.ythibos.edi.domain.project.ProjectName;
@@ -18,6 +19,10 @@ public record PlanHeading(WorkKey key, String title, ProjectName project, String
         if (capacity < 1) {
             throw new IllegalArgumentException("The plan " + key + " works on at least one slice at a time: " + capacity);
         }
+    }
+
+    public Optional<EffortLevel> effortAboveTheCeiling() {
+        return Optional.ofNullable(effort).filter(EffortLevel::isAboveTheCeiling);
     }
 
     public PlanHeading goingBy(PlanGo given) {

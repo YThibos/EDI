@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.event.DomainEvent.FindingsAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.FindingsRaised;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
@@ -49,6 +50,8 @@ import io.github.ythibos.edi.domain.event.DomainEvent.CloneRefreshed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ContextLimitReached;
 import io.github.ythibos.edi.domain.event.DomainEvent.CallTicked;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionAnswered;
+import io.github.ythibos.edi.domain.event.DomainEvent.DecisionKeptOpen;
+import io.github.ythibos.edi.domain.event.DomainEvent.DecisionMaybeOvertaken;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionRaised;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionRoundClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.DeclaredWaitEnded;
@@ -81,6 +84,8 @@ import io.github.ythibos.edi.domain.event.DomainEvent.SliceNotDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SlicePlanned;
 import io.github.ythibos.edi.domain.event.DomainEvent.StageChanged;
 import io.github.ythibos.edi.domain.event.DomainEvent.StatusReported;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerAcknowledged;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerNotReceived;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerReceived;
@@ -89,6 +94,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.TaskAdded;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskAdopted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCleanedUp;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCostRecorded;
+import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCostRecounted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskDone;
@@ -287,6 +293,27 @@ public class EventLog {
                 .optional();
     }
 
+    public List<DomainEvent> stepEventsAfterMerges() {
+        return store.sql("select type, task_id, payload from event where type in (:types) order by sequence")
+                .param("types", List.of(StepsAfterLandingListed.class.getSimpleName(), StepAfterLandingClosed.class.getSimpleName()))
+                .query((row, _) -> stepEvent(row.getString("type"), new TaskId(row.getString("task_id")), json.readTree(row.getString("payload"))))
+                .list();
+    }
+
+    private static DomainEvent stepEvent(String type, TaskId task, JsonNode payload) {
+        return type.equals(StepsAfterLandingListed.class.getSimpleName())
+                ? new StepsAfterLandingListed(task, textsOf(payload.path("steps")))
+                : closedStep(task, payload);
+    }
+
+    private static List<String> textsOf(JsonNode array) {
+        return array.valueStream().map(text -> text.asString("")).toList();
+    }
+
+    private static StepAfterLandingClosed closedStep(TaskId task, JsonNode payload) {
+        return new StepAfterLandingClosed(task, payload.path("step").asInt(), payload.path("verbatim").asString());
+    }
+
     private static List<String> findingsOf(JsonNode payload) {
         return payload.path("findings").valueStream().map(finding -> finding.asString("")).toList();
     }
@@ -381,6 +408,8 @@ public class EventLog {
             case DraftOpened opened -> payload.put("url", opened.address().url());
             case DraftMerged merged -> payload.put("url", merged.address().url()).put("landedCommit", merged.landedCommit());
             case DraftClosed closed -> payload.put("url", closed.address().url());
+            case StepsAfterLandingListed listed -> withEach(payload, "steps", listed.steps());
+            case StepAfterLandingClosed closed -> payload.put("step", closed.step()).put("verbatim", closed.verbatim());
             case RequestTextRefused refused -> withEach(payload.put("url", refused.address().url()), "findings", refused.findings());
             case CloneRefreshed refreshed -> payload.put("project", refreshed.project().value()).put("commit", refreshed.commit());
             case ChangeAppliedToCaptain applied -> withEach(payload, "files", applied.files());
@@ -388,6 +417,7 @@ public class EventLog {
             case CleanupRefused refused -> withEach(payload, "findings", refused.findings());
             case FollowUpHeldBack heldBack -> withCommits(payload.put("heldBy", heldBack.heldBy()), heldBack.notLanded());
             case TaskCleanedUp _ -> payload;
+            case TaskRetiredOnItsOwn retired -> payload.put("reason", retired.reason()).put("promotionOwed", retired.promotionOwed());
             case TaskCostRecorded recorded -> withCost(payload, recorded.cost());
             case TaskCostRecounted recounted -> withRecount(payload, recounted);
             case PipelineRunSeen seen -> withRun(payload, seen.run());
@@ -397,6 +427,8 @@ public class EventLog {
                     .put("baseCommit", started.validation().baseCommit());
             case StageFinished finished -> withStage(withValidation(payload, finished.validation()), finished.stage());
             case FindingsRaised raised -> withFindings(withStage(withValidation(payload, raised.validation()), raised.stage()), raised.stage());
+            case FindingsAnswered answered -> withAnswer(withValidation(payload, answered.validation()).put("stage", answered.stage().word()),
+                    answered);
             case ValidationPassed passed -> withValidation(payload, passed.validation());
             case ValidationFailed failed -> withValidation(payload, failed.validation());
             case ReviewerLaunched launched -> withReviewer(withValidation(payload, launched.validation()), launched.reviewer());
@@ -420,13 +452,18 @@ public class EventLog {
             case ResearchQueuedFirst queued -> payload.put("research", queued.research().value()).put("category", queued.category().value());
             case ReviewCounted counted -> payload.put("rounds", counted.review().rounds()).put("findings", counted.review().findings());
             case RecheckAsked asked -> payload.put("number", asked.number().toString()).put("note", asked.note());
+            case DecisionMaybeOvertaken maybe -> payload.put("number", maybe.number().toString())
+                    .put("namedBy", maybe.namedBy().toString())
+                    .put("asksForTheTicket", maybe.asksForTheTicket());
+            case DecisionKeptOpen kept -> payload.put("number", kept.number().toString()).put("despite", kept.despite().toString());
             case BoardArmed armed -> withEach(payload.put("board", armed.board().value()).put("file", armed.file()), "bound",
                     armed.bound().stream().map(DecisionNumber::toString).toList());
             case BoardRoundPosted posted -> payload.put("board", posted.board().value()).put("link", posted.link()).put("questions", posted.questions());
             case BoardAnswered answered -> payload.put("board", answered.board().value())
                     .put("round", answered.round())
                     .put("prompts", answered.prompts())
-                    .put("sessionEnded", answered.sessionEnded());
+                    .put("sessionEnded", answered.sessionEnded())
+                    .put("workerGone", answered.workerGone());
             case BoardReceiptNotSent unsent -> payload.put("board", unsent.board().value())
                     .put("file", unsent.file())
                     .put("round", unsent.round())
@@ -541,8 +578,15 @@ public class EventLog {
                 .put("line", finding.line())
                 .put("description", finding.description())
                 .put("action", finding.action().word())
-                .put("rulesCommit", finding.rulesCommit()));
+                .put("rulesCommit", finding.rulesCommit())
+                .put("raisedAgainAfter", finding.raisedAgainAfter() == null ? null : finding.raisedAgainAfter().text()));
         return payload;
+    }
+
+    private static ObjectNode withAnswer(ObjectNode payload, FindingsAnswered answered) {
+        ArrayNode numbers = payload.putArray("findings");
+        answered.numbers().forEach(numbers::add);
+        return payload.put("answer", answered.answer().kind().word()).put("reason", answered.answer().reason());
     }
 
     private static ObjectNode withTokens(ObjectNode payload, TokenUsage tokens) {
@@ -582,9 +626,10 @@ public class EventLog {
     }
 
     private static ObjectNode withAnswer(ObjectNode payload, CaptainAnswer answer) {
-        return payload.put("verbatim", answer.verbatim())
+        payload.put("verbatim", answer.verbatim())
                 .put("option", Columns.textOf(answer.option()))
                 .put("interpretation", answer.interpretation())
                 .put("channel", answer.channel().word());
+        return answer.closesAsOvertaken() ? payload.put("overtakenBy", answer.overtakenBy().toString()) : payload;
     }
 }

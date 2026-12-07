@@ -4,9 +4,10 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.TaskId;
 
-public record Authorisation(UUID session, TaskId task, CaptainWordAct act, String verbatim, Instant saidAt) {
+public record Authorisation(UUID session, TaskId task, WorkKey plan, CaptainWordAct act, String verbatim, Instant saidAt) {
 
     public Authorisation {
         Objects.requireNonNull(session, "The captain's word is heard in a primary session.");
@@ -14,13 +15,23 @@ public record Authorisation(UUID session, TaskId task, CaptainWordAct act, Strin
         if (verbatim.isBlank()) {
             throw new IllegalArgumentException("The captain's word is the captain's own words.");
         }
-        if (act != null && task == null) {
-            throw new IllegalArgumentException("The captain's word for " + act.word() + " is on one task.");
+        if (task != null && plan != null) {
+            throw new IllegalArgumentException("The captain's word is on one task or on one plan, never both.");
+        }
+        if (act != null && task == null && plan == null) {
+            throw new IllegalArgumentException("The captain's word for " + act.word() + " is on one task or on one plan.");
+        }
+        if (plan != null && act == null) {
+            throw new IllegalArgumentException("The captain's word on the plan " + plan + " is for one act.");
         }
     }
 
     public boolean concernsTheHome() {
-        return task == null;
+        return task == null && plan == null;
+    }
+
+    public boolean concernsThePlan(WorkKey other) {
+        return other.equals(plan);
     }
 
     public boolean concerns(TaskId other) {
