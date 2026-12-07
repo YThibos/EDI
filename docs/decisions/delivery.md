@@ -26,7 +26,8 @@ These claims are checked when the done is reported, and for a mechanical task th
 `DeliverAcceptedWork` then delivers by mode, and for `report` runs `CleanUpTask` at once, since the report is the whole delivery and nothing waits for the captain.
 `local-branch` runs `git -C <captainCheckout> fetch <worktree> <branch>:<branch>`, which moves one ref forward or is refused, and records `BranchDeliveredToCaptain` only when the checkout's branch holds the copy's head (`CaptainCheckouts`).
 `local-apply` merges the base and the branch in memory with `git merge-tree`, writes the diff from the base to the result as `change.patch`, and applies it with `git apply` only when it touches no file with uncommitted work and deletes, renames or changes the mode of nothing; otherwise it records `ChangeNotApplied` with the patch's path.
-When the pipeline could not open the request, `edi deliver <task>` does it behind the same guards: the push checks of `PublishCheck.checkPush` ([publish-guard](publish-guard.md)), a draft only, the key and title as its title, a body without agent attribution (`DraftProposal`), and every claim above.
+On a project that EDI validates, a validation of record's Publish stage pushes the validated head and opens or updates the request ([validation-publish](validation-publish.md)), and while the task's latest validation of record passed, the done's delivered head is the head it published.
+When the pipeline could not open the request, or a validation did not publish, `edi deliver <task>` does it behind the same guards: the push checks of `PublishCheck.checkPush` ([publish-guard](publish-guard.md)), a draft only, the key and title as its title, a body without agent attribution (`DraftProposal`), and every claim above.
 The push itself is refused a SNAPSHOT version in any outgoing commit ([publish-guard](publish-guard.md)); the done checks the branch again, since a `local-branch` or `local-apply` delivery is never pushed.
 
 ## Why
@@ -73,3 +74,4 @@ Never for the merge authority; the claims are revisited when the pipeline itself
 - 03/11/2026: a module's parent reference to its own reactor's SNAPSHOT version no longer refuses a done (EDI-167).
 - 25/11/2026: the claims became the guard on the move to DELIVERED, which also refuses a copy with uncommitted paths and a pipeline run still at work (EDI-86).
 - 03/12/2026: a merged change needed a script run by hand on a test server, and its delivery note said so while the merge was recorded without anyone reading it out, so a `draft-review` done claims the note's "After the merge" section (EDI-267).
+- 04/12/2026: a validation of record publishes the head and opens or updates the request itself, its published head becomes the delivered head, and `edi deliver` stays for a task whose validation did not publish (EDI-147).

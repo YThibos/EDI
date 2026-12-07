@@ -149,6 +149,41 @@ class GitLabForgeTest {
     }
 
     @Test
+    void updatesTheTitleAndDescriptionOfAMergeRequestOnlyAsTheBoundAccountKeepingADraftADraft() throws IOException {
+        MergeRequestView draft = openRequest(true);
+        RequestText text = new RequestText("HRN-3 Fit the lamp", "The brass lamp.");
+        standIns.answering("api-user", "{\"username\":\"someone-else\"}");
+
+        assertThatThrownBy(() -> forge.updateText(FORGE, draft, text)).isInstanceOf(Refusal.class)
+                .hasMessageContaining("glab is logged in to forge.example.org as someone-else");
+        assertThat(standIns.calls()).noneMatch(call -> call.startsWith("mr update"));
+
+        standIns.answering("api-user", "{\"username\":\"example-owner\"}");
+        forge.updateText(FORGE, draft, text);
+        assertThat(standIns.calls()).last().isEqualTo("mr update 5 -R https://forge.example.org/team/harness --draft --title HRN-3 Fit the lamp"
+                + " --description The brass lamp. --yes");
+        forge.updateText(FORGE, openRequest(false), text);
+        assertThat(standIns.calls()).last().isEqualTo("mr update 5 -R https://forge.example.org/team/harness --title HRN-3 Fit the lamp"
+                + " --description The brass lamp. --yes");
+    }
+
+    private static MergeRequestView openRequest(boolean draft) {
+        return new MergeRequestView(new MergeRequestAddress(FORGE.repository(), 5), MergeRequestState.OPEN, draft, "feature/HRN-3", "main", "2222",
+                HeadChecks.UNDECIDED, null, null);
+    }
+
+    @Test
+    void requiresTheBoundAccountToBeTheOneGlabIsLoggedInAs() throws IOException {
+        standIns.answering("api-user", "{\"username\":\"someone-else\"}");
+        assertThatThrownBy(() -> forge.requireTheBoundAccount(FORGE)).isInstanceOf(Refusal.class)
+                .hasMessageContaining("glab is logged in to forge.example.org as someone-else");
+
+        standIns.answering("api-user", "{\"username\":\"example-owner\"}");
+        forge.requireTheBoundAccount(FORGE);
+        assertThat(standIns.calls()).last().isEqualTo("api user --hostname forge.example.org");
+    }
+
+    @Test
     void neitherNeedsAWorkflowScopeNorBindsGitTransport() {
         assertThat(forge.mayChangeWorkflows(FORGE)).isTrue();
         assertThat(forge.credentialHelperFor(FORGE)).isEmpty();
