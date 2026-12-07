@@ -28,16 +28,18 @@ public class PostBoardRound {
     private final DecisionStore decisions;
     private final WorkerPlaces places;
     private final BoardListeners listeners;
+    private final BoardDecisionNames decisionNames;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public PostBoardRound(BoardStore boards, DecisionStore decisions, WorkerPlaces places, BoardListeners listeners, EventLog events, Clock clock,
-            TransactionTemplate transaction) {
+    public PostBoardRound(BoardStore boards, DecisionStore decisions, WorkerPlaces places, BoardListeners listeners,
+            BoardDecisionNames decisionNames, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.boards = boards;
         this.decisions = decisions;
         this.places = places;
         this.listeners = listeners;
+        this.decisionNames = decisionNames;
         this.events = events;
         this.clock = clock;
         this.transaction = transaction;
@@ -54,6 +56,7 @@ public class PostBoardRound {
 
     private Board postedOn(Board listening, String link, int questions, Actor actor) {
         Board posted = listening.posted(new BoardRound(link, questions, listening.bindings()));
+        decisionNames.requireEveryOpenDecisionItNamesBound(posted);
         boards.postRound(posted);
         events.record(new BoardRoundPosted(posted.task(), posted.id(), posted.link(), posted.openQuestions()), actor, clock.now());
         return posted;
@@ -68,6 +71,7 @@ public class PostBoardRound {
         places.liveWorkerOf(ended.task()).ifPresent(scout -> refuseToTakeTheBoardFrom(scout, ended));
         Instant now = clock.now();
         Board armed = boards.arm(ended.task(), ended.file(), new BoardRound(link, questions, ended.bindingsOfOpenDecisions(decisions::get)), now);
+        decisionNames.requireEveryOpenDecisionItNamesBound(armed);
         events.record(new BoardArmed(armed.task(), armed.id(), armed.file(), armed.bound()), actor, now);
         return armed;
     }

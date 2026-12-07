@@ -234,6 +234,29 @@ class ApiTest {
     }
 
     @Test
+    void keepsADecisionAnotherAnswerNamesOpenOrClosesItAsOvertakenOnTheCaptainsTypedWords() throws Exception {
+        post("/api/tasks", "{\"id\":\"api-old-lamp\",\"kind\":\"captain\",\"title\":\"Choose the old lamp\"}", TEXT);
+        post("/api/tasks", "{\"id\":\"api-new-lamp\",\"kind\":\"captain\",\"title\":\"Choose the new lamp\"}", TEXT);
+        String old = raiseLampChoice("api-old-lamp", "Which old lamp?", "LED");
+        String overtaker = raiseLampChoice("api-new-lamp", "Which new lamp?", "Take over the LED of " + old);
+        UUID primary = UUID.randomUUID();
+        primaryHook(primary, "session-start", "{}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"" + overtaker + " A\"}");
+        answerInSession(primary, overtaker, "{\"option\":\"A\",\"message\":1}");
+
+        HttpResponse<String> kept = post("/api/decisions/" + old + "/keep", "{\"despite\":\"" + overtaker + "\"}", TEXT);
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"" + overtaker + " settles " + old + "\"}");
+        HttpResponse<String> closed = answerInSession(primary, old, "{\"overtakenBy\":\"" + overtaker + "\",\"message\":2}");
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(kept.body()).isEqualTo("Kept " + old + " open despite the answer to " + overtaker + "; it waits on the captain, and the answer to "
+                + overtaker + " no longer raises it.\n");
+        assertThat(closed.body()).isEqualTo("Recorded the answer to " + old + " (overtaken by " + overtaker + "); api-old-lamp is done.\n");
+        assertThat(get("/api/decisions", TEXT).body()).contains("Closed as overtaken by " + overtaker, overtaker + " settles " + old);
+        assertThat(get("/api/decisions?open=true", TEXT).body()).doesNotContain(old + "  api-old-lamp");
+    }
+
+    @Test
     void holdsATaskForEachReasonItWaitsAndReleasesOnlyTheDecisionAnswered() throws Exception {
         post("/api/tasks", "{\"id\":\"api-mast\",\"kind\":\"ship\",\"projects\":[\"harness\"],\"title\":\"Raise the mast\"}", TEXT);
         post("/api/tasks/api-mast/hold", "{\"kind\":\"deferral\",\"reason\":\"after the storm\",\"until\":\"2026-11-01\"}", TEXT);
@@ -1082,6 +1105,11 @@ class ApiTest {
         String body = "{\"category\":\"research\",\"overrideModel\":\"claude-opus-5-5\",\"overrideEffort\":\"" + effort + "\""
                 + (reason == null ? "" : ",\"reason\":\"" + reason + "\"") + "}";
         return send(inSession(session, "/api/tasks/" + task + "/dispatch", TEXT).header("Content-Type", JSON).POST(BodyPublishers.ofString(body)));
+    }
+
+    private static String raiseLampChoice(String task, String title, String firstOption) throws Exception {
+        return post("/api/tasks/" + task + "/decision", "{\"title\":\"" + title + "\",\"context\":\"\",\"options\":[{\"key\":\"A\",\"text\":\"" + firstOption
+                + "\"},{\"key\":\"B\",\"text\":\"Oil\"}],\"recommend\":{\"key\":\"A\",\"why\":\"it lasts\"}}", TEXT).body().strip();
     }
 
     private static HttpResponse<String> answerInSession(UUID session, String number, String answer) throws Exception {

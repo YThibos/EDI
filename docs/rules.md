@@ -51,6 +51,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `task.dispatched` | `LaunchWorker`, `StartValidation`, `WorkerContext`, `WorkerDetailQuery`, `WorkerLookup`, `WrittenBriefQuery` | A task's worker, brief and copy exist only once it is dispatched. |
 | `decision.answered-once` | `ArmBoard`, `Decision` | A decision is answered once, and a new question is a new decision. |
 | `decision.captain-voice` | `CaptainVoice` | What reaches the captain speaks in outcomes, not in internal labels (I-22). |
+| `decision.overtaken-by-another` | `Decision` | A decision closes as overtaken only by another decision, on the captain's words. |
 | `decision.ticket-choice` | `TicketProposal`, `TicketProposals` | The captain's ticket choice is one of the options offered. |
 | `decision.ticked-when-dealt-with` | `TickACall` | An entry leaves the captain's list only when ticked, and is ticked only once it no longer waits. |
 | `dispatch.waits-met` | `DispatchTask` | A task is dispatched only once each task it waits for is merged or landed, as its wait names. |
@@ -99,11 +100,12 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `cleanup.no-worker-at-work` | `CopyRetirement` | A copy is retired only once no worker works in it. |
 | `mechanical.change-matches-its-brief` | `CheckMechanicalChange` | A mechanical change is accepted only when its diff matches its brief and its verify command passes. |
 | `board.own-task-board` | `ArmBoard`, `PostBoardRound` | A board is armed by its own task's worker, and by the primary only once that worker is gone. |
-| `board.file` | `ArmBoard`, `BoardRoundsQuery`, `PostBoardRound` | A research board is an existing file in its task's directory, armed once. |
+| `board.file` | `ArmBoard`, `BoardDecisionNames`, `BoardRoundsQuery`, `PostBoardRound` | A research board is an existing file in its task's directory, armed once. |
 | `board.open-card` | `ArmBoard` | A board round answers a decision that waits on the captain only with that very card. |
+| `board.named-decision-bound` | `BoardDecisionNames` | A board that names an open decision binds it, so the captain's answer there reaches it. |
 | `board.round-shape` | `BoardRound` | A board round names its link and puts a question or a decision before the captain. |
 | `board.listening` | `Board` | A round is posted only to a board that still listens. |
-| `board.answer` | `SettleBoardAnswers` | A board's answer settles a decision only when it answers that decision's card. |
+| `board.answer` | `BoardAnswer`, `SettleBoardAnswers` | A board's answer settles a decision only when it answers that decision's card. |
 | `spark.shape` | `CatchSpark`, `Spark` | A spark says its idea, about one task or one registered project at most. |
 | `spark.sorted-once` | `Spark`, `SparkSorting` | A spark is sorted once, and a dropped spark says why. |
 | `tracker.configured` | `JiraProjects`, `JiraTracker`, `KeysFile`, `NoWorkflow`, `TrackedProject`, `TrackerSettings`, `Trackers` | A tracker is reached only with the settings and keys this machine names for it. |

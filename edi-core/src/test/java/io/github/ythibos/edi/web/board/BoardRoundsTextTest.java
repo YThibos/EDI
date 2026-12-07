@@ -29,8 +29,9 @@ class BoardRoundsTextTest {
                 new AnsweredRounds.Round(BOARD, "/tmp/board.html", 1, ANSWERED, "The captain answered on your research board /tmp/board.html, round 1.\n"
                         + "Prompt 1 (message): Brighter, please.", List.of()),
                 new AnsweredRounds.Round(BOARD, "/tmp/board.html", 2, ANSWERED, "Prompt 3 (choice): D58: option=B", List.of(
-                        new BoardAnswer(BOARD, 2, new DecisionNumber(58), "D58: option=B", new OptionKey('B'), ANSWERED, ANSWERED, null),
-                        new BoardAnswer(BOARD, 2, new DecisionNumber(59), "The warm one", null, ANSWERED, null, null)))));
+                        new BoardAnswer(BOARD, 2, new DecisionNumber(58), "D58: option=B", new OptionKey('B'), null, ANSWERED, ANSWERED, null),
+                        new BoardAnswer(BOARD, 2, new DecisionNumber(59), "The warm one", null, null, ANSWERED, null, null),
+                        new BoardAnswer(BOARD, 2, new DecisionNumber(57), "D58 settles it", null, new DecisionNumber(58), ANSWERED, ANSWERED, null)))));
 
         assertThat(text.text(shown)).isEqualTo("""
                 Board rounds answered on lamp-research (2):
@@ -43,6 +44,7 @@ class BoardRoundsTextTest {
                   Prompt 3 (choice): D58: option=B
                   D58 option B: settled as the decision's answer
                   D59 in the captain's words: waiting to settle
+                  D57 closed as overtaken by D58: settled as the decision's answer
                 """.formatted(PresenterFixtures.moments().minute(ANSWERED), PresenterFixtures.moments().minute(ANSWERED)));
     }
 

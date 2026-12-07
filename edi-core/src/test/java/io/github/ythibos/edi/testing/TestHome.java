@@ -83,6 +83,7 @@ import io.github.ythibos.edi.application.access.ConsoleHandOffs;
 import io.github.ythibos.edi.application.access.OpenConsole;
 import io.github.ythibos.edi.application.authority.CaptainsWordEvidence;
 import io.github.ythibos.edi.application.board.ArmBoard;
+import io.github.ythibos.edi.application.board.BoardDecisionNames;
 import io.github.ythibos.edi.application.board.PostBoardRound;
 import io.github.ythibos.edi.application.board.BoardListeners;
 import io.github.ythibos.edi.application.board.BoardRoundsQuery;
@@ -96,6 +97,7 @@ import io.github.ythibos.edi.application.decision.AskForARecheck;
 import io.github.ythibos.edi.application.decision.CloseDecisionRounds;
 import io.github.ythibos.edi.application.decision.DecisionListQuery;
 import io.github.ythibos.edi.application.decision.DecisionRoundQuery;
+import io.github.ythibos.edi.application.decision.OvertakenDecisions;
 import io.github.ythibos.edi.application.decision.RaiseDecision;
 import io.github.ythibos.edi.application.decision.UndeliveredAnswersQuery;
 import io.github.ythibos.edi.application.delivery.BaseMoves;
@@ -535,8 +537,8 @@ public final class TestHome {
     }
 
     public TicketProposals ticketProposals() {
-        return new TicketProposals(ticketProposals, tasks, decisions, raiseDecision(), events, ruleFirings, registry, trackers(), clock,
-                transaction);
+        return new TicketProposals(ticketProposals, tasks, decisions, raiseDecision(), overtakenDecisions(), events, ruleFirings, registry, trackers(),
+                clock, transaction);
     }
 
     public KeyTask keyTask() {
@@ -603,7 +605,11 @@ public final class TestHome {
     }
 
     public AnswerDecision answerDecision() {
-        return new AnswerDecision(tasks, decisions, events, ticketProposals(), decisionReleases(), steerWorker(), clock, transaction);
+        return new AnswerDecision(tasks, decisions, events, ticketProposals(), decisionReleases(), steerWorker(), overtakenDecisions(), clock, transaction);
+    }
+
+    public OvertakenDecisions overtakenDecisions() {
+        return new OvertakenDecisions(decisions, events, wakes, ticketProposals, clock, transaction);
     }
 
     public DecisionReleases decisionReleases() {
@@ -1184,7 +1190,8 @@ public final class TestHome {
 
     public PrimaryHooks primaryHooks() {
         return new PrimaryHooks(primarySessions, primarySessions(), captainMessages, changePresence(), presenceQuery(), returnBriefs(), tasks, turnItems,
-                events, processes, wakeStreams(), wakes, runtime, firedRules(), undeliveredAnswers(), recordTheCaptainsLook(), clock, transaction);
+                events, processes, wakeStreams(), wakes, runtime, firedRules(), undeliveredAnswers(), overtakenDecisions(), recordTheCaptainsLook(), clock,
+                transaction);
     }
 
     public CaptainsLookStore captainsLooks() {
@@ -1319,11 +1326,15 @@ public final class TestHome {
     }
 
     public ArmBoard armBoard() {
-        return new ArmBoard(home, tasks, decisions, boards, events, raiseDecision(), boardListeners(), clock, transaction);
+        return new ArmBoard(home, tasks, decisions, boards, events, raiseDecision(), boardListeners(), boardDecisionNames(), clock, transaction);
     }
 
     public PostBoardRound postBoardRound() {
-        return new PostBoardRound(boards, decisions, workerPlaces(), boardListeners(), events, clock, transaction);
+        return new PostBoardRound(boards, decisions, workerPlaces(), boardListeners(), boardDecisionNames(), events, clock, transaction);
+    }
+
+    public BoardDecisionNames boardDecisionNames() {
+        return new BoardDecisionNames(home, decisions);
     }
 
     public BoardRoundsQuery boardRounds() {

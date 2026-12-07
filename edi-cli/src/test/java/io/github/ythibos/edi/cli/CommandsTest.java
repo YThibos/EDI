@@ -160,6 +160,17 @@ class CommandsTest {
     }
 
     @Test
+    void closesADecisionAsOvertakenOrKeepsItOpenDespiteAnotherAnswer() {
+        edi("", "decision", "answer", "D58", "--overtaken-by", "D61", "--message", "7");
+        String closing = core.received().body();
+        edi("", "decision", "keep", "D59", "--despite", "D61");
+
+        assertThat(closing).isEqualTo("{\"message\":7,\"overtakenBy\":\"D61\"}");
+        assertThat(core.received().target()).isEqualTo("/api/decisions/D59/keep");
+        assertThat(core.received().body()).isEqualTo("{\"despite\":\"D61\"}");
+    }
+
+    @Test
     void recordsTheCaptainsAnswerFromAStoredMessage() {
         edi("", "decision", "answer", "D58", "--option", "B", "--message", "7", "--line", "1");
 

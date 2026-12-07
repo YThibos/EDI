@@ -46,11 +46,12 @@ public class ArmBoard {
     private final EventLog events;
     private final RaiseDecision raiseDecision;
     private final BoardListeners listeners;
+    private final BoardDecisionNames decisionNames;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public ArmBoard(EdiHome home, TaskStore tasks, DecisionStore decisions, BoardStore boards, EventLog events, RaiseDecision raiseDecision,
-            BoardListeners listeners, Clock clock, TransactionTemplate transaction) {
+            BoardListeners listeners, BoardDecisionNames decisionNames, Clock clock, TransactionTemplate transaction) {
         this.home = home;
         this.tasks = tasks;
         this.decisions = decisions;
@@ -58,6 +59,7 @@ public class ArmBoard {
         this.events = events;
         this.raiseDecision = raiseDecision;
         this.listeners = listeners;
+        this.decisionNames = decisionNames;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -79,6 +81,7 @@ public class ArmBoard {
         Board armed = listening
                 .map(posting -> postedAgain(posting, task, raised))
                 .orElseGet(() -> boards.arm(task.id(), board, raised, now));
+        decisionNames.requireEveryOpenDecisionItNamesBound(armed);
         events.record(new BoardArmed(task.id(), armed.id(), armed.file(), armed.bound()), Actor.worker(worker), now);
         return armed;
     }

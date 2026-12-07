@@ -256,7 +256,8 @@ class TickACallTest {
     }
 
     private Path boardFile() throws IOException {
-        return Files.writeString(directory.resolve("board.html"), "<!doctype html>\n").toRealPath();
+        Path taskDirectory = Files.createDirectories(home.home().taskDirectory(new TaskId("lantern")));
+        return Files.writeString(taskDirectory.resolve("board.html"), "<!doctype html>\n").toRealPath();
     }
 
     private static CallKey callOf(Board board) {
