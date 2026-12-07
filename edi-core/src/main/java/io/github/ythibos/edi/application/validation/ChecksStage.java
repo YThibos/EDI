@@ -10,6 +10,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.git.Git;
 import io.github.ythibos.edi.adapter.store.DeliveryStore;
+import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.application.delivery.FollowMerges;
 import io.github.ythibos.edi.application.delivery.Forges;
@@ -19,6 +20,7 @@ import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.validation.ChecksVerdict;
 import io.github.ythibos.edi.domain.validation.Finding;
 import io.github.ythibos.edi.domain.validation.StageName;
@@ -33,6 +35,7 @@ public class ChecksStage {
 
     private final ValidationStore validations;
     private final DeliveryStore deliveries;
+    private final TaskStore tasks;
     private final WorkerContext context;
     private final Forges forges;
     private final FollowMerges merges;
@@ -42,10 +45,11 @@ public class ChecksStage {
     private final TargetMoves targetMoves;
     private final TransactionTemplate transaction;
 
-    public ChecksStage(ValidationStore validations, DeliveryStore deliveries, WorkerContext context, Forges forges, FollowMerges merges, Git git,
-            FinishedStages finishedStages, SteerWorker steering, TargetMoves targetMoves, TransactionTemplate transaction) {
+    public ChecksStage(ValidationStore validations, DeliveryStore deliveries, TaskStore tasks, WorkerContext context, Forges forges, FollowMerges merges,
+            Git git, FinishedStages finishedStages, SteerWorker steering, TargetMoves targetMoves, TransactionTemplate transaction) {
         this.validations = validations;
         this.deliveries = deliveries;
+        this.tasks = tasks;
         this.context = context;
         this.forges = forges;
         this.merges = merges;
@@ -73,6 +77,19 @@ public class ChecksStage {
         if (!validation.isReadingItsChecks()) {
             return;
         }
+        Task task = transaction.execute(_ -> tasks.get(validation.task()));
+        if (task.isClosed()) {
+            finished(validation, validation.checks().couldNotRun(noLongerInFlight(task)));
+        } else {
+            readTheStoredRequest(validation);
+        }
+    }
+
+    private static String noLongerInFlight(Task task) {
+        return task.id() + " is " + task.stage().word() + ", so the checks of its request are no longer read";
+    }
+
+    private void readTheStoredRequest(Validation validation) {
         Workplace workplace = transaction.execute(_ -> context.of(validation.task()));
         transaction.execute(_ -> deliveries.of(validation.task())).ifPresent(request -> judged(workplace, validation, request));
     }

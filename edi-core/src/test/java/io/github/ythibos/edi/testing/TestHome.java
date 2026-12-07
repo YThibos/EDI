@@ -1040,8 +1040,8 @@ public final class TestHome {
     }
 
     public ChecksStage checksStage() {
-        return new ChecksStage(validations, deliveries, workerContext(), forges(), followMerges(), git, finishedStages(), steerWorker(), targetMoves(),
-                transaction);
+        return new ChecksStage(validations, deliveries, tasks, workerContext(), forges(), followMerges(), git, finishedStages(), steerWorker(),
+                targetMoves(), transaction);
     }
 
     public FinishedStages finishedStages() {

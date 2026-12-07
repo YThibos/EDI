@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,7 +14,10 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.domain.authority.CallingSession;
+import io.github.ythibos.edi.domain.authority.Citation;
 import io.github.ythibos.edi.domain.branch.BranchName;
+import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
@@ -22,6 +26,7 @@ import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
+import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.BaseBranch;
@@ -239,6 +244,27 @@ class ChecksStageTest {
         assertThat(home.forge().markedReady()).isEmpty();
     }
 
+    @Test
+    void endsTheChecksOfADroppedTaskWithoutMarkingItsRequestReady() throws IOException {
+        Validation validation = publishedAndDone();
+        MergeRequestAddress request = requestAddress();
+        home.forge().showsTheChecksOf(request, HeadChecks.PASSED);
+        home.forge().showsTheMergeabilityOf(request, Mergeability.MERGEABLE);
+        home.followMerges().watchTheOpenDrafts();
+        home.dropTask().drop(new TaskReference.ById(LAMP), true, captainSays("Drop fit-lamp and its work."), Actor.PRIMARY);
+
+        deliveryRound(home);
+
+        Validation stopped = home.validations().get(validation.id());
+        assertThat(stopped.checks().state()).isEqualTo(StageState.FAILED);
+        assertThat(stopped.checks().findings()).singleElement().satisfies(finding -> {
+            assertThat(finding.description()).isEqualTo("Checks could not run: fit-lamp is dropped, so the checks of its request are no longer read");
+            assertThat(finding.action()).isEqualTo(FindingAction.NOTE);
+        });
+        assertThat(home.validations().readingTheirChecks()).isEmpty();
+        assertThat(home.forge().markedReady()).isEmpty();
+    }
+
     private void projectValidatedBy(String validation, String... settings) throws IOException {
         String[] all = new String[settings.length + 2];
         all[0] = "validation: " + validation;
@@ -267,6 +293,15 @@ class ChecksStageTest {
     private void reviewedWithoutFindings() {
         Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
         home.reportReview().report(reviewer.validation(), "{\"findings\": []}");
+    }
+
+    private CallingSession captainSays(String words) {
+        UUID session = UUID.randomUUID();
+        home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
+        home.primaryHooks().promptSubmitted(session, words);
+        CallingSession calling = new CallingSession(session);
+        home.captainsWord().record(calling, new Citation.Verbatim(words), new TaskReference.ById(LAMP), null, null, Actor.PRIMARY);
+        return calling;
     }
 
     private MergeRequestAddress requestAddress() {
