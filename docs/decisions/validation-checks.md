@@ -13,6 +13,7 @@ EDI already views every open request in its delivery round and keeps the checks 
 
 Once the Publish stage of a validation passed, `Validation.afterAStageFinished` starts its `Checks` stage, so a validation that publishes passes only once its request is ready for review.
 `DeliveryRound` asks `ChecksStage` to read every validation whose Checks stage runs right after `FollowMerges` has viewed the open requests, every `edi.delivery.drafts`, and `ChecksStage` reads the task's stored `Delivery`, never the forge: the checks on its head (`HeadChecks`) and, new with this stage, its mergeability (`Mergeability`), which the forge's view now carries (`MergeRequestView.mergeability`, [forge-adapters](forge-adapters.md)) and `V48__edi_reads_a_published_requests_checks.sql` keeps in `delivery.mergeability`.
+A validation whose task is closed, dropped or retired, ends its Checks stage as one that could not run, with a note naming the task's stage, before its stored request is judged or the forge is called, so only requests of tasks in flight are judged, the same ones `FollowMerges` views.
 `ChecksVerdict` judges the stored request against the validated head, which is the head Publish pushed:
 
 - a request no longer open ends the stage as one that could not run, with a note naming its state;
@@ -56,7 +57,7 @@ A project whose CI never runs has no check to wait for, and its full local build
 - Good: no long-lived monitor exists to be lost, nothing rebases, and a CI that never starts costs no agent's tokens, only a stage that keeps reading.
 - Good: every request a validation of record publishes ends ready for review through the same guard as any other request.
 - Bad: the stage reads the observation of the last delivery round, so a request is marked ready up to `edi.delivery.drafts` after its checks passed, and a push made between that observation and the ready mark is not seen until the next round.
-- Bad: a stage whose request never shows the validated head, or whose checks never settle, keeps running until a newer validation supersedes it.
+- Bad: a stage whose request never shows the validated head, or whose checks never settle, keeps running until a newer validation supersedes it or its task is closed.
 - Bad: a project whose CI runs but reports no check on a request never sees it marked ready; it needs `ciRuns: false`.
 
 ## When to revisit
