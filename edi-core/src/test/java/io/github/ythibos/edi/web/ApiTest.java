@@ -517,7 +517,7 @@ class ApiTest {
 
         assertThat(shown.statusCode()).isEqualTo(200);
         assertThat(shown.body()).startsWith("api-show#1, implementation, on claude-sonnet-5-5 at high\nState: starting since ")
-                .contains("needs-decision (lamp-colour)\n  Brass or copper?\n  The brass one is heavier.\n",
+                .contains("needs-decision (lamp-colour)\n  the worker's words: \"Brass or copper?\n  The brass one is heavier.\"\n",
                         "Open question lamp-colour: it waits on the primary since ", "Steers (0)\nPipeline: no run yet.\n");
         assertRefusal(get("/api/tasks/api-never-dispatched/worker", TEXT), 404, "No task is called api-never-dispatched.");
     }
@@ -790,7 +790,7 @@ class ApiTest {
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
 
         assertThat(beforeTheStream.body()).isEqualTo("No edi wait is live, and no task is in flight.\n");
-        assertThat(woken.body()).contains("api-primary-wait#1 is blocked: (lamp) The lamp is missing.");
+        assertThat(woken.body()).contains("api-primary-wait#1 is blocked: (lamp) the worker's words: \"The lamp is missing.\"");
         assertThat(live.body()).startsWith("The wake stream is live: edi wait --follow has run since ");
         assertThat(new JsonMapper().readTree(forAWorker.body()).path("sighting").asString()).isEqualTo("FOLLOWING");
         assertThat(ended.statusCode()).isEqualTo(204);
@@ -811,7 +811,7 @@ class ApiTest {
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
 
         assertThat(woken.statusCode()).isEqualTo(200);
-        assertThat(woken.body()).startsWith("EDI wake: ").contains("api-wake#1 needs a decision: (lamp) Brass or oil?",
+        assertThat(woken.body()).startsWith("EDI wake: ").contains("api-wake#1 needs a decision: (lamp) the worker's words: \"Brass or oil?\"",
                 "Handle these, then start edi wait in the background again.");
         assertRefusal(sessionless, 409, "edi wait runs inside the primary's Claude Code session, which names itself in CLAUDE_CODE_SESSION_ID.");
         assertThat(get("/api/recovery", TEXT).body()).startsWith("The outage hold list is empty.\nRecovery so far: 0 relaunches counted");
@@ -1050,10 +1050,34 @@ class ApiTest {
                 + " recorded for it: record it with edi captain said --task api-beacon --for effort-above-high --message <n>,"
                 + " or have the captain choose a dialog option that opens with effort-above-high and names api-beacon and no other task.");
         assertRefusal(forAnotherAct, 400, "The captain's word is recorded for effort-above-high alone, not drop.");
-        assertRefusal(forTheHome, 400, "The captain's word for effort-above-high is on one task.");
+        assertRefusal(forTheHome, 400, "The captain's word for effort-above-high is on one task or on one plan.");
         assertRefusal(withoutAReason, 400, "An override of the dispatch rules records the captain's reason for it.");
         assertRefusal(beyondTheHarness, 400, "Effort is low, medium or high, and high is the ceiling, so not ultra;"
                 + " only the captain's word for one task lifts that task to xhigh or max.");
+    }
+
+    @Test
+    void recordsTheCaptainsWordForEffortAboveHighOnAPlanAndRefusesItOnAnUnknownPlanOrOnTaskAndPlanTogether() throws Exception {
+        post("/api/plans", """
+                {"key":"HRN-60","title":"Light the jetty","project":"harness","report":"docs/research/HRN-60-plan.md","decision":"D44",
+                 "capacity":2,"effort":"xhigh","slices":[
+                  {"number":1,"title":"Fit the jetty lamp","category":"implementation","key":"HRN-61"}]}""", TEXT);
+        UUID primary = UUID.randomUUID();
+        primaryHook(primary, "session-start", "{}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"The jetty plan runs at xhigh.\"}");
+
+        HttpResponse<String> onThePlan = captainSaidInSession(primary, "{\"text\":\"The jetty plan runs at xhigh.\",\"plan\":\"HRN-60\",\"for\":\"effort-above-high\"}");
+        HttpResponse<String> onAnUnknownPlan = captainSaidInSession(primary, "{\"text\":\"The jetty plan runs at xhigh.\",\"plan\":\"HRN-98\",\"for\":\"effort-above-high\"}");
+        HttpResponse<String> onTheTaskAndThePlan = captainSaidInSession(primary,
+                "{\"text\":\"The jetty plan runs at xhigh.\",\"plan\":\"HRN-60\",\"task\":\"fit-the-jetty-lamp\",\"for\":\"effort-above-high\"}");
+        HttpResponse<String> withoutTheAct = captainSaidInSession(primary, "{\"text\":\"The jetty plan runs at xhigh.\",\"plan\":\"HRN-60\"}");
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(onThePlan.statusCode()).isEqualTo(200);
+        assertThat(onThePlan.body()).isEqualTo("Recorded the captain's word on the plan HRN-60 for as long as the plan lasts: \"The jetty plan runs at xhigh.\"\n");
+        assertRefusal(onAnUnknownPlan, 404, "No plan is known by HRN-98; edi plan add enters one.");
+        assertRefusal(onTheTaskAndThePlan, 400, "The captain's word is on one task or on one plan, never both.");
+        assertRefusal(withoutTheAct, 400, "The captain's word on the plan HRN-60 is for one act.");
     }
 
     private void waitForAScout(TaskId ship, TaskId scout) {

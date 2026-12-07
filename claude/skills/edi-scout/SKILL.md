@@ -16,6 +16,7 @@ Its report, diagnosis or recommendation authorises nothing (I-05).
 2. Dispatch it with `edi dispatch <task> --category research --spec -`; research runs on Opus 5.5 at high.
 3. A research or design scout hosts a Lavish board as its main conversation with the captain, in the EDI skin, until the design settles (load `edi-board`).
    Any decision the board asks goes in as a card on `edi board arm --card`, raised and bound before the captain sees the board.
+   The scout checks its board's interactive parts inside the Lavish review page, where the board is sandboxed and cannot read its own frames, and not only on the file.
 4. A scout that works in text only needs the captain's word for that.
 5. A scout on a request that will take more than one merge request puts its plan and its open questions on a research board: the slices, each with its own acceptance criteria, and a card whose promote option ships the plan.
    The captain's go on that board is what authorises promotion; promote one ship per slice, each with its slice's acceptance criteria in the spec.
@@ -26,7 +27,10 @@ Its report, diagnosis or recommendation authorises nothing (I-05).
 - The scout writes `$EDI_HOME/data/tasks/<task>/report.md`: self-contained, one sentence per line, United Kingdom English, evidence with commands and file references.
 - Its done counts once the report exists and every decision it exposed is raised or answered.
 - Relay its findings as findings, in outcomes, never as a bare completion notice.
-- Clean it up with `edi cleanup <task>` once its done was accepted.
+- The core retires it once it is promoted or the captain's answer authorised its promotion, and its wake says so once.
+- When it was promoted, record its retirement as a done item.
+- When it retired on an answer that authorised its promotion, that promotion had not been run when it retired: promote it with `edi task promote <scout>`, one ship per slice of its plan, unless you have done so since, and only then record its retirement as a done item.
+- A scout that raised no decision, or whose answers authorised no promotion, and was never promoted stays report ready: tell the captain where its report is, and clean it up with `edi cleanup <task>` once they have seen it.
 
 ## Promotion to a ship
 

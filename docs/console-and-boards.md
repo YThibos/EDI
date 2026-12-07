@@ -47,7 +47,8 @@ A board whose text names an open decision by its D number must bind it, so a pro
 The count leaves out the card and the decisions the board binds, which wait as one line each under the board while it listens.
 The board and every decision it binds wait on the captain as one item: they count once in the decision zone's header, and the sitrep page shows them on the board's row alone, never again as a decision card of their own.
 The board waits in the decision zone of the report, the sitrep page and the return brief until a round of the captain's answers arrives; arming it again posts a new round.
-When the scout cannot arm it again, the primary posts the round instead:
+A board's interactive parts are checked inside the Lavish review page at its link, where the board is sandboxed and cannot read its own frames, and not only on the file, where it can.
+When the scout cannot arm it again, the primary posts the round instead; on a board whose session the captain ended, this arms it again with its open decisions once the scout's worker is gone:
 
 ```sh
 edi board post "$EDI_HOME/data/tasks/<task-id>/board.html" --link <url> --questions 2

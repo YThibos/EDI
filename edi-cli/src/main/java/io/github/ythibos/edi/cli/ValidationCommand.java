@@ -4,8 +4,8 @@ import picocli.CommandLine.Command;
 
 @Command(
         name = "validation",
-        description = "Shows a task's validations: their stages, their state and their evidence.",
+        description = "Shows a task's validations, and answers the findings of its latest one.",
         synopsisSubcommandLabel = "COMMAND",
-        subcommands = {ValidationStatusCommand.class})
+        subcommands = {ValidationStatusCommand.class, ValidationAnswerCommand.class})
 final class ValidationCommand extends CommandGroup {
 }

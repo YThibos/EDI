@@ -115,7 +115,7 @@ class CleanUpTaskTest {
 
         assertThatThrownBy(() -> cleanUp("fit-lamp")).isInstanceOf(Refusal.class)
                 .hasMessage("fit-lamp is not cleaned up, because its work is not landed: commit " + copy.head().substring(0, 12)
-                        + " \"HRN-3 Fit the lamp\" is not in origin/main. Nothing is discarded without the captain's word.");
+                        + " the worker's words: \"HRN-3 Fit the lamp\" is not in origin/main. Nothing is discarded without the captain's word.");
         assertThat(copy.root()).isDirectory();
         assertThat(home.tasks().get(LAMP).state()).isEqualTo(TaskState.IN_FLIGHT);
         assertThat(home.eventTypesOf(LAMP)).endsWith("CleanupRefused");
@@ -207,6 +207,32 @@ class CleanUpTaskTest {
     }
 
     @Test
+    void cleansUpAScoutWithoutCommitsInAProjectDeliveredToTheCaptainsCheckout() throws IOException {
+        deliversToTheCaptainsCheckout();
+        DispatchOutcome dispatched = deliveredScout();
+
+        cleanUp("map-caves");
+
+        assertThat(dispatched.launched().worktree()).doesNotExist();
+        assertThat(home.tasks().get(new TaskId("map-caves")).state()).isEqualTo(TaskState.DONE);
+    }
+
+    @Test
+    void refusesAScoutWhoseCommitIsNotLandedInAProjectDeliveredToTheCaptainsCheckout() throws IOException {
+        deliversToTheCaptainsCheckout();
+        DispatchOutcome dispatched = deliveredScout();
+        FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "caves.md", "north\n", "HRN-5 Sketch the caves");
+        String branch = dispatched.launched().branch().toString();
+
+        assertThatThrownBy(() -> cleanUp("map-caves")).isInstanceOf(Refusal.class)
+                .hasMessageContaining("commit " + copy.head().substring(0, 12) + " the worker's words: \"HRN-5 Sketch the caves\" is not in origin/main")
+                .hasMessageNotContaining("captain's checkout");
+        assertThat(copy.root()).isDirectory();
+        assertThat(clone.run("rev-parse", "refs/heads/" + branch).strip()).isEqualTo(copy.head());
+        assertThat(home.tasks().get(new TaskId("map-caves")).state()).isNotEqualTo(TaskState.DONE);
+    }
+
+    @Test
     void refusesToCleanUpAScoutWhoseWorkerWorksAgainAfterItsDone() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queued("map-caves", TaskKind.SCOUT, "harness", "HRN-5"));
         Worker scout = dispatched.launched().worker();
@@ -243,5 +269,24 @@ class CleanUpTaskTest {
 
     private void cleanUp(String task) {
         home.cleanUpTask().cleanUp(TaskReference.parse(task), Actor.PRIMARY);
+    }
+
+    private void deliversToTheCaptainsCheckout() throws IOException {
+        FixtureRepository checkout = clone.clonedInto(directory.resolve("checkouts/harness"));
+        home.registering("""
+                projects:
+                  - name: harness
+                    tracker: { kind: edi, projectKey: HRN }
+                    base: main
+                    delivery: local-branch
+                    captainCheckout: %s
+                """.formatted(checkout.root()));
+    }
+
+    private DispatchOutcome deliveredScout() throws IOException {
+        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queued("map-caves", TaskKind.SCOUT, "harness", "HRN-5"));
+        Files.writeString(home.home().taskDirectory(new TaskId("map-caves")).resolve("report.md"), "The caves run north.\n");
+        home.recordStatus().report(dispatched.launched().worker().id(), StatusState.DONE, null, null, "The caves are mapped.");
+        return dispatched;
     }
 }

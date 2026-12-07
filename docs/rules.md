@@ -84,11 +84,13 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `delivery.validated-by-edi` | `StartValidation` | edi validate runs only on a project validated of record or in shadow, never on one no-mistakes validates. |
 | `delivery.validation-lineage` | `StartValidation` | A validation runs on a head that shares history with its target branch and keeps every commit the validation before it on its task validated. |
 | `delivery.review-report` | `ReportReview`, `ReviewReport` | A review is reported once, by the reviewer of a running review, as findings that each name a severity, a description and an action. |
-| `delivery.not-merged-yet` | `DeliverDraft` | A merged request is followed, never delivered again. |
+| `delivery.validation-answer` | `AnswerFindings`, `Finding`, `FindingAnswer`, `StartValidation`, `Validation`, `ValidationStage` | A finding of a validation of record is answered once by its task's worker, as fixed after a commit on top or dismissed with a reason, never an ask-captain finding dismissed, and the next validation starts only once every fix finding is answered. |
+| `delivery.not-merged-yet` | `DeliveryRecords` | A merged request is followed, never delivered again. |
+| `delivery.steps-after-landing` | `StepsAfterLanding` | A merged task's steps after the merge stay on the captain's list until he says he did each one. |
 | `delivery.recorded` | `DeliverDraft`, `DeliveryRecords`, `FollowMerges` | Only a recorded delivery is followed. |
 | `delivery.request-followed` | `FollowMerges` | A merge is followed only in the registered repository, and only once the forge shows it merged into the base branch. |
-| `publish.outgoing-clean` | `DeliverDraft`, `PublishCheckController` | Nothing outgoing carries a secret, a denied term, a personal path, a network address, a SNAPSHOT version or, for a project other than EDI, internal vocabulary. |
-| `publish.request-text-clean` | `DeliverDraft`, `RequestTextWatch` | A merge request's title and description pass the publish check, as a commit does. |
+| `publish.outgoing-clean` | `PublishCheck`, `PublishCheckController` | Nothing outgoing carries a secret, a denied term, a personal path, a network address, a SNAPSHOT version or, for a project other than EDI, internal vocabulary. |
+| `publish.request-text-clean` | `PublishCheck`, `RequestTextWatch` | A merge request's title and description pass the publish check, as a commit does. |
 | `publish.checkable-target` | `PublicationTargets` | The publish check runs only in a registered clone or the caller's own isolated copy. |
 | `publish.registered-forge` | `RegisteredForge` | Work is published only to the repository its project registers. |
 | `publish.workflow-scope` | `PublicationTargets` | A push that changes workflows goes only with the workflow scope the captain granted. |
@@ -97,7 +99,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `cleanup.scout-report` | `CleanUpTask` | A scout is cleaned up only once its done was accepted and its report exists. |
 | `cleanup.no-worker-at-work` | `CopyRetirement` | A copy is retired only once no worker works in it. |
 | `mechanical.change-matches-its-brief` | `CheckMechanicalChange` | A mechanical change is accepted only when its diff matches its brief and its verify command passes. |
-| `board.own-task-board` | `ArmBoard` | A worker arms boards for its own task only. |
+| `board.own-task-board` | `ArmBoard`, `PostBoardRound` | A board is armed by its own task's worker, and by the primary only once that worker is gone. |
 | `board.file` | `ArmBoard`, `BoardDecisionNames`, `BoardRoundsQuery`, `PostBoardRound` | A research board is an existing file in its task's directory, armed once. |
 | `board.open-card` | `ArmBoard` | A board round answers a decision that waits on the captain only with that very card. |
 | `board.named-decision-bound` | `BoardDecisionNames` | A board that names an open decision binds it, so the captain's answer there reaches it. |

@@ -100,7 +100,7 @@ class LoginCredentialsTest {
             assertThat(home.guardToolCall().checkForPrimary(call, session).reason()).as(call.toString()).contains(A_SECRET, "edi captain said");
         }
 
-        home.captainsWord().record(session, new Citation.WholeMessage(1), null, null, Actor.PRIMARY);
+        home.captainsWord().record(session, new Citation.WholeMessage(1), null, null, null, Actor.PRIMARY);
 
         for (ToolCall call : calls) {
             assertThat(home.guardToolCall().checkForPrimary(call, session)).as(call.toString()).isEqualTo(HookAnswer.PROCEED);

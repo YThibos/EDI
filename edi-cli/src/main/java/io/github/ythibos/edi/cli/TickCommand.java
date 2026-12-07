@@ -12,7 +12,7 @@ final class TickCommand implements Callable<Integer> {
     @Mixin
     private CoreExchange core;
 
-    @Parameters(paramLabel = "CALL", description = "The entry as the sitrep names it: a D number, board:<number> or review:<task>.")
+    @Parameters(paramLabel = "CALL", description = "The entry as the sitrep names it: a D number, board:<number>, review:<task> or step:<task>:<number>.")
     private String call;
 
     @Mixin

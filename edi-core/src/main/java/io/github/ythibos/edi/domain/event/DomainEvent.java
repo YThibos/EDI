@@ -29,7 +29,9 @@ import io.github.ythibos.edi.domain.task.Hold;
 import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.StageChange;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.FindingAnswer;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.worker.DeathCause;
@@ -221,6 +223,16 @@ public sealed interface DomainEvent {
     record DraftClosed(TaskId task, MergeRequestAddress address) implements DomainEvent {
     }
 
+    record StepsAfterLandingListed(TaskId task, List<String> steps) implements DomainEvent {
+
+        public StepsAfterLandingListed {
+            steps = List.copyOf(steps);
+        }
+    }
+
+    record StepAfterLandingClosed(TaskId task, int step, String verbatim) implements DomainEvent {
+    }
+
     record RequestTextRefused(TaskId task, MergeRequestAddress address, List<String> findings) implements DomainEvent {
 
         public RequestTextRefused {
@@ -258,6 +270,9 @@ public sealed interface DomainEvent {
     record TaskCleanedUp(TaskId task) implements DomainEvent {
     }
 
+    record TaskRetiredOnItsOwn(TaskId task, String reason, boolean promotionOwed) implements DomainEvent {
+    }
+
     record TaskCostRecorded(TaskId task, TaskCost cost) implements DomainEvent {
     }
 
@@ -287,6 +302,18 @@ public sealed interface DomainEvent {
     }
 
     record FindingsRaised(Validation validation, ValidationStage stage) implements DomainEvent {
+
+        @Override
+        public TaskId task() {
+            return validation.task();
+        }
+    }
+
+    record FindingsAnswered(Validation validation, StageName stage, List<Integer> numbers, FindingAnswer answer) implements DomainEvent {
+
+        public FindingsAnswered {
+            numbers = List.copyOf(numbers);
+        }
 
         @Override
         public TaskId task() {
@@ -384,7 +411,7 @@ public sealed interface DomainEvent {
     record BoardRoundPosted(TaskId task, BoardId board, String link, int questions) implements DomainEvent {
     }
 
-    record BoardAnswered(TaskId task, BoardId board, int round, int prompts, boolean sessionEnded) implements DomainEvent {
+    record BoardAnswered(TaskId task, BoardId board, int round, int prompts, boolean sessionEnded, boolean workerGone) implements DomainEvent {
     }
 
     record BoardReceiptNotSent(TaskId task, BoardId board, String file, int round, String because) implements DomainEvent {

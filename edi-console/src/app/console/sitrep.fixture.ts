@@ -28,6 +28,7 @@ export function sitrepFixture(changes: Partial<Sitrep> = {}): Sitrep {
     ],
     boards: [],
     reviews: [],
+    steps: [],
     workerQuestions: [],
     dealtWith: {
       decisions: [

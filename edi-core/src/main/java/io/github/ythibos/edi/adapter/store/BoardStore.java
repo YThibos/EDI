@@ -97,6 +97,19 @@ public class BoardStore {
         return boards(store.sql(SELECT_BOARDS + "where task_id = :task and " + LISTENING + " order by id").param("task", task.value()));
     }
 
+    public Optional<Board> latestAt(String file) {
+        return boards(store.sql(SELECT_BOARDS + "where file = :file order by id desc limit 1").param("file", file)).stream().findFirst();
+    }
+
+    public List<DecisionNumber> decisionsAskedOnTheBoardsOf(TaskId task) {
+        return store.sql("""
+                        select distinct board_decision.decision_number from board_decision join board on board.id = board_decision.board_id
+                        where board.task_id = :task and board.retired_at is null order by board_decision.decision_number""")
+                .param("task", task.value())
+                .query((row, _) -> new DecisionNumber(row.getInt(1)))
+                .list();
+    }
+
     public List<Board> dealtWithAwaitingTheirTick() {
         return boards(store.sql(SELECT_BOARDS + """
                         where (rounds > 0 or open_questions > 0 or exists (select 1 from board_decision where board_id = board.id))

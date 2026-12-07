@@ -69,7 +69,7 @@ class FollowUpCarriageTest {
         upstream.run("fetch", "--quiet", followUp.root().toString(), "feature/HRN-4:feature/HRN-4");
         DiscardedWork discarded = home.discardWork().discard(new TaskReference.ById(LAMP), session, Actor.PRIMARY);
 
-        assertThat(discarded.discarded()).containsExactly("commit " + late.substring(0, 12) + " \"HRN-3 Fit the cap\" is not in origin/main");
+        assertThat(discarded.discarded()).containsExactly("commit " + late.substring(0, 12) + " the worker's words: \"HRN-3 Fit the cap\" is not in origin/main");
         assertThat(copy.root()).doesNotExist();
     }
 

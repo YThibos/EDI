@@ -21,11 +21,14 @@ import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
+import io.github.ythibos.edi.domain.look.CaptainsLook;
 import io.github.ythibos.edi.domain.plan.Plan;
 import io.github.ythibos.edi.domain.task.HoldKind;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.tracker.TicketSettlement;
+import io.github.ythibos.edi.domain.validation.FindingAnswer;
+import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.worker.Worker;
 
@@ -100,6 +103,9 @@ public sealed interface Confirmation {
     record CaptainHeard(Authorisation word) implements Confirmation {
     }
 
+    record Looked(CaptainsLook look) implements Confirmation {
+    }
+
     record Promoted(PromotedScout promoted) implements Confirmation {
     }
 
@@ -125,6 +131,9 @@ public sealed interface Confirmation {
     }
 
     record ReviewReported(Validation validation) implements Confirmation {
+    }
+
+    record FindingsAnswered(Validation validation, StageName stage, List<Integer> numbers, FindingAnswer answer) implements Confirmation {
     }
 
     record CoreStopping(List<Worker> stoppedWorkers) implements Confirmation {

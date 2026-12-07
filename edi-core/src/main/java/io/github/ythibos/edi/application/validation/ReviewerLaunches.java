@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,7 +38,9 @@ import io.github.ythibos.edi.domain.OperationalText;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
+import io.github.ythibos.edi.domain.validation.KeyedFinding;
 import io.github.ythibos.edi.domain.validation.ReviewBrief;
+import io.github.ythibos.edi.domain.validation.ReviewHistory;
 import io.github.ythibos.edi.domain.validation.ReviewRules;
 import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.Validation;
@@ -62,6 +65,7 @@ public class ReviewerLaunches {
     private final WorkerTokens tokens;
     private final WorkerRuntime runtime;
     private final Git git;
+    private final ReviewScopes reviewScopes;
     private final EdiHome home;
     private final MachineBoot boot;
     private final EventLog events;
@@ -70,7 +74,7 @@ public class ReviewerLaunches {
 
     public ReviewerLaunches(ValidationStore validations, ReviewerStore reviewers, WorkerStore workers, WorkerContext context, PinnedWorktrees worktrees,
             EndReview endReview, MachineProfile machine, DispatchRulesFile rulesFile, WorkerTokens tokens, WorkerRuntime runtime, Git git,
-            EdiHome home, MachineBoot boot, EventLog events, Clock clock, TransactionTemplate transaction) {
+            ReviewScopes reviewScopes, EdiHome home, MachineBoot boot, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.validations = validations;
         this.reviewers = reviewers;
         this.workers = workers;
@@ -82,6 +86,7 @@ public class ReviewerLaunches {
         this.tokens = tokens;
         this.runtime = runtime;
         this.git = git;
+        this.reviewScopes = reviewScopes;
         this.home = home;
         this.boot = boot;
         this.events = events;
@@ -126,13 +131,13 @@ public class ReviewerLaunches {
         runtime.requireReady(login);
         Path worktree = worktrees.pinnedAtTheHeadOf(validation);
         ReviewRules rules = rulesAtTheHeadOf(project.projectClone(), validation);
-        Path brief = writtenBrief(validation, new ReviewBrief(validation, git.pathsChangedBetween(worktree, validation.baseCommit(), validation.head()),
-                rules));
+        Path brief = writtenBrief(validation, new ReviewBrief(validation, reviewScopes.pathsIn(worktree, validation), rules,
+                answersToJudgeBefore(validation)));
         Path stateDirectory = home.reviewerState(validation.id());
         IssuedToken token = tokens.issueInto(stateDirectory);
         UUID session = UUID.randomUUID();
         WorkerWindow window = runtime.launch(launchOf(validation, session, login, worktree, project, brief, stateDirectory, token));
-        return transaction.execute(_ -> recorded(validation, Reviewer.launched(validation.id(), session, login.name(), window, clock.now(), boot.current(),
+        return transaction.execute(_ -> recorded(validation, Reviewer.launched(validation, session, login.name(), window, clock.now(), boot.current(),
                 rules), token));
     }
 
@@ -140,6 +145,13 @@ public class ReviewerLaunches {
         return git.lastCommitTouching(clone, validation.head(), ReviewRules.FILE)
                 .map(commit -> ReviewRules.read(git.contentAt(clone, validation.head(), ReviewRules.FILE), commit))
                 .orElse(ReviewRules.NONE);
+    }
+
+    private List<KeyedFinding> answersToJudgeBefore(Validation validation) {
+        if (!validation.isOfRecord()) {
+            return List.of();
+        }
+        return transaction.execute(_ -> ReviewHistory.before(validation.id(), validations.of(validation.task()))).answersToJudge();
     }
 
     private Path writtenBrief(Validation validation, ReviewBrief brief) {

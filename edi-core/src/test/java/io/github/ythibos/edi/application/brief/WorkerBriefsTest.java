@@ -157,6 +157,13 @@ class WorkerBriefsTest {
     }
 
     @Test
+    void asksADraftReviewShipForItsAfterTheMergeSectionAsNumberedStepsOrTheSingleNothingLine() {
+        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains("In that note, put the steps that remain after the merge under `## After the merge`,"
+                + " one numbered step per line, or the single line `Nothing.` when there is none; EDI refuses a done without that section,"
+                + " and lists each step to the captain when the merge is recorded.\n");
+    }
+
+    @Test
     void asksForTheReasonTheNativeBuildWasSkippedInTheReportWhenNoMergeRequestCarriesIt() {
         String brief = briefs.briefFor(BriefFixtures.shipBuildingANativeImage(DeliveryMode.REPORT));
 
@@ -172,7 +179,9 @@ class WorkerBriefsTest {
 
         assertThat(brief).contains("`edi board arm <board.html> --task fit-lamp --link <url> --questions <n>`",
                 "A decision the board asks is a card you pass with `--card <card.json>`",
-                "EDI raises the card on your task and binds it before the captain sees the board");
+                "EDI raises the card on your task and binds it before the captain sees the board",
+                "Check the board's interactive parts in the Lavish review page at its link, where the board is sandboxed and cannot read its own frames,"
+                        + " not only by opening the file, where it can.");
         assertThat(briefs.briefFor(BriefFixtures.shipFollowing(null, "", false))).doesNotContain("edi board arm");
     }
 

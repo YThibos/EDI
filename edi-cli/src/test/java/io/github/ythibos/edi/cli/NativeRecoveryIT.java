@@ -110,7 +110,7 @@ class NativeRecoveryIT {
         CommandRun workers = edi(Map.of(), "", "worker", "list");
 
         assertThat(listed.output()).contains("Outage hold list (2)", "1   restart-lamp  harness  lost when the machine restarted",
-                "2   restart-horn  harness  lost when the machine restarted", "outcome so far: working: the horn worker started",
+                "2   restart-horn  harness  lost when the machine restarted", "outcome so far: working, the worker's words: \"the horn worker started\"",
                 "ran on claude-sonnet-5-5 at high; its category gives claude-sonnet-5-5 at high now");
         assertThat(resumed.output()).startsWith("Relaunched restart-horn as restart-horn#2 (implementation, claude-sonnet-5-5 at high,"
                 + " chosen by the category implementation), resuming session ");
@@ -186,7 +186,7 @@ class NativeRecoveryIT {
         List<String> launches = awaitLaunches("fill-lamp", 2);
         Path handover = home.resolve("data/tasks/fill-lamp/handover.md");
 
-        assertThat(full.output()).contains("working: commit 1 of 2 done");
+        assertThat(full.output()).contains("working, the worker's words: \"commit 1 of 2 done\"");
         assertThat(woken.output()).contains("edi worker stop fill-lamp, then edi worker relaunch fill-lamp starts a fresh session in its copy with a handover.");
         assertThat(refused.output()).contains("fill-lamp#1's context is full and its session still runs; stop it first with edi worker stop");
         assertThat(stopped.output()).contains("edi worker relaunch fill-lamp starts a fresh session with a handover, since its context is full.");
@@ -214,7 +214,7 @@ class NativeRecoveryIT {
         CommandRun reported = edi(primary, payload(session, "\"stop_hook_active\":false"), "hook", "stop");
         dispatch("wake-bell", "HRN-14", "stub-run: edi status needs-decision --key bell -- Brass or bronze?");
         workerServer().ifPresent(server -> processes.register(server.pid()));
-        CommandRun woken = awaitTheWake(primary, "wake-bell#1 needs a decision: (bell) Brass or bronze?");
+        CommandRun woken = awaitTheWake(primary, "wake-bell#1 needs a decision: (bell) the worker's words: \"Brass or bronze?\"");
 
         assertThat(started.output()).contains("\"additionalContext\":\"EDI session-start digest\\nThe anchor is not in this session: ",
                 "\\nThis session is the primary",
@@ -225,7 +225,7 @@ class NativeRecoveryIT {
         assertThat(reported.exitCode()).isZero();
         assertThat(reported.output()).isEmpty();
         assertThat(woken.exitCode()).isZero();
-        assertThat(woken.output()).startsWith("EDI wake: ").contains("wake-bell#1 needs a decision: (bell) Brass or bronze?");
+        assertThat(woken.output()).startsWith("EDI wake: ").contains("wake-bell#1 needs a decision: (bell) the worker's words: \"Brass or bronze?\"");
     }
 
     private static Process startedCore(String... options) throws Exception {

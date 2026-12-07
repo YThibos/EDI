@@ -12,15 +12,15 @@ A remote URL may carry a token, and no refusal may repeat a secret (I-32).
 
 ## Decision
 
-`ForgeCommand` is the allow-list: `gh auth token`, `gh auth status`, `gh auth git-credential`, `gh pr list`, `gh pr view`, `gh pr create`, `glab api user`, `glab mr list`, `glab mr view` and `glab mr create`, each a program and its fixed leading words.
+`ForgeCommand` is the allow-list: `gh auth token`, `gh auth status`, `gh auth git-credential`, `gh pr list`, `gh pr view`, `gh pr create`, `gh pr edit`, `glab api user`, `glab mr list`, `glab mr view`, `glab mr create` and `glab mr update`, each a program and its fixed leading words.
 `ForgeCalls` is the only class in `adapter.forge` that starts a program, and runs only a `ForgeCommand` followed by flags and values; `GitHubForge` and `GitLabForge` read the tools' JSON output, and `Forges` picks one by the project's registered `kind` at the moment of the call.
 Creating always passes `--draft`, and a view whose URL does not match the address rebuilt from the registered repository is refused; only an exact `merged` or `MERGED` counts as merged.
 A view carries the checks the forge shows on the request's head (`MergeRequestView.checks`, a `HeadChecks`): on GitHub only the latest run of each check in the `statusCheckRollup` field counts, a check of GitHub Actions being one job of one workflow run as its `detailsUrl` names it, so a re-run replaces the attempt it repeats while the runs of one job that a push and a pull request started both count, and they failed once any such run failed, errored, timed out, needs action or failed to start, and passed when there is at least one and every one succeeded, was neutral or was skipped; on GitLab the head pipeline's status `success` passes them and `failed` fails them, which `glab mr view` gives and `glab mr list` does not, so a listed open request is read through its view; anything else leaves them undecided, a cancelled check or pipeline among them, since cancelling says nothing about the work ([fleet-snapshot](fleet-snapshot.md)).
 A project's `forge` entry is `{ kind, host, path, account }`.
-`GitHubForge` reads the bound account's token with `gh auth token --hostname <host> --user <account>` before each call and passes it to that call alone as `GH_TOKEN`, while `ForgeCalls` withholds any inherited `GH_TOKEN` or `GITHUB_TOKEN`; `GitLabForge`, whose tool holds one login per host, checks with `glab api user` that the login is the bound account before it opens a draft.
-`IsolatedCopies` binds the clone's git transport to a repository-local credential helper that asks `gh` for the bound account's token at call time; the helper is a shell snippet, and it carries the host and the account in single quotes.
+`GitHubForge` reads the bound account's token with `gh auth token --hostname <host> --user <account>` before each call and passes it to that call alone as `GH_TOKEN`, while `ForgeCalls` withholds any inherited `GH_TOKEN` or `GITHUB_TOKEN`; `GitLabForge`, whose tool holds one login per host, checks with `glab api user` that the login is the bound account before it opens a draft or edits a request's title and description.
+`IsolatedCopies` binds the clone's git transport to a repository-local credential helper that asks `gh` for the bound account's token at call time, so a push from the clone, the validation's Publish stage among them ([validation-publish](validation-publish.md)), goes on the bound account whatever account is active; `GitLabForge` binds no helper, so a GitLab push goes on the machine's git credential for the host, and the Publish stage checks `glab`'s login before it pushes (`Forge.requireTheBoundAccount`); the helper is a shell snippet, and it carries the host and the account in single quotes.
 A forge host is a DNS name, with a port when the forge needs one, and the account a name of letters, digits, dots, dashes and underscores, so neither can hold a quote or any other character the shell reads (`ForgeRepository`, `RegisteredForge`); a remote whose host is no DNS name is read as no forge at all (`RemoteAddress`), so a push to it, or an import of it, is refused.
-`PublicationTargets` refuses a push from an isolated copy unless git's push URL, read as host and path whatever its scheme, names the registered host and path, and refuses one that touches `.github/workflows/` while the bound account lacks the `workflow` scope, naming the `gh auth refresh` to run.
+`PublicationTargets` refuses a push from an isolated copy or a registered clone unless git's push URL, read as host and path whatever its scheme, names the registered host and path, and refuses one that touches `.github/workflows/` while the bound account lacks the `workflow` scope, naming the `gh auth refresh` to run.
 
 ## Why
 
@@ -39,10 +39,10 @@ Validating the host and the account where they are read, and quoting them where 
 
 ## Consequences
 
-- Good: AT-03b runs every adapter operation against recording stand-ins and finds no merge or push argument, and AT-43 refuses a copy whose origin points elsewhere.
+- Good: AT-03b runs every adapter operation against recording stand-ins and finds no merge, push or force argument, and AT-43 refuses a copy or a clone whose origin points elsewhere.
 - Bad: every GitHub call costs one extra local `gh auth token`, a new forge feature means a reviewed allow-list entry, and a project behind a mirror registers the mirror as its forge.
 - Bad: a host written as an IPv6 literal, or with characters outside a DNS name, is refused, and the snippet's safety rests on that validation, which a test pins; anyone who can write the registry runs as the captain's own user and can reach the shell in other ways, which this does not contain.
-- Bad: the validation pipeline's own pushes do not use this binding ([docs/verification/no-mistakes.md](../verification/no-mistakes.md)).
+- Bad: no-mistakes' own pushes do not use this binding ([docs/verification/no-mistakes.md](../verification/no-mistakes.md)); EDI's own Publish stage does.
 - Bad: the rollup does not name the event that started a run, so keying a GitHub check by its workflow run errs towards holding: a new run of a job that the same event started on the same head, such as after a pull request is closed and reopened, leaves the old run's failure in place, and the request reads as changing until the failed jobs are re-run or a new head is pushed.
 
 ## When to revisit
@@ -60,3 +60,4 @@ When a third forge is registered, `glab` supports several accounts per host, a p
 - 18/11/2026: a check of GitHub Actions is told apart by its workflow run too, so a passed push run of a job no longer hides its failed pull request run (EDI-265).
 - 18/11/2026: the captain kept the workflow-run key, which errs towards holding, over one that could call a request with a red check ready, and left reading the checks by event to its own item should false holds show up (EDI-265).
 - 18/11/2026: a listed open GitLab request is read through its view, so recording it no longer drops the checks a view read (EDI-265).
+- 04/12/2026: the allow-list gains `gh pr edit` and `glab mr update` for the Publish stage, which pushes from the registered clone, on GitHub on the bound account and on GitLab once `glab`'s login is the bound account, so the publication targets are checked for the clone too (EDI-147).

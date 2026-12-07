@@ -14,6 +14,7 @@ import io.github.ythibos.edi.application.task.AddedTask;
 import io.github.ythibos.edi.application.tracker.KeyedTask;
 import io.github.ythibos.edi.application.worker.SteerWorker;
 import io.github.ythibos.edi.application.worker.StopWorker;
+import io.github.ythibos.edi.domain.authority.Authorisation;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.board.BoardBinding;
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
@@ -40,6 +41,7 @@ import io.github.ythibos.edi.web.Confirmation.Deferred;
 import io.github.ythibos.edi.web.Confirmation.Dispatched;
 import io.github.ythibos.edi.web.Confirmation.DraftDelivered;
 import io.github.ythibos.edi.web.Confirmation.Dropped;
+import io.github.ythibos.edi.web.Confirmation.FindingsAnswered;
 import io.github.ythibos.edi.web.Confirmation.Held;
 import io.github.ythibos.edi.web.Confirmation.KeptOpen;
 import io.github.ythibos.edi.web.Confirmation.Keyed;
@@ -57,6 +59,7 @@ import io.github.ythibos.edi.web.Confirmation.ReviewReported;
 import io.github.ythibos.edi.web.Confirmation.StatusRecorded;
 import io.github.ythibos.edi.web.Confirmation.Steered;
 import io.github.ythibos.edi.web.Confirmation.StopRequested;
+import io.github.ythibos.edi.web.Confirmation.Looked;
 import io.github.ythibos.edi.web.Confirmation.Ticked;
 import io.github.ythibos.edi.web.Confirmation.Validating;
 import io.github.ythibos.edi.web.Confirmation.WorkDiscarded;
@@ -106,6 +109,7 @@ class ConfirmationText implements TextPresenter<Confirmation> {
             case RecheckAsked asked -> "You asked for a re-check of " + asked.number() + " against reality; it stays open until it is answered.";
             case Ticked ticked -> "Ticked " + ticked.call() + " off the captain's list; it leaves the sitrep page and the reports.";
             case CaptainHeard heard -> captainHeard(heard);
+            case Looked looked -> "Recorded that the captain looked at the " + looked.look().source().word() + ".";
             case Promoted promoted -> "Promoted the scout " + promoted.promoted().scout() + " to the ship " + promoted.promoted().ship().id()
                     + ", queued on the captain's word.";
             case Dropped dropped -> dropped(dropped.dropped());
@@ -116,6 +120,7 @@ class ConfirmationText implements TextPresenter<Confirmation> {
                     + " on the captain's word" + discardedOf(discarded.discarded().discarded());
             case Validating validating -> validating(validating.validation());
             case ReviewReported reported -> reviewReported(reported.validation());
+            case FindingsAnswered answered -> findingsAnswered(answered);
             case CoreStopping stopping -> coreStopping(stopping);
         };
     }
@@ -129,6 +134,14 @@ class ConfirmationText implements TextPresenter<Confirmation> {
     private static String reviewReported(Validation validation) {
         return "The review of validation " + validation.id().value() + " is recorded with "
                 + Words.quantity(validation.review().findings().size(), "finding") + "; your review is over, and I close this session.";
+    }
+
+    private static String findingsAnswered(FindingsAnswered answered) {
+        String which = answered.stage().word() + " " + (answered.numbers().size() == 1 ? "finding " : "findings ")
+                + answered.numbers().stream().distinct().map(String::valueOf).collect(Collectors.joining(", ")) + " of validation "
+                + answered.validation().id().value();
+        String next = answered.answer().isADismissal() ? "; the next review round reads your reason" : "";
+        return "Answered " + which + " as " + answered.answer().words() + next + ". Run edi validate once every fix finding is answered.";
     }
 
     private static String dropped(DroppedTask dropped) {
@@ -175,8 +188,14 @@ class ConfirmationText implements TextPresenter<Confirmation> {
     }
 
     private static String captainHeard(CaptainHeard heard) {
-        String concerned = heard.word().concernsTheHome() ? "for this session" : "on " + heard.word().task() + " for this session";
-        return "Recorded the captain's word " + concerned + ": \"" + heard.word().verbatim() + "\"";
+        return "Recorded the captain's word " + concernedBy(heard.word()) + ": \"" + heard.word().verbatim() + "\"";
+    }
+
+    private static String concernedBy(Authorisation word) {
+        if (word.plan() != null) {
+            return "on the plan " + word.plan() + " for as long as the plan lasts";
+        }
+        return word.concernsTheHome() ? "for this session" : "on " + word.task() + " for this session";
     }
 
     private static String coreStopping(CoreStopping stopping) {

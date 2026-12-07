@@ -57,6 +57,7 @@ import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.StageTrigger.RequestMerged;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -337,7 +338,7 @@ class DecisionsAndReportingTest {
             ConsoleSitrep.Ongoing settled = consoleSitrep(home).ongoing().getFirst();
             String settledReport = captainReport(home, Turn.NONE);
 
-            assertThat(report).contains("nothing open", "Waiting on EDI: Work on fit-lamp asks \"Fix the review finding or skip it?\"")
+            assertThat(report).contains("nothing open", "Waiting on EDI: Work on fit-lamp - the worker's words: \"Fix the review finding or skip it?\"")
                     .doesNotContain("Nothing waiting on you");
             assertThat(settledReport).contains("Nothing waiting on you").doesNotContain("Waiting on EDI");
             assertThat(brief).contains("Needs your decision (0)");
@@ -545,7 +546,7 @@ class DecisionsAndReportingTest {
             Worker mast = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("paint-mast", "harness", "HRN-5"), CategoryId.IMPLEMENTATION);
             home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(mast.id().task()),
                     new RequestMerged("def456", List.of(new BranchCommit("b30e15a9f1c2d3e4", "Varnish the mast", false))), Actor.CORE, TestHome.START));
-            String refusal = "commit b30e15a9f1c2 \"Varnish the mast\" is not in origin/main";
+            String refusal = "commit b30e15a9f1c2 the worker's words: \"Varnish the mast\" is not in origin/main";
             home.events().record(new CleanupRefused(mast.id().task(), List.of(refusal)), Actor.CORE, TestHome.START);
 
             String report = captainReport(home, Turn.NONE).replaceAll("\n[║ ]*", " ");
@@ -579,7 +580,7 @@ class DecisionsAndReportingTest {
             Worker lamp = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
             home.deliveries().save(Delivery.of(lamp.id().task(), request(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
             reportDone(home, lamp);
-            home.inOneTransaction(() -> home.steerWorker().baseMovedUnder(lamp.id().task(), anotherRequestMergedIntoMain(), Actor.CORE, TestHome.START));
+            home.inOneTransaction(() -> home.steerWorker().baseMovedUnder(lamp.id().task(), WorkKey.parse("HRN-3"), anotherRequestMergedIntoMain(), Actor.CORE, TestHome.START));
 
             String report = captainReport(home, Turn.NONE).replaceAll("\n[║ ]*", " ");
             ConsoleSitrep onTheConsole = consoleSitrep(home);
@@ -654,7 +655,7 @@ class DecisionsAndReportingTest {
             home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
             home.primaryHooks().promptSubmitted(session, words);
             CallingSession calling = new CallingSession(session);
-            home.captainsWord().record(calling, new Citation.Verbatim(words), TaskReference.parse(task), null, Actor.PRIMARY);
+            home.captainsWord().record(calling, new Citation.Verbatim(words), TaskReference.parse(task), null, null, Actor.PRIMARY);
             return calling;
         }
 

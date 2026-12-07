@@ -12,6 +12,7 @@ Research and design scouts talk with the captain on a Lavish board in the EDI sk
 ## Arming
 
 1. The scout writes its board in its own task directory, `$EDI_HOME/data/tasks/<task>/`, and opens it with `lavish-axi`, which prints the board's link.
+   It checks the board's interactive parts inside the Lavish review page at that link, where the board is sandboxed and cannot read its own frames, and not only on the file, where it can.
 2. A decision the board puts before the captain is a card, raised and bound when the board is armed, never after; a scout cannot run `edi decision raise`.
    The scout writes the card as `edi decision raise` takes it, adding `"question": "<key>"`, and gives the board's form for it `data-lavish-question="<key>"` and the answer data `{question: "<key>", answer: "<option letter>"}`.
    An option that ships, drops or discards carries `"authorises": "promote"`, `"drop"` or `"discard-work"`; no other option does.
@@ -25,6 +26,7 @@ Research and design scouts talk with the captain on a Lavish board in the EDI sk
 7. After posting a new round of questions on the board, arm it again with the new count, so the board waits on the captain once more; the board keeps the card bound under its question while it is open, so `--card` may be left out, and is left out once the card is answered.
    You refuse a card whose title an answered decision of the task already carries, so a new question needs a title of its own.
 8. When the scout has stopped, or its board was armed before boards counted their questions, the primary puts the round before the captain with `edi board post <board.html> --link <url> --questions <n>`.
+   On a board whose session the captain ended, the same command arms it again for the primary, keeping its open decisions bound, once the scout's worker is gone; while the scout's worker lives, the board is the scout's to arm again.
 
 ## Answers
 
@@ -39,10 +41,12 @@ Research and design scouts talk with the captain on a Lavish board in the EDI sk
 - An answer you could not apply, such as one to a decision already answered, comes back to the scout's inbox as a refusal naming the decision, the reason and the captain's words, and to you as a wake naming the board, the round and the refused answer; settle it as the reason says, or put it before the captain once more when his words do not settle it.
 - An empty close of the board is not news; a round with content is.
 
-## When the scout's worker is dead
+## When the scout's worker is gone
 
 The answers are not lost: they stay in the store and appear on the outage list's entry for the scout.
-Resume or relaunch the scout before acting on them.
+A round that arrives then wakes you saying the scout's worker is gone, and `edi board show <task>` reads it.
+Resume or relaunch the scout before acting on them; `edi worker relaunch <task>` is allowed while the only holds on the scout's task are decisions its own boards bind, so it serves its board again.
+When the captain also ended the board's session and the scout cannot come back, repair the board if it must be, then arm it again yourself with `edi board post`, so the captain's answers on it reach the store and wake you.
 
 ## Ending
 

@@ -59,7 +59,7 @@ class OutageListTextTest {
         assertThat(new OutageListText().text(list)).isEqualTo("""
                 Outage hold list (1)
                   2   tune-horn  harness  lost when the machine restarted
-                       outcome so far: working: Tests pass.
+                       outcome so far: working, the worker's words: "Tests pass."
                        waits on: 1 unread messages in its inbox
                        ran on claude-sonnet-5-5 at high; its category gives claude-opus-5-5 at high now
                        unpushed work: 2 commits not on origin and uncommitted changes

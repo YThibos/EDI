@@ -7,9 +7,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
-import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
-import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.task.ReasonToRetire;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 @Service
@@ -41,7 +40,7 @@ public class DeliverAcceptedWork {
             case DRAFT_REVIEW -> merges.followTheAcceptedRequest(task, claimedRequest.orElseGet(() -> records.requireTheRequestFrom(workplace)));
             case LOCAL_BRANCH -> checkouts.deliverTheBranch(workplace);
             case LOCAL_APPLY -> checkouts.applyTheChange(workplace);
-            case REPORT -> cleanUp.cleanUp(new TaskReference.ById(task), Actor.CORE);
+            case REPORT -> cleanUp.retireOnItsOwn(task, ReasonToRetire.REPORT_DELIVERY_ACCEPTED);
         }
     }
 }

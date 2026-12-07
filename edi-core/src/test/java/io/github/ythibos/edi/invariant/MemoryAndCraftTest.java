@@ -190,7 +190,8 @@ class MemoryAndCraftTest {
         }
 
         private static String previewedBrief(TestHome home, String spec) {
-            return home.dispatchTask().previewBrief(TaskReference.parse("fit-lamp"), new DispatchRequest(CategoryId.IMPLEMENTATION, spec, List.of(), null));
+            return home.dispatchTask().previewBrief(TaskReference.parse("fit-lamp"), new DispatchRequest(CategoryId.IMPLEMENTATION, spec, List.of(), null),
+                    CallingSession.UNNAMED);
         }
 
         private static String buildInstructions(int lines) {
