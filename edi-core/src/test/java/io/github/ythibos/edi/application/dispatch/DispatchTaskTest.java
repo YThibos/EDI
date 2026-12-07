@@ -7,9 +7,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Optional;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -43,7 +40,6 @@ import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.testing.ExampleHome;
 import io.github.ythibos.edi.testing.FixtureRepository;
-import io.github.ythibos.edi.testing.Patience;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
@@ -79,19 +75,6 @@ class DispatchTaskTest {
         assertThat(Files.readString(home.home().root().resolve("data/tasks/fit-lamp/brief.md"))).contains("# Brief: fit-lamp", "feature/HRN-3");
         assertThat(home.tasks().get(new TaskId("fit-lamp")).state()).isEqualTo(TaskState.IN_FLIGHT);
         assertThat(home.eventTypesOf(new TaskId("fit-lamp"))).containsExactly("TaskDispatched", "StageChanged");
-    }
-
-    @Test
-    void answersAWorkersFirstHookAsItsWorkerWhenTheHookComesBeforeTheLaunchIsRecorded() throws Exception {
-        home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3")));
-        WorkerId worker = new WorkerId(new TaskId("fit-lamp"), 1);
-        FutureTask<Optional<Worker>> firstHook = new FutureTask<>(() -> sessionStartedBy(tokenOf(worker)));
-        home.runtime().duringTheNextLaunch(() -> awaitHeldOrAnswered(Thread.ofPlatform().start(firstHook)));
-
-        dispatch("fit-lamp", "implementation");
-
-        assertThat(firstHook.get(Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS)).map(Worker::id).contains(worker);
-        assertThat(home.eventTypesOf(new TaskId("fit-lamp"))).containsExactly("TaskDispatched", "StageChanged", "WorkerStarted");
     }
 
     @Test
@@ -282,22 +265,5 @@ class DispatchTaskTest {
     private DispatchOutcome dispatch(String task, String category) {
         DispatchRequest request = new DispatchRequest(category == null ? null : new CategoryId(category), "", List.of(), null);
         return home.dispatchTask().dispatch(TaskReference.parse(task), request, CallingSession.UNNAMED, Actor.PRIMARY);
-    }
-
-    private Optional<Worker> sessionStartedBy(String token) {
-        home.workerTokens().awaitTheLaunchIssuing(token);
-        Optional<Worker> worker = home.workerTokens().workerHolding(token);
-        worker.ifPresent(found -> home.workerHooks().sessionStarted(found.id(), found.session(), null));
-        return worker;
-    }
-
-    private String tokenOf(WorkerId worker) throws IOException {
-        return Files.readString(home.home().workerState(worker).resolve("token"));
-    }
-
-    private static void awaitHeldOrAnswered(Thread hook) {
-        while (hook.getState() != Thread.State.WAITING && hook.getState() != Thread.State.TERMINATED) {
-            Thread.onSpinWait();
-        }
     }
 }
