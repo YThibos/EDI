@@ -11,7 +11,9 @@ import io.github.ythibos.edi.application.fleet.ChangingRequest;
 import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.domain.board.Board;
+import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.status.WorkerWords;
 
 public final class WaitingWords {
 
@@ -29,8 +31,19 @@ public final class WaitingWords {
         return board.isListening() ? "round answered" : "the board ended";
     }
 
-    public static String review(String task, String address, String stackedOn) {
-        return "Ready for your review: " + task + " - " + address + targeting(stackedOn);
+    public static String review(String task, String address, String stackedOn, int stepsAfterLanding) {
+        return "Ready for your review: " + task + " - " + address + targeting(stackedOn) + stepsFollowing(stepsAfterLanding);
+    }
+
+    public static String stepAfterLanding(String task, int number, String text, CallKey call) {
+        return "Yours after the merge: " + task + " - step " + number + ": " + text + " (" + call + ")";
+    }
+
+    private static String stepsFollowing(int steps) {
+        if (steps == 0) {
+            return "";
+        }
+        return steps == 1 ? " (1 step follows the merge)" : " (" + steps + " steps follow the merge)";
     }
 
     public static String changing(String why, Optional<ChangingRequest> comingBack) {
@@ -99,7 +112,7 @@ public final class WaitingWords {
     }
 
     public static String workerAsks(String question) {
-        return "Asks: \"" + inAFewWords(question) + "\"";
+        return "Asks, in " + WorkerWords.quoted(inAFewWords(question));
     }
 
     public static String workerWaited(Duration waited) {

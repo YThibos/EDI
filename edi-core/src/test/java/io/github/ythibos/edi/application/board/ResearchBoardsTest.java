@@ -20,6 +20,7 @@ import io.github.ythibos.edi.application.decision.GivenAnswer;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.board.Board;
+import io.github.ythibos.edi.domain.board.BoardAnswer;
 import io.github.ythibos.edi.domain.board.BoardAttachment;
 import io.github.ythibos.edi.domain.board.BoardBinding;
 import io.github.ythibos.edi.domain.board.BoardCard;
@@ -36,8 +37,11 @@ import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
+import io.github.ythibos.edi.domain.project.ProjectKey;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.tracker.TicketDraft;
+import io.github.ythibos.edi.domain.tracker.TicketProposal;
 import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.BoardRounds;
@@ -54,6 +58,7 @@ class ResearchBoardsTest {
     private static final Duration ROUND_PATIENCE = Duration.ofMillis(100);
     private static final String CLOSE_OUT = "close-out";
     private static final BoardCard CLOSE_OUT_CARD = new BoardCard(CLOSE_OUT, Cards.authorising("Close the lantern work out?", CaptainWordAct.PROMOTE));
+    private static final String CLOSE_AS_OVERTAKEN = "Close it as overtaken: yes";
 
     @TempDir
     private Path directory;
@@ -102,6 +107,43 @@ class ResearchBoardsTest {
     }
 
     @Test
+    void armsABoardWhoseSessionTheCaptainEndedAgainForThePrimaryWithItsOpenDecisionsOnceItsScoutsWorkerIsGone() throws InterruptedException,
+            IOException {
+        DecisionNumber shade = home.raiseDecision().raise(new TaskReference.ById(LAMP_CHOICE), Cards.card("Which shade?"), Actor.PRIMARY);
+        var firstPoll = home.boardHost().expectPolls(1);
+        Board ended = armQuietly(boardFile, decision, shade);
+        FakeBoardHost.await(firstPoll);
+        home.answerDecision().answer(new TaskReference.ByDecision(shade), new GivenAnswer(shade + " A", new OptionKey('A'), "", AnswerChannel.CHAT),
+                Actor.PRIMARY);
+        home.receiveBoardFeedback().receive(ended.id(), new BoardFeedback.Answered(List.of(typed("The board's buttons do nothing.")), true));
+        home.runtime().closeEveryWindow();
+        var pollAfterRearming = home.boardHost().expectPolls(1);
+
+        Board armed = home.postBoardRound().post(boardFile, "http://127.0.0.1:4387/session/9f8e7d", 1, Actor.PRIMARY);
+
+        FakeBoardHost.await(pollAfterRearming);
+        assertThat(armed.id()).isNotEqualTo(ended.id());
+        assertThat(armed.isListening()).isTrue();
+        assertThat(armed.waitsOnTheCaptain()).isTrue();
+        assertThat(armed.link()).isEqualTo("http://127.0.0.1:4387/session/9f8e7d");
+        assertThat(armed.bound()).containsExactly(decision);
+        assertThat(home.boards().listeningAt(boardFile.toRealPath().toString())).contains(armed);
+        assertThat(home.boardHost().listeners()).contains(armed.listener());
+        assertThat(home.eventTypesOf(SCOUT)).endsWith("BoardArmed");
+    }
+
+    @Test
+    void leavesABoardWhoseSessionTheCaptainEndedToItsScoutWhileItsWorkerStillServes() throws IOException {
+        Board ended = armQuietly(boardFile, decision);
+        home.receiveBoardFeedback().receive(ended.id(), new BoardFeedback.ClosedEmpty());
+
+        assertThatThrownBy(() -> home.postBoardRound().post(boardFile, BoardRounds.LINK, 1, Actor.PRIMARY)).isInstanceOf(Refusal.class)
+                .hasMessage("The captain ended the session of the board " + boardFile.toRealPath() + ", and lantern-research#1 still serves"
+                        + " lantern-research; it arms the board again with edi board arm.");
+        assertThat(home.boards().listening()).isEmpty();
+    }
+
+    @Test
     void refusesARoundOnAFileWhereNoBoardListens() throws IOException {
         Path unarmed = Files.writeString(home.home().taskDirectory(SCOUT).resolve("other.html"), "<!doctype html>\n");
 
@@ -147,6 +189,59 @@ class ResearchBoardsTest {
     }
 
     @Test
+    void refusesToArmABoardThatNamesAnOpenDecisionItDoesNotBind() throws IOException {
+        Files.writeString(boardFile, "<!doctype html>\n<form data-lavish-question=\"close\"><p>Close " + decision + " as overtaken?</p></form>\n");
+
+        assertThatThrownBy(() -> arm(boardFile)).isInstanceOf(Refusal.class).hasMessage(namedButUnbound());
+        assertThat(home.boards().listening()).isEmpty();
+        assertThat(home.eventTypesOf(SCOUT)).doesNotContain("BoardArmed");
+    }
+
+    @Test
+    void refusesToPostARoundWhoseBoardNowNamesAnOpenDecisionItDoesNotBind() throws IOException {
+        Board armed = armQuietly(boardFile);
+        Files.writeString(boardFile, "<!doctype html>\n<form data-lavish-question=\"close\"><p>Close " + decision + " as overtaken?</p></form>\n");
+
+        assertThatThrownBy(() -> home.postBoardRound().post(boardFile, BoardRounds.LINK, 1, Actor.PRIMARY)).isInstanceOf(Refusal.class)
+                .hasMessage(namedButUnbound());
+        assertThat(home.boards().get(armed.id())).contains(armed);
+        assertThat(home.eventTypesOf(SCOUT)).doesNotContain("BoardRoundPosted");
+    }
+
+    @Test
+    void armsABoardThatBindsEveryOpenDecisionItNamesWhateverElseItNumbers() throws IOException {
+        Files.writeString(boardFile, "<!doctype html>\n<p>Close " + decision + " as overtaken? D99 and SD1 are not decisions.</p>\n");
+
+        Board armed = armQuietly(boardFile, decision);
+
+        assertThat(armed.bound()).containsExactly(decision);
+    }
+
+    @Test
+    void armsABoardWhoseMarkupAloneCarriesAnOpenDecisionsNumber() throws IOException {
+        DecisionNumber twelfth = openDecisionNumbered(12);
+        Files.writeString(boardFile, "<!doctype html>\n<style>h1 { color: #" + twelfth + "; }</style>\n<h1 style=\"border-color:#" + twelfth
+                + "\">Lanterns</h1>\n<p>Which lantern?</p>\n");
+
+        Board armed = armQuietly(boardFile);
+
+        assertThat(armed.bound()).isEmpty();
+    }
+
+    @Test
+    void takesTheBoardOutOfTheDecisionZoneOnceItsOnlyDecisionIsClosedAsOvertaken() {
+        armQuietly(boardFile, decision);
+        DecisionNumber overtaker = answeredOvertaker();
+        int boardsWaitingBefore = home.fleetSnapshot().snapshot().waiting().boards().size();
+
+        home.answerDecision().answer(new TaskReference.ByDecision(decision),
+                new GivenAnswer("the lantern answer settles it", null, "", AnswerChannel.CHAT, overtaker), Actor.PRIMARY);
+
+        assertThat(boardsWaitingBefore).isEqualTo(1);
+        assertThat(home.fleetSnapshot().snapshot().waiting().isEmpty()).isTrue();
+    }
+
+    @Test
     void passesARoundToTheWorkersInboxAndRecordsTheBoundAnswerAsTheCaptainsWord() {
         Board board = armQuietly(boardFile, decision);
         BoardPrompt choice = new BoardPrompt("3", "choice", decision + ": option=B", decision + ": option=B", "section#s2 > form",
@@ -172,7 +267,19 @@ class ResearchBoardsTest {
         assertThat(home.boards().unsettledAnswers()).isEmpty();
         assertThat(home.eventTypesOf(SCOUT)).endsWith("SteerSent", "BoardAnswered");
         assertThat(home.wakes().unacknowledged()).extracting(wake -> wake.wake().kind())
-                .contains(WakeKind.BOARD_ANSWERED, WakeKind.DECISION_ANSWERED);
+                .contains(WakeKind.BOARD_ANSWERED, WakeKind.DECISION_ANSWERED).doesNotContain(WakeKind.BOARD_ANSWERED_WORKER_GONE);
+    }
+
+    @Test
+    void wakesThePrimaryWhenARoundArrivesForAScoutWhoseWorkerIsGone() {
+        Board board = armQuietly(boardFile, decision);
+        home.runtime().closeEveryWindow();
+
+        home.receiveBoardFeedback().receive(board.id(), new BoardFeedback.Answered(List.of(typed("The board's buttons do nothing.")), true));
+
+        assertThat(home.wakes().unacknowledged()).extracting(wake -> wake.wake().kind())
+                .contains(WakeKind.BOARD_ANSWERED_WORKER_GONE).doesNotContain(WakeKind.BOARD_ANSWERED);
+        assertThat(home.jdbc().sql("select payload from event where type = 'BoardAnswered'").query(String.class).single()).contains("\"workerGone\":true");
     }
 
     @Test
@@ -422,7 +529,7 @@ class ResearchBoardsTest {
         Board armed = armQuietlyCarrying(CLOSE_OUT_CARD);
         DecisionNumber raised = armed.bound().getFirst();
         home.receiveBoardFeedback().receive(armed.id(), new BoardFeedback.Answered(List.of(closeOutChosen("A")), false));
-        home.tickACall().tick(new CallKey.OfABoard(armed.id()), Actor.CAPTAIN);
+        home.tickACall().tick(new CallKey.OfABoard(armed.id()), Actor.CAPTAIN, "");
 
         Board again = home.armBoard().arm(scout.id(), new TaskReference.ById(SCOUT), boardFile, BoardRounds.asking(2));
 
@@ -442,6 +549,35 @@ class ResearchBoardsTest {
         assertThat(fresh.id()).isNotEqualTo(first.id());
         assertThat(fresh.bindings()).containsExactly(new BoardBinding(raised, CLOSE_OUT));
         assertThat(home.decisions().get(raised).answer().option()).isEqualTo(new OptionKey('A'));
+    }
+
+    @Test
+    void keepsTheOpenDecisionsOfABoardWhoseSessionTheCaptainEndedBoundUnderTheirQuestionWhenItsScoutArmsItAgain() {
+        DecisionNumber raised = armQuietlyCarrying(CLOSE_OUT_CARD).bound().getFirst();
+        Board ended = armQuietly(boardFile, raised, decision);
+        answerInChat();
+        home.receiveBoardFeedback().receive(ended.id(), new BoardFeedback.ClosedEmpty());
+
+        Board again = home.armBoard().arm(scout.id(), new TaskReference.ById(SCOUT), boardFile, BoardRounds.asking(1));
+        home.receiveBoardFeedback().receive(again.id(), new BoardFeedback.Answered(List.of(closeOutChosen("B")), false));
+
+        assertThat(again.id()).isNotEqualTo(ended.id());
+        assertThat(again.bindings()).containsExactly(new BoardBinding(raised, CLOSE_OUT));
+        assertThat(home.decisions().get(raised).answer().option()).isEqualTo(new OptionKey('B'));
+        assertThat(home.decisions().get(raised).answer().channel()).isEqualTo(AnswerChannel.BOARD);
+    }
+
+    @Test
+    void raisesTheRevisedCardOfABoardWhoseSessionTheCaptainEndedAgainUnderTheSameNumber() {
+        Board first = armQuietlyCarrying(CLOSE_OUT_CARD);
+        DecisionNumber raised = first.bound().getFirst();
+        home.receiveBoardFeedback().receive(first.id(), new BoardFeedback.ClosedEmpty());
+        BoardCard revised = new BoardCard(CLOSE_OUT, Cards.authorising("Close the lantern work out now?", CaptainWordAct.PROMOTE));
+
+        Board fresh = armQuietlyCarrying(revised);
+
+        assertThat(fresh.bindings()).containsExactly(new BoardBinding(raised, CLOSE_OUT));
+        assertThat(home.decisions().get(raised).card()).isEqualTo(revised.card());
     }
 
     @Test
@@ -553,6 +689,82 @@ class ResearchBoardsTest {
     }
 
     @Test
+    void closesTheBoundDecisionAsOvertakenByTheDecisionTheCaptainsClosingChoiceNames() {
+        Board board = armQuietly(boardFile, decision);
+        DecisionNumber overtaker = answeredOvertaker();
+
+        home.receiveBoardFeedback().receive(board.id(), new BoardFeedback.Answered(List.of(closeAsOvertakenBy(overtaker.toString())), false));
+
+        CaptainAnswer recorded = home.decisions().get(decision).answer();
+        assertThat(recorded.overtakenBy()).isEqualTo(overtaker);
+        assertThat(recorded.option()).isNull();
+        assertThat(recorded.verbatim()).isEqualTo(CLOSE_AS_OVERTAKEN);
+        assertThat(recorded.channel()).isEqualTo(AnswerChannel.BOARD);
+        assertThat(home.decisions().get(decision).answerForItsWorker()).contains("Closed as overtaken by " + overtaker);
+        assertThat(home.boards().answersOf(board.id())).singleElement()
+                .satisfies(answer -> assertThat(answer.isSettled()).isTrue())
+                .satisfies(answer -> assertThat(answer.refusedBecause()).isNull());
+    }
+
+    @Test
+    void leavesTheBoundDecisionOpenAndTellsThePrimaryWhenTheBoardsAnswerChoosesNoOptionAndNamesNoOvertaker() {
+        Board board = armQuietly(boardFile, decision);
+
+        home.receiveBoardFeedback().receive(board.id(), new BoardFeedback.Answered(List.of(typed(decision + " No, keep it open")), false));
+
+        String because = decision + " was not closed: the board's answer chose none of its options and named no decision that overtook it; the "
+                + "primary reads the captain's words and answers " + decision + ", closes it as overtaken or keeps it in the chat.";
+        assertThat(home.decisions().get(decision).isOpen()).isTrue();
+        assertThat(home.boards().answersOf(board.id())).singleElement().satisfies(answer -> assertThat(answer.refusedBecause()).isEqualTo(because));
+        assertThat(home.eventTypesOf(SCOUT)).contains("BoardAnswerRefused");
+        assertThat(home.wakes().unacknowledged()).extracting(wake -> wake.wake().kind()).contains(WakeKind.BOARD_ANSWER_REFUSED);
+        assertThat(message(2).body()).isEqualTo("The captain's board answer to %s (\"%s No, keep it open\") was refused: %s"
+                .formatted(decision, decision, because));
+    }
+
+    @Test
+    void refusesAReplyChoosingNoOptionToADecisionAnsweredMeanwhileAsAlreadyAnswered() {
+        Board board = armQuietly(boardFile, decision);
+        answerInChat();
+
+        home.receiveBoardFeedback().receive(board.id(), new BoardFeedback.Answered(List.of(typed(decision + " No, keep it open")), false));
+
+        assertThat(home.boards().answersOf(board.id())).singleElement()
+                .satisfies(answer -> assertThat(answer.refusedBecause()).isEqualTo(decision + " is already answered: \"" + decision + " A\""));
+    }
+
+    @Test
+    void refusesAClosingChoiceThatNamesTheBoundDecisionItselfOrNoKnownDecisionAsItsOvertaker() {
+        Board board = armQuietly(boardFile, decision);
+
+        home.receiveBoardFeedback().receive(board.id(), new BoardFeedback.Answered(List.of(closeAsOvertakenBy(decision.toString())), false));
+        home.receiveBoardFeedback().receive(board.id(), new BoardFeedback.Answered(List.of(closeAsOvertakenBy("D99")), false));
+
+        assertThat(home.decisions().get(decision).isOpen()).isTrue();
+        assertThat(home.boards().answersOf(board.id())).extracting(BoardAnswer::refusedBecause).containsExactly(
+                decision + " cannot be overtaken by itself; name the decision whose answer settled it.",
+                "No decision is numbered D99.");
+    }
+
+    @Test
+    void refusesAClosingChoiceThatClosesABoundTicketDecisionAsOvertaken() {
+        DecisionNumber ticketDecision = home.ticketProposals().propose(new TicketProposal(LAMP_CHOICE,
+                new TicketDraft(new ProjectKey("HRN"), "Story", "Choose the lamp", "Brass.", null, List.of(), ""), List.of()), Actor.CORE);
+        Board board = armQuietly(boardFile, ticketDecision);
+        DecisionNumber overtaker = answeredOvertaker();
+
+        home.receiveBoardFeedback().receive(board.id(), new BoardFeedback.Answered(List.of(new BoardPrompt("5", "choice", CLOSE_AS_OVERTAKEN,
+                CLOSE_AS_OVERTAKEN, "section#close > form", contextOf("decision", ticketDecision.toString(), "overtakenBy", overtaker.toString()),
+                List.of())), false));
+
+        assertThat(home.decisions().get(ticketDecision).isOpen()).isTrue();
+        assertThat(home.boards().answersOf(board.id())).singleElement().extracting(BoardAnswer::refusedBecause).isEqualTo(ticketDecision
+                + " chooses the ticket of choose-lamp, so it is never closed as overtaken: it closes only by one of its options, by edi task key choose-lamp "
+                + "<KEY> or by edi task drop choose-lamp on the captain's drop word; otherwise edi decision keep " + ticketDecision + " --despite "
+                + overtaker + " keeps it open.");
+    }
+
+    @Test
     void settlesABoardAnswerAfterACrashWithoutAnsweringTwice() {
         Board board = armQuietly(boardFile, decision);
         home.boards().save(board.answeredOnceMore().answersIn(new BoardFeedback.Answered(List.of(typed(decision + " B")), false),
@@ -619,6 +831,12 @@ class ResearchBoardsTest {
                 Actor.PRIMARY);
     }
 
+    private String namedButUnbound() {
+        return "The board names open decisions this round does not bind: " + decision + "; only its scout's edi board arm --bind " + decision
+                + " binds them, with them left out of --questions, so the captain's answer on this board reaches them; otherwise take their numbers off "
+                + "the board and report the proposal to EDI with edi status needs-decision --key <question>.";
+    }
+
     private InboxMessage message(int number) {
         return home.inbox().get(SCOUT, number).orElseThrow();
     }
@@ -638,6 +856,27 @@ class ResearchBoardsTest {
     private static BoardPrompt closeOutChosen(String option) {
         return new BoardPrompt("7", "choice", "Close out: " + option, "Close-out decision: option " + option, "section#decision > form",
                 contextOf("question", CLOSE_OUT, "answer", option), List.of());
+    }
+
+    private DecisionNumber openDecisionNumbered(int number) {
+        DecisionNumber latest = decision;
+        while (latest.value() < number) {
+            latest = home.raiseDecision().raise(new TaskReference.ById(LAMP_CHOICE), Cards.card("Which lamp, take " + (latest.value() + 1) + "?"),
+                    Actor.PRIMARY);
+        }
+        return latest;
+    }
+
+    private DecisionNumber answeredOvertaker() {
+        DecisionNumber overtaker = home.raiseDecision().raise(new TaskReference.ById(SCOUT), Cards.card("Which lantern?"), Actor.PRIMARY);
+        home.answerDecision().answer(new TaskReference.ByDecision(overtaker), new GivenAnswer(overtaker + " A", new OptionKey('A'), "", AnswerChannel.CHAT),
+                Actor.PRIMARY);
+        return overtaker;
+    }
+
+    private BoardPrompt closeAsOvertakenBy(String overtaker) {
+        return new BoardPrompt("5", "choice", CLOSE_AS_OVERTAKEN, CLOSE_AS_OVERTAKEN, "section#close > form",
+                contextOf("decision", decision.toString(), "overtakenBy", overtaker), List.of());
     }
 
     private static BoardPrompt farewell() {

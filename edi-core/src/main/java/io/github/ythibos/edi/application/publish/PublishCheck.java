@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.git.Git;
 import io.github.ythibos.edi.adapter.gitleaks.Gitleaks;
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.SnapshotVersions;
 import io.github.ythibos.edi.domain.publish.DenyList;
 import io.github.ythibos.edi.domain.publish.EdiVocabulary;
@@ -23,6 +24,7 @@ import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.publish.RevisionRange;
 import io.github.ythibos.edi.domain.publish.TextVerdict;
 import io.github.ythibos.edi.domain.publish.VocabularyCheck;
+import io.github.ythibos.edi.domain.rule.Rule;
 
 @Service
 public class PublishCheck {
@@ -45,9 +47,24 @@ public class PublishCheck {
         return verdictOn(repository, outgoing, changes);
     }
 
+    public void requireACleanPush(Path repository, RevisionRange outgoing, String remoteUrl, String pushed) {
+        PublishVerdict verdict = checkPush(repository, outgoing, remoteUrl);
+        if (!verdict.allowsPush()) {
+            throw new Refusal(Rule.OUTGOING_CLEAN, "The publish check refuses " + pushed + ": "
+                    + String.join("; ", verdict.findings().stream().map(Object::toString).toList()) + ".");
+        }
+    }
+
     public TextVerdict checkText(Path repository, RequestText text) {
         TextVerdict verdict = TextVerdict.of(text, denyList().sparing(targets.ownNamesOf(repository)), gitleaks.secretsIn(text));
         return targets.publishesToAProjectsReaders(repository) ? verdict.andEdiVocabularyIn(text) : verdict;
+    }
+
+    public void requireACleanText(Path repository, RequestText text) {
+        TextVerdict verdict = checkText(repository, text);
+        if (!verdict.allowsPosting()) {
+            throw new Refusal(Rule.REQUEST_TEXT_CLEAN, verdict.refusal());
+        }
     }
 
     public PublishVerdict check(Path repository, RevisionRange outgoing) {

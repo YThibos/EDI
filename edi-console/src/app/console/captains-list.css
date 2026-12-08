@@ -89,7 +89,7 @@
   transition: transform 120ms;
 }
 
-.sr-entry--dealt .sr-entry__tick {
+.sr-entry--tickable .sr-entry__tick {
   border-color: rgba(62, 224, 161, 0.7);
   box-shadow: 0 0 8px rgba(62, 224, 161, 0.25);
 }
@@ -108,7 +108,7 @@
   opacity: 0.45;
 }
 
-.sr-entry--dealt .sr-entry__tick:disabled {
+.sr-entry--tickable .sr-entry__tick:disabled {
   opacity: 0.8;
 }
 

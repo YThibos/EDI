@@ -34,6 +34,7 @@ import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
@@ -69,7 +70,7 @@ class SitrepConsolePresenterTest {
     private static final Instant NOW = PresenterFixtures.AT.plusSeconds(3_600);
     private static final MergeRequestAddress DRAFT = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 12);
 
-    private static final WaitingOnTheCaptain NOTHING_WAITING = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of());
+    private static final WaitingOnTheCaptain NOTHING_WAITING = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 
     private final SitrepConsolePresenter presenter = PresenterFixtures.sitrepConsolePresenter();
 
@@ -167,7 +168,7 @@ class SitrepConsolePresenterTest {
         Task lamp = ship("fit-lamp", "Fit the lamp");
         Board board = new Board(new BoardId(3), research.id(), "/tmp/board.html", BoardRounds.LINK, List.of(), 0, 2, NOW, null, null);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(new WaitingBoard(board, research, List.of())),
-                List.of(new ReadyForReview(lamp, delivery(lamp))), List.of(), List.of());
+                List.of(new ReadyForReview(lamp, delivery(lamp), 0)), List.of(), List.of(), List.of());
 
         ConsoleSitrep sitrep = presented(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
@@ -181,7 +182,7 @@ class SitrepConsolePresenterTest {
     void namesTheWorkADecisionStopsWhenItsWorkerWaitsForIt() {
         Task horn = keyed(ship("horn", "EDI-31 Tune the horn"), "EDI-31");
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(new OpenDecision(PresenterFixtures.openDecision(), horn, true)), List.of(),
-                List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of());
 
         ConsoleSitrep sitrep = presented(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
@@ -192,10 +193,10 @@ class SitrepConsolePresenterTest {
     void carriesTheStepsAfterLandingAndTheMergeOrderFromEachReviewsDeliveryNote() {
         Task lamp = ship("fit-lamp", "Fit the lamp");
         Task bell = ship("bell", "Polish the bell");
-        Delivery merged = new Delivery(bell.id(), DRAFT, false, "abc123", HeadChecks.PASSED, MergeRequestState.MERGED, "def456", null, null, NOW, NOW, null, false);
-        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(new ReadyForReview(lamp, delivery(lamp))), List.of(), List.of());
+        Delivery merged = new Delivery(bell.id(), DRAFT, false, "abc123", HeadChecks.PASSED, Mergeability.UNDECIDED, MergeRequestState.MERGED, "def456", null, null, NOW, NOW, null, false);
+        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(new ReadyForReview(lamp, delivery(lamp), 0)), List.of(), List.of(), List.of());
         DealtWith settled = new DealtWith(List.of(), List.of(), List.of(new DealtWith.SettledRequest(bell, merged)));
-        DeliveryNote note = new DeliveryNote(List.of("Run edi up."), "Merges after #329.");
+        DeliveryNote note = new DeliveryNote(List.of("Run edi up."), "Merges after #329.", true, List.of());
         List<TaskId> asked = new ArrayList<>();
 
         ConsoleSitrep sitrep = presenter.present(new FleetSnapshot(waiting, settled, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), NOW,
@@ -270,7 +271,7 @@ class SitrepConsolePresenterTest {
         Instant asked = NOW.minus(Duration.ofMinutes(20));
         Worker gated = workerOn(horn).reported(new StatusReport(StatusState.NEEDS_DECISION, new StatusKey("pitch"), null, "Which pitch?"), asked);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(),
-                List.of(new WorkerQuestion(horn, gated, Duration.ofMinutes(20), false)), List.of());
+                List.of(new WorkerQuestion(horn, gated, Duration.ofMinutes(20), false)), List.of(), List.of());
 
         ConsoleSitrep sitrep = presented(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
@@ -332,7 +333,7 @@ class SitrepConsolePresenterTest {
     }
 
     private static WaitingOnTheCaptain theLampDecision() {
-        return new WaitingOnTheCaptain(List.of(new OpenDecision(PresenterFixtures.openDecision(), PresenterFixtures.captainItem(), false)), List.of(), List.of(), List.of(), List.of());
+        return new WaitingOnTheCaptain(List.of(new OpenDecision(PresenterFixtures.openDecision(), PresenterFixtures.captainItem(), false)), List.of(), List.of(), List.of(), List.of(), List.of());
     }
 
     private ConsoleSitrep presented(FleetSnapshot fleet) {
@@ -362,7 +363,7 @@ class SitrepConsolePresenterTest {
     }
 
     private static Delivery delivery(Task task) {
-        return new Delivery(task.id(), DRAFT, true, "abc123", HeadChecks.UNDECIDED, MergeRequestState.OPEN, null, null, null, NOW, NOW, null, false);
+        return new Delivery(task.id(), DRAFT, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null, null, null, NOW, NOW, null, false);
     }
 
     private static LandedTask landed(String id) {

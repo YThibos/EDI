@@ -166,10 +166,10 @@ class ReviewersTest {
         home.reportReview().report(reviewer.validation(), TWO_FINDINGS);
 
         assertThat(home.inbox().allOf(LAMP)).singleElement().satisfies(message -> assertThat(message.body())
-                .contains(" raised 2 findings, judged against the project's review rules")
+                .contains(" raised 2 findings, numbered as you answer them, judged against the project's review rules")
                 .contains("1. [error, fix] lamp.txt:1: The lamp is fitted upside down.")
                 .contains("2. [warning, ask-captain, key review-" + validation.id().value() + "-2] The intent does not say which lamp.")
-                .contains("edi status needs-decision --key", "never yours"));
+                .contains("edi status needs-decision --key", "never yours", "edi validation answer Review --fixed", "--dismiss", "--why"));
         Workplace workplace = home.workerContext().of(LAMP);
         assertThat(home.pipelineReadings().reviewOf(workplace)).isEqualTo(new PipelineReview(1, 2));
         assertThat(home.pipelineReadings().tokensSpentOn(workplace)).contains(SPENT);

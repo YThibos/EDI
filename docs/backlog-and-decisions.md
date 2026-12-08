@@ -51,6 +51,8 @@ edi spark drop 5 --reason "One lighthouse is enough."
 ```sh
 edi decision raise fit-the-lamp --card - < card.json   # prints the decision's D number
 edi decision answer D58 --option A --text "D58, A"     # the captain's words, verbatim
+edi decision answer D58 --overtaken-by D61 --message 7 # closed as overtaken by D61's answer, on the captain's words, with no option
+edi decision keep D58 --despite D61                    # D61's answer names D58, which still waits on the captain
 edi decision list --open
 ```
 
@@ -60,6 +62,9 @@ Raising the same card again, by its D number or with the same title, updates its
 An answer releases only its own decision, so a task waiting on two decisions is answered by D number.
 A card is `{"title", "context", "options": [{"key", "text", "authorises"}], "recommend": {"key", "why"}, "urgent"}`.
 An option's optional `"authorises"` is `"promote"`, `"drop"` or `"discard-work"`: choosing that option is the captain's word for that act on the task, and no other answer is.
+An answer whose card or chosen option names another open decision by its D number wakes the primary to have that decision closed as overtaken on the captain's words or kept, and the wake comes back at every start of the primary's session until one of the two happens or the decision is answered ([captain-decisions](decisions/captain-decisions.md)).
+A task's ticket decision is never closed as overtaken: its wake offers `edi task key`, `edi task drop` on the captain's drop word or `edi decision keep` instead, and `--overtaken-by` on it is refused.
+A decision closed as overtaken leaves every report at once, with a board it was bound to that holds nothing else open, and `edi decision list` shows it as "Closed as overtaken by D61" with the captain's words.
 A running ship's decision waits in the console and reaches the captain in a round with the others raised within five minutes of the round's first; the optional `"urgent": true` is for a decision that blocks the captain's current work, which reaches him at once ([decision-rounds](decisions/decision-rounds.md)).
 
 ## Reports

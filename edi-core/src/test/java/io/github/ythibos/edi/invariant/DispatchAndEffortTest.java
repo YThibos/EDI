@@ -165,7 +165,7 @@ class DispatchAndEffortTest {
             CallingSession session = primarySession(home);
             captainSaysForEffortAboveHigh(home, session, "fit-horn", "The horn runs at xhigh.");
             home.primaryHooks().promptSubmitted(session.id(), "Everything at xhigh today.");
-            home.captainsWord().record(session, new Citation.Verbatim("Everything at xhigh today."), null, null, Actor.PRIMARY);
+            home.captainsWord().record(session, new Citation.Verbatim("Everything at xhigh today."), null, null, null, Actor.PRIMARY);
 
             assertThatThrownBy(() -> dispatchAboveHigh(home, "fit-lamp", EffortLevel.XHIGH, session))
                     .isInstanceOf(Refusal.class).hasMessage(THE_REFUSAL_WITHOUT_THE_LAMPS_EFFORT_WORD);
@@ -300,7 +300,7 @@ class DispatchAndEffortTest {
     private static void recordTheCaptainsWord(TestHome home, CallingSession session, String task, String words, CaptainWordAct act) {
         home.primaryHooks().promptSubmitted(session.id(), words);
         int typed = home.captainMessages().sentIn(session.id()).messages().getLast().number();
-        home.captainsWord().record(session, new Citation.WholeMessage(typed), TaskReference.parse(task), act, Actor.PRIMARY);
+        home.captainsWord().record(session, new Citation.WholeMessage(typed), TaskReference.parse(task), null, act, Actor.PRIMARY);
     }
 
     private static void dispatchAboveHigh(TestHome home, String task, EffortLevel effort, CallingSession session) {

@@ -14,12 +14,13 @@ import io.github.ythibos.edi.domain.event.DomainEvent.DraftOpened;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftRecorded;
 import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeAccepted;
 import io.github.ythibos.edi.domain.event.DomainEvent.PipelineRunFinished;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 
 public final class ReachesTheCaptain {
 
     public static final Set<Class<? extends DomainEvent>> EVENTS = Set.of(DecisionRaised.class, DecisionRoundClosed.class, DraftRecorded.class,
             DraftOpened.class, BranchDeliveredToCaptain.class, ChangeAppliedToCaptain.class, ChangeNotApplied.class, MechanicalChangeAccepted.class,
-            PipelineRunFinished.class, BoardArmed.class, BoardRoundPosted.class);
+            PipelineRunFinished.class, BoardArmed.class, BoardRoundPosted.class, StepsAfterLandingListed.class);
 
     private ReachesTheCaptain() {
     }

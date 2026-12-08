@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Nested;
@@ -30,6 +31,8 @@ import io.github.ythibos.edi.domain.task.StageTrigger.LandingObserved;
 import io.github.ythibos.edi.domain.task.StageTrigger.RequestMerged;
 
 class StageTransitionsTest {
+
+    private static final Optional<String> NOT_PASSED = Optional.of("its latest pipeline run has not passed");
 
     private static final TaskId LAMP = new TaskId("fit-the-lamp");
     private static final StageTransitions SHIP = new StageTransitions(LAMP, TaskKind.SHIP);
@@ -100,7 +103,7 @@ class StageTransitionsTest {
 
         @Test
         void deliversAScoutWithItsReport() {
-            DoneReported reported = new DoneReported(List.of(), List.of(), List.of(), false, List.of(), true);
+            DoneReported reported = new DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), true);
 
             assertThat(SCOUT.move(TaskStage.WORKING, reported).to()).isEqualTo(TaskStage.DELIVERED);
         }
@@ -113,7 +116,7 @@ class StageTransitionsTest {
 
         @Test
         void refusesADoneWithEveryGapNamed() {
-            DoneReported unfinished = new DoneReported(List.of("lamp.txt"), List.of("pom.xml:12"), List.of(2, 3), true,
+            DoneReported unfinished = new DoneReported(List.of("lamp.txt"), List.of("pom.xml:12"), List.of(2, 3), Optional.of("its pipeline run is still running"),
                     List.of("the request shows head 1a2b, but the isolated copy is at 3c4d"), false);
 
             assertThatThrownBy(() -> SHIP.move(TaskStage.WORKING, unfinished)).isInstanceOf(Refusal.class)
@@ -140,26 +143,26 @@ class StageTransitionsTest {
 
         @Test
         void refusesADraftWhoseRunHasNotPassedAtAnotherHead() {
-            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(true, false, false, false, false))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(true, NOT_PASSED, false, false, false))).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp stays delivered: its request is a draft; its latest pipeline run has not passed;"
                             + " its request's head is not the delivered head.");
         }
 
         @Test
         void refusesARequestWhoseChecksFailOnItsHead() {
-            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(false, true, true, true, false))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(false, Optional.empty(), true, true, false))).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp stays delivered: its checks fail on its head.");
         }
 
         @Test
         void refusesARequestWhoseTextThePublishCheckRefuses() {
-            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(false, true, false, true, true))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(false, Optional.empty(), false, true, true))).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp stays delivered: the publish check refuses its request's text.");
         }
 
         @Test
         void takesAReadyRequestBackToDeliveredOnceTheForgeNoLongerShowsItReady() {
-            StageChange change = SHIP.move(TaskStage.READY, new ForgeObserved(false, true, true, true, false));
+            StageChange change = SHIP.move(TaskStage.READY, new ForgeObserved(false, Optional.empty(), true, true, false));
 
             assertThat(change).isEqualTo(new StageChange(LAMP, TaskStage.READY, TaskStage.DELIVERED,
                     "its request is no longer ready: its checks fail on its head", List.of()));
@@ -271,12 +274,12 @@ class StageTransitionsTest {
 
         @Test
         void retiresALandedShipWithNothingLeftBehind() {
-            assertThat(SHIP.move(TaskStage.LANDED, new CleanUp(Set.of(), false)).to()).isEqualTo(TaskStage.RETIRED);
+            assertThat(SHIP.move(TaskStage.LANDED, new CleanUp(Set.of(), false, CleanUp.BY_HAND)).to()).isEqualTo(TaskStage.RETIRED);
         }
 
         @Test
         void refusesACleanUpThatLeftSomethingBehind() {
-            CleanUp partial = new CleanUp(Set.of(Leftover.BOARD, Leftover.COPY), false);
+            CleanUp partial = new CleanUp(Set.of(Leftover.BOARD, Leftover.COPY), false, CleanUp.BY_HAND);
 
             assertThatThrownBy(() -> SHIP.move(TaskStage.LANDED, partial)).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp stays landed: its isolated copy is not retired; a board is not retired.");
@@ -284,24 +287,24 @@ class StageTransitionsTest {
 
         @Test
         void refusesAShipThatHasNotLanded() {
-            assertThatThrownBy(() -> SHIP.move(TaskStage.MERGED, new CleanUp(Set.of(), true))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SHIP.move(TaskStage.MERGED, new CleanUp(Set.of(), true, CleanUp.BY_HAND))).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp is merged, and a task becomes retired only from landed.");
         }
 
         @Test
         void retiresADeliveredScoutWithItsReport() {
-            assertThat(SCOUT.move(TaskStage.DELIVERED, new CleanUp(Set.of(), true)).to()).isEqualTo(TaskStage.RETIRED);
+            assertThat(SCOUT.move(TaskStage.DELIVERED, new CleanUp(Set.of(), true, CleanUp.BY_HAND)).to()).isEqualTo(TaskStage.RETIRED);
         }
 
         @Test
         void refusesAScoutWithoutItsReport() {
-            assertThatThrownBy(() -> SCOUT.move(TaskStage.DELIVERED, new CleanUp(Set.of(), false))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SCOUT.move(TaskStage.DELIVERED, new CleanUp(Set.of(), false, CleanUp.BY_HAND))).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp stays delivered: its report.md is not filed.");
         }
 
         @Test
         void refusesAScoutThatHasNotDelivered() {
-            assertThatThrownBy(() -> SCOUT.move(TaskStage.WORKING, new CleanUp(Set.of(), true))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SCOUT.move(TaskStage.WORKING, new CleanUp(Set.of(), true, CleanUp.BY_HAND))).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp is working, and a task becomes retired only from delivered.");
         }
     }
@@ -374,7 +377,7 @@ class StageTransitionsTest {
         @Test
         void aSteerAfterADoneHoldsTheMergeOfTheOldHeadAsUnlandedWork() {
             StageChange steered = SHIP.move(TaskStage.DELIVERED, new Change(ChangeCause.STEER_SENT));
-            DoneReported doneWithTheSteerUnread = new DoneReported(List.of(), List.of(), List.of(2), true, List.of(), false);
+            DoneReported doneWithTheSteerUnread = new DoneReported(List.of(), List.of(), List.of(2), Optional.of("its pipeline run is still running"), List.of(), false);
 
             assertThat(steered.to()).isEqualTo(TaskStage.CHANGING);
             assertThatThrownBy(() -> SHIP.move(steered.to(), doneWithTheSteerUnread)).isInstanceOf(Refusal.class)
@@ -390,7 +393,7 @@ class StageTransitionsTest {
 
         @Test
         void anAnswerToAFinishedScoutsDecisionLeavesItDeliveredAndNotOngoing() {
-            TaskStage delivered = SCOUT.move(TaskStage.WORKING, new DoneReported(List.of(), List.of(), List.of(), false, List.of(), true)).to();
+            TaskStage delivered = SCOUT.move(TaskStage.WORKING, new DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), true)).to();
             Holds waitingOnD38 = Holds.none().with(new OpenDecision(new DecisionNumber(38), "Which lamp?", RAISED));
 
             Holds afterTheAnswer = waitingOnD38.answered(new DecisionNumber(38));
@@ -411,7 +414,7 @@ class StageTransitionsTest {
 
         @Test
         void aRequestIsNotReadyWhileItsPipelineRuns() {
-            ForgeObserved stillRunning = new ForgeObserved(true, false, false, true, false);
+            ForgeObserved stillRunning = new ForgeObserved(true, NOT_PASSED, false, true, false);
 
             assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, stillRunning)).isInstanceOf(Refusal.class)
                     .hasMessageContaining("its latest pipeline run has not passed");
@@ -428,10 +431,10 @@ class StageTransitionsTest {
     }
 
     private static DoneReported aCleanDone() {
-        return new DoneReported(List.of(), List.of(), List.of(), false, List.of(), false);
+        return new DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), false);
     }
 
     private static ForgeObserved readyOnTheForge() {
-        return new ForgeObserved(false, true, false, true, false);
+        return new ForgeObserved(false, Optional.empty(), false, true, false);
     }
 }

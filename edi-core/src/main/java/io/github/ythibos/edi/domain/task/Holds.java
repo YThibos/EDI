@@ -56,6 +56,10 @@ public record Holds(List<Hold> held) {
         return held.stream().allMatch(Hold::isReleasedByItsAnswer);
     }
 
+    public boolean holdsOnlyOpenDecisionsAmong(List<DecisionNumber> decisions) {
+        return held.stream().allMatch(hold -> hold instanceof OpenDecision open && decisions.contains(open.number()));
+    }
+
     public List<DecisionNumber> openDecisions() {
         return held.stream().filter(OpenDecision.class::isInstance).map(OpenDecision.class::cast).map(OpenDecision::number).toList();
     }

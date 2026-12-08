@@ -89,6 +89,18 @@ public final class BriefFixtures {
                 false);
     }
 
+    public static BriefFacts shipValidatedByEdiWhereCi(boolean ciRuns) {
+        return shipValidatedBy(ValidationSetting.EDI, ciRuns);
+    }
+
+    public static BriefFacts shipValidatedBy(ValidationSetting validation, boolean ciRuns) {
+        Task task = Task.queued(TASK, intake(TaskKind.SHIP), "Fit the lamp in the hall.", TestHome.START);
+        ProjectEntry harness = project(new Project(new ProjectName("harness"), new ProjectKey("HRN")), DeliveryMode.DRAFT_REVIEW, AiScaffolding.COMMITTED,
+                null, ciRuns, validation);
+        return new BriefFacts(task, WorkerId.first(TASK), harness, dispatch(CategoryId.IMPLEMENTATION, ""), ROUTE, new BaseBranch("main"), worktree(),
+                taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null, false);
+    }
+
     public static BriefFacts shipWithoutANativeImageWhereCi(boolean ciRuns) {
         Task task = Task.queued(TASK, intake(TaskKind.SHIP), "Fit the lamp in the hall.", TestHome.START);
         return new BriefFacts(task, WorkerId.first(TASK), project(DeliveryMode.DRAFT_REVIEW, AiScaffolding.COMMITTED, null, ciRuns),
@@ -122,10 +134,15 @@ public final class BriefFixtures {
     }
 
     private static ProjectEntry project(Project project, DeliveryMode delivery, AiScaffolding aiScaffolding, String nativeBuild, boolean ciRuns) {
+        return project(project, delivery, aiScaffolding, nativeBuild, ciRuns, ValidationSetting.NO_MISTAKES);
+    }
+
+    private static ProjectEntry project(Project project, DeliveryMode delivery, AiScaffolding aiScaffolding, String nativeBuild, boolean ciRuns,
+            ValidationSetting validation) {
         return new ProjectEntry(project, TrackerKind.EDI, HOME.resolve("projects/harness"),
                 Path.of("/checkouts/harness"), new BaseBranch("main"), null, FORGE, delivery, EnumSet.allOf(BranchKind.class), true, aiScaffolding, null,
-                "./mvnw -B verify", nativeBuild, null, true, ciRuns, ValidationSetting.NO_MISTAKES,
-                List.of(ShipBriefRule.DECISION_LOG_ADR, ShipBriefRule.NO_EXPLANATORY_COMMENTS), LoginName.DEFAULT);
+                "./mvnw -B verify", nativeBuild, null, true, ciRuns, validation,
+                List.of(ShipBriefRule.DECISION_LOG_ADR, ShipBriefRule.NO_EXPLANATORY_COMMENTS), null, LoginName.DEFAULT);
     }
 
     private static Dispatch dispatch(CategoryId category, String spec) {

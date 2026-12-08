@@ -18,9 +18,10 @@ import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.InboxStore;
-import io.github.ythibos.edi.adapter.store.PipelineRunStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
+import io.github.ythibos.edi.application.delivery.RunsOfRecord;
+import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.decision.Decision;
@@ -47,24 +48,29 @@ public class FleetSnapshotQuery {
     private final TaskStore tasks;
     private final DecisionStore decisions;
     private final WorkerStore workers;
-    private final PipelineRunStore pipelineRuns;
+    private final RunsOfRecord runsOfRecord;
     private final DeliveryStore deliveries;
     private final InboxStore inbox;
     private final BoardStore boards;
     private final EventLog events;
+    private final DeliveryNotesQuery notes;
+    private final StepsAfterLanding stepsAfterLanding;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public FleetSnapshotQuery(TaskStore tasks, DecisionStore decisions, WorkerStore workers, PipelineRunStore pipelineRuns, DeliveryStore deliveries,
-            InboxStore inbox, BoardStore boards, EventLog events, Clock clock, TransactionTemplate transaction) {
+    public FleetSnapshotQuery(TaskStore tasks, DecisionStore decisions, WorkerStore workers, RunsOfRecord runsOfRecord, DeliveryStore deliveries,
+            InboxStore inbox, BoardStore boards, EventLog events, DeliveryNotesQuery notes, StepsAfterLanding stepsAfterLanding, Clock clock,
+            TransactionTemplate transaction) {
         this.tasks = tasks;
         this.decisions = decisions;
         this.workers = workers;
-        this.pipelineRuns = pipelineRuns;
+        this.runsOfRecord = runsOfRecord;
         this.deliveries = deliveries;
         this.inbox = inbox;
         this.boards = boards;
         this.events = events;
+        this.notes = notes;
+        this.stepsAfterLanding = stepsAfterLanding;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -97,7 +103,7 @@ public class FleetSnapshotQuery {
     }
 
     private ChangingRequest changing(Task task, Delivery delivery) {
-        return new ChangingRequest(task, delivery, whatMoved(task), pipelineRuns.latestOf(task.id()).orElse(null), unacknowledgedSteersOf(task));
+        return new ChangingRequest(task, delivery, whatMoved(task), runsOfRecord.latestOf(task.id()).orElse(null), unacknowledgedSteersOf(task));
     }
 
     private String whatMoved(Task task) {
@@ -113,7 +119,11 @@ public class FleetSnapshotQuery {
         List<OpenDecision> open = decisionsOf(openDecisions);
         List<WaitingBoard> waitingBoards = waitingBoards(open);
         return new WaitingOnTheCaptain(boundToNoWaitingBoard(open, waitingBoards), waitingBoards, reviews,
-                questionsOfWorkersAmong(inFlight, now), changingAgainAmong(changing));
+                questionsOfWorkersAmong(inFlight, now), changingAgainAmong(changing), stepsWaitingAfterLanding());
+    }
+
+    private List<StepAfterLandingWaiting> stepsWaitingAfterLanding() {
+        return stepsAfterLanding.open().stream().map(step -> new StepAfterLandingWaiting(tasks.get(step.task()), step)).toList();
     }
 
     private DealtWith dealtWith() {
@@ -181,8 +191,12 @@ public class FleetSnapshotQuery {
     private List<ReadyForReview> readyForReviewAmong(List<Task> inFlight) {
         return inFlight.stream()
                 .filter(task -> task.stage() == TaskStage.READY)
-                .flatMap(task -> openRequestOf(task).map(delivery -> new ReadyForReview(task, delivery)).stream())
+                .flatMap(task -> openRequestOf(task).map(delivery -> new ReadyForReview(task, delivery, stepsAfterLandingOf(task))).stream())
                 .toList();
+    }
+
+    private int stepsAfterLandingOf(Task task) {
+        return notes.noteOf(task.id()).stepsAfterLanding().size();
     }
 
     private static List<ChangingRequest> changingAgainAmong(List<ChangingRequest> changing) {
@@ -196,7 +210,7 @@ public class FleetSnapshotQuery {
     private List<OngoingTask> ongoingAmong(List<Task> inFlight, List<ChangingRequest> changing) {
         return inFlight.stream()
                 .filter(task -> isUnderway(task, changing))
-                .map(task -> new OngoingTask(task, workers.latestOf(task.id()).orElse(null), pipelineRuns.latestOf(task.id()).orElse(null),
+                .map(task -> new OngoingTask(task, workers.latestOf(task.id()).orElse(null), runsOfRecord.latestOf(task.id()).orElse(null),
                         deliveries.of(task.id()).orElse(null), whatMoved(task)))
                 .toList();
     }

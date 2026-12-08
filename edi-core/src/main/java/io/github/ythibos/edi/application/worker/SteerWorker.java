@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import io.github.ythibos.edi.adapter.store.BaseMoveSteerStore;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.InboxStore;
@@ -15,13 +16,16 @@ import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionsOfATask;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StatusReported;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerSent;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
+import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.ChangeCause;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -34,18 +38,20 @@ public class SteerWorker {
     private final WorkerStore workers;
     private final DecisionStore decisions;
     private final InboxStore inbox;
+    private final BaseMoveSteerStore baseMoves;
     private final EventLog events;
     private final InboxNotice notice;
     private final HandoverStages handovers;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public SteerWorker(TaskStore tasks, WorkerStore workers, DecisionStore decisions, InboxStore inbox, EventLog events, InboxNotice notice,
-            HandoverStages handovers, Clock clock, TransactionTemplate transaction) {
+    public SteerWorker(TaskStore tasks, WorkerStore workers, DecisionStore decisions, InboxStore inbox, BaseMoveSteerStore baseMoves, EventLog events,
+            InboxNotice notice, HandoverStages handovers, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.workers = workers;
         this.decisions = decisions;
         this.inbox = inbox;
+        this.baseMoves = baseMoves;
         this.events = events;
         this.notice = notice;
         this.handovers = handovers;
@@ -73,13 +79,37 @@ public class SteerWorker {
         return handedBack(task, cause, doneAgainAfter(cause), actor, at);
     }
 
-    public Optional<StoredSteer> baseMovedUnder(TaskId task, MergeRequestView merged, Actor actor, Instant at) {
+    public Optional<StoredSteer> baseMovedUnder(TaskId task, WorkKey key, MergeRequestView merged, Actor actor, Instant at) {
+        BaseBranch target = new BaseBranch(merged.targetBranch());
+        if (merged.landedCommit() != null && !firstSteerFor(task, target, merged.landedCommit(), at)) {
+            return Optional.empty();
+        }
         handovers.changed(task, ChangeCause.BASE_MOVED, actor, at);
-        return storedForItsWorker(task, catchUpWithTheBaseAfter(merged), actor);
+        return storedForItsWorker(task, catchUpWithTheBaseAfter(merged, key), actor);
+    }
+
+    public Optional<StoredSteer> baseMovedPast(TaskId task, WorkKey key, BaseBranch target, String targetCommit, Actor actor, Instant at) {
+        if (!firstSteerFor(task, target, targetCommit, at)) {
+            return Optional.empty();
+        }
+        handovers.changed(task, ChangeCause.BASE_MOVED, actor, at);
+        return storedForItsWorker(task, catchUpWithTheTarget(target, targetCommit, key), actor);
+    }
+
+    public Optional<StoredSteer> checksFailOn(TaskId task, MergeRequestAddress request, String head, Actor actor) {
+        return storedForItsWorker(task, fixTheChecksOf(request, head), actor).map(stored -> changing(stored, actor));
     }
 
     public Steered announced(StoredSteer stored) {
         return new Steered(stored.message(), stored.worker(), notice.deliver(stored.worker(), stored.message()));
+    }
+
+    private boolean firstSteerFor(TaskId task, BaseBranch target, String targetCommit, Instant at) {
+        if (baseMoves.steered(task, target, targetCommit)) {
+            return false;
+        }
+        baseMoves.record(task, target, targetCommit, at);
+        return true;
     }
 
     private Optional<StoredSteer> handedBack(TaskId task, ChangeCause cause, String body, Actor actor, Instant at) {
@@ -128,10 +158,26 @@ public class SteerWorker {
                 + " edi status done.";
     }
 
-    private static String catchUpWithTheBaseAfter(MergeRequestView merged) {
+    private static String catchUpWithTheBaseAfter(MergeRequestView merged, WorkKey key) {
         return "Your task is changing again because " + ChangeCause.BASE_MOVED.sentence() + ": " + merged.address() + " was merged into "
-                + merged.targetBranch() + ". Merge " + merged.targetBranch() + " into your branch with a merge commit, never a rebase, re-run your"
-                + " pipeline, and once your request holds, report done again with edi status done.";
+                + merged.targetBranch() + ". " + catchingUpWithTheBase(merged.targetBranch(), key) + " re-run your pipeline, and once your request"
+                + " holds, report done again with edi status done.";
+    }
+
+    private static String catchUpWithTheTarget(BaseBranch target, String targetCommit, WorkKey key) {
+        return "Your task is changing again because " + ChangeCause.BASE_MOVED.sentence() + ": origin/" + target + " moved to " + targetCommit
+                + ", which the head you validated does not hold. " + catchingUpWithTheBase("origin/" + target, key) + " validate again with edi"
+                + " validate, and once your request holds, report done again with edi status done.";
+    }
+
+    private static String fixTheChecksOf(MergeRequestAddress request, String head) {
+        return "Your task is changing again because the checks of " + request + " fail at " + head + ", the head you validated. Read them on the"
+                + " forge and fix them with a commit on top, never by rewriting history, then validate again with edi validate, and once your request"
+                + " holds, report done again with edi status done.";
+    }
+
+    private static String catchingUpWithTheBase(String target, WorkKey key) {
+        return "Merge " + target + " into your branch with a merge commit whose subject starts with " + key + ", never a rebase, then";
     }
 
     public record Steered(InboxMessage message, Worker worker, SteerDelivery delivery) {

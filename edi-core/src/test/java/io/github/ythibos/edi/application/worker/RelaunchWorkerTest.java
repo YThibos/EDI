@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
@@ -19,16 +20,23 @@ import io.github.ythibos.edi.application.port.WorkerRuntime.Launch;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
+import io.github.ythibos.edi.domain.authority.CaptainWordAct;
+import io.github.ythibos.edi.domain.board.BoardCard;
+import io.github.ythibos.edi.domain.board.BoardRound;
 import io.github.ythibos.edi.domain.branch.BranchName;
+import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.task.Adoption;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerLaunch;
+import io.github.ythibos.edi.testing.BoardRounds;
+import io.github.ythibos.edi.testing.Cards;
 import io.github.ythibos.edi.testing.MachineFixture;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
@@ -38,6 +46,8 @@ class RelaunchWorkerTest {
 
     private static final TaskReference LAMP = new TaskReference.ById(new TaskId("fit-lamp"));
     private static final TaskReference KITE = new TaskReference.ById(new TaskId("fly-kite"));
+    private static final TaskReference LIGHT = new TaskReference.ById(new TaskId("light-research"));
+    private static final BoardCard CLOSE_OUT = new BoardCard("close-out", Cards.authorising("Close the light research out?", CaptainWordAct.PROMOTE));
 
     @TempDir
     private Path directory;
@@ -156,6 +166,33 @@ class RelaunchWorkerTest {
     }
 
     @Test
+    void relaunchesAScoutHeldOnlyByTheDecisionItsOwnBoardAsksSoItServesThatBoardAgain() throws IOException {
+        Worker scout = dispatchedScout();
+        Path board = Files.writeString(home.home().taskDirectory(scout.id().task()).resolve("board.html"), "<!doctype html>\n");
+        home.armBoard().arm(scout.id(), LIGHT, board, new BoardRound(BoardRounds.LINK, 0, List.of(), CLOSE_OUT));
+        home.runtime().closeEveryWindow();
+
+        Launched relaunched = home.relaunchWorker().relaunch(LIGHT, Actor.PRIMARY);
+
+        assertThat(home.tasks().get(LIGHT).holds().openDecisions()).isNotEmpty()
+                .containsExactlyElementsOf(home.boards().latestOf(scout.id().task()).orElseThrow().bound());
+        assertThat(relaunched.worker().id()).isEqualTo(scout.id().next());
+        assertThat(home.runtime().lastLaunch().kind()).isEqualTo(LaunchKind.RESUME);
+    }
+
+    @Test
+    void refusesToRelaunchAScoutHeldByADecisionThatNoBoardOfItsOwnAsks() {
+        Worker scout = dispatchedScout();
+        DecisionNumber asked = home.raiseDecision().raise(LIGHT, Cards.card("Which light?"), Actor.PRIMARY);
+        home.runtime().closeEveryWindow();
+        int launches = home.runtime().launches().size();
+
+        assertThatThrownBy(() -> home.relaunchWorker().relaunch(LIGHT, Actor.PRIMARY)).isInstanceOf(Refusal.class)
+                .hasMessage(scout.id().task() + " is held: " + asked + " waits for its answer.");
+        assertThat(home.runtime().launches()).hasSize(launches);
+    }
+
+    @Test
     void resumesASessionAdoptedFromTheOldHarnessOnTheDefaultLoginWhicheverLoginItsProjectRunsOn() throws IOException {
         home = WorkerFixtures.homeWithHarnessOnTheLogin(directory.resolve("on-a-login"), "second", directory.resolve("logins/second"));
         UUID adopted = UUID.randomUUID();
@@ -166,5 +203,12 @@ class RelaunchWorkerTest {
 
         assertThat(home.runtime().lastLaunch()).extracting(Launch::kind, Launch::session, launch -> launch.login().name())
                 .containsExactly(LaunchKind.RESUME, adopted, LoginName.DEFAULT);
+    }
+
+    private Worker dispatchedScout() {
+        home.storing(List.of(WorkerFixtures.queued("light-research", TaskKind.SCOUT, "harness", "HRN-7")));
+        return home.dispatchTask().dispatch(LIGHT, new DispatchRequest(CategoryId.RESEARCH, "", List.of(), null), CallingSession.UNNAMED, Actor.PRIMARY)
+                .launched()
+                .worker();
     }
 }

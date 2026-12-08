@@ -31,7 +31,7 @@ public class BoardStore {
                 select 1 from board_decision join decision on decision.number = board_decision.decision_number
                 where board_decision.board_id = board.id and decision.answered_at is null))""";
     private static final String SELECT_ANSWERS = """
-            select board_id, round, decision_number, verbatim, option_key, received_at, settled_at, refused_because
+            select board_id, round, decision_number, verbatim, option_key, overtaken_by, received_at, settled_at, refused_because
             from board_answer
             """;
 
@@ -97,6 +97,19 @@ public class BoardStore {
         return boards(store.sql(SELECT_BOARDS + "where task_id = :task and " + LISTENING + " order by id").param("task", task.value()));
     }
 
+    public Optional<Board> latestAt(String file) {
+        return boards(store.sql(SELECT_BOARDS + "where file = :file order by id desc limit 1").param("file", file)).stream().findFirst();
+    }
+
+    public List<DecisionNumber> decisionsAskedOnTheBoardsOf(TaskId task) {
+        return store.sql("""
+                        select distinct board_decision.decision_number from board_decision join board on board.id = board_decision.board_id
+                        where board.task_id = :task and board.retired_at is null order by board_decision.decision_number""")
+                .param("task", task.value())
+                .query((row, _) -> new DecisionNumber(row.getInt(1)))
+                .list();
+    }
+
     public List<Board> dealtWithAwaitingTheirTick() {
         return boards(store.sql(SELECT_BOARDS + """
                         where (rounds > 0 or open_questions > 0 or exists (select 1 from board_decision where board_id = board.id))
@@ -106,8 +119,9 @@ public class BoardStore {
 
     public void save(BoardAnswer answer) {
         store.sql("""
-                        insert into board_answer (board_id, round, decision_number, verbatim, option_key, received_at, settled_at, refused_because)
-                        values (:board, :round, :decision, :verbatim, :option, :received, :settled, :refused)
+                        insert into board_answer (board_id, round, decision_number, verbatim, option_key, overtaken_by, received_at, settled_at,
+                            refused_because)
+                        values (:board, :round, :decision, :verbatim, :option, :overtakenBy, :received, :settled, :refused)
                         on conflict (board_id, round, decision_number) do update set
                             settled_at = excluded.settled_at, refused_because = excluded.refused_because""")
                 .param("board", answer.board().value())
@@ -115,6 +129,7 @@ public class BoardStore {
                 .param("decision", answer.decision().value())
                 .param("verbatim", answer.verbatim())
                 .param("option", Columns.textOf(answer.option()))
+                .param("overtakenBy", answer.overtakenBy() == null ? null : answer.overtakenBy().value())
                 .param("received", Columns.text(answer.receivedAt()))
                 .param("settled", Columns.text(answer.settledAt()))
                 .param("refused", answer.refusedBecause())
@@ -169,7 +184,12 @@ public class BoardStore {
     private static BoardAnswer answerOf(ResultSet row) throws SQLException {
         String option = row.getString("option_key");
         return new BoardAnswer(new BoardId(row.getLong("board_id")), row.getInt("round"), new DecisionNumber(row.getInt("decision_number")),
-                row.getString("verbatim"), option == null ? null : OptionKey.parse(option), Columns.instant(row.getString("received_at")),
+                row.getString("verbatim"), option == null ? null : OptionKey.parse(option), overtakerIn(row), Columns.instant(row.getString("received_at")),
                 Columns.instant(row.getString("settled_at")), row.getString("refused_because"));
+    }
+
+    private static DecisionNumber overtakerIn(ResultSet row) throws SQLException {
+        int number = row.getInt("overtaken_by");
+        return row.wasNull() ? null : new DecisionNumber(number);
     }
 }

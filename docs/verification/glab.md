@@ -1,7 +1,8 @@
 # The GitLab command: the calls EDI makes
 
 Verified on glab 1.106.0 (`glab --version`) on WSL2 Ubuntu 24.04, 16/10/2026, against an on-premises GitLab.
-Every call was read-only; `glab mr create` is exercised against a recording stand-in in the tests, never against the forge.
+Every call was read-only; `glab mr create` and `glab mr update` are exercised against a recording stand-in in the tests, never against the forge.
+The fields EDI reads for a merge request's mergeability, `has_conflicts` and `detailed_merge_status`, are not verified live yet: the adapter's reading of them rests on GitLab's merge request API and on the stand-in, and so does `glab mr update --ready --yes`.
 
 | Call | Result on 1.106.0 |
 |---|---|

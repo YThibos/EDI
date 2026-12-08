@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.decision.DecisionCard;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.decision.DecisionOption;
@@ -31,7 +32,7 @@ final class DecisionZone {
     private static final String BOARD_DECISION_INDENT = " ".repeat(2 * NUMBER_COLUMNS);
     private static final String OPTION_INDENT = " ".repeat(11);
     private static final String MARKED_INDENT = " ".repeat(8);
-    private static final String ASK_INDENT = " ".repeat(12);
+    private static final String ASK_INDENT = " ".repeat(15);
     private static final String OPTION_RULE = "┄".repeat(40);
 
     private DecisionZone() {
@@ -73,7 +74,8 @@ final class DecisionZone {
             case Reminder reminder -> reminderLines(reminder, boxWidth);
             case InTheRound inTheRound -> inTheRoundLines(inTheRound, boxWidth);
             case BoardQuestions board -> boardLines(board, boxWidth);
-            case Review review -> singleLine(WaitingWords.review(review.title(), review.url(), review.stackedOn()), boxWidth);
+            case Review review -> singleLine(WaitingWords.review(review.title(), review.url(), review.stackedOn(), review.stepsAfterLanding()), boxWidth);
+            case AfterLanding step -> singleLine(WaitingWords.stepAfterLanding(step.title(), step.number(), step.text(), step.call()), boxWidth);
             case ChangingAgain changing -> singleLine(WaitingWords.changingAgain(changing.title(), changing.url(), changing.why(), changing.stackedOn()),
                     boxWidth);
             case WorkerWaiting worker -> workerLines(worker, boxWidth);
@@ -196,7 +198,10 @@ final class DecisionZone {
     record BoardDecision(DecisionNumber number, String title) {
     }
 
-    record Review(ProjectSet projects, String title, String url, String stackedOn) implements Entry {
+    record Review(ProjectSet projects, String title, String url, String stackedOn, int stepsAfterLanding) implements Entry {
+    }
+
+    record AfterLanding(ProjectSet projects, String title, int number, String text, CallKey call) implements Entry {
     }
 
     record ChangingAgain(ProjectSet projects, String title, String url, String why, String stackedOn) implements Entry {

@@ -48,6 +48,11 @@ public class EdiNativeTracker implements Tracker {
     }
 
     @Override
+    @SuppressWarnings("java:S1186") // an EDI-native key is the whole ticket, and the repository holds its story
+    public void describe(WorkKey key, String description) {
+    }
+
+    @Override
     public Ticket verified(WorkKey key) {
         return Ticket.keyedOnly(key);
     }

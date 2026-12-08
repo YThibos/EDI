@@ -10,12 +10,17 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
+import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.CommandEvidence;
 import io.github.ythibos.edi.domain.validation.Finding;
 import io.github.ythibos.edi.domain.validation.FindingAction;
+import io.github.ythibos.edi.domain.validation.FindingAnswer;
+import io.github.ythibos.edi.domain.validation.FindingKey;
 import io.github.ythibos.edi.domain.validation.FindingSeverity;
+import io.github.ythibos.edi.domain.validation.Publication;
+import io.github.ythibos.edi.domain.validation.ReviewScope;
 import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.StageState;
 import io.github.ythibos.edi.domain.validation.Validation;
@@ -30,7 +35,8 @@ import io.github.ythibos.edi.domain.validation.VerifyCommand;
 public class ValidationStore {
 
     private static final String SELECT_VALIDATIONS =
-            "select id, task_id, head_commit, target_branch, base_commit, intent, role, outcome, started_at from validation ";
+            "select id, task_id, head_commit, target_branch, base_commit, intent, role, publishes, review_round, review_scope, scope_from, scope_merge, outcome,"
+                    + " started_at from validation ";
 
     private final JdbcClient store;
 
@@ -72,21 +78,83 @@ public class ValidationStore {
     }
 
     public List<ValidationId> verifying() {
+        return runningAt(StageName.VERIFY);
+    }
+
+    public List<ValidationId> publishing() {
+        return runningAt(StageName.PUBLISH);
+    }
+
+    public List<ValidationId> readingTheirChecks() {
+        return runningAt(StageName.CHECKS);
+    }
+
+    public void savePublication(ValidationId id, Publication publication) {
+        store.sql("""
+                        insert into validation_publication (validation_id, title, description, published_head, posted_title, posted_description)
+                        values (:id, :title, :description, :head, :postedTitle, :postedDescription)
+                        on conflict (validation_id) do update set title = excluded.title, description = excluded.description,
+                            published_head = excluded.published_head, posted_title = excluded.posted_title,
+                            posted_description = excluded.posted_description""")
+                .param("id", id.value())
+                .param("title", publication.composed().title())
+                .param("description", publication.composed().description())
+                .param("head", publication.publishedHead())
+                .param("postedTitle", publication.postedBeside().map(RequestText::title).orElse(null))
+                .param("postedDescription", publication.postedBeside().map(RequestText::description).orElse(null))
+                .update();
+    }
+
+    public Optional<Publication> publicationOf(ValidationId id) {
+        return store.sql("""
+                        select title, description, published_head, posted_title, posted_description from validation_publication
+                        where validation_id = :id""")
+                .param("id", id.value())
+                .query((row, _) -> new Publication(
+                        new RequestText(row.getString("title"), row.getString("description")),
+                        row.getString("published_head"),
+                        postedTextOf(row)))
+                .optional();
+    }
+
+    public Optional<String> publishedHeadOf(TaskId task) {
+        return store.sql("""
+                        select publication.published_head from validation
+                        join validation_publication publication on publication.validation_id = validation.id
+                        join validation_stage publish on publish.validation_id = validation.id and publish.name = :publish and publish.state = :passed
+                        where validation.id = (select max(id) from validation where task_id = :task and role = :record)
+                          and publication.published_head is not null""")
+                .param("task", task.value())
+                .param("record", ValidationRole.RECORD.word())
+                .param("publish", StageName.PUBLISH.word())
+                .param("passed", StageState.PASSED.word())
+                .query((row, _) -> row.getString("published_head"))
+                .optional();
+    }
+
+    private List<ValidationId> runningAt(StageName stage) {
         return store.sql("""
                         select validation.id from validation
-                        join validation_stage verify on verify.validation_id = validation.id and verify.name = :verify and verify.state = :running
+                        join validation_stage running on running.validation_id = validation.id and running.name = :stage and running.state = :running
                         where validation.outcome = :outcome order by validation.id""")
-                .param("verify", StageName.VERIFY.word())
+                .param("stage", stage.word())
                 .param("running", StageState.RUNNING.word())
                 .param("outcome", ValidationOutcome.RUNNING.words())
                 .query((row, _) -> new ValidationId(row.getLong("id")))
                 .list();
     }
 
+    private static RequestText postedTextOf(ResultSet row) throws SQLException {
+        String title = row.getString("posted_title");
+        return title == null ? null : new RequestText(title, row.getString("posted_description"));
+    }
+
     private void saveTheValidation(Validation validation) {
         store.sql("""
-                        insert into validation (id, task_id, head_commit, target_branch, base_commit, intent, role, outcome, started_at)
-                        values (:id, :task, :head, :target, :base, :intent, :role, :outcome, :started)
+                        insert into validation (id, task_id, head_commit, target_branch, base_commit, intent, role, publishes, review_round,
+                                                review_scope, scope_from, scope_merge, outcome, started_at)
+                        values (:id, :task, :head, :target, :base, :intent, :role, :publishes, :round, :scope, :scopeFrom, :scopeMerge, :outcome,
+                                :started)
                         on conflict (id) do update set outcome = excluded.outcome""")
                 .param("id", validation.id().value())
                 .param("task", validation.task().value())
@@ -95,6 +163,11 @@ public class ValidationStore {
                 .param("base", validation.baseCommit())
                 .param("intent", validation.intent().text())
                 .param("role", validation.role().word())
+                .param("publishes", validation.publishes())
+                .param("round", validation.round())
+                .param("scope", validation.scope().kind().words())
+                .param("scopeFrom", validation.scope().from())
+                .param("scopeMerge", validation.scope().mergingCommit())
                 .param("outcome", validation.outcome().words())
                 .param("started", Columns.text(validation.started()))
                 .update();
@@ -142,8 +215,10 @@ public class ValidationStore {
         for (int position = 1; position <= stage.findings().size(); position++) {
             Finding finding = stage.findings().get(position - 1);
             store.sql("""
-                            insert into validation_finding (validation_id, stage, position, severity, file, line, description, action, rules_commit)
-                            values (:id, :stage, :position, :severity, :file, :line, :description, :action, :rulesCommit)""")
+                            insert into validation_finding (validation_id, stage, position, severity, file, line, description, action, rules_commit,
+                                                            raised_again_after, answer, answer_reason)
+                            values (:id, :stage, :position, :severity, :file, :line, :description, :action, :rulesCommit, :raisedAgainAfter, :answer,
+                                    :answerReason)""")
                     .param("id", id.value())
                     .param("stage", stage.name().word())
                     .param("position", position)
@@ -153,6 +228,9 @@ public class ValidationStore {
                     .param("description", finding.description())
                     .param("action", finding.action().word())
                     .param("rulesCommit", finding.rulesCommit())
+                    .param("raisedAgainAfter", finding.raisedAgainAfter() == null ? null : finding.raisedAgainAfter().text())
+                    .param("answer", finding.answer() == null ? null : finding.answer().kind().word())
+                    .param("answerReason", finding.answer() == null ? null : finding.answer().reason())
                     .update();
         }
     }
@@ -167,9 +245,16 @@ public class ValidationStore {
                 row.getString("base_commit"),
                 new PipelineIntent(row.getString("intent")),
                 ValidationRole.named(row.getString("role")),
+                row.getBoolean("publishes"),
+                row.getInt("review_round"),
+                scopeOf(row),
                 stagesOf(id),
                 ValidationOutcome.named(row.getString("outcome")),
                 Columns.instant(row.getString("started_at")));
+    }
+
+    private static ReviewScope scopeOf(ResultSet row) throws SQLException {
+        return new ReviewScope(ReviewScope.Kind.named(row.getString("review_scope")), row.getString("scope_from"), row.getString("scope_merge"));
     }
 
     private List<ValidationStage> stagesOf(ValidationId id) {
@@ -200,7 +285,8 @@ public class ValidationStore {
 
     private List<Finding> findingsOf(ValidationId id, StageName stage) {
         return store.sql("""
-                        select severity, file, line, description, action, rules_commit from validation_finding
+                        select severity, file, line, description, action, rules_commit, raised_again_after, answer, answer_reason
+                        from validation_finding
                         where validation_id = :id and stage = :stage order by position""")
                 .param("id", id.value())
                 .param("stage", stage.word())
@@ -210,8 +296,20 @@ public class ValidationStore {
                         integerOrNone(row, "line"),
                         row.getString("description"),
                         FindingAction.named(row.getString("action")),
-                        row.getString("rules_commit")))
+                        row.getString("rules_commit"),
+                        raisedAgainAfterOf(row),
+                        answerOf(row)))
                 .list();
+    }
+
+    private static FindingKey raisedAgainAfterOf(ResultSet row) throws SQLException {
+        String key = row.getString("raised_again_after");
+        return key == null ? null : FindingKey.parse(key);
+    }
+
+    private static FindingAnswer answerOf(ResultSet row) throws SQLException {
+        String answer = row.getString("answer");
+        return answer == null ? null : new FindingAnswer(FindingAnswer.Kind.named(answer), row.getString("answer_reason"));
     }
 
     private static Integer integerOrNone(ResultSet row, String column) throws SQLException {

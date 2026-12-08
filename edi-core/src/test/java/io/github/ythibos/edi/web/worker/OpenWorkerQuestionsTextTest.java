@@ -29,8 +29,8 @@ class OpenWorkerQuestionsTextTest {
 
         assertThat(text.text(open)).isEqualTo("""
                 Workers waiting on an answer (2):
-                  fit-lamp#1 (socket), 25 minutes: Which socket?
-                  tune-horn#1 (reed), 1 minute: The reed is cracked.
+                  fit-lamp#1 (socket), 25 minutes, the worker's words: "Which socket?"
+                  tune-horn#1 (reed), 1 minute, the worker's words: "The reed is cracked."
                 """);
     }
 

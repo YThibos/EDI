@@ -2,6 +2,7 @@ package io.github.ythibos.edi.adapter.store;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +32,7 @@ public class DecisionStore {
 
     private static final String SELECT_DECISIONS = """
             select number, task_id, title, context, recommended, recommended_because, urgent, raised_at,
-                   answer_verbatim, answer_option, answer_interpretation, answered_at, answer_channel
+                   answer_verbatim, answer_option, answer_interpretation, answered_at, answer_channel, overtaken_by
             from decision
             """;
 
@@ -57,15 +58,15 @@ public class DecisionStore {
     public void save(Decision decision) {
         store.sql("""
                         insert into decision (number, task_id, title, context, recommended, recommended_because, urgent, raised_at,
-                                              answer_verbatim, answer_option, answer_interpretation, answered_at, answer_channel)
+                                              answer_verbatim, answer_option, answer_interpretation, answered_at, answer_channel, overtaken_by)
                         values (:number, :task, :title, :context, :recommended, :because, :urgent, :raised,
-                                :verbatim, :option, :interpretation, :answered, :channel)
+                                :verbatim, :option, :interpretation, :answered, :channel, :overtakenBy)
                         on conflict (number) do update set
                             title = excluded.title, context = excluded.context, recommended = excluded.recommended,
                             recommended_because = excluded.recommended_because, urgent = excluded.urgent, raised_at = excluded.raised_at,
                             answer_verbatim = excluded.answer_verbatim, answer_option = excluded.answer_option,
                             answer_interpretation = excluded.answer_interpretation, answered_at = excluded.answered_at,
-                            answer_channel = excluded.answer_channel""")
+                            answer_channel = excluded.answer_channel, overtaken_by = excluded.overtaken_by""")
                 .param("number", decision.number().value())
                 .param("task", decision.task().value())
                 .param("title", decision.card().title())
@@ -80,9 +81,17 @@ public class DecisionStore {
     }
 
     public Decision get(DecisionNumber number) {
-        return decisions(store.sql(SELECT_DECISIONS + "where number = :number").param("number", number.value())).stream()
-                .findFirst()
-                .orElseThrow(() -> new UnknownDecision(number));
+        return numbered(number).orElseThrow(() -> new UnknownDecision(number));
+    }
+
+    public void requireNumbered(DecisionNumber number) {
+        if (numbered(number).isEmpty()) {
+            throw new UnknownDecision(number);
+        }
+    }
+
+    public Optional<Decision> numbered(DecisionNumber number) {
+        return decisions(store.sql(SELECT_DECISIONS + "where number = :number").param("number", number.value())).stream().findFirst();
     }
 
     public Optional<Decision> ofTask(TaskId task) {
@@ -121,6 +130,24 @@ public class DecisionStore {
                           and not (answer_channel = :board and number in (select decision_number from board_decision))
                           and not exists (select 1 from call_tick where call = 'D' || decision.number)
                         order by number""").param("board", AnswerChannel.BOARD.word()));
+    }
+
+    public void keepOpenDespite(DecisionNumber open, DecisionNumber despite, Instant at) {
+        store.sql("""
+                        insert into decision_kept_open (decision_number, despite, kept_at) values (:open, :despite, :at)
+                        on conflict (decision_number, despite) do nothing""")
+                .param("open", open.value())
+                .param("despite", despite.value())
+                .param("at", Columns.text(at))
+                .update();
+    }
+
+    public boolean isKeptOpenDespite(DecisionNumber open, DecisionNumber despite) {
+        return store.sql("select count(*) from decision_kept_open where decision_number = :open and despite = :despite")
+                .param("open", open.value())
+                .param("despite", despite.value())
+                .query(Integer.class)
+                .single() > 0;
     }
 
     private void replaceOptions(Decision decision) {
@@ -166,7 +193,13 @@ public class DecisionStore {
                         row.getString("answer_option"),
                         row.getString("answer_interpretation"),
                         row.getString("answered_at"),
-                        row.getString("answer_channel")));
+                        row.getString("answer_channel"),
+                        overtakerIn(row)));
+    }
+
+    private static Integer overtakerIn(ResultSet row) throws SQLException {
+        int number = row.getInt("overtaken_by");
+        return row.wasNull() ? null : number;
     }
 
     private Map<Integer, List<DecisionOption>> optionsOf(List<Integer> numbers) {
@@ -203,9 +236,9 @@ public class DecisionStore {
         }
     }
 
-    private record AnswerColumns(String verbatim, String option, String interpretation, String answered, String channel) {
+    private record AnswerColumns(String verbatim, String option, String interpretation, String answered, String channel, Integer overtakenBy) {
 
-        private static final AnswerColumns UNANSWERED = new AnswerColumns(null, null, null, null, null);
+        private static final AnswerColumns UNANSWERED = new AnswerColumns(null, null, null, null, null, null);
 
         static AnswerColumns of(CaptainAnswer answer) {
             if (answer == null) {
@@ -216,7 +249,8 @@ public class DecisionStore {
                     Columns.textOf(answer.option()),
                     answer.interpretation(),
                     Columns.text(answer.answeredAt()),
-                    answer.channel().word());
+                    answer.channel().word(),
+                    answer.closesAsOvertaken() ? answer.overtakenBy().value() : null);
         }
 
         Map<String, Object> asParameters() {
@@ -226,6 +260,7 @@ public class DecisionStore {
             parameters.put("interpretation", interpretation);
             parameters.put("answered", answered);
             parameters.put("channel", channel);
+            parameters.put("overtakenBy", overtakenBy);
             return parameters;
         }
 
@@ -238,7 +273,8 @@ public class DecisionStore {
                     option == null ? null : OptionKey.parse(option),
                     interpretation,
                     Columns.instant(answered),
-                    AnswerChannel.named(channel));
+                    AnswerChannel.named(channel),
+                    overtakenBy == null ? null : new DecisionNumber(overtakenBy));
         }
     }
 }

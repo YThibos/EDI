@@ -1,15 +1,18 @@
 package io.github.ythibos.edi.application.worker;
 
+import java.util.List;
 import java.util.function.Function;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import io.github.ythibos.edi.adapter.store.BoardStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome.Launched;
 import io.github.ythibos.edi.application.dispatch.LaunchWorker;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -25,13 +28,16 @@ public class RelaunchWorker {
 
     private final TaskStore tasks;
     private final WorkerStore workers;
+    private final BoardStore boards;
     private final WorkerListQuery health;
     private final LaunchWorker launcher;
     private final TransactionTemplate transaction;
 
-    public RelaunchWorker(TaskStore tasks, WorkerStore workers, WorkerListQuery health, LaunchWorker launcher, TransactionTemplate transaction) {
+    public RelaunchWorker(TaskStore tasks, WorkerStore workers, BoardStore boards, WorkerListQuery health, LaunchWorker launcher,
+            TransactionTemplate transaction) {
         this.tasks = tasks;
         this.workers = workers;
+        this.boards = boards;
         this.health = health;
         this.launcher = launcher;
         this.transaction = transaction;
@@ -49,7 +55,7 @@ public class RelaunchWorker {
         Task task = transaction.execute(_ -> tasks.get(reference));
         Worker latest = transaction.execute(_ -> WorkerLookup.servingTask(workers, task.id()));
         String because = lossOf(health.judged(latest).health(), latest);
-        requireNoHold(task);
+        requireNoHoldBeyondItsBoards(task, transaction.execute(_ -> boards.decisionsAskedOnTheBoardsOf(task.id())));
         return launcher.relaunch(task.id(), launchKind.apply(latest), null, null, because, actor);
     }
 
@@ -71,10 +77,9 @@ public class RelaunchWorker {
         return worker.hasAFullContext() ? LaunchKind.FRESH : LaunchKind.RESUME;
     }
 
-    private static void requireNoHold(Task task) {
-        if (task.isHeld()) {
+    private static void requireNoHoldBeyondItsBoards(Task task, List<DecisionNumber> askedOnItsBoards) {
+        if (task.isHeldBeyondItsBoards(askedOnItsBoards)) {
             throw new Refusal(Rule.TASK_HOLD, task.id() + " is held: " + task.reasonsItWaits() + ".");
         }
     }
-
 }

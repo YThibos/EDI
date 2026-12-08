@@ -57,6 +57,10 @@ export class ConsoleApi {
     return this.http.post('/api/presence', { mode: 'away', mandate }, { headers: CONSOLE_REQUEST, responseType: 'text' });
   }
 
+  lookedAtThePage(): Observable<string> {
+    return this.http.post('/api/captains-look', null, { headers: CONSOLE_REQUEST, responseType: 'text' });
+  }
+
   personality(): Observable<PersonalityShown> {
     return this.http.get<PersonalityShown>('/api/personality');
   }

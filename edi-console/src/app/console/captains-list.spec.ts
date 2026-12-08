@@ -27,6 +27,14 @@ const REVIEW_WITH_STEPS = {
   url: 'https://github.com/example-owner/harness/pull/13',
   afterLanding: { steps: ['Run edi up.', 'Restart the desktop core.'], landingOrder: 'Merges after #12.' },
 };
+const STEP = {
+  call: 'step:fit-lamp:1',
+  task: 'fit-lamp',
+  title: 'Fit the lamp',
+  projects: ['harness'],
+  number: 1,
+  text: 'Run edi up.',
+};
 const REVIEW_WITHOUT_STEPS = {
   task: 'paint-buoy',
   title: 'Paint the buoy',
@@ -125,6 +133,29 @@ describe('CaptainsList', () => {
     expect(tick.request.method).toBe('POST');
     expect(tick.request.headers.get('X-EDI-Console')).toBe('1');
     tick.flush('Ticked D57 off the captain\'s list.\n');
+
+    expect(settled).toBe(1);
+  });
+
+  it('lists a step that follows the merge after the reviews, and lets the captain tick it as he says he did it', async () => {
+    const list = await listed(
+      sitrepFixture({
+        decisions: [],
+        dealtWith: { decisions: [], boards: [], reviews: [] },
+        steps: [STEP, { ...STEP, call: 'step:fit-lamp:2', number: 2, text: 'Restart the gateway.' }],
+      }),
+    );
+    const ticks = Array.from(list.querySelectorAll<HTMLInputElement>('.sr-entry__tick'));
+
+    expect(texts(list, '.sr-entry__title')).toEqual(['Fit the lamp', 'Fit the lamp']);
+    expect(texts(list, '.sr-entry__sub')).toEqual(['yours after the merge · step 1 · harness', 'yours after the merge · step 2 · harness']);
+    expect(texts(list, '.sr-entry__order')).toEqual(['Run edi up.', 'Restart the gateway.']);
+    expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['step', 'step']);
+    expect(ticks.map((tick) => tick.disabled)).toEqual([false, false]);
+
+    ticks[1].click();
+    await fixture.whenStable();
+    http.expectOne('/api/calls/step%3Afit-lamp%3A2/tick').flush("Ticked step:fit-lamp:2 off the captain's list.\n");
 
     expect(settled).toBe(1);
   });

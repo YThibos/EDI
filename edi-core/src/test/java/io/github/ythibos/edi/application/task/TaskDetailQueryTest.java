@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -49,7 +50,7 @@ class TaskDetailQueryTest {
         home.inOneTransaction(() -> {
             Task working = home.taskStages().moved(home.tasks().get(LAMPS), new StageTrigger.Dispatch(Holds.none(), List.of(), true), Actor.PRIMARY,
                     TestHome.START);
-            home.taskStages().moved(working, new StageTrigger.DoneReported(List.of(), List.of(), List.of(), false, List.of(), true),
+            home.taskStages().moved(working, new StageTrigger.DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), true),
                     Actor.worker(WorkerId.first(LAMPS)), TestHome.START.plus(Duration.ofHours(2)));
         });
 

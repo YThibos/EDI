@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.PipelineStep;
 import io.github.ythibos.edi.domain.mechanical.ExpectedChange;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
@@ -95,7 +96,9 @@ final class BriefSections {
                 + " --link <url> --questions <n>`, where the count leaves out its decision card.\n"
                 + "A decision the board asks is a card you pass with `--card <card.json>`, never one you only draw: the card as `edi decision raise --help`"
                 + " describes it, plus `question`, the `data-lavish-question` of its form, whose answer data is `{question, answer}` with the option's letter.\n"
-                + "EDI raises the card on your task and binds it before the captain sees the board, so his choice there is his word for it.";
+                + "EDI raises the card on your task and binds it before the captain sees the board, so his choice there is his word for it.\n"
+                + "Check the board's interactive parts in the Lavish review page at its link, where the board is sandboxed and cannot read its own frames,"
+                + " not only by opening the file, where it can.";
     }
 
     private static String localChecks(BriefFacts facts) {
@@ -113,10 +116,9 @@ final class BriefSections {
         return "Leave the full build to CI: locally, run the tests the change touches and the change's own end-to-end checks, and "
                 + fullBuildsNotRunLocally(facts) + ".\n"
                 + verificationLeftToEdi(facts)
-                + "Push early: run the pipeline as soon as those checks pass, so CI starts on the merge request; its run on your last commit is"
-                + " the full-build evidence.\n"
+                + pushingEarly(facts)
                 + "Run a wider local build only to diagnose a CI failure.\n"
-                + "The merge request body names the CI run it rests on and the targeted checks run locally, and never says a step passed that was not run.";
+                + evidenceInTheMergeRequest(facts);
     }
 
     private static String fullBuildsNotRunLocally(BriefFacts facts) {
@@ -129,6 +131,25 @@ final class BriefSections {
         return isMechanical(facts)
                 ? "EDI runs " + jvmVerificationOf(facts) + " itself when it checks the done of this mechanical task, so you do not run it.\n"
                 : "";
+    }
+
+    private static String pushingEarly(BriefFacts facts) {
+        return isValidatedByEdi(facts)
+                ? "Validate early: run `edi validate` as soon as those checks pass, so CI starts on the merge request EDI publishes; its run on your"
+                        + " last commit is the full-build evidence.\n"
+                : "Push early: run the pipeline as soon as those checks pass, so CI starts on the merge request; its run on your last commit is"
+                        + " the full-build evidence.\n";
+    }
+
+    private static boolean isValidatedByEdi(BriefFacts facts) {
+        return facts.project().validation().isEdisOfRecord();
+    }
+
+    private static String evidenceInTheMergeRequest(BriefFacts facts) {
+        return isValidatedByEdi(facts)
+                ? "Write the delivery note before you validate, since EDI puts it in the merge request's description: it names the targeted checks"
+                        + " run locally, and never says a step passed that was not run."
+                : "The merge request body names the CI run it rests on and the targeted checks run locally, and never says a step passed that was not run.";
     }
 
     private static String nativeBuildRule(BriefFacts facts) {
@@ -202,26 +223,55 @@ final class BriefSections {
     }
 
     private static String draftReview(BriefFacts facts) {
-        String craft = facts.project().craftRules() ? ", followed by the craftsmanship rules block, verbatim" : "";
+        return isValidatedByEdi(facts) ? validatedByEdi(facts) : validatedByNoMistakes(facts);
+    }
+
+    private static String validatedByEdi(BriefFacts facts) {
+        return "Commit on `" + facts.dispatch().branch() + "`, then validate and deliver through EDI's own validation from the isolated copy:\n\n"
+                + "```sh\nedi validate\n```\n\n"
+                + catchingUpWithTheBase(facts, "validation") + "\n"
+                + "EDI validates the head you committed against the intent it wrote from the Captain's intent and Spec sections above"
+                + craftRulesFollowing(facts) + ", which it rewrites when the task is noted: a reviewer reads the change, Verify runs the project's checks,"
+                + " and EDI then pushes that head and opens the merge request as a draft, with a title and description it composes from the task's record"
+                + " and your delivery note.\n"
+                + "Never run no-mistakes, never push the branch or open, edit or mark the merge request yourself: EDI publishes only a head it validated,"
+                + " and marks the request ready for review once " + whenEdiMarksItReady(facts) + ".\n"
+                + "Each finding that needs you arrives as one inbox message that says how to answer it: fix a fix finding with a commit on top and answer"
+                + " it with `edi validation answer <stage> --fixed <numbers>`, or dismiss one you judge wrong with `--dismiss <numbers> --why \"<reason>\"`;"
+                + " raise an ask-captain finding with `edi status needs-decision --key <its key>` and stop; then run `edi validate` again.\n"
+                + "A message also tells you when the target moved, when a check fails on the request and when the validation passed;"
+                + " `edi validation status " + facts.task().id() + "` shows where it stands.";
+    }
+
+    private static String catchingUpWithTheBase(BriefFacts facts, String eachTime) {
+        String base = "origin/" + facts.base();
+        return "Before each " + eachTime + ", fetch, and when the branch is behind `" + base + "` run `git merge --no-ff -m \"" + facts.dispatch().branch().workKey()
+                + " Merge " + base + " into " + facts.dispatch().branch() + "\" " + base + "`; never rebase.";
+    }
+
+    private static String craftRulesFollowing(BriefFacts facts) {
+        return facts.project().craftRules() ? ", followed by the craftsmanship rules block, verbatim" : "";
+    }
+
+    private static String whenEdiMarksItReady(BriefFacts facts) {
+        return facts.project().ciRuns() ? "its checks pass at the head EDI published" : "its validation passes";
+    }
+
+    private static String validatedByNoMistakes(BriefFacts facts) {
         return "Commit on `" + facts.dispatch().branch() + "`, then validate and deliver through the no-mistakes pipeline from the isolated copy:\n\n"
                 + "```sh\nno-mistakes axi run --base-branch " + facts.base() + " --skip " + skippedSteps(facts) + " --intent \"$(cat '"
                 + facts.intentPath() + "')\"\n```\n\n"
-                + catchingUpWithTheBase(facts) + "\n"
-                + "EDI wrote that intent from the Captain's intent and Spec sections above" + craft
+                + catchingUpWithTheBase(facts, "run") + "\n"
+                + "EDI wrote that intent from the Captain's intent and Spec sections above" + craftRulesFollowing(facts)
                 + "; it rewrites the intent when the task is noted, so pass it unchanged.\n"
                 + "Answer each gate yourself and never pass `--yes`; an ask-user finding is not yours to answer,"
                 + " so report it with `edi status needs-decision --key nm-<run>-<step>` and stop.\n"
-                + "The pipeline pushes the branch and opens the merge request as a draft; mark it ready for review once " + whenItIsReadyForReview(facts) + ".";
+                + "The pipeline pushes the branch and opens the merge request as a draft; mark it ready for review once " + whenItIsReadyForReview(facts)
+                + ".";
     }
 
     private static String skippedSteps(BriefFacts facts) {
         return facts.project().skippedPipelineSteps().stream().map(PipelineStep::word).collect(Collectors.joining(","));
-    }
-
-    private static String catchingUpWithTheBase(BriefFacts facts) {
-        String base = "origin/" + facts.base();
-        return "Before each run, fetch, and when the branch is behind `" + base + "` run `git merge --no-ff -m \"" + facts.dispatch().branch().workKey()
-                + " Merge " + base + " into " + facts.dispatch().branch() + "\" " + base + "`; never rebase.";
     }
 
     private static String whenItIsReadyForReview(BriefFacts facts) {
@@ -231,11 +281,14 @@ final class BriefSections {
     private static String shipDone(BriefFacts facts) {
         return switch (facts.delivery()) {
             case DRAFT_REVIEW -> evidenceOfTheMergeRequest(facts) + "\n"
-                    + "In that note, put any steps that remain after the merge under `## Steps that remain after the merge`, and any order the merge"
-                    + " must keep under `## Merge order`; the sitrep page shows both with the review.\n"
+                    + "In that note, put the steps that remain after the merge under `## " + DeliveryNote.AFTER_THE_MERGE_HEADING
+                    + "`, one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "` when there is none; EDI refuses a done"
+                    + " without that section, and lists each step to the captain when the merge is recorded.\n"
+                    + "Put any order the merge must keep under `## Merge order`; the sitrep page shows it with the review.\n"
                     + "Then run `edi status done -- <the merge request's full URL>`.\n"
                     + "EDI accepts it only when the merge request from `" + facts.dispatch().branch() + "` to `" + facts.base()
-                    + "` is open, as a draft or ready for review, or merged, at your last commit, and the branch adds no `-SNAPSHOT` version.";
+                    + "` is open, as a draft or ready for review, or merged, at your last commit, " + noValidationRunning(facts)
+                    + "and the branch adds no `-SNAPSHOT` version.";
             case LOCAL_BRANCH, LOCAL_APPLY -> "Your last commit is on `" + facts.dispatch().branch() + "`, the project's tests pass, and `"
                     + facts.reportPath() + "` holds a short delivery note.\n"
                     + "Then run `edi status done -- <the head commit>`.";
@@ -247,10 +300,18 @@ final class BriefSections {
     }
 
     private static String evidenceOfTheMergeRequest(BriefFacts facts) {
+        if (isValidatedByEdi(facts)) {
+            return "Your last validation passed at your last commit and EDI marked its merge request ready for review, and `" + facts.reportPath()
+                    + "` holds a short delivery note.";
+        }
         return facts.project().ciRuns()
                 ? "CI is green on the merge request for your last commit, and `" + facts.reportPath() + "` holds a short delivery note."
                 : "Your last commit passes the local verification (" + localVerificationOf(facts) + "), and `" + facts.reportPath()
                         + "` holds a short delivery note with that evidence.";
+    }
+
+    private static String noValidationRunning(BriefFacts facts) {
+        return isValidatedByEdi(facts) ? "while no validation of it runs, " : "";
     }
 
     private static String localVerificationOf(BriefFacts facts) {

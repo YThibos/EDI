@@ -14,7 +14,8 @@ import io.github.ythibos.edi.domain.task.TaskId;
 class VerifyPlanTest {
 
     private static final Validation LAMP = new Validation(new ValidationId(1), new TaskId("fit-lamp"), "2222", new BaseBranch("main"), "1111",
-            new PipelineIntent("Fit the lamp."), ValidationRole.SHADOW, List.of(), ValidationOutcome.RUNNING, Instant.parse("2026-12-02T09:00:00Z"));
+            new PipelineIntent("Fit the lamp."), ValidationRole.SHADOW, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(), ValidationOutcome.RUNNING,
+            Instant.parse("2026-12-02T09:00:00Z"));
 
     @Test
     void runsOnlyTheQuickChecksAndThePublishCheckWhereTheProjectsCiRuns() {

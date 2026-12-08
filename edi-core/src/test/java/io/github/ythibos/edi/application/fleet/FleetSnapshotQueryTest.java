@@ -32,6 +32,7 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
@@ -503,7 +504,7 @@ class FleetSnapshotQueryTest {
                 TestHome.START));
 
         FleetSnapshot merged = home.fleetSnapshot().snapshot();
-        home.events().record(new CleanupRefused(lamp.id(), List.of("commit b30e15a9f1c2 \"Amend the lamp's record\" is not in origin/main")), Actor.CORE,
+        home.events().record(new CleanupRefused(lamp.id(), List.of("commit b30e15a9f1c2 the worker's words: \"Amend the lamp's record\" is not in origin/main")), Actor.CORE,
                 TestHome.START);
         FleetSnapshot refused = home.fleetSnapshot().snapshot();
 
@@ -511,10 +512,10 @@ class FleetSnapshotQueryTest {
         assertThat(merged.waiting().reviews()).isEmpty();
         assertThat(merged.finishing()).singleElement().satisfies(finishing -> {
             assertThat(finishing.standing()).isEqualTo(FinishingTask.Standing.NOT_LANDED);
-            assertThat(finishing.whatHasNotLanded()).contains("1 commit not landed: commit b30e15a9f1c2 \"Amend the lamp's record\"");
+            assertThat(finishing.whatHasNotLanded()).contains("1 commit not landed: commit b30e15a9f1c2 the worker's words: \"Amend the lamp's record\"");
         });
         assertThat(refused.finishing()).singleElement().satisfies(finishing -> assertThat(finishing.whatHasNotLanded())
-                .contains("its cleanup found work that has not landed: commit b30e15a9f1c2 \"Amend the lamp's record\" is not in origin/main"));
+                .contains("its cleanup found work that has not landed: commit b30e15a9f1c2 the worker's words: \"Amend the lamp's record\" is not in origin/main"));
     }
 
     @Test
@@ -676,7 +677,7 @@ class FleetSnapshotQueryTest {
         FleetSnapshot fleet = home.fleetSnapshot().snapshot();
 
         assertThat(fleet.ongoing()).singleElement().satisfies(horn -> {
-            assertThat(horn.pipelineRun().step()).isEqualTo("review");
+            assertThat(horn.runOfRecord().stepAtWork()).contains("review");
             assertThat(horn.worker()).isNull();
             assertThat(horn.delivery()).isNull();
         });
@@ -694,15 +695,15 @@ class FleetSnapshotQueryTest {
 
     private static MergeRequestView requestIn(MergeRequestState state) {
         boolean merged = state == MergeRequestState.MERGED;
-        return new MergeRequestView(REQUEST, state, false, "feature/HRN-3", "main", "2222", HeadChecks.UNDECIDED, merged ? "3333" : null, merged ? TestHome.START : null);
+        return new MergeRequestView(REQUEST, state, false, "feature/HRN-3", "main", "2222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, merged ? "3333" : null, merged ? TestHome.START : null);
     }
 
     private static MergeRequestView stillADraft() {
-        return new MergeRequestView(REQUEST, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "2222", HeadChecks.UNDECIDED, null, null);
+        return new MergeRequestView(REQUEST, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "2222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
     }
 
     private static MergeRequestView withChecks(HeadChecks checks) {
-        return new MergeRequestView(REQUEST, MergeRequestState.OPEN, false, "feature/HRN-3", "main", "2222", checks, null, null);
+        return new MergeRequestView(REQUEST, MergeRequestState.OPEN, false, "feature/HRN-3", "main", "2222", checks, Mergeability.UNDECIDED, null, null);
     }
 
     private static PipelineRun endedInItsCiStep(String status) {
@@ -759,7 +760,7 @@ class FleetSnapshotQueryTest {
 
     private static MergeRequestView firstPassDraft() {
         MergeRequestAddress draft = new MergeRequestAddress(REQUEST.repository(), 6);
-        return new MergeRequestView(draft, MergeRequestState.OPEN, true, "feature/HRN-4", "main", "4444", HeadChecks.UNDECIDED, null, null);
+        return new MergeRequestView(draft, MergeRequestState.OPEN, true, "feature/HRN-4", "main", "4444", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
     }
 
     private void add(NewTask task) {

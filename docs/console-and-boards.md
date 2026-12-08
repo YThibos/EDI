@@ -43,10 +43,12 @@ The link is the one `lavish-axi` printed when the scout opened the board, and th
 A decision the board asks is a card on `--card`, in the format `edi decision raise` takes, with `question` naming the board question that answers it: the form's `data-lavish-question`, whose answer data is `{question, answer}`.
 EDI raises the card on the scout's task and binds it to the board when it is armed, so the captain's choice there is his word for it, promote included ([research-boards](decisions/research-boards.md)).
 `--bind D58,D59` binds decisions the primary raised already, which the board names by number.
+A board whose text names an open decision by its D number must bind it, so a proposal about that decision, such as closing it as overtaken, is answered where EDI holds it; the arm is refused otherwise, naming the decisions to bind, and so is `edi board post`, which cannot bind them ([research-boards](decisions/research-boards.md)).
 The count leaves out the card and the decisions the board binds, which wait as one line each under the board while it listens.
 The board and every decision it binds wait on the captain as one item: they count once in the decision zone's header, and the sitrep page shows them on the board's row alone, never again as a decision card of their own.
 The board waits in the decision zone of the report, the sitrep page and the return brief until a round of the captain's answers arrives; arming it again posts a new round.
-When the scout cannot arm it again, the primary posts the round instead:
+A board's interactive parts are checked inside the Lavish review page at its link, where the board is sandboxed and cannot read its own frames, and not only on the file, where it can.
+When the scout cannot arm it again, the primary posts the round instead; on a board whose session the captain ended, this arms it again with its open decisions once the scout's worker is gone:
 
 ```sh
 edi board post "$EDI_HOME/data/tasks/<task-id>/board.html" --link <url> --questions 2
@@ -55,6 +57,7 @@ edi board show <task-id> [--round 2]                                  # what the
 
 The core runs one `lavish-axi poll` per armed board and starts it again within 30 seconds if it stops ([research-boards](decisions/research-boards.md)).
 Each round of feedback becomes one message in the scout's inbox, and a prompt that names a bound decision, in its context data as `decision` or by its card's `question` (with `option` or `answer`), or in words that begin with the decision's number such as `D58 A, ...`, answers that decision as the captain's word ([research-boards](decisions/research-boards.md)).
+The answer chooses one of the card's options, or names in `overtakenBy` the decision that overtook it, which closes it as overtaken; a reply that does neither leaves the decision open and is refused, so the primary settles it in the chat.
 In the same step the core replies on the board with how many answers arrived and which decisions they name, so the board stops showing Working... even when the scout has ended; when it cannot, the primary is woken with the board's name and file, and an answer the core cannot record wakes the primary with the board, the round and the captain's words ([research-boards](decisions/research-boards.md)).
 A board stops listening when the captain ends its session or its task is cleaned up.
 

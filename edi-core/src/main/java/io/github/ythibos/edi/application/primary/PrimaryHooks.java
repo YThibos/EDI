@@ -15,7 +15,9 @@ import io.github.ythibos.edi.adapter.store.PrimarySessionStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.TurnItemStore;
 import io.github.ythibos.edi.adapter.store.WakeStore;
+import io.github.ythibos.edi.application.decision.OvertakenDecisions;
 import io.github.ythibos.edi.application.decision.UndeliveredAnswersQuery;
+import io.github.ythibos.edi.application.look.RecordTheCaptainsLook;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.application.presence.ChangePresence;
@@ -62,13 +64,15 @@ public class PrimaryHooks {
     private final WorkerRuntime runtime;
     private final FiredRules firedRules;
     private final UndeliveredAnswersQuery undeliveredAnswers;
+    private final OvertakenDecisions overtaken;
+    private final RecordTheCaptainsLook captainsLook;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public PrimaryHooks(PrimarySessionStore sessions, PrimarySessions roles, CaptainMessageStore captainMessages, ChangePresence presence,
             PresenceQuery presenceNow, ReturnBriefQuery returnBriefs, TaskStore tasks, TurnItemStore turnItems, EventLog events, ProcessTable processes,
-            WakeStreams streams, WakeStore wakes, WorkerRuntime runtime, FiredRules firedRules, UndeliveredAnswersQuery undeliveredAnswers, Clock clock,
-            TransactionTemplate transaction) {
+            WakeStreams streams, WakeStore wakes, WorkerRuntime runtime, FiredRules firedRules, UndeliveredAnswersQuery undeliveredAnswers,
+            OvertakenDecisions overtaken, RecordTheCaptainsLook captainsLook, Clock clock, TransactionTemplate transaction) {
         this.sessions = sessions;
         this.roles = roles;
         this.captainMessages = captainMessages;
@@ -84,22 +88,16 @@ public class PrimaryHooks {
         this.runtime = runtime;
         this.firedRules = firedRules;
         this.undeliveredAnswers = undeliveredAnswers;
+        this.overtaken = overtaken;
+        this.captainsLook = captainsLook;
         this.clock = clock;
         this.transaction = transaction;
     }
 
     public SessionStart sessionStarted(UUID id, Long claudePid, SessionSource source) {
-        SessionProcess process = claudePid == null ? null : processes.identify(claudePid).orElse(null);
-        return transaction.execute(_ -> {
-            Instant now = clock.now();
-            Optional<PrimarySession> known = sessions.get(id);
-            PrimarySession session = known.map(earlier -> earlier.restarted(process)).orElseGet(() -> PrimarySession.started(id, process, now));
-            sessions.save(session);
-            if (roles.role().isVacant()) {
-                claim(session, now);
-            }
-            return new SessionStart(source.isALaunch(), known.isEmpty(), roles.role().standingOf(id));
-        });
+        SessionStart start = registeredStart(id, claudePid, source);
+        remindOfOpenDecisionsNamedByAnswers(start);
+        return start;
     }
 
     public Optional<ReturnBrief> promptSubmitted(UUID id, String text) {
@@ -157,7 +155,34 @@ public class PrimaryHooks {
     }
 
     public void reportRendered(UUID id) {
-        transaction.executeWithoutResult(_ -> sessions.get(id).ifPresent(session -> sessions.save(session.reported(clock.now()))));
+        transaction.executeWithoutResult(_ -> sessions.get(id).ifPresent(this::reportShown));
+    }
+
+    private void reportShown(PrimarySession session) {
+        sessions.save(session.reported(clock.now()));
+        if (session.isInATurnTheCaptainTyped()) {
+            captainsLook.ofAReportShownAtTheEndOfATypedTurn();
+        }
+    }
+
+    private SessionStart registeredStart(UUID id, Long claudePid, SessionSource source) {
+        SessionProcess process = claudePid == null ? null : processes.identify(claudePid).orElse(null);
+        return transaction.execute(_ -> {
+            Instant now = clock.now();
+            Optional<PrimarySession> known = sessions.get(id);
+            PrimarySession session = known.map(earlier -> earlier.restarted(process)).orElseGet(() -> PrimarySession.started(id, process, now));
+            sessions.save(session);
+            if (roles.role().isVacant()) {
+                claim(session, now);
+            }
+            return new SessionStart(source.isALaunch(), known.isEmpty(), roles.role().standingOf(id));
+        });
+    }
+
+    private void remindOfOpenDecisionsNamedByAnswers(SessionStart start) {
+        if (start.standing() == Standing.PRIMARY) {
+            overtaken.flagEveryOneStillWaiting();
+        }
     }
 
     private void claim(PrimarySession claimant, Instant now) {

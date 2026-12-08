@@ -42,6 +42,7 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
@@ -392,7 +393,7 @@ class WorkIsolationAndGitHygieneTest {
             assertThat(home.landedWork().of(lampPlace).findings()).containsExactly("lamp.txt is not committed");
 
             lamp.commit("HRN-3 Fit the lamp");
-            String unpushed = "commit " + lamp.head().substring(0, 12) + " \"HRN-3 Fit the lamp\" is not in origin/main";
+            String unpushed = "commit " + lamp.head().substring(0, 12) + " the worker's words: \"HRN-3 Fit the lamp\" is not in origin/main";
             assertThat(home.landedWork().of(lampPlace).findings()).containsExactly(unpushed);
 
             upstream.run("fetch", "--quiet", lamp.root().toString(), "feature/HRN-3:feature/HRN-3");
@@ -433,10 +434,10 @@ class WorkIsolationAndGitHygieneTest {
             assertThat(home.landedWork().of(lampPlace).unlandedCommits()).as("by patch and content alone").hasSize(3);
 
             home.deliveries().save(Delivery.of(new TaskId("fit-lamp"), new MergeRequestView(REQUEST, MergeRequestState.MERGED, false, "feature/HRN-3",
-                    "main", mergedHead, HeadChecks.PASSED, squashed, TestHome.START), new BaseBranch("main"), TestHome.START));
+                    "main", mergedHead, HeadChecks.PASSED, Mergeability.UNDECIDED, squashed, TestHome.START), new BaseBranch("main"), TestHome.START));
 
             assertThat(home.landedWork().of(lampPlace).findings())
-                    .containsExactly("commit " + late.substring(0, 12) + " \"HRN-3 Fit the cap\" is not in origin/main");
+                    .containsExactly("commit " + late.substring(0, 12) + " the worker's words: \"HRN-3 Fit the cap\" is not in origin/main");
         }
     }
 

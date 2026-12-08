@@ -6,6 +6,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
@@ -21,6 +22,7 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -32,6 +34,8 @@ public class GitLabForge implements Forge {
 
     private static final String PASSED_PIPELINE = "success";
     private static final String FAILED_PIPELINE = "failed";
+    private static final String CONFLICT = "conflict";
+    private static final Set<String> UNSETTLED_MERGE_STATUSES = Set.of("", "unchecked", "checking", "preparing", "approvals_syncing");
     private static final int REQUESTS_PER_PAGE = 100;
 
     private final ForgeCalls calls;
@@ -87,10 +91,38 @@ public class GitLabForge implements Forge {
     }
 
     @Override
+    public void markReady(RegisteredForge forge, MergeRequestAddress address) {
+        requireTheBoundAccount(forge);
+        calls.run(ForgeCommand.GLAB_MR_UPDATE, List.of(String.valueOf(address.number()), "-R", forge.repository().url(), "--ready", "--yes"), Map.of(),
+                null);
+    }
+
+    @Override
     public RequestText textOf(RegisteredForge forge, MergeRequestAddress address) {
         JsonNode request = json.readTree(calls.run(ForgeCommand.GLAB_MR_VIEW,
                 List.of(String.valueOf(address.number()), "-R", forge.repository().url(), "-F", "json"), Map.of(), null));
         return new RequestText(request.path("title").asString(""), request.path("description").asString(""));
+    }
+
+    @Override
+    public void updateText(RegisteredForge forge, MergeRequestView open, RequestText text) {
+        requireTheBoundAccount(forge);
+        List<String> arguments = new ArrayList<>(List.of(String.valueOf(open.address().number()), "-R", forge.repository().url()));
+        if (open.draft()) {
+            arguments.add("--draft");
+        }
+        arguments.addAll(List.of("--title", text.title(), "--description", text.description(), "--yes"));
+        calls.run(ForgeCommand.GLAB_MR_UPDATE, arguments, Map.of(), null);
+    }
+
+    @Override
+    public void requireTheBoundAccount(RegisteredForge forge) {
+        String user = calls.run(ForgeCommand.GLAB_API_USER, List.of("--hostname", forge.repository().host()), Map.of(), null);
+        String loggedIn = json.readTree(user).path("username").asString("");
+        if (!forge.account().equals(loggedIn)) {
+            throw new Refusal(Rule.FORGE_ACCOUNT, "glab is logged in to " + forge.repository().host() + " as " + (loggedIn.isEmpty() ? "nobody" : loggedIn)
+                    + ", but " + forge.repository() + " is bound to " + forge.account() + "; log that account in with glab auth login first.");
+        }
     }
 
     @Override
@@ -113,15 +145,6 @@ public class GitLabForge implements Forge {
         return listed.state() == MergeRequestState.OPEN ? view(forge, listed.address()) : listed;
     }
 
-    private void requireTheBoundAccount(RegisteredForge forge) {
-        String user = calls.run(ForgeCommand.GLAB_API_USER, List.of("--hostname", forge.repository().host()), Map.of(), null);
-        String loggedIn = json.readTree(user).path("username").asString("");
-        if (!forge.account().equals(loggedIn)) {
-            throw new Refusal(Rule.FORGE_ACCOUNT, "glab is logged in to " + forge.repository().host() + " as " + (loggedIn.isEmpty() ? "nobody" : loggedIn)
-                    + ", but " + forge.repository() + " is bound to " + forge.account() + "; log that account in with glab auth login first.");
-        }
-    }
-
     private static MergeRequestView viewOf(RegisteredForge forge, JsonNode request) {
         MergeRequestAddress address = new MergeRequestAddress(forge.repository(), request.path("iid").asInt());
         if (!address.url().equalsIgnoreCase(request.path("web_url").asString(""))) {
@@ -136,6 +159,7 @@ public class GitLabForge implements Forge {
                 request.path("target_branch").asString(null),
                 request.path("sha").asString(null),
                 checksOn(request),
+                mergeabilityOf(request),
                 state == MergeRequestState.MERGED ? landedCommitOf(request) : null,
                 state == MergeRequestState.MERGED ? mergedAtOf(address, request) : null);
     }
@@ -146,6 +170,14 @@ public class GitLabForge implements Forge {
             return HeadChecks.PASSED;
         }
         return FAILED_PIPELINE.equals(pipeline) ? HeadChecks.FAILED : HeadChecks.UNDECIDED;
+    }
+
+    private static Mergeability mergeabilityOf(JsonNode request) {
+        String status = request.path("detailed_merge_status").asString("");
+        if (request.path("has_conflicts").asBoolean(false) || CONFLICT.equals(status)) {
+            return Mergeability.CONFLICTING;
+        }
+        return UNSETTLED_MERGE_STATUSES.contains(status) ? Mergeability.UNDECIDED : Mergeability.MERGEABLE;
     }
 
     private static MergeRequestState stateOf(String word) {

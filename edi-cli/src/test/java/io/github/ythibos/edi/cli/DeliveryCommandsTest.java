@@ -65,6 +65,24 @@ class DeliveryCommandsTest {
     }
 
     @Test
+    void ticksAStepAfterTheMergeNamingTheTaskTheStepAndTheCaptainsCitedMessage() {
+        core.answering(200, "Closed step 2.\n");
+
+        assertThat(edi("tick", "step:fit-lamp:2", "--message", "5")).isZero();
+
+        assertThat(core.received().method()).isEqualTo("POST");
+        assertThat(core.received().target()).isEqualTo("/api/calls/step%3Afit-lamp%3A2/tick");
+        assertThat(core.received().body()).isEqualTo("{\"message\":5}");
+        assertThat(out).hasToString("Closed step 2.\n");
+    }
+
+    @Test
+    void refusesToTickAStepWithoutTheCaptainsCitedWords() {
+        assertThat(edi("tick", "step:fit-lamp:2")).isNotZero();
+        assertThat(err.toString()).contains("Cite the captain's words");
+    }
+
+    @Test
     void showsACleanUpRefusalAndExitsWithAFailure() {
         core.answering(409, "fit-lamp is not cleaned up, because its work is not landed: lamp.txt is not committed.\n");
 

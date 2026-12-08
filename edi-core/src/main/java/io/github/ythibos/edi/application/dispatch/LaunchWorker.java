@@ -24,6 +24,7 @@ import io.github.ythibos.edi.adapter.process.ProcessTable;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.AdoptionStore;
+import io.github.ythibos.edi.adapter.store.BoardStore;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.TaskStore;
@@ -81,6 +82,7 @@ public class LaunchWorker {
     private final DispatchStore dispatches;
     private final WorkerStore workers;
     private final AdoptionStore adoptions;
+    private final BoardStore boards;
     private final LeaveTheOutageList outageList;
     private final EventLog events;
     private final ProjectRegistry registry;
@@ -103,16 +105,17 @@ public class LaunchWorker {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public LaunchWorker(EdiHome home, TaskStore tasks, DispatchStore dispatches, WorkerStore workers, AdoptionStore adoptions, LeaveTheOutageList outageList,
-            EventLog events, ProjectRegistry registry, MachineProfile machine, DispatchRulesFile rulesFile, IsolatedCopies copies,
-            WorkerPlaces places, WorkerBriefs briefs, WrittenBriefs writtenBriefs, GatherBriefFacts briefFacts, ResumeNotes resumeNotes,
-            Handovers handovers, WorkerTokens tokens, WorkerRuntime runtime, Pipeline pipeline, ProcessTable processes, MachineBoot boot,
-            TaskStages stages, CoreMeters meters, Clock clock, TransactionTemplate transaction) {
+    public LaunchWorker(EdiHome home, TaskStore tasks, DispatchStore dispatches, WorkerStore workers, AdoptionStore adoptions, BoardStore boards,
+            LeaveTheOutageList outageList, EventLog events, ProjectRegistry registry, MachineProfile machine, DispatchRulesFile rulesFile,
+            IsolatedCopies copies, WorkerPlaces places, WorkerBriefs briefs, WrittenBriefs writtenBriefs, GatherBriefFacts briefFacts,
+            ResumeNotes resumeNotes, Handovers handovers, WorkerTokens tokens, WorkerRuntime runtime, Pipeline pipeline, ProcessTable processes,
+            MachineBoot boot, TaskStages stages, CoreMeters meters, Clock clock, TransactionTemplate transaction) {
         this.home = home;
         this.tasks = tasks;
         this.dispatches = dispatches;
         this.workers = workers;
         this.adoptions = adoptions;
+        this.boards = boards;
         this.outageList = outageList;
         this.events = events;
         this.registry = registry;
@@ -224,7 +227,7 @@ public class LaunchWorker {
 
     private Incarnation incarnationFor(Dispatch dispatch, LaunchKind kind, OutageEntry answered) {
         Task task = withoutTheOutageHold(tasks.get(dispatch.task()), answered);
-        task.requireFreeToWork();
+        task.requireFreeToWorkWhileItsBoardsAsk(boards.decisionsAskedOnTheBoardsOf(task.id()));
         ProjectEntry project = registry.entryOf(task.intake().projects().getFirst());
         WorkerSettings settings = machine.workers();
         DispatchRules rules = rulesFile.validatedAgainst(settings.models());
@@ -321,7 +324,7 @@ public class LaunchWorker {
 
     private void prepareThePipelineFor(Incarnation incarnation) {
         pipeline.runAgentOn(incarnation.pipelineRoute());
-        if (incarnation.brief().deliversThroughThePipeline()) {
+        if (incarnation.brief().deliversThroughNoMistakes()) {
             copies.forgeRemoteOf(incarnation.project()).ifPresent(pipeline::keyCommitsPushedTo);
         }
     }

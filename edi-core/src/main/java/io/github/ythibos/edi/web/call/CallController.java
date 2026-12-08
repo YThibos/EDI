@@ -25,9 +25,14 @@ class CallController {
 
     @PostMapping("/api/calls/{call}/tick")
     Confirmation tick(@PathVariable String call, @RequestBody(required = false) TickRequest request, Caller caller) {
+        String verbatim = wordsOf(request, caller);
+        return new Confirmation.Ticked(tickACall.tick(CallKey.parse(call), caller.actor(), verbatim));
+    }
+
+    private String wordsOf(TickRequest request, Caller caller) {
         if (caller.answeringChannel("edi tick") == AnswerChannel.CHAT) {
-            captainsWord.requireCited(caller.callingSession(), (request == null ? TickRequest.UNCITED : request).citation());
+            return captainsWord.requireCited(caller.callingSession(), (request == null ? TickRequest.UNCITED : request).citation());
         }
-        return new Confirmation.Ticked(tickACall.tick(CallKey.parse(call), caller.actor()));
+        return "";
     }
 }

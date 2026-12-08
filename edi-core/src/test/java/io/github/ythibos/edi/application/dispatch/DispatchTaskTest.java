@@ -104,7 +104,7 @@ class DispatchTaskTest {
         CaptainOverride captains = new CaptainOverride(new Route(new ModelId("claude-opus-5-5"), EffortLevel.MEDIUM), "the horn is subtle");
 
         String brief = home.dispatchTask().previewBrief(TaskReference.parse("fit-horn"),
-                new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), captains));
+                new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), captains), CallingSession.UNNAMED);
         DispatchOutcome outcome = home.dispatchTask().dispatch(TaskReference.parse("fit-horn"),
                 new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), captains), CallingSession.UNNAMED, Actor.PRIMARY);
 
@@ -126,6 +126,22 @@ class DispatchTaskTest {
         dispatch("fit-lamp", null);
 
         assertThat(home.pipeline().agentRoute()).isEqualTo(new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.MEDIUM));
+    }
+
+    @Test
+    void keysNoCommitsOfTheExternalPipelineAndBriefsEdiValidateOnAProjectWhoseValidationIsEdis() throws IOException {
+        WorkerFixtures.harnessOnTheForgeAt(home, "github.com", "validation: edi");
+        home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3")));
+        dispatch("fit-lamp", "implementation");
+        home.runtime().closeEveryWindow();
+        FixtureRepository.at(home.home().root().resolve("projects/harness")).run("remote", "set-url", "origin", "git@github.com:example-owner/harness.git");
+
+        dispatch("fit-lamp", null);
+
+        assertThat(home.pipeline().keyedRemotes()).isEmpty();
+        assertThat(Files.readString(home.home().root().resolve("data/tasks/fit-lamp/brief.md"))).contains("```sh\nedi validate\n```")
+                .doesNotContain("no-mistakes axi run");
+        assertThat(home.home().root().resolve("data/tasks/fit-lamp/intent.md")).as("the intent the validation is judged against").isRegularFile();
     }
 
     @Test

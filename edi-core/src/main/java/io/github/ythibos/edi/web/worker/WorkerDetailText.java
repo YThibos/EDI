@@ -6,9 +6,10 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.worker.WorkerDetail;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
+import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.status.StatusReport;
+import io.github.ythibos.edi.domain.status.WorkerWords;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.web.text.Moments;
 import io.github.ythibos.edi.web.text.TextPresenter;
@@ -40,7 +41,7 @@ public class WorkerDetailText implements TextPresenter<WorkerDetail> {
         lines.addAll(lastStatusOf(worker));
         lines.addAll(openQuestionOf(worker));
         lines.addAll(steersOf(detail.steers()));
-        lines.add(pipelineOf(detail.pipeline()));
+        lines.add(runOfRecordOf(detail.runOfRecord()));
         return String.join("\n", lines) + "\n";
     }
 
@@ -77,7 +78,7 @@ public class WorkerDetailText implements TextPresenter<WorkerDetail> {
         StatusReport report = worker.lastStatus().report();
         List<String> lines = new ArrayList<>(List.of("Last status, " + moments.minute(worker.lastStatus().at()) + ": " + report.state().word()
                 + (report.key() == null ? "" : " (" + report.key() + ")")));
-        report.text().lines().forEach(line -> lines.add(INDENT + line));
+        WorkerWords.reported(report).lines().forEach(line -> lines.add(INDENT + line));
         return lines;
     }
 
@@ -108,11 +109,7 @@ public class WorkerDetailText implements TextPresenter<WorkerDetail> {
         return steer.receivedAt() == null ? sent + ", not yet received" : sent + ", received " + moments.minute(steer.receivedAt()) + ", not acknowledged";
     }
 
-    private static String pipelineOf(PipelineRun run) {
-        if (run == null) {
-            return "Pipeline: no run yet.";
-        }
-        String step = run.step() == null || run.step().isBlank() ? "" : " at its " + run.step() + " step";
-        return "Pipeline: run " + run.id() + step + ", " + run.status() + ".";
+    private static String runOfRecordOf(RunOfRecord run) {
+        return run == null ? "Pipeline: no run yet." : run.inTheWorkerDetail();
     }
 }

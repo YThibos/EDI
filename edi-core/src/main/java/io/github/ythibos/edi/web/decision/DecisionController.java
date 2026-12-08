@@ -17,11 +17,13 @@ import io.github.ythibos.edi.application.decision.AnsweredDecision;
 import io.github.ythibos.edi.application.decision.AskForARecheck;
 import io.github.ythibos.edi.application.decision.DecisionList;
 import io.github.ythibos.edi.application.decision.DecisionListQuery;
+import io.github.ythibos.edi.application.decision.OvertakenDecisions;
 import io.github.ythibos.edi.application.decision.RaiseDecision;
 import io.github.ythibos.edi.domain.decision.AnswerChannel;
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionCard;
+import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.voice.CaptainVoice;
 import io.github.ythibos.edi.web.Confirmation;
@@ -36,14 +38,16 @@ class DecisionController {
     private final RaiseDecision raiseDecision;
     private final AnswerDecision answerDecision;
     private final AskForARecheck askForARecheck;
+    private final OvertakenDecisions overtaken;
     private final CaptainsWordEvidence captainsWord;
 
     DecisionController(DecisionListQuery list, RaiseDecision raiseDecision, AnswerDecision answerDecision, AskForARecheck askForARecheck,
-            CaptainsWordEvidence captainsWord) {
+            OvertakenDecisions overtaken, CaptainsWordEvidence captainsWord) {
         this.list = list;
         this.raiseDecision = raiseDecision;
         this.answerDecision = answerDecision;
         this.askForARecheck = askForARecheck;
+        this.overtaken = overtaken;
         this.captainsWord = captainsWord;
     }
 
@@ -88,6 +92,13 @@ class DecisionController {
     private static void logStored(Decision decision) {
         CaptainAnswer answer = decision.answer();
         LOG.info("Stored the answer to {} through the {}{}", decision.number(), answer.channel().word(), optionNamed(answer.option()));
+    }
+
+    @PostMapping("/api/decisions/{number}/keep")
+    Confirmation keep(@PathVariable String number, @RequestBody KeepRequest request, Caller caller) {
+        caller.requirePrimary("edi decision keep");
+        DecisionNumber despite = request.despiteTheAnswerTo();
+        return new Confirmation.KeptOpen(overtaken.keepOpen(DecisionNumber.parse(number), despite, caller.actor()), despite);
     }
 
     @PostMapping("/api/decisions/{reference}/recheck")
