@@ -415,13 +415,13 @@ class ApiTest {
     }
 
     @Test
-    void drawsADecisionCardInFullInTheTurnItIsRaisedAndOnOneLineInTheTurnsAfter() throws Exception {
+    void drawsADecisionCardInFullInTheTurnItIsRaisedAndAsAReminderInTheTurnsAfter() throws Exception {
         UUID primary = UUID.randomUUID();
         primaryHook(primary, "session-start", "{}");
         primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Ask me about the bell.\"}");
         post("/api/tasks", "{\"id\":\"api-bell\",\"kind\":\"captain\",\"title\":\"Choose the bell\"}", TEXT);
         String number = post("/api/tasks/api-bell/decision", """
-                {"title":"Which bell?","context":"","options":[{"key":"A","text":"Brass"},{"key":"B","text":"Iron"}],"recommend":{"key":"A","why":"it rings"}}""",
+                {"title":"Which bell?","context":"It hangs by the gate.","options":[{"key":"A","text":"Brass"},{"key":"B","text":"Iron"}],"recommend":{"key":"A","why":"it rings"}}""",
                 TEXT).body().strip();
         String raisedTurn = turnReportInSession(primary).body();
         String raisedTurnAgain = turnReportInSession(primary).body();
@@ -429,9 +429,11 @@ class ApiTest {
         String laterTurn = turnReportInSession(primary).body();
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
 
-        assertThat(raisedTurn).contains("║  %-6sWhich bell?\n".formatted(number), "║        (A)  Brass\n", "║        » Recommended: A - it rings\n");
+        assertThat(raisedTurn).contains("║  %-6sWhich bell?\n║\n║        It hangs by the gate.\n".formatted(number), "║        (A)  Brass\n",
+                "║        » Recommended: A - it rings\n");
         assertThat(raisedTurnAgain).isEqualTo(raisedTurn);
-        assertThat(laterTurn).contains("║  %-6sWhich bell? » Recommended: A - Brass\n".formatted(number)).doesNotContain("(A)  Brass", "it rings");
+        assertThat(laterTurn).contains("║  %-6sWhich bell?\n║\n║        (A)  Brass\n".formatted(number), "║        (B)  Iron\n║\n║        » Recommended: A - it rings\n")
+                .doesNotContain("It hangs by the gate.");
     }
 
     @Test

@@ -6,6 +6,8 @@
 ║
 ║        (A)  Take the first path
 ║
+║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+║
 ║        (B)  Take the second path
 ║
 ║        » Recommended: A - it keeps the work moving
@@ -13,6 +15,8 @@
 ║  D2    A blocked call
 ║
 ║        (A)  Take the first path
+║
+║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
 ║
 ║        (B)  Take the second path
 ║

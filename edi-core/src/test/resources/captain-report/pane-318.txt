@@ -3,9 +3,12 @@
 ╟── deckhand ────────────────────────────────
 ║
 ║  D1    Review the pull request
+║
 ║        https://github.com/example-organisation/example-repository-with-a-long-name/pull/12345
 ║
 ║        (A)  Take the first path
+║
+║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
 ║
 ║        (B)  Take the second path
 ║

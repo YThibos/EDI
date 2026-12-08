@@ -93,6 +93,66 @@ class CaptainReportPresenterTest {
     }
 
     @Test
+    void drawsAFullCardWithTwoOptionsSeparatedByARuleAndTheRecommendationOnItsOwnRow() {
+        Decision decision = Decision.raised(new DecisionNumber(58), new TaskId("lamp-choice"), new DecisionCard("Which lamp?", "Both work; one is simpler.",
+                List.of(new DecisionOption(new OptionKey('A'), "The simple way"), new DecisionOption(new OptionKey('B'), "The thorough way")),
+                new Recommendation(new OptionKey('A'), "it is enough")), PresenterFixtures.AT);
+
+        String report = rendered(new FleetSnapshot(waitingFor(decision), DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
+                Turn.NONE);
+
+        assertThat(report).contains("""
+                ║  D58   Which lamp?
+                ║
+                ║        Both work; one is simpler.
+                ║
+                ║        (A)  The simple way
+                ║
+                ║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                ║
+                ║        (B)  The thorough way
+                ║
+                ║        » Recommended: A - it is enough
+                ║
+                """);
+    }
+
+    @Test
+    void drawsAFullCardWithFourOptionsAndIndentsAWrappedOptionUnderItsOwnText() {
+        Decision decision = Decision.raised(new DecisionNumber(58), new TaskId("lamp-choice"), new DecisionCard("Which lamp?", "",
+                List.of(new DecisionOption(new OptionKey('A'), "Fit the brass lamp that hangs from the hook by the harbour door and burns oil all night long"),
+                        new DecisionOption(new OptionKey('B'), "Fit the iron lamp"), new DecisionOption(new OptionKey('C'), "Fit no lamp"),
+                        new DecisionOption(new OptionKey('D'), "Ask the harbour master")),
+                new Recommendation(new OptionKey('B'), "it is the one the quay already has")), PresenterFixtures.AT);
+
+        String report = presenter.text(new CaptainReport(
+                new FleetSnapshot(waitingFor(decision), DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), Turn.NONE,
+                new ReportWidth(72), Presence.presentSince(TestHome.START), null, null));
+
+        assertThat(report).contains("""
+                ║  D58   Which lamp?
+                ║
+                ║        (A)  Fit the brass lamp that hangs from the hook by the harbour
+                ║             door and burns oil all night long
+                ║
+                ║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                ║
+                ║        (B)  Fit the iron lamp
+                ║
+                ║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                ║
+                ║        (C)  Fit no lamp
+                ║
+                ║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                ║
+                ║        (D)  Ask the harbour master
+                ║
+                ║        » Recommended: B - it is the one the quay already has
+                ║
+                """);
+    }
+
+    @Test
     void listsTheFiveNewestFiledTasksOfAQuietBacklogAndCountsTheRest() {
         List<Task> queueOrder = List.of(
                 filed("anchor", 0), filed("bell", 2), filed("chart", 1), filed("davit", 2), filed("ensign", 0), filed("fender", 1), filed("gangway", 0));
@@ -179,7 +239,7 @@ class CaptainReportPresenterTest {
         String quiet = rendered(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), Turn.NONE);
 
         assertThat(questioned).contains("╔══ NEEDS YOUR DECISION ══ nothing open ══",
-                "║  Waiting on EDI: Stow the fit-lamp - the worker's words: \"The socket is missing.\" - waiting 5 minutes\n").doesNotContain("Nothing waiting on you");
+                "║  Waiting on EDI: Stow the fit-lamp\n║\n║        Asks, in the worker's words: \"The socket is missing.\"\n║\n║        Waiting 5 minutes\n").doesNotContain("Nothing waiting on you");
         assertThat(quiet).contains("║  Nothing waiting on you\n").doesNotContain("Waiting on EDI");
     }
 

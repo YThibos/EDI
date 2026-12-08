@@ -3,9 +3,12 @@
 ╟── HarbourMaster ───────────────────────────
 ║
 ║  D53   Restart the stopped workers
+║
 ║        Both stopped mid-task; nothing is lost.
 ║
 ║        (A)  Take the first path
+║
+║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
 ║
 ║        (B)  Take the second path
 ║
@@ -14,6 +17,8 @@
 ║  D55   Book the research minutes
 ║
 ║        (A)  Take the first path
+║
+║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
 ║
 ║        (B)  Take the second path
 ║
@@ -25,6 +30,8 @@
 ║
 ║        (A)  Take the first path
 ║
+║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+║
 ║        (B)  Take the second path
 ║
 ║        » Recommended: A - it keeps the work moving
@@ -34,6 +41,8 @@
 ║  D56   Share one sign-in setup
 ║
 ║        (A)  Take the first path
+║
+║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
 ║
 ║        (B)  Take the second path
 ║

@@ -104,11 +104,19 @@ public final class WaitingWords {
     }
 
     public static String inTheRound(String closesAt) {
-        return "waits in the console for your round at " + closesAt;
+        return "Waits in the console for your round at " + closesAt;
     }
 
-    public static String workerQuestion(String task, String question, Duration waited) {
-        return "Waiting on EDI: " + task + " - " + WorkerWords.quoted(inAFewWords(question)) + " - waiting " + forHowLong(waited);
+    public static String waitingOnEdi(String task) {
+        return "Waiting on EDI: " + task;
+    }
+
+    public static String workerAsks(String question) {
+        return "Asks, in " + WorkerWords.quoted(inAFewWords(question));
+    }
+
+    public static String workerWaited(Duration waited) {
+        return "Waiting " + forHowLong(waited);
     }
 
     private static String waiting(int questions) {
