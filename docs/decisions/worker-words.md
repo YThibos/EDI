@@ -5,7 +5,7 @@
 ## Context
 
 A worker's status, question, pause and done texts, and the text of its pull request, are written by a model that reads untrusted material, so they can carry an instruction the worker was misled into, or one it copied from a file, a page or a tool's output.
-Those texts reach the primary because it must read them to answer them: the wake digest, the reminder of an unanswered question, the `Waiting on EDI` line of the turn report and the sitrep, the return brief, the introspect timeline, `edi worker list`, `edi worker show`, `edi health` and the outage list from `edi recover`.
+Those texts reach the primary because it must read them to answer them: the wake digest, the reminder of an unanswered question, the `Waiting on EDI` entry of the turn report and the sitrep, the return brief, the introspect timeline, `edi worker list`, `edi worker show`, `edi health` and the outage list from `edi recover`.
 GitHub's scanner remarked, on two earlier pull requests, that a worker's question shown in the primary's session could steer it, and the captain accepted that the pull requests opened no new path, since the text already reached the primary whole through `edi worker list`, and asked for the gap to be closed on its own.
 The pre-tool guard is a denylist for a misled worker, not a boundary ([pre-tool-guard](pre-tool-guard.md)), and no record yet said how the primary treats a worker's words.
 The captain's own words reach the primary by their own paths, a typed message or a dialog answer, and a worker's report is never their word ([captains-word](captains-word.md)).
