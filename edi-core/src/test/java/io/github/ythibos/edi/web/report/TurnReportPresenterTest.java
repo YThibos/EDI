@@ -72,7 +72,7 @@ class TurnReportPresenterTest {
     }
 
     @Test
-    void drawsLongOpenDecisionsOnOneLineAndANewDecisionInFullBesideTheReviewAndTheTurn() {
+    void drawsLongOpenDecisionsAsRemindersAndANewDecisionInFullBesideTheReviewAndTheTurn() {
         Task lamp = captainItem("lamp-choice", "harness");
         Task bell = captainItem("bell-choice", "harness");
         Task paint = captainItem("paint-choice", "garden");
@@ -94,10 +94,22 @@ class TurnReportPresenterTest {
                 ║
                 ║  D41   Which lamp?
                 ║
+                ║        (A)  The simple way
+                ║
+                ║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                ║
+                ║        (B)  The thorough way
+                ║
                 ║        » Recommended: A - The simple way
                 ║
                 ║  D44   Which bell rings the hour, the brass one or the iron one by the
                 ║        gate?
+                ║
+                ║        (A)  The simple way
+                ║
+                ║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                ║
+                ║        (B)  The thorough way
                 ║
                 ║        » Recommended: A - The simple way
                 ║
@@ -164,18 +176,29 @@ class TurnReportPresenterTest {
     }
 
     @Test
-    void drawsADecisionRaisedAtThePreviousReportOnOneLine() {
+    void drawsADecisionRaisedAtThePreviousReportAsAReminder() {
         Task lamp = captainItem("lamp-choice", "harness");
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(new OpenDecision(raised(41, lamp, "Which lamp?", PREVIOUS_REPORT), lamp, false)),
                 List.of(), List.of(), List.of(), List.of());
 
         String report = presenter.text(new TurnReport(waiting, Turn.NONE, WIDTH, null, PREVIOUS_REPORT, null));
 
-        assertThat(report).contains("║  D41   Which lamp?\n║\n║        » Recommended: A - The simple way\n").doesNotContain("(A)");
+        assertThat(report).contains("""
+                ║  D41   Which lamp?
+                ║
+                ║        (A)  The simple way
+                ║
+                ║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                ║
+                ║        (B)  The thorough way
+                ║
+                ║        » Recommended: A - The simple way
+                ║
+                """).doesNotContain("it is enough");
     }
 
     @Test
-    void drawsAReminderOfADecisionWithFourOptionsAsItsTitleAndTheRecommendedAnswerOnRowsOfTheirOwn() {
+    void drawsAReminderOfADecisionWithFourOptionsAsItsTitleEveryOptionAndTheRecommendedAnswerOnRowsOfTheirOwn() {
         Task lamp = captainItem("lamp-choice", "harness");
         Decision fourWays = Decision.raised(new DecisionNumber(41), lamp.id(), new DecisionCard("Which lamp?", "",
                 List.of(new DecisionOption(new OptionKey('A'), "The simple way"), new DecisionOption(new OptionKey('B'), "The thorough way"),
@@ -189,10 +212,25 @@ class TurnReportPresenterTest {
         assertThat(report).contains("""
                 ║  D41   Which lamp?
                 ║
+                ║        (A)  The simple way
+                ║
+                ║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                ║
+                ║        (B)  The thorough way
+                ║
+                ║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                ║
+                ║        (C)  The way the harbour master used for every lamp on the quay
+                ║             for forty years
+                ║
+                ║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                ║
+                ║        (D)  No lamp
+                ║
                 ║        » Recommended: C - The way the harbour master used for every
                 ║          lamp on the quay for forty years
                 ║
-                """).doesNotContain("(A)", "(D)");
+                """).doesNotContain("it is the quay's own way");
     }
 
     @Test
@@ -210,7 +248,8 @@ class TurnReportPresenterTest {
         String report = presenter.text(new TurnReport(waiting, Turn.NONE, WIDTH, null, NOW.minus(Duration.ofMinutes(30)), round));
 
         assertThat(report).contains(
-                "║  D59   Which lamp?\n║\n║        » Recommended: A - The simple way\n",
+                "║  D59   Which lamp?\n║\n║        (A)  The simple way\n",
+                "║        (B)  The thorough way\n║\n║        » Recommended: A - The simple way\n",
                 "║  D60   Which paint?\n║\n║        » waits in the console for your round at 09:34\n",
                 "║  D61   Which bell?\n",
                 "║        (A)  The simple way\n");

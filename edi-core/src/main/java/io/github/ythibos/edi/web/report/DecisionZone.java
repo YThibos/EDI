@@ -95,6 +95,7 @@ final class DecisionZone {
         DecisionCard card = reminder.card();
         DecisionOption recommended = card.recommendedOption();
         List<String> lines = new ArrayList<>(titleLines(card.title(), reminder.number(), boxWidth));
+        lines.addAll(optionsLines(card.options(), boxWidth));
         lines.addAll(recommendedLines(recommended.key(), Glyphs.safe(recommended.text()), boxWidth));
         return lines;
     }

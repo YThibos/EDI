@@ -392,7 +392,7 @@ class ApiTest {
     }
 
     @Test
-    void drawsADecisionCardInFullInTheTurnItIsRaisedAndOnOneLineInTheTurnsAfter() throws Exception {
+    void drawsADecisionCardInFullInTheTurnItIsRaisedAndAsAReminderInTheTurnsAfter() throws Exception {
         UUID primary = UUID.randomUUID();
         primaryHook(primary, "session-start", "{}");
         primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Ask me about the bell.\"}");
@@ -408,7 +408,8 @@ class ApiTest {
 
         assertThat(raisedTurn).contains("║  %-6sWhich bell?\n".formatted(number), "║        (A)  Brass\n", "║        » Recommended: A - it rings\n");
         assertThat(raisedTurnAgain).isEqualTo(raisedTurn);
-        assertThat(laterTurn).contains("║  %-6sWhich bell? » Recommended: A - Brass\n".formatted(number)).doesNotContain("(A)  Brass", "it rings");
+        assertThat(laterTurn).contains("║  %-6sWhich bell?\n║\n║        (A)  Brass\n".formatted(number), "║        (B)  Iron\n║\n║        » Recommended: A - Brass\n")
+                .doesNotContain("it rings");
     }
 
     @Test

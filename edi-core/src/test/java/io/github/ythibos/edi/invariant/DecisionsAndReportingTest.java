@@ -145,8 +145,8 @@ class DecisionsAndReportingTest {
         }
 
         @Test
-        @DisplayName("AT-19 an open decision shows its card in the turn report of the turn it is raised and one line in every later turn report")
-        void anOpenDecisionStaysInEveryTurnReportOnOneLineOnceShown() throws IOException {
+        @DisplayName("AT-19 an open decision shows its card in the turn report of the turn it is raised and a reminder in every later turn report")
+        void anOpenDecisionStaysInEveryTurnReportAsAReminderOnceShown() throws IOException {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY).continuingDecisionsFrom(MIGRATED_DECISION_SEQUENCE);
             UUID primary = UUID.randomUUID();
             home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
@@ -168,7 +168,8 @@ class DecisionsAndReportingTest {
             assertThat(raisedTurn).isEqualTo(raisedTurnAgain)
                     .contains("║  " + open + "   Which lamp?\n", "║        (A)  The simple way\n", "║        » Recommended: A - it is enough\n");
             assertThat(laterTurn).isEqualTo(muchLaterTurn)
-                    .contains("║  " + open + "   Which lamp?\n║\n║        » Recommended: A - The simple way\n").doesNotContain("(A)", "it is enough");
+                    .contains("║  " + open + "   Which lamp?\n║\n║        (A)  The simple way\n", "║        (B)  The thorough way\n║\n║        » Recommended: A - The simple way\n")
+                    .doesNotContain("Both work; one is simpler.", "it is enough");
         }
 
         @Test
@@ -257,7 +258,7 @@ class DecisionsAndReportingTest {
 
             assertThat(report).contains(
                     "NEEDS YOUR DECISION ══ 2 open",
-                    "║  " + paint + "   Which paint?\n║        Both work; one is simpler.\n",
+                    "║  " + paint + "   Which paint?\n║\n║        Both work; one is simpler.\n",
                     "║  Board for Work on survey-lamps: 2 questions waiting at " + BoardRounds.LINK + "\n║        " + lamp + "   Which lamp?\n║\n");
             assertThat(report.substring(report.indexOf("Board for"), report.indexOf("╚"))).doesNotContain("Both work", "(A)", "Recommended");
             assertThat(console.decisions()).extracting(ConsoleSitrep.Card::number).containsExactly(paint.toString());

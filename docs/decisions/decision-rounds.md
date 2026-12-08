@@ -19,7 +19,7 @@ A card is urgent when it is raised with `"urgent": true` (`DecisionCard.urgent`,
 So a decision raised after the window but before the supervision round that closes it still joins the round, and a decision raised again after its round waits for the next.
 Each `DecisionRoundClosed` wakes the primary with a `decision-round` wake, and the digest of a delivery that holds one tells the primary, while the captain is present, to tell the captain in one line that the open decisions wait for him in the console and to end the turn with the turn report, never asking them one by one (`WakeDigestText`).
 In quiet and away the round wake waits in the quiet batch and the turn ends without text, as every routine wake does ([presence](presence.md)).
-The turn report draws a gathering decision as its title and a row saying it waits in the console for the captain's round at its closing time, and a decision whose round has closed as the reminder, never as a full card; the console and the sitrep show every card in full as before ([turn-report](turn-report.md)).
+The turn report draws a gathering decision as its title and a row saying it waits in the console for the captain's round at its closing time, and a decision whose round has closed as the reminder, its title, every option and the recommendation without the context, never as a full card; the console and the sitrep show every card in full as before ([turn-report](turn-report.md)).
 The share of decisions answered in one-decision chat rounds is measured from the `DecisionRoundClosed` events, grouped by their opening, against each `DecisionAnswered` event's channel.
 
 ## Why
@@ -42,7 +42,7 @@ A flag on the card is visible in the console and checkable afterwards, where a g
 - Good: a running ship's decisions reach the captain at most once every five minutes, in one message that points at the console.
 - Good: an urgent card still reaches the captain at once, and nothing changes how a decision is raised, numbered or answered.
 - Bad: a ship's decision waits up to five minutes and one supervision round before the primary speaks of it, even when nothing else is open.
-- Bad: the captain who answers in the chat sees a round's decisions as one-line reminders and reads the full cards in the console or with `/sitrep`.
+- Bad: the captain who answers in the chat sees a round's decisions as reminders without their context and reads the full cards in the console or with `/sitrep`.
 
 ## When to revisit
 
@@ -52,3 +52,4 @@ When the measured share of one-decision chat rounds does not fall, when the capt
 
 - 06/11/2026: the first week's measurements showed single decisions in the chat as a cost with a measured return, and the primary, on the captain's delegation, settled on a five-minute window and an urgent flag on the card (EDI-96).
 - 09/11/2026: a running ship's decisions began to wait for their round (EDI-96).
+- 08/12/2026: on the captain's ask for more whitespace and his ruling D160, a gathering decision draws its title and its waiting row on rows of their own, and a reminder lists every option and the recommendation, each on a row of its own (EDI-272).
