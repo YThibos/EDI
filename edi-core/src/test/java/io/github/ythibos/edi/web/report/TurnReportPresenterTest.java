@@ -100,7 +100,7 @@ class TurnReportPresenterTest {
                 ║
                 ║        (B)  The thorough way
                 ║
-                ║        » Recommended: A - The simple way
+                ║        » Recommended: A - it is enough
                 ║
                 ║  D44   Which bell rings the hour, the brass one or the iron one by the
                 ║        gate?
@@ -111,7 +111,7 @@ class TurnReportPresenterTest {
                 ║
                 ║        (B)  The thorough way
                 ║
-                ║        » Recommended: A - The simple way
+                ║        » Recommended: A - it is enough
                 ║
                 ║  Ready for your review: Choose fit-lamp -
                 ║        https://github.com/example-owner/harness/pull/14
@@ -119,6 +119,8 @@ class TurnReportPresenterTest {
                 ╟── garden ──────────────────────────────────
                 ║
                 ║  D58   Which paint?
+                ║
+                ║        Both work; one is simpler.
                 ║
                 ║        (A)  The simple way
                 ║
@@ -172,7 +174,8 @@ class TurnReportPresenterTest {
 
         String report = presenter.text(new TurnReport(waiting, Turn.NONE, WIDTH, null, null, null));
 
-        assertThat(report).contains("║  D41   Which lamp?\n", "║        (A)  The simple way\n", "║        » Recommended: A - it is enough\n");
+        assertThat(report).contains("║  D41   Which lamp?\n║\n║        Both work; one is simpler.\n", "║        (A)  The simple way\n",
+                "║        » Recommended: A - it is enough\n");
     }
 
     @Test
@@ -192,15 +195,15 @@ class TurnReportPresenterTest {
                 ║
                 ║        (B)  The thorough way
                 ║
-                ║        » Recommended: A - The simple way
+                ║        » Recommended: A - it is enough
                 ║
-                """).doesNotContain("it is enough");
+                """).doesNotContain("Both work; one is simpler.");
     }
 
     @Test
     void drawsAReminderOfADecisionWithFourOptionsAsItsTitleEveryOptionAndTheRecommendedAnswerOnRowsOfTheirOwn() {
         Task lamp = captainItem("lamp-choice", "harness");
-        Decision fourWays = Decision.raised(new DecisionNumber(41), lamp.id(), new DecisionCard("Which lamp?", "",
+        Decision fourWays = Decision.raised(new DecisionNumber(41), lamp.id(), new DecisionCard("Which lamp?", "Every post on the quay has a hook.",
                 List.of(new DecisionOption(new OptionKey('A'), "The simple way"), new DecisionOption(new OptionKey('B'), "The thorough way"),
                         new DecisionOption(new OptionKey('C'), "The way the harbour master used for every lamp on the quay for forty years"),
                         new DecisionOption(new OptionKey('D'), "No lamp")),
@@ -227,10 +230,9 @@ class TurnReportPresenterTest {
                 ║
                 ║        (D)  No lamp
                 ║
-                ║        » Recommended: C - The way the harbour master used for every
-                ║          lamp on the quay for forty years
+                ║        » Recommended: C - it is the quay's own way
                 ║
-                """).doesNotContain("it is the quay's own way");
+                """).doesNotContain("Every post on the quay has a hook.");
     }
 
     @Test
@@ -249,8 +251,8 @@ class TurnReportPresenterTest {
 
         assertThat(report).contains(
                 "║  D59   Which lamp?\n║\n║        (A)  The simple way\n",
-                "║        (B)  The thorough way\n║\n║        » Recommended: A - The simple way\n",
-                "║  D60   Which paint?\n║\n║        » waits in the console for your round at 09:34\n",
+                "║        (B)  The thorough way\n║\n║        » Recommended: A - it is enough\n",
+                "║  D60   Which paint?\n║\n║        » Waits in the console for your round at 09:34\n",
                 "║  D61   Which bell?\n",
                 "║        (A)  The simple way\n");
     }
@@ -323,7 +325,7 @@ class TurnReportPresenterTest {
     }
 
     private static Decision raised(int number, Task task, String title, Instant at) {
-        return Decision.raised(new DecisionNumber(number), task.id(), new DecisionCard(title, "",
+        return Decision.raised(new DecisionNumber(number), task.id(), new DecisionCard(title, "Both work; one is simpler.",
                 List.of(new DecisionOption(new OptionKey('A'), "The simple way"), new DecisionOption(new OptionKey('B'), "The thorough way")),
                 new Recommendation(new OptionKey('A'), "it is enough")), at);
     }

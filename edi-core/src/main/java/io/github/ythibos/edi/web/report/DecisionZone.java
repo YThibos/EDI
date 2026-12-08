@@ -10,7 +10,7 @@ import java.util.stream.Collectors;
 import io.github.ythibos.edi.domain.decision.DecisionCard;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.decision.DecisionOption;
-import io.github.ythibos.edi.domain.decision.OptionKey;
+import io.github.ythibos.edi.domain.decision.Recommendation;
 import io.github.ythibos.edi.web.text.WaitingWords;
 
 final class DecisionZone {
@@ -86,30 +86,19 @@ final class DecisionZone {
         if (!card.context().isEmpty()) {
             lines.addAll(row(Glyphs.safe(card.context()), CARD_INDENT, CARD_INDENT, boxWidth));
         }
-        lines.addAll(optionsLines(card.options(), boxWidth));
-        lines.addAll(recommendedLines(card.recommendation().key(), Glyphs.safe(card.recommendation().why()), boxWidth));
+        lines.addAll(choiceLines(card, boxWidth));
         return lines;
     }
 
     private static List<String> reminderLines(Reminder reminder, int boxWidth) {
-        DecisionCard card = reminder.card();
-        DecisionOption recommended = card.recommendedOption();
-        List<String> lines = new ArrayList<>(titleLines(card.title(), reminder.number(), boxWidth));
-        lines.addAll(optionsLines(card.options(), boxWidth));
-        lines.addAll(recommendedLines(recommended.key(), Glyphs.safe(recommended.text()), boxWidth));
+        List<String> lines = new ArrayList<>(titleLines(reminder.card().title(), reminder.number(), boxWidth));
+        lines.addAll(choiceLines(reminder.card(), boxWidth));
         return lines;
     }
 
     private static List<String> inTheRoundLines(InTheRound inTheRound, int boxWidth) {
         List<String> lines = new ArrayList<>(titleLines(inTheRound.card().title(), inTheRound.number(), boxWidth));
         lines.addAll(row("» " + WaitingWords.inTheRound(inTheRound.closesAt()), CARD_INDENT, MARKED_INDENT, boxWidth));
-        return lines;
-    }
-
-    private static List<String> workerLines(WorkerWaiting worker, int boxWidth) {
-        List<String> lines = new ArrayList<>(row(Glyphs.safe(WaitingWords.waitingOnEdi(worker.title())), "", CARD_INDENT, boxWidth));
-        lines.addAll(row(Glyphs.safe(WaitingWords.workerAsks(worker.question())), CARD_INDENT, ASK_INDENT, boxWidth));
-        lines.addAll(row(WaitingWords.workerWaited(worker.waited()), CARD_INDENT, CARD_INDENT, boxWidth));
         return lines;
     }
 
@@ -123,12 +112,15 @@ final class DecisionZone {
         return row(Glyphs.safe(text), "", CARD_INDENT, boxWidth);
     }
 
-    private static List<String> boardDecisionLines(BoardDecision decision, int boxWidth) {
-        return onTheRail(WordWrap.hanging(Glyphs.safe(decision.title()), boxWidth, CARD_INDENT + numbered(decision.number()), BOARD_DECISION_INDENT));
+    private static List<String> workerLines(WorkerWaiting worker, int boxWidth) {
+        List<String> lines = new ArrayList<>(row(Glyphs.safe(WaitingWords.waitingOnEdi(worker.title())), "", CARD_INDENT, boxWidth));
+        lines.addAll(row(Glyphs.safe(WaitingWords.workerAsks(worker.question())), CARD_INDENT, ASK_INDENT, boxWidth));
+        lines.addAll(row(WaitingWords.workerWaited(worker.waited()), CARD_INDENT, CARD_INDENT, boxWidth));
+        return lines;
     }
 
-    private static List<String> onTheRail(List<String> lines) {
-        return lines.stream().map(line -> ON_THE_RAIL + line).toList();
+    private static List<String> titleLines(String title, DecisionNumber number, int boxWidth) {
+        return row(Glyphs.safe(title), numbered(number), CARD_INDENT, boxWidth);
     }
 
     private static String numbered(DecisionNumber number) {
@@ -136,14 +128,20 @@ final class DecisionZone {
         return written + " ".repeat(Math.max(0, NUMBER_COLUMNS - written.length()));
     }
 
-    private static List<String> titleLines(String title, DecisionNumber number, int boxWidth) {
-        return row(Glyphs.safe(title), numbered(number), CARD_INDENT, boxWidth);
-    }
-
     private static List<String> row(String text, String lead, String hangingIndent, int boxWidth) {
         List<String> lines = new ArrayList<>();
         lines.add(RAIL);
         lines.addAll(onTheRail(WordWrap.hanging(text, boxWidth, lead, hangingIndent)));
+        return lines;
+    }
+
+    private static List<String> onTheRail(List<String> lines) {
+        return lines.stream().map(line -> ON_THE_RAIL + line).toList();
+    }
+
+    private static List<String> choiceLines(DecisionCard card, int boxWidth) {
+        List<String> lines = new ArrayList<>(optionsLines(card.options(), boxWidth));
+        lines.addAll(recommendedLines(card.recommendation(), boxWidth));
         return lines;
     }
 
@@ -162,8 +160,12 @@ final class DecisionZone {
         return List.of(RAIL, ON_THE_RAIL + CARD_INDENT + OPTION_RULE);
     }
 
-    private static List<String> recommendedLines(OptionKey key, String words, int boxWidth) {
-        return row("» Recommended: " + key + " - " + words, CARD_INDENT, MARKED_INDENT, boxWidth);
+    private static List<String> recommendedLines(Recommendation recommendation, int boxWidth) {
+        return row("» Recommended: " + recommendation.key() + " - " + Glyphs.safe(recommendation.why()), CARD_INDENT, MARKED_INDENT, boxWidth);
+    }
+
+    private static List<String> boardDecisionLines(BoardDecision decision, int boxWidth) {
+        return onTheRail(WordWrap.hanging(Glyphs.safe(decision.title()), boxWidth, CARD_INDENT + numbered(decision.number()), BOARD_DECISION_INDENT));
     }
 
     sealed interface Entry {

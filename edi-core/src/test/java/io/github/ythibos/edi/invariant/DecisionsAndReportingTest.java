@@ -168,8 +168,8 @@ class DecisionsAndReportingTest {
             assertThat(raisedTurn).isEqualTo(raisedTurnAgain)
                     .contains("║  " + open + "   Which lamp?\n", "║        (A)  The simple way\n", "║        » Recommended: A - it is enough\n");
             assertThat(laterTurn).isEqualTo(muchLaterTurn)
-                    .contains("║  " + open + "   Which lamp?\n║\n║        (A)  The simple way\n", "║        (B)  The thorough way\n║\n║        » Recommended: A - The simple way\n")
-                    .doesNotContain("Both work; one is simpler.", "it is enough");
+                    .contains("║  " + open + "   Which lamp?\n║\n║        (A)  The simple way\n", "║        (B)  The thorough way\n║\n║        » Recommended: A - it is enough\n")
+                    .doesNotContain("Both work; one is simpler.");
         }
 
         @Test

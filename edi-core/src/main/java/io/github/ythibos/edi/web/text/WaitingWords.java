@@ -91,7 +91,7 @@ public final class WaitingWords {
     }
 
     public static String inTheRound(String closesAt) {
-        return "waits in the console for your round at " + closesAt;
+        return "Waits in the console for your round at " + closesAt;
     }
 
     public static String waitingOnEdi(String task) {

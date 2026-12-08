@@ -33,10 +33,6 @@ public record DecisionCard(String title, String context, List<DecisionOption> op
         return offers(options, key);
     }
 
-    public DecisionOption recommendedOption() {
-        return optionOf(recommendation.key());
-    }
-
     public DecisionOption optionOf(OptionKey key) {
         return options.stream().filter(option -> option.key().equals(key)).findFirst().orElseThrow();
     }

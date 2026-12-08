@@ -52,4 +52,4 @@ When the measured share of one-decision chat rounds does not fall, when the capt
 
 - 06/11/2026: the first week's measurements showed single decisions in the chat as a cost with a measured return, and the primary, on the captain's delegation, settled on a five-minute window and an urgent flag on the card (EDI-96).
 - 09/11/2026: a running ship's decisions began to wait for their round (EDI-96).
-- 08/12/2026: on the captain's ask for more whitespace and his ruling D160, a gathering decision draws its title and its waiting row on rows of their own, and a reminder lists every option and the recommendation, each on a row of its own (EDI-272).
+- 08/12/2026: on the captain's ask for more whitespace and his ruling D160, a gathering decision draws its title and its waiting row on rows of their own, and a reminder is the card without its context, every option and the recommendation each on a row of its own (EDI-272).
