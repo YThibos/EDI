@@ -4,10 +4,7 @@ import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Stream;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -39,10 +36,7 @@ import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.web.access.Caller;
 import io.github.ythibos.edi.web.access.NotPermitted;
 import io.github.ythibos.edi.web.console.ConsoleAddress;
-import io.github.ythibos.edi.web.presence.ReturnBriefText;
 import io.github.ythibos.edi.web.primary.SessionStartDigestText;
-import io.github.ythibos.edi.web.report.Reply;
-import io.github.ythibos.edi.web.report.TurnReports;
 import io.github.ythibos.edi.web.spark.SparkSentences;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -67,15 +61,12 @@ class HookController {
     private final OpenTheSitrepAtSessionStart sitrep;
     private final SessionStartDigestQuery digests;
     private final SessionStartDigestText digestText;
-    private final ReturnBriefText returnBriefText;
-    private final TurnReports turnReports;
     private final UndeliveredAnswersQuery undeliveredAnswers;
     private final JsonMapper json;
 
     HookController(WorkerHooks workerHooks, ReportReview reviews, PrimaryHooks primaryHooks, GuardToolCall guard, CatchSpark catchSpark,
             OpenTheSitrepAtSessionStart sitrep,
-            SessionStartDigestQuery digests, SessionStartDigestText digestText, ReturnBriefText returnBriefText, TurnReports turnReports,
-            UndeliveredAnswersQuery undeliveredAnswers, JsonMapper json) {
+            SessionStartDigestQuery digests, SessionStartDigestText digestText, UndeliveredAnswersQuery undeliveredAnswers, JsonMapper json) {
         this.workerHooks = workerHooks;
         this.reviews = reviews;
         this.primaryHooks = primaryHooks;
@@ -84,8 +75,6 @@ class HookController {
         this.sitrep = sitrep;
         this.digests = digests;
         this.digestText = digestText;
-        this.returnBriefText = returnBriefText;
-        this.turnReports = turnReports;
         this.undeliveredAnswers = undeliveredAnswers;
         this.json = json;
     }
@@ -93,14 +82,14 @@ class HookController {
     @PostMapping(value = "/api/hooks/{event}", produces = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<String> hook(@PathVariable String event, @RequestBody JsonNode payload, Caller caller,
             @RequestHeader(value = "EDI-Claude-Pid", required = false) Long claudePid,
-            @RequestHeader(value = "EDI-Claude-Project-Dir", required = false) String projectDirectory, @RequestParam(required = false) Integer paneWidth,
-            @RequestParam(required = false) String launch, HttpServletRequest request) {
+            @RequestHeader(value = "EDI-Claude-Project-Dir", required = false) String projectDirectory, @RequestParam(required = false) String launch,
+            HttpServletRequest request) {
         HookEvent hook = HookEvent.named(event);
         return switch (caller) {
             case Caller.WorkerCaller worker -> rendered(workerHook(hook, worker.worker(), payload));
             case Caller.ReviewerCaller reviewer -> rendered(reviewerHook(hook, reviewer.validation(), payload));
             case Caller.Primary _, Caller.Standby _ -> primaryHook(hook, payload,
-                    new PrimaryCall(claudePid, projectDirectory, paneWidth, ConsoleAddress.servedTo(request), originOf(launch)));
+                    new PrimaryCall(claudePid, projectDirectory, ConsoleAddress.servedTo(request), originOf(launch)));
             case Caller.Terminal terminal -> rendered(guardedOutsideThePrimarySession(hook, payload, terminal));
             case Caller.Captain _ -> throw new NotPermitted("Hooks come from Claude Code sessions, never from the console.");
         };
@@ -143,7 +132,7 @@ class HookController {
             case USER_PROMPT_SUBMIT -> promptSubmitted(sessionIn(payload), payload.path("prompt").asString(""));
             case PRE_TOOL_USE -> rendered(guard.checkForPrimary(toolCallIn(payload), callingSessionIn(payload)));
             case POST_TOOL_USE -> rendered(toolUsed(sessionIn(payload), payload));
-            case STOP -> turnEnded(sessionIn(payload), call.paneWidth(), Reply.of(textIn(payload, "last_assistant_message")));
+            case STOP -> rendered(turnEnded(sessionIn(payload)));
             case STOP_FAILURE -> rendered(primaryHooks.stopFailed(sessionIn(payload), textIn(payload, "transcript_path")));
             case NOTIFICATION -> rendered(primaryHooks.notified(sessionIn(payload), textIn(payload, "notification_type")));
             case SESSION_END -> rendered(primaryHooks.sessionEnded(sessionIn(payload)));
@@ -159,29 +148,19 @@ class HookController {
     }
 
     private ResponseEntity<String> promptSubmitted(UUID session, String prompt) {
-        Optional<String> returnBrief = primaryHooks.promptSubmitted(session, prompt).map(returnBriefText::text);
-        Optional<String> spark = catchSpark.fromTheCaptainsMessage(session, prompt).map(SparkSentences::caughtFromTheCaptainsMessage);
-        return contextIfAny(HookEvent.USER_PROMPT_SUBMIT, Stream.of(returnBrief, spark).flatMap(Optional::stream).toList());
+        primaryHooks.promptSubmitted(session, prompt);
+        return catchSpark.fromTheCaptainsMessage(session, prompt)
+                .map(spark -> asJson(additionalContext(HookEvent.USER_PROMPT_SUBMIT, SparkSentences.caughtFromTheCaptainsMessage(spark))))
+                .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
-    private ResponseEntity<String> turnEnded(UUID session, Integer paneWidth, Reply reply) {
+    private HookAnswer turnEnded(UUID session) {
         TurnEnd end = primaryHooks.stopping(session);
         return switch (end) {
-            case ENDS -> rendered(HookAnswer.PROCEED);
-            case CARRIES_THE_ANSWERS -> rendered(HookAnswer.blockTheStop(end.instruction() + "\n" + UndeliveredAnswerText.lines(undeliveredAnswers.waiting())));
-            case STARTS_THE_WAIT -> rendered(HookAnswer.blockTheStop(end.instruction()));
-            case SHOWS_THE_REPORT -> turnReports.shownAtTheStopOf(session, paneWidth, reply)
-                    .map(this::shownToTheCaptain)
-                    .orElseGet(() -> rendered(HookAnswer.PROCEED));
+            case ENDS -> HookAnswer.PROCEED;
+            case CARRIES_THE_ANSWERS -> HookAnswer.blockTheStop(end.instruction() + "\n" + UndeliveredAnswerText.lines(undeliveredAnswers.waiting()));
+            case STARTS_THE_WAIT -> HookAnswer.blockTheStop(end.instruction());
         };
-    }
-
-    private ResponseEntity<String> shownToTheCaptain(String report) {
-        return asJson(json.createObjectNode().put("systemMessage", "\n" + report));
-    }
-
-    private ResponseEntity<String> contextIfAny(HookEvent hook, List<String> context) {
-        return context.isEmpty() ? ResponseEntity.noContent().build() : asJson(additionalContext(hook, String.join("\n", context)));
     }
 
     private HookAnswer toolUsed(UUID session, JsonNode payload) {
@@ -272,6 +251,6 @@ class HookController {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(output));
     }
 
-    private record PrimaryCall(Long claudePid, String projectDirectory, Integer paneWidth, URI console, LaunchOrigin origin) {
+    private record PrimaryCall(Long claudePid, String projectDirectory, URI console, LaunchOrigin origin) {
     }
 }

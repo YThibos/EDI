@@ -28,10 +28,6 @@ public record DecisionsOfATask(List<Decision> decisions, Map<DecisionNumber, Ins
         return theOneRaisedFor(question).filter(raised -> raised.number().equals(decision.number())).isPresent();
     }
 
-    public boolean escalates(WorkerQuestion question) {
-        return theOneRaisedFor(question).filter(Decision::isOpen).isPresent();
-    }
-
     private Optional<Decision> theOneRaisedFor(WorkerQuestion question) {
         List<Decision> raisedFor = decisions.stream().filter(decision -> isRaisedFor(decision, question)).toList();
         return raisedFor.size() == 1 ? Optional.of(raisedFor.getFirst()) : Optional.empty();

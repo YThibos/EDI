@@ -5,10 +5,8 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -39,14 +37,6 @@ public class TurnItemStore {
                 .list().stream()
                 .map(StoredItem::asTurn)
                 .reduce(Turn.NONE, Turn::followedBy);
-    }
-
-    public Optional<Instant> lastRecordedIn(UUID session) {
-        return store.sql("select recorded_at from turn_item where session_id = :session")
-                .param("session", session.toString())
-                .query((row, _) -> Columns.instant(row.getString("recorded_at")))
-                .list().stream()
-                .max(Comparator.naturalOrder());
     }
 
     public void add(UUID session, Turn items, Instant recordedAt) {

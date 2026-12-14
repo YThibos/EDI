@@ -377,7 +377,7 @@ class NativeSmokeIT {
     }
 
     @Test
-    void theStopHookShowsTheTurnReportWithTheRecordedItemsInAnyLocale() throws Exception {
+    void theStopHookShowsNoReportAndTheSitrepDrawsTheRecordedItemsInAnyLocale() throws Exception {
         Map<String, String> primary = Map.of("CLAUDE_CODE_SESSION_ID", UUID.randomUUID().toString(), "LANG", "C", "LC_ALL", "C");
         String session = "{\"session_id\":\"" + primary.get("CLAUDE_CODE_SESSION_ID") + "\"";
         ediIn(Path.of(""), primary, session + "}", "hook", "session-start");
@@ -387,19 +387,17 @@ class NativeSmokeIT {
                 "decision", "raise", "native-report-call", "--card", "-").output().strip();
 
         CommandRun recorded = ediIn(Path.of(""), primary, "", "turn", "done", "--project", "harness", "Rendered natively");
-        CommandRun shown = ediIn(Path.of(""), primary, session + ",\"stop_hook_active\":false}", "hook", "stop");
-        CommandRun report = ediIn(Path.of(""), primary, "", "report");
+        CommandRun stopped = ediIn(Path.of(""), primary, session + ",\"stop_hook_active\":false}", "hook", "stop");
+        CommandRun drawn = ediIn(Path.of(""), primary, "", "sitrep");
         CommandRun sitrep = ediInTheCLocale("", "sitrep");
-        CommandRun asJson = edi("", "report", "--json");
+        CommandRun asJson = edi("", "sitrep", "--json");
         ediIn(Path.of(""), primary, session + ",\"reason\":\"prompt_input_exit\"}", "hook", "session-end");
 
-        assertThat(recorded.output()).isEqualTo("Recorded. This turn's report holds 1 done item and 0 next items; the stop hook shows it, unless your reply names each item.\n");
-        assertThat(shown.output()).contains("\"systemMessage\":", "Which lantern?", "Rendered natively")
-                .doesNotContain("\"decision\":\"block\"", "paste it verbatim");
-        assertThat(report.exitCode()).isZero();
-        assertThat(report.output()).startsWith("╔══ NEEDS YOUR DECISION ══ ")
-                .contains("║  %-6sWhich lantern?".formatted(number), "  harness           • Rendered natively\n")
-                .doesNotContain("ONGOING");
+        assertThat(recorded.output()).isEqualTo("Recorded. This turn holds 1 done item and 0 next items; edi sitrep draws them.\n");
+        assertThat(stopped.exitCode()).isZero();
+        assertThat(stopped.output()).isEmpty();
+        assertThat(drawn.output()).startsWith("╔══ NEEDS YOUR DECISION ══ ")
+                .contains("║  %-6sWhich lantern?".formatted(number), "DONE THIS TURN  (1)", "  harness           • Rendered natively\n");
         assertThat(sitrep.output()).contains("║  %-6sWhich lantern?\n".formatted(number)).doesNotContain("Rendered natively");
         assertThat(asJson.output()).contains("\"waiting\":{", "\"width\":{\"columns\":120}");
     }

@@ -2,7 +2,6 @@ package io.github.ythibos.edi.application.presence;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 import org.springframework.stereotype.Service;
@@ -58,23 +57,17 @@ public class ChangePresence {
         return changed(Presence::demoOff);
     }
 
-    public Optional<Presence> captainTypedAt(Instant at) {
+    public void captainTypedAt(Instant at) {
         Presence current = currentAt(at);
-        Optional<Presence> left = presence.unbriefedAbsence().or(() -> Optional.of(current).filter(Presence::keepsTheChatQuiet));
         if (!current.isPresent()) {
             presence.save(current.captainTyped(at));
         }
-        presence.forgetUnbriefedAbsence();
-        return left;
     }
 
     private Presence changed(UnaryOperator<Presence> change) {
         return transaction.execute(_ -> {
             Presence current = currentAt(clock.now());
             Presence changed = change.apply(current);
-            if (changed.returnsFrom(current)) {
-                presence.oweABriefFor(current);
-            }
             presence.save(changed);
             return changed;
         });

@@ -618,9 +618,7 @@ class FleetSnapshotQueryTest {
             assertThat(question.waited()).isEqualTo(Duration.ofMinutes(65));
         });
         assertThat(asked.isEmpty()).isTrue();
-        assertThat(asked.hasNothingWaiting()).isFalse();
         assertThat(steered.workerQuestions()).isEmpty();
-        assertThat(steered.hasNothingWaiting()).isTrue();
         assertThat(acknowledged.workerQuestions()).isEmpty();
     }
 

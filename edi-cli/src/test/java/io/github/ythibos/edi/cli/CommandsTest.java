@@ -350,15 +350,14 @@ class CommandsTest {
     }
 
     @Test
-    void asksForTheTurnReportAndReadsTheSitrep() {
+    void readsTheSitrepAndHasNoTurnReportCommand() {
         core.answering(200, "report\n");
 
-        edi("", "report");
-        StubCore.Request report = core.received();
+        int unknown = edi("", "report");
         edi("", "sitrep", "--json");
         StubCore.Request sitrep = core.received();
 
-        assertThat(report).isEqualTo(new StubCore.Request("POST", "/api/report", "Bearer stub-token", "text/plain", null, null, null, null, "{}"));
+        assertThat(unknown).isNotZero();
         assertThat(sitrep).isEqualTo(new StubCore.Request("GET", "/api/report", "Bearer stub-token", "application/json", null, null, null, null, ""));
     }
 

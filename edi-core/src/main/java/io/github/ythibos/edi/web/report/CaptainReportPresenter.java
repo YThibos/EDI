@@ -15,7 +15,6 @@ import io.github.ythibos.edi.application.fleet.DealtWith;
 import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
-import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ParkedTask;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.decision.Decision;
@@ -30,7 +29,6 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
 
     private static final int BACKLOG_SHOWN = 5;
     private static final Comparator<Task> NEWEST_FILED_FIRST = Comparator.comparing(CaptainReportPresenter::filedOn).reversed();
-    private static final Function<OpenDecision, DecisionShowing> EVERY_CARD = _ -> DecisionShowing.IN_FULL;
 
     private final PresenceWords presenceWords;
 
@@ -49,7 +47,7 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
         FleetSnapshot fleet = report.fleet();
         int width = report.width().columns();
         List<String> lines = new ArrayList<>(presenceOf(report, width));
-        lines.addAll(DecisionZone.lines(WaitingEntries.of(fleet.waiting(), wording, EVERY_CARD), width));
+        lines.addAll(DecisionZone.lines(WaitingEntries.of(fleet.waiting(), wording), width));
         lines.addAll(dealtWithSection(fleet.dealtWith(), wording, width));
         lines.addAll(countedSection("DONE THIS TURN", ReportLines.turnItems(report.turn().done()), "Nothing finished this turn", width));
         lines.addAll(countedSection("ONGOING", ongoingItems(fleet, wording), "Nothing running", width));

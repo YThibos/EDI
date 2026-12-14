@@ -4,7 +4,7 @@ import picocli.CommandLine.Command;
 
 @Command(
         name = "turn",
-        description = "Records this turn's items for its turn report as they happen; the stop hook renders the report from them and shows it, unless the reply names every item.",
+        description = "Records this turn's items as they happen; edi sitrep draws them under its done and next.",
         synopsisSubcommandLabel = "COMMAND",
         subcommands = {TurnDoneCommand.class, TurnNextCommand.class, TurnRecordCommand.class})
 final class TurnCommand extends CommandGroup {

@@ -200,7 +200,7 @@ class NativeRecoveryIT {
     }
 
     @Test
-    void theStopHookShowsTheReportOfATurnThatRaisedADecisionOnceAndEdiWaitPrintsWhatNeedsIt() throws Exception {
+    void theStopHookAddsNothingToATurnThatRaisedADecisionAndEdiWaitPrintsWhatNeedsIt() throws Exception {
         assumeTrue(answers("tmux", "-V"), "tmux is not installed");
         String session = UUID.randomUUID().toString();
         Map<String, String> primary = Map.of("CLAUDE_CODE_SESSION_ID", session);
@@ -210,8 +210,7 @@ class NativeRecoveryIT {
         edi(primary, "", "task", "add", "--kind", "ship", "--project", "harness", "--title", "Ring the bell", "--key", "HRN-13", "--id", "ring-the-bell");
         edi(primary, "{\"title\":\"Which bell?\",\"options\":[{\"key\":\"A\",\"text\":\"Brass\"}],\"recommend\":{\"key\":\"A\",\"why\":\"it rings\"}}",
                 "decision", "raise", "ring-the-bell", "--card", "-");
-        CommandRun shown = edi(primary, payload(session, "\"stop_hook_active\":false"), "hook", "stop");
-        CommandRun reported = edi(primary, payload(session, "\"stop_hook_active\":false"), "hook", "stop");
+        CommandRun stopped = edi(primary, payload(session, "\"stop_hook_active\":false"), "hook", "stop");
         dispatch("wake-bell", "HRN-14", "stub-run: edi status needs-decision --key bell -- Brass or bronze?");
         workerServer().ifPresent(server -> processes.register(server.pid()));
         CommandRun woken = awaitTheWake(primary, "wake-bell#1 needs a decision: (bell) the worker's words: \"Brass or bronze?\"");
@@ -220,10 +219,8 @@ class NativeRecoveryIT {
                 "\\nThis session is the primary",
                 "The console's sitrep page is open in the captain's browser at http://127.0.0.1:");
         assertThat(home.resolve("opened-in-the-browser")).content().startsWith("/c start http://127.0.0.1:").contains("/hand-off/");
-        assertThat(shown.output()).contains("\"systemMessage\":", "NEEDS YOUR DECISION", "Which bell?")
-                .doesNotContain("\"decision\":\"block\"", "paste it verbatim");
-        assertThat(reported.exitCode()).isZero();
-        assertThat(reported.output()).isEmpty();
+        assertThat(stopped.exitCode()).isZero();
+        assertThat(stopped.output()).isEmpty();
         assertThat(woken.exitCode()).isZero();
         assertThat(woken.output()).startsWith("EDI wake: ").contains("wake-bell#1 needs a decision: (bell) the worker's words: \"Brass or bronze?\"");
     }

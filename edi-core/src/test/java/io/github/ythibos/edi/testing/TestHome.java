@@ -172,7 +172,6 @@ import io.github.ythibos.edi.application.presence.MeetingCalendar;
 import io.github.ythibos.edi.application.presence.NoticeTheUnreadableCalendar;
 import io.github.ythibos.edi.application.presence.NotifyTheCaptain;
 import io.github.ythibos.edi.application.presence.PresenceQuery;
-import io.github.ythibos.edi.application.presence.ReturnBriefQuery;
 import io.github.ythibos.edi.application.primary.CheckTheSessionAnchor;
 import io.github.ythibos.edi.application.primary.OpenTheConsoleOnRequest;
 import io.github.ythibos.edi.application.primary.OpenTheSitrepAtSessionStart;
@@ -752,10 +751,6 @@ public final class TestHome {
         return new FollowThePresence(presence, primarySessions, meetingCalendar(), new PersonalConfiguration(home), clock, transaction);
     }
 
-    public ReturnBriefQuery returnBriefs() {
-        return new ReturnBriefQuery(fleetSnapshot(), events, tasks, transaction);
-    }
-
     public NotifyTheCaptain notifyTheCaptain() {
         return new NotifyTheCaptain(presence, tasks, windowsToasts(), transaction);
     }
@@ -1216,9 +1211,8 @@ public final class TestHome {
     }
 
     public PrimaryHooks primaryHooks() {
-        return new PrimaryHooks(primarySessions, primarySessions(), captainMessages, changePresence(), presenceQuery(), returnBriefs(), tasks, turnItems,
-                events, processes, wakeStreams(), wakes, runtime, firedRules(), undeliveredAnswers(), overtakenDecisions(), recordTheCaptainsLook(), clock,
-                transaction);
+        return new PrimaryHooks(primarySessions, primarySessions(), captainMessages, changePresence(), tasks, turnItems, processes, wakeStreams(), wakes,
+                runtime, firedRules(), undeliveredAnswers(), overtakenDecisions(), recordTheCaptainsLook(), clock, transaction);
     }
 
     public CaptainsLookStore captainsLooks() {

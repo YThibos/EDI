@@ -39,7 +39,6 @@ import io.github.ythibos.edi.web.PresenterFixtures;
 import io.github.ythibos.edi.web.console.ConsoleSitrep;
 import io.github.ythibos.edi.web.report.CaptainReport;
 import io.github.ythibos.edi.web.report.ReportWidth;
-import io.github.ythibos.edi.web.report.TurnReport;
 
 @Tag("adapter")
 class StepsAfterLandingTest {
@@ -112,16 +111,11 @@ class StepsAfterLandingTest {
 
         String boxed = PresenterFixtures.captainReportPresenter().text(new CaptainReport(fleet, Turn.NONE, ReportWidth.standard(),
                 Presence.presentSince(TestHome.START), null, null));
-        String turn = PresenterFixtures.turnReportPresenter().text(new TurnReport(fleet.waiting(), Turn.NONE, ReportWidth.standard(), null, null, null));
-        String brief = PresenterFixtures.returnBriefText().text(home.returnBriefs().since(Presence.presentSince(TestHome.START).quiet(TestHome.START)));
         String digest = PresenterFixtures.sessionStartDigestText().text(home.sessionStartDigest().digestFor(UUID.randomUUID(), home.home().root()));
         ConsoleSitrep console = PresenterFixtures.sitrepConsolePresenter().present(fleet, TestHome.START, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT,
                 Presence.presentSince(TestHome.START), _ -> Map.of(), _ -> Map.of());
 
-        String first = "Yours after the merge: " + title + " - step 1: Run the simulator script on the test server. (step:fit-lamp:1)";
         assertThat(boxed).contains("Yours after the merge: " + title + " - step 1:", "(step:fit-lamp:1)\n", "(step:fit-lamp:2)\n");
-        assertThat(turn).contains("(step:fit-lamp:1)\n", "(step:fit-lamp:2)\n");
-        assertThat(brief).contains("Needs your decision (2)\n  " + first + "\n");
         assertThat(digest).contains("Waiting on the captain (2)\n", "  step  step:fit-lamp:1  Run the simulator script on the test server.\n",
                 "  step  step:fit-lamp:2  Restart the gateway.\n");
         assertThat(console.steps()).extracting(ConsoleSitrep.Step::call, ConsoleSitrep.Step::title, ConsoleSitrep.Step::number)

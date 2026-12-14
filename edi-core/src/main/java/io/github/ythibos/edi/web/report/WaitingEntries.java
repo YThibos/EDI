@@ -18,9 +18,9 @@ final class WaitingEntries {
     private WaitingEntries() {
     }
 
-    static List<DecisionZone.Entry> of(WaitingOnTheCaptain waiting, TurnWording wording, Function<OpenDecision, DecisionShowing> showing) {
+    static List<DecisionZone.Entry> of(WaitingOnTheCaptain waiting, TurnWording wording) {
         return Stream.of(
-                        waiting.decisions().stream().map(open -> call(open, wording, showing)),
+                        waiting.decisions().stream().map(open -> call(open, wording)),
                         waiting.boards().stream().map(board -> boardQuestions(board, wording)),
                         waiting.reviews().stream().map(ready -> review(ready, wording)),
                         waiting.stepsAfterLanding().stream().map(waitingStep -> stepAfterLanding(waitingStep, wording)),
@@ -29,14 +29,9 @@ final class WaitingEntries {
                 .toList();
     }
 
-    private static DecisionZone.Entry call(OpenDecision open, TurnWording wording, Function<OpenDecision, DecisionShowing> showing) {
+    private static DecisionZone.Entry call(OpenDecision open, TurnWording wording) {
         Decision decision = open.decision();
-        ProjectSet projects = wording.projectsOf(open.task());
-        return switch (showing.apply(open)) {
-            case DecisionShowing.InFull _ -> new DecisionZone.Call(decision.number(), projects, decision.card());
-            case DecisionShowing.AsAReminder _ -> new DecisionZone.Reminder(decision.number(), projects, decision.card());
-            case DecisionShowing.InTheRound round -> new DecisionZone.InTheRound(decision.number(), projects, decision.card(), round.closesAt());
-        };
+        return new DecisionZone.Call(decision.number(), wording.projectsOf(open.task()), decision.card());
     }
 
     private static DecisionZone.Entry boardQuestions(WaitingBoard waiting, TurnWording wording) {

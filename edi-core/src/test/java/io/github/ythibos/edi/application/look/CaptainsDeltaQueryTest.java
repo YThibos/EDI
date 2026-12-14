@@ -58,7 +58,7 @@ class CaptainsDeltaQueryTest {
     void listsEachKindOfNewsWithItsReasonInTheOrderItHappened() {
         home.raiseDecision().raise(TaskReference.parse("choose-lamp"), Cards.card("Which lamp?"), Actor.PRIMARY);
         at("18:15");
-        home.recordTheCaptainsLook().ofAReportShownAtTheEndOfATypedTurn();
+        home.recordTheCaptainsLook().ofTheSitrepShownInATypedTurn();
         at("18:20");
         lamp().readyForReview();
         at("18:25");
@@ -98,7 +98,7 @@ class CaptainsDeltaQueryTest {
     void leavesOutADecisionTheCaptainAnsweredInTheChat() {
         home.raiseDecision().raise(TaskReference.parse("choose-lamp"), Cards.card("Which lamp?"), Actor.PRIMARY);
         at("18:15");
-        home.recordTheCaptainsLook().ofAReportShownAtTheEndOfATypedTurn();
+        home.recordTheCaptainsLook().ofTheSitrepShownInATypedTurn();
         at("18:20");
 
         home.answerDecision().answer(TaskReference.parse("choose-lamp"), new GivenAnswer("A", new OptionKey('A'), "", AnswerChannel.CHAT), Actor.PRIMARY);
@@ -111,7 +111,7 @@ class CaptainsDeltaQueryTest {
         at("18:10");
         home.recordTheCaptainsLook().ofTheConsolePageInView();
         at("18:20");
-        home.recordTheCaptainsLook().ofAReportShownAtTheEndOfATypedTurn();
+        home.recordTheCaptainsLook().ofTheSitrepShownInATypedTurn();
         at("18:25");
         lamp().landed();
         at("18:30");

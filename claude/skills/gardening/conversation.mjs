@@ -4,7 +4,6 @@ import { join } from 'node:path';
 
 const ROUTINES = {
     'wake loop (edi wait and reading its output)': /^edi wait$|^cat \/tmp\/\S+\/tasks\/\S+\.output/,
-    'turn report rendering': /edi report/,
     "captain's words recorded": /edi captain said|edi decision answer/,
     'merge request state checks': /glab (mr|api).*merge_requests|gh pr (view|list)/,
     'tracker bookkeeping (worklog, transition, sprint)': /jira-sync\.sh (worklog-add|status|transition|sprint-add)/,

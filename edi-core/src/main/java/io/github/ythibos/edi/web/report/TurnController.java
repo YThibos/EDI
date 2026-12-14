@@ -37,7 +37,7 @@ class TurnController {
 
     private static Turn checked(JsonNode items) {
         Turn read = TurnDocument.read(items);
-        CaptainVoice.requireOutcomes("The turn's wording in the report", read.wording());
+        CaptainVoice.requireOutcomes("The turn's wording in the sitrep", read.wording());
         return read;
     }
 }

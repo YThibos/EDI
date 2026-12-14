@@ -72,7 +72,7 @@ On 13 November 2026 the option the captain chose on one decision took over anoth
 - Good: an answered decision is never reopened or rewritten, and a follow-up question shows under its own number.
 - Good: the primary no longer carries each answer by hand with a separate steer naming the gate's key.
 - Bad: a question the worker asked after the decision was raised stays open even when the answer settles it, so the primary resolves it with its own steer.
-- Good: a decision an answer overtook leaves the digest, the return brief, the turn report, the sitrep and the console as soon as the captain says so, with a board that held nothing else open.
+- Good: a decision an answer overtook leaves the digest, the sitrep and the console as soon as the captain says so, with a board that held nothing else open.
 - Bad: a card that names an open decision only in passing wakes the primary at every session start until it keeps that decision.
 - Bad: a question with two or more decisions of its task raised since it was asked stays open, even once the right one is answered, until the primary resolves it with its own steer, so more questions are left to the primary; in return a question is never closed by the wrong answer.
 - Bad: a refused ticket choice comes back under a new number, so the captain sees two numbers for one ticket question.

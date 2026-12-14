@@ -230,7 +230,7 @@ class MemoryImportTest {
 
                 ## Reporting format to the captain
 
-                The report is rendered by `edi report` and pasted verbatim.
+                The report is rendered by `edi sitrep` and pasted verbatim.
                 """);
     }
 
