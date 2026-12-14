@@ -21,6 +21,14 @@ public record WorkedTime(Duration active, Duration wallClock) {
         return firstDispatchIn(marks).map(start -> new WorkedTime(activeIn(marks, until, from, to), overlapOf(start, until, from, to)));
     }
 
+    public static Optional<Instant> firstWorkSince(List<WorkMark> timeline, Instant since, Instant until) {
+        List<WorkMark> marks = marksInTimeOrderUntil(timeline, until);
+        return IntStream.range(0, marks.size())
+                .filter(index -> marks.get(index).isWorking() && nextMarkOrUntil(marks, index, until).isAfter(since))
+                .mapToObj(index -> latestOf(marks.get(index).at(), since))
+                .findFirst();
+    }
+
     public boolean isNothing() {
         return active.isZero() && wallClock.isZero();
     }
@@ -56,9 +64,13 @@ public record WorkedTime(Duration active, Duration wallClock) {
     }
 
     private static Duration overlapOf(Instant start, Instant end, Instant from, Instant to) {
-        Instant later = start.isAfter(from) ? start : from;
+        Instant later = latestOf(start, from);
         Instant earlier = end.isBefore(to) ? end : to;
         return later.isBefore(earlier) ? Duration.between(later, earlier) : Duration.ZERO;
+    }
+
+    private static Instant latestOf(Instant one, Instant other) {
+        return one.isAfter(other) ? one : other;
     }
 
     private static Instant nextMarkOrUntil(List<WorkMark> marks, int index, Instant until) {

@@ -382,6 +382,9 @@ public sealed interface DomainEvent {
     record TicketUpdateRefused(TaskId task, WorkKey key, String update, String because) implements DomainEvent {
     }
 
+    record WorkBooked(TaskId task, WorkKey key, long minutes, Instant from, Instant workedUntil) implements DomainEvent {
+    }
+
     record StoryPushed(TaskId task, WorkKey key, String file) implements DomainEvent {
     }
 

@@ -32,7 +32,6 @@ import io.github.ythibos.edi.domain.task.WorkedTime;
 public class WeekOfWork {
 
     private static final int DAYS = 7;
-    private static final String TOOLING = "tooling";
 
     private final TaskStore tasks;
     private final TaskCostStore costs;
@@ -102,7 +101,7 @@ public class WeekOfWork {
         if (key == null || bookedOnItsOwnTicket(task)) {
             return key;
         }
-        return machine.tracker().evergreenTicket(TOOLING).orElse(key);
+        return machine.tracker().toolingTicket().orElse(key);
     }
 
     private boolean bookedOnItsOwnTicket(Task task) {

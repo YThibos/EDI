@@ -7,6 +7,9 @@ import static org.assertj.core.api.Assertions.tuple;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
@@ -28,7 +31,7 @@ import io.github.ythibos.edi.domain.tracker.SprintPlacement;
 import io.github.ythibos.edi.domain.tracker.Ticket;
 import io.github.ythibos.edi.domain.tracker.TicketContext;
 import io.github.ythibos.edi.domain.tracker.TicketDraft;
-import io.github.ythibos.edi.domain.tracker.TicketMove;
+import io.github.ythibos.edi.domain.tracker.Worklog;
 import io.github.ythibos.edi.testing.StubJiraServer;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.StubJiraServer.Exchange;
@@ -143,13 +146,17 @@ class JiraTrackerTest {
     }
 
     @Test
-    void walksTheWorkflowToTheTargetAndLeavesATicketAlreadyThere() {
-        TicketMove moved = tracker.transition(LAMPS, "Testing");
+    void booksAWorklogInWholeMinutesFromItsLocalStartWithItsComment() {
+        Worklog worklog = new Worklog(Duration.ofMinutes(83), ZonedDateTime.of(2026, 11, 2, 9, 5, 0, 0, ZoneId.of("Europe/Brussels")),
+                "SVC-40 Fit the harbour lamps\nhttps://forge.example.org/team/service/-/merge_requests/7");
 
-        assertThat(moved).isEqualTo(new TicketMove.Moved("To Do", List.of("In Progress", "In Review", "Testing")));
-        assertThat(jira.statusOf("SVC-40")).isEqualTo("Testing");
-        assertThat(tracker.transition(LAMPS, "Testing")).isEqualTo(new TicketMove.AlreadyThere("Testing"));
-        assertThat(tracker.transition(WorkKey.parse("SVC-41"), "Testing")).isEqualTo(new TicketMove.AlreadyBeyond("Done"));
+        tracker.book(LAMPS, worklog);
+
+        Exchange write = jira.exchanges().getLast();
+        assertThat(write.method()).isEqualTo("POST");
+        assertThat(write.path()).isEqualTo("/rest/api/2/issue/SVC-40/worklog");
+        assertThat(write.body()).isEqualTo("{\"started\":\"2026-11-02T09:05:00.000+0100\",\"timeSpentSeconds\":4980,"
+                + "\"comment\":\"SVC-40 Fit the harbour lamps\\nhttps://forge.example.org/team/service/-/merge_requests/7\"}");
     }
 
     @Test

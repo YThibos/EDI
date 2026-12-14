@@ -17,9 +17,9 @@ import io.github.ythibos.edi.domain.tracker.SprintPlacement;
 import io.github.ythibos.edi.domain.tracker.Ticket;
 import io.github.ythibos.edi.domain.tracker.TicketContext;
 import io.github.ythibos.edi.domain.tracker.TicketDraft;
-import io.github.ythibos.edi.domain.tracker.TicketMove;
 import io.github.ythibos.edi.domain.tracker.TicketWalk;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
+import io.github.ythibos.edi.domain.tracker.Worklog;
 
 public final class FakeJira implements Tracker {
 
@@ -29,6 +29,7 @@ public final class FakeJira implements Tracker {
     private final List<TicketDraft> created = new ArrayList<>();
     private final Map<WorkKey, TicketDraft> filled = new LinkedHashMap<>();
     private final Map<WorkKey, String> descriptions = new LinkedHashMap<>();
+    private final Map<WorkKey, List<Worklog>> worklogs = new LinkedHashMap<>();
     private String activeSprint = "Sprint 7";
     private RuntimeException nextFailure;
     private TicketWalk.Stopped nextWalkStop;
@@ -95,22 +96,6 @@ public final class FakeJira implements Tracker {
     }
 
     @Override
-    public synchronized TicketMove transition(WorkKey key, String target) {
-        failIfAsked();
-        FakeTicket ticket = ticket(key);
-        int from = WORKFLOW.indexOf(ticket.status());
-        int to = WORKFLOW.indexOf(target);
-        if (from == to) {
-            return new TicketMove.AlreadyThere(ticket.status());
-        }
-        if (from > to) {
-            return new TicketMove.AlreadyBeyond(ticket.status());
-        }
-        tickets.put(key, ticket.inStatus(target));
-        return new TicketMove.Moved(ticket.status(), WORKFLOW.subList(from + 1, to + 1));
-    }
-
-    @Override
     public synchronized TicketWalk walk(WorkKey key, String target) {
         failIfAsked();
         FakeTicket ticket = ticket(key);
@@ -152,6 +137,13 @@ public final class FakeJira implements Tracker {
         ticket(key).links().add(url);
     }
 
+    @Override
+    public synchronized void book(WorkKey key, Worklog worklog) {
+        failIfAsked();
+        ticket(key);
+        worklogs.computeIfAbsent(key, _ -> new ArrayList<>()).add(worklog);
+    }
+
     public synchronized FakeJira holding(String key, String summary, String status) {
         return holdingOfType(key, summary, status, "Story");
     }
@@ -164,6 +156,10 @@ public final class FakeJira implements Tracker {
 
     public synchronized void endsTheSprint() {
         activeSprint = null;
+    }
+
+    public synchronized void startsTheSprint(String sprint) {
+        activeSprint = sprint;
     }
 
     public synchronized void failsNextWith(RuntimeException failure) {
@@ -188,6 +184,10 @@ public final class FakeJira implements Tracker {
 
     public synchronized Optional<String> descriptionOf(String key) {
         return Optional.ofNullable(descriptions.get(WorkKey.parse(key)));
+    }
+
+    public synchronized List<Worklog> worklogsOf(String key) {
+        return List.copyOf(worklogs.getOrDefault(WorkKey.parse(key), List.of()));
     }
 
     public synchronized String statusOf(String key) {

@@ -291,6 +291,8 @@ public class MachineProfile {
             CredentialsSection credentials,
             Map<String, String> evergreen,
             List<String> workflow,
+            String workingStatus,
+            String readyForReviewStatus,
             String mergedStatus,
             String issueType,
             String epicLinkField,
@@ -305,7 +307,7 @@ public class MachineProfile {
             }
             return new TrackerSettings(trackerKind, baseUrl == null ? null : URI.create(baseUrl.strip()),
                     credentials == null ? null : credentials.asCredentials(), evergreenTickets(), workflow == null ? null : new Workflow(workflow),
-                    mergedStatus, issueType, epicLinkField, Objects.requireNonNullElse(reviewStatuses, List.<String>of()),
+                    workingStatus, readyForReviewStatus, mergedStatus, issueType, epicLinkField, Objects.requireNonNullElse(reviewStatuses, List.<String>of()),
                     Objects.requireNonNullElse(implementedStatuses, List.<String>of()), doneStatus);
         }
 

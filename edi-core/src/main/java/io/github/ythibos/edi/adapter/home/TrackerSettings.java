@@ -2,6 +2,7 @@ package io.github.ythibos.edi.adapter.home;
 
 import java.net.URI;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -21,6 +22,8 @@ public record TrackerSettings(
         Credentials credentials,
         Map<String, WorkKey> evergreenTickets,
         Workflow workflow,
+        String workingStatus,
+        String readyForReviewStatus,
         String mergedStatus,
         String issueType,
         String epicLinkField,
@@ -29,7 +32,9 @@ public record TrackerSettings(
         String doneStatus) {
 
     private static final String LOOPBACK = "127.0.0.1";
-    private static final TrackerSettings NONE = new TrackerSettings(TrackerKind.NONE, null, null, Map.of(), null, null, null, null, List.of(), List.of(), null);
+    private static final String TOOLING = "tooling";
+    private static final TrackerSettings NONE =
+            new TrackerSettings(TrackerKind.NONE, null, null, Map.of(), null, null, null, null, null, null, List.of(), List.of(), null);
 
     public TrackerSettings {
         Objects.requireNonNull(kind, "The machine profile names its tracker.");
@@ -43,6 +48,7 @@ public record TrackerSettings(
             requireAJiraConnection(baseUrl, credentials);
             requireAWorkflowFor(workflow, mergedStatus);
             requireStatusesOf(workflow, reviewStatuses, implementedStatuses, doneStatus);
+            requireNamedStatusesOf(workflow, workingStatus, readyForReviewStatus);
             if (issueType == null || issueType.isBlank()) {
                 throw new IllegalArgumentException("tracker.issueType names the issue type of new tickets, such as Story.");
             }
@@ -63,6 +69,24 @@ public record TrackerSettings(
 
     public Optional<WorkKey> evergreenTicket(String role) {
         return Optional.ofNullable(evergreenTickets.get(role));
+    }
+
+    public Optional<WorkKey> toolingTicket() {
+        return evergreenTicket(TOOLING);
+    }
+
+    public WorkKey requireToolingTicket() {
+        return toolingTicket().orElseThrow(() -> new Refusal(Rule.TRACKER_CONFIGURED,
+                "The machine profile names no tracker.evergreen." + TOOLING
+                        + " ticket, so time on work outside the machine's tracker has no ticket to book on."));
+    }
+
+    public String requireWorkingStatus() {
+        return requireNamed(workingStatus, "workingStatus", "the status a ticket is in while its work is under way");
+    }
+
+    public String requireReadyForReviewStatus() {
+        return requireNamed(readyForReviewStatus, "readyForReviewStatus", "the status a ticket moves to once its request is ready for review");
     }
 
     public boolean isJira() {
@@ -109,6 +133,17 @@ public record TrackerSettings(
         if (doneStatus != null && !doneStatus.isBlank()) {
             workflow.requireStatus(doneStatus);
         }
+    }
+
+    private static void requireNamedStatusesOf(Workflow workflow, String... statuses) {
+        Arrays.stream(statuses).filter(status -> status != null && !status.isBlank()).forEach(workflow::requireStatus);
+    }
+
+    private static String requireNamed(String status, String key, String meaning) {
+        if (status == null || status.isBlank()) {
+            throw new Refusal(Rule.TRACKER_CONFIGURED, "The machine profile names no tracker." + key + ", " + meaning + ".");
+        }
+        return status.strip();
     }
 
     public record Credentials(Path keysFile, String section) {

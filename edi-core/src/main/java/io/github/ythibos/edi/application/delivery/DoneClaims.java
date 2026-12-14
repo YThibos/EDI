@@ -149,7 +149,7 @@ public class DoneClaims {
     }
 
     private List<String> gapsOfTheRequest(Workplace workplace, MergeRequestView request) {
-        List<String> gaps = new ArrayList<>(request.gapsAsTheDeliveryOf(workplace.dispatch().branch(), workplace.base(), git.head(workplace.worktree())));
+        List<String> gaps = new ArrayList<>(request.gapsAsTheHandOverOf(workplace.dispatch().branch(), workplace.base(), git.head(workplace.worktree())));
         textGapOf(workplace, request).ifPresent(gaps::add);
         return gaps;
     }

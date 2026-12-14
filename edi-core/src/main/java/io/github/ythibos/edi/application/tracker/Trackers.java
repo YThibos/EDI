@@ -6,6 +6,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.adapter.home.MachineProfile;
+import io.github.ythibos.edi.adapter.home.TrackerSettings;
 import io.github.ythibos.edi.adapter.tracker.PlainlyWordedTracker;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.application.port.Tracker;
@@ -15,6 +16,8 @@ import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.tracker.DriftRules;
 import io.github.ythibos.edi.domain.tracker.Ticket;
 import io.github.ythibos.edi.domain.tracker.TrackedProject;
+import io.github.ythibos.edi.domain.tracker.TrackerKind;
+import io.github.ythibos.edi.domain.tracker.Workflow;
 
 @Component
 public class Trackers {
@@ -29,8 +32,15 @@ public class Trackers {
 
     public Tracker serving(ProjectEntry project) {
         requireReachable(project);
-        Tracker adapter = adapterFor(project);
+        Tracker adapter = adapterOf(project.tracker());
         return publishesTextOutsideEdi(project) ? new PlainlyWordedTracker(adapter) : adapter;
+    }
+
+    public Optional<WorklogTicket> worklogTicketOf(ProjectEntry project, WorkKey key) {
+        if (!machine.tracker().isJira()) {
+            return Optional.empty();
+        }
+        return Optional.of(project.tracker().isExternal() ? new WorklogTicket(serving(project), key) : theToolingTicket());
     }
 
     public Optional<String> browseAddressOf(ProjectEntry project, WorkKey key) {
@@ -56,8 +66,20 @@ public class Trackers {
         return machine.tracker().driftRules();
     }
 
+    public String workingStatus() {
+        return machine.tracker().requireWorkingStatus();
+    }
+
+    public String readyForReviewStatus() {
+        return machine.tracker().requireReadyForReviewStatus();
+    }
+
     public String mergedStatus() {
         return machine.tracker().mergedStatus();
+    }
+
+    public Workflow workflow() {
+        return machine.tracker().workflow();
     }
 
     public boolean hasLanded(Ticket ticket) {
@@ -72,14 +94,22 @@ public class Trackers {
         }
     }
 
-    private Tracker adapterFor(ProjectEntry project) {
+    private Tracker adapterOf(TrackerKind kind) {
         return trackers.stream()
-                .filter(tracker -> tracker.kind() == project.tracker())
+                .filter(tracker -> tracker.kind() == kind)
                 .findFirst()
-                .orElseThrow(() -> new IllegalStateException("No adapter serves " + project.tracker().word() + " trackers."));
+                .orElseThrow(() -> new IllegalStateException("No adapter serves " + kind.word() + " trackers."));
     }
 
     private boolean publishesTextOutsideEdi(ProjectEntry project) {
         return project.tracker().isExternal() && !project.project().name().isEdiItself();
+    }
+
+    private WorklogTicket theToolingTicket() {
+        TrackerSettings settings = machine.tracker();
+        return new WorklogTicket(new PlainlyWordedTracker(adapterOf(settings.kind())), settings.requireToolingTicket());
+    }
+
+    public record WorklogTicket(Tracker tracker, WorkKey key) {
     }
 }

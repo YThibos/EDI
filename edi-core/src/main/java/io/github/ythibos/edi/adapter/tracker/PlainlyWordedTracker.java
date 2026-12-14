@@ -17,15 +17,16 @@ import io.github.ythibos.edi.domain.tracker.SprintPlacement;
 import io.github.ythibos.edi.domain.tracker.Ticket;
 import io.github.ythibos.edi.domain.tracker.TicketContext;
 import io.github.ythibos.edi.domain.tracker.TicketDraft;
-import io.github.ythibos.edi.domain.tracker.TicketMove;
 import io.github.ythibos.edi.domain.tracker.TicketWalk;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
+import io.github.ythibos.edi.domain.tracker.Worklog;
 
 public final class PlainlyWordedTracker implements Tracker {
 
     private static final String SUMMARY = "the summary";
     private static final String DESCRIPTION = "description";
     private static final String LINK_TITLE = "the link's title";
+    private static final String WORKLOG_COMMENT = "the worklog's comment";
 
     private final Tracker tracker;
 
@@ -77,11 +78,6 @@ public final class PlainlyWordedTracker implements Tracker {
     }
 
     @Override
-    public TicketMove transition(WorkKey key, String target) {
-        return tracker.transition(key, target);
-    }
-
-    @Override
     public TicketWalk walk(WorkKey key, String target) {
         return tracker.walk(key, target);
     }
@@ -100,6 +96,12 @@ public final class PlainlyWordedTracker implements Tracker {
     public void link(WorkKey key, String title, String url) {
         requirePlainWording(EdiVocabulary.findIn(LINK_TITLE, title));
         tracker.link(key, title, url);
+    }
+
+    @Override
+    public void book(WorkKey key, Worklog worklog) {
+        requirePlainWording(EdiVocabulary.findInLines(WORKLOG_COMMENT, worklog.comment()));
+        tracker.book(key, worklog);
     }
 
     private static void requirePlainWording(TicketDraft draft) {

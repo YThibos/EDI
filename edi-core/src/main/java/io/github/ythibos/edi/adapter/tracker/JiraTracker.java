@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.adapter.tracker;
 
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,12 +23,10 @@ import io.github.ythibos.edi.domain.tracker.SprintPlacement;
 import io.github.ythibos.edi.domain.tracker.Ticket;
 import io.github.ythibos.edi.domain.tracker.TicketContext;
 import io.github.ythibos.edi.domain.tracker.TicketDraft;
-import io.github.ythibos.edi.domain.tracker.TicketMove;
 import io.github.ythibos.edi.domain.tracker.TicketWalk;
 import io.github.ythibos.edi.domain.tracker.TicketProposal;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
-import io.github.ythibos.edi.domain.tracker.Workflow;
-import io.github.ythibos.edi.domain.tracker.WorkflowStep;
+import io.github.ythibos.edi.domain.tracker.Worklog;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -39,6 +38,7 @@ public class JiraTracker implements Tracker {
     private static final String AGILE = "/rest/agile/1.0";
     private static final String TICKET_FIELDS = "summary,status";
     private static final int TICKETS_PER_PAGE = 100;
+    private static final DateTimeFormatter WORKLOG_START = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSZ");
 
     private final MachineProfile machine;
     private final JiraCalls calls;
@@ -128,20 +128,6 @@ public class JiraTracker implements Tracker {
     }
 
     @Override
-    public TicketMove transition(WorkKey key, String target) {
-        TrackerSettings settings = settings();
-        String from = transitions.statusOf(settings, key);
-        List<String> through = new ArrayList<>();
-        WorkflowStep step = nextStep(settings, key, target, from);
-        while (step instanceof WorkflowStep.Take take) {
-            requireAStepLeftInTheWorkflow(settings.workflow(), key, target, through);
-            through.add(transitions.statusAfter(settings, key, take.transition()));
-            step = nextStep(settings, key, target, through.getLast());
-        }
-        return outcomeOf(step, key, target, from, through);
-    }
-
-    @Override
     public TicketWalk walk(WorkKey key, String target) {
         return walks.walk(settings(), key, target);
     }
@@ -181,6 +167,15 @@ public class JiraTracker implements Tracker {
         calls.write(settings(), "POST", API + "/issue/" + key + "/remotelink", link, "the link on " + key);
     }
 
+    @Override
+    public void book(WorkKey key, Worklog worklog) {
+        ObjectNode entry = json.createObjectNode()
+                .put("started", WORKLOG_START.format(worklog.started()))
+                .put("timeSpentSeconds", worklog.spent().toSeconds())
+                .put("comment", worklog.comment());
+        calls.write(settings(), "POST", API + "/issue/" + key + "/worklog", entry, "the worklog of " + worklog.minutes() + " minutes on " + key);
+    }
+
     private TrackerSettings settings() {
         TrackerSettings settings = machine.tracker();
         if (!settings.isJira()) {
@@ -193,27 +188,6 @@ public class JiraTracker implements Tracker {
         ObjectNode body = json.createObjectNode();
         body.set("fields", fields);
         return body;
-    }
-
-    private WorkflowStep nextStep(TrackerSettings settings, WorkKey key, String target, String current) {
-        return settings.workflow().stepToward(target, current, transitions.offeredTo(settings, key));
-    }
-
-    private static void requireAStepLeftInTheWorkflow(Workflow workflow, WorkKey key, String target, List<String> through) {
-        if (through.size() >= workflow.forward().size()) {
-            throw new Refusal(Rule.TRACKER_ANSWERED, key + " took more steps toward " + target + " than its workflow has statuses.");
-        }
-    }
-
-    private static TicketMove outcomeOf(WorkflowStep step, WorkKey key, String target, String from, List<String> through) {
-        return switch (step) {
-            case WorkflowStep.Arrived _ -> through.isEmpty() ? new TicketMove.AlreadyThere(from) : new TicketMove.Moved(from, through);
-            case WorkflowStep.AlreadyBeyond beyond -> through.isEmpty()
-                    ? new TicketMove.AlreadyBeyond(beyond.status())
-                    : new TicketMove.Moved(from, through);
-            case WorkflowStep.Stuck stuck -> throw new Refusal(Rule.TRACKER_ANSWERED, key + " cannot move to " + target + ": " + stuck.because());
-            case WorkflowStep.Take take -> throw new IllegalStateException("A step to " + take.transition().to() + " is taken, not reported.");
-        };
     }
 
     private JsonNode sprintOf(TrackerSettings settings, WorkKey key) {

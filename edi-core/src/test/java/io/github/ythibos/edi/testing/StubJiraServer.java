@@ -24,7 +24,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 public final class StubJiraServer implements AutoCloseable {
 
-    private static final Pattern ISSUE = Pattern.compile("/rest/api/2/issue/([A-Z][A-Z0-9]*-\\d+)(/transitions|/remotelink)?");
+    private static final Pattern ISSUE = Pattern.compile("/rest/api/2/issue/([A-Z][A-Z0-9]*-\\d+)(/transitions|/remotelink|/worklog)?");
     private static final Pattern AGILE_ISSUE = Pattern.compile("/rest/agile/1.0/issue/([A-Z][A-Z0-9]*-\\d+)");
     private static final Pattern SPRINT_ISSUES = Pattern.compile("/rest/agile/1.0/sprint/(\\d+)/issue");
     private static final Pattern PROJECT_CLAUSE = Pattern.compile("project = \"([A-Z0-9]+)\"");
@@ -217,7 +217,7 @@ public final class StubJiraServer implements AutoCloseable {
         if (part == null) {
             return received.method().equals("GET") ? ok(issueNode(issue)) : new Answer(204, "");
         }
-        if (part.equals("/remotelink")) {
+        if (part.equals("/remotelink") || part.equals("/worklog")) {
             return new Answer(201, "{\"id\":1}");
         }
         return received.method().equals("GET") ? transitionsOf(issue) : transitioned(issue, json.readTree(received.body()));

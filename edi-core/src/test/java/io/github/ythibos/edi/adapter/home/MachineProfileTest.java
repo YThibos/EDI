@@ -16,6 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
 import io.github.ythibos.edi.domain.worker.LoginName;
@@ -61,6 +62,9 @@ class MachineProfileTest {
         assertThat(tracker.evergreen()).containsExactlyInAnyOrder(WorkKey.parse("EXAMPLE-1"), WorkKey.parse("EXAMPLE-2"));
         assertThat(tracker.evergreenTicket("tooling")).contains(WorkKey.parse("EXAMPLE-2"));
         assertThat(tracker.evergreenTicket("travel")).isEmpty();
+        assertThat(tracker.toolingTicket()).contains(WorkKey.parse("EXAMPLE-2"));
+        assertThat(tracker.requireWorkingStatus()).isEqualTo("In Progress");
+        assertThat(tracker.requireReadyForReviewStatus()).isEqualTo("In Review");
         assertThat(tracker.mergedStatus()).isEqualTo("In Test");
         assertThat(tracker.reviewStatuses()).containsExactly("In Review");
         assertThat(tracker.implementedStatuses()).containsExactly("In Test", "Done");
@@ -95,10 +99,29 @@ class MachineProfileTest {
                 complete.replace("  issueType: Story\n", ""), complete.replace("kind: jira", "kind: edi"),
                 complete.replace("  issueType: Story\n", "  issueType: Story\n  reviewStatuses: [In Review]\n"),
                 complete.replace("  issueType: Story\n", "  issueType: Story\n  implementedStatuses: [Shipped]\n"),
-                complete.replace("  issueType: Story\n", "  issueType: Story\n  doneStatus: Shipped\n"))) {
+                complete.replace("  issueType: Story\n", "  issueType: Story\n  doneStatus: Shipped\n"),
+                complete.replace("  issueType: Story\n", "  issueType: Story\n  workingStatus: Started\n"),
+                complete.replace("  issueType: Story\n", "  issueType: Story\n  readyForReviewStatus: Reviewing\n"))) {
             MachineProfile profile = profileOf(broken);
             assertThatThrownBy(profile::tracker).isInstanceOf(InvalidConfiguration.class);
         }
+    }
+
+    @Test
+    void refusesAMoveOrAWorklogTheJiraProfileNamesNoStatusOrTicketFor() throws IOException {
+        TrackerSettings tracker = profileOf("""
+                tracker:
+                  kind: jira
+                  baseUrl: https://jira.example.org
+                  credentials: { keysFile: /keys.yml, section: JIRA }
+                  workflow: [To Do, Done]
+                  mergedStatus: Done
+                  issueType: Story
+                """).tracker();
+
+        assertThatThrownBy(tracker::requireWorkingStatus).isInstanceOf(Refusal.class).hasMessageContaining("tracker.workingStatus");
+        assertThatThrownBy(tracker::requireReadyForReviewStatus).isInstanceOf(Refusal.class).hasMessageContaining("tracker.readyForReviewStatus");
+        assertThatThrownBy(tracker::requireToolingTicket).isInstanceOf(Refusal.class).hasMessageContaining("tracker.evergreen.tooling");
     }
 
     @Test

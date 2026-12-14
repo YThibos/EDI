@@ -1,6 +1,6 @@
 package io.github.ythibos.edi.application.tracker;
 
-import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -12,7 +12,6 @@ import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.LoggedEvent;
-import io.github.ythibos.edi.adapter.store.RuleFirings;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.Tracker;
@@ -22,18 +21,18 @@ import io.github.ythibos.edi.domain.event.DomainEvent;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftMerged;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftOpened;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftRecorded;
+import io.github.ythibos.edi.domain.event.DomainEvent.StageChanged;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketAddedToSprint;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketLinked;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketTransitioned;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketUpdateRefused;
 import io.github.ythibos.edi.domain.project.WorkKey;
-import io.github.ythibos.edi.domain.rule.Rule;
-import io.github.ythibos.edi.domain.rule.RuleFired;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.tracker.SprintPlacement;
-import io.github.ythibos.edi.domain.tracker.TicketMove;
+import io.github.ythibos.edi.domain.tracker.TicketWalk;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
 @Component
@@ -46,33 +45,47 @@ public class FollowTickets {
     private final TaskStore tasks;
     private final ProjectRegistry registry;
     private final Trackers trackers;
+    private final BookWorkedTime worklogs;
+    private final RefusedTicketUpdates refusals;
     private final EventLog events;
-    private final RuleFirings firings;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public FollowTickets(TaskStore tasks, ProjectRegistry registry, Trackers trackers, EventLog events, RuleFirings firings, Clock clock, TransactionTemplate transaction) {
+    public FollowTickets(TaskStore tasks, ProjectRegistry registry, Trackers trackers, BookWorkedTime worklogs, RefusedTicketUpdates refusals,
+            EventLog events, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.registry = registry;
         this.trackers = trackers;
+        this.worklogs = worklogs;
+        this.refusals = refusals;
         this.events = events;
-        this.firings = firings;
         this.clock = clock;
         this.transaction = transaction;
     }
 
     public void follow(LoggedEvent event) {
-        updateAfter(event).ifPresent(update -> followedTicketOf(event.task()).ifPresent(ticket -> updated(ticket, update, event)));
+        List<TicketUpdate> updates = updatesAfter(event);
+        if (!updates.isEmpty()) {
+            followedTicketOf(event.task()).ifPresent(ticket -> updates.forEach(update -> updated(ticket, update, event)));
+        }
+        worklogs.bookAfter(event);
     }
 
-    private static Optional<TicketUpdate> updateAfter(LoggedEvent event) {
+    private static List<TicketUpdate> updatesAfter(LoggedEvent event) {
         if (event.isA(TaskDispatched.class) && WorkerId.parse(event.text("worker")).incarnation() == 1) {
-            return Optional.of(TicketUpdate.SPRINT_PLACEMENT);
+            return List.of(TicketUpdate.SPRINT_PLACEMENT, TicketUpdate.WORK_STARTED);
         }
         if (event.isA(DraftRecorded.class) || event.isA(DraftOpened.class)) {
-            return Optional.of(TicketUpdate.LINK);
+            return List.of(TicketUpdate.LINK);
         }
-        return event.isA(DraftMerged.class) ? Optional.of(TicketUpdate.TRANSITION) : Optional.empty();
+        if (isReadyForReview(event)) {
+            return List.of(TicketUpdate.READY_FOR_REVIEW, TicketUpdate.SPRINT_PLACEMENT);
+        }
+        return event.isA(DraftMerged.class) ? List.of(TicketUpdate.MERGED) : List.of();
+    }
+
+    private static boolean isReadyForReview(LoggedEvent event) {
+        return event.isA(StageChanged.class) && TaskStage.READY.word().equals(event.text("to"));
     }
 
     private Optional<FollowedTicket> followedTicketOf(TaskId id) {
@@ -100,10 +113,12 @@ public class FollowTickets {
             switch (update) {
                 case SPRINT_PLACEMENT -> placedInTheSprint(tracker, ticket);
                 case LINK -> linked(tracker, ticket, event.text("url"));
-                case TRANSITION -> transitioned(tracker, ticket);
+                case WORK_STARTED -> walkedTo(trackers.workingStatus(), tracker, ticket);
+                case READY_FOR_REVIEW -> walkedOnTo(trackers.readyForReviewStatus(), tracker, ticket);
+                case MERGED -> walkedOnTo(trackers.mergedStatus(), tracker, ticket);
             }
         } catch (Refusal refused) {
-            recordTheRefused(new TicketUpdateRefused(ticket.task().id(), ticket.key(), update.sentence(), refused.getMessage()));
+            refusals.recorded(new TicketUpdateRefused(ticket.task().id(), ticket.key(), update.sentence(), refused.getMessage()));
         }
     }
 
@@ -118,9 +133,26 @@ public class FollowTickets {
         recorded(new TicketLinked(ticket.task().id(), ticket.key(), url));
     }
 
-    private void transitioned(Tracker tracker, FollowedTicket ticket) {
-        if (tracker.transition(ticket.key(), trackers.mergedStatus()) instanceof TicketMove.Moved moved) {
-            recorded(new TicketTransitioned(ticket.task().id(), ticket.key(), moved.from(), moved.to()));
+    private void walkedTo(String status, Tracker tracker, FollowedTicket ticket) {
+        if (!trackers.workflow().isAt(statusOf(tracker, ticket), status)) {
+            walked(status, tracker, ticket);
+        }
+    }
+
+    private void walkedOnTo(String status, Tracker tracker, FollowedTicket ticket) {
+        if (!trackers.workflow().hasReached(statusOf(tracker, ticket), status)) {
+            walked(status, tracker, ticket);
+        }
+    }
+
+    private static String statusOf(Tracker tracker, FollowedTicket ticket) {
+        return tracker.verified(ticket.key()).status();
+    }
+
+    private void walked(String status, Tracker tracker, FollowedTicket ticket) {
+        TicketWalk.Arrived arrived = tracker.walk(ticket.key(), status).arrivedAt(ticket.key(), status);
+        if (arrived.moved()) {
+            recorded(new TicketTransitioned(ticket.task().id(), ticket.key(), arrived.from(), arrived.to()));
         }
     }
 
@@ -128,18 +160,12 @@ public class FollowTickets {
         transaction.executeWithoutResult(_ -> events.record(event, Actor.CORE, clock.now()));
     }
 
-    private void recordTheRefused(TicketUpdateRefused refused) {
-        transaction.executeWithoutResult(_ -> {
-            Instant now = clock.now();
-            events.record(refused, Actor.CORE, now);
-            firings.record(RuleFired.warned(Rule.TICKET_UPDATE, Actor.CORE, refused.task(), refused.because()), now);
-        });
-    }
-
     private enum TicketUpdate {
         SPRINT_PLACEMENT("the sprint placement"),
         LINK("the link to its draft"),
-        TRANSITION("the transition after its merge");
+        WORK_STARTED("the move into work"),
+        READY_FOR_REVIEW("the move into review"),
+        MERGED("the transition after its merge");
 
         private final String sentence;
 

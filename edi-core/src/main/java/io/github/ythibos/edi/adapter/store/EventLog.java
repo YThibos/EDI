@@ -26,6 +26,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.StoryPushed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationPassed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkBooked;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
@@ -447,6 +448,10 @@ public class EventLog {
             case TicketUpdateRefused refused -> payload.put("key", refused.key().toString())
                     .put("update", refused.update())
                     .put("because", refused.because());
+            case WorkBooked booked -> payload.put("key", booked.key().toString())
+                    .put("minutes", booked.minutes())
+                    .put("from", Columns.text(booked.from()))
+                    .put("workedUntil", Columns.text(booked.workedUntil()));
             case StoryPushed pushed -> payload.put("key", pushed.key().toString()).put("file", pushed.file());
             case StoryNotPushed notPushed -> payload.put("key", notPushed.key().toString()).put("because", notPushed.because());
             case ResearchQueuedFirst queued -> payload.put("research", queued.research().value()).put("category", queued.category().value());
