@@ -208,6 +208,21 @@ class DeliveryNoteTest {
     }
 
     @Test
+    void wordsAStepWithItsChecklistOnOneLineWithoutTheClosingPunctuationOfEachItem() {
+        DeliveryNote note = DeliveryNote.of("""
+                ## After the merge
+
+                1. Test: Open each page and check that it follows the dark theme:
+                   - the sitrep page;
+                   - the board page, with its open round.
+                """);
+
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::wording)
+                .containsExactly("Test: Open each page and check that it follows the dark theme: (the sitrep page; the board page, with its open round)");
+        assertThat(note.stepsAfterLanding().getFirst().checklist()).containsExactly("the sitrep page;", "the board page, with its open round.");
+    }
+
+    @Test
     void readsStepsThatAreAllIndentedAlikeAsStepsOfTheirOwnWithoutAChecklist() {
         DeliveryNote note = DeliveryNote.of("""
                 ## After the merge

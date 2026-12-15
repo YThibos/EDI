@@ -7,6 +7,7 @@ import java.util.regex.Pattern;
 public record WrittenStep(StepKind kind, String text, List<String> checklist) {
 
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
+    private static final Pattern CLOSING_PUNCTUATION = Pattern.compile("[;,.]$");
 
     public WrittenStep {
         checklist = List.copyOf(checklist);
@@ -23,7 +24,11 @@ public record WrittenStep(StepKind kind, String text, List<String> checklist) {
 
     public String wording() {
         String marked = kind.isMarked() ? kind.marker() + " " + text : text;
-        return checklist.isEmpty() ? marked : marked + " (" + String.join("; ", checklist) + ")";
+        return checklist.isEmpty() ? marked : marked + " (" + String.join("; ", checklist.stream().map(WrittenStep::asListed).toList()) + ")";
+    }
+
+    private static String asListed(String item) {
+        return CLOSING_PUNCTUATION.matcher(item).replaceFirst("");
     }
 
     public boolean asksTheSameAs(WrittenStep other) {
