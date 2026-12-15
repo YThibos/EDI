@@ -20,7 +20,7 @@ Otherwise it says, from `NativeImageInput`, to run that build only when the chan
 EDI's own Verify stage cannot apply `NativeImageInput` to a change, so it runs the registered native build on every head of a project whose CI does not run ([validations](validations.md)).
 The `quick-build` Maven profile sets `native.optimisation` to `-Ob`, which the root `pom.xml` passes to `native-maven-plugin`; without it the build keeps `-O2`, so CI and `ops/install.sh` build the full optimised image with `./mvnw -Pnative verify`, and a worker's local check is `./mvnw -Pnative,quick-build verify`.
 `NoticeHeavyRunsAtOnce`, in every supervision round, reads the argument lists of each serving worker's pane and everything under it (`ProcessTable.argumentsInTree`), skipping a worker whose recorded pane id no longer belongs to its tmux server (`ProcessTable.isStillThePaneOf`); `HeavyRun.of` reads a Maven launch whose profiles name `native` as a native build and any other Maven launch through a testing phase as a test run, and keeps the heavier run of each worker (`HeavyRuns`).
-When two or more workers run one at once, every worker whose run started since the last round records `HeavyRunsAtOnce`, which wakes the primary with what runs beside it, and the sitrep's captain report heads itself with a `Builds:` line while they overlap (`CaptainReport.heavyRunsAtOnce`), which the turn report leaves out as state ([turn-report](turn-report.md)).
+When two or more workers run one at once, every worker whose run started since the last round records `HeavyRunsAtOnce`, which wakes the primary with what runs beside it, and the sitrep's captain report heads itself with a `Builds:` line while they overlap (`CaptainReport.heavyRunsAtOnce`) ([captain-report](captain-report.md)).
 Nothing limits the memory, cores or number of native builds or test runs.
 
 ## Why
@@ -55,3 +55,4 @@ When a native-only failure reaches `main` that the list would have missed, when 
 - 28/10/2026: the `Builds:` line left the turn report and stays in the sitrep (EDI-133).
 - 10/11/2026: a ship on a project whose CI runs leaves the native build to CI, and the local quick build is the fallback where CI does not run or no merge request carries the change (EDI-251).
 - 02/12/2026: EDI's own Verify stage runs the native quick build on every head of a project whose CI does not run, as code cannot apply `NativeImageInput`; the captain chose it over a path judgement and over leaving the build out ([validations](validations.md), EDI-144).
+- 14/12/2026: the turn report went from the chat, so the `Builds:` line is the captain report's alone (EDI-385).

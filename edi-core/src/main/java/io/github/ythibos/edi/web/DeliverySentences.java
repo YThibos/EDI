@@ -32,7 +32,7 @@ final class DeliverySentences {
         return " " + switch (push) {
             case StoryPush.Pushed pushed -> "The story of " + pushed.key() + " was pushed to its ticket from " + pushed.file() + ".";
             case StoryPush.Skipped skipped -> "The story of " + skipped.key() + " was not pushed: " + skipped.because() + ".";
-            case StoryPush.Failed failed -> "The push of the story of " + failed.key() + " failed, and is recorded on the task and in the turn report: "
+            case StoryPush.Failed failed -> "The push of the story of " + failed.key() + " failed, and is recorded on the task: "
                     + failed.because();
         };
     }

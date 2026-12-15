@@ -1,7 +1,6 @@
 package io.github.ythibos.edi.application.presence;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -22,6 +21,7 @@ import io.github.ythibos.edi.domain.presence.PresenceMode;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.Cards;
@@ -95,36 +95,37 @@ class PresenceFollowingTest {
     }
 
     @Test
-    void briefsTheReturningCaptainOnWhatWaitsFailedAndRuns() {
-        Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
-        UUID session = typed("Fit the lamp.");
-        home.changePresence().quiet();
-        home.clock().advance(Duration.ofMinutes(5));
-        home.recordStatus().report(worker.id(), StatusState.FAILED, null, null, "The lamp broke.");
+    void notifiesTheCaptainWhileAwayOfABlockAndOfADraftReadyForReview() throws IOException {
+        home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3")));
+        typed("/afk Carry on with the lamp.");
+        home.changePresence().away("Carry on with the lamp.");
+        home.clock().advance(Duration.ofMinutes(1));
+        JsonMapper json = new JsonMapper();
 
-        ReturnBrief brief = home.primaryHooks().promptSubmitted(session, "Back.").orElseThrow();
-        boolean briefedTwice = home.primaryHooks().promptSubmitted(session, "And again.").isPresent();
+        home.notifyTheCaptain().follow(new LoggedEvent(1, home.clock().now(), Actor.CORE, "StatusReported", new TaskId("fit-lamp"),
+                json.createObjectNode().put("state", "blocked").put("text", "The forge login expired.")));
+        home.notifyTheCaptain().follow(new LoggedEvent(2, home.clock().now(), Actor.CORE, "DraftRecorded", new TaskId("fit-lamp"),
+                json.createObjectNode().put("url", "https://github.com/example-owner/harness/pull/7")));
 
-        assertThat(brief.left().mode()).isEqualTo(PresenceMode.QUIET);
-        assertThat(brief.setbacks()).extracting(Setback::title, Setback::detail).containsExactly(tuple("Work on fit-lamp", "The lamp broke."));
-        assertThat(brief.running()).extracting(ongoing -> ongoing.task().id().value()).containsExactly("fit-lamp");
-        assertThat(briefedTwice).isFalse();
+        assertThat(home.windowsSide().toasts()).containsExactly("Work on fit-lamp is blocked | The forge login expired.",
+                "Ready for your review | Work on fit-lamp: https://github.com/example-owner/harness/pull/7");
     }
 
     @Test
-    void briefsTheCaptainAtTheirNextMessageAfterTheConsoleEndedTheirAbsence() {
-        UUID session = typed("/afk Carry on with the lamp.");
-        Presence away = home.changePresence().away("Carry on with the lamp.");
-        home.clock().advance(Duration.ofMinutes(5));
-        home.changePresence().demo();
-        home.clock().advance(Duration.ofMinutes(5));
-        home.changePresence().present();
+    void endsQuietAndAwayAtTheCaptainsNextTypedMessage() {
+        UUID session = typed("Fit the lamp.");
+        home.changePresence().quiet();
+        home.primaryHooks().promptSubmitted(session, "Back from the meeting.");
+        PresenceMode afterQuiet = home.presenceQuery().current().mode();
+        home.primaryHooks().promptSubmitted(session, "/afk Carry on with the lamp.");
+        home.changePresence().away("Carry on with the lamp.");
+        home.primaryHooks().promptSubmitted(session, "<task-notification>fit-lamp#1 is working</task-notification>");
+        PresenceMode afterAWake = home.presenceQuery().current().mode();
+        home.primaryHooks().promptSubmitted(session, "Back from lunch.");
 
-        ReturnBrief brief = home.primaryHooks().promptSubmitted(session, "Back.").orElseThrow();
-        boolean briefedTwice = home.primaryHooks().promptSubmitted(session, "And again.").isPresent();
-
-        assertThat(brief.left()).isEqualTo(away);
-        assertThat(briefedTwice).isFalse();
+        assertThat(afterQuiet).isEqualTo(PresenceMode.PRESENT);
+        assertThat(afterAWake).isEqualTo(PresenceMode.AWAY);
+        assertThat(home.presenceQuery().current().mode()).isEqualTo(PresenceMode.PRESENT);
     }
 
     @Test

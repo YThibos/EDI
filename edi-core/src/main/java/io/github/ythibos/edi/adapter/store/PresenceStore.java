@@ -41,24 +41,6 @@ public class PresenceStore {
         publisher.publishEvent(new PresenceChanged(presence.mode()));
     }
 
-    public void oweABriefFor(Presence left) {
-        withColumnsOf(left, store.sql("""
-                        insert into unbriefed_absence (id, mode, since, cause, mandate, worker_cap, demo_until)
-                        values (1, :mode, :since, :cause, :mandate, :cap, :demo)
-                        on conflict (id) do nothing"""))
-                .update();
-    }
-
-    public Optional<Presence> unbriefedAbsence() {
-        return store.sql("select mode, since, cause, mandate, worker_cap, demo_until from unbriefed_absence where id = 1")
-                .query((row, _) -> presence(row))
-                .optional();
-    }
-
-    public void forgetUnbriefedAbsence() {
-        store.sql("delete from unbriefed_absence").update();
-    }
-
     private static StatementSpec withColumnsOf(Presence presence, StatementSpec statement) {
         return statement
                 .param("mode", presence.mode().word())

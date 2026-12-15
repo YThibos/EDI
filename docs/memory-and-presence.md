@@ -15,7 +15,7 @@ edi memory stow-list                                # what /stow should curate
 ## Presence
 
 Presence follows the captain: present, quiet or away ([presence](decisions/presence.md)).
-It turns quiet after a stretch without typing or when a meeting begins, gathers wakes while the chat is quiet, raises a Windows notification for what needs the captain, and briefs the captain on their return ([wakes-and-turn-end](decisions/wakes-and-turn-end.md), [presence](decisions/presence.md), [windows-side](decisions/windows-side.md)).
+It turns quiet after a stretch without typing or when a meeting begins, gathers wakes while the chat is quiet, and raises a Windows notification for what needs the captain, which the sitrep page also shows ([wakes-and-turn-end](decisions/wakes-and-turn-end.md), [presence](decisions/presence.md), [windows-side](decisions/windows-side.md)).
 The console shows the presence ([presence](decisions/presence.md)).
 In the primary session the captain sets it with `/quiet`, `/quiet off`, `/present`, `/afk <words>`, `/demo` and `/demo off`, each a skill of its own name ([primary-anchor-and-skills](decisions/primary-anchor-and-skills.md)).
 

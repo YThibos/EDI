@@ -270,7 +270,7 @@ class ConfirmationTextTest {
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(true, null, false),
                 Optional.of(new StoryPush.Failed(WorkKey.parse("HRN-3"), "JIRA cannot be reached")), List.of())))).isEqualTo(
                 "The captain merged lantern locally; lantern is cleaned up and done."
-                        + " The push of the story of HRN-3 failed, and is recorded on the task and in the turn report: JIRA cannot be reached\n");
+                        + " The push of the story of HRN-3 failed, and is recorded on the task: JIRA cannot be reached\n");
         assertThat(text.text(new Confirmation.CleanedUp(PresenterFixtures.lantern()))).isEqualTo(
                 "Cleaned up lantern: its work is landed, its isolated copy and branch are removed, and the task is done.\n");
     }

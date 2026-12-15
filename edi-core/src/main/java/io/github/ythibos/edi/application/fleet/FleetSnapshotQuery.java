@@ -85,7 +85,7 @@ public class FleetSnapshotQuery {
             List<ChangingRequest> changing = changingAmong(inFlight);
             List<ReadyForReview> reviews = readyForReviewAmong(inFlight);
             List<Task> unheldInFlight = unheld(inFlight);
-            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, reviews, changing, now), dealtWith(),
+            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, reviews, now), dealtWith(),
                     ongoingAmong(unheldInFlight, changing), changing, finishingAmong(unheldInFlight), parkedAmong(openWork, openDecisions), unheld(queued),
                     landedSince(now.minus(LANDED_RECENTLY)));
         });
@@ -114,12 +114,11 @@ public class FleetSnapshotQuery {
         return inbox.unacknowledgedOf(task.id()).stream().map(InboxMessage::number).toList();
     }
 
-    private WaitingOnTheCaptain waitingOnTheCaptain(List<Decision> openDecisions, List<Task> inFlight, List<ReadyForReview> reviews,
-            List<ChangingRequest> changing, Instant now) {
+    private WaitingOnTheCaptain waitingOnTheCaptain(List<Decision> openDecisions, List<Task> inFlight, List<ReadyForReview> reviews, Instant now) {
         List<OpenDecision> open = decisionsOf(openDecisions);
         List<WaitingBoard> waitingBoards = waitingBoards(open);
         return new WaitingOnTheCaptain(boundToNoWaitingBoard(open, waitingBoards), waitingBoards, reviews,
-                questionsOfWorkersAmong(inFlight, now), changingAgainAmong(changing), stepsWaitingAfterLanding());
+                questionsOfWorkersAmong(inFlight, now), stepsWaitingAfterLanding());
     }
 
     private List<StepAfterLandingWaiting> stepsWaitingAfterLanding() {
@@ -138,20 +137,12 @@ public class FleetSnapshotQuery {
         return inFlight.stream()
                 .flatMap(task -> workers.latestOf(task.id()).filter(not(Worker::isRetired)).filter(Worker::waitsOnThePrimary)
                         .filter(not(this::questionSettledByASteer))
-                        .map(worker -> new WorkerQuestion(task, worker, Duration.between(worker.lastStatus().at(), now), isEscalated(worker))).stream())
+                        .map(worker -> new WorkerQuestion(task, worker, Duration.between(worker.lastStatus().at(), now))).stream())
                 .toList();
     }
 
     private boolean questionSettledByASteer(Worker worker) {
         return worker.openQuestion().filter(question -> question.isResolvedByOneOf(inbox.resolvingOf(question.task()))).isPresent();
-    }
-
-    private boolean isEscalated(Worker worker) {
-        return worker.openQuestion().filter(question -> decisionsRaisedOn(question.task()).escalates(question)).isPresent();
-    }
-
-    private DecisionsOfATask decisionsRaisedOn(TaskId task) {
-        return new DecisionsOfATask(decisions.everyOneOfTask(task), events.firstRaisesOn(task));
     }
 
     private List<OpenDecision> decisionsOf(List<Decision> openDecisions) {
@@ -167,6 +158,10 @@ public class FleetSnapshotQuery {
         return isInFlightAndHeldBy(decision, task)
                 || workers.latestOf(task.id()).flatMap(Worker::openQuestion).filter(question -> decisionsRaisedOn(task.id()).isTheOneRaisedFor(decision, question))
                         .isPresent();
+    }
+
+    private DecisionsOfATask decisionsRaisedOn(TaskId task) {
+        return new DecisionsOfATask(decisions.everyOneOfTask(task), events.firstRaisesOn(task));
     }
 
     private static boolean isInFlightAndHeldBy(Decision decision, Task task) {
@@ -197,10 +192,6 @@ public class FleetSnapshotQuery {
 
     private int stepsAfterLandingOf(Task task) {
         return notes.noteOf(task.id()).stepsAfterLanding().size();
-    }
-
-    private static List<ChangingRequest> changingAgainAmong(List<ChangingRequest> changing) {
-        return changing.stream().filter(ChangingRequest::wasMarkedReady).toList();
     }
 
     private static List<Task> unheld(List<Task> work) {

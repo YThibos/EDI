@@ -495,7 +495,6 @@ class FollowMergesTest {
         assertThat(home.events().stagesOf(HORN)).extracting(StageReached::stage).contains(TaskStage.MERGED).last().isNotEqualTo(TaskStage.CHANGING);
         assertThat(home.tasks().get(HORN).stage()).isNotEqualTo(TaskStage.CHANGING);
         assertThat(fleet.waiting().reviews()).extracting(review -> review.task().id()).doesNotContain(HORN);
-        assertThat(fleet.waiting().changingAgain()).extracting(changing -> changing.task().id()).doesNotContain(HORN);
         assertThat(fleet.waiting().decisions()).extracting(decision -> decision.task().id()).doesNotContain(HORN);
         assertThat(fleet.changing()).extracting(changing -> changing.task().id()).doesNotContain(HORN);
     }

@@ -50,11 +50,9 @@ export function storeFacts(store, window) {
         .map(row => ({ ...row, started_at: Date.parse(row.started_at), ended_at: momentOrNull(row.ended_at) }));
     const runs = store.prepare('select run_id, task_id, status, step, seen_at, observed_at from pipeline_run').all()
         .map(row => ({ ...row, seen_at: Date.parse(row.seen_at), observed_at: Date.parse(row.observed_at) }));
-    const reports = store.prepare('select session_id, reported_at from primary_session where reported_at is not null').all()
-        .map(row => ({ session: row.session_id, at: Date.parse(row.reported_at) }));
     const presence = store.prepare('select mode, since, cause from presence').all().map(row => ({ ...row, since: Date.parse(row.since) }));
     const inTheWindow = moment => moment !== null && moment >= window.since && moment <= window.until;
-    return { events, wakes, streams, runs, reports, presence, inTheWindow, now: window.until };
+    return { events, wakes, streams, runs, presence, inTheWindow, now: window.until };
 }
 
 function momentOrNull(written) {
@@ -76,7 +74,6 @@ export function timelineOf(facts) {
     });
     facts.runs.forEach(pipeline => add(pipeline.observed_at, pipeline.task_id,
         `pipeline run ${pipeline.run_id} ${pipeline.status}${pipeline.step ? ' at ' + pipeline.step : ''}`));
-    facts.reports.forEach(report => add(report.at, '-', `turn report rendered in session ${short(report.session)}`));
     facts.presence.forEach(presence => add(presence.since, '-', `presence ${presence.mode} (${presence.cause})`));
     return lines.filter(line => line.text !== null).sort((one, other) => one.at - other.at);
 }

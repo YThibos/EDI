@@ -1,7 +1,7 @@
 ---
 name: edi-presence
 description: >-
-  Owns what the captain's presence means: present, quiet and away, the away mandate, the demo hold and the return brief.
+  Owns what the captain's presence means: present, quiet and away, the away mandate and the demo hold.
   Load it when presence changes on its own, or when the captain asks what a presence means.
 user-invocable: true
 ---
@@ -17,7 +17,7 @@ Each is a skill of its own name: `/quiet` and `/quiet off`, `/present`, `/afk <w
 ## What each mode means
 
 - Present: every wake that concerns the captain is handled and reported in chat.
-- Quiet: wakes are handled with no chat text at all, gathered into one turn at a time, and every decision, failure, blocker and ready draft raises one Windows notification instead.
+- Quiet: wakes are handled with no chat text at all, gathered into one turn at a time, and every decision, failure, blocker and ready draft raises one Windows notification instead and waits on the sitrep page.
 - Away: as quiet, and you may carry on with work inside the captain's mandate, never beyond it.
 - Away caps the workers at the number running when the captain left, so a dispatch beyond it waits for the captain's return.
 - Away never widens your authority: destructive, irreversible and security-sensitive acts still need the captain's word typed in the session.
@@ -34,5 +34,5 @@ Each is a skill of its own name: `/quiet` and `/quiet off`, `/present`, `/afk <w
 ## Coming back
 
 - The captain's next typed message ends quiet or away.
-- That message arrives with an EDI return brief: show it verbatim in one fenced block first, then answer the message.
+- Answer that message as any other; what happened meanwhile is on the sitrep page and in the notifications.
 - A turn that handles wakes while the captain is quiet or away ends with no text at all.

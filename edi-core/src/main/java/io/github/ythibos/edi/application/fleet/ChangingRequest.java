@@ -20,10 +20,6 @@ public record ChangingRequest(Task task, Delivery delivery, String whatMovedIt, 
         return changing.stream().filter(request -> request.task().id().equals(task)).findFirst();
     }
 
-    public boolean wasMarkedReady() {
-        return !delivery.draft();
-    }
-
     public String whyChanging() {
         return Stream.of(Optional.ofNullable(whatMovedIt), stillADraft(), pipelineStillChanging(), checksFailing(), textRefused(), steersStillWaiting())
                 .flatMap(Optional::stream)
