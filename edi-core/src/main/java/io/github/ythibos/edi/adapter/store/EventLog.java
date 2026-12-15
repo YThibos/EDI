@@ -28,7 +28,9 @@ import io.github.ythibos.edi.domain.event.DomainEvent.ValidationPassed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
+import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
+import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent;
@@ -302,8 +304,18 @@ public class EventLog {
 
     private static DomainEvent stepEvent(String type, TaskId task, JsonNode payload) {
         return type.equals(StepsAfterLandingListed.class.getSimpleName())
-                ? new StepsAfterLandingListed(task, textsOf(payload.path("steps")))
+                ? new StepsAfterLandingListed(task, writtenStepsOf(payload.path("steps")), textsOf(payload.path("goodToKnow")))
                 : closedStep(task, payload);
+    }
+
+    private static List<WrittenStep> writtenStepsOf(JsonNode steps) {
+        return steps.valueStream().map(EventLog::writtenStep).toList();
+    }
+
+    private static WrittenStep writtenStep(JsonNode step) {
+        return step.isString()
+                ? WrittenStep.unmarked(step.asString())
+                : new WrittenStep(StepKind.named(step.path("kind").asString()), step.path("text").asString(), textsOf(step.path("checklist")));
     }
 
     private static List<String> textsOf(JsonNode array) {
@@ -408,7 +420,7 @@ public class EventLog {
             case DraftOpened opened -> payload.put("url", opened.address().url());
             case DraftMerged merged -> payload.put("url", merged.address().url()).put("landedCommit", merged.landedCommit());
             case DraftClosed closed -> payload.put("url", closed.address().url());
-            case StepsAfterLandingListed listed -> withEach(payload, "steps", listed.steps());
+            case StepsAfterLandingListed listed -> withEach(withWrittenSteps(payload, listed.steps()), "goodToKnow", listed.goodToKnow());
             case StepAfterLandingClosed closed -> payload.put("step", closed.step()).put("verbatim", closed.verbatim());
             case RequestTextRefused refused -> withEach(payload.put("url", refused.address().url()), "findings", refused.findings());
             case CloneRefreshed refreshed -> payload.put("project", refreshed.project().value()).put("commit", refreshed.commit());
@@ -531,6 +543,12 @@ public class EventLog {
     private ObjectNode withRecount(ObjectNode payload, TaskCostRecounted recounted) {
         withCost(payload.putObject("before"), recounted.before());
         withCost(payload.putObject("after"), recounted.after());
+        return payload;
+    }
+
+    private static ObjectNode withWrittenSteps(ObjectNode payload, List<WrittenStep> steps) {
+        ArrayNode written = payload.putArray("steps");
+        steps.forEach(step -> withEach(written.addObject().put("kind", step.kind().word()).put("text", step.text()), "checklist", step.checklist()));
         return payload;
     }
 

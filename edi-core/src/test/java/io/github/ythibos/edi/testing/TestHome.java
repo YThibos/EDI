@@ -582,7 +582,7 @@ public final class TestHome {
     }
 
     public GatherBriefFacts gatherBriefFacts() {
-        return new GatherBriefFacts(home, machineProfile(), researchBeforeImplementation(), runtime);
+        return new GatherBriefFacts(home, machineProfile(), researchBeforeImplementation(), runtime, stepsAfterLanding());
     }
 
     public WrittenBriefs writtenBriefs() {
@@ -881,8 +881,8 @@ public final class TestHome {
     }
 
     public DoneClaims doneClaims() {
-        return new DoneClaims(workerContext(), git, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), observePipelines(), runsOfRecord(), notesOfTheDone(), events, clock,
-                transaction);
+        return new DoneClaims(workerContext(), git, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), observePipelines(), runsOfRecord(), notesOfTheDone(),
+                stepsAfterLanding(), events, clock, transaction);
     }
 
     public DeliverAcceptedWork deliverAcceptedWork() {
@@ -975,7 +975,7 @@ public final class TestHome {
     }
 
     public StepsAfterLanding stepsAfterLanding() {
-        return new StepsAfterLanding(events, deliveryNotes(), clock, transaction);
+        return new StepsAfterLanding(events, deliveryNotes(), tasks, plans(), clock, transaction);
     }
 
     public BaseMoves baseMoves() {

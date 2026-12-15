@@ -37,6 +37,7 @@ import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
+import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
@@ -277,7 +278,7 @@ class ConfirmationTextTest {
     @Test
     void listsTheStepsAfterTheMergeInTheOutcomeOfAMergeAndSaysHowToCloseThem() {
         MergedWork work = new MergedWork(LANTERN, null, new CleanUp(true, null, false), Optional.empty(),
-                List.of(new StepAfterLanding(LANTERN, 1, "Run the simulator script."), new StepAfterLanding(LANTERN, 2, "Restart the gateway.")));
+                List.of(new StepAfterLanding(LANTERN, 1, WrittenStep.unmarked("Run the simulator script.")), new StepAfterLanding(LANTERN, 2, WrittenStep.unmarked("Restart the gateway."))));
 
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(work))).isEqualTo("""
                 The captain merged lantern locally; lantern is cleaned up and done.

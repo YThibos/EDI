@@ -4,10 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
+import java.util.stream.IntStream;
+
 import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepKind;
+import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
+import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.ValidationSetting;
 import io.github.ythibos.edi.testing.BriefFixtures;
 
@@ -202,6 +209,39 @@ class WorkerBriefsTest {
     }
 
     @Test
+    void statesTheRuleEveryStepAfterTheMergeKeepsWithOneGoodAndOneRefusedExample() {
+        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains(
+                "Each step opens with `Test:` when the captain checks something or `Do:` when the captain acts, and stands on its own,"
+                        + " since EDI refuses the done otherwise: four words or more outside code spans and links;",
+                "no pointer such as \"above\", \"below\", \"earlier\", \"previous\", \"the following\", \"that directory\" or \"this directory\";",
+                "An indented list under a step is that step's checklist, and what the captain should know but not do goes as bullets under"
+                        + " `## Good to know after the merge`, which are never ticked.\n",
+                "For example, \"1. Do: Run `edi up` on the desktop so the core loads the new store.\" passes, and \"1. Run the steps above.\" is refused.\n");
+    }
+
+    @Test
+    void listsTheOpenStepsOfOtherTasksOnItsWorkKeyOrInItsPlanSoTheWorkerDoesNotRepeatThem() {
+        List<StepAfterLanding> open = List.of(new StepAfterLanding(new TaskId("hang-lamp"), 2, WrittenStep.unmarked("Restart the gateway.")),
+                new StepAfterLanding(new TaskId("paint-lamp"), 1, new WrittenStep(StepKind.TEST, "Open the board page.", List.of("the round", "the card"))));
+
+        assertThat(briefs.briefFor(BriefFixtures.shipWithOpenStepsBeside(open))).contains("The captain's list already holds these open steps of other tasks"
+                + " on `HRN-3` or in its plan, and EDI refuses a step equal to one of them, so never repeat one:\n"
+                + "- `step:hang-lamp:2` Restart the gateway.\n"
+                + "- `step:paint-lamp:1` Test: Open the board page. (the round; the card)\n"
+                + "Put any order the merge must keep under `## Merge order`");
+        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).doesNotContain("The captain's list already holds");
+    }
+
+    @Test
+    void leavesTheOpenStepsBesideItOutOfTheBriefsLength() {
+        List<StepAfterLanding> open = IntStream.rangeClosed(1, 200)
+                .mapToObj(number -> new StepAfterLanding(new TaskId("hang-lamp"), number, WrittenStep.unmarked("Restart gateway " + number + ".")))
+                .toList();
+
+        assertThatCode(() -> briefs.requireWithinItsLength(BriefFixtures.shipWithOpenStepsBeside(open))).doesNotThrowAnyException();
+    }
+
+    @Test
     void asksForTheReasonTheNativeBuildWasSkippedInTheReportWhenNoMergeRequestCarriesIt() {
         String brief = briefs.briefFor(BriefFixtures.shipBuildingANativeImage(DeliveryMode.REPORT));
 
@@ -231,8 +271,8 @@ class WorkerBriefsTest {
                 .doesNotThrowAnyException();
         assertThatThrownBy(() -> briefs.requireWithinItsLength(BriefFixtures.shipFollowing(null, buildInstructions(specLinesWithinTheBudget + 1), false)))
                 .isInstanceOf(Refusal.class)
-                .hasMessage("Counting the captain's intent as one line and leaving out any research plan, the brief would run to 121 lines, over the"
-                        + " 120 a brief holds; its longest section is Spec, at " + (specLinesWithinTheBudget + 4)
+                .hasMessage("Counting the captain's intent as one line and leaving out any research plan and the steps already open, the brief would run to 121"
+                        + " lines, over the 120 a brief holds; its longest section is Spec, at " + (specLinesWithinTheBudget + 4)
                         + " lines: shorten it, or point the worker to a file in the task directory.");
     }
 

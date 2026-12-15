@@ -1,0 +1,79 @@
+package io.github.ythibos.edi.domain.delivery;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+final class StepsSection {
+
+    private static final Pattern NUMBERED_STEP = Pattern.compile("^\\s{0,3}\\d{1,3}[.)]\\s(.*)$");
+    private static final Pattern CHECKLIST_ITEM = Pattern.compile("^\\s+(?:[-*+]|\\d{1,3}[.)])\\s(.*)$");
+
+    private final List<StepInWriting> steps = new ArrayList<>();
+    private final List<String> linesOutsideTheFormat = new ArrayList<>();
+    private boolean inAStep;
+
+    private StepsSection() {
+    }
+
+    static StepsSection read(List<String> content) {
+        StepsSection section = new StepsSection();
+        content.forEach(section::read);
+        return section;
+    }
+
+    List<WrittenStep> steps() {
+        return steps.stream().map(StepInWriting::written).toList();
+    }
+
+    List<String> linesOutsideTheFormat() {
+        return List.copyOf(linesOutsideTheFormat);
+    }
+
+    private void read(String line) {
+        Matcher item = CHECKLIST_ITEM.matcher(line);
+        Matcher step = NUMBERED_STEP.matcher(line);
+        if (inAStep && item.matches()) {
+            steps.getLast().addToItsChecklist(item.group(1).strip());
+        } else if (step.matches()) {
+            steps.add(new StepInWriting(step.group(1).strip()));
+            inAStep = true;
+        } else if (inAStep && isIndented(line)) {
+            steps.getLast().continueWith(line.strip());
+        } else {
+            linesOutsideTheFormat.add(line.strip());
+            inAStep = false;
+        }
+    }
+
+    private static boolean isIndented(String line) {
+        return !line.isBlank() && Character.isWhitespace(line.charAt(0));
+    }
+
+    private static final class StepInWriting {
+
+        private String text;
+        private final List<String> checklist = new ArrayList<>();
+
+        private StepInWriting(String text) {
+            this.text = text;
+        }
+
+        private void addToItsChecklist(String item) {
+            checklist.add(item);
+        }
+
+        private void continueWith(String line) {
+            if (checklist.isEmpty()) {
+                text = text + " " + line;
+            } else {
+                checklist.set(checklist.size() - 1, checklist.getLast() + " " + line);
+            }
+        }
+
+        private WrittenStep written() {
+            return WrittenStep.of(text, checklist);
+        }
+    }
+}

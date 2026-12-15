@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.PipelineStep;
+import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.mechanical.ExpectedChange;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.project.NativeImageInput;
@@ -21,6 +22,15 @@ final class BriefSections {
             + " \"briefs\", which names a worker's instructions, and never carries an internal decision or question code such as D103 or Q10 A:"
             + " write \"developer\" instead, say what the change does instead of naming a brief, and say a question and its answer in plain"
             + " words; the publish check refuses all three.";
+
+    private static final String STEPS_STAND_ON_THEIR_OWN = "Each step opens with `" + StepKind.TEST.marker() + "` when the captain checks something or `"
+            + StepKind.DO.marker() + "` when the captain acts, and stands on its own, since EDI refuses the done otherwise: four words or more outside code"
+            + " spans and links; no pointer such as \"above\", \"below\", \"earlier\", \"previous\", \"the following\", \"that directory\" or"
+            + " \"this directory\"; a document as a link that opens, never a bare `.md`, `.html`, `.pdf`, `.png`, `.txt` or `.json` path, and a folder or"
+            + " file the act works on as a code span; a link into the note only to a heading it has; and no step twice.\n"
+            + "An indented list under a step is that step's checklist, and what the captain should know but not do goes as bullets under `## "
+            + DeliveryNote.GOOD_TO_KNOW_HEADING + "`, which are never ticked.\n"
+            + "For example, \"1. Do: Run `edi up` on the desktop so the core loads the new store.\" passes, and \"1. Run the steps above.\" is refused.";
 
     private BriefSections() {
     }
@@ -284,6 +294,8 @@ final class BriefSections {
                     + "In that note, put the steps that remain after the merge under `## " + DeliveryNote.AFTER_THE_MERGE_HEADING
                     + "`, one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "` when there is none; EDI refuses a done"
                     + " without that section, and lists each step to the captain when the merge is recorded.\n"
+                    + STEPS_STAND_ON_THEIR_OWN + "\n"
+                    + openStepsBeside(facts)
                     + "Put any order the merge must keep under `## Merge order`; the sitrep page shows it with the review.\n"
                     + "Then run `edi status done -- <the merge request's full URL>`.\n"
                     + "EDI accepts it only when the merge request from `" + facts.dispatch().branch() + "` to `" + facts.base()
@@ -297,6 +309,15 @@ final class BriefSections {
                     + "EDI accepts it only when the report exists and the copy holds no commit or change beyond `origin/" + facts.base()
                     + "`, and then retires the task.";
         };
+    }
+
+    private static String openStepsBeside(BriefFacts facts) {
+        if (facts.openStepsBeside().isEmpty()) {
+            return "";
+        }
+        return "The captain's list already holds these open steps of other tasks on `" + facts.dispatch().branch().workKey()
+                + "` or in its plan, and EDI refuses a step equal to one of them, so never repeat one:\n"
+                + facts.openStepsBeside().stream().map(step -> "- `" + step.call() + "` " + step.wording() + "\n").collect(Collectors.joining());
     }
 
     private static String evidenceOfTheMergeRequest(BriefFacts facts) {

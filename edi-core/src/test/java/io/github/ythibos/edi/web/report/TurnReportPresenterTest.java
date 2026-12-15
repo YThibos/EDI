@@ -33,6 +33,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
@@ -162,8 +163,8 @@ class TurnReportPresenterTest {
     void listsEachStepAfterTheMergeWithItsTaskTitleAsSomethingThatNeedsTheCaptain() {
         Task fitting = captainItem("fit-lamp", "harness");
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(),
-                List.of(new StepAfterLandingWaiting(fitting, new StepAfterLanding(fitting.id(), 1, "Run the simulator script on the test server.")),
-                        new StepAfterLandingWaiting(fitting, new StepAfterLanding(fitting.id(), 2, "Restart the gateway."))));
+                List.of(new StepAfterLandingWaiting(fitting, new StepAfterLanding(fitting.id(), 1, WrittenStep.unmarked("Run the simulator script on the test server."))),
+                        new StepAfterLandingWaiting(fitting, new StepAfterLanding(fitting.id(), 2, WrittenStep.unmarked("Restart the gateway.")))));
 
         String report = presenter.text(new TurnReport(waiting, Turn.NONE, WIDTH, null, PREVIOUS_REPORT, null));
 

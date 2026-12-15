@@ -29,6 +29,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
@@ -92,7 +93,7 @@ class TurnReportNamingTest {
     void isNeverNamedWhileAStepAfterTheMergeWaitsOnTheCaptain() {
         TurnReport report = report(Turn.NONE);
         TurnReport withAStep = new TurnReport(new WaitingOnTheCaptain(report.waiting().decisions(), List.of(), report.waiting().reviews(), List.of(),
-                List.of(), List.of(new StepAfterLandingWaiting(fitting, new StepAfterLanding(fitting.id(), 1, "Run the script.")))), Turn.NONE, WIDTH, null, null,
+                List.of(), List.of(new StepAfterLandingWaiting(fitting, new StepAfterLanding(fitting.id(), 1, WrittenStep.unmarked("Run the script."))))), Turn.NONE, WIDTH, null, null,
                 null);
         Reply namingEveryItem = Reply.of("D41 is yours, and " + ADDRESS + " is ready for review. Run the script.");
 
