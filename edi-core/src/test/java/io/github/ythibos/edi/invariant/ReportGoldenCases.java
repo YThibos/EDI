@@ -31,7 +31,6 @@ import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.web.PresenterFixtures;
 import io.github.ythibos.edi.web.report.CaptainReport;
-import io.github.ythibos.edi.web.report.CaptainReportPresenter;
 import io.github.ythibos.edi.web.report.ReportWidth;
 
 final class ReportGoldenCases {
