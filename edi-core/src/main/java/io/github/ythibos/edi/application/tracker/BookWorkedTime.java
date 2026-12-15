@@ -15,6 +15,7 @@ import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.LoggedEvent;
 import io.github.ythibos.edi.adapter.store.TaskStore;
+import io.github.ythibos.edi.adapter.store.WorkBookingCutOver;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.task.WorkedTimes;
 import io.github.ythibos.edi.application.tracker.Trackers.WorklogTicket;
@@ -22,6 +23,7 @@ import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StageChanged;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCleanedUp;
+import io.github.ythibos.edi.domain.event.DomainEvent.TaskDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketUpdateRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkBooked;
 import io.github.ythibos.edi.domain.task.BookedWork;
@@ -42,17 +44,19 @@ public class BookWorkedTime {
     private final Trackers trackers;
     private final WorkedTimes workedTimes;
     private final EventLog events;
+    private final WorkBookingCutOver cutOver;
     private final RefusedTicketUpdates refusals;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public BookWorkedTime(TaskStore tasks, ProjectRegistry registry, Trackers trackers, WorkedTimes workedTimes,
-            EventLog events, RefusedTicketUpdates refusals, Clock clock, TransactionTemplate transaction) {
+            EventLog events, WorkBookingCutOver cutOver, RefusedTicketUpdates refusals, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.registry = registry;
         this.trackers = trackers;
         this.workedTimes = workedTimes;
         this.events = events;
+        this.cutOver = cutOver;
         this.refusals = refusals;
         this.clock = clock;
         this.transaction = transaction;
@@ -78,7 +82,10 @@ public class BookWorkedTime {
 
     private Optional<BookableTask> bookableTaskOf(TaskId id) {
         try {
-            return transaction.execute(_ -> Optional.of(tasks.get(id)).filter(BookWorkedTime::isKeyedOnAProject).map(this::withItsProject));
+            return transaction.execute(_ -> Optional.of(tasks.get(id))
+                    .filter(BookWorkedTime::isKeyedOnAProject)
+                    .filter(this::wasFirstDispatchedOnceTheCoreBooked)
+                    .map(this::withItsProject));
         } catch (Refusal unbookable) {
             LOG.warn("Not booking the time of {}: {}", id, unbookable.getMessage());
             return Optional.empty();
@@ -87,6 +94,10 @@ public class BookWorkedTime {
 
     private static boolean isKeyedOnAProject(Task task) {
         return task.intake().workKey() != null && !task.intake().projects().isEmpty();
+    }
+
+    private boolean wasFirstDispatchedOnceTheCoreBooked(Task task) {
+        return events.ofTask(task.id()).stream().filter(event -> event.isA(TaskDispatched.class)).findFirst().filter(cutOver::precedes).isPresent();
     }
 
     private BookableTask withItsProject(Task task) {

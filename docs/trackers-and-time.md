@@ -66,6 +66,7 @@ On a machine whose profile names JIRA, the core books that time as worklogs itse
 A worklog starts at the first stretch of work it books, in the machine's time zone, and its comment is the task's title and nothing else.
 A task on a project whose tracker is the machine's JIRA books on its own ticket, and any other task, such as one keyed `EDI-<n>`, books on the profile's `tooling` evergreen ticket; a machine without a tracker books nothing.
 A worklog the tracker refuses reaches the primary as a ticket refusal, and its minutes are booked at the next booking moment.
+The core books only tasks first dispatched after it began booking; a task already open then stays under the hand booking it had.
 It asks workers for the time they worked, as a `worked:` line in their report, while `time.requireWorkedLine` says so ([worker-brief](decisions/worker-brief.md)).
 
 ## Research first

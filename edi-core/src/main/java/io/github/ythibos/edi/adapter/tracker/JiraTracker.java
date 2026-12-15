@@ -43,15 +43,13 @@ public class JiraTracker implements Tracker {
     private final MachineProfile machine;
     private final JiraCalls calls;
     private final JsonMapper json;
-    private final JiraTransitions transitions;
     private final JiraWalk walks;
 
     public JiraTracker(MachineProfile machine, JiraCalls calls, JsonMapper json, WorkflowCache workflows) {
         this.machine = machine;
         this.calls = calls;
         this.json = json;
-        this.transitions = new JiraTransitions(calls, json);
-        this.walks = new JiraWalk(transitions, workflows);
+        this.walks = new JiraWalk(new JiraTransitions(calls, json), workflows);
     }
 
     @Override

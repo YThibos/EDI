@@ -70,6 +70,7 @@ import io.github.ythibos.edi.adapter.store.UnplannedShipStore;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.adapter.store.WakeStore;
 import io.github.ythibos.edi.adapter.store.WakeStreamStore;
+import io.github.ythibos.edi.adapter.store.WorkBookingCutOver;
 import io.github.ythibos.edi.adapter.store.WorkKeySequenceStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.adapter.tracker.EdiNativeTracker;
@@ -1103,7 +1104,8 @@ public final class TestHome {
     public EventFollowers eventFollowers() {
         EmitFleetLedger fleetLedger = new EmitFleetLedger(machineProfile(), new FleetLedger(home, json), tasks, transaction);
         RefusedTicketUpdates refusals = new RefusedTicketUpdates(events, ruleFirings, clock, transaction);
-        BookWorkedTime worklogs = new BookWorkedTime(tasks, registry, trackers(), workedTimes(), events, refusals, clock, transaction);
+        BookWorkedTime worklogs = new BookWorkedTime(tasks, registry, trackers(), workedTimes(), events, new WorkBookingCutOver(jdbc), refusals, clock,
+                transaction);
         FollowTickets tickets = new FollowTickets(tasks, registry, trackers(), worklogs, refusals, events, clock, transaction);
         ResearchFirstPilot pilot = new ResearchFirstPilot(unplannedShips, tasks, taskCosts, reviews, dispatches, raiseDecision(), events, clock,
                 transaction);

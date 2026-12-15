@@ -84,6 +84,21 @@ class BookWorkedTimeTest {
     }
 
     @Test
+    void leavesATaskFirstDispatchedBeforeTheCoreBookedToTheBookingItHadAtItsDoneAndCleanUp() {
+        WorkEvents.of(home, "fix-lamps").dispatchedTo(1, BRANCHES.get("fix-lamps"));
+        home.jdbc().sql("update work_booking_cut_over set sequence = (select max(sequence) from event)").update();
+        WorkEvents.of(home, "fix-lamps").after(Duration.ofMinutes(5)).reported(StatusState.WORKING, null, "Fitting.").after(Duration.ofMinutes(30))
+                .reported(StatusState.DONE, null, "Delivered.").handedOver();
+        home.eventFollowers().followTheLog();
+
+        WorkEvents.of(home, "fix-lamps").after(Duration.ofHours(1)).cleanedUp();
+        home.eventFollowers().followTheLog();
+
+        assertThat(home.jira().worklogsOf("SVC-40")).isEmpty();
+        assertThat(home.eventTypesOf(LAMPS)).doesNotContain("WorkBooked", "TicketUpdateRefused");
+    }
+
+    @Test
     void booksWorkOutsideTheMachinesTrackerOnTheToolingTicketWithTheTitleAloneAsItsComment() {
         workedAndDelivered("fit-lamp", Duration.ofMinutes(25));
 
