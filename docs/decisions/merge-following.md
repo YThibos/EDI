@@ -84,3 +84,4 @@ When the forges offer a cheap local notification of a new or merged request.
 - 03/12/2026: requests opened before the fixed format carried bulleted or free-text steps that a strict reading would drop at their merge, so a note that fails the format lists one step pointing at the note and the request instead (EDI-267).
 - 03/12/2026: a heading that merely contained "after the merge" could be taken for the steps section, so only the two titles the briefs have used are (EDI-267).
 - 07/12/2026: a view saves the request's mergeability too, and the delivery round reads the checks of each published validation right after it views the open requests ([validation-checks](validation-checks.md), EDI-148).
+- 14/12/2026: the turn report went from the chat, so the steps after a merge stay on the captain's list in the captain report and on the console (EDI-385).

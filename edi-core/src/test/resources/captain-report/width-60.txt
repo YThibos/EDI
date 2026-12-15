@@ -16,14 +16,6 @@
 ║
 ╚═══════════════════════════════════════════════════════════
 
-DONE THIS TURN  (0)
-───────────────────
-  Nothing finished this turn
-
 ONGOING  (0)
 ────────────
   Nothing running
-
-NEXT
-────
-  Nothing planned

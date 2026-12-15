@@ -2,6 +2,8 @@ pragma defer_foreign_keys = on;
 
 drop table unbriefed_absence;
 
+drop table turn_item;
+
 create temporary table primary_session_kept as select * from primary_session;
 
 drop table primary_session;

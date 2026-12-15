@@ -24,8 +24,7 @@ FINISHING follows ONGOING only while something finishes, listing a delivered sco
 A ready review whose delivery note lists steps after the merge says how many follow it, "(2 steps follow the merge)", and each open step of a merged task is one line, "Yours after the merge: <title> - step <n>: <text> (step:<task>:<n>)", counted among the open items (`DecisionZone.AfterLanding`) until `edi tick step:<task>:<number>` closes it.
 A worker whose question the primary has not answered gets a `Waiting on EDI` entry (`DecisionZone.WorkerWaiting`): the task's title, then the question's first twelve words as the worker's words ([worker-words](worker-words.md)) and how long it has waited, each on a row of its own; it counts as nothing open for the captain and goes once the steer that resolves the question's key is sent ([fleet-snapshot](fleet-snapshot.md)).
 The zone prints `Nothing waiting on you` only when no entry waits.
-The primary records the turn's items as they happen with `edi turn done`, `edi turn next` or `edi turn record -`, through `POST /api/turn`, which `TurnDocument` reads strictly, with only `done`, `next` and `tasks`, and `RecordTurnItems` keeps in `turn_item` until the session's next prompt; it can reword a task but never add or remove a decision.
-`edi sitrep` draws the items its session's turn recorded in its done and next sections.
+The report shows what waits on the captain and what is being built, nothing about the last turn: it has no done or next section, and every task shows under its own title and projects ([chat-and-sitrep](chat-and-sitrep.md)).
 The captain's last look is kept in the one row of `captains_look`, with where it came from: the sitrep shown in a turn the captain typed, which `PrimaryHooks.sitrepShown` records, or the console's sitrep page in view, which the page reports through `POST /api/captains-look` when it opens, regains focus or comes back into view (`RecordTheCaptainsLook`).
 `CaptainsDeltaQuery` lists from the event log what changed for the captain since that look: a landing, a request becoming ready, a scout's report becoming ready, a task changing with its reason, a failure, a block, and a decision answered in the console or on a board; a worker's routine status is none of them, nor a ship handed over before its request is ready, and with no look recorded yet every such change counts.
 The command measures its own pane: `TmuxPane` asks tmux, naming the socket from `TMUX` with `-S` and waiting at most two seconds, and sends `paneWidth`; `ReportWidth.forPane` applies the rule, and without a width the report is 120 columns.
@@ -45,7 +44,7 @@ The pane is a property of the caller's terminal, so the caller measures it, and 
 ## Consequences
 
 - Good: any change to the layout fails a golden file.
-- Bad: the golden files cannot be produced again once the old harness is archived, so a deliberate change edits them by hand; `parked-calls` and `wrapping` already differ, because a blocked task's decision now shows in the zone.
+- Bad: the golden files cannot be produced again once the old harness is archived, so a deliberate change edits them by hand; `parked-calls` and `wrapping` already differ, because a blocked task's decision now shows in the zone, and every file lost the old done and next sections.
 
 ## When to revisit
 
@@ -67,3 +66,4 @@ When the captain asks for a change to the report's layout, or the report is read
 - 03/12/2026: the captain's last look is recorded, from a report shown in a typed turn and from the console page in view, and a query lists the news since it, the foundation for the report that shows only what changed; a delivered scout counts as news, its report ready, since the report already shows it waiting for the captain, while a delivered ship waits until its request is ready (EDI-90).
 - 03/12/2026: the captain asked for more whitespace, a clear separation between the possible answers and a separate row for the recommended answer, so the golden files gained a rule between options and a blank line after a title (EDI-272).
 - 14/12/2026: the turn report went from the chat, so the sitrep's zone alone draws the entries that wait on the captain, the captain's last look comes from a sitrep shown in a typed turn, and `edi turn` stays only for the sitrep's done and next (EDI-385).
+- 15/12/2026: the captain answered D187 and the report lost its done and next sections, with `edi turn` and the turn's rewording of a task, so the golden files dropped both sections by hand and `project-groups` and `latin-text` moved their items to the backlog (EDI-385).

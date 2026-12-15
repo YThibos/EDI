@@ -55,3 +55,4 @@ When a native-only failure reaches `main` that the list would have missed, when 
 - 28/10/2026: the `Builds:` line left the turn report and stays in the sitrep (EDI-133).
 - 10/11/2026: a ship on a project whose CI runs leaves the native build to CI, and the local quick build is the fallback where CI does not run or no merge request carries the change (EDI-251).
 - 02/12/2026: EDI's own Verify stage runs the native quick build on every head of a project whose CI does not run, as code cannot apply `NativeImageInput`; the captain chose it over a path judgement and over leaving the build out ([validations](validations.md), EDI-144).
+- 14/12/2026: the turn report went from the chat, so the `Builds:` line is the captain report's alone (EDI-385).

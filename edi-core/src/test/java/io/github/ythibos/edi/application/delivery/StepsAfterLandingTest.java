@@ -27,7 +27,6 @@ import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.presence.Presence;
-import io.github.ythibos.edi.domain.report.Turn;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -109,7 +108,7 @@ class StepsAfterLandingTest {
         FleetSnapshot fleet = home.fleetSnapshot().snapshot();
         String title = home.tasks().get(LAMP).intake().title();
 
-        String boxed = PresenterFixtures.captainReportPresenter().text(new CaptainReport(fleet, Turn.NONE, ReportWidth.standard(),
+        String boxed = PresenterFixtures.captainReportPresenter().text(new CaptainReport(fleet, ReportWidth.standard(),
                 Presence.presentSince(TestHome.START), null, null));
         String digest = PresenterFixtures.sessionStartDigestText().text(home.sessionStartDigest().digestFor(UUID.randomUUID(), home.home().root()));
         ConsoleSitrep console = PresenterFixtures.sitrepConsolePresenter().present(fleet, TestHome.START, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT,

@@ -75,14 +75,9 @@ What waits on the captain is every open decision, whatever holds or blocks its t
 A task that is dropped or finished no longer blocks any other task ([task-intake](decisions/task-intake.md)).
 
 ```sh
-edi turn done --project harness Fitted the lamp      # records one of the turn's items for the sitrep
-edi turn next Test the lamp                         # records what comes next
-edi turn record - < turn.json                       # records several of the turn's items at once
-edi sitrep                                          # the boxed overview, read-only, with the turn's recorded items
+edi sitrep        # the boxed overview, read-only
 ```
 
-A turn is `{"done": [{"projects", "text"}], "next": [{"projects", "text"}], "tasks": {"<task>": {"text", "state", "projects"}}}`, every part optional.
-The items a turn records are forgotten when the next turn starts.
 Inside tmux the report fits the pane it runs in ([captain-report](decisions/captain-report.md)).
 Every captain-facing card and report is linted for internal labels ([captain-facing-voice](decisions/captain-facing-voice.md)).
 Every time a report, a decision list or a presence line shows is in the machine's own time zone, such as "Answered 2026-10-22 11:14 CEST", while the store, the event log and every API keep UTC instants ([time-zones](decisions/time-zones.md)).

@@ -8,7 +8,7 @@ import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.ParentCommand;
 
-@Command(name = "sitrep", description = "Prints the situation report: the boxed captain report, read-only, with the items this turn recorded with edi turn.")
+@Command(name = "sitrep", description = "Prints the situation report: the boxed captain report, read-only.")
 final class SitrepCommand implements Callable<Integer> {
 
     private static final int ANSWERED = 0;

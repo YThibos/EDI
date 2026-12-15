@@ -26,7 +26,6 @@ import picocli.CommandLine.Spec;
             DownCommand.class,
             HealthCommand.class,
             UpdateCommand.class,
-            TurnCommand.class,
             SitrepCommand.class,
             ConsoleCommand.class,
             TaskCommand.class,

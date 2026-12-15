@@ -25,7 +25,6 @@ import io.github.ythibos.edi.testing.WorkerFixtures;
 import io.github.ythibos.edi.web.PresenterFixtures;
 import io.github.ythibos.edi.web.report.CaptainReport;
 import io.github.ythibos.edi.web.report.ReportWidth;
-import io.github.ythibos.edi.domain.report.Turn;
 import io.github.ythibos.edi.web.text.Moments;
 
 class PresenceTextsTest {
@@ -97,6 +96,6 @@ class PresenceTextsTest {
     }
 
     private static String report(TestHome home, Presence presence, UnreadableCalendar unreadable) {
-        return PresenterFixtures.captainReportPresenter().text(new CaptainReport(home.fleetSnapshot().snapshot(), Turn.NONE, ReportWidth.standard(), presence, unreadable, null));
+        return PresenterFixtures.captainReportPresenter().text(new CaptainReport(home.fleetSnapshot().snapshot(), ReportWidth.standard(), presence, unreadable, null));
     }
 }

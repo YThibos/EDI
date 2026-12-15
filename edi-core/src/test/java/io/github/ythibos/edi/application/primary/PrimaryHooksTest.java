@@ -1,14 +1,12 @@
 package io.github.ythibos.edi.application.primary;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -30,9 +28,6 @@ import io.github.ythibos.edi.domain.primary.SessionProcess;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.Standing;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
-import io.github.ythibos.edi.domain.report.TaskWording;
-import io.github.ythibos.edi.domain.report.Turn;
-import io.github.ythibos.edi.domain.report.TurnItem;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskKind;
@@ -238,7 +233,7 @@ class PrimaryHooksTest {
     }
 
     @Test
-    void endsATurnThatRaisedADecisionRecordedItemsAndHandledAWorkersDoneWithoutHoldingTheStop() {
+    void endsATurnThatRaisedADecisionAndHandledAWorkersDoneWithoutHoldingTheStop() {
         Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queued("fit-lamp", TaskKind.CAPTAIN, "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
         UUID primary = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
@@ -247,47 +242,17 @@ class PrimaryHooksTest {
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "The lamp is fitted.");
         home.addTask().add(Intakes.ship("fit-bell", "Fit the brass bell"), Actor.PRIMARY);
         home.raiseDecision().raise(TaskReference.parse("fit-bell"), Cards.card("Which bell?"), Actor.PRIMARY);
-        home.recordTurnItems().record(primary, new Turn(List.of(new TurnItem(List.of("harness"), "Queued the brass bell")),
-                List.of(new TurnItem(List.of("harness"), "Hang the bell")), Map.of()));
 
         assertThat(home.primaryHooks().stopping(primary)).isEqualTo(TurnEnd.ENDS);
     }
 
     @Test
-    void endsAPlainTurnThatRecordedNothingAndChangedNoStateWithoutHoldingTheStop() {
+    void endsAPlainTurnThatChangedNoStateWithoutHoldingTheStop() {
         UUID primary = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
         home.primaryHooks().promptSubmitted(primary, "How does the lamp work?");
 
         assertThat(home.primaryHooks().stopping(primary)).isEqualTo(TurnEnd.ENDS);
-    }
-
-    @Test
-    void recordsATurnsItemsOneByOneAndForgetsThemWhenTheNextTurnStarts() {
-        UUID primary = UUID.randomUUID();
-        home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(primary, "What did the lamp review say?");
-        TurnItem read = new TurnItem(List.of("harness"), "Read the lamp's review");
-        TurnItem fix = new TurnItem(List.of("harness"), "Fix the lamp's wiring");
-        TurnItem test = new TurnItem(List.of(), "Test the wiring by hand");
-
-        home.recordTurnItems().record(primary, new Turn(List.of(read), List.of(), Map.of()));
-        home.recordTurnItems().record(primary, new Turn(List.of(), List.of(fix), Map.of()));
-        Turn recorded = home.recordTurnItems().record(primary, new Turn(List.of(), List.of(test), Map.of("fit-lamp", new TaskWording(null, "wired", null))));
-        home.primaryHooks().promptSubmitted(primary, "Thanks.");
-
-        assertThat(recorded).isEqualTo(new Turn(List.of(read), List.of(fix, test), Map.of("fit-lamp", new TaskWording(null, "wired", null))));
-        assertThat(home.turnItems().recordedIn(primary)).isEqualTo(Turn.NONE);
-    }
-
-    @Test
-    void refusesToRecordItemsBeforeTheSessionHasATurn() {
-        UUID primary = UUID.randomUUID();
-        home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-        Turn items = new Turn(List.of(new TurnItem(List.of(), "Read the review")), List.of(), Map.of());
-
-        assertThatThrownBy(() -> home.recordTurnItems().record(primary, items)).isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("This Claude Code session has no turn open yet; its items are recorded once a message or a wake starts one.");
     }
 
     private void recordAnAnswerThatNeverReachedTheWorker(DecisionNumber number) {

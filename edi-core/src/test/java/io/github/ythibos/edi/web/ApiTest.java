@@ -357,14 +357,14 @@ class ApiTest {
         String number = post("/api/tasks/api-buoy/decision", """
                 {"title":"Which buoy colour?","context":"","options":[{"key":"A","text":"Red"}],"recommend":{"key":"A","why":"it shows"}}""", TEXT)
                 .body().strip();
-        HttpResponse<String> sitrep = get("/api/report?paneWidth=90", TEXT);
+        HttpResponse<String> sitrep = send(inSession(primary, "/api/report?paneWidth=90", TEXT).GET());
         HttpResponse<String> asJson = get("/api/report", JSON);
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
 
         assertThat(sitrep.statusCode()).isEqualTo(200);
         assertThat(sitrep.body().lines().findFirst().orElseThrow()).startsWith("╔══ NEEDS YOUR DECISION ══ ").hasSize(88);
-        assertThat(sitrep.body()).contains("║  %-6sWhich buoy colour?\n".formatted(number), "\nDONE THIS TURN  (0)\n", "  Nothing finished this turn\n", "\nONGOING  (");
-        assertThat(asJson.body()).contains("\"fleet\":{", "\"turn\":{\"done\":[]", "\"width\":{\"columns\":120}");
+        assertThat(sitrep.body()).contains("║  %-6sWhich buoy colour?\n".formatted(number), "\nONGOING  (").doesNotContain("THIS TURN", "\nNEXT\n");
+        assertThat(asJson.body()).contains("\"fleet\":{", "\"width\":{\"columns\":120}").doesNotContain("\"turn\"");
     }
 
     @Test
@@ -374,46 +374,7 @@ class ApiTest {
     }
 
     @Test
-    void carriesTheItemsRecordedInTheSessionsTurnIntoItsSitrep() throws Exception {
-        UUID primary = UUID.randomUUID();
-        primaryHook(primary, "session-start", "{}");
-        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Moor the buoy.\"}");
-        HttpResponse<String> recorded = turnItemsInSession(primary, """
-                {"done":[{"projects":["harness"],"text":"Moored the buoy"}],"next":[],"tasks":{}}""");
-        HttpResponse<String> sitrep = send(inSession(primary, "/api/report", TEXT).GET());
-        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
-
-        assertThat(recorded.body()).isEqualTo("Recorded. This turn holds 1 done item and 0 next items; edi sitrep draws them.\n");
-
-        assertThat(sitrep.statusCode()).isEqualTo(200);
-        assertThat(sitrep.body().lines().findFirst().orElseThrow()).startsWith("╔══ NEEDS YOUR DECISION ══ ").hasSize(120);
-        assertThat(sitrep.body()).contains("\nDONE THIS TURN  (1)\n───────────────────\n  harness           • Moored the buoy\n", "\nONGOING  (")
-                .doesNotContain("Nothing finished this turn");
-    }
-
-    @Test
-    void countsATurnsRewordedTasksInItsAcknowledgement() throws Exception {
-        UUID primary = UUID.randomUUID();
-        primaryHook(primary, "session-start", "{}");
-        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Reword the anchor.\"}");
-        HttpResponse<String> recorded = turnItemsInSession(primary, """
-                {"tasks":{"api-anchor":{"text":"Weigh the anchor"}}}""");
-        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
-
-        assertThat(recorded.body())
-                .isEqualTo("Recorded. This turn holds 0 done items, 0 next items and 1 reworded task; edi sitrep draws them.\n");
-    }
-
-    @Test
-    void refusesAMalformedTurnOrParameterInOnePlainSentence() throws Exception {
-        UUID primary = UUID.randomUUID();
-        primaryHook(primary, "session-start", "{}");
-        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Moor the buoy.\"}");
-        assertRefusal(turnItemsInSession(primary, "{\"done\":[{\"text\":\"x\"}],\"extra\":1}"), 400, "The turn takes only done, next and tasks, not extra.");
-        assertRefusal(turnItemsInSession(primary, "[]"), 400, "The turn is one JSON object with done, next and tasks.");
-        assertRefusal(post("/api/turn", "{\"done\":[{\"text\":\"x\"}]}", TEXT), 403, "edi turn records the items of the primary's own turn, so it runs inside"
-                + " its Claude Code session, which names itself in CLAUDE_CODE_SESSION_ID.");
-        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+    void refusesAMalformedParameterInOnePlainSentence() throws Exception {
         assertRefusal(get("/api/report?paneWidth=wide", TEXT), 400, "The call's paneWidth parameter cannot be wide.");
         assertRefusal(get("/api/backlog?ready=maybe", TEXT), 400, "The call's ready parameter cannot be maybe.");
     }
@@ -696,15 +657,13 @@ class ApiTest {
     }
 
     @Test
-    void endsATurnThatRecordedItemsAndRaisedADecisionWithoutAReportBox() throws Exception {
+    void endsATurnThatRaisedADecisionWithoutAReportBox() throws Exception {
         UUID primary = UUID.randomUUID();
         primaryHook(primary, "session-start", "{\"source\":\"startup\"}");
         primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"What did the anchor survey say?\"}");
         post("/api/tasks", "{\"id\":\"api-survey\",\"kind\":\"captain\",\"title\":\"Choose the anchorage\"}", TEXT);
         post("/api/tasks/api-survey/decision", """
                 {"title":"Which anchorage?","context":"","options":[{"key":"A","text":"The north bay"}],"recommend":{"key":"A","why":"it shelters"}}""", TEXT);
-        turnItemsInSession(primary, "{\"done\":[{\"projects\":[\"harness\"],\"text\":\"Read the anchor survey\"}]}");
-        turnItemsInSession(primary, "{\"next\":[{\"projects\":[\"harness\"],\"text\":\"Weigh the anchor at dawn\"}]}");
 
         HttpResponse<String> present = primaryHook(primary, "stop", "{\"stop_hook_active\":false,\"last_assistant_message\":\"The survey is read.\"}");
         post("/api/presence", "{\"mode\":\"quiet\"}", TEXT);
@@ -1105,10 +1064,6 @@ class ApiTest {
 
     private static HttpResponse<String> answerInSession(UUID session, String number, String answer) throws Exception {
         return send(inSession(session, "/api/decisions/" + number + "/answer", TEXT).header("Content-Type", JSON).POST(BodyPublishers.ofString(answer)));
-    }
-
-    private static HttpResponse<String> turnItemsInSession(UUID session, String items) throws Exception {
-        return send(inSession(session, "/api/turn", TEXT).header("Content-Type", JSON).POST(BodyPublishers.ofString(items)));
     }
 
     private static HttpRequest.Builder waitIn(UUID session) throws IOException {

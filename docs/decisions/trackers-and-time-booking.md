@@ -97,3 +97,4 @@ When EDI talks to a second external tracker, JIRA retires REST version 2, or the
 - 01/12/2026: text EDI writes to a project's tracker never says "brief" either, which the vocabulary check gained with the publish guard ([publish-guard](publish-guard.md), EDI-331).
 - 02/12/2026: a ticket decision another answer named was offered a close as overtaken that the ticket choice refuses, so it is never closed that way and the wake offers the key, the drop or keeping it (EDI-273).
 - 03/12/2026: a merged task's story file is pushed to its JIRA ticket's description from the freshly fetched base branch, once, with its outcome in the line `edi merged` prints, on the captain's word of 12 November 2026 (EDI-264).
+- 14/12/2026: the turn report went from the chat, so a story push the tracker refused reaches the captain through the primary's reply, and the primary pushes it by hand from the wake that names it (EDI-385).

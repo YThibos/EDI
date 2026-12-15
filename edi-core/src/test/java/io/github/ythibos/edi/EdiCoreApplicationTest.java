@@ -75,7 +75,7 @@ class EdiCoreApplicationTest {
                         "console_sign_in", "decision", "decision_kept_open", "decision_option", "delivery", "dispatch", "dispatch_file", "event", "event_cursor", "health_sample",
                         "hold_notice", "inbox_message", "memory_check", "meta", "outage_entry", "pipeline_run", "plan", "plan_slice", "presence", "primary_session", "recovery_cost",
                         "rule_fired", "spark", "task",
-                        "task_cost", "task_dependency", "task_hold", "task_project", "task_review", "ticket_candidate", "ticket_proposal", "turn_item",
+                        "task_cost", "task_dependency", "task_hold", "task_project", "task_review", "ticket_candidate", "ticket_proposal",
                         "unplanned_ship", "validation", "validation_evidence", "validation_finding", "validation_publication", "validation_reviewer", "validation_stage", "wake",
                         "wake_stream", "work_key_sequence", "worker", "worker_notice", "workflow_status", "workflow_transition");
         assertThat(store.sql("pragma journal_mode").query(String.class).single()).isEqualToIgnoringCase("wal");

@@ -46,7 +46,7 @@ A worker status of `needs-decision` or `blocked` is addressed to the primary (`S
 The sitrep page reads one document, `edi-sitrep.v1`, from `SitrepConsolePresenter`: the decisions with what each stops, the boards, the reviews with the steps after their merge, the open steps after a merge, what is dealt with and waits for its tick, the usage-limit stop, at most ten landed and twenty charted tasks with their totals, the machine, the address word, the zone and the presence, so a 2 MB backlog gives a document of a few kilobytes.
 Each ongoing task (`ConsoleSitrep.Ongoing`) carries its work key from its intake as its own `key` field, null for an unkeyed task, and a title with a leading copy of that key taken off, together with the separator after it (spaces, a colon, a bar or a dash); the key counts as leading only when it ends where the title's word ends, so `EDI-31` never takes the start off a title beginning with `EDI-310`, and the match ignores case.
 The console's `OngoingList` shows the key first in the mono face and the ion colour, then the title, and an unkeyed task shows its title alone, with no placeholder.
-The primary records what its turn did with `edi turn`, one item at a time or as a small JSON document on standard input, and the sitrep merges the recorded items with the snapshot ([captain-report](captain-report.md)).
+The sitrep draws the snapshot alone, with nothing recorded by the primary's turn ([captain-report](captain-report.md)).
 
 ## Why
 
@@ -114,3 +114,4 @@ When a presenter needs data the snapshot cannot carry cheaply, the work board ne
 - 07/12/2026: on a project whose validation is EDI's, a changing request names what its validation of record still does (EDI-149).
 - 07/12/2026: an ongoing task carries its run of record (`OngoingTask.runOfRecord`), so on a project whose validation is EDI's the sitrep's activity reads "validation" and its stages at work, as it reads "pipeline" and its step elsewhere (EDI-149).
 - 14/12/2026: the turn report and the return brief went from the chat, so `WaitingOnTheCaptain.changingAgain` went with the hold-the-merge line it fed, and a worker question is no longer marked escalated (EDI-385).
+- 15/12/2026: the captain answered D187, so `edi turn` went and the sitrep draws the snapshot alone (EDI-385).

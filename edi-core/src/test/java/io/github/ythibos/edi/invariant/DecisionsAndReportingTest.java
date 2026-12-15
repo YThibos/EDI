@@ -77,9 +77,6 @@ import io.github.ythibos.edi.web.PresenterFixtures;
 import io.github.ythibos.edi.web.console.ConsoleSitrep;
 import io.github.ythibos.edi.web.report.CaptainReport;
 import io.github.ythibos.edi.web.report.ReportWidth;
-import io.github.ythibos.edi.domain.report.TaskWording;
-import io.github.ythibos.edi.domain.report.Turn;
-import io.github.ythibos.edi.domain.report.TurnItem;
 
 @DisplayName("4.4 Decisions and reporting")
 class DecisionsAndReportingTest {
@@ -133,15 +130,15 @@ class DecisionsAndReportingTest {
 
         @Test
         @Tag("adapter")
-        @DisplayName("AT-19 a decision absent from the turn input still renders in the report")
-        void anOpenDecisionRendersWithoutTurnInput() throws IOException {
+        @DisplayName("AT-19 a decision the later turns never mention still renders in the report")
+        void anOpenDecisionRendersWhileLaterTurnsNeverMentionIt() throws IOException {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY).continuingDecisionsFrom(MIGRATED_DECISION_SEQUENCE);
             home.addTask().add(captainItem("lamp-choice", "Choose the lamp"), Actor.PRIMARY);
             DecisionNumber open = raise(home, "lamp-choice", "Which lamp?");
 
             turnsThatNeverMentionTheDecision(home);
 
-            String report = captainReport(home, aTurnAboutOtherWork());
+            String report = captainReport(home);
             assertThat(report).contains("║  " + open + "   Which lamp?", "║        (A)  The simple way", "║        » Recommended: A - it is enough");
         }
 
@@ -155,7 +152,7 @@ class DecisionsAndReportingTest {
 
             DecisionNumber blocked = raise(home, "plan-timesheet", "Book on which ticket?");
 
-            assertThat(captainReport(home, Turn.NONE)).contains("╔══ NEEDS YOUR DECISION ══ 1 open ══", "║  " + blocked + "   Book on which ticket?",
+            assertThat(captainReport(home)).contains("╔══ NEEDS YOUR DECISION ══ 1 open ══", "║  " + blocked + "   Book on which ticket?",
                     "PARKED  (1)", "• " + blocked + " Book on which ticket? - blocked by Refuse the cleanup").doesNotContain("nothing open");
             assertThat(consoleSitrep(home).decisions()).extracting(ConsoleSitrep.Card::number).containsExactly(blocked.toString());
         }
@@ -177,7 +174,7 @@ class DecisionsAndReportingTest {
 
             assertThat(stillWaitingFor).isEqualTo(new TaskId("choose-drill"));
             assertThat(home.tasks().get(new TaskId("plan-timesheet")).intake().blockedBy()).isEmpty();
-            assertThat(captainReport(home, Turn.NONE)).contains("║  " + timesheet + "   Book on which ticket?").doesNotContain("blocked by", "PARKED");
+            assertThat(captainReport(home)).contains("║  " + timesheet + "   Book on which ticket?").doesNotContain("blocked by", "PARKED");
         }
 
         @Test
@@ -191,12 +188,12 @@ class DecisionsAndReportingTest {
             home.boardHost().holdsTheNextPollOpen();
 
             Board armed = home.armBoard().arm(scout.id(), TaskReference.parse("survey-lamps"), board, BoardRounds.asking(3));
-            String posted = captainReport(home, Turn.NONE);
+            String posted = captainReport(home);
             List<ConsoleSitrep.Board> postedOnTheConsole = consoleSitrep(home).boards();
             home.receiveBoardFeedback().receive(armed.id(), new BoardFeedback.Answered(List.of(typed("Brass, and keep the oil lamp.")), false));
-            String answered = captainReport(home, Turn.NONE);
+            String answered = captainReport(home);
             home.armBoard().arm(scout.id(), TaskReference.parse("survey-lamps"), board, BoardRounds.asking(1));
-            String postedAgain = captainReport(home, Turn.NONE);
+            String postedAgain = captainReport(home);
 
             String waiting = "║  Board for Work on survey-lamps: 3 questions waiting at " + BoardRounds.LINK + "\n";
             assertThat(posted).contains("NEEDS YOUR DECISION ══ 1 open", waiting);
@@ -223,7 +220,7 @@ class DecisionsAndReportingTest {
             home.armBoard().arm(scout.id(), TaskReference.parse("survey-lamps"), board,
                     new BoardRound(BoardRounds.LINK, 2, List.of(), new BoardCard("lamp", card("Which lamp?"))));
             DecisionNumber lamp = home.decisions().ofTask(new TaskId("survey-lamps")).orElseThrow().number();
-            String report = captainReport(home, Turn.NONE);
+            String report = captainReport(home);
             ConsoleSitrep console = consoleSitrep(home);
 
             assertThat(report).contains(
@@ -249,7 +246,7 @@ class DecisionsAndReportingTest {
 
             ConsoleSitrep console = consoleSitrep(home);
 
-            assertThat(captainReport(home, Turn.NONE)).contains("NEEDS YOUR DECISION ══ 2 open");
+            assertThat(captainReport(home)).contains("NEEDS YOUR DECISION ══ 2 open");
             assertThat(digestOf(home)).contains("Waiting on the captain (2)\n");
             assertThat(console.decisions()).isEmpty();
             assertThat(console.boards()).flatExtracting(ConsoleSitrep.Board::decisions).extracting(ConsoleSitrep.BoardDecision::title)
@@ -268,11 +265,11 @@ class DecisionsAndReportingTest {
             home.boardHost().holdsTheNextPollOpen();
 
             home.armBoard().arm(scout.id(), TaskReference.parse("survey-lamps"), board, BoardRounds.asking(0, lamp));
-            String boundOnly = captainReport(home, Turn.NONE);
+            String boundOnly = captainReport(home);
             String boundOnlyDigest = PresenterFixtures.sessionStartDigestText().text(home.sessionStartDigest().digestFor(UUID.randomUUID(), home.home().root()));
             home.workers().update(home.workers().get(scout.id()).orElseThrow().retired(TestHome.START));
             home.postBoardRound().post(board, BoardRounds.LINK, 2, Actor.PRIMARY);
-            String posted = captainReport(home, Turn.NONE);
+            String posted = captainReport(home);
 
             assertThat(boundOnly).contains("NEEDS YOUR DECISION ══ 1 open",
                     "║  Board for Work on survey-lamps: waiting at " + BoardRounds.LINK + "\n║        " + lamp + "   Which lamp?\n║\n");
@@ -292,14 +289,14 @@ class DecisionsAndReportingTest {
             StatusKey reviewGate = new StatusKey("nm-01RUN-review");
             home.recordStatus().report(worker.id(), StatusState.NEEDS_DECISION, reviewGate, null, "Fix the review finding or skip it?");
 
-            String report = captainReport(home, Turn.NONE);
+            String report = captainReport(home);
             ConsoleSitrep.Ongoing asked = consoleSitrep(home).ongoing().getFirst();
             home.steerWorker().steer(TaskReference.parse("fit-lamp"), "Fix it.", reviewGate, Actor.PRIMARY);
             ConsoleSitrep.Ongoing steered = consoleSitrep(home).ongoing().getFirst();
             home.workerInbox().read(worker.id());
             home.workerInbox().acknowledge(worker.id(), 1);
             ConsoleSitrep.Ongoing settled = consoleSitrep(home).ongoing().getFirst();
-            String settledReport = captainReport(home, Turn.NONE);
+            String settledReport = captainReport(home);
 
             assertThat(report).contains("nothing open", "Waiting on EDI: Work on fit-lamp", "Asks, in the worker's words: \"Fix the review finding or skip it?\"")
                     .doesNotContain("Nothing waiting on you");
@@ -319,10 +316,10 @@ class DecisionsAndReportingTest {
             home.workers().update(home.workers().get(worker.id()).orElseThrow().reported(new StatusReport(StatusState.DONE, null, null, "Fitted."), TestHome.START));
             Handovers.delivered(home, worker.id());
 
-            String report = captainReport(home, Turn.NONE);
+            String report = captainReport(home);
             List<ConsoleSitrep.Review> onTheConsole = consoleSitrep(home).reviews();
             home.deliveries().save(home.deliveries().of(worker.id().task()).orElseThrow().observed(request(MergeRequestState.MERGED), new BaseBranch("main"), TestHome.START));
-            String merged = captainReport(home, Turn.NONE);
+            String merged = captainReport(home);
 
             assertThat(report).contains("NEEDS YOUR DECISION ══ 1 open", "║  Ready for your review: Work on fit-lamp - " + REQUEST + "\n");
             assertThat(onTheConsole).containsExactly(new ConsoleSitrep.Review("fit-lamp", "Work on fit-lamp", List.of("harness"), REQUEST, null,
@@ -341,12 +338,12 @@ class DecisionsAndReportingTest {
             home.workers().update(home.workers().get(worker.id()).orElseThrow().reported(new StatusReport(StatusState.DONE, null, null, "Fitted."), TestHome.START));
             Handovers.delivered(home, worker.id());
 
-            String report = captainReport(home, Turn.NONE);
+            String report = captainReport(home);
             String digest = digestOf(home);
             List<ConsoleSitrep.Review> onTheConsole = consoleSitrep(home).reviews();
             home.deliveries().save(home.deliveries().of(worker.id().task()).orElseThrow().observed(request(MergeRequestState.MERGED, "slice/lamps"),
                     new BaseBranch("main"), TestHome.START));
-            String merged = captainReport(home, Turn.NONE).replaceAll("\n[║ ]*", " ");
+            String merged = captainReport(home).replaceAll("\n[║ ]*", " ");
             String mergedDigest = digestOf(home);
             ConsoleSitrep mergedOnTheConsole = consoleSitrep(home);
 
@@ -358,7 +355,7 @@ class DecisionsAndReportingTest {
                     + " once slice/lamps lands on the base and its worker is stopped, edi cleanup fit-lamp retires it";
             assertThat(merged).doesNotContain("Ready for your review");
             assertThat(between(merged, "ONGOING", "FINISHING")).doesNotContain("fit-lamp");
-            assertThat(between(merged, "FINISHING", "NEXT")).contains("Work on fit-lamp - delivered: " + mergedElsewhere);
+            assertThat(from(merged, "FINISHING")).contains("Work on fit-lamp - delivered: " + mergedElsewhere);
             assertThat(mergedDigest).contains("Finishing (1)\n  delivered  fit-lamp  " + mergedElsewhere + "\n");
             assertThat(mergedOnTheConsole.ongoing()).isEmpty();
             assertThat(mergedOnTheConsole.finishing()).singleElement().satisfies(finishing -> {
@@ -377,7 +374,7 @@ class DecisionsAndReportingTest {
             home.deliveries().save(Delivery.of(worker.id().task(), request(MergeRequestState.OPEN, "slice/lamps"), new BaseBranch("main"), TestHome.START));
             home.pipelineRuns().save(worker.id().task(), new PipelineRun("01RUN", "running", "review", false, "abc123", REQUEST, false), TestHome.START);
 
-            String report = captainReport(home, Turn.NONE);
+            String report = captainReport(home);
             ConsoleSitrep onTheConsole = consoleSitrep(home);
 
             String target = "targets slice/lamps, not the base: merging it does not land the work";
@@ -399,14 +396,14 @@ class DecisionsAndReportingTest {
             home.pipelineRuns().save(worker.id().task(), new PipelineRun("01RUN", "running", "review", false, "abc123", REQUEST, false), TestHome.START);
             home.steerWorker().steer(TaskReference.parse("fit-lamp"), "Amend the record too.", null, Actor.PRIMARY);
 
-            String report = captainReport(home, Turn.NONE);
+            String report = captainReport(home);
             ConsoleSitrep onTheConsole = consoleSitrep(home);
             String digest = digestOf(home);
             home.pipelineRuns().save(worker.id().task(), new PipelineRun("01RUN", "completed", null, false, "abc123", REQUEST, false), TestHome.START);
             home.workerInbox().acknowledge(worker.id(), 1);
-            String acknowledged = captainReport(home, Turn.NONE);
+            String acknowledged = captainReport(home);
             Handovers.delivered(home, worker.id());
-            String settled = captainReport(home, Turn.NONE);
+            String settled = captainReport(home);
 
             String why = "a steer was sent; its pipeline is still at work in its review step; steer 1 not acknowledged";
             assertThat(report).contains("nothing open").doesNotContain("Ready for your review").doesNotContain("hold the merge");
@@ -434,12 +431,12 @@ class DecisionsAndReportingTest {
             home.pipelineRuns().save(worker.id().task(), watching, TestHome.START);
             Handovers.observedOnTheForge(home, worker.id().task());
 
-            String report = captainReport(home, Turn.NONE);
+            String report = captainReport(home);
             ConsoleSitrep onTheConsole = consoleSitrep(home);
             String digest = digestOf(home);
             home.pipelineRuns().save(worker.id().task(), watching.withChecksPassed(false), TestHome.START);
             Handovers.observedOnTheForge(home, worker.id().task());
-            String fixing = captainReport(home, Turn.NONE);
+            String fixing = captainReport(home);
             ConsoleSitrep fixingOnTheConsole = consoleSitrep(home);
             String fixingDigest = digestOf(home);
 
@@ -473,7 +470,7 @@ class DecisionsAndReportingTest {
             String refusal = "commit b30e15a9f1c2 the worker's words: \"Varnish the mast\" is not in origin/main";
             home.events().record(new CleanupRefused(mast.id().task(), List.of(refusal)), Actor.CORE, TestHome.START);
 
-            String report = captainReport(home, Turn.NONE).replaceAll("\n[║ ]*", " ");
+            String report = captainReport(home).replaceAll("\n[║ ]*", " ");
             ConsoleSitrep onTheConsole = consoleSitrep(home);
             String digest = digestOf(home);
 
@@ -482,7 +479,7 @@ class DecisionsAndReportingTest {
                     .doesNotContain("tune-horn").doesNotContain("survey-lamps").doesNotContain("paint-mast");
             assertThat(between(report, "ONGOING", "FINISHING")).contains("Work on tune-horn")
                     .doesNotContain("fit-lamp").doesNotContain("survey-lamps").doesNotContain("paint-mast");
-            assertThat(between(report, "FINISHING", "NEXT")).contains("Work on survey-lamps - report ready").contains("Work on paint-mast - not landed: " + notLanded)
+            assertThat(from(report, "FINISHING")).contains("Work on survey-lamps - report ready").contains("Work on paint-mast - not landed: " + notLanded)
                     .doesNotContain("fit-lamp").doesNotContain("tune-horn");
             assertThat(onTheConsole.reviews()).extracting(ConsoleSitrep.Review::task).containsExactly("fit-lamp");
             assertThat(onTheConsole.ongoing()).extracting(ConsoleSitrep.Ongoing::task).containsExactly("tune-horn");
@@ -502,12 +499,12 @@ class DecisionsAndReportingTest {
             reportDone(home, lamp);
             home.inOneTransaction(() -> home.steerWorker().baseMovedUnder(lamp.id().task(), WorkKey.parse("HRN-3"), anotherRequestMergedIntoMain(), Actor.CORE, TestHome.START));
 
-            String report = captainReport(home, Turn.NONE).replaceAll("\n[║ ]*", " ");
+            String report = captainReport(home).replaceAll("\n[║ ]*", " ");
             ConsoleSitrep onTheConsole = consoleSitrep(home);
             String digest = digestOf(home);
 
             String why = "its base moved; steer 1 not acknowledged";
-            assertThat(between(report, "ONGOING", "NEXT")).contains("Work on fit-lamp - changing, back to you when it is ready (" + why + ") - " + REQUEST);
+            assertThat(from(report, "ONGOING")).contains("Work on fit-lamp - changing, back to you when it is ready (" + why + ") - " + REQUEST);
             assertThat(between(report, "", "ONGOING")).doesNotContain("fit-lamp");
             assertThat(onTheConsole.reviews()).isEmpty();
             assertThat(onTheConsole.finishing()).isEmpty();
@@ -531,6 +528,10 @@ class DecisionsAndReportingTest {
             return report.substring(report.indexOf(from), report.indexOf(to));
         }
 
+        private static String from(String report, String section) {
+            return report.substring(report.indexOf(section));
+        }
+
         private void turnsThatNeverMentionTheDecision(TestHome home) {
             home.addTask().add(ship("lamp-fitting", "Fit the lamp"), Actor.PRIMARY);
             home.clock().advance(Duration.ofHours(1));
@@ -539,13 +540,6 @@ class DecisionsAndReportingTest {
             home.addTask().add(captainItem("paint-choice", "Choose the paint"), Actor.PRIMARY);
             raise(home, "paint-choice", "Which paint?");
             answer(home, new DecisionNumber(59));
-        }
-
-        private static Turn aTurnAboutOtherWork() {
-            return new Turn(
-                    List.of(new TurnItem(List.of("harness"), "Fitted the lamp bracket")),
-                    List.of(new TurnItem(List.of(), "Choose the paint colour")),
-                    Map.of("lamp-fitting", new TaskWording("Fit the brass lamp", "waiting for the ladder", null)));
         }
 
         private static String digestOf(TestHome home) {
@@ -601,7 +595,7 @@ class DecisionsAndReportingTest {
             assertThat(recorded.interpretation()).isEqualTo("Fit the simple lamp; the oil lamp stays in the store.");
             assertThat(recorded.answeredAt()).isEqualTo(TestHome.START.plus(Duration.ofMinutes(5)));
             assertThat(home.decisionList().open().decisions()).isEmpty();
-            String report = captainReport(home, Turn.NONE);
+            String report = captainReport(home);
             assertThat(onlyTheDecisionZoneOf(report)).doesNotContain(number.toString(), "Which lamp?").contains("nothing open");
             assertThat(report).contains("DEALT WITH, WAITING FOR YOUR TICK  (1)", number + " Which lamp? - answered");
         }
@@ -622,7 +616,7 @@ class DecisionsAndReportingTest {
             assertThat(recorded.channel()).isEqualTo(AnswerChannel.CONSOLE);
             assertThat(home.jdbc().sql("select actor from event where type = 'DecisionAnswered'").query(String.class).single()).isEqualTo("captain");
             assertThat(home.wakes().unacknowledged()).extracting(queued -> queued.wake().kind()).containsExactly(WakeKind.DECISION_ANSWERED);
-            assertThat(onlyTheDecisionZoneOf(captainReport(home, Turn.NONE))).doesNotContain(number.toString()).contains("nothing open");
+            assertThat(onlyTheDecisionZoneOf(captainReport(home))).doesNotContain(number.toString()).contains("nothing open");
         }
     }
 
@@ -631,7 +625,7 @@ class DecisionsAndReportingTest {
     class TheReplyCarriesTheTurn {
 
         @Test
-        @DisplayName("AT-21 the primary's Stop hook adds no report to a turn that raised a decision and recorded items, so the reply is the turn's only word")
+        @DisplayName("AT-21 the primary's Stop hook adds no report to a turn that raised a decision, so the reply is the turn's only word")
         void theStopHookAddsNoReport() throws IOException {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
             UUID primary = UUID.randomUUID();
@@ -639,8 +633,6 @@ class DecisionsAndReportingTest {
             home.primaryHooks().promptSubmitted(primary, "Queue the brass lamp.");
             home.addTask().add(ship("fit-lamp", "Fit the brass lamp"), Actor.PRIMARY);
             home.raiseDecision().raise(TaskReference.parse("fit-lamp"), card("Which lamp?"), Actor.PRIMARY);
-            home.recordTurnItems().record(primary, new Turn(List.of(new TurnItem(List.of("harness"), "Queued the brass lamp")),
-                    List.of(new TurnItem(List.of("harness"), "Fit it once you choose")), Map.of()));
 
             assertThat(home.primaryHooks().stopping(primary)).isEqualTo(TurnEnd.ENDS);
         }
@@ -703,8 +695,8 @@ class DecisionsAndReportingTest {
         return MessageTemplates.javaTemplatesIn("WakeDigestText.java", code).stream().flatMap(template -> ThirdPersonSelf.in(template.text()).stream()).toList();
     }
 
-    private static String captainReport(TestHome home, Turn turn) {
-        return PresenterFixtures.captainReportPresenter().text(new CaptainReport(home.fleetSnapshot().snapshot(), turn, ReportWidth.standard(), Presence.presentSince(TestHome.START),
+    private static String captainReport(TestHome home) {
+        return PresenterFixtures.captainReportPresenter().text(new CaptainReport(home.fleetSnapshot().snapshot(), ReportWidth.standard(), Presence.presentSince(TestHome.START),
                 null, null));
     }
 

@@ -36,6 +36,6 @@ The register you keep at every personality is in your anchor's Voice section; th
 
 I-22 is the rule; the table above is its translation.
 
-- `edi decision raise` and `edi turn` refuse a card or turn item that carries an internal label.
+- `edi decision raise` refuses a card that carries an internal label.
 - Text inside double quotes, code spans, URLs and paths is left alone, so quote a name when it is one.
 - The refusal names the label and the words to use instead; rewrite and run the command again.

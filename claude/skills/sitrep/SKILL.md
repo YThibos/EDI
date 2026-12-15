@@ -14,12 +14,12 @@ The chat carries no report of its own: what waits on the captain is here and on 
 
 ## Plain `/sitrep`
 
-1. Run `edi sitrep`; it draws the items this turn recorded with `edi turn done|next` before it in its done and next.
+1. Run `edi sitrep`.
 2. Answer with one plain line to the captain, then the output verbatim in one fenced block.
 
 ## `/sitrep board`
 
-1. Run `edi sitrep --board`: it prints the same report, with the items this turn recorded, opens the console's sitrep page in the captain's browser and prints its address.
+1. Run `edi sitrep --board`: it prints the same report, opens the console's sitrep page in the captain's browser and prints its address.
 2. Answer with one plain line, the report verbatim in one fenced block, then the page's address on its own line.
 3. If the page could not be opened, say so and give the sign-in address it printed.
 

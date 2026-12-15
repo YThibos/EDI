@@ -12,7 +12,6 @@ import io.github.ythibos.edi.adapter.process.ProcessTable;
 import io.github.ythibos.edi.adapter.store.CaptainMessageStore;
 import io.github.ythibos.edi.adapter.store.PrimarySessionStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
-import io.github.ythibos.edi.adapter.store.TurnItemStore;
 import io.github.ythibos.edi.adapter.store.WakeStore;
 import io.github.ythibos.edi.application.decision.OvertakenDecisions;
 import io.github.ythibos.edi.application.decision.UndeliveredAnswersQuery;
@@ -48,7 +47,6 @@ public class PrimaryHooks {
     private final CaptainMessageStore captainMessages;
     private final ChangePresence presence;
     private final TaskStore tasks;
-    private final TurnItemStore turnItems;
     private final ProcessTable processes;
     private final WakeStreams streams;
     private final WakeStore wakes;
@@ -61,7 +59,7 @@ public class PrimaryHooks {
     private final TransactionTemplate transaction;
 
     public PrimaryHooks(PrimarySessionStore sessions, PrimarySessions roles, CaptainMessageStore captainMessages, ChangePresence presence, TaskStore tasks,
-            TurnItemStore turnItems, ProcessTable processes, WakeStreams streams, WakeStore wakes, WorkerRuntime runtime, FiredRules firedRules,
+            ProcessTable processes, WakeStreams streams, WakeStore wakes, WorkerRuntime runtime, FiredRules firedRules,
             UndeliveredAnswersQuery undeliveredAnswers, OvertakenDecisions overtaken, RecordTheCaptainsLook captainsLook, Clock clock,
             TransactionTemplate transaction) {
         this.sessions = sessions;
@@ -69,7 +67,6 @@ public class PrimaryHooks {
         this.captainMessages = captainMessages;
         this.presence = presence;
         this.tasks = tasks;
-        this.turnItems = turnItems;
         this.processes = processes;
         this.streams = streams;
         this.wakes = wakes;
@@ -94,7 +91,6 @@ public class PrimaryHooks {
             Prompt prompt = new Prompt(text);
             PrimarySession session = registered(id, now).promptSubmitted(prompt, now);
             sessions.save(session);
-            turnItems.clear(id);
             if (prompt.isTypedByTheCaptain()) {
                 captainTyped(session, prompt, now);
             }
@@ -192,7 +188,6 @@ public class PrimaryHooks {
     private void ended(PrimarySession session) {
         Instant now = clock.now();
         sessions.save(session.ended(now));
-        turnItems.clear(session.id());
         wakes.acknowledgeDeliveredTo(session.id(), now);
     }
 }
