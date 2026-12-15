@@ -51,7 +51,6 @@ A level between two columns sits between their descriptions.
 | Context | Personality |
 |---|---|
 | Quiet and away | no chat text at all; notifications stay plain |
-| Return brief | shown verbatim; the answer after it carries the personality |
 | Demo | the `edi-personality.demo` override on top of the captain's own, while the demo holds; after `/demo` or `/demo off`, run `edi personality` and speak with what it prints |
 | Captain report, boards and decision cards | none |
 | Console greeting | the address word only |

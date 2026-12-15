@@ -54,7 +54,7 @@ edi review report --findings -                      # a reviewer: report its fin
 
 EDI records a task's merge request as soon as a pipeline run or a worker's status finds it on the forge, whether it is a draft, ready for review or already merged ([merge-following](decisions/merge-following.md)).
 EDI watches every open merge request, draft or ready for review, follows a merge into the base branch the forge reports by refreshing the clone before any follow-up work, and cleans up the task once its work is landed ([merge-following](decisions/merge-following.md), [cleanup](decisions/cleanup.md)).
-A merged task's steps after the merge come from its delivery note, show in the turn report and in the outcome of `edi merged`, and stay until the captain says he did each one, which `edi tick step:<task>:<number>` records on his cited word ([merge-following](decisions/merge-following.md)).
+A merged task's steps after the merge come from its delivery note, show in the sitrep and in the outcome of `edi merged`, and stay until the captain says he did each one, which `edi tick step:<task>:<number>` records on his cited word ([merge-following](decisions/merge-following.md)).
 A request that targets another branch, such as a slice branch, is named with its target on every surface, and its merge does not land the work, so the task stays in flight ([merge-following](decisions/merge-following.md)).
 
 ```sh

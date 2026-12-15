@@ -90,9 +90,9 @@ class GardeningSkillTest {
                 + "\"questionToAnswerMinutes\":25,\"reviewRoundsPerRequest\":3.5,\"doneToLandedMinutes\":90,\"defectsAfterMerge\":1}");
         assertThat(gathered.at("/outcomes/previous").toString()).isEqualTo("{\"captainsCorrections\":1,\"captainsDisagreements\":0,\"captainsQuestions\":0,"
                 + "\"questionToAnswerMinutes\":4,\"reviewRoundsPerRequest\":null,\"doneToLandedMinutes\":null,\"defectsAfterMerge\":0}");
-        assertThat(gathered.at("/routines/week/routines/turn report rendering").asInt()).isEqualTo(2);
+        assertThat(gathered.at("/routines/week/routines/steering and notes").asInt()).isEqualTo(2);
         assertThat(gathered.at("/routines/week/routines/worker inspection (list, peek, task show)").asInt()).isEqualTo(10);
-        assertThat(gathered.at("/routines/previous/routines/turn report rendering").asInt()).isEqualTo(1);
+        assertThat(gathered.at("/routines/previous/routines/steering and notes").asInt()).isEqualTo(1);
         assertThat(gathered.at("/routines/week/signals/stop-hook blocks").asInt()).isEqualTo(1);
         assertThat(gathered.at("/routines/week/toolCalls").asInt()).isEqualTo(12);
     }
@@ -203,7 +203,7 @@ class GardeningSkillTest {
         event("2026-10-07T10:04:00Z", "primary", "SteerSent", "fit-lamp", "{\"number\":1,\"resolves\":\"bulb\"}");
         fires("2026-10-07T09:00:00Z", "guard.forced-push", "refused");
         captainWrites("2026-10-07T11:00:00Z", "I said bayonet.");
-        primaryRuns("2026-10-07T11:01:00Z", "edi report --turn -");
+        primaryRuns("2026-10-07T11:01:00Z", "edi steer fit-lamp -");
     }
 
     private void aQuestionLeftOpenAndAGateParked() {
@@ -261,15 +261,15 @@ class GardeningSkillTest {
         captainWrites("2026-10-15T12:00:00Z", "(?) \"I parked the hull\" - why?");
         captainWrites("2026-10-15T12:05:00Z", "Paint the hull blue.");
         appendLine("{\"type\":\"user\",\"uuid\":\"hook-1\",\"timestamp\":\"2026-10-15T12:06:00Z\",\"sessionId\":\"" + SESSION
-                + "\",\"isMeta\":true,\"message\":{\"role\":\"user\",\"content\":\"Stop hook feedback:\\nRender the turn report.\"}}");
+                + "\",\"isMeta\":true,\"message\":{\"role\":\"user\",\"content\":\"Stop hook feedback:\\nStart edi wait --follow.\"}}");
         appendLine("{\"type\":\"user\",\"uuid\":\"summary-1\",\"timestamp\":\"2026-10-15T12:07:00Z\",\"sessionId\":\"" + SESSION
                 + "\",\"isCompactSummary\":true,\"message\":{\"role\":\"user\",\"content\":\"This session is being continued; I said a lot.\"}}");
         for (int time = 0; time < 5; time++) {
             primaryRuns("2026-10-16T1" + time + ":00:00Z", "edi worker list");
             primaryRuns("2026-10-16T1" + time + ":01:00Z", "edi task show fit-lamp");
         }
-        primaryRuns("2026-10-17T11:00:00Z", "edi report --turn -");
-        primaryRuns("2026-10-17T11:05:00Z", "cd /tmp && edi report --turn -");
+        primaryRuns("2026-10-17T11:00:00Z", "edi steer fit-lamp -");
+        primaryRuns("2026-10-17T11:05:00Z", "cd /tmp && edi task note fit-lamp -");
     }
 
     private void hygieneDrifting() throws IOException {

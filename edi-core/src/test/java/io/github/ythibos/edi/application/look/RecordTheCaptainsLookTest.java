@@ -30,37 +30,37 @@ class RecordTheCaptainsLookTest {
     }
 
     @Test
-    void recordsTheLookAtTheReportShownAtTheEndOfATurnTheCaptainTyped() {
+    void recordsTheLookAtTheSitrepShownInATurnTheCaptainTyped() {
         UUID session = startedSession();
         home.primaryHooks().promptSubmitted(session, "How is the lamp?");
         home.clock().advance(Duration.ofMinutes(2));
 
-        home.primaryHooks().reportRendered(session);
+        home.primaryHooks().sitrepShown(session);
 
         assertThat(home.captainsLooks().latest()).contains(new CaptainsLook(LookSource.REPORT, home.clock().now()));
     }
 
     @Test
-    void recordsNoLookForAReportShownInATurnAWakeOrANoticeBegan() {
+    void recordsNoLookForASitrepShownInATurnAWakeOrANoticeBegan() {
         UUID session = startedSession();
         home.primaryHooks().promptSubmitted(session, OperationalText.marked("a worker reported done"));
-        home.primaryHooks().reportRendered(session);
+        home.primaryHooks().sitrepShown(session);
         home.primaryHooks().promptSubmitted(session, "<task-notification>a background job ended</task-notification>");
-        home.primaryHooks().reportRendered(session);
+        home.primaryHooks().sitrepShown(session);
 
         assertThat(home.captainsLooks().latest()).isEmpty();
     }
 
     @Test
-    void recordsNoLookForAReportShownInATurnThatBeganAfterTheTypedOneEnded() {
+    void recordsNoLookForASitrepShownInATurnThatBeganAfterTheTypedOneEnded() {
         UUID session = startedSession();
         home.primaryHooks().promptSubmitted(session, "How is the lamp?");
-        home.primaryHooks().reportRendered(session);
+        home.primaryHooks().sitrepShown(session);
         CaptainsLook shown = home.captainsLooks().latest().orElseThrow();
         home.clock().advance(Duration.ofMinutes(10));
         home.primaryHooks().promptSubmitted(session, OperationalText.marked("a worker reported done"));
 
-        home.primaryHooks().reportRendered(session);
+        home.primaryHooks().sitrepShown(session);
 
         assertThat(home.captainsLooks().latest()).contains(shown);
     }
@@ -79,7 +79,7 @@ class RecordTheCaptainsLookTest {
     void keepsOnlyTheLastLookWhereverTheCaptainLooked() {
         UUID session = startedSession();
         home.primaryHooks().promptSubmitted(session, "How is the lamp?");
-        home.primaryHooks().reportRendered(session);
+        home.primaryHooks().sitrepShown(session);
         home.clock().advance(Duration.ofMinutes(1));
 
         home.recordTheCaptainsLook().ofTheConsolePageInView();

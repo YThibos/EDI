@@ -15,7 +15,7 @@ The anchor holds EDI's character, an index of the hard rules by number, the turn
 
 The primary and the workers answer every Claude Code hook through `edi hook <event>` ([worker-sessions](decisions/worker-sessions.md), [primary-anchor-and-skills](decisions/primary-anchor-and-skills.md)).
 The session the captain typed in last is the primary and any other stands by; a call made inside a Claude Code session names it, so a standby session's changes are refused.
-The primary's turn ends with the turn report, shown once by the stop hook, when it raised something for the captain ([turn-report](decisions/turn-report.md)), and with its wake stream live while work is in flight ([wakes-and-turn-end](decisions/wakes-and-turn-end.md)).
+The primary's reply says what its turn changed for the captain and what it needs, the stop hook adds nothing to it ([chat-and-sitrep](decisions/chat-and-sitrep.md)), and its wake stream stays live while work is in flight ([wakes-and-turn-end](decisions/wakes-and-turn-end.md)).
 The wake stream is `edi wait --follow`, which the primary starts alone with Claude Code's Monitor tool, once per session; it prints each wake the moment it is raised and keeps running ([wakes-and-turn-end](decisions/wakes-and-turn-end.md)).
 `edi wait` serves only the primary: the core refuses a second stream while one is live, and `edi wait` refuses to start when its standard output leads nowhere.
 
@@ -57,7 +57,7 @@ Every command the captain types in the primary, such as `/sitrep` or `/quiet`, i
 | [present](../claude/skills/present/SKILL.md) | `/present` |
 | [afk](../claude/skills/afk/SKILL.md) | `/afk` and the mandate its words give |
 | [demo](../claude/skills/demo/SKILL.md) | `/demo` and `/demo off` |
-| [edi-presence](../claude/skills/edi-presence/SKILL.md) | what present, quiet and away mean, the away mandate, the demo hold and the return brief |
+| [edi-presence](../claude/skills/edi-presence/SKILL.md) | what present, quiet and away mean, the away mandate, and the demo hold |
 | [edi-upkeep](../claude/skills/edi-upkeep/SKILL.md) | keeping EDI and the tools it drives current, Renovate's pull requests included |
 | [gardening](../claude/skills/gardening/SKILL.md) | the weekly gardening round: the week's outcomes against the previous, the slips with a hard rule drafted for the worst three, rules to retire or prove, hygiene and the spark inbox on one board, with a script gathering it all and the upkeep check first |
 | [edi-recover](../claude/skills/edi-recover/SKILL.md) | recovery after workers die or stop on a usage limit |

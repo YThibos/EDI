@@ -75,14 +75,13 @@ class IntrospectSkillTest {
     }
 
     @Test
-    void flagsAWakeLetPassAQuestionLeftOpenAGateParkedTwoWaitsAndAReportWhileAWorkerWaited() throws Exception {
+    void flagsAWakeLetPassAQuestionLeftOpenAGateParkedAndTwoWaits() throws Exception {
         Worker horn = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("tune-horn", "harness", "HRN-4"), CategoryId.IMPLEMENTATION);
         home.recordStatus().report(lamp.id(), StatusState.NEEDS_DECISION, new StatusKey("socket"), null, "Which socket?");
         home.recordStatus().report(horn.id(), StatusState.NEEDS_DECISION, new StatusKey("nm-01RUN-review"), null, "Fix the finding or skip it?");
         printAndAcknowledgeTheWake(1, Duration.ofMinutes(1));
         startAWait("w1", true, TestHome.START.minus(Duration.ofMinutes(30)), null);
         startAWait("w2", false, TestHome.START.minus(Duration.ofMinutes(5)), TestHome.START.plus(Duration.ofMinutes(1)));
-        reportATurn(TestHome.START.plus(Duration.ofMinutes(20)));
         String until = TestHome.START.plus(Duration.ofMinutes(25)).toString();
 
         String report = introspect("--until", until);
@@ -92,9 +91,7 @@ class IntrospectSkillTest {
                 "  2026-10-15 09:00  question-left-open  the question socket of fit-lamp#1 waited 25 minutes and still has no resolving steer,"
                         + " past the 10-minute threshold\n",
                 "  2026-10-15 09:01  acknowledged-without-action  wake 1 (needs-decision) was acknowledged, and the primary did nothing on fit-lamp"
-                        + " after it was printed\n",
-                "  2026-10-15 09:20  report-while-a-worker-waited  a turn report was rendered in session 5e55a0e1 while the question socket of"
-                        + " fit-lamp#1 waited on the primary\n");
+                        + " after it was printed\n");
         assertThat(report).doesNotContain("gate-parked");
         assertThat(introspect("--until", until, "--gate-minutes", "20")).contains("  2026-10-15 09:00  gate-parked  the gate nm-01RUN-review of tune-horn#1 waited 25 minutes");
     }
@@ -173,14 +170,6 @@ class IntrospectSkillTest {
                 .param("follows", follows ? 1 : 0)
                 .param("started", started.toString())
                 .param("ended", ended == null ? null : ended.toString())
-                .update();
-    }
-
-    private void reportATurn(Instant at) {
-        home.jdbc().sql("insert into primary_session (session_id, started_at, reported_at) values (:session, :started, :reported)")
-                .param("session", SESSION)
-                .param("started", TestHome.START.minus(Duration.ofHours(1)).toString())
-                .param("reported", at.toString())
                 .update();
     }
 

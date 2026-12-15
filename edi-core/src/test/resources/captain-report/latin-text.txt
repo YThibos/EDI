@@ -2,14 +2,10 @@
 ║  Nothing waiting on you
 ╚═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-DONE THIS TURN  (1)
-───────────────────
-  Fleet             • Café – naïve “quoted” …
-
 ONGOING  (0)
 ────────────
   Nothing running
 
-NEXT
-────
-  Nothing planned
+BACKLOG  (1)
+────────────
+  Fleet             • Café – naïve “quoted” …

@@ -70,20 +70,14 @@ A running ship's decision waits in the console and reaches the captain in a roun
 ## Reports
 
 One fleet snapshot sorts the open work into what waits on the captain, ongoing, finishing, parked and queued work, and `edi sitrep` prints it as the boxed captain report ([captain-report](decisions/captain-report.md)).
-The turn report ends a turn that changed something for the captain, and the primary's stop hook renders and shows it once, leaving it out when the reply names every item: only what needs the captain, with a decision card in full in the turn it is raised and as a reminder after that, its title, every option and the recommendation without the context, and a running ship's decision that is not urgent never in full ([turn-report](decisions/turn-report.md)).
-What waits on the captain is every open decision, whatever holds or blocks its task, every research board with questions or bound decisions he has not answered, and every request ready for his review; the report, the sitrep page and the return brief all show them under "Needs your decision" ([fleet-snapshot](decisions/fleet-snapshot.md)).
+The chat carries no report: the primary's reply says what the turn changed for the captain and what it needs, and the sitrep page is where the captain reads every open entry ([chat-and-sitrep](decisions/chat-and-sitrep.md)).
+What waits on the captain is every open decision, whatever holds or blocks its task, every research board with questions or bound decisions he has not answered, and every request ready for his review; the report and the sitrep page both show them under "Needs your decision" ([fleet-snapshot](decisions/fleet-snapshot.md)).
 A task that is dropped or finished no longer blocks any other task ([task-intake](decisions/task-intake.md)).
 
 ```sh
-edi turn done --project harness Fitted the lamp      # records one of the turn's items for its report
-edi turn next Test the lamp                         # records what comes next
-edi turn record - < turn.json                       # records several of the turn's items at once
-edi report                                          # the turn report: only what needs the captain
-edi sitrep                                          # the boxed overview, read-only, with the turn's recorded items
+edi sitrep        # the boxed overview, read-only
 ```
 
-A turn is `{"done": [{"projects", "text"}], "next": [{"projects", "text"}], "tasks": {"<task>": {"text", "state", "projects"}}}`, every part optional.
-The items a turn records are forgotten when the next turn starts.
 Inside tmux the report fits the pane it runs in ([captain-report](decisions/captain-report.md)).
 Every captain-facing card and report is linted for internal labels ([captain-facing-voice](decisions/captain-facing-voice.md)).
 Every time a report, a decision list or a presence line shows is in the machine's own time zone, such as "Answered 2026-10-22 11:14 CEST", while the store, the event log and every API keep UTC instants ([time-zones](decisions/time-zones.md)).

@@ -6,7 +6,6 @@ import java.util.Optional;
 import java.util.Set;
 
 import io.github.ythibos.edi.adapter.store.LoggedEvent;
-import io.github.ythibos.edi.application.presence.Setback;
 import io.github.ythibos.edi.domain.decision.AnswerChannel;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -35,7 +34,7 @@ public record CaptainVisibleChange(Kind kind, TaskId task, String title, String 
             case "StageChanged" -> kindOfStageReached(TaskStage.named(event.text("to")));
             case "StatusReported" -> kindOfStatus(StatusState.named(event.text("state")));
             case "DecisionAnswered" -> kindOfAnswerGivenIn(AnswerChannel.named(event.text("channel")));
-            default -> Setback.isOne(event) ? Optional.of(Kind.FAILED) : Optional.empty();
+            default -> Setbacks.isOne(event) ? Optional.of(Kind.FAILED) : Optional.empty();
         };
     }
 
@@ -69,12 +68,12 @@ public record CaptainVisibleChange(Kind kind, TaskId task, String title, String 
             case "StageChanged" -> event.text("reason");
             case "StatusReported" -> event.text("text");
             case "DecisionAnswered" -> event.text("verbatim");
-            default -> Setback.detailOf(event);
+            default -> Setbacks.detailOf(event);
         };
     }
 
     private static Set<String> eventTypes() {
-        Set<String> types = new HashSet<>(Setback.EVENTS);
+        Set<String> types = new HashSet<>(Setbacks.EVENTS);
         types.addAll(Set.of("StageChanged", "StatusReported", "DecisionAnswered"));
         return Set.copyOf(types);
     }

@@ -71,13 +71,9 @@ final class DecisionZone {
     private static List<String> entryLines(Entry entry, int boxWidth) {
         return switch (entry) {
             case Call call -> decisionLines(call, boxWidth);
-            case Reminder reminder -> reminderLines(reminder, boxWidth);
-            case InTheRound inTheRound -> inTheRoundLines(inTheRound, boxWidth);
             case BoardQuestions board -> boardLines(board, boxWidth);
             case Review review -> singleLine(WaitingWords.review(review.title(), review.url(), review.stackedOn(), review.stepsAfterLanding()), boxWidth);
             case AfterLanding step -> singleLine(WaitingWords.stepAfterLanding(step.title(), step.number(), step.text(), step.call()), boxWidth);
-            case ChangingAgain changing -> singleLine(WaitingWords.changingAgain(changing.title(), changing.url(), changing.why(), changing.stackedOn()),
-                    boxWidth);
             case WorkerWaiting worker -> workerLines(worker, boxWidth);
         };
     }
@@ -89,18 +85,6 @@ final class DecisionZone {
             lines.addAll(row(Glyphs.safe(card.context()), CARD_INDENT, CARD_INDENT, boxWidth));
         }
         lines.addAll(choiceLines(card, boxWidth));
-        return lines;
-    }
-
-    private static List<String> reminderLines(Reminder reminder, int boxWidth) {
-        List<String> lines = new ArrayList<>(titleLines(reminder.card().title(), reminder.number(), boxWidth));
-        lines.addAll(choiceLines(reminder.card(), boxWidth));
-        return lines;
-    }
-
-    private static List<String> inTheRoundLines(InTheRound inTheRound, int boxWidth) {
-        List<String> lines = new ArrayList<>(titleLines(inTheRound.card().title(), inTheRound.number(), boxWidth));
-        lines.addAll(row("» " + WaitingWords.inTheRound(inTheRound.closesAt()), CARD_INDENT, MARKED_INDENT, boxWidth));
         return lines;
     }
 
@@ -182,12 +166,6 @@ final class DecisionZone {
     record Call(DecisionNumber number, ProjectSet projects, DecisionCard card) implements Entry {
     }
 
-    record Reminder(DecisionNumber number, ProjectSet projects, DecisionCard card) implements Entry {
-    }
-
-    record InTheRound(DecisionNumber number, ProjectSet projects, DecisionCard card, String closesAt) implements Entry {
-    }
-
     record BoardQuestions(ProjectSet projects, String title, int questions, String link, List<BoardDecision> decisions) implements Entry {
 
         BoardQuestions {
@@ -202,14 +180,6 @@ final class DecisionZone {
     }
 
     record AfterLanding(ProjectSet projects, String title, int number, String text, CallKey call) implements Entry {
-    }
-
-    record ChangingAgain(ProjectSet projects, String title, String url, String why, String stackedOn) implements Entry {
-
-        @Override
-        public int open() {
-            return 0;
-        }
     }
 
     record WorkerWaiting(ProjectSet projects, String title, String question, Duration waited) implements Entry {
