@@ -36,6 +36,13 @@ public class Trackers {
         return publishesTextOutsideEdi(project) ? new PlainlyWordedTracker(adapter) : adapter;
     }
 
+    public Optional<WorkKey> bookedOn(ProjectEntry project, WorkKey key) {
+        if (!machine.tracker().isJira()) {
+            return Optional.empty();
+        }
+        return project.tracker().isExternal() ? Optional.of(key) : machine.tracker().toolingTicket();
+    }
+
     public Optional<WorklogTicket> worklogTicketOf(ProjectEntry project, WorkKey key) {
         if (!machine.tracker().isJira()) {
             return Optional.empty();

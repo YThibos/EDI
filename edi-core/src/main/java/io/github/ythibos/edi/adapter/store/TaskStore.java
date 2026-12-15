@@ -89,8 +89,9 @@ public class TaskStore {
     }
 
     public void update(Task task) {
-        store.sql("update task set stage = :stage, work_key = :workKey, notes = :notes, closed_at = :closed where id = :id")
+        store.sql("update task set title = :title, stage = :stage, work_key = :workKey, notes = :notes, closed_at = :closed where id = :id")
                 .param("id", task.id().value())
+                .param("title", task.intake().title())
                 .param("stage", task.stage().word())
                 .param("workKey", Columns.textOf(task.intake().workKey()))
                 .param("notes", task.notes())

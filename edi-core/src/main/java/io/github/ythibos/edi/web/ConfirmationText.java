@@ -55,6 +55,7 @@ import io.github.ythibos.edi.web.Confirmation.Raised;
 import io.github.ythibos.edi.web.Confirmation.RecheckAsked;
 import io.github.ythibos.edi.web.Confirmation.Relaunched;
 import io.github.ythibos.edi.web.Confirmation.Released;
+import io.github.ythibos.edi.web.Confirmation.Retitled;
 import io.github.ythibos.edi.web.Confirmation.ReviewReported;
 import io.github.ythibos.edi.web.Confirmation.StatusRecorded;
 import io.github.ythibos.edi.web.Confirmation.Steered;
@@ -86,6 +87,7 @@ class ConfirmationText implements TextPresenter<Confirmation> {
             case Queued queued -> queued(queued.added());
             case Planned planned -> planned(planned.plan());
             case Noted noted -> "Noted on " + noted.task() + ".";
+            case Retitled retitled -> retitled.task().id() + " is titled \"" + retitled.task().intake().title() + "\" now.";
             case Held held -> held(held);
             case Released released -> released(released.task());
             case Raised raised -> raised.number().toString();

@@ -45,6 +45,7 @@ import io.github.ythibos.edi.domain.task.Adoption;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TitleVocabulary;
 import io.github.ythibos.edi.domain.task.Wait;
 
 @Service
@@ -122,6 +123,7 @@ public class DispatchTask {
         WorkerSettings settings = machine.workers();
         DispatchRules rules = rulesFile.validatedAgainst(settings.models());
         Optional<Dispatch> earlier = dispatches.of(task.id());
+        requirePlainTitleAtItsFirstDispatch(task, earlier);
         DispatchCategory category = rules.category(categoryOf(request, earlier));
         requireACauseOnlyForABugfix(request, category);
         Optional<PlanLift> liftByItsPlan = effortOfItsPlan(task, request, earlier, rules, category);
@@ -148,6 +150,16 @@ public class DispatchTask {
                     + " projects, and a worker works in the isolated copy of exactly one.");
         }
         return projects.getFirst();
+    }
+
+    private static void requirePlainTitleAtItsFirstDispatch(Task task, Optional<Dispatch> earlier) {
+        if (earlier.isEmpty()) {
+            TitleVocabulary.foundIn(task.intake().title()).ifPresent(found -> {
+                throw new Refusal(Rule.TRACKER_TEXT_CLEAN, task.id() + "'s title becomes the comment of the worklogs booked on its ticket, so it carries no"
+                        + " internal vocabulary: " + found + "; give it a plain title with edi task title " + task.id() + " \"<title>\" and dispatch it"
+                        + " again.");
+            });
+        }
     }
 
     private static CategoryId categoryOf(DispatchRequest request, Optional<Dispatch> earlier) {

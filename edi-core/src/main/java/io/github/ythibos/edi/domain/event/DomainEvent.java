@@ -54,6 +54,9 @@ public sealed interface DomainEvent {
     record TaskNoted(TaskId task, String note) implements DomainEvent {
     }
 
+    record TaskRetitled(TaskId task, String title) implements DomainEvent {
+    }
+
     record TaskHeld(TaskId task, Hold hold) implements DomainEvent {
     }
 

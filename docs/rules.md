@@ -111,7 +111,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `tracker.configured` | `EdiNativeTracker`, `GitHubIssuesTracker`, `JiraProjects`, `JiraTracker`, `KeysFile`, `NoWorkflow`, `TrackedProject`, `TrackerSettings`, `Trackers` | A tracker is reached only with the settings and keys this machine names for it. |
 | `tracker.answered` | `JiraCalls`, `JiraTracker`, `NothingFound`, `TicketWalk` | A tracker call that is refused or finds nothing is reported, never taken as done. |
 | `tracker.ticket-update` | `PushStory`, `RefusedTicketUpdates`, `TicketProposals` | A ticket update the tracker refuses is recorded, and the work goes on without it. |
-| `tracker.text-clean` | `AddTask`, `PlainlyWordedTracker` | Text written to a project's tracker never carries internal vocabulary. |
+| `tracker.text-clean` | `DispatchTask`, `PlainlyWordedTracker`, `TitleVocabulary` | Text written to a project's tracker never carries internal vocabulary. |
 | `wake.one-wake-stream` | `StreamPoll`, `WaitController`, `WaitForWakes`, `WakeStreams` | The primary session has exactly one live wake stream. |
 | `wake.wait-read` | `WaitCommand` | edi wait runs only where its output is read. |
 | `memory.budget` | `DailyMemoryCheck`, `MemoryController` | The memory loaded at start stays within its token budget, with no heading twice. |

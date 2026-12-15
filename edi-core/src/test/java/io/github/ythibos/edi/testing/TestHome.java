@@ -204,6 +204,7 @@ import io.github.ythibos.edi.application.task.HoldTask;
 import io.github.ythibos.edi.application.task.NoteTask;
 import io.github.ythibos.edi.application.task.PromoteScout;
 import io.github.ythibos.edi.application.task.ReleaseTask;
+import io.github.ythibos.edi.application.task.RetitleTask;
 import io.github.ythibos.edi.application.task.TaskDetailQuery;
 import io.github.ythibos.edi.application.task.TaskListQuery;
 import io.github.ythibos.edi.application.task.TaskStages;
@@ -573,6 +574,10 @@ public final class TestHome {
         return new NoteTask(tasks, events, rewriteBrief(), clock, transaction);
     }
 
+    public RetitleTask retitleTask() {
+        return new RetitleTask(tasks, events, clock, transaction);
+    }
+
     public RewriteBrief rewriteBrief() {
         return new RewriteBrief(tasks, dispatches, workers, registry, gatherBriefFacts(), new CurrentRoutes(dispatchRulesFile(), machineProfile()), writtenBriefs(),
                 transaction);
@@ -643,7 +648,7 @@ public final class TestHome {
     }
 
     public WeekOfWork weekOfWork() {
-        return new WeekOfWork(tasks, taskCosts, reviews, workedTimes(), registry, machineProfile(), clock, transaction);
+        return new WeekOfWork(tasks, taskCosts, reviews, workedTimes(), registry, trackers(), clock, transaction);
     }
 
     public WorkedTimes workedTimes() {

@@ -18,7 +18,7 @@ A project's registry entry names its tracker, `tracker: { kind: jira|edi|github|
 A `github` project keys its work by its GitHub issue numbers: EDI never allocates a key there, and a ship or scout is added with `--key <KEY>-<the issue's number>` once its issue is open ([work-keys-and-branches](decisions/work-keys-and-branches.md)).
 The machine profile's `tracker` section says whether this machine reaches a JIRA instance (`kind: jira`, with its `baseUrl`, the keys file section holding the access token, the evergreen tickets, the workflow's statuses in their forward order, the `workingStatus`, `readyForReviewStatus` and `mergedStatus` a ticket moves to with its task, the `issueType`, the `epicLinkField`, and for the drift report the `reviewStatuses`, the `implementedStatuses` and the `doneStatus`) or none (`kind: none`).
 EDI reads the access token at the moment of each call and never shows it ([trackers-and-time-booking](decisions/trackers-and-time-booking.md)).
-The evergreen tickets are named by their role, such as `coordination` and `tooling`; the console's Week view shows time on a project that is not on the machine's JIRA against the `tooling` ticket, as a read-only summary, since the core alone books worked minutes ([trackers-and-time-booking](decisions/trackers-and-time-booking.md)).
+The evergreen tickets are named by their role, such as `coordination` and `tooling`; the console's Week view shows each task's time against the ticket the core books it on, the `tooling` ticket for a project that is not on the machine's JIRA, and against none where the core books nothing, as a read-only summary, since the core alone books worked minutes ([trackers-and-time-booking](decisions/trackers-and-time-booking.md)).
 A JIRA ticket's status follows its task's stage, along the shortest path the tracker offers ([trackers-and-time-booking](decisions/trackers-and-time-booking.md)):
 
 | The task | The ticket |
@@ -64,6 +64,7 @@ EDI measures each task's active time from its timeline: the stretches a worker s
 `edi task show` prints it as "Worked: active 2h19m of 3h11m" against the wall clock since the first dispatch ([trackers-and-time-booking](decisions/trackers-and-time-booking.md)).
 On a machine whose profile names JIRA, the core books that time as worklogs itself, and the ledger carries no worked minutes: at the task's accepted done, the whole minutes worked up to it, and at its clean-up, only the minutes worked since, so a fix round after the done is booked once and a second clean-up books nothing.
 A worklog starts at the first stretch of work it books, in the machine's time zone, and its comment is the task's title and nothing else.
+A title that carries internal vocabulary is refused at intake and at a task's first dispatch, and `edi task title <task> "<title>"` rewords a task not yet dispatched.
 A task on a project whose tracker is the machine's JIRA books on its own ticket, and any other task, such as one keyed `EDI-<n>`, books on the profile's `tooling` evergreen ticket; a machine without a tracker books nothing.
 A worklog the tracker refuses reaches the primary as a ticket refusal, and its minutes are booked at the next booking moment.
 The core books only tasks first dispatched after it began booking; a task already open then stays under the hand booking it had.

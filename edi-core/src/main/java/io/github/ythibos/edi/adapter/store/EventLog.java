@@ -105,6 +105,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.TaskImported;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskKeyed;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskNoted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskReleased;
+import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetitled;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketAddedToSprint;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketChoiceRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketCreated;
@@ -314,6 +315,7 @@ public class EventLog {
         return switch (event) {
             case TaskAdded added -> withIntake(payload, added.intake());
             case TaskNoted noted -> payload.put("note", noted.note());
+            case TaskRetitled retitled -> payload.put("title", retitled.title());
             case TaskHeld held -> withHold(payload, held.hold());
             case DecisionRaised raised -> payload.put("number", raised.number().toString()).put("title", raised.card().title())
                     .put("urgent", raised.card().urgent());

@@ -16,6 +16,7 @@ import io.github.ythibos.edi.application.migration.AdoptForkTask;
 import io.github.ythibos.edi.application.task.AddTask;
 import io.github.ythibos.edi.application.task.NoteTask;
 import io.github.ythibos.edi.application.task.PromoteScout;
+import io.github.ythibos.edi.application.task.RetitleTask;
 import io.github.ythibos.edi.application.task.TaskDetail;
 import io.github.ythibos.edi.application.task.TaskDetailQuery;
 import io.github.ythibos.edi.application.task.TaskList;
@@ -35,18 +36,20 @@ class TaskController {
     private final TaskDetailQuery detail;
     private final AddTask addTask;
     private final NoteTask noteTask;
+    private final RetitleTask retitleTask;
     private final PromoteScout promoteScout;
     private final DropTask dropTask;
     private final KeyTask keyTask;
     private final AdoptForkTask adoptForkTask;
     private final RecountTaskCosts recountTaskCosts;
 
-    TaskController(TaskListQuery list, TaskDetailQuery detail, AddTask addTask, NoteTask noteTask, PromoteScout promoteScout, DropTask dropTask,
+    TaskController(TaskListQuery list, TaskDetailQuery detail, AddTask addTask, NoteTask noteTask, RetitleTask retitleTask, PromoteScout promoteScout, DropTask dropTask,
             KeyTask keyTask, AdoptForkTask adoptForkTask, RecountTaskCosts recountTaskCosts) {
         this.list = list;
         this.detail = detail;
         this.addTask = addTask;
         this.noteTask = noteTask;
+        this.retitleTask = retitleTask;
         this.promoteScout = promoteScout;
         this.dropTask = dropTask;
         this.keyTask = keyTask;
@@ -76,6 +79,12 @@ class TaskController {
     Confirmation note(@PathVariable String reference, @RequestBody NoteRequest request, Caller caller) {
         caller.requirePrimary("edi task note");
         return new Confirmation.Noted(noteTask.note(TaskReference.parse(reference), request.text(), caller.actor()));
+    }
+
+    @PostMapping("/{reference}/title")
+    Confirmation retitle(@PathVariable String reference, @RequestBody TitleRequest request, Caller caller) {
+        caller.requirePrimary("edi task title");
+        return new Confirmation.Retitled(retitleTask.retitle(TaskReference.parse(reference), request.text(), caller.actor()));
     }
 
     @PostMapping("/{reference}/promote")
