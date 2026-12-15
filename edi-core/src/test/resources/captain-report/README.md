@@ -6,6 +6,8 @@ The decision record [captain-report](../../../../../docs/decisions/captain-repor
 Since everything waiting on the captain joined the decision zone ([fleet-snapshot](../../../../../docs/decisions/fleet-snapshot.md)), `parked-calls` and `wrapping` also show a blocked call's card in the decision zone and count it, where the old renderer showed it only under PARKED.
 Since an answered decision stays on the captain's list until it is ticked ([captains-list](../../../../../docs/decisions/captains-list.md)), `cumulative-answered` and `retired-number` also list it under `DEALT WITH, WAITING FOR YOUR TICK`, a section the old renderer did not have.
 
+Since the report stopped showing the last turn ([chat-and-sitrep](../../../../../docs/decisions/chat-and-sitrep.md)), no file has the old done and next sections, `busy` shows its tasks under their own titles without the turn's states, `wrapping` lost the turn's state of its ongoing task, and `project-groups` and `latin-text` draw their items as queued tasks under `BACKLOG`, where the old renderer drew them as the turn's done items.
+
 Since the captain asked for more whitespace in the zone ([captain-report](../../../../../docs/decisions/captain-report.md)), every file with a full card also has a blank line after the title and a dotted rule between options, which the old renderer did not draw.
 
 | File | Old test case |

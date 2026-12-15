@@ -129,10 +129,8 @@ import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopRequested;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStoppedOnAnError;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerQuestionUnanswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerTurnEnded;
-import io.github.ythibos.edi.domain.event.ReachesTheCaptain;
 import io.github.ythibos.edi.domain.event.RecordedEvent;
 import io.github.ythibos.edi.domain.status.StatusReport;
-import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.Hold;
 import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.StageChange;
@@ -214,24 +212,6 @@ public class EventLog {
                 .param("actors", actors.stream().map(Actor::name).toList())
                 .query((row, _) -> new TaskId(row.getString("task_id")))
                 .optional();
-    }
-
-    public long latestSequence() {
-        return store.sql("select coalesce(max(sequence), 0) from event").query((row, _) -> row.getLong(1)).single();
-    }
-
-    public boolean anyReachingTheCaptainAfter(long sequence) {
-        return store.sql("""
-                select exists (
-                    select 1 from event
-                    where sequence > :sequence
-                      and (type in (:types) or type = :reported and json_extract(payload, '$.state') = :done))""")
-                .param("sequence", sequence)
-                .param("types", List.copyOf(ReachesTheCaptain.typeNames()))
-                .param("reported", StatusReported.class.getSimpleName())
-                .param("done", StatusState.DONE.word())
-                .query((row, _) -> row.getBoolean(1))
-                .single();
     }
 
     public Map<DecisionNumber, Instant> firstRaisesOn(TaskId task) {

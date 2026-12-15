@@ -1,11 +1,11 @@
-# Wakes are rows written with their event, the primary hears them through one wake stream, and its stop waits for the report and a live stream
+# Wakes are rows written with their event, the primary hears them through one wake stream, and its stop waits for a live stream
 
 **Kind:** Design
 
 ## Context
 
 Wakes must survive a crash between printing and handling, and routine events never wake the primary.
-Every turn that changes something for the captain ends with the turn report (I-21), and a turn must not end while work is in flight and nothing would tell the primary what needs it.
+A turn must not end while work is in flight and nothing would tell the primary what needs it.
 In quiet and away a routine wake turn ends with no chat text at all, and wakes are batched ([presence](presence.md)).
 Claude Code opens every turn with `UserPromptSubmit` and keeps calling the Stop hook while it blocks.
 Its Monitor tool runs a command in the background and turns each line the command prints into a notification for the session, until the command ends or the monitor's timeout kills it.
@@ -32,11 +32,11 @@ A wait registers with `WakeSignal` before it looks for wakes, so a wake committe
 `edi wait` keeps its stream across a restart of the core: it asks again every two seconds for up to a minute, naming what it printed, and the restarted core finds the stream in the store.
 Whenever the stream ends, by a refusal, a minute without the core or the session leaving the primary role, it says why on its standard output, so the Monitor's notification carries the reason; a stream that cannot print exits at once.
 While the captain keeps the chat quiet, `WaitForWakes` delivers at once the wakes the primary settles without the captain, a worker's `needs-decision`, `blocked` or `done`, pipeline gates included (`WakeKind.isSettledByThePrimary`), and holds every other wake until the oldest of them has waited `presence.quietBatch`, then delivers all that wait in one batch; `WakeDigestText` tells the primary to end each such turn without text.
-Each prompt starts a turn and records the event log's latest sequence as its mark, and a report, the turn report or the sitrep, rendered with the session's header records its time on the turn; the next turn keeps the latest such time as its previous report, which decides which decision cards the turn report draws in full ([turn-report](turn-report.md)).
+Each prompt starts a turn, with no stop held yet.
 `TurnEnd.of` holds the primary's stop, first, while an answered decision leaves the question its task's worker asked no later than the decision was raised without a steer that resolves its key, and the hook names `edi steer <task> --resolves <key>` for each (`UndeliveredAnswersQuery`).
 It holds the stop, next, when a task is in flight and the core knows no live wake stream of the session, naming the Monitor tool and `edi wait --follow`.
-It never holds the stop for the turn report: when the captain is present and an event that reaches him (`ReachesTheCaptain`) followed the turn's mark with no report rendered, or an item was recorded after the last report, the stop lets the turn end and the hook shows the turn report as its own message, unless the primary's last message names every item of it ([turn-report](turn-report.md)).
-A turn's stop is held at most three times, a standby session's stop is never held, and the report is shown whatever the count of held stops.
+It holds the stop for nothing else, and the hook adds nothing to a turn it lets end ([chat-and-sitrep](chat-and-sitrep.md)).
+A turn's stop is held at most three times, and a standby session's stop is never held.
 `PrimaryWait` reads the role holder's live stream at the moment it is asked: following, waiting for one wake, missing, or missing because no session holds the role.
 `GET /api/primary/wait` answers it to any caller, `edi health` prints it below the core's own line without changing its exit code, and the status line adds "Wait: none" in dark red while a task is in flight and no stream is live.
 
@@ -58,7 +58,6 @@ The turn-end rules read only the store, the presence and the process table, so t
 - Looking for wakes before registering the wait - a wake committed in between would sit until the next wake or the 25-second expiry.
 - A server-sent stream held open by the core - a write into the socket says nothing about the stream having printed it, and a core restart would end it.
 - Reading the session's background jobs from the Stop hook's `background_tasks` - they say a command runs, not that it prints anywhere, and say nothing between turns.
-- Requiring the report in quiet too - every routine wake would print into a chat nobody reads.
 - Checking for a live wait with `pgrep -f` - the pattern matches the checking shell itself.
 - Failing `edi health` when the wait is missing - scripts read its exit code as the core's health alone.
 
@@ -91,3 +90,4 @@ When Claude Code's Monitor tool changes how it delivers lines or drops its timeo
 - 13/11/2026: the Stop hook began handing over the turn report it renders itself instead of refusing the stop and naming `edi report --turn -` (EDI-269).
 - 13/11/2026: the stop began holding a turn while an answered decision leaves the question it was raised for unresolved, a question the worker asked no later than the decision was raised, the hard rule behind the answer that now reaches the worker by itself (EDI-241).
 - 16/11/2026: the stop stopped being held for the turn report, which the hook now shows as its own message once and leaves out when the reply names every item, and only an event that reaches the captain, not any event, makes a turn report-worthy (EDI-292).
+- 14/12/2026: the Stop hook stopped showing the turn report, so a turn no longer keeps an event mark or report moments, and the stop is held only for an undelivered answer and a missing wake stream (EDI-385).

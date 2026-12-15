@@ -50,16 +50,7 @@
 ║
 ╚═══════════════════════════════════════════════════════════════════════════════
 
-DONE THIS TURN  (2)
-───────────────────
-  Fleet             • Took over monitoring for this session
-  deckhand          • Report-format investigation finished
-
 ONGOING  (2)
 ────────────
-  deckhand          • Fix the relaunch of a stopped worker (running)
-  HarbourMaster     • Finish the decision-log backfill (running)
-
-NEXT
-────
-  HarbourMaster     • Start the recovery workers one at a time
+  deckhand          • Fix the relaunch of a stopped worker
+  HarbourMaster     • Finish the decision-log backfill

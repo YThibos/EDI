@@ -13,7 +13,7 @@ description: >-
 
 1. Run `node <this skill's directory>/introspect.mjs --since <when> [--until <when>]`, with `--task <id>`, `--worker <id>`, `--wake <n>` or `--decision <n>` when the failure has one.
    `--since` takes a moment such as `2026-11-02T14:00:00Z` or a span such as `90m`, `6h` or `2d`; it reads the EDI home's store read-only and prints its flags, then one timeline.
-2. Read the flags first: a wake acknowledged with no action of yours after it, a worker question left without its resolving steer past `--question-minutes` (10), a pipeline gate parked past `--gate-minutes` (30), two `edi wait`s in one session, and a turn report rendered while a worker waited.
+2. Read the flags first: a wake acknowledged with no action of yours after it, a worker question left without its resolving steer past `--question-minutes` (10), a pipeline gate parked past `--gate-minutes` (30), and two `edi wait`s in one session.
 3. Rebuild what happened from that timeline, never from memory; `--full` prints every line and every text uncut when the compact view leaves out what you need.
 
 ## The cause

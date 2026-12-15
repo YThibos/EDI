@@ -21,7 +21,7 @@ public class RecordTheCaptainsLook {
         this.transaction = transaction;
     }
 
-    public CaptainsLook ofAReportShownAtTheEndOfATypedTurn() {
+    public CaptainsLook ofTheSitrepShownInATypedTurn() {
         return recorded(LookSource.REPORT);
     }
 

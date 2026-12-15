@@ -5,8 +5,7 @@ import java.util.Optional;
 public enum TurnEnd {
     ENDS(""),
     CARRIES_THE_ANSWERS("An answered decision has not reached the worker waiting on its question: carry each answer below, then stop."),
-    STARTS_THE_WAIT("Work is in flight and no wake stream is live: start edi wait --follow alone with the Monitor tool, then stop."),
-    SHOWS_THE_REPORT("");
+    STARTS_THE_WAIT("Work is in flight and no wake stream is live: start edi wait --follow alone with the Monitor tool, then stop.");
 
     static final int MOST_BLOCKED_STOPS = 3;
 
@@ -20,11 +19,11 @@ public enum TurnEnd {
         if (turn == null) {
             return ENDS;
         }
-        return heldBy(turn, circumstances).orElseGet(() -> circumstances.needsTheReport(turn) ? SHOWS_THE_REPORT : ENDS);
+        return heldBy(turn, circumstances).orElse(ENDS);
     }
 
     public boolean holdsTheStop() {
-        return this == CARRIES_THE_ANSWERS || this == STARTS_THE_WAIT;
+        return this != ENDS;
     }
 
     public String instruction() {

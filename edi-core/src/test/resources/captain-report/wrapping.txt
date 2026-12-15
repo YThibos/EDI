@@ -42,23 +42,10 @@
 ║
 ╚═══════════════════════════════════════════════════════════════════════
 
-DONE THIS TURN  (1)
-───────────────────
-  A-project-title-of-forty-one-characters-x
-                    • Wrote down every reason the ledger needs splitting
-                      before the season closes, with the numbers from
-                      the last three seasons beside each one
-
 ONGOING  (1)
 ────────────
   HarbourMaster     • Survey the breakwater after the storm and list
                       every block that moved more than a hand's width
-                      (surveying the outer blocks)
-
-NEXT
-────
-  HarbourMaster + Gatehouse + quayside
-                    • Walk the quay with the harbour master
 
 PARKED  (1)
 ───────────

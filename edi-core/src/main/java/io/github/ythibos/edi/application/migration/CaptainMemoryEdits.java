@@ -25,14 +25,14 @@ final class CaptainMemoryEdits {
     private static final Pattern CHECKOUT_PATH = Pattern.compile("`[^`\\s]*/<repo>`");
     private static final String CHECKOUT_FROM_THE_PROFILE = "`<captain.checkoutsRoot>/<repo>` (the checkout root from the machine profile)";
     private static final Pattern OLD_REPORT_SCRIPT = Pattern.compile("`(?:bin/)?fm-captain-report\\.sh`");
-    private static final String EDI_REPORT = "`edi report`";
+    private static final String EDI_SITREP = "`edi sitrep`";
     private static final String PARAGRAPH_BREAK = "\n\n";
     private static final Map<String, UnaryOperator<String>> EDITS = Map.of(
             "global personal preferences", CaptainMemoryEdits::pointingAtTheGlobalRules,
             "hard rules on every project commit", CaptainMemoryEdits::keyedOnTheWorkKey,
             "delivery flow", CaptainMemoryEdits::inTheCurrentDeliveryShape,
             "applying changes locally", CaptainMemoryEdits::withTheCheckoutRootFromTheProfile,
-            "reporting format", CaptainMemoryEdits::pointingAtEdiReport);
+            "reporting format", CaptainMemoryEdits::pointingAtEdiSitrep);
 
     private CaptainMemoryEdits() {
     }
@@ -64,8 +64,8 @@ final class CaptainMemoryEdits {
         return CHECKOUT_PATH.matcher(text).replaceAll(Matcher.quoteReplacement(CHECKOUT_FROM_THE_PROFILE));
     }
 
-    private static String pointingAtEdiReport(String text) {
-        return OLD_REPORT_SCRIPT.matcher(text).replaceAll(EDI_REPORT);
+    private static String pointingAtEdiSitrep(String text) {
+        return OLD_REPORT_SCRIPT.matcher(text).replaceAll(EDI_SITREP);
     }
 
     private static String headingLineOf(String text) {
