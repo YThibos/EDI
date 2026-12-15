@@ -6,7 +6,6 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.adapter.home.MachineProfile;
-import io.github.ythibos.edi.adapter.home.TrackerSettings;
 import io.github.ythibos.edi.adapter.tracker.PlainlyWordedTracker;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.application.port.Tracker;
@@ -47,7 +46,8 @@ public class Trackers {
         if (!machine.tracker().isJira()) {
             return Optional.empty();
         }
-        return Optional.of(project.tracker().isExternal() ? new WorklogTicket(serving(project), key) : theToolingTicket());
+        WorkKey ticket = bookedOn(project, key).orElseGet(machine.tracker()::requireToolingTicket);
+        return Optional.of(new WorklogTicket(worklogTrackerOf(project), ticket));
     }
 
     public Optional<String> browseAddressOf(ProjectEntry project, WorkKey key) {
@@ -112,9 +112,8 @@ public class Trackers {
         return project.tracker().isExternal() && !project.project().name().isEdiItself();
     }
 
-    private WorklogTicket theToolingTicket() {
-        TrackerSettings settings = machine.tracker();
-        return new WorklogTicket(new PlainlyWordedTracker(adapterOf(settings.kind())), settings.requireToolingTicket());
+    private Tracker worklogTrackerOf(ProjectEntry project) {
+        return project.tracker().isExternal() ? serving(project) : new PlainlyWordedTracker(adapterOf(machine.tracker().kind()));
     }
 
     public record WorklogTicket(Tracker tracker, WorkKey key) {
