@@ -80,9 +80,8 @@ public final class StepTextRules {
         List<String> missing = anchorsLinkedIn(wholeTextOf(step)).stream().filter(anchor -> !anchors.contains(anchor)).toList();
         return missing.isEmpty() ? Optional.empty() : Optional.of(new StepGap(number,
                 "links to " + quoted(linksTo(missing)) + ", which no heading of this note has",
-                anchors.isEmpty() ? "say in the step itself what the link points at"
-                        : "link to one of the note's headings, " + String.join(", ", quotedEach(linksTo(anchors)))
-                                + ", or say in the step itself what the link points at"));
+                "link to one of the note's headings, " + String.join(", ", quotedEach(linksTo(anchors)))
+                        + ", or say in the step itself what the link points at"));
     }
 
     private static Optional<StepGap> repeatedInTheNote(int number, WrittenStep step, List<WrittenStep> earlier) {

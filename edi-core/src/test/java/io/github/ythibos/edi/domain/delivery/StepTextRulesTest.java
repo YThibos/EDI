@@ -106,6 +106,44 @@ class StepTextRulesTest {
     }
 
     @Test
+    void passesTwoStepsOfOneNoteThatShareTheirTextButNotTheirKindOrTheirChecklist() {
+        DeliveryNote note = DeliveryNote.of("""
+                ## After the merge
+
+                1. Do: Restart the gateway on the test server.
+                2. Test: Restart the gateway on the test server.
+                3. Test: Open each page and check that it follows the dark theme:
+                   - the sitrep page;
+                   - the board page.
+                4. Test: Open each page and check that it follows the dark theme:
+                   - the settings page.
+                """);
+
+        assertThat(StepTextRules.gapsIn(note, List.of())).isEmpty();
+    }
+
+    @Test
+    void passesAStepWhoseChecklistDiffersFromThatOfAnOpenStepWithTheSameLeadIn() {
+        WrittenStep themed = new WrittenStep(StepKind.TEST, "Open each page and check that it follows the dark theme:",
+                List.of("the sitrep page;", "the board page."));
+        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Test: Open each page and check that it follows the dark theme:\n"
+                + "   - the settings page.\n");
+
+        assertThat(StepTextRules.gapsIn(note, List.of(new StepAfterLanding(HANG_LAMP, 1, themed)))).isEmpty();
+    }
+
+    @Test
+    void refusesAStepOfEitherKindEqualToAnUnmarkedOpenStepWithTheSameTextAndChecklist() {
+        StepAfterLanding open = new StepAfterLanding(HANG_LAMP, 3,
+                new WrittenStep(StepKind.UNMARKED, "Restart the core on both machines:", List.of("on the desktop;", "on the laptop.")));
+        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Test: Restart the core on both  machines:\n   1. On the desktop;\n"
+                + "   2. on the laptop.\n");
+
+        assertThat(StepTextRules.gapsIn(note, List.of(open))).extracting(StepGap::step, StepGap::breaks).containsExactly(tuple(1,
+                "repeats the open step `step:hang-lamp:3` of another task on the same work key or in the same plan"));
+    }
+
+    @Test
     void namesEveryBrokenStepAndEveryRuleItBreaksAtOnce() {
         DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. See above.\n2. Do: Restart the gateway on the test server.\n3. Test: notes.md\n");
 

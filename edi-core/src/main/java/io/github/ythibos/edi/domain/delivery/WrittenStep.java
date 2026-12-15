@@ -27,10 +27,19 @@ public record WrittenStep(StepKind kind, String text, List<String> checklist) {
     }
 
     public boolean asksTheSameAs(WrittenStep other) {
-        return comparable(text).equals(comparable(other.text));
+        return isOfTheSameKindAs(other) && comparable(text).equals(comparable(other.text))
+                && comparableChecklist().equals(other.comparableChecklist());
+    }
+
+    private boolean isOfTheSameKindAs(WrittenStep other) {
+        return !kind.isMarked() || !other.kind.isMarked() || kind == other.kind;
     }
 
     private static String comparable(String text) {
         return WHITESPACE.matcher(text).replaceAll("").toLowerCase(Locale.ROOT);
+    }
+
+    private List<String> comparableChecklist() {
+        return checklist.stream().map(WrittenStep::comparable).toList();
     }
 }

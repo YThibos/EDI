@@ -57,8 +57,8 @@ public class DoneClaims {
     private final TransactionTemplate transaction;
 
     public DoneClaims(WorkerContext context, Git git, InboxStore inbox, DeliveryRecords records, LandedWorkCheck landedWork, Forges forges,
-            PublishCheck publishCheck, ObservePipelines pipelines, RunsOfRecord runsOfRecord, DeliveryNotesQuery notes, StepsAfterLanding steps, EventLog events,
-            Clock clock, TransactionTemplate transaction) {
+            PublishCheck publishCheck, ObservePipelines pipelines, RunsOfRecord runsOfRecord, DeliveryNotesQuery notes, StepsAfterLanding steps,
+            EventLog events, Clock clock, TransactionTemplate transaction) {
         this.context = context;
         this.git = git;
         this.inbox = inbox;

@@ -7,12 +7,13 @@ import java.util.regex.Pattern;
 
 final class StepsSection {
 
-    private static final Pattern NUMBERED_STEP = Pattern.compile("^\\s{0,3}\\d{1,3}[.)]\\s(.*)$");
-    private static final Pattern CHECKLIST_ITEM = Pattern.compile("^\\s+(?:[-*+]|\\d{1,3}[.)])\\s(.*)$");
+    private static final Pattern NUMBERED_STEP = Pattern.compile("^(\\s{0,3})\\d{1,3}[.)]\\s(.*)$");
+    private static final Pattern LIST_ITEM = Pattern.compile("^(\\s*)(?:[-*+]|\\d{1,3}[.)])\\s(.*)$");
 
     private final List<StepInWriting> steps = new ArrayList<>();
     private final List<String> linesOutsideTheFormat = new ArrayList<>();
     private boolean inAStep;
+    private int stepIndentation;
 
     private StepsSection() {
     }
@@ -32,12 +33,13 @@ final class StepsSection {
     }
 
     private void read(String line) {
-        Matcher item = CHECKLIST_ITEM.matcher(line);
+        Matcher item = LIST_ITEM.matcher(line);
         Matcher step = NUMBERED_STEP.matcher(line);
-        if (inAStep && item.matches()) {
-            steps.getLast().addToItsChecklist(item.group(1).strip());
+        if (inAStep && item.matches() && isUnderTheStep(item)) {
+            steps.getLast().addToItsChecklist(item.group(2).strip());
         } else if (step.matches()) {
-            steps.add(new StepInWriting(step.group(1).strip()));
+            steps.add(new StepInWriting(step.group(2).strip()));
+            stepIndentation = step.group(1).length();
             inAStep = true;
         } else if (inAStep && isIndented(line)) {
             steps.getLast().continueWith(line.strip());
@@ -45,6 +47,10 @@ final class StepsSection {
             linesOutsideTheFormat.add(line.strip());
             inAStep = false;
         }
+    }
+
+    private boolean isUnderTheStep(Matcher item) {
+        return item.group(1).length() > stepIndentation;
     }
 
     private static boolean isIndented(String line) {

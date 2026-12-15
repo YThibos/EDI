@@ -208,6 +208,20 @@ class DeliveryNoteTest {
     }
 
     @Test
+    void readsStepsThatAreAllIndentedAlikeAsStepsOfTheirOwnWithoutAChecklist() {
+        DeliveryNote note = DeliveryNote.of("""
+                ## After the merge
+
+                  1. Do: Restart the gateway on the test server.
+                  2. Do: Run the migration on the desktop machine.
+                """);
+
+        assertThat(note.statesTheStepsAfterLanding()).isTrue();
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text, WrittenStep::checklist).containsExactly(
+                tuple("Restart the gateway on the test server.", List.of()), tuple("Run the migration on the desktop machine.", List.of()));
+    }
+
+    @Test
     void readsTheBulletsOfTheGoodToKnowSectionAsNotesAndNeverAsSteps() {
         DeliveryNote note = DeliveryNote.of("""
                 ## After the merge

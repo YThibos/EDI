@@ -17,8 +17,9 @@ final class BriefLength {
         int lines = sections.stream().mapToInt(BriefSection::lines).sum();
         if (lines > MOST_LINES) {
             BriefSection longest = longestOf(sections);
-            throw new Refusal(Rule.BRIEF_LENGTH, "Counting the captain's intent as one line and leaving out any research plan and the steps already open, the brief would run to " + lines
-                    + " lines, over the " + MOST_LINES + " a brief holds; its longest section is " + longest.title() + ", at " + longest.lines()
+            throw new Refusal(Rule.BRIEF_LENGTH, "Counting the captain's intent as one line"
+                    + " and leaving out any research plan and the steps already open, the brief would run to " + lines + " lines, over the "
+                    + MOST_LINES + " a brief holds; its longest section is " + longest.title() + ", at " + longest.lines()
                     + " lines: shorten it, or point the worker to a file in the task directory.");
         }
     }
