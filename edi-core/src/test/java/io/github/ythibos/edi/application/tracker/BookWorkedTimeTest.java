@@ -16,14 +16,8 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.ythibos.edi.adapter.store.WakeStore.QueuedWake;
 import io.github.ythibos.edi.adapter.tracker.TrackerUnavailable;
 import io.github.ythibos.edi.domain.Refusal;
-import io.github.ythibos.edi.domain.delivery.Delivery;
-import io.github.ythibos.edi.domain.delivery.HeadChecks;
-import io.github.ythibos.edi.domain.delivery.MergeRequestState;
-import io.github.ythibos.edi.domain.delivery.MergeRequestView;
-import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.status.StatusState;
-import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.tracker.Worklog;
 import io.github.ythibos.edi.domain.wake.WakeKind;
@@ -50,15 +44,14 @@ class BookWorkedTimeTest {
     }
 
     @Test
-    void booksTheActiveMinutesUpToTheAcceptedDoneOnTheTicketNamingTheWorkAndItsRequest() {
+    void booksTheActiveMinutesUpToTheAcceptedDoneOnTheTicketWithTheTitleAloneAsItsComment() {
         Instant started = home.clock().now().plus(Duration.ofMinutes(5));
         workedAndDelivered("fix-lamps", Duration.ofMinutes(47).plusSeconds(40));
-        home.deliveries().save(requestOf(LAMPS));
 
         home.eventFollowers().followTheLog();
 
         assertThat(home.jira().worklogsOf("SVC-40")).singleElement().isEqualTo(new Worklog(Duration.ofMinutes(47), started.atZone(home.clock().zone()),
-                "SVC-40 Work on fix-lamps\n" + WorkEvents.DRAFT.url()));
+                "Work on fix-lamps"));
         assertThat(home.eventTypesOf(LAMPS)).endsWith("WorkBooked");
     }
 
@@ -91,14 +84,14 @@ class BookWorkedTimeTest {
     }
 
     @Test
-    void booksWorkOutsideTheMachinesTrackerOnTheToolingTicketNamingItsOwnKey() {
+    void booksWorkOutsideTheMachinesTrackerOnTheToolingTicketWithTheTitleAloneAsItsComment() {
         workedAndDelivered("fit-lamp", Duration.ofMinutes(25));
 
         home.eventFollowers().followTheLog();
 
         assertThat(home.jira().worklogsOf("SVC-2")).singleElement().satisfies(worklog -> {
             assertThat(worklog.minutes()).isEqualTo(25);
-            assertThat(worklog.comment()).isEqualTo("HRN-3 Work on fit-lamp");
+            assertThat(worklog.comment()).isEqualTo("Work on fit-lamp");
         });
         assertThat(home.jira().worklogsOf("SVC-40")).isEmpty();
     }
@@ -169,12 +162,6 @@ class BookWorkedTimeTest {
         WorkEvents.of(home, task).dispatchedTo(1, BRANCHES.get(task)).after(Duration.ofMinutes(5))
                 .reported(StatusState.WORKING, null, "Fitting.").after(worked)
                 .reported(StatusState.DONE, null, "Delivered.");
-    }
-
-    private static Delivery requestOf(TaskId task) {
-        MergeRequestView view = new MergeRequestView(WorkEvents.DRAFT, MergeRequestState.OPEN, true, "feature/SVC-40", "main", "1111", HeadChecks.UNDECIDED,
-                Mergeability.UNDECIDED, null, null);
-        return Delivery.of(task, view, new BaseBranch("main"), TestHome.START);
     }
 
     private List<QueuedWake> ticketRefusals() {

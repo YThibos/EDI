@@ -19,6 +19,8 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskAdded;
 import io.github.ythibos.edi.domain.project.Project;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.publish.EdiVocabulary;
+import io.github.ythibos.edi.domain.publish.TextFinding;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.Task;
@@ -29,6 +31,8 @@ import io.github.ythibos.edi.domain.tracker.WorkKeying;
 
 @Service
 public class AddTask {
+
+    private static final String THE_TITLE = "the title";
 
     private final TaskStore tasks;
     private final EventLog events;
@@ -56,6 +60,7 @@ public class AddTask {
 
     public CheckedTask checked(NewTask newTask) {
         NewTask sized = newTask.sizedByItsBacklogItem();
+        requirePlainlyWorded(sized.intake().title());
         requireItsProject(sized.intake());
         requireRegistered(sized.intake().projects());
         return new CheckedTask(sized, keys.keyingFor(sized.intake(), sized.notes(), sized.ticket()));
@@ -68,6 +73,14 @@ public class AddTask {
         tasks.insert(task);
         events.record(new TaskAdded(task.id(), task.intake()), actor, task.created());
         return new AddedTask(task.id(), ticketOf(checked.keying(), task), ticketDecisionFor(task, checked.keying(), actor));
+    }
+
+    private static void requirePlainlyWorded(String title) {
+        List<TextFinding> findings = EdiVocabulary.findIn(THE_TITLE, title);
+        if (!findings.isEmpty()) {
+            throw new Refusal(Rule.TRACKER_TEXT_CLEAN, "A task's title becomes the comment of the worklogs booked on its ticket, so it carries no internal vocabulary: "
+                    + findings.stream().map(TextFinding::toString).collect(Collectors.joining("; ")) + ".");
+        }
     }
 
     private static void requireItsProject(Intake intake) {

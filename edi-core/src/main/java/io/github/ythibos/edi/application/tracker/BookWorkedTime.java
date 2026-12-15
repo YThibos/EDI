@@ -12,7 +12,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
-import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.LoggedEvent;
 import io.github.ythibos.edi.adapter.store.TaskStore;
@@ -42,19 +41,17 @@ public class BookWorkedTime {
     private final ProjectRegistry registry;
     private final Trackers trackers;
     private final WorkedTimes workedTimes;
-    private final DeliveryStore deliveries;
     private final EventLog events;
     private final RefusedTicketUpdates refusals;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public BookWorkedTime(TaskStore tasks, ProjectRegistry registry, Trackers trackers, WorkedTimes workedTimes, DeliveryStore deliveries,
+    public BookWorkedTime(TaskStore tasks, ProjectRegistry registry, Trackers trackers, WorkedTimes workedTimes,
             EventLog events, RefusedTicketUpdates refusals, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.registry = registry;
         this.trackers = trackers;
         this.workedTimes = workedTimes;
-        this.deliveries = deliveries;
         this.events = events;
         this.refusals = refusals;
         this.clock = clock;
@@ -122,14 +119,9 @@ public class BookWorkedTime {
     }
 
     private void logged(WorklogTicket ticket, Task task, UnbookedWork unbooked, Instant workedUntil) {
-        ticket.tracker().book(ticket.key(), new Worklog(unbooked.spent(), unbooked.from().atZone(clock.zone()), commentOn(task)));
+        ticket.tracker().book(ticket.key(), new Worklog(unbooked.spent(), unbooked.from().atZone(clock.zone()), task.intake().title()));
         WorkBooked booked = new WorkBooked(task.id(), ticket.key(), unbooked.minutes(), unbooked.from(), workedUntil);
         transaction.executeWithoutResult(_ -> events.record(booked, Actor.CORE, clock.now()));
-    }
-
-    private String commentOn(Task task) {
-        String work = task.intake().workKey() + " " + task.intake().title();
-        return transaction.execute(_ -> deliveries.of(task.id())).map(request -> work + "\n" + request.address().url()).orElse(work);
     }
 
     private record BookableTask(Task task, ProjectEntry project) {

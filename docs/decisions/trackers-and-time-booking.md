@@ -1,4 +1,4 @@
-# The tracker port has three adapters, the captain chooses each ticket, and the fleet ledger keeps the old booking contract
+# The tracker port has three adapters, the captain chooses each ticket, the core alone books worked time, and the fleet ledger keeps the old lifecycle records
 
 **Kind:** Architecture
 
@@ -8,7 +8,7 @@
 Every block of work lands on a ticket (I-08), no ticket is created without the captain's answer, and every field is filled after creation.
 A tracker can be unreachable, refuse a call, or a crash can fall between creating a ticket and recording it, and none of these may create a second ticket.
 Secrets are read at call time and never printed (I-32).
-The time-booking tool books worklogs from the old harness's activity ledger, one JSON record per line, and must keep working across the cutover.
+The old harness kept an activity ledger, one JSON record per line, from which tools outside EDI read a task's lifecycle, and they must keep working across the cutover.
 
 ## Decision
 
@@ -34,10 +34,10 @@ Evergreen tickets are left out, and a check the profile or the registry entry gi
 `FollowTickets` follows the event log for tickets that are not evergreen, and a ticket's status follows its task's stored stage through the walk: the first dispatch adds the ticket to the one active sprint and walks it to `workingStatus`, forward from a fresh ticket and back from a ticket a later slice finds past it; a recorded draft is linked once under its address; the task entering READY walks the ticket on to `readyForReviewStatus` and adds it to the active sprint where it joined none; and a followed merge into the base walks it on to `mergedStatus`.
 A move toward `readyForReviewStatus` or `mergedStatus` is left out when the ticket has reached that status in the profile's workflow, so a story the captain moved on is never moved back, and none moves a ticket further, so a story stays open until the captain closes it; an evergreen ticket is never placed, linked or moved.
 Each move made is recorded as `TicketTransitioned`, and a walk that stops, a move the tracker refuses or a status the profile does not name is recorded as `TicketUpdateRefused`, which wakes the primary and reaches the turn report (`RefusedTicketUpdates`); an unreachable tracker holds the follower, which tries again in its next round.
-`BookWorkedTime`, in the same follower, books a keyed task's time at two moments, its accepted done, the task entering DELIVERED from WORKING or CHANGING, never a request falling back from READY, and its clean-up: each time it measures the task's active time from its timeline up to that moment (`WorkedTime`), takes its whole minutes, and books what the task's earlier `WorkBooked` events have not yet booked as one worklog (`UnbookedWork`), starting at the first stretch of work after the last booking, in `Clock.zone`, with a comment naming the work key, the title and the request's address.
+`BookWorkedTime`, in the same follower, books a keyed task's time at two moments, its accepted done, the task entering DELIVERED from WORKING or CHANGING, never a request falling back from READY, and its clean-up: each time it measures the task's active time from its timeline up to that moment (`WorkedTime`), takes its whole minutes, and books what the task's earlier `WorkBooked` events have not yet booked as one worklog (`UnbookedWork`), starting at the first stretch of work after the last booking, in `Clock.zone`, with the task's title as its comment and nothing else, since the ticket already names the work.
 So the done books the minutes up to it, a done after a fix round books that round, the clean-up books only what was worked since the last done, and a second clean-up books nothing; each booking is recorded as `WorkBooked` with its ticket, minutes, start and the moment it measured to.
-A task on a project whose tracker is the machine's JIRA books on its own ticket, an evergreen one included; a task on any other project, such as an EDI key, books on the profile's evergreen ticket named `tooling`, with its own key in the comment, which `TrackerSettings.toolingTicket` names for the Week view too, and a profile without it refuses the worklog; a machine whose profile names no tracker books nothing.
-Every worklog goes through `PlainlyWordedTracker`, so its comment passes the vocabulary check; a refused worklog is recorded as `TicketUpdateRefused` for "the worklog", and its minutes stay unbooked, so the next booking moment books them.
+A task on a project whose tracker is the machine's JIRA books on its own ticket, an evergreen one included; a task on any other project, such as an EDI key, books on the profile's evergreen ticket named `tooling`, which `TrackerSettings.toolingTicket` names for the Week view too, and a profile without it refuses the worklog; a machine whose profile names no tracker books nothing.
+Every worklog goes through `PlainlyWordedTracker`, so its comment passes the vocabulary check, and `AddTask` refuses under `tracker.text-clean` a task whose title carries internal vocabulary, so a title never stops a booking later; a refused worklog is recorded as `TicketUpdateRefused` for "the worklog", and its minutes stay unbooked, so the next booking moment books them.
 `PushStory` runs once the clone holds a task's merge, which `FollowMerges` knows when it cleans the task up: on a project whose tracker is JIRA and whose registry entry names a `storyDirectory`, for a task keyed on a ticket that is not evergreen, it lists that directory on the freshly fetched `origin/<base>` and takes the one Markdown file named after the work key, whose `key:` line must name the same key (`StoryLookup`), then writes its text unchanged to the ticket's description through `Tracker.describe`, so `PlainlyWordedTracker` checks it as it checks every other description.
 A missing file, several files, a file without the key line or with another key is recorded as `StoryNotPushed` with the reason, and no ticket is created or written for it; a lookup the registry or the tracker settings refuse, such as a project no longer registered or a JIRA entry without its `projectKey`, is logged, pushes nothing and never holds up the clean-up; a push the tracker refuses or cannot take is recorded as `TicketUpdateRefused` for "the story's description", which wakes the primary and reaches the turn report; a push is recorded once per task, and `MergedWork` carries the recorded outcome, so the line `edi merged` prints says what was pushed, skipped or refused.
 `WorkedTime` measures a task's active time over its timeline: `WorkedTimes` reads the event log into `WorkMark`s, where a first dispatch starts the wall clock, a working or resolved status, a received steer, a relaunch or a resume typed after a usage limit starts a stretch, and the next mark of any other kind ends it, whether a non-working status, a decision raised, a hold, a fresh dispatch, a usage limit reached, a stop on an error, the end of the worker's turn, or its session end or death.
@@ -45,16 +45,16 @@ A missing file, several files, a file without the key line or with another key i
 When a hook was missed, `NoticeMissedStops` dates each of its three stops at the time the transcript shows the turn ended: `idle` records `WorkerTurnEnded`, `stoppedOnAnError` records `WorkerStoppedOnAnError`, and `parked` records `UsageLimitReached` at the `LimitStop` that `WorkerRuntime.usageLimitStopIn` reads.
 `WorkedTime` orders the marks by time before measuring, since a stop noticed late is dated before its recording.
 `WorkedTime.within` measures the same marks inside a window, so `WeekOfWork` splits each task's active and wall-clock time at the machine's midnight into the days of a week, Monday to Sunday in `Clock.zone`, whose days sum to what `edi task show` prints; `GET /api/week`, the current week or the one `from` names, serves them to the console's Week view and the primary, never a worker, together with the week's cost and review yield per effort of its ship tasks ([cleanup](cleanup.md)).
-The Week view shows a task on a project whose tracker is not the machine's JIRA against the profile's evergreen ticket named `tooling`, where the profile names one (`TrackerSettings.evergreenTicket`), and a tracked task against its own key; its copy control puts a task's days on the clipboard as timesheet lines, one per day with at least a minute of active time, tab-separated as the day, the ticket, the time in JIRA's duration notation such as `1h 15m`, and the key with the title, so they paste into a worklog without rounding a minute away.
+The Week view shows a task on a project whose tracker is not the machine's JIRA against the profile's evergreen ticket named `tooling`, where the profile names one (`TrackerSettings.evergreenTicket`), and a tracked task against its own key; it is a read-only summary, since the core alone books worked minutes.
 A stretch still open runs up to the moment measured, which is the task's closing or now; `edi task show` prints "Worked: active <h>h<mm>m of <h>h<mm>m" against the wall clock since the first dispatch.
-`EmitFleetLedger` appends the old record contract to `state/fleet-ledger.jsonl` while `time.fleetLedger` is on: `task.dispatched` with the key, `task.status`, `task.pr_ready`, `task.merged` and `task.cleaned_up`, each stamped with its event's time.
+`EmitFleetLedger` appends the old harness's lifecycle records, under their own event names, to `state/fleet-ledger.jsonl` while `time.fleetLedger` is on: `task.dispatched` with the key, `task.status`, `task.pr_ready`, `task.merged` and `task.cleaned_up`, each stamped with its event's time.
 The ledger carries no worked minutes, since the core is the only one that books them.
 
 ## Why
 
 The rules that decide which ticket work books on live in the domain and the use cases, and only the adapters know a tracker's wire format, so the same use cases serve both machines.
 Every answer ends with the task keyed on exactly one ticket or with the question back before the captain.
-Keeping the old ledger's own event names lets the time-booking tool read EDI's ledger with its existing reader.
+Keeping the old ledger's own event names lets a tool that reads a task's lifecycle from it keep its existing reader, and leaving the booking of worked minutes to the core alone books each minute once.
 Measuring from the event log, which already records every status with its time, books the time a worker worked and leaves out the time the task waited on the captain, which the worker's own estimate in its report includes.
 
 ## Alternatives rejected
@@ -76,10 +76,12 @@ Measuring from the event log, which already records every status with its time, 
 - Moving a ticket forward only, as the walk's predecessor did - a later slice could never take a ticket back to its working status.
 - Booking from the worker's report or the primary's script - the worker's figure counts the waits, and the script depends on the primary remembering it.
 - Keeping `task.worked` in the ledger beside the core's worklogs - a tool reading the ledger would book the same minutes twice.
+- A copy control in the Week view that puts timesheet lines on the clipboard - a pasted line books minutes the core has already booked.
+- The work key and the request's address in the worklog comment - the ticket already names the work, and a title checked at intake can never refuse a booking later.
 
 ## Consequences
 
-- Bad: a ticket drafted from a task whose title or notes quote the captain is not created until the text says "developer", since the draft is taken from them.
+- Bad: a ticket drafted from a task whose notes quote the captain is not created until the text says "developer", since the draft is taken from them.
 - Good: a new tracker, such as the future work board, is one adapter and one registry word, and a renewed token takes effect at the next call.
 - Good: a stretch runs from what sets the worker going, a working status, a received message, a relaunch or a limit resume, until its turn ends or another stop EDI records.
 - Bad: a worker that wakes on its own background job's completion, with neither a message nor a status, books nothing until its next status.
@@ -91,12 +93,12 @@ Measuring from the event log, which already records every status with its time, 
 - Bad: `edi tracker drift` fetches the project's clone and reads every ticket of the project, so it takes as long as the tracker pages take.
 - Good: a ticket's status, sprint and worklogs follow the stored stage and the measured time without the primary, and a refused call reaches the turn report.
 - Bad: a crash between a worklog the tracker took and its `WorkBooked` record books those minutes again at the next booking moment.
-- Bad: a task whose title carries internal vocabulary has its worklog refused until the primary books it by hand.
+- Bad: a task whose title carries internal vocabulary is refused at intake until its title is reworded.
 - Bad: a profile without `workingStatus` or `readyForReviewStatus` wakes the primary at every dispatch or readiness until it names them.
 
 ## When to revisit
 
-When EDI talks to a second external tracker, JIRA retires REST version 2, or the time-booking tool reads EDI's store directly.
+When EDI talks to a second external tracker, JIRA retires REST version 2, or a tool outside EDI needs a task's worked minutes.
 
 ## How we got here
 
@@ -115,4 +117,4 @@ When EDI talks to a second external tracker, JIRA retires REST version 2, or the
 - 02/12/2026: a ticket decision another answer named was offered a close as overtaken that the ticket choice refuses, so it is never closed that way and the wake offers the key, the drop or keeping it (EDI-273).
 - 03/12/2026: a merged task's story file is pushed to its JIRA ticket's description from the freshly fetched base branch, once, with its outcome in the line `edi merged` prints, on the captain's word of 12 November 2026 (EDI-264).
 - 14/12/2026: the core books each keyed task's measured minutes at its accepted done and at its clean-up, on its ticket or the tooling ticket, and walks its ticket to the profile's working, ready-for-review and merged statuses as its stage moves, so neither depends on the primary or its script, on the captain's words of 2 and 3 November 2026 (EDI-161, folding in EDI-94).
-- 15/12/2026: the worked minutes left the fleet ledger on the captain's word of 15 December 2026 (D188), so a double booking is impossible, and a request falling back from READY to DELIVERED is no done and books nothing (EDI-161).
+- 15/12/2026: the worked minutes left the fleet ledger and the Week view lost its copy control on the captain's word of 15 December 2026 (D188), so a double booking is impossible; a worklog's comment is the task's title alone and a title carrying internal vocabulary is refused at intake (D190); and a request falling back from READY to DELIVERED is no done and books nothing (EDI-161).
