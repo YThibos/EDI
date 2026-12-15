@@ -78,6 +78,19 @@ class BookWorkedTimeTest {
     }
 
     @Test
+    void booksNothingWhenARequestFallsBackFromReadyAndTheMinutesAtTheCleanUp() {
+        worked("fix-lamps", Duration.ofMinutes(30));
+        WorkEvents.of(home, "fix-lamps").readyForReview().after(Duration.ofMinutes(10)).noLongerReady();
+
+        home.eventFollowers().followTheLog();
+        assertThat(home.jira().worklogsOf("SVC-40")).isEmpty();
+
+        WorkEvents.of(home, "fix-lamps").after(Duration.ofHours(1)).cleanedUp();
+        home.eventFollowers().followTheLog();
+        assertThat(home.jira().worklogsOf("SVC-40")).extracting(Worklog::minutes).containsExactly(30L);
+    }
+
+    @Test
     void booksWorkOutsideTheMachinesTrackerOnTheToolingTicketNamingItsOwnKey() {
         workedAndDelivered("fit-lamp", Duration.ofMinutes(25));
 

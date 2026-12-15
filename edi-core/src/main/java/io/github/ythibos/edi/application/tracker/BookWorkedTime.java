@@ -72,7 +72,11 @@ public class BookWorkedTime {
     }
 
     private static boolean isTheAcceptedDone(LoggedEvent event) {
-        return event.isA(StageChanged.class) && TaskStage.DELIVERED.word().equals(event.text("to"));
+        return event.isA(StageChanged.class) && TaskStage.DELIVERED.word().equals(event.text("to")) && wasOngoing(event);
+    }
+
+    private static boolean wasOngoing(LoggedEvent stageChanged) {
+        return TaskStage.named(stageChanged.text("from")).isOngoing();
     }
 
     private Optional<BookableTask> bookableTaskOf(TaskId id) {

@@ -1111,7 +1111,7 @@ public final class TestHome {
     }
 
     public EventFollowers eventFollowers() {
-        EmitFleetLedger fleetLedger = new EmitFleetLedger(machineProfile(), new FleetLedger(home, json), tasks, workedTimes(), transaction);
+        EmitFleetLedger fleetLedger = new EmitFleetLedger(machineProfile(), new FleetLedger(home, json), tasks, transaction);
         RefusedTicketUpdates refusals = new RefusedTicketUpdates(events, ruleFirings, clock, transaction);
         BookWorkedTime worklogs = new BookWorkedTime(tasks, registry, trackers(), workedTimes(), deliveries, events, refusals, clock, transaction);
         FollowTickets tickets = new FollowTickets(tasks, registry, trackers(), worklogs, refusals, events, clock, transaction);

@@ -59,10 +59,10 @@ edi tracker drift example-service                    # tickets that disagree wit
 
 ## Time
 
-EDI writes the activity ledger the time-booking tool books from, `$EDI_HOME/state/fleet-ledger.jsonl`, when the machine profile's `time.fleetLedger` is on ([trackers-and-time-booking](decisions/trackers-and-time-booking.md)).
+EDI writes the activity ledger, `$EDI_HOME/state/fleet-ledger.jsonl`, when the machine profile's `time.fleetLedger` is on ([trackers-and-time-booking](decisions/trackers-and-time-booking.md)).
 EDI measures each task's active time from its timeline: the stretches a worker spent working, without the time it waited on a decision, a hold or the captain.
-`edi task show` prints it as "Worked: active 2h19m of 3h11m" against the wall clock since the first dispatch, and cleanup books it in the ledger as `task.worked` with the work key and `active_minutes` ([trackers-and-time-booking](decisions/trackers-and-time-booking.md)).
-On a machine whose profile names JIRA, the core books that time as worklogs itself: at the task's accepted done, the whole minutes worked up to it, and at its clean-up, only the minutes worked since, so a fix round after the done is booked once and a second clean-up books nothing.
+`edi task show` prints it as "Worked: active 2h19m of 3h11m" against the wall clock since the first dispatch ([trackers-and-time-booking](decisions/trackers-and-time-booking.md)).
+On a machine whose profile names JIRA, the core books that time as worklogs itself, and the ledger carries no worked minutes: at the task's accepted done, the whole minutes worked up to it, and at its clean-up, only the minutes worked since, so a fix round after the done is booked once and a second clean-up books nothing.
 A worklog starts at the first stretch of work it books, in the machine's time zone, and its comment names the work key, the title and the request.
 A task on a project whose tracker is the machine's JIRA books on its own ticket, and any other task, such as one keyed `EDI-<n>`, books on the profile's `tooling` evergreen ticket with its key in the comment; a machine without a tracker books nothing.
 A worklog the tracker refuses reaches the primary as a ticket refusal, and its minutes are booked at the next booking moment.
