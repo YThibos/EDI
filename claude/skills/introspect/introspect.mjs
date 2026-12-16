@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import {
-    MINUTE, Refusal, capitalised, clock, ediHome, fenced, iso, momentOf, openReadOnly, questionsLeftOpen, questionsOf, safe, short, storeFacts, timelineOf,
+    MINUTE, Refusal, capitalised, clock, ediHome, fenced, iso, momentOf, openReadOnly, questionsLeftOpen, safe, short, storeFacts, timelineOf,
 } from './evidence.mjs';
 
 const USAGE = 'Usage: introspect.mjs [--store PATH] [--since WHEN] [--until WHEN] [--task ID] [--worker ID] [--wake N] [--decision N]'
@@ -19,7 +19,6 @@ const TITLES = {
     'question-left-open': 'An unanswered worker question comes back until it is answered',
     'gate-parked': 'A pipeline gate parked too long reaches the captain',
     'overlapping-waits': 'A second edi wait in one session is refused',
-    'report-while-a-worker-waited': 'A turn report never passes over a waiting worker',
 };
 
 try {
@@ -117,7 +116,6 @@ function flagsIn(facts, run) {
         ...questionsLeftOpen(facts, run.questionMinutes, 'question'),
         ...questionsLeftOpen(facts, run.gateMinutes, 'gate'),
         ...overlappingWaits(facts),
-        ...reportsWhileAWorkerWaited(facts),
     ].filter(flag => facts.inTheWindow(flag.at)).sort((one, other) => one.at - other.at);
 }
 
@@ -141,16 +139,6 @@ function overlappingWaits(facts) {
             text: `two edi waits ran at once in session ${short(stream.session_id)}, so either could take the other's wakes`,
         })));
     return flags;
-}
-
-function reportsWhileAWorkerWaited(facts) {
-    const questions = questionsOf(facts);
-    return facts.reports.flatMap(report => questions
-        .filter(question => question.at <= report.at && (question.endedAt ?? facts.now) > report.at)
-        .map(question => ({
-            kind: 'report-while-a-worker-waited', at: report.at, task: question.task,
-            text: `a turn report was rendered in session ${short(report.session)} while the question ${question.key} of ${question.worker} waited on the primary`,
-        })));
 }
 
 function printReport(run, focus, timeline, flags) {

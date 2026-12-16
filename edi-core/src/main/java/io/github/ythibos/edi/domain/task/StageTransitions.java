@@ -62,9 +62,7 @@ public record StageTransitions(TaskId task, TaskKind kind) {
         if (!done.unacknowledgedMessages().isEmpty()) {
             gaps.add(unacknowledgedGapOf(done.unacknowledgedMessages()));
         }
-        if (done.pipelineRunning()) {
-            gaps.add("its pipeline run is still running");
-        }
+        done.heldByItsRun().ifPresent(gaps::add);
         gaps.addAll(handOverGapsOf(done));
         return gaps;
     }
@@ -77,9 +75,7 @@ public record StageTransitions(TaskId task, TaskKind kind) {
         if (view.draft()) {
             gaps.add("its request is a draft");
         }
-        if (!view.latestRunPassed()) {
-            gaps.add("its latest pipeline run has not passed");
-        }
+        view.heldByItsRun().ifPresent(gaps::add);
         if (view.checksFailing()) {
             gaps.add("its checks fail on its head");
         }

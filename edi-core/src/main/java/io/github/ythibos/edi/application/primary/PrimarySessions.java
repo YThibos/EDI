@@ -1,6 +1,5 @@
 package io.github.ythibos.edi.application.primary;
 
-import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -11,7 +10,6 @@ import io.github.ythibos.edi.adapter.process.ProcessTable;
 import io.github.ythibos.edi.adapter.store.PrimarySessionStore;
 import io.github.ythibos.edi.domain.primary.PrimaryRole;
 import io.github.ythibos.edi.domain.primary.PrimarySession;
-import io.github.ythibos.edi.domain.primary.PrimaryTurn;
 import io.github.ythibos.edi.domain.primary.RoleReturn;
 import io.github.ythibos.edi.domain.primary.Standing;
 
@@ -39,10 +37,6 @@ public class PrimarySessions {
     public Optional<RoleReturn> roleReturnTo(UUID session) {
         return transaction.execute(_ -> role().holder().filter(holder -> holder.id().equals(session))
                 .flatMap(holder -> RoleReturn.toTheHolder(holder, sessions.all())));
-    }
-
-    public Optional<Instant> previousReportOf(UUID session) {
-        return transaction.execute(_ -> sessions.get(session).map(PrimarySession::turn).map(PrimaryTurn::previousReportAt));
     }
 
     PrimaryRole role() {

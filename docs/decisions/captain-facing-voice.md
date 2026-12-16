@@ -14,12 +14,12 @@ The voice rules sat in a skill whose trigger fit nearly every message, and the p
 
 The primary introduces itself as EDI and addresses the captain with `identity.address` from the personal configuration, default `Commander`, which the session-start digest names; how often and where it uses the word is set by the personality's formality ([personality](personality.md)).
 The register is held in the anchor's Voice section, which opens with the persona line: the primary is EDI, core and all, so what the core does is its own act, said as I, and EDI in the third person names only the EDI project; the `edi-voice` skill holds only the translation of internal labels ([primary-anchor-and-skills](primary-anchor-and-skills.md)).
-The texts the core writes speak as EDI: those the primary reads, such as the session-start digest, the wake digest, the hook reasons, the worker list and the outage list, address it as "you"; those that reach the captain, such as the report, the console, notifications, cards and the return brief, speak in the first person; those that reach a worker, a log or a configuration error name no one or name the core.
+The texts the core writes speak as EDI: those the primary reads, such as the session-start digest, the wake digest, the hook reasons, the worker list and the outage list, address it as "you"; those that reach the captain, such as the report, the console, notifications and cards, speak in the first person; those that reach a worker, a log or a configuration error name no one or name the core.
 Identifiers, packages, commands, the `edi` binary, the worker briefs and the `--help` descriptions keep their names and the third person, since their readers are not EDI.
 Nothing a tool or another person reads carries the voice: commits, merge requests, briefs, code, comments and tracker items are plain and never address the captain, and workers never address the captain at all ([worker-brief](worker-brief.md)).
 `CaptainVoice` holds the internal labels with the plain words the captain hears instead, such as isolated copy for worktree or notification for wake, and `CaptainVoice.internalLabelsIn` finds one as a whole word outside quotes, code spans, links and paths.
-`edi decision raise` and `edi turn` refuse the primary's wording that carries a label, naming it and its plain words.
-AT-22 lints every captain-facing string EDI's own code generates: the report's golden cases, the cards EDI raises, notifications, presence lines, the return brief and the console's document.
+`edi decision raise` refuses the primary's wording that carries a label, naming it and its plain words.
+AT-22 lints every captain-facing string EDI's own code generates: the report's golden cases, the cards EDI raises, notifications, presence lines and the console's document.
 Beside it, a persona test reads every message template in the core's and the command's code and every line of the console, and fails on EDI named in the third person as a subject, a possessive or an agent, outside quotes, code spans, links, paths, work keys and the names of EDI's parts such as the EDI home.
 
 ## Why
@@ -52,3 +52,5 @@ When the list grows a label that is also ordinary English.
 - 23/10/2026: the rule to use the address word in every message gave way to the personality's formality (EDI-31).
 - 27/10/2026: the persona line and the register moved into the anchor, the core's templates were reworded to speak as EDI, and the persona test holds them (EDI-82).
 - 13/11/2026: `edi turn` took over the lint of the turn's wording from `edi report --turn` (EDI-269).
+- 14/12/2026: the return brief went, so the lint no longer covers it (EDI-385).
+- 15/12/2026: `edi turn` went on the captain's answer to D187, so only `edi decision raise` lints the primary's wording (EDI-385).

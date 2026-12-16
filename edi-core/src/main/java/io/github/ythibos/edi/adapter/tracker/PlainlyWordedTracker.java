@@ -56,6 +56,12 @@ public final class PlainlyWordedTracker implements Tracker {
     }
 
     @Override
+    public void describe(WorkKey key, String description) {
+        requirePlainWording(EdiVocabulary.findInLines(DESCRIPTION, description));
+        tracker.describe(key, description);
+    }
+
+    @Override
     public Ticket verified(WorkKey key) {
         return tracker.verified(key);
     }

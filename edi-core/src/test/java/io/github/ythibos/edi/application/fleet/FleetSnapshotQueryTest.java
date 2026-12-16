@@ -618,9 +618,7 @@ class FleetSnapshotQueryTest {
             assertThat(question.waited()).isEqualTo(Duration.ofMinutes(65));
         });
         assertThat(asked.isEmpty()).isTrue();
-        assertThat(asked.hasNothingWaiting()).isFalse();
         assertThat(steered.workerQuestions()).isEmpty();
-        assertThat(steered.hasNothingWaiting()).isTrue();
         assertThat(acknowledged.workerQuestions()).isEmpty();
     }
 
@@ -677,7 +675,7 @@ class FleetSnapshotQueryTest {
         FleetSnapshot fleet = home.fleetSnapshot().snapshot();
 
         assertThat(fleet.ongoing()).singleElement().satisfies(horn -> {
-            assertThat(horn.pipelineRun().step()).isEqualTo("review");
+            assertThat(horn.runOfRecord().stepAtWork()).contains("review");
             assertThat(horn.worker()).isNull();
             assertThat(horn.delivery()).isNull();
         });

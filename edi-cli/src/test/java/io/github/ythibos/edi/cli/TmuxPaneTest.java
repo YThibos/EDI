@@ -11,7 +11,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -71,24 +70,8 @@ class TmuxPaneTest {
     }
 
     @Test
-    void sizesThePrimarysStopForItsPaneButNotAWorkersStop() throws Exception {
-        assumeTrue(isInstalled(), "tmux is not installed");
-        Map<String, String> primary = inAPane();
-        Map<String, String> worker = new HashMap<>(primary);
-        worker.put("EDI_TOKEN_FILE", home.resolve("state/core.token").toString());
-
-        edi(primary, "hook", "stop");
-        String primaryStop = core.received().target();
-        edi(worker, "hook", "stop");
-        String workerStop = core.received().target();
-
-        assertThat(primaryStop).isEqualTo("/api/hooks/stop?paneWidth=" + PANE_COLUMNS);
-        assertThat(workerStop).isEqualTo("/api/hooks/stop");
-    }
-
-    @Test
     void sendsNoWidthWhenThePaneDoesNotAnswer() {
-        int exitCode = edi(Map.of("EDI_HOME", home.toString(), "TMUX", home.resolve("no-server") + ",0,0", "TMUX_PANE", "%0"), "report");
+        int exitCode = edi(Map.of("EDI_HOME", home.toString(), "TMUX", home.resolve("no-server") + ",0,0", "TMUX_PANE", "%0"), "sitrep");
 
         assertThat(exitCode).isZero();
         assertThat(core.received().target()).isEqualTo("/api/report");

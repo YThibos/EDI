@@ -66,7 +66,6 @@ import io.github.ythibos.edi.adapter.store.SparkStore;
 import io.github.ythibos.edi.adapter.store.TaskCostStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.TicketProposalStore;
-import io.github.ythibos.edi.adapter.store.TurnItemStore;
 import io.github.ythibos.edi.adapter.store.UnplannedShipStore;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.adapter.store.WakeStore;
@@ -122,6 +121,7 @@ import io.github.ythibos.edi.application.delivery.PushedWorkCheck;
 import io.github.ythibos.edi.application.delivery.RecountTaskCosts;
 import io.github.ythibos.edi.application.delivery.RetireFinishedWork;
 import io.github.ythibos.edi.application.delivery.RequestStages;
+import io.github.ythibos.edi.application.delivery.RunsOfRecord;
 import io.github.ythibos.edi.application.delivery.RequestTextWatch;
 import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
 import io.github.ythibos.edi.application.delivery.TaskCosts;
@@ -171,7 +171,6 @@ import io.github.ythibos.edi.application.presence.MeetingCalendar;
 import io.github.ythibos.edi.application.presence.NoticeTheUnreadableCalendar;
 import io.github.ythibos.edi.application.presence.NotifyTheCaptain;
 import io.github.ythibos.edi.application.presence.PresenceQuery;
-import io.github.ythibos.edi.application.presence.ReturnBriefQuery;
 import io.github.ythibos.edi.application.primary.CheckTheSessionAnchor;
 import io.github.ythibos.edi.application.primary.OpenTheConsoleOnRequest;
 import io.github.ythibos.edi.application.primary.OpenTheSitrepAtSessionStart;
@@ -179,9 +178,7 @@ import io.github.ythibos.edi.application.primary.PrepareThePrimary;
 import io.github.ythibos.edi.application.primary.PrimaryHooks;
 import io.github.ythibos.edi.application.primary.PrimarySessions;
 import io.github.ythibos.edi.application.primary.PrimaryWaitQuery;
-import io.github.ythibos.edi.application.primary.RecordTurnItems;
 import io.github.ythibos.edi.application.primary.SessionStartDigestQuery;
-import io.github.ythibos.edi.application.primary.TurnItemsQuery;
 import io.github.ythibos.edi.application.publish.PublicationTargets;
 import io.github.ythibos.edi.application.publish.PublishCheck;
 import io.github.ythibos.edi.application.rule.FiredRules;
@@ -212,6 +209,7 @@ import io.github.ythibos.edi.application.task.TaskStages;
 import io.github.ythibos.edi.application.task.WeekOfWork;
 import io.github.ythibos.edi.application.task.WorkedTimes;
 import io.github.ythibos.edi.application.tracker.FollowTickets;
+import io.github.ythibos.edi.application.tracker.PushStory;
 import io.github.ythibos.edi.application.tracker.JiraProjects;
 import io.github.ythibos.edi.application.tracker.KeyTask;
 import io.github.ythibos.edi.application.tracker.TaskKeys;
@@ -227,7 +225,7 @@ import io.github.ythibos.edi.application.validation.ReportReview;
 import io.github.ythibos.edi.application.validation.ReviewerLaunches;
 import io.github.ythibos.edi.application.validation.AnswerFindings;
 import io.github.ythibos.edi.application.validation.ChecksStage;
-import io.github.ythibos.edi.application.validation.FindingsToTheWorker;
+import io.github.ythibos.edi.application.validation.ValidationToTheWorker;
 import io.github.ythibos.edi.application.validation.ReviewScopes;
 import io.github.ythibos.edi.application.validation.StartValidation;
 import io.github.ythibos.edi.application.validation.TargetMoves;
@@ -255,6 +253,7 @@ import io.github.ythibos.edi.application.worker.RelaunchWorker;
 import io.github.ythibos.edi.application.worker.SteerWorker;
 import io.github.ythibos.edi.application.worker.StopWorker;
 import io.github.ythibos.edi.application.worker.WorkerContext;
+import io.github.ythibos.edi.application.worker.WorkerDetailQuery;
 import io.github.ythibos.edi.application.worker.WorkerHooks;
 import io.github.ythibos.edi.application.worker.WorkerInbox;
 import io.github.ythibos.edi.application.worker.WorkerListQuery;
@@ -297,7 +296,6 @@ public final class TestHome {
     private final ProcessTable processes = new ProcessTable();
     private final WakeStore wakes;
     private final PrimarySessionStore primarySessions;
-    private final TurnItemStore turnItems;
     private final NoticeStore notices;
     private final OutageStore outages;
     private final RecoveryCostStore recoveryCosts;
@@ -354,7 +352,6 @@ public final class TestHome {
         this.workers = new WorkerStore(jdbc);
         this.inbox = new InboxStore(jdbc);
         this.primarySessions = new PrimarySessionStore(jdbc);
-        this.turnItems = new TurnItemStore(jdbc);
         this.notices = new NoticeStore(jdbc);
         this.outages = new OutageStore(jdbc);
         this.recoveryCosts = new RecoveryCostStore(jdbc);
@@ -528,7 +525,7 @@ public final class TestHome {
     }
 
     public TaskLinksQuery taskLinks() {
-        return new TaskLinksQuery(home, registry, trackers(), dispatches, deliveries, pipelineRuns, boards, decisions, transaction);
+        return new TaskLinksQuery(home, registry, trackers(), dispatches, deliveries, runsOfRecord(), boards, decisions, transaction);
     }
 
     public Trackers trackers() {
@@ -580,7 +577,7 @@ public final class TestHome {
     }
 
     public GatherBriefFacts gatherBriefFacts() {
-        return new GatherBriefFacts(home, machineProfile(), researchBeforeImplementation(), runtime);
+        return new GatherBriefFacts(home, machineProfile(), researchBeforeImplementation(), runtime, stepsAfterLanding());
     }
 
     public WrittenBriefs writtenBriefs() {
@@ -636,7 +633,11 @@ public final class TestHome {
     }
 
     public TaskDetailQuery taskDetail() {
-        return new TaskDetailQuery(tasks, decisions, deliveries, pipelineRuns, taskCosts, workedTimes(), events, clock, transaction);
+        return new TaskDetailQuery(tasks, decisions, deliveries, runsOfRecord(), taskCosts, workedTimes(), events, clock, transaction);
+    }
+
+    public WorkerDetailQuery workerDetail() {
+        return new WorkerDetailQuery(tasks, workers, inbox, runsOfRecord(), transaction);
     }
 
     public WeekOfWork weekOfWork() {
@@ -652,7 +653,7 @@ public final class TestHome {
     }
 
     public FleetSnapshotQuery fleetSnapshot() {
-        return new FleetSnapshotQuery(tasks, decisions, workers, pipelineRuns, deliveries, inbox, boards, events, deliveryNotes(), stepsAfterLanding(), clock, transaction);
+        return new FleetSnapshotQuery(tasks, decisions, workers, runsOfRecord(), deliveries, inbox, boards, events, deliveryNotes(), stepsAfterLanding(), clock, transaction);
     }
 
     public ForkMigrationPlanner forkMigrationPlanner() {
@@ -746,10 +747,6 @@ public final class TestHome {
         return new FollowThePresence(presence, primarySessions, meetingCalendar(), new PersonalConfiguration(home), clock, transaction);
     }
 
-    public ReturnBriefQuery returnBriefs() {
-        return new ReturnBriefQuery(fleetSnapshot(), events, tasks, transaction);
-    }
-
     public NotifyTheCaptain notifyTheCaptain() {
         return new NotifyTheCaptain(presence, tasks, windowsToasts(), transaction);
     }
@@ -806,7 +803,7 @@ public final class TestHome {
     }
 
     public WorkerPlaces workerPlaces() {
-        return new WorkerPlaces(workers, tasks, pipelineRuns, runtime, processes);
+        return new WorkerPlaces(workers, tasks, runsOfRecord(), runtime, processes);
     }
 
     public WorkerTokens workerTokens() {
@@ -819,8 +816,8 @@ public final class TestHome {
 
     public LaunchWorker launchWorkerOn(WorkerRuntime workerRuntime) {
         return new LaunchWorker(home, tasks, dispatches, workers, adoptions, boards, leaveTheOutageList(), events, registry, machineProfile(),
-                dispatchRulesFile(), isolatedCopies(), new WorkerPlaces(workers, tasks, pipelineRuns, workerRuntime, processes), new WorkerBriefs(),
-                writtenBriefs(), gatherBriefFacts(), resumeNotes(), new Handovers(git, resumeNotes(), pipelineRuns, researchBeforeImplementation(), transaction),
+                dispatchRulesFile(), isolatedCopies(), new WorkerPlaces(workers, tasks, runsOfRecord(), workerRuntime, processes), new WorkerBriefs(),
+                writtenBriefs(), gatherBriefFacts(), resumeNotes(), new Handovers(git, resumeNotes(), runsOfRecord(), researchBeforeImplementation(), transaction),
                 workerTokens(), workerRuntime, pipeline, processes, machineBoot(), taskStages(), meters, clock, transaction);
     }
 
@@ -875,8 +872,8 @@ public final class TestHome {
     }
 
     public DoneClaims doneClaims() {
-        return new DoneClaims(workerContext(), git, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), observePipelines(), notesOfTheDone(), events, clock,
-                transaction);
+        return new DoneClaims(workerContext(), git, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), observePipelines(), runsOfRecord(), notesOfTheDone(),
+                stepsAfterLanding(), events, clock, transaction);
     }
 
     public DeliverAcceptedWork deliverAcceptedWork() {
@@ -960,11 +957,16 @@ public final class TestHome {
 
     public FollowMerges followMerges() {
         return new FollowMerges(tasks, deliveries, events, registry, workerContext(), forges(), deliveryRecords(), cloneRefreshes(), cleanUpTask(),
-                landedWork(), taskStages(), requestStages(), steerWorker(), baseMoves(), followUpDecision(), requestTextWatch(), stepsAfterLanding(), clock, transaction);
+                landedWork(), taskStages(), requestStages(), steerWorker(), baseMoves(), followUpDecision(), requestTextWatch(), pushStory(), stepsAfterLanding(),
+                clock, transaction);
+    }
+
+    public PushStory pushStory() {
+        return new PushStory(tasks, registry, trackers(), git, events, ruleFirings, clock, transaction);
     }
 
     public StepsAfterLanding stepsAfterLanding() {
-        return new StepsAfterLanding(events, deliveryNotes(), clock, transaction);
+        return new StepsAfterLanding(events, deliveryNotes(), tasks, plans(), clock, transaction);
     }
 
     public BaseMoves baseMoves() {
@@ -972,7 +974,7 @@ public final class TestHome {
     }
 
     public RequestStages requestStages() {
-        return new RequestStages(tasks, deliveries, pipelineRuns, taskStages(), steerWorker(), clock, transaction);
+        return new RequestStages(tasks, deliveries, runsOfRecord(), taskStages(), steerWorker(), clock, transaction);
     }
 
     public RequestTextWatch requestTextWatch() {
@@ -994,7 +996,11 @@ public final class TestHome {
 
     public StartValidation startValidation() {
         return new StartValidation(workerContext(), deliveries, validations, events, git, home, validationQueue(), reviewScopes(), finishedStages(),
-                targetMoves(), clock, transaction);
+                targetMoves(), handoverStages(), clock, transaction);
+    }
+
+    public RunsOfRecord runsOfRecord() {
+        return new RunsOfRecord(tasks, registry, pipelineRuns, validations);
     }
 
     public TargetMoves targetMoves() {
@@ -1009,8 +1015,8 @@ public final class TestHome {
         return new AnswerFindings(validations, workerContext(), git, events, clock, transaction);
     }
 
-    public FindingsToTheWorker findingsToTheWorker() {
-        return new FindingsToTheWorker(steerWorker());
+    public ValidationToTheWorker validationToTheWorker() {
+        return new ValidationToTheWorker(steerWorker());
     }
 
     public ValidationQueue validationQueue() {
@@ -1031,7 +1037,7 @@ public final class TestHome {
     }
 
     public VerifyStage verifyStage() {
-        return new VerifyStage(validations, pinnedWorktrees(), build, publishCheck(), finishedStages(), findingsToTheWorker(), clock, transaction);
+        return new VerifyStage(validations, pinnedWorktrees(), build, publishCheck(), finishedStages(), validationToTheWorker(), clock, transaction);
     }
 
     public PinnedWorktrees pinnedWorktrees() {
@@ -1048,7 +1054,7 @@ public final class TestHome {
 
     public ChecksStage checksStage() {
         return new ChecksStage(validations, deliveries, tasks, workerContext(), forges(), followMerges(), git, finishedStages(), steerWorker(),
-                targetMoves(), transaction);
+                targetMoves(), validationToTheWorker(), transaction);
     }
 
     public FinishedStages finishedStages() {
@@ -1069,7 +1075,7 @@ public final class TestHome {
     }
 
     public ReportReview reportReview() {
-        return new ReportReview(reviewers, validations, finishedStages(), pinnedWorktrees(), endReview(), runtime, findingsToTheWorker(), json, clock,
+        return new ReportReview(reviewers, validations, finishedStages(), pinnedWorktrees(), endReview(), runtime, validationToTheWorker(), json, clock,
                 transaction);
     }
 
@@ -1201,9 +1207,8 @@ public final class TestHome {
     }
 
     public PrimaryHooks primaryHooks() {
-        return new PrimaryHooks(primarySessions, primarySessions(), captainMessages, changePresence(), presenceQuery(), returnBriefs(), tasks, turnItems,
-                events, processes, wakeStreams(), wakes, runtime, firedRules(), undeliveredAnswers(), overtakenDecisions(), recordTheCaptainsLook(), clock,
-                transaction);
+        return new PrimaryHooks(primarySessions, primarySessions(), captainMessages, changePresence(), tasks, processes, wakeStreams(), wakes,
+                runtime, firedRules(), undeliveredAnswers(), overtakenDecisions(), recordTheCaptainsLook(), clock, transaction);
     }
 
     public CaptainsLookStore captainsLooks() {
@@ -1220,14 +1225,6 @@ public final class TestHome {
 
     public UndeliveredAnswersQuery undeliveredAnswers() {
         return new UndeliveredAnswersQuery(workers, decisions, inbox, events, transaction);
-    }
-
-    public RecordTurnItems recordTurnItems() {
-        return new RecordTurnItems(primarySessions, turnItems, clock, transaction);
-    }
-
-    public TurnItemsQuery turnItems() {
-        return new TurnItemsQuery(turnItems, transaction);
     }
 
     public WorkerListQuery workerList() {
@@ -1296,7 +1293,7 @@ public final class TestHome {
     }
 
     public JudgeWorkers judgeWorkers() {
-        return new JudgeWorkers(workerList(), inbox, pipelineRuns, notices, events, outageHoldList(), countRecoveryCost(), machineProfile(), clock,
+        return new JudgeWorkers(workerList(), inbox, runsOfRecord(), notices, events, outageHoldList(), countRecoveryCost(), machineProfile(), clock,
                 transaction);
     }
 

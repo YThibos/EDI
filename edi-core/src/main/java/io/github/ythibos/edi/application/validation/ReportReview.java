@@ -40,13 +40,13 @@ public class ReportReview {
     private final PinnedWorktrees worktrees;
     private final EndReview endReview;
     private final WorkerRuntime runtime;
-    private final FindingsToTheWorker findingsToTheWorker;
+    private final ValidationToTheWorker toTheWorker;
     private final JsonMapper json;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public ReportReview(ReviewerStore reviewers, ValidationStore validations, FinishedStages finishedStages, PinnedWorktrees worktrees,
-            EndReview endReview, WorkerRuntime runtime, FindingsToTheWorker findingsToTheWorker, JsonMapper json, Clock clock,
+            EndReview endReview, WorkerRuntime runtime, ValidationToTheWorker toTheWorker, JsonMapper json, Clock clock,
             TransactionTemplate transaction) {
         this.reviewers = reviewers;
         this.validations = validations;
@@ -54,7 +54,7 @@ public class ReportReview {
         this.worktrees = worktrees;
         this.endReview = endReview;
         this.runtime = runtime;
-        this.findingsToTheWorker = findingsToTheWorker;
+        this.toTheWorker = toTheWorker;
         this.json = json;
         this.clock = clock;
         this.transaction = transaction;
@@ -91,7 +91,7 @@ public class ReportReview {
         Validation reviewed = transaction.execute(_ -> recorded(id, findings, spent));
         runtime.close(reviewer.window());
         worktrees.discardOnceNoLongerRead(id);
-        findingsToTheWorker.deliverWhenDue(reviewed, StageName.REVIEW);
+        toTheWorker.tellAfter(reviewed, StageName.REVIEW);
         return reviewed;
     }
 

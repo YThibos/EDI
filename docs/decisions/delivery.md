@@ -16,10 +16,12 @@ A busy worker receives a steer only when its turn ends ([steering](steering.md))
 A project's delivery mode is `draft-review`, `local-branch`, `local-apply` or `report`, and a task may carry its own; the registry refuses `local-apply` and `report` as defaults, so both are asked for per task (`DeliveryMode.registryDefault`).
 For `draft-review`, the worker runs the validation pipeline with the intent EDI wrote ([worker-brief](worker-brief.md)); the pipeline pushes the branch and opens the request as a draft, the worker marks it ready for review once its checks are green, or once the pipeline passes on a project whose CI does not run, where the local verification is the evidence ([pipeline-steps](pipeline-steps.md)), and the captain merges; on a project whose validation is EDI's, EDI marks it ready instead and the worker leaves it a draft ([validation-checks](validation-checks.md)).
 `RecordStatus` asks `DoneClaims` before it records any `done`; `DoneClaims` gathers what the done claims and the guard on the move to DELIVERED names every gap ([task-lifecycle](task-lifecycle.md)).
-For a scout as for a ship, the done is refused while the task's inbox holds a message the worker has not acknowledged, naming every such message's number and how to acknowledge it, while the copy holds an uncommitted path, and while the latest pipeline run is still at work, read afresh at the done; a run that only watches checks the pipeline has seen pass is not at work.
+For a scout as for a ship, the done is refused while the task's inbox holds a message the worker has not acknowledged, naming every such message's number and how to acknowledge it, while the copy holds an uncommitted path, and while the task's run of record is still at work, the no-mistakes run read afresh at the done, or on a project whose validation is EDI's its latest validation of record ([task-lifecycle](task-lifecycle.md)); a run that only watches checks the pipeline has seen pass is not at work.
 For a ship it then checks that the branch adds no `-SNAPSHOT` word to any `pom.xml` line since `origin/<base>`, other than a module's parent reference to its own reactor's version ([publish-guard](publish-guard.md)) (`SnapshotVersions`), and for `draft-review` the open request from the task's branch, or else the latest merged one, comes from that branch, targets the base and shows the copy's head; it may be a draft, ready or merged, and only a request closed without a merge is a gap.
 For `report` the task directory holds `report.md` (`Workplace.report`) and the copy holds no change, which `LandedWorkCheck` decides as it does for cleanup: nothing uncommitted, no nested repository and no commit beyond what `origin/<base>` holds.
 For `draft-review` the task directory also holds `report.md` with a `## After the merge` section, which lists one numbered step per line or is the single line `Nothing.`; a done without that section is refused naming the heading, as a done without its request is (`DeliveryNote`, [merge-following](merge-following.md)).
+Each step there opens with `Test:` or `Do:` and stands on its own, and `StepTextRules` makes every step that does not a gap of the done, naming its number, the rule it breaks and a rewrite that would pass: a step that opens with neither word; one that holds, as a whole word in any case, "above", "below", "earlier", "previous", "the following", "that directory" or "this directory"; one with fewer than four words outside code spans and links; one that names a path ending in `.md`, `.html`, `.pdf`, `.png`, `.txt` or `.json` outside a link and a code span; one that links to a heading its note does not have; and one that asks the same as an earlier step of the note or as an open step of another task on the same work key or in the same plan, its text and its checklist equal but for case and whitespace, and its kind the same unless either step is unmarked (`WrittenStep.asksTheSameAs`).
+The rule is checked at the done alone, so a note written before it, on a delivery already past its done, is listed at the merge as it is.
 A scout's done claims only its findings: the task directory holds `report.md`, or the done is refused naming that path.
 A refused done names every gap in one sentence, is recorded as `DeliveryRefused`, and leaves the worker's status as it was.
 These claims are checked when the done is reported, and for a mechanical task the mechanical check then gates the delivery ([mechanical-tasks](mechanical-tasks.md)).
@@ -39,6 +41,8 @@ The captain's checkout changes only in the way they asked, and anything that cou
 A machine operation is a property of one task, and a project defaulting to `report` would have every code ship refused at its done.
 An operation finishes on what proves it, its report and a copy with nothing in it to lose, instead of staying in flight for want of a merge request.
 
+Whether a step is truly an act of the captain is a judgement the rule's words leave to the worker, while what code can check, a step that points elsewhere, is only a path or repeats an open step, it refuses, since a soft rule in the brief alone let such steps through.
+
 ## Alternatives rejected
 
 - EDI merging green requests - forbidden by I-03.
@@ -46,6 +50,8 @@ An operation finishes on what proves it, its report and a copy with nothing in i
 - Refusing only while a message waits unreceived - a worker that has read a steer but not yet acted on it would still report done ahead of it.
 - Demanding, or restoring, the draft state at the done - it undoes the captain's own marking.
 - Pushing into the captain's checkout, or cherry-picking into it - a push can move a checked-out working tree, and a cherry-pick commits.
+- Sub-headings per kind of step - a word in front of each step says it in the step itself, and a heading of its own keeps the notes apart.
+- A "same as" reference between steps - it points elsewhere, so the worker sees the open steps in its brief and a repeat is refused instead.
 - A task kind for operations - an operation is a ship in every respect but how its work arrives, so a kind would repeat each ship rule in intake, dispatch, branches and briefs.
 - Accepting an operation's done and leaving its retirement to `edi cleanup` - the task would stay in flight until someone remembered it, the failure the mode exists to remove.
 
@@ -76,3 +82,5 @@ Never for the merge authority; the claims are revisited when the pipeline itself
 - 03/12/2026: a merged change needed a script run by hand on a test server, and its delivery note said so while the merge was recorded without anyone reading it out, so a `draft-review` done claims the note's "After the merge" section (EDI-267).
 - 04/12/2026: a validation of record publishes the head and opens or updates the request itself, its published head becomes the delivered head, and `edi deliver` stays for a task whose validation did not publish (EDI-147).
 - 07/12/2026: on a project whose validation is EDI's, EDI marks the request ready for review once its checks pass, or once Verify and Publish pass where CI does not run, and the brief leaves it to EDI ([validation-checks](validation-checks.md), EDI-148).
+- 07/12/2026: on a project whose validation is EDI's, the done waits for its running validation of record as it waits for a running pipeline run (EDI-149).
+- 15/12/2026: steps after the merge pointed elsewhere, were only a path, were no act of the captain or repeated an open step, so the done refuses a step that breaks the rule each step keeps (EDI-395).

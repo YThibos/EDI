@@ -15,7 +15,7 @@ describe('PersonalityDesk', () => {
 
   afterEach(() => http.verify());
 
-  it('starts on the personality EDI keeps, with the presets above all nine scales from 0 to 10', async () => {
+  it('starts on the personality EDI keeps, with the presets above all nine scales from 1 to 5', async () => {
     const desk = (await opened()).nativeElement as HTMLElement;
 
     expect(texts(desk, '.sr-slider__name')).toEqual([
@@ -30,11 +30,11 @@ describe('PersonalityDesk', () => {
       "Ship's flavour",
     ]);
     expect(sliders(desk).map((slider) => [slider.min, slider.max, slider.value])).toEqual(
-      Object.values(BALANCED).map((level) => ['0', '10', String(level)]),
+      Object.values(BALANCED).map((level) => ['1', '5', String(level)]),
     );
     expect(texts(desk, '.sr-desk__levels .sr-chip')).toEqual(['Balanced', 'Plain', 'Demo']);
     expect(pressed(desk)).toEqual(['Balanced', 'Good news']);
-    expect(text(desk, '.sr-bubble')).toMatch(/^EDI · good news\s*The stardate header \(EDI-31\) is ready for your review/);
+    expect(text(desk, '.sr-bubble')).toMatch(/^EDI · good news\s*Good news: the stardate header \(EDI-31\) is ready for your review/);
     expect(button(desk, 'Keep').disabled).toBe(true);
     expect(button(desk, 'Undo').disabled).toBe(true);
   });
@@ -43,19 +43,19 @@ describe('PersonalityDesk', () => {
     const fixture = await opened();
     const desk = fixture.nativeElement as HTMLElement;
 
-    slide(sliders(desk)[0], 9);
+    slide(sliders(desk)[0], 5);
     await fixture.whenStable();
-    expect(text(desk, '.sr-slider__level')).toBe('9');
+    expect(text(desk, '.sr-slider__level')).toBe('5');
     expect(pressed(desk)).toEqual(['Good news']);
-    expect(text(desk, '.sr-bubble')).toContain('Kirk needed a whole crew for that');
+    expect(text(desk, '.sr-bubble')).toContain('I sent the build cache a calendar. It has not replied. \\o/');
 
     button(desk, 'Keep').click();
     const kept = http.expectOne({ method: 'POST', url: '/api/personality' });
     expect(kept.request.headers.get('X-EDI-Console')).toBe('1');
     expect(kept.request.body).toEqual({
-      change: ['humour', '9', 'formality', '5', 'verbosity', '5', 'warmth', '4', 'directness', '6', 'initiative', '5', 'depth', '5', 'enthusiasm', '3', 'flavour', '5'],
+      change: ['humour', '5', 'formality', '3', 'verbosity', '3', 'warmth', '3', 'directness', '3', 'initiative', '3', 'depth', '3', 'enthusiasm', '3', 'flavour', '3'],
     });
-    kept.flush(personalityFixture({ levels: { ...BALANCED, humour: 9 } }));
+    kept.flush(personalityFixture({ levels: { ...BALANCED, humour: 5 } }));
     await fixture.whenStable();
 
     expect(text(desk, '.sr-queued')).toBe('kept');
@@ -84,7 +84,7 @@ describe('PersonalityDesk', () => {
     await fixture.whenStable();
 
     expect(text(desk, '.sr-bubble')).toMatch(/^EDI · bad news\s*Captain, the EDI-31 worker has stopped/);
-    expect(text(desk, '.sr-desk__rails')).toBe('Guard rails for bad news: humour 3 → 0, enthusiasm 3 → 0, flavour 5 → 3, directness 6 → 7.');
+    expect(text(desk, '.sr-desk__rails')).toBe('Guard rails for bad news: humour 3 → 1, enthusiasm 3 → 1, flavour 3 → 2, directness 3 → 4.');
     expect(texts(desk, '.sr-slider--railed .sr-slider__name')).toEqual(['Humour', 'Directness', 'Enthusiasm', "Ship's flavour"]);
   });
 
@@ -97,11 +97,11 @@ describe('PersonalityDesk', () => {
     await fixture.whenStable();
     expect(sliders(desk).map((slider) => Number(slider.value))).toEqual(Object.values(PLAIN));
 
-    slide(sliders(desk)[0], 6);
+    slide(sliders(desk)[0], 4);
     window.dispatchEvent(new Event('focus'));
     http.expectNone({ method: 'GET', url: '/api/personality' });
     await fixture.whenStable();
-    expect(sliders(desk)[0].value).toBe('6');
+    expect(sliders(desk)[0].value).toBe('4');
   });
 
   it('keeps a level the captain slides while the focus read is still on its way', async () => {
@@ -110,11 +110,11 @@ describe('PersonalityDesk', () => {
 
     window.dispatchEvent(new Event('focus'));
     const read = http.expectOne({ method: 'GET', url: '/api/personality' });
-    slide(sliders(desk)[0], 9);
+    slide(sliders(desk)[0], 5);
     read.flush(personalityFixture({ levels: PLAIN }));
     await fixture.whenStable();
 
-    expect(sliders(desk)[0].value).toBe('9');
+    expect(sliders(desk)[0].value).toBe('5');
     expect(button(desk, 'Keep').disabled).toBe(false);
   });
 
@@ -155,13 +155,13 @@ describe('PersonalityDesk', () => {
     const desk = fixture.nativeElement as HTMLElement;
 
     button(desk, 'Keep').click();
-    http.expectOne({ method: 'POST', url: '/api/personality' }).flush('A personality level runs from 0 to 10, not 11.\n', {
+    http.expectOne({ method: 'POST', url: '/api/personality' }).flush('A personality level runs from 1 to 5, not 6.\n', {
       status: 400,
       statusText: 'Bad Request',
     });
     await fixture.whenStable();
 
-    expect(text(desk, '.sr-desk__refusal')).toBe('A personality level runs from 0 to 10, not 11.');
+    expect(text(desk, '.sr-desk__refusal')).toBe('A personality level runs from 1 to 5, not 6.');
     expect(button(desk, 'Keep').disabled).toBe(false);
   });
 

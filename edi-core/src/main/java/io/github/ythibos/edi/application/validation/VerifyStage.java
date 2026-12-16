@@ -33,18 +33,18 @@ public class VerifyStage {
     private final ProjectBuild build;
     private final PublishCheck publishCheck;
     private final FinishedStages finishedStages;
-    private final FindingsToTheWorker findingsToTheWorker;
+    private final ValidationToTheWorker toTheWorker;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public VerifyStage(ValidationStore validations, PinnedWorktrees worktrees, ProjectBuild build, PublishCheck publishCheck,
-            FinishedStages finishedStages, FindingsToTheWorker findingsToTheWorker, Clock clock, TransactionTemplate transaction) {
+            FinishedStages finishedStages, ValidationToTheWorker toTheWorker, Clock clock, TransactionTemplate transaction) {
         this.validations = validations;
         this.worktrees = worktrees;
         this.build = build;
         this.publishCheck = publishCheck;
         this.finishedStages = finishedStages;
-        this.findingsToTheWorker = findingsToTheWorker;
+        this.toTheWorker = toTheWorker;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -57,7 +57,7 @@ public class VerifyStage {
         if (!theCoreStops()) {
             Optional<Validation> verified = transaction.execute(_ -> finish(validations.get(id)));
             worktrees.discardOnceNoLongerRead(id);
-            verified.ifPresent(finished -> findingsToTheWorker.deliverWhenDue(finished, StageName.VERIFY));
+            verified.ifPresent(finished -> toTheWorker.tellAfter(finished, StageName.VERIFY));
         }
     }
 

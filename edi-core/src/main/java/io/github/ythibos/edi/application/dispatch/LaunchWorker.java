@@ -324,7 +324,7 @@ public class LaunchWorker {
 
     private void prepareThePipelineFor(Incarnation incarnation) {
         pipeline.runAgentOn(incarnation.pipelineRoute());
-        if (incarnation.brief().deliversThroughThePipeline()) {
+        if (incarnation.brief().deliversThroughNoMistakes()) {
             copies.forgeRemoteOf(incarnation.project()).ifPresent(pipeline::keyCommitsPushedTo);
         }
     }

@@ -7,9 +7,9 @@ import java.util.stream.Collectors;
 
 public enum Preset implements PersonalityChange {
 
-    BALANCED("Balanced", Personality.of(3, 5, 5, 4, 6, 5, 5, 3, 5)),
-    PLAIN("Plain", Personality.of(0, 5, 3, 2, 7, 3, 5, 0, 0)),
-    DEMO("Demo", Personality.of(3, 7, 5, 4, 6, 5, 4, 3, 7));
+    BALANCED("Balanced", Personality.of(3, 3, 3, 3, 3, 3, 3, 3, 3)),
+    PLAIN("Plain", Personality.of(1, 3, 2, 2, 4, 2, 3, 1, 1)),
+    DEMO("Demo", Personality.of(3, 4, 3, 3, 3, 3, 3, 3, 4));
 
     private final String title;
     private final Personality personality;

@@ -1,9 +1,11 @@
 package io.github.ythibos.edi.application.brief;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Objects;
 
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
+import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
@@ -24,7 +26,8 @@ public record BriefFacts(
         String ediSocket,
         String craftRules,
         String plan,
-        boolean asksForTheTimeWorked) {
+        boolean asksForTheTimeWorked,
+        List<StepAfterLanding> openStepsBeside) {
 
     public BriefFacts {
         Objects.requireNonNull(task, "A brief is for a task.");
@@ -36,6 +39,7 @@ public record BriefFacts(
         if (project.craftRules() && (craftRules == null || craftRules.isBlank())) {
             throw new IllegalArgumentException(project.project().name() + " follows the craft rules, so its brief carries their text.");
         }
+        openStepsBeside = List.copyOf(openStepsBeside);
     }
 
     public Path reportPath() {
@@ -54,12 +58,17 @@ public record BriefFacts(
         return task.intake().kind() == TaskKind.SHIP && delivery() == DeliveryMode.DRAFT_REVIEW;
     }
 
+    public boolean deliversThroughNoMistakes() {
+        return deliversThroughThePipeline() && !project.validation().isEdisOfRecord();
+    }
+
     public boolean followsAPlan() {
         return plan != null;
     }
 
-    BriefFacts withoutTheCaptainsNotesOrResearchPlan() {
+    BriefFacts asCountedForItsLength() {
         Task unnoted = new Task(task.id(), task.intake(), task.stage(), "", task.holds(), task.created(), task.closed());
-        return new BriefFacts(unnoted, worker, project, dispatch, route, base, worktree, taskDirectory, ediSocket, craftRules, null, asksForTheTimeWorked);
+        return new BriefFacts(unnoted, worker, project, dispatch, route, base, worktree, taskDirectory, ediSocket, craftRules, null, asksForTheTimeWorked,
+                List.of());
     }
 }

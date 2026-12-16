@@ -46,7 +46,7 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
         }
         if (delivery.presence().keepsTheChatQuiet()) {
             lines.add("The captain is " + presenceWords.of(delivery.presence()) + ": handle these and end the turn with no text for the captain;"
-                    + " decisions, failures, blockers and ready drafts reach the captain as notifications and in their return brief.");
+                    + " decisions, failures, blockers and ready drafts reach the captain as notifications and on the sitrep page.");
         }
         lines.add(closingAdvice(delivery));
         return String.join("\n", lines) + "\n";
@@ -64,7 +64,7 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
     private static String roundAdvice(WakeDelivery delivery) {
         int open = delivery.openDecisions();
         return "A round of decisions is due: tell the captain in one line that " + Words.quantity(open, "open decision") + (open == 1 ? " waits" : " wait")
-                + " for them in the console, then end the turn with the turn report; never put them to the captain one by one.";
+                + " for them in the console, then end the turn; never put them to the captain one by one.";
     }
 
     private String sentenceOf(Wake wake) {
@@ -105,10 +105,10 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
             case DRAFT_CLOSED -> wake.task() + ": " + wake.detail() + " was closed without a merge; its work waits for the captain's word.";
             case DELIVERY_FAILED -> wake.task() + ": its delivery to the captain's checkout failed: " + wake.detail();
             case CLEANUP_REFUSED -> wake.task() + " was not cleaned up: " + wake.detail();
-            case RETIRED_ON_ITS_OWN -> wake.task() + " was retired on its own, " + wake.detail() + "; tell the captain once, as a done item of the turn report.";
+            case RETIRED_ON_ITS_OWN -> wake.task() + " was retired on its own, " + wake.detail() + "; tell the captain once, in your reply.";
             case RETIRED_OWING_ITS_PROMOTION -> wake.task() + " was retired on its own, " + wake.detail() + ", before its promotion was run;"
                     + " promote it with edi task promote " + wake.task() + ", one ship per slice of its plan, unless you have done so since,"
-                    + " and only then tell the captain once, as a done item of the turn report.";
+                    + " and only then tell the captain once, in your reply.";
             case FOLLOW_UP_HELD_BACK -> wake.task() + " was merged before these commits: " + wake.detail()
                     + "; I raise the decision to deliver them through a follow-up task or discard them once nothing holds it.";
             case DECISION_RAISED -> wake.task() + ": you raised " + wake.detail() + "; put it before the captain.";

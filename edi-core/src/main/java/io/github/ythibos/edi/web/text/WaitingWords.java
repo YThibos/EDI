@@ -99,16 +99,16 @@ public final class WaitingWords {
                 + " once " + stackedRequest.stackedOn() + " lands on the base and its worker is stopped, edi cleanup " + stackedRequest.task() + " retires it";
     }
 
-    public static String changingAgain(String task, String address, String why, String stackedOn) {
-        return "Hold the merge, changing again: " + task + " (" + why + ") - " + address + targeting(stackedOn);
+    public static String waitingOnEdi(String task) {
+        return "Waiting on EDI: " + task;
     }
 
-    public static String inTheRound(String closesAt) {
-        return "waits in the console for your round at " + closesAt;
+    public static String workerAsks(String question) {
+        return "Asks, in " + WorkerWords.quoted(inAFewWords(question));
     }
 
-    public static String workerQuestion(String task, String question, Duration waited) {
-        return "Waiting on EDI: " + task + " - " + WorkerWords.quoted(inAFewWords(question)) + " - waiting " + forHowLong(waited);
+    public static String workerWaited(Duration waited) {
+        return "Waiting " + forHowLong(waited);
     }
 
     public static String errorStopped(String task, Duration stoppedFor) {

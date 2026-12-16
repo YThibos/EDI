@@ -3,8 +3,6 @@ package io.github.ythibos.edi.web.report;
 import java.util.ArrayList;
 import java.util.List;
 
-import io.github.ythibos.edi.domain.report.TurnItem;
-
 final class ReportLines {
 
     private static final String SECTION_RULE = "─";
@@ -28,10 +26,6 @@ final class ReportLines {
 
     static String counted(String title, int count) {
         return title + "  (" + count + ")";
-    }
-
-    static List<ReportItem> turnItems(List<TurnItem> items) {
-        return items.stream().map(item -> new ReportItem(new ProjectSet(item.projects()), item.text())).toList();
     }
 
     static String withoutTrailingSpaces(String line) {

@@ -36,7 +36,6 @@ import io.github.ythibos.edi.web.PresenterFixtures;
 import io.github.ythibos.edi.web.console.ConsoleSitrep;
 import io.github.ythibos.edi.web.memory.MemoryCheckText;
 import io.github.ythibos.edi.web.report.ReportWidth;
-import io.github.ythibos.edi.domain.report.Turn;
 import tools.jackson.databind.json.JsonMapper;
 
 @DisplayName("4.7 Memory and craft")
@@ -234,7 +233,7 @@ class MemoryAndCraftTest {
             TestHome home = ReportGoldenCases.homeIn(directory);
             ReportGoldenCases.queuedBacklog(home, ReportGoldenCases.TWO_MEGABYTE_TASKS, ReportGoldenCases.TWO_MEGABYTE_NOTE_WORDS);
 
-            String report = ReportGoldenCases.rendered(home, Turn.NONE, ReportWidth.standard());
+            String report = ReportGoldenCases.rendered(home, ReportWidth.standard());
 
             assertThat(charactersOfTheBacklog(home)).isGreaterThanOrEqualTo(TWO_MEGABYTES);
             assertThat(report).contains("BACKLOG  (512)", "Queued work item 1", "(+507 more queued)");
@@ -247,11 +246,11 @@ class MemoryAndCraftTest {
             TestHome home = ReportGoldenCases.homeIn(directory);
             ReportGoldenCases.queuedBacklog(home, ReportGoldenCases.TWO_MEGABYTE_TASKS, ReportGoldenCases.TWO_MEGABYTE_NOTE_WORDS);
 
-            String sitrep = ReportGoldenCases.rendered(home, Turn.NONE, ReportWidth.forPane(SITREP_PANE_COLUMNS));
+            String sitrep = ReportGoldenCases.rendered(home, ReportWidth.forPane(SITREP_PANE_COLUMNS));
 
             assertThat(charactersOfTheBacklog(home)).isGreaterThanOrEqualTo(TWO_MEGABYTES);
             assertThat(sitrep.lines().findFirst().orElseThrow()).startsWith("╔══ NEEDS YOUR DECISION ══ ").hasSize(SITREP_PANE_COLUMNS - 2);
-            assertThat(sitrep).contains("DONE THIS TURN  (0)", "BACKLOG  (512)", "Queued work item 1", "(+507 more queued)");
+            assertThat(sitrep).contains("BACKLOG  (512)", "Queued work item 1", "(+507 more queued)");
         }
 
         @Test

@@ -35,7 +35,8 @@ import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionCard;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
+import io.github.ythibos.edi.domain.delivery.RunOfRecord;
+import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
@@ -204,12 +205,12 @@ public class SitrepConsolePresenter {
     private static Step step(StepAfterLandingWaiting waiting) {
         Task task = waiting.task();
         return new Step(waiting.step().call().toString(), task.id().value(), task.intake().title(), projectsOf(task), waiting.step().number(),
-                waiting.step().text());
+                waiting.step().wording());
     }
 
     private static AfterLanding afterLanding(Task task, Map<TaskId, DeliveryNote> notes) {
         DeliveryNote note = notes.getOrDefault(task.id(), DeliveryNote.BLANK);
-        return new AfterLanding(note.stepsAfterLanding(), note.landingOrder());
+        return new AfterLanding(note.stepsAfterLanding().stream().map(WrittenStep::wording).toList(), note.landingOrder());
     }
 
     private static Question workerQuestion(WorkerQuestion waiting) {
@@ -335,10 +336,10 @@ public class SitrepConsolePresenter {
         if (isStoppedOnAnError(worker)) {
             return STOPPED_ON_AN_ERROR;
         }
-        PipelineRun run = ongoing.pipelineRun();
-        if (run != null && run.isRunning()) {
-            return "pipeline " + run.currentStep();
-        }
+        return Optional.ofNullable(ongoing.runOfRecord()).flatMap(RunOfRecord::activityInTheSitrep).orElseGet(() -> activityOf(worker));
+    }
+
+    private static String activityOf(Worker worker) {
         if (worker == null) {
             return "no worker yet";
         }

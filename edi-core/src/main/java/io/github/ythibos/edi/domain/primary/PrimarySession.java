@@ -39,13 +39,9 @@ public record PrimarySession(
                 notification, notifiedAt, limit, limitReachedAt, endedAt, sitrepOpenedAt);
     }
 
-    public PrimarySession promptSubmitted(Prompt prompt, long eventMark, Instant at) {
-        return new PrimarySession(id, startedAt, process, claimedAt, turnAfter(at, eventMark),
+    public PrimarySession promptSubmitted(Prompt prompt, Instant at) {
+        return new PrimarySession(id, startedAt, process, claimedAt, PrimaryTurn.startedAt(at),
                 prompt.isTypedByTheCaptain() ? at : typedAt, notification, notifiedAt, limit, limitReachedAt, endedAt, null);
-    }
-
-    public PrimarySession reported(Instant at) {
-        return turn == null ? this : withTurn(turn.reported(at));
     }
 
     public PrimarySession stopBlocked() {
@@ -87,10 +83,6 @@ public record PrimarySession(
 
     public boolean showsTheSitrepItsStartOpened() {
         return sitrepOpenedAt != null;
-    }
-
-    private PrimaryTurn turnAfter(Instant at, long eventMark) {
-        return turn == null ? PrimaryTurn.startedAt(at, eventMark) : turn.followedAt(at, eventMark);
     }
 
     private PrimarySession withTurn(PrimaryTurn newTurn) {

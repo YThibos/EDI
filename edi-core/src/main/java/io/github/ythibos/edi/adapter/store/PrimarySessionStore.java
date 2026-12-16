@@ -2,7 +2,6 @@ package io.github.ythibos.edi.adapter.store;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,9 +19,8 @@ import io.github.ythibos.edi.domain.worker.UsageLimit;
 public class PrimarySessionStore {
 
     private static final String SELECT_SESSIONS = """
-            select session_id, started_at, claude_pid, claude_start_tick, claimed_at, turn_started_at, turn_event_mark, reported_at,
-                   stops_blocked, typed_at, notification, notified_at, limit_name, limit_resets_at, limit_reached_at, ended_at,
-                   sitrep_opened_at, previous_report_at
+            select session_id, started_at, claude_pid, claude_start_tick, claimed_at, turn_started_at, stops_blocked, typed_at,
+                   notification, notified_at, limit_name, limit_resets_at, limit_reached_at, ended_at, sitrep_opened_at
             from primary_session
             """;
 
@@ -38,28 +36,23 @@ public class PrimarySessionStore {
         UsageLimit limit = session.limit();
         store.sql("""
                         insert into primary_session (session_id, started_at, claude_pid, claude_start_tick, claimed_at, turn_started_at,
-                                                     turn_event_mark, reported_at, stops_blocked, typed_at, notification, notified_at,
-                                                     limit_name, limit_resets_at, limit_reached_at, ended_at, sitrep_opened_at,
-                                                     previous_report_at)
-                        values (:session, :started, :pid, :startTick, :claimed, :turnStarted, :eventMark, :reported, :stopsBlocked,
-                                :typed, :notification, :notified, :limitName, :limitResets, :limitReached, :ended, :sitrepOpened,
-                                :previousReport)
+                                                     stops_blocked, typed_at, notification, notified_at, limit_name, limit_resets_at,
+                                                     limit_reached_at, ended_at, sitrep_opened_at)
+                        values (:session, :started, :pid, :startTick, :claimed, :turnStarted, :stopsBlocked, :typed, :notification,
+                                :notified, :limitName, :limitResets, :limitReached, :ended, :sitrepOpened)
                         on conflict (session_id) do update set
                             claude_pid = excluded.claude_pid, claude_start_tick = excluded.claude_start_tick,
                             claimed_at = excluded.claimed_at, turn_started_at = excluded.turn_started_at,
-                            turn_event_mark = excluded.turn_event_mark, reported_at = excluded.reported_at,
                             stops_blocked = excluded.stops_blocked, typed_at = excluded.typed_at, notification = excluded.notification,
                             notified_at = excluded.notified_at, limit_name = excluded.limit_name, limit_resets_at = excluded.limit_resets_at,
                             limit_reached_at = excluded.limit_reached_at, ended_at = excluded.ended_at,
-                            sitrep_opened_at = excluded.sitrep_opened_at, previous_report_at = excluded.previous_report_at""")
+                            sitrep_opened_at = excluded.sitrep_opened_at""")
                 .param("session", session.id().toString())
                 .param("started", Columns.text(session.startedAt()))
                 .param("pid", process == null ? null : process.pid())
                 .param("startTick", process == null ? null : process.startTick())
                 .param("claimed", Columns.text(session.claimedAt()))
                 .param("turnStarted", turn == null ? null : Columns.text(turn.startedAt()))
-                .param("eventMark", turn == null ? null : turn.eventMark())
-                .param("reported", turn == null ? null : Columns.text(turn.reportedAt()))
                 .param("stopsBlocked", turn == null ? null : turn.stopsBlocked())
                 .param("typed", Columns.text(session.typedAt()))
                 .param("notification", session.notification())
@@ -69,7 +62,6 @@ public class PrimarySessionStore {
                 .param("limitReached", Columns.text(session.limitReachedAt()))
                 .param("ended", Columns.text(session.endedAt()))
                 .param("sitrepOpened", Columns.text(session.sitrepOpenedAt()))
-                .param("previousReport", turn == null ? null : Columns.text(turn.previousReportAt()))
                 .update();
     }
 
@@ -120,8 +112,7 @@ public class PrimarySessionStore {
         if (started == null) {
             return null;
         }
-        return new PrimaryTurn(Columns.instant(started), row.getLong("turn_event_mark"), Columns.instant(row.getString("reported_at")),
-                row.getInt("stops_blocked"), Columns.instant(row.getString("previous_report_at")));
+        return new PrimaryTurn(Columns.instant(started), row.getInt("stops_blocked"));
     }
 
     private static UsageLimit limit(ResultSet row) throws SQLException {

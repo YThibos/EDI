@@ -45,6 +45,7 @@ record RegisteredProject(
         Boolean ciRuns,
         String validation,
         List<String> shipBriefRules,
+        String storyDirectory,
         String login) {
 
     Project asProject() {
@@ -73,6 +74,7 @@ record RegisteredProject(
                 !Boolean.FALSE.equals(ciRuns),
                 validation == null ? ValidationSetting.NO_MISTAKES : ValidationSetting.named(validation),
                 Objects.requireNonNullElse(shipBriefRules, List.<String>of()).stream().map(ShipBriefRule::named).toList(),
+                directoryOrNone(storyDirectory),
                 loginNamedIn(logins));
     }
 
@@ -97,6 +99,18 @@ record RegisteredProject(
             throw new IllegalArgumentException(name + " runs on the Claude login " + named + ", which the machine profile does not name under claude.logins.");
         }
         return named;
+    }
+
+    private static String directoryOrNone(String directory) {
+        return directory == null || directory.isBlank() ? null : withoutTrailingSlashes(directory.strip());
+    }
+
+    private static String withoutTrailingSlashes(String directory) {
+        int end = directory.length();
+        while (end > 0 && directory.charAt(end - 1) == '/') {
+            end--;
+        }
+        return directory.substring(0, end);
     }
 
     private static String commandOrNone(String command) {

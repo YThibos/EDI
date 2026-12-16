@@ -49,6 +49,23 @@ class ProjectRegistryTest {
     }
 
     @Test
+    void readsTheStoryDirectoryAProjectKeepsItsStoriesIn() throws IOException {
+        register("""
+                projects:
+                  - name: service
+                    tracker: { kind: jira, projectKey: SVC }
+                    storyDirectory: docs/stories/
+                  - name: tool
+                    storyDirectory: " "
+                  - name: notes
+                """);
+
+        assertThat(registry().entryOf(new ProjectName("service")).stories()).contains("docs/stories");
+        assertThat(registry().entryOf(new ProjectName("tool")).stories()).isEmpty();
+        assertThat(registry().entryOf(new ProjectName("notes")).stories()).isEmpty();
+    }
+
+    @Test
     void registersNothingWithoutARegistry() throws IOException {
         assertThat(registry().projects()).isEmpty();
 

@@ -15,7 +15,6 @@ import io.github.ythibos.edi.application.fleet.DealtWith;
 import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
-import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ParkedTask;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.decision.Decision;
@@ -30,7 +29,6 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
 
     private static final int BACKLOG_SHOWN = 5;
     private static final Comparator<Task> NEWEST_FILED_FIRST = Comparator.comparing(CaptainReportPresenter::filedOn).reversed();
-    private static final Function<OpenDecision, DecisionShowing> EVERY_CARD = _ -> DecisionShowing.IN_FULL;
 
     private final PresenceWords presenceWords;
 
@@ -45,18 +43,15 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
 
     @Override
     public String text(CaptainReport report) {
-        TurnWording wording = new TurnWording(report.turn());
         FleetSnapshot fleet = report.fleet();
         int width = report.width().columns();
         List<String> lines = new ArrayList<>(presenceOf(report, width));
-        lines.addAll(DecisionZone.lines(WaitingEntries.of(fleet.waiting(), wording, EVERY_CARD), width));
-        lines.addAll(dealtWithSection(fleet.dealtWith(), wording, width));
-        lines.addAll(countedSection("DONE THIS TURN", ReportLines.turnItems(report.turn().done()), "Nothing finished this turn", width));
-        lines.addAll(countedSection("ONGOING", ongoingItems(fleet, wording), "Nothing running", width));
-        lines.addAll(finishingSection(fleet, wording, width));
-        lines.addAll(section("NEXT", ProjectColumn.lines(ReportLines.turnItems(report.turn().next()), "Nothing planned", width)));
-        lines.addAll(parkedSection(fleet, wording, width));
-        lines.addAll(backlogSection(fleet, wording, width));
+        lines.addAll(DecisionZone.lines(WaitingEntries.of(fleet.waiting()), width));
+        lines.addAll(dealtWithSection(fleet.dealtWith(), width));
+        lines.addAll(countedSection("ONGOING", ongoingItems(fleet), "Nothing running", width));
+        lines.addAll(finishingSection(fleet, width));
+        lines.addAll(parkedSection(fleet, width));
+        lines.addAll(backlogSection(fleet, width));
         return lines.stream().map(ReportLines::withoutTrailingSpaces).collect(Collectors.joining("\n", "", "\n"));
     }
 
@@ -91,38 +86,38 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
         return afterABlankLine(ReportLines.countedSection(title, items, placeholder, width));
     }
 
-    private static List<String> dealtWithSection(DealtWith dealtWith, TurnWording wording, int width) {
+    private static List<String> dealtWithSection(DealtWith dealtWith, int width) {
         if (dealtWith.isEmpty()) {
             return List.of();
         }
         List<ReportItem> items = Stream.of(
-                        dealtWith.decisions().stream().map(answered -> answeredItem(answered, wording)),
-                        dealtWith.boards().stream().map(settled -> settledBoardItem(settled, wording)),
-                        dealtWith.reviews().stream().map(settled -> settledRequestItem(settled, wording)))
+                        dealtWith.decisions().stream().map(CaptainReportPresenter::answeredItem),
+                        dealtWith.boards().stream().map(CaptainReportPresenter::settledBoardItem),
+                        dealtWith.reviews().stream().map(CaptainReportPresenter::settledRequestItem))
                 .flatMap(Function.identity())
                 .toList();
         return countedSection("DEALT WITH, WAITING FOR YOUR TICK", items, "", width);
     }
 
-    private static ReportItem answeredItem(DealtWith.Answered answered, TurnWording wording) {
+    private static ReportItem answeredItem(DealtWith.Answered answered) {
         Decision decision = answered.decision();
-        return new ReportItem(wording.projectsOf(answered.task()), new CallKey.OfADecision(decision.number()) + " " + decision.card().title() + " - answered");
+        return new ReportItem(ProjectSet.of(answered.task()), new CallKey.OfADecision(decision.number()) + " " + decision.card().title() + " - answered");
     }
 
-    private static ReportItem settledBoardItem(DealtWith.SettledBoard settled, TurnWording wording) {
-        return new ReportItem(wording.projectsOf(settled.task()), new CallKey.OfABoard(settled.board().id()) + " Board for "
-                + wording.textOf(settled.task()) + " - " + WaitingWords.settledBoard(settled.board()));
+    private static ReportItem settledBoardItem(DealtWith.SettledBoard settled) {
+        return new ReportItem(ProjectSet.of(settled.task()), new CallKey.OfABoard(settled.board().id()) + " Board for "
+                + settled.task().intake().title() + " - " + WaitingWords.settledBoard(settled.board()));
     }
 
-    private static ReportItem settledRequestItem(DealtWith.SettledRequest settled, TurnWording wording) {
-        return new ReportItem(wording.projectsOf(settled.task()), new CallKey.OfAReview(settled.task().id()) + " " + wording.textOf(settled.task())
+    private static ReportItem settledRequestItem(DealtWith.SettledRequest settled) {
+        return new ReportItem(ProjectSet.of(settled.task()), new CallKey.OfAReview(settled.task().id()) + " " + settled.task().intake().title()
                 + " - " + settled.delivery().state().word() + " " + settled.delivery().address().url());
     }
 
-    private static List<ReportItem> ongoingItems(FleetSnapshot fleet, TurnWording wording) {
+    private static List<ReportItem> ongoingItems(FleetSnapshot fleet) {
         return fleet.running().stream()
-                .map(ongoing -> new ReportItem(wording.projectsOf(ongoing.task()),
-                        WaitingWords.ongoing(wording.textWithStateOf(ongoing.task()), ongoing) + comingBack(fleet, ongoing)))
+                .map(ongoing -> new ReportItem(ProjectSet.of(ongoing.task()),
+                        WaitingWords.ongoing(ongoing.task().intake().title(), ongoing) + comingBack(fleet, ongoing)))
                 .toList();
     }
 
@@ -130,39 +125,39 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
         return fleet.whyChanging(ongoing).map(why -> " - " + WaitingWords.changing(why, fleet.comingBackOf(ongoing.task().id()))).orElse("");
     }
 
-    private static List<String> finishingSection(FleetSnapshot fleet, TurnWording wording, int width) {
+    private static List<String> finishingSection(FleetSnapshot fleet, int width) {
         if (fleet.finishing().isEmpty()) {
             return List.of();
         }
-        return countedSection("FINISHING", fleet.finishing().stream().map(finishing -> finishingItem(finishing, wording)).toList(), "", width);
+        return countedSection("FINISHING", fleet.finishing().stream().map(CaptainReportPresenter::finishingItem).toList(), "", width);
     }
 
-    private static ReportItem finishingItem(FinishingTask finishing, TurnWording wording) {
-        return new ReportItem(wording.projectsOf(finishing.task()), WaitingWords.finishing(wording.textOf(finishing.task()), finishing));
+    private static ReportItem finishingItem(FinishingTask finishing) {
+        return new ReportItem(ProjectSet.of(finishing.task()), WaitingWords.finishing(finishing.task().intake().title(), finishing));
     }
 
-    private static List<String> section(String heading, List<String> body) {
-        return afterABlankLine(ReportLines.headed(heading, body));
-    }
-
-    private static List<String> parkedSection(FleetSnapshot fleet, TurnWording wording, int width) {
+    private static List<String> parkedSection(FleetSnapshot fleet, int width) {
         if (fleet.parked().isEmpty()) {
             return List.of();
         }
-        return countedSection("PARKED", fleet.parked().stream().map(parked -> parkedItem(parked, wording)).toList(), "", width);
+        return countedSection("PARKED", fleet.parked().stream().map(CaptainReportPresenter::parkedItem).toList(), "", width);
     }
 
-    private static List<String> backlogSection(FleetSnapshot fleet, TurnWording wording, int width) {
+    private static List<String> backlogSection(FleetSnapshot fleet, int width) {
         if (!fleet.isQuiet() || fleet.queued().isEmpty()) {
             return List.of();
         }
         List<Task> newestFirst = fleet.queued().stream().sorted(NEWEST_FILED_FIRST).toList();
-        List<ReportItem> shown = newestFirst.stream().limit(BACKLOG_SHOWN).map(task -> queuedItem(task, wording)).toList();
+        List<ReportItem> shown = newestFirst.stream().limit(BACKLOG_SHOWN).map(CaptainReportPresenter::queuedItem).toList();
         List<String> body = new ArrayList<>(ProjectColumn.lines(shown, "", width));
         if (newestFirst.size() > shown.size()) {
             body.add(ProjectColumn.unlabelled("(+" + (newestFirst.size() - shown.size()) + " more queued)"));
         }
         return section(ReportLines.counted("BACKLOG", newestFirst.size()), body);
+    }
+
+    private static List<String> section(String heading, List<String> body) {
+        return afterABlankLine(ReportLines.headed(heading, body));
     }
 
     private static List<String> afterABlankLine(List<String> section) {
@@ -171,16 +166,16 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
         return lines;
     }
 
-    private static ReportItem parkedItem(ParkedTask parked, TurnWording wording) {
-        return new ReportItem(wording.projectsOf(parked.task()), parkedTitleOf(parked, wording) + " - " + parked.whyParked());
+    private static ReportItem parkedItem(ParkedTask parked) {
+        return new ReportItem(ProjectSet.of(parked.task()), parkedTitleOf(parked) + " - " + parked.whyParked());
     }
 
-    private static ReportItem queuedItem(Task task, TurnWording wording) {
-        return new ReportItem(wording.projectsOf(task), wording.textOf(task));
+    private static ReportItem queuedItem(Task task) {
+        return new ReportItem(ProjectSet.of(task), task.intake().title());
     }
 
-    private static String parkedTitleOf(ParkedTask parked, TurnWording wording) {
+    private static String parkedTitleOf(ParkedTask parked) {
         Decision decision = parked.decision();
-        return decision == null ? wording.textOf(parked.task()) : decision.number() + " " + decision.card().title();
+        return decision == null ? parked.task().intake().title() : decision.number() + " " + decision.card().title();
     }
 }

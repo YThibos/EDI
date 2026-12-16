@@ -323,15 +323,15 @@ class NativeSmokeIT {
 
     @Test
     void theCommandChangesAndKeepsThePersonality() throws Exception {
-        CommandRun changed = edi("", "personality", "humour", "2", "formality", "10");
+        CommandRun changed = edi("", "personality", "humour", "2", "formality", "5");
         CommandRun shown = edi("", "personality");
-        CommandRun refused = edi("", "personality", "humour", "11");
+        CommandRun refused = edi("", "personality", "humour", "6");
 
-        assertThat(changed.output()).startsWith("Personality: humour 2, formality 10, verbosity 5,").contains("\nBad news: humour 0, formality 10,");
+        assertThat(changed.output()).startsWith("Personality: humour 2, formality 5, verbosity 3,").contains("\nBad news: humour 1, formality 5,");
         assertThat(shown.output()).isEqualTo(changed.output());
-        assertThat(Files.readString(home.resolve("config/personal.yaml"))).startsWith("edi-personality:\n  humour: 2\n  formality: 10\n");
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).startsWith("edi-personality:\n  humour: 2\n  formality: 5\n");
         assertThat(refused.exitCode()).isNotZero();
-        assertThat(refused.output()).contains("A personality level runs from 0 to 10, not 11.");
+        assertThat(refused.output()).contains("A personality level runs from 1 to 5, not 6.");
     }
 
     @Test
@@ -377,7 +377,7 @@ class NativeSmokeIT {
     }
 
     @Test
-    void theStopHookShowsTheTurnReportWithTheRecordedItemsInAnyLocale() throws Exception {
+    void theStopHookShowsNoReportAndTheSitrepDrawsTheOpenDecisionInAnyLocale() throws Exception {
         Map<String, String> primary = Map.of("CLAUDE_CODE_SESSION_ID", UUID.randomUUID().toString(), "LANG", "C", "LC_ALL", "C");
         String session = "{\"session_id\":\"" + primary.get("CLAUDE_CODE_SESSION_ID") + "\"";
         ediIn(Path.of(""), primary, session + "}", "hook", "session-start");
@@ -386,21 +386,17 @@ class NativeSmokeIT {
         String number = edi("{\"title\":\"Which lantern?\",\"options\":[{\"key\":\"A\",\"text\":\"Brass\"}],\"recommend\":{\"key\":\"A\",\"why\":\"it shines\"}}",
                 "decision", "raise", "native-report-call", "--card", "-").output().strip();
 
-        CommandRun recorded = ediIn(Path.of(""), primary, "", "turn", "done", "--project", "harness", "Rendered natively");
-        CommandRun shown = ediIn(Path.of(""), primary, session + ",\"stop_hook_active\":false}", "hook", "stop");
-        CommandRun report = ediIn(Path.of(""), primary, "", "report");
+        CommandRun stopped = ediIn(Path.of(""), primary, session + ",\"stop_hook_active\":false}", "hook", "stop");
+        CommandRun drawn = ediIn(Path.of(""), primary, "", "sitrep");
         CommandRun sitrep = ediInTheCLocale("", "sitrep");
-        CommandRun asJson = edi("", "report", "--json");
+        CommandRun asJson = edi("", "sitrep", "--json");
         ediIn(Path.of(""), primary, session + ",\"reason\":\"prompt_input_exit\"}", "hook", "session-end");
 
-        assertThat(recorded.output()).isEqualTo("Recorded. This turn's report holds 1 done item and 0 next items; the stop hook shows it, unless your reply names each item.\n");
-        assertThat(shown.output()).contains("\"systemMessage\":", "Which lantern?", "Rendered natively")
-                .doesNotContain("\"decision\":\"block\"", "paste it verbatim");
-        assertThat(report.exitCode()).isZero();
-        assertThat(report.output()).startsWith("╔══ NEEDS YOUR DECISION ══ ")
-                .contains("║  %-6sWhich lantern?".formatted(number), "  harness           • Rendered natively\n")
-                .doesNotContain("ONGOING");
-        assertThat(sitrep.output()).contains("║  %-6sWhich lantern?\n".formatted(number)).doesNotContain("Rendered natively");
+        assertThat(stopped.exitCode()).isZero();
+        assertThat(stopped.output()).isEmpty();
+        assertThat(drawn.output()).startsWith("╔══ NEEDS YOUR DECISION ══ ")
+                .contains("║  %-6sWhich lantern?".formatted(number), "\nONGOING  (").doesNotContain("THIS TURN", "\nNEXT\n");
+        assertThat(sitrep.output()).contains("║  %-6sWhich lantern?\n".formatted(number));
         assertThat(asJson.output()).contains("\"waiting\":{", "\"width\":{\"columns\":120}");
     }
 

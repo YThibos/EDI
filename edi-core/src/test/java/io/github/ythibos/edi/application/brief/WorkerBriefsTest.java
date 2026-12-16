@@ -4,10 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
+import java.util.stream.IntStream;
+
 import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepKind;
+import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
+import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.ValidationSetting;
 import io.github.ythibos.edi.testing.BriefFixtures;
 
 class WorkerBriefsTest {
@@ -144,13 +152,40 @@ class WorkerBriefsTest {
     }
 
     @Test
-    void leavesTheReadyMarkToEdiOnAProjectWhoseValidationIsEdis() {
-        String draft = "The pipeline pushes the branch and opens the merge request as a draft; leave it a draft, since EDI marks it ready for review once ";
+    void givesAProjectWhoseValidationIsEdisEdiValidateAndItsInboxMessagesInPlaceOfThePipeline() {
+        String brief = briefs.briefFor(BriefFixtures.shipValidatedByEdiWhereCi(true));
 
-        assertThat(briefs.briefFor(BriefFixtures.shipValidatedByEdiWhereCi(true))).contains(draft + "its checks pass at the head EDI published.\n")
-                .doesNotContain("mark it ready");
-        assertThat(briefs.briefFor(BriefFixtures.shipValidatedByEdiWhereCi(false))).contains(draft + "its validation passes.\n")
-                .doesNotContain("mark it ready");
+        assertThat(brief).contains("## Validation and delivery\n\n", "then validate and deliver through EDI's own validation from the isolated copy:\n\n"
+                        + "```sh\nedi validate\n```\n\nBefore each validation, fetch, and when the branch is behind `origin/main` run"
+                        + " `git merge --no-ff -m \"HRN-3 Merge origin/main into feature/HRN-3\" origin/main`; never rebase.\n",
+                "Never run no-mistakes, never push the branch or open, edit or mark the merge request yourself",
+                "marks the request ready for review once its checks pass at the head EDI published.\n",
+                "answer it with `edi validation answer <stage> --fixed <numbers>`, or dismiss one you judge wrong with `--dismiss <numbers> --why",
+                "raise an ask-captain finding with `edi status needs-decision --key <its key>` and stop; then run `edi validate` again.\n",
+                "when the validation passed; `edi validation status fit-lamp` shows where it stands.",
+                "Validate early: run `edi validate` as soon as those checks pass",
+                "Write the delivery note before you validate, since EDI puts it in the merge request's description")
+                .doesNotContain("no-mistakes axi run", "--intent", "Answer each gate", "mark it ready for review once", "Push early",
+                        "The merge request body names the CI run");
+        assertThat(briefs.briefFor(BriefFixtures.shipValidatedByEdiWhereCi(false))).contains("marks the request ready for review once its validation passes.\n");
+    }
+
+    @Test
+    void keepsTheNoMistakesCallOnAProjectWhoseValidationIsInShadow() {
+        String brief = briefs.briefFor(BriefFixtures.shipValidatedBy(ValidationSetting.SHADOW, true));
+
+        assertThat(brief).contains("no-mistakes axi run --base-branch main --skip rebase --intent",
+                "The pipeline pushes the branch and opens the merge request as a draft; mark it ready for review once its checks are green.\n")
+                .doesNotContain("```sh\nedi validate\n```", "edi validation answer");
+    }
+
+    @Test
+    void takesTheValidationsPassAndTheReadyMarkAsTheEvidenceOfDoneOnAProjectWhoseValidationIsEdis() {
+        assertThat(briefs.briefFor(BriefFixtures.shipValidatedByEdiWhereCi(true)))
+                .contains("## Definition of done\n\nYour last validation passed at your last commit and EDI marked its merge request ready for review, and"
+                        + " `/home/developer/.edi/data/tasks/fit-lamp/report.md` holds a short delivery note.\n",
+                        "is open, as a draft or ready for review, or merged, at your last commit, while no validation of it runs, and the branch adds no")
+                .doesNotContain("CI is green");
     }
 
     @Test
@@ -171,6 +206,39 @@ class WorkerBriefsTest {
         assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains("In that note, put the steps that remain after the merge under `## After the merge`,"
                 + " one numbered step per line, or the single line `Nothing.` when there is none; EDI refuses a done without that section,"
                 + " and lists each step to the captain when the merge is recorded.\n");
+    }
+
+    @Test
+    void statesTheRuleEveryStepAfterTheMergeKeepsWithOneGoodAndOneRefusedExample() {
+        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains(
+                "Each step opens with `Test:` when the captain checks something or `Do:` when the captain acts, and stands on its own,"
+                        + " since EDI refuses the done otherwise: four words or more outside code spans and links;",
+                "no pointer such as \"above\", \"below\", \"earlier\", \"previous\", \"the following\", \"that directory\" or \"this directory\";",
+                "An indented list under a step is that step's checklist, and what the captain should know but not do goes as bullets under"
+                        + " `## Good to know after the merge`, which are never ticked.\n",
+                "For example, \"1. Do: Run `edi up` on the desktop so the core loads the new store.\" passes, and \"1. Run the steps above.\" is refused.\n");
+    }
+
+    @Test
+    void listsTheOpenStepsOfOtherTasksOnItsWorkKeyOrInItsPlanSoTheWorkerDoesNotRepeatThem() {
+        List<StepAfterLanding> open = List.of(new StepAfterLanding(new TaskId("hang-lamp"), 2, WrittenStep.unmarked("Restart the gateway.")),
+                new StepAfterLanding(new TaskId("paint-lamp"), 1, new WrittenStep(StepKind.TEST, "Open the board page.", List.of("the round", "the card"))));
+
+        assertThat(briefs.briefFor(BriefFixtures.shipWithOpenStepsBeside(open))).contains("The captain's list already holds these open steps of other tasks"
+                + " on `HRN-3` or in its plan, and EDI refuses a step equal to one of them, so never repeat one:\n"
+                + "- `step:hang-lamp:2` Restart the gateway.\n"
+                + "- `step:paint-lamp:1` Test: Open the board page. (the round; the card)\n"
+                + "Put any order the merge must keep under `## Merge order`");
+        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).doesNotContain("The captain's list already holds");
+    }
+
+    @Test
+    void leavesTheOpenStepsBesideItOutOfTheBriefsLength() {
+        List<StepAfterLanding> open = IntStream.rangeClosed(1, 200)
+                .mapToObj(number -> new StepAfterLanding(new TaskId("hang-lamp"), number, WrittenStep.unmarked("Restart gateway " + number + ".")))
+                .toList();
+
+        assertThatCode(() -> briefs.requireWithinItsLength(BriefFixtures.shipWithOpenStepsBeside(open))).doesNotThrowAnyException();
     }
 
     @Test
@@ -203,8 +271,8 @@ class WorkerBriefsTest {
                 .doesNotThrowAnyException();
         assertThatThrownBy(() -> briefs.requireWithinItsLength(BriefFixtures.shipFollowing(null, buildInstructions(specLinesWithinTheBudget + 1), false)))
                 .isInstanceOf(Refusal.class)
-                .hasMessage("Counting the captain's intent as one line and leaving out any research plan, the brief would run to 121 lines, over the"
-                        + " 120 a brief holds; its longest section is Spec, at " + (specLinesWithinTheBudget + 4)
+                .hasMessage("Counting the captain's intent as one line and leaving out any research plan and the steps already open, the brief would run to 121"
+                        + " lines, over the 120 a brief holds; its longest section is Spec, at " + (specLinesWithinTheBudget + 4)
                         + " lines: shorten it, or point the worker to a file in the task directory.");
     }
 

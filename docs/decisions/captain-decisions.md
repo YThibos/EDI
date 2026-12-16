@@ -72,7 +72,7 @@ On 13 November 2026 the option the captain chose on one decision took over anoth
 - Good: an answered decision is never reopened or rewritten, and a follow-up question shows under its own number.
 - Good: the primary no longer carries each answer by hand with a separate steer naming the gate's key.
 - Bad: a question the worker asked after the decision was raised stays open even when the answer settles it, so the primary resolves it with its own steer.
-- Good: a decision an answer overtook leaves the digest, the return brief, the turn report, the sitrep and the console as soon as the captain says so, with a board that held nothing else open.
+- Good: a decision an answer overtook leaves the digest, the sitrep and the console as soon as the captain says so, with a board that held nothing else open.
 - Bad: a card that names an open decision only in passing wakes the primary at every session start until it keeps that decision.
 - Bad: a question with two or more decisions of its task raised since it was asked stays open, even once the right one is answered, until the primary resolves it with its own steer, so more questions are left to the primary; in return a question is never closed by the wrong answer.
 - Bad: a refused ticket choice comes back under a new number, so the captain sees two numbers for one ticket question.
@@ -94,3 +94,4 @@ When a card's title is no longer enough to tell a question raised again from a n
 - 25/11/2026: two answers given in the console on 16 November 2026 reached no store and the core's log held nothing to read, and their cause is not established; a sign-in to another core on the same host replacing the console's cookie is the one reproduced way a console answer is refused, now fixed, and each answer and each refusal is now traceable in the log, while the card says when an answer was not stored (EDI-291).
 - 02/12/2026: the wake about a ticket decision another answer named told the primary to close it as overtaken, which the ticket choice refuses, so a ticket decision is never closed as overtaken and its wake and refusal offer the key, the drop or keeping it (EDI-273).
 - 03/12/2026: a ticket card the primary raised again by hand with other options was taken as it came, while the answer was carried out by the proposal's option at the chosen key, so a drop could create a ticket; a ticket decision, named by its number or by its title, is now raised again only with its proposal's own title and options, text included, or is refused, naming what differs (EDI-270).
+- 14/12/2026: the return brief and the turn report went from the chat, so an overtaken decision leaves the digest, the sitrep and the console (EDI-385).

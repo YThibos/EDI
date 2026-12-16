@@ -88,7 +88,6 @@ import io.github.ythibos.edi.testing.Intakes;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.TestProcesses;
 import io.github.ythibos.edi.testing.WorkerFixtures;
-import io.github.ythibos.edi.web.PresenterFixtures;
 import io.github.ythibos.edi.web.migration.MigrationReportText;
 
 @DisplayName("Acceptance tests beyond the invariants (12.7 and 17.4)")
@@ -185,7 +184,7 @@ class BeyondTheInvariantsTest {
 
         MigrationReport planned = home.migrateFirstofficer().dryRun(oldHome);
         MigrationReport imported = home.migrateFirstofficer().run(oldHome, false, Actor.PRIMARY);
-        long eventsOfTheImport = home.events().latestSequence();
+        long eventsOfTheImport = latestSequenceIn(home);
         MigrationReport again = home.migrateFirstofficer().run(oldHome, false, Actor.PRIMARY);
 
         assertThat(imported.backlog()).isEqualTo(planned.backlog());
@@ -215,14 +214,14 @@ class BeyondTheInvariantsTest {
         assertThat(home.memory().check().passes()).isTrue();
         assertThat(home.home().root().resolve("memory/machine.md")).content().contains("## Credentials and access", "## Release notes in harbour");
         assertThat(home.home().root().resolve("memory/archive.md")).content().contains("## 2026-09-16 stow", "## firstofficer charts its own course");
-        assertThat(home.home().root().resolve("memory/profile.md")).content().contains("Render the report with `edi report`").doesNotContain("fm-captain-report");
+        assertThat(home.home().root().resolve("memory/profile.md")).content().contains("Render the report with `edi sitrep`").doesNotContain("fm-captain-report");
         assertThat(home.home().root().resolve("memory/learnings.md")).content().contains("The lamp needs oil").doesNotContain("Monitoring restarts itself").doesNotContain("fleet lock");
 
         assertThat(again.backlog().alreadyInEdi()).hasSameSizeAs(planned.plan().tasks());
         assertThat(again.home().files()).extracting(FileChange::change).containsOnly(HomeChange.UNCHANGED);
         assertThat(again.home().links()).extracting(FileChange::change).containsOnly(HomeChange.UNCHANGED);
         assertThat(again.home().archive()).extracting(ArchiveSurvey::added, ArchiveSurvey::replaced).containsExactly(0, 0);
-        assertThat(home.events().latestSequence()).as("events after running again").isEqualTo(eventsOfTheImport);
+        assertThat(latestSequenceIn(home)).as("events after running again").isEqualTo(eventsOfTheImport);
         assertThat(changesTo(oldHome, before)).as("the old home after the import").isEmpty();
     }
 
@@ -341,7 +340,7 @@ class BeyondTheInvariantsTest {
         home.eventFollowers().followTheLog();
         home.eventFollowers().followTheLog();
         Presence afterAMonth = followedAfter(home, Duration.ofDays(30));
-        String returnBrief = PresenterFixtures.returnBriefText().text(home.primaryHooks().promptSubmitted(session, "I am back.").orElseThrow());
+        home.primaryHooks().promptSubmitted(session, "I am back.");
 
         assertThat(beforeTheThreshold.mode()).isEqualTo(PresenceMode.PRESENT);
         assertThat(afterTheThreshold).extracting(Presence::mode, Presence::cause, Presence::since)
@@ -349,8 +348,6 @@ class BeyondTheInvariantsTest {
         assertThat(quietStop).isEqualTo(TurnEnd.ENDS);
         assertThat(home.windowsSide().toasts()).containsExactly("Decision D1 waits on you | Which lamp?");
         assertThat(afterAMonth.mode()).isEqualTo(PresenceMode.QUIET);
-        assertThat(returnBrief).contains("While you were away (quiet since 2026-10-15 09:15 UTC, after a stretch without a typed message):",
-                "Needs your decision (1)", "  D1  Which lamp?");
         assertThat(home.presenceQuery().current().mode()).isEqualTo(PresenceMode.PRESENT);
 
         Instant meetingStart = home.clock().now().plus(Duration.ofMinutes(5));
@@ -415,6 +412,10 @@ class BeyondTheInvariantsTest {
         TestHome home = TestHome.in(directory);
         Files.delete(home.home().machineProfile());
         return home;
+    }
+
+    private static long latestSequenceIn(TestHome home) {
+        return home.events().after(0, Integer.MAX_VALUE).getLast().sequence();
     }
 
     private Path oldCopyOn(FixtureRepository upstream, Path oldHome, String branch) throws IOException {

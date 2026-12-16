@@ -107,14 +107,14 @@ A settings file with one recording hook per event drove two headless runs in a t
 
 ## Slice S8: hook context, the primary's system prompt and skills, on 2.1.302
 
-Verified on Claude Code 2.1.302 on WSL2 Ubuntu 24.04, 17/10/2026, for the composed system prompt ([primary-startup-context](../decisions/primary-startup-context.md)), the return brief ([presence](../decisions/presence.md)) and the skills ([primary-anchor-and-skills](../decisions/primary-anchor-and-skills.md)).
+Verified on Claude Code 2.1.302 on WSL2 Ubuntu 24.04, 17/10/2026, for the composed system prompt ([primary-startup-context](../decisions/primary-startup-context.md)), the context a prompt hook adds and the skills ([primary-anchor-and-skills](../decisions/primary-anchor-and-skills.md)).
 Each check was a headless run on `claude-haiku-5-5` in a throwaway directory, asked to repeat codewords without using a tool.
 
 ### Hook context has a size limit
 
 - A `SessionStart` hook answered `additionalContext` of 9,805 characters, and the model quoted codewords from its first and its last line.
 - With 10,205 characters, the model quoted the first codeword and could not see the last: Claude Code kept the hook's output in a file and gave the model a short preview, as it does with any hook output over 10,000 characters.
-- A larger context therefore reaches the model only as a preview, which is why EDI loads the captain's memory through the system prompt and keeps the digest and the return brief short.
+- A larger context therefore reaches the model only as a preview, which is why EDI loads the captain's memory through the system prompt and keeps the digest short.
 
 ### The primary's system prompt and skills
 
@@ -171,7 +171,7 @@ An interactive session on a private tmux socket ran `claude --settings <recordin
 
 - The prompt was submitted at once, without a key pressed, and shown as the conversation's first prompt.
 - `SessionStart` fired first with `source: "startup"`, then `UserPromptSubmit` with the prompt exactly as passed, then `Stop`.
-- The `additionalContext` that the `UserPromptSubmit` hook answered reached the transcript, so a return brief given on that hook arrives with the first turn.
+- The `additionalContext` that the `UserPromptSubmit` hook answered reached the transcript, so context given on that hook, such as a caught spark's note, arrives with the first turn.
 - The model loaded the `sitrep` skill and ran `edi sitrep --board`.
 
 ## Local settings that switch hooks off, on 2.1.312

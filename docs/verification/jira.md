@@ -1,7 +1,7 @@
 # JIRA: the calls EDI makes
 
 Verified on a JIRA Server 11.3 instance (`/rest/api/2/serverInfo`), 17/10/2026, from WSL2 Ubuntu 24.04 behind an HTTP proxy, with a personal access token read from the keys file at each call.
-Every call against the real instance was read-only; creating, filling, transitioning, placing in a sprint and linking are exercised against a stand-in in the tests, never against the instance.
+Every call against the real instance was read-only; creating, filling, describing, transitioning, placing in a sprint and linking are exercised against a stand-in in the tests, never against the instance.
 
 | Call | Result on JIRA Server 11.3 |
 |---|---|
