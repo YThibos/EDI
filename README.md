@@ -148,6 +148,7 @@ EDI stands on the ideas and the work of others.
 - [firstmate](https://github.com/kunchenguid/firstmate), the open-source agent harness whose fork was EDI's predecessor.
   EDI is a full rewrite of that fork, keeping the operating model it taught - one conversational interface, explicit authority, refusal over guessing, never losing unlanded work, and durable records - and none of its code.
 - [TOON](https://github.com/toon-format/toon), the format Lavish prints its results in; EDI reads it with its own small reader.
+- EDI of the [Mass Effect](https://www.ea.com/games/mass-effect) games, by [BioWare](https://www.bioware.com), and the team that wrote and voiced her, the inspiration for EDI's name and for the tone of her personality: a calm machine voice, formal words and a dry joke delivered straight.
 
 ### Tools EDI drives
 

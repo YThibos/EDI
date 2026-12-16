@@ -30,20 +30,20 @@ class PersonalConfigurationTest {
 
     private static final String PLAIN_SECTION = """
             edi-personality:
-              humour: 0
-              formality: 5
-              verbosity: 3
+              humour: 1
+              formality: 3
+              verbosity: 2
               warmth: 2
-              directness: 7
-              initiative: 3
-              depth: 5
-              enthusiasm: 0
-              flavour: 0
+              directness: 4
+              initiative: 2
+              depth: 3
+              enthusiasm: 1
+              flavour: 1
               demo:
                 humour: 3
-                formality: 7
-                verbosity: 5
-                flavour: 7
+                formality: 4
+                verbosity: 3
+                flavour: 4
             """;
 
     @TempDir
@@ -92,9 +92,9 @@ class PersonalConfigurationTest {
 
     @Test
     void readsAPersonalityThatNamesSomeScalesOnTopOfBalanced() throws IOException {
-        CaptainsPersonality personality = configurationOf("edi-personality:\n  humour: 2\n  formality: 10\n  demo:\n    humour: 4\n").personality();
+        CaptainsPersonality personality = configurationOf("edi-personality:\n  humour: 2\n  formality: 5\n  demo:\n    humour: 4\n").personality();
 
-        assertThat(personality.own()).isEqualTo(Personality.of(2, 10, 5, 4, 6, 5, 5, 3, 5));
+        assertThat(personality.own()).isEqualTo(Personality.of(2, 5, 3, 3, 3, 3, 3, 3, 3));
         assertThat(personality.demo()).isEqualTo(new PersonalityOverride(Map.of(Scale.HUMOUR, Level.of(4))));
     }
 
@@ -102,28 +102,30 @@ class PersonalConfigurationTest {
     void readsScalesAndTheDemoWhateverTheirCase() throws IOException {
         CaptainsPersonality personality = configurationOf("edi-personality:\n  Humour: 2\n  Demo:\n    Humour: 4\n").personality();
 
-        assertThat(personality.own()).isEqualTo(Personality.of(2, 5, 5, 4, 6, 5, 5, 3, 5));
+        assertThat(personality.own()).isEqualTo(Personality.of(2, 3, 3, 3, 3, 3, 3, 3, 3));
         assertThat(personality.demo()).isEqualTo(new PersonalityOverride(Map.of(Scale.HUMOUR, Level.of(4))));
     }
 
     @Test
     void refusesAPersonalityItCannotRead() {
-        assertThatThrownBy(() -> configurationOf("edi-personality:\n  humour: 11\n").personality())
-                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds 11, which is not a level from 0 to 10.");
+        assertThatThrownBy(() -> configurationOf("edi-personality:\n  humour: 8\n").personality())
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds 8, which is not a level from 1 to 5.");
+        assertThatThrownBy(() -> configurationOf("edi-personality:\n  demo:\n    formality: 0\n").personality())
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.demo.formality holds 0, which is not a level from 1 to 5.");
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  humour: dry\n").personality())
-                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds \"dry\", which is not a level from 0 to 10.");
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds \"dry\", which is not a level from 1 to 5.");
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  humor: 2\n").personality())
                 .isInstanceOf(InvalidConfiguration.class).hasMessageContaining("humor is not a personality scale");
-        assertThatThrownBy(() -> configurationOf("edi-personality:\n  humour: 3\n  Humour: 7\n").personality())
+        assertThatThrownBy(() -> configurationOf("edi-personality:\n  humour: 3\n  Humour: 4\n").personality())
                 .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality names humour twice; name each scale once.");
-        assertThatThrownBy(() -> configurationOf("edi-personality:\n  demo:\n    formality: 7\n    Formality: 2\n").personality())
+        assertThatThrownBy(() -> configurationOf("edi-personality:\n  demo:\n    formality: 4\n    Formality: 2\n").personality())
                 .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.demo names formality twice; name each scale once.");
-        assertThatThrownBy(() -> configurationOf("edi-personality:\n  demo:\n    formality: 7\n  Demo:\n    formality: 2\n").personality())
+        assertThatThrownBy(() -> configurationOf("edi-personality:\n  demo:\n    formality: 4\n  Demo:\n    formality: 2\n").personality())
                 .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality names demo twice; name the demo once.");
         assertThatThrownBy(() -> configurationOf("edi-personality: lively\n").personality())
                 .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality holds the personality's scales and their levels, such as humour: 3.");
-        assertThatThrownBy(() -> configurationOf("edi-personality:\n  demo: 7\n").personality())
-                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.demo holds the scales a demo overrides, such as formality: 7.");
+        assertThatThrownBy(() -> configurationOf("edi-personality:\n  demo: 4\n").personality())
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.demo holds the scales a demo overrides, such as formality: 4.");
     }
 
     @Test

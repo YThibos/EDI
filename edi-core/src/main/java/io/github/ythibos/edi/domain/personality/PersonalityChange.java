@@ -6,7 +6,7 @@ import java.util.Map;
 
 public sealed interface PersonalityChange permits Preset, PersonalityOverride {
 
-    String HOW_TO_CHANGE = "A personality change names a preset, such as balanced, or scales with their levels, such as humour 6 formality 8.";
+    String HOW_TO_CHANGE = "A personality change names a preset, such as balanced, or scales with their levels, such as humour 2 formality 4.";
 
     Personality appliedTo(Personality own);
 

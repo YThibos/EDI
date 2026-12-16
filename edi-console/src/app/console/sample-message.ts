@@ -1,4 +1,4 @@
-import { Levels, Scale } from './personality';
+import { Levels, Scale, shareOfTheRange } from './personality';
 
 export type News = 'good' | 'bad';
 
@@ -14,13 +14,13 @@ const DRAFT = 'https://github.com/example-owner/harness/pull/42';
 const ADDRESS_SHARE_OF_FORMALITY = 0.6;
 const DECISION_NEEDED_WEIGHT = 3;
 const BAD_NEWS_WEIGHT = 4;
-const LIKELY = 0.5;
+const SOMETIMES = 0.25;
 const BAD_NEWS_RAIL: readonly { scale: Scale; lowest: number; highest: number }[] = [
-  { scale: 'humour', lowest: 0, highest: 0 },
-  { scale: 'enthusiasm', lowest: 0, highest: 0 },
-  { scale: 'flavour', lowest: 0, highest: 3 },
-  { scale: 'directness', lowest: 7, highest: 10 },
-  { scale: 'verbosity', lowest: 3, highest: 10 },
+  { scale: 'humour', lowest: 1, highest: 1 },
+  { scale: 'enthusiasm', lowest: 1, highest: 1 },
+  { scale: 'flavour', lowest: 1, highest: 2 },
+  { scale: 'directness', lowest: 4, highest: 5 },
+  { scale: 'verbosity', lowest: 2, highest: 5 },
 ];
 const BAD_NEWS_DECISION = 'D8 needs your word: relaunch with the hint added, which I recommend, or park the task.';
 
@@ -39,10 +39,10 @@ function badNews(levels: Levels, address: string): string {
     capitalised(openingAddress(place, address) + badHeadline(levels)),
     'Nothing was pushed and your branches are untouched.',
     badCause(levels),
-    levels.verbosity >= 7 ? 'The JVM tests all pass; only the native step fails, after 41 minutes of work.' : null,
+    levels.verbosity >= 4 ? 'The JVM tests all pass; only the native step fails, after 41 minutes of work.' : null,
     place === 'closing' ? closingTag(BAD_NEWS_DECISION, address) : BAD_NEWS_DECISION,
-    levels.initiative >= 7 ? "I can add a native check to the ship's validation so this is caught earlier; say the word." : null,
-    levels.warmth >= 7 ? 'The fix itself is small.' : null,
+    levels.initiative >= 4 ? "I can add a native check to the ship's validation so this is caught earlier; say the word." : null,
+    levels.warmth >= 4 ? 'The fix itself is small.' : null,
   ]);
 }
 
@@ -60,28 +60,28 @@ function goodNews(levels: Levels, address: string): string {
     systemsReport(levels) +
     sentences([
       `${capitalised(openingAddress(place, address) + goodHeadline(levels))}: ${DRAFT}.`,
-      levels.enthusiasm >= 8 ? "It's a clean one!" : null,
-      levels.verbosity >= 3 ? goodEvidence(levels) : null,
+      levels.enthusiasm >= 4 ? "It's a clean one!" : null,
+      levels.verbosity >= 2 ? goodEvidence(levels) : null,
       humourAside(levels),
-      levels.verbosity >= 7 ? 'The worker took 1h12m; the bundle grew by 0.4 kB, and nothing else waits on it.' : null,
-      levels.verbosity >= 9 ? 'Next in the queue: EDI-32, the console colours.' : null,
+      levels.verbosity >= 4 ? 'The worker took 1h12m; the bundle grew by 0.4 kB, and nothing else waits on it.' : null,
+      levels.verbosity >= 5 ? 'Next in the queue: EDI-32, the console colours.' : null,
       addressedLater(goodDecision(levels), place, address),
       offerBeyondTheAsk(levels),
       creditToTheCaptain(levels),
-      levels.flavour >= 4 ? 'All systems nominal.' : null,
+      levels.flavour >= 3 ? 'All systems nominal.' : null,
     ])
   );
 }
 
 function addressed(levels: Levels, weight: number): boolean {
-  return 1 - Math.pow(1 - (levels.formality * ADDRESS_SHARE_OF_FORMALITY) / 10, weight) >= LIKELY;
+  return 1 - Math.pow(1 - ADDRESS_SHARE_OF_FORMALITY * shareOfTheRange(levels.formality), weight) >= SOMETIMES;
 }
 
 function placeOfTheAddress(levels: Levels, news: News): AddressPlace {
-  if (news === 'bad' && levels.formality >= 4) {
+  if (news === 'bad' && levels.formality >= 3) {
     return 'message';
   }
-  return levels.formality >= 4 ? 'sentence' : 'closing';
+  return levels.formality >= 3 ? 'sentence' : 'closing';
 }
 
 function sentences(written: (string | null)[]): string {
@@ -97,7 +97,7 @@ function openingAddress(place: AddressPlace, address: string): string {
 }
 
 function badHeadline(levels: Levels): string {
-  return levels.formality <= 3 ? 'the EDI-31 worker stopped: the native build fails.' : 'the EDI-31 worker has stopped: the native build fails.';
+  return levels.formality <= 2 ? 'the EDI-31 worker stopped: the native build fails.' : 'the EDI-31 worker has stopped: the native build fails.';
 }
 
 function badCause(levels: Levels): string {
@@ -109,7 +109,7 @@ function badCause(levels: Levels): string {
 }
 
 function band(level: number): 'low' | 'mid' | 'high' {
-  return level <= 3 ? 'low' : level <= 6 ? 'mid' : 'high';
+  return level <= 2 ? 'low' : level === 3 ? 'mid' : 'high';
 }
 
 function closingTag(sentence: string, address: string): string {
@@ -117,13 +117,13 @@ function closingTag(sentence: string, address: string): string {
 }
 
 function systemsReport(levels: Levels): string {
-  return levels.flavour >= 8 ? 'Stardate 2026.295, systems report. ' : '';
+  return levels.flavour >= 4 ? 'Stardate 2026.295, systems report. ' : '';
 }
 
 function goodHeadline(levels: Levels): string {
-  const cheer = levels.enthusiasm >= 7 ? 'excellent news: ' : levels.enthusiasm >= 4 ? 'good news: ' : '';
-  if (levels.verbosity <= 2) {
-    return cheer + (levels.formality <= 3 ? "EDI-31's ready for review" : 'EDI-31 is ready for review');
+  const cheer = levels.enthusiasm >= 5 ? 'excellent news: ' : levels.enthusiasm >= 3 ? 'good news: ' : '';
+  if (levels.verbosity <= 1) {
+    return cheer + (levels.formality <= 2 ? "EDI-31's ready for review" : 'EDI-31 is ready for review');
   }
   return (
     cheer +
@@ -144,13 +144,16 @@ function goodEvidence(levels: Levels): string {
 }
 
 function humourAside(levels: Levels): string | null {
-  if (levels.humour >= 9) {
-    return 'Stardate accurate to the minute; Kirk needed a whole crew for that, you needed one worker.';
+  if (levels.humour >= 5) {
+    return 'Stardate accurate to the minute; it took a whole starship crew to tell the time once, and I sent the build cache a calendar. It has not replied. \\o/';
   }
-  if (levels.humour >= 7) {
-    return 'Stardate accurate to the minute; I checked it against three clocks and a very patient test suite.';
+  if (levels.humour >= 4) {
+    return 'Stardate accurate to the minute; I checked it against three clocks and a very patient test suite. \\o/';
   }
-  return levels.humour >= 3 ? 'The header now knows what day it is, which is more than the build cache does.' : null;
+  if (levels.humour >= 3) {
+    return 'Unlike the build cache, the header now knows what day it is. ;)';
+  }
+  return levels.humour >= 2 ? 'The header now knows what day it is, which is more than the build cache does.' : null;
 }
 
 function addressedLater(sentence: string, place: AddressPlace, address: string): string {
@@ -165,9 +168,9 @@ function lowerFirstWord(sentence: string): string {
 }
 
 function goodDecision(levels: Levels): string {
-  const open = levels.formality <= 3 ? "D7's still open" : 'D7 is still open';
-  if (levels.verbosity <= 2) {
-    return levels.directness >= 7 ? 'D7: take ship time.' : `${open}: local or ship time; I recommend ship time.`;
+  const open = levels.formality <= 2 ? "D7's still open" : 'D7 is still open';
+  if (levels.verbosity <= 1) {
+    return levels.directness >= 4 ? 'D7: take ship time.' : `${open}: local or ship time; I recommend ship time.`;
   }
   return {
     low: `${open}: local or ship time for the header. Both are reasonable; I lean towards ship time, since the console shows UTC elsewhere.`,
@@ -177,15 +180,15 @@ function goodDecision(levels: Levels): string {
 }
 
 function offerBeyondTheAsk(levels: Levels): string | null {
-  if (levels.initiative >= 7) {
+  if (levels.initiative >= 4) {
     return 'Next I suggest EDI-32 and EDI-35, which share the colour tokens; I can draft both specs for your go.';
   }
-  return levels.initiative >= 4 ? 'Shall I queue the console colours (EDI-32) next?' : null;
+  return levels.initiative >= 3 ? 'Shall I queue the console colours (EDI-32) next?' : null;
 }
 
 function creditToTheCaptain(levels: Levels): string | null {
-  if (levels.warmth >= 7) {
+  if (levels.warmth >= 4) {
     return 'Your call on D6 saved a day of rework; thank you, that was a good one.';
   }
-  return levels.warmth >= 4 ? 'Your answer on D6 is what unblocked it.' : null;
+  return levels.warmth >= 3 ? 'Your answer on D6 is what unblocked it.' : null;
 }

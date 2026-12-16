@@ -114,14 +114,14 @@ An effort in the file is `low`, `medium` or `high`; only the captain's word reco
 
 `config/personal.yaml` holds the address word EDI uses for the captain and the presence settings: `presence.autoQuietAfter` (PT15M; PT0S never turns quiet on silence, while a meeting still does), `presence.quietBatch` (PT30M) and `presence.calendarIgnore`, the calendar entries that never mark a meeting.
 
-Its `edi-personality:` section holds the personality EDI speaks with: humour, formality, verbosity, warmth, directness, initiative, depth, enthusiasm and flavour, each from 0 to 10, and under `demo:` the levels a demo overrides ([personality](decisions/personality.md)).
-A scale the section leaves out takes its Balanced level, and a demo override left out is formality 7, humour 3, verbosity 5 and flavour 7.
+Its `edi-personality:` section holds the personality EDI speaks with: humour, formality, verbosity, warmth, directness, initiative, depth, enthusiasm and flavour, each from 1 to 5 with 3 the middle, and under `demo:` the levels a demo overrides ([personality](decisions/personality.md)).
+A scale the section leaves out takes its Balanced level, and a demo override left out is formality 4, humour 3, verbosity 3 and flavour 4.
 Without the section EDI speaks Balanced and offers the presets in the next session.
 `edi personality` shows the personality, and `/personality` changes it in the primary session, as the console's personality desk does ([console-and-boards](console-and-boards.md)); the core rewrites only the section and keeps the rest of the file as written.
 
 ```sh
 edi personality                           # the personality, the address word and the bad-news levels
-edi personality humour 2 formality 10     # changes two scales and keeps the change
+edi personality humour 2 formality 5      # changes two scales and keeps the change
 edi personality plain                     # chooses a preset: balanced, plain or demo
 ```
 
