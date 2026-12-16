@@ -31,8 +31,17 @@ class PersonalityReminderTest {
     }
 
     @Test
-    void speaksAfterTheThirdOfTheChainsPlaces() {
-        assertThat(reminder.place()).isEqualTo(MessageNotePlace.REMINDER);
+    void speaksAfterTheSparkAndTheMoodAndBeforeTheExample() {
+        assertThat(reminder.place()).isGreaterThan(MessageNotePlace.MOOD).isLessThan(MessageNotePlace.EXAMPLE);
+    }
+
+    @Test
+    void namesTheRepairInsteadOfFailingWhenThePersonalConfigurationIsUnreadable() throws IOException {
+        home.writing("config/personal.yaml", "edi-personality:\n  humour: 6\n");
+
+        assertThat(reminder.lineFor(SESSION, "Carry on with the lamp.")).hasValueSatisfying(line -> assertThat(line)
+                .startsWith("Your voice cannot be read")
+                .endsWith("write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced."));
     }
 
     @Test

@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
+import io.github.ythibos.edi.adapter.home.InvalidConfiguration;
 import io.github.ythibos.edi.application.personality.PersonalityQuery;
 import io.github.ythibos.edi.domain.primary.Prompt;
 import io.github.ythibos.edi.web.hook.MessageNote;
@@ -26,6 +27,14 @@ class PersonalityReminder implements MessageNote {
 
     @Override
     public Optional<String> lineFor(UUID session, String message) {
-        return new Prompt(message).isTypedByTheCaptain() ? Optional.of(PersonalityReminderText.of(personality.current())) : Optional.empty();
+        return new Prompt(message).isTypedByTheCaptain() ? Optional.of(reminder()) : Optional.empty();
+    }
+
+    private String reminder() {
+        try {
+            return PersonalityReminderText.of(personality.current());
+        } catch (InvalidConfiguration unreadable) {
+            return PersonalityReminderText.unreadable(unreadable.getMessage());
+        }
     }
 }

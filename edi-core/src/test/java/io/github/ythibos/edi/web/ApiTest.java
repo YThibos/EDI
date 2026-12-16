@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -656,6 +657,31 @@ class ApiTest {
         assertThat(refused.statusCode()).isEqualTo(403);
         assertThat(refused.body()).startsWith("This session is standby: the captain typed last in another EDI session");
         assertThat(queued.statusCode()).isEqualTo(201);
+    }
+
+    @Test
+    void tellsTheSparkAndNamesTheRepairWhenThePersonalConfigurationIsUnreadable() throws Exception {
+        Path personal = home.resolve("config/personal.yaml");
+        Optional<String> kept = Files.exists(personal) ? Optional.of(Files.readString(personal)) : Optional.empty();
+        UUID primary = UUID.randomUUID();
+        primaryHook(primary, "session-start", "{}");
+        Files.writeString(personal, "edi-personality:\n  humour: 6\n");
+
+        HttpResponse<String> heard;
+        try {
+            heard = primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Spark: a tide clock on the harbour wall\"}");
+        } finally {
+            if (kept.isPresent()) {
+                Files.writeString(personal, kept.get());
+            } else {
+                Files.delete(personal);
+            }
+        }
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(heard.statusCode()).isEqualTo(200);
+        assertThat(digestIn(heard)).startsWith("The captain's message is a spark: ").contains("\nYour voice cannot be read, so tell the captain")
+                .endsWith("write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
     }
 
     @Test

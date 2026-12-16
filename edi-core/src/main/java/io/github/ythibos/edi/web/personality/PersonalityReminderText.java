@@ -19,6 +19,10 @@ final class PersonalityReminderText {
         return String.join("\n", voiceLine(personality), addressLine(personality), BAD_NEWS);
     }
 
+    static String unreadable(String refusal) {
+        return "Your voice cannot be read, so tell the captain and speak at the middle of every scale until it is repaired: " + refusal;
+    }
+
     private static String voiceLine(PersonalityInForce personality) {
         return voiceHeading(personality) + wordsOf(personality.speaking()) + ".";
     }
