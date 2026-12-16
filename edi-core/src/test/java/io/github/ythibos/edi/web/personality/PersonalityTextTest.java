@@ -3,7 +3,9 @@ package io.github.ythibos.edi.web.personality;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -11,6 +13,8 @@ import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.application.personality.PersonalityInForce;
 import io.github.ythibos.edi.domain.personality.CaptainsPersonality;
+import io.github.ythibos.edi.domain.personality.Level;
+import io.github.ythibos.edi.domain.personality.LevelDescription;
 import io.github.ythibos.edi.domain.personality.Personality;
 import io.github.ythibos.edi.domain.personality.PersonalityOverride;
 import io.github.ythibos.edi.domain.personality.Preset;
@@ -19,7 +23,7 @@ import io.github.ythibos.edi.domain.status.CaptainAddress;
 
 class PersonalityTextTest {
 
-    private static final int BLOCK_LIMIT = 2_200;
+    private static final int BLOCK_LIMIT = 2_800;
     private static final boolean NO_DEMO = false;
     private static final CaptainsPersonality BRIDGE = chosen(Personality.of(2, 5, 3, 4, 3, 4, 3, 4, 4));
 
@@ -29,7 +33,7 @@ class PersonalityTextTest {
     void saysEachScaleInOneSentenceWithItsWordsAndItsExampleAndNoNumber() {
         List<String> lines = text.lines(new PersonalityInForce(CaptainAddress.DEFAULT, BRIDGE, NO_DEMO));
 
-        assertThat(lines.getFirst()).isEqualTo("Personality: you speak with these levels, one sentence per scale; edi-personality says how the scales combine.");
+        assertThat(lines.getFirst()).isEqualTo("Personality: you speak at these levels; edi-personality says how they combine.");
         assertThat(lines).contains(
                 "Humour - an average person's humour: a smile in the wording or one dry aside, an emoticon now and then;"
                         + " for example \"The stardate header is ready for your review. It now knows what day it is, which is more than the build cache does.\".",
@@ -48,9 +52,20 @@ class PersonalityTextTest {
         assertThat(lines).contains("Address word \"Commander\": almost always with bad news, a decision needed or the session's first message;"
                 + " usually with good news; sometimes with a status report or nothing to report;"
                 + " it goes at the start of the message or at the start of a later sentence.");
-        assertThat(lines.getLast()).startsWith("Bad news - a worker or check that failed and will not recover alone")
-                .contains("never a status report, an open decision or a red check a worker is fixing")
-                .endsWith("never softened and never \"Acknowledged\"; the replies after it keep the levels above.");
+        assertThat(lines.getLast()).isEqualTo("Bad news is a worker or check that failed and will not recover alone, a blocker that needs the captain,"
+                + " lost or discarded work, a security finding, a usage limit or a missed deadline, never a status report, an open decision"
+                + " or a red check a worker is fixing; its own sentences are said plainly, at humour (no jokes of my own; the captain's joke still"
+                + " answered in kind, briefly), verbosity (plus the evidence), directness (firm: the recommendation first, the reason after),"
+                + " enthusiasm (flat), flavour (a hint in the vocabulary), never softened and never \"Acknowledged\"; the replies after it keep the levels above.");
+    }
+
+    @Test
+    void wordsTheBadNewsAtTheLevelsItsRailLandsOnForThePersonalityInForce() {
+        String badNews = text.lines(new PersonalityInForce(CaptainAddress.DEFAULT, chosen(Personality.of(1, 3, 1, 3, 5, 3, 3, 3, 1)), NO_DEMO)).getLast();
+
+        assertThat(badNews).contains("verbosity (the headline, the link and the decision), directness (blunt: the recommendation as an instruction),"
+                + " enthusiasm (flat), flavour (a plain assistant),")
+                .doesNotContainPattern("\\d");
     }
 
     @Test
@@ -84,11 +99,15 @@ class PersonalityTextTest {
     }
 
     @Test
-    void keepsTheBlockWithinTwoThousandTwoHundredCharactersAtEveryPresetAndWhileNoneIsChosen() {
-        assertThat(blockOf(new PersonalityInForce(CaptainAddress.DEFAULT, CaptainsPersonality.UNCHOSEN, NO_DEMO)).length()).isLessThanOrEqualTo(BLOCK_LIMIT);
+    void keepsTheBlockWithinItsLimitAtTheLongestCombinationOfLevels() {
+        assertThat(blockOf(longestCombination())).hasSizeGreaterThan(BLOCK_LIMIT - 50).hasSizeLessThanOrEqualTo(BLOCK_LIMIT);
+    }
+
+    @Test
+    void keepsTheBlockWithinItsLimitAtEveryPresetAndWhileNoneIsChosen() {
+        assertThat(blockOf(new PersonalityInForce(CaptainAddress.DEFAULT, CaptainsPersonality.UNCHOSEN, NO_DEMO))).hasSizeLessThanOrEqualTo(BLOCK_LIMIT);
         for (Preset preset : Preset.values()) {
-            assertThat(blockOf(new PersonalityInForce(CaptainAddress.DEFAULT, chosen(preset.personality()), NO_DEMO)).length())
-                    .as(preset.title()).isLessThanOrEqualTo(BLOCK_LIMIT);
+            assertThat(blockOf(speaking(preset.personality()))).as(preset.title()).hasSizeLessThanOrEqualTo(BLOCK_LIMIT);
         }
     }
 
@@ -104,6 +123,22 @@ class PersonalityTextTest {
 
     private String blockOf(PersonalityInForce personality) {
         return String.join("\n", text.lines(personality));
+    }
+
+    private PersonalityInForce longestCombination() {
+        Personality middle = Preset.BALANCED.personality();
+        return speaking(new Personality(Arrays.stream(Scale.values()).collect(Collectors.toMap(scale -> scale, scale -> longestLevel(scale, middle)))));
+    }
+
+    private Level longestLevel(Scale scale, Personality around) {
+        return scale.description().levels().stream()
+                .map(LevelDescription::level)
+                .max(Comparator.comparingInt(level -> blockOf(speaking(around.overriddenBy(new PersonalityOverride(Map.of(scale, level))))).length()))
+                .orElseThrow();
+    }
+
+    private static PersonalityInForce speaking(Personality personality) {
+        return new PersonalityInForce(CaptainAddress.DEFAULT, chosen(personality), NO_DEMO);
     }
 
     private static String scaleWords() {

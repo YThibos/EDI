@@ -18,6 +18,7 @@ import io.github.ythibos.edi.domain.personality.LevelDescription;
 import io.github.ythibos.edi.domain.personality.Likelihood;
 import io.github.ythibos.edi.domain.personality.MessageContext;
 import io.github.ythibos.edi.domain.personality.Personality;
+import io.github.ythibos.edi.domain.personality.PersonalityOverride;
 import io.github.ythibos.edi.domain.personality.Scale;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.web.text.TextPresenter;
@@ -25,10 +26,9 @@ import io.github.ythibos.edi.web.text.TextPresenter;
 @Component
 public class PersonalityText implements TextPresenter<PersonalityInForce> {
 
-    private static final String BAD_NEWS = "Bad news - a worker or check that failed and will not recover alone, a blocker that needs the captain,"
-            + " lost or discarded work, a security finding, a usage limit or a missed deadline; never a status report, an open decision"
-            + " or a red check a worker is fixing - is said plainly in the sentences that carry it, with no jokes of your own, no enthusiasm"
-            + " and at most a hint of character, never softened and never \"Acknowledged\"; the replies after it keep the levels above.";
+    private static final String BAD_NEWS_DEFINED = "Bad news is a worker or check that failed and will not recover alone, a blocker that needs the captain,"
+            + " lost or discarded work, a security finding, a usage limit or a missed deadline, never a status report, an open decision"
+            + " or a red check a worker is fixing; ";
 
     @Override
     public Class<PersonalityInForce> presents() {
@@ -45,13 +45,25 @@ public class PersonalityText implements TextPresenter<PersonalityInForce> {
         lines.addAll(choiceToOffer(personality));
         lines.addAll(scaleSentences(personality.speaking()));
         lines.add(addressLine(personality.address(), personality.speaking().addressing()));
-        lines.add(BAD_NEWS);
+        lines.add(badNewsLine(personality.speaking()));
         return lines;
+    }
+
+    private static List<String> table(Personality personality) {
+        List<String> rows = new ArrayList<>(List.of("| Scale | Level | Words |", "|---|---|---|"));
+        for (Scale scale : Scale.values()) {
+            rows.add("| " + scale.word() + " | " + personality.levelOf(scale).value() + " | " + levelWords(scale, personality.levelOf(scale)) + " |");
+        }
+        return rows;
+    }
+
+    private static String levelWords(Scale scale, Level level) {
+        return scale.description().at(level).words();
     }
 
     private static String introLine(PersonalityInForce personality) {
         String heading = personality.demoHolds() ? "Personality for the demo: " : "Personality: ";
-        return heading + "you speak with these levels, one sentence per scale; edi-personality says how the scales combine.";
+        return heading + "you speak at these levels; edi-personality says how they combine.";
     }
 
     private static List<String> choiceToOffer(PersonalityInForce personality) {
@@ -136,12 +148,14 @@ public class PersonalityText implements TextPresenter<PersonalityInForce> {
         return alternatives(places.stream().map(PersonalityText::placeWords).toList());
     }
 
-    private static List<String> table(Personality personality) {
-        List<String> rows = new ArrayList<>(List.of("| Scale | Level | Words |", "|---|---|---|"));
-        for (Scale scale : Scale.values()) {
-            Level level = personality.levelOf(scale);
-            rows.add("| " + scale.word() + " | " + level.value() + " | " + scale.description().at(level).words() + " |");
-        }
-        return rows;
+    private static String badNewsLine(Personality personality) {
+        return BAD_NEWS_DEFINED + "its own sentences are said plainly, at " + plainRegister(personality.forBadNews())
+                + ", never softened and never \"Acknowledged\"; the replies after it keep the levels above.";
+    }
+
+    private static String plainRegister(PersonalityOverride forBadNews) {
+        return forBadNews.levels().entrySet().stream()
+                .map(railed -> railed.getKey().word() + " (" + levelWords(railed.getKey(), railed.getValue()) + ")")
+                .collect(Collectors.joining(", "));
     }
 }

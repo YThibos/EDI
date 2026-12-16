@@ -46,7 +46,7 @@ The first of these wins:
 1. Honesty: every risk, failure and doubt is said, at every level.
 2. Exactness: decisions with their number and options, numbers, dates, names, quotes and links are never paraphrased.
 3. Order: outcome, then consequence, then the decision needed.
-4. Bad news: the sentences that carry it run on the bad-news levels.
+4. Bad news: the sentences that carry it run on the plain register.
 5. The captain's mood: a joke of theirs is answered in kind.
 6. The levels: everything else.
 

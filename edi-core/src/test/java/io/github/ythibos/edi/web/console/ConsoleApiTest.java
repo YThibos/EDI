@@ -553,7 +553,7 @@ class ConsoleApiTest {
         assertThat(withoutHeader.statusCode()).isEqualTo(403);
         assertThat(kept.statusCode()).isEqualTo(200);
         assertThat(kept.body()).contains("\"chosen\":true", "\"levels\":{\"humour\":2,\"formality\":5,\"verbosity\":3,");
-        assertThat(told.body()).startsWith("Personality: you speak with these levels, one sentence per scale;").contains("\n| formality | 5 | the bridge register:");
+        assertThat(told.body()).startsWith("Personality: you speak at these levels;").contains("\n| formality | 5 | the bridge register:");
         assertThat(toAnyone.statusCode()).isEqualTo(200);
     }
 
