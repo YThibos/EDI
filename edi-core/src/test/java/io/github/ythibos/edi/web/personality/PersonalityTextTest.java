@@ -23,7 +23,9 @@ import io.github.ythibos.edi.domain.status.CaptainAddress;
 
 class PersonalityTextTest {
 
-    private static final int BLOCK_LIMIT = 2_800;
+    private static final int LONGEST_COMBINATION_LIMIT = 2_800;
+    private static final int PRESET_LIMIT = 2_200;
+    private static final int UNCHOSEN_LIMIT = 2_300;
     private static final boolean NO_DEMO = false;
     private static final CaptainsPersonality BRIDGE = chosen(Personality.of(2, 5, 3, 4, 3, 4, 3, 4, 4));
 
@@ -113,15 +115,20 @@ class PersonalityTextTest {
 
     @Test
     void keepsTheBlockWithinItsLimitAtTheLongestCombinationOfLevels() {
-        assertThat(blockOf(longestCombination())).hasSizeGreaterThan(BLOCK_LIMIT - 50).hasSizeLessThanOrEqualTo(BLOCK_LIMIT);
+        assertThat(blockOf(longestCombination())).hasSizeGreaterThan(LONGEST_COMBINATION_LIMIT - 50).hasSizeLessThanOrEqualTo(LONGEST_COMBINATION_LIMIT);
     }
 
     @Test
-    void keepsTheBlockWithinItsLimitAtEveryPresetAndWhileNoneIsChosen() {
-        assertThat(blockOf(new PersonalityInForce(CaptainAddress.DEFAULT, CaptainsPersonality.UNCHOSEN, NO_DEMO))).hasSizeLessThanOrEqualTo(BLOCK_LIMIT);
+    void keepsTheBlockWithinItsLimitAtEveryPreset() {
         for (Preset preset : Preset.values()) {
-            assertThat(blockOf(speaking(preset.personality()))).as(preset.title()).hasSizeLessThanOrEqualTo(BLOCK_LIMIT);
+            assertThat(blockOf(speaking(preset.personality()))).as(preset.title()).hasSizeLessThanOrEqualTo(PRESET_LIMIT);
         }
+    }
+
+    @Test
+    void keepsTheBlockWhileNoneIsChosenJustAboveThePresetLimitForItsOfferOfThePresets() {
+        assertThat(blockOf(new PersonalityInForce(CaptainAddress.DEFAULT, CaptainsPersonality.UNCHOSEN, NO_DEMO)))
+                .hasSizeGreaterThan(PRESET_LIMIT).hasSizeLessThanOrEqualTo(UNCHOSEN_LIMIT);
     }
 
     @Test
