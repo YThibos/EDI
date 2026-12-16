@@ -66,9 +66,14 @@ class ReviewRulesTest {
     void keepsThisRepositorysRulesInSectionsTheReviewerApplies() throws IOException {
         ReviewRules repository = ReviewRules.read(Files.readString(RepositoryRoot.path().resolve(ReviewRules.FILE)), "head");
 
-        assertThat(repository.sections()).extracting(ReviewRules.Section::heading).containsExactly("Everywhere", "`docs/decisions/**`", "`**/*.java`");
+        assertThat(repository.sections()).extracting(ReviewRules.Section::heading)
+                .containsExactly("Everywhere", "`docs/decisions/**`", "`**/*.java`", "`**/*.java`, `**/*.ts`, `**/*.mts`");
         assertThat(repository.applyingTo(List.of("edi-core/src/main/java/io/github/ythibos/edi/Edi.java"))).extracting(ReviewRules.Section::heading)
-                .containsExactly("Everywhere", "`**/*.java`");
+                .containsExactly("Everywhere", "`**/*.java`", "`**/*.java`, `**/*.ts`, `**/*.mts`");
+        assertThat(repository.applyingTo(List.of("edi-console/src/app/app.ts"))).extracting(ReviewRules.Section::heading)
+                .containsExactly("Everywhere", "`**/*.java`, `**/*.ts`, `**/*.mts`");
+        assertThat(repository.applyingTo(List.of("edi-console/vitest-base.config.mts"))).extracting(ReviewRules.Section::heading)
+                .containsExactly("Everywhere", "`**/*.java`, `**/*.ts`, `**/*.mts`");
     }
 
     private static List<String> headingsApplyingTo(String path) {
