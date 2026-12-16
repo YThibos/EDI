@@ -39,7 +39,7 @@ function badNews(levels: Levels, address: string): string {
     capitalised(openingAddress(place, address) + badHeadline(levels)),
     'Nothing was pushed and your branches are untouched.',
     badCause(levels),
-    levels.verbosity >= 4 ? 'The JVM tests all pass; only the native step fails, after 41 minutes of work.' : null,
+    levels.verbosity >= 5 ? 'The JVM tests all pass; only the native step fails, after 41 minutes of work.' : null,
     place === 'closing' ? closingTag(BAD_NEWS_DECISION, address) : BAD_NEWS_DECISION,
     levels.initiative >= 4 ? "I can add a native check to the ship's validation so this is caught earlier; say the word." : null,
     levels.warmth >= 4 ? 'The fix itself is small.' : null,
@@ -60,11 +60,11 @@ function goodNews(levels: Levels, address: string): string {
     systemsReport(levels) +
     sentences([
       `${capitalised(openingAddress(place, address) + goodHeadline(levels))}: ${DRAFT}.`,
-      levels.enthusiasm >= 4 ? "It's a clean one!" : null,
-      levels.verbosity >= 2 ? goodEvidence(levels) : null,
+      cleanOne(levels),
+      levels.verbosity >= 3 ? goodEvidence(levels) : null,
       humourAside(levels),
-      levels.verbosity >= 4 ? 'The worker took 1h12m; the bundle grew by 0.4 kB, and nothing else waits on it.' : null,
-      levels.verbosity >= 5 ? 'Next in the queue: EDI-32, the console colours.' : null,
+      levels.verbosity >= 5 ? 'The worker took 1h12m; the bundle grew by 0.4 kB, and nothing else waits on it.' : null,
+      levels.verbosity >= 4 ? 'Next in the queue: EDI-32, the console colours.' : null,
       addressedLater(goodDecision(levels), place, address),
       offerBeyondTheAsk(levels),
       creditToTheCaptain(levels),
@@ -125,14 +125,24 @@ function goodHeadline(levels: Levels): string {
   if (levels.verbosity <= 1) {
     return cheer + (levels.formality <= 2 ? "EDI-31's ready for review" : 'EDI-31 is ready for review');
   }
-  return (
-    cheer +
-    {
-      low: "the stardate header's done and up for review",
-      mid: 'the stardate header (EDI-31) is ready for your review',
-      high: 'the stardate header (EDI-31) is complete and awaits your review',
-    }[band(levels.formality)]
-  );
+  return cheer + readyForReview(levels.formality);
+}
+
+function readyForReview(formality: number): string {
+  if (formality >= 5) {
+    return 'the stardate header (EDI-31) is complete and awaits your review';
+  }
+  if (formality >= 4) {
+    return 'the stardate header (EDI-31) is complete and ready for your review';
+  }
+  return formality >= 3 ? 'the stardate header (EDI-31) is ready for your review' : "the stardate header's done and up for review";
+}
+
+function cleanOne(levels: Levels): string | null {
+  if (levels.enthusiasm >= 5) {
+    return 'It is a clean one!';
+  }
+  return levels.enthusiasm >= 4 ? 'It is a clean one.' : null;
 }
 
 function goodEvidence(levels: Levels): string {

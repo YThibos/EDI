@@ -109,11 +109,11 @@ class PersonalConfigurationTest {
     @Test
     void refusesAPersonalityItCannotRead() {
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  humour: 8\n").personality())
-                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds 8, which is not a level from 1 to 5.");
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds 8, which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  demo:\n    formality: 0\n").personality())
-                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.demo.formality holds 0, which is not a level from 1 to 5.");
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.demo.formality holds 0, which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  humour: dry\n").personality())
-                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds \"dry\", which is not a level from 1 to 5.");
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds \"dry\", which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  humor: 2\n").personality())
                 .isInstanceOf(InvalidConfiguration.class).hasMessageContaining("humor is not a personality scale");
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  humour: 3\n  Humour: 4\n").personality())

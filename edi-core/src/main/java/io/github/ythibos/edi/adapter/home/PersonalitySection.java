@@ -79,7 +79,7 @@ final class PersonalitySection {
 
     private static Level levelOf(JsonNode written, String path) {
         if (!written.isIntegralNumber() || !Level.admits(written.asInt())) {
-            throw new IllegalArgumentException(path + " holds " + written + ", which is not a level from 1 to 5.");
+            throw new IllegalArgumentException(path + " holds " + written + ", which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
         }
         return Level.of(written.asInt());
     }
