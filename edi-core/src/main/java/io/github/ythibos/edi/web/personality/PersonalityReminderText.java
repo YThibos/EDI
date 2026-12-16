@@ -4,9 +4,7 @@ import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.application.personality.PersonalityInForce;
 import io.github.ythibos.edi.domain.personality.Addressing;
-import io.github.ythibos.edi.domain.personality.Level;
 import io.github.ythibos.edi.domain.personality.Personality;
-import io.github.ythibos.edi.domain.personality.Scale;
 
 final class PersonalityReminderText {
 
@@ -33,12 +31,8 @@ final class PersonalityReminderText {
 
     private static String wordsOf(Personality personality) {
         return personality.levels().entrySet().stream()
-                .map(level -> level.getKey().word() + " - " + wordsAt(level.getKey(), level.getValue()))
+                .map(level -> level.getKey().word() + " - " + PersonalityText.levelWords(level.getKey(), level.getValue()))
                 .collect(Collectors.joining("; "));
-    }
-
-    private static String wordsAt(Scale scale, Level level) {
-        return scale.description().at(level).words();
     }
 
     private static String addressLine(PersonalityInForce personality) {
