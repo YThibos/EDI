@@ -59,7 +59,7 @@ function goodNews(levels: Levels, address: string): string {
   return (
     systemsReport(levels) +
     sentences([
-      `${capitalised(openingAddress(place, address) + goodHeadline(levels))}: ${DRAFT}.`,
+      `${capitalised(openingAddress(place, address) + goodHeadline(levels))}: ${DRAFT}${closeOfTheNews(levels)}`,
       cleanOne(levels),
       levels.verbosity >= 3 ? goodEvidence(levels) : null,
       humourAside(levels),
@@ -97,7 +97,10 @@ function openingAddress(place: AddressPlace, address: string): string {
 }
 
 function badHeadline(levels: Levels): string {
-  return levels.formality <= 2 ? 'the EDI-31 worker stopped: the native build fails.' : 'the EDI-31 worker has stopped: the native build fails.';
+  if (levels.formality <= 1) {
+    return 'EDI-31 worker stopped: native build fails.';
+  }
+  return levels.formality <= 2 ? "the EDI-31 worker's stopped: the native build fails." : 'the EDI-31 worker has stopped: the native build fails.';
 }
 
 function badCause(levels: Levels): string {
@@ -141,7 +144,14 @@ function readyForReview(levels: Levels): string {
 }
 
 function readyInOneLine(levels: Levels): string {
-  return (levels.formality <= 2 ? "EDI-31's " : 'EDI-31 is ') + listed([...shipsWord(levels), 'ready for review']);
+  return oneLineSubject(levels.formality) + listed([...shipsWord(levels), 'ready for review']);
+}
+
+function oneLineSubject(formality: number): string {
+  if (formality <= 1) {
+    return 'EDI-31 ';
+  }
+  return formality <= 2 ? "EDI-31's " : 'EDI-31 is ';
 }
 
 function readyInFull(levels: Levels): string {
@@ -152,9 +162,12 @@ function readyInFull(levels: Levels): string {
   if (levels.formality >= 4) {
     return 'the stardate header (EDI-31) is ' + listed(['complete', ...online, 'ready for your review']);
   }
-  return levels.formality >= 3
-    ? 'the stardate header (EDI-31) is ' + listed([...online, 'ready for your review'])
-    : "the stardate header's " + listed(['done', ...online, 'up for review']);
+  if (levels.formality >= 3) {
+    return 'the stardate header (EDI-31) is ' + listed([...online, 'ready for your review']);
+  }
+  return levels.formality >= 2
+    ? "the stardate header's " + listed(['done', ...online, 'up for review'])
+    : "stardate header's " + ['done', ...online, 'up for review'].join(', ');
 }
 
 function shipsWord(levels: Levels): string[] {
@@ -167,6 +180,10 @@ function listed(parts: string[]): string {
 
 function calmApproval(levels: Levels): string {
   return levels.enthusiasm === 2 ? ', as planned' : '';
+}
+
+function closeOfTheNews(levels: Levels): string {
+  return levels.humour === 3 ? ', and unlike the build cache, it knows what day it is. ;)' : '.';
 }
 
 function cleanOne(levels: Levels): string | null {
@@ -193,10 +210,7 @@ function humourAside(levels: Levels): string | null {
   if (levels.humour >= 4) {
     return 'Stardate accurate to the minute; I checked it against three clocks and a very patient test suite. \\o/';
   }
-  if (levels.humour >= 3) {
-    return 'Unlike the build cache, the header now knows what day it is. ;)';
-  }
-  return levels.humour >= 2 ? 'The header now knows what day it is, which is more than the build cache does.' : null;
+  return levels.humour === 2 ? 'The header now knows what day it is, which is more than the build cache does.' : null;
 }
 
 function addressedLater(sentence: string, place: AddressPlace, address: string): string {
@@ -226,6 +240,9 @@ function decisionInOneClause(levels: Levels): string {
 }
 
 function stillOpen(levels: Levels): string {
+  if (levels.formality <= 1) {
+    return 'D7 open';
+  }
   return levels.formality <= 2 ? "D7's still open" : 'D7 is still open';
 }
 
@@ -254,8 +271,8 @@ function offerBeyondTheAsk(levels: Levels): string | null {
   return atLevel(levels.initiative, {
     1: null,
     2: levels.verbosity >= 4 ? null : 'The console colours are next in the queue.',
-    3: 'Shall I queue the console colours (EDI-32) next?',
-    4: 'Shall I queue the console colours (EDI-32) next? Two other pages print local time; I can scout them too.',
-    5: 'I can queue the console colours (EDI-32), scout the two pages that print local time and draft their specs, in that order, on your go.',
+    3: 'Shall I start the console colours (EDI-32) next?',
+    4: 'Shall I start the console colours (EDI-32) next? Two other pages print local time; I can scout them too.',
+    5: 'I can start the console colours (EDI-32), scout the two pages that print local time and draft their specs, in that order, on your go.',
   });
 }

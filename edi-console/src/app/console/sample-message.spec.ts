@@ -4,10 +4,10 @@ import { railChanges, sampleMessage } from './sample-message';
 describe('sampleMessage', () => {
   it('tells good news at Balanced with wit woven in, an offer and the address word opening a later sentence', () => {
     expect(sampleMessage(BALANCED, 'good', 'Commander')).toBe(
-      'Good news: the stardate header (EDI-31) is ready for your review: https://github.com/example-owner/harness/pull/42. ' +
-        'All tests and the native build pass. Unlike the build cache, the header now knows what day it is. ;) ' +
+      'Good news: the stardate header (EDI-31) is ready for your review: https://github.com/example-owner/harness/pull/42, ' +
+        'and unlike the build cache, it knows what day it is. ;) All tests and the native build pass. ' +
         'Commander, D7 is still open: local or ship time for the header; I recommend ship time, as the console shows UTC everywhere else. ' +
-        'Your answer on D6 is what unblocked it. Shall I queue the console colours (EDI-32) next? All systems nominal.',
+        'Your answer on D6 is what unblocked it. Shall I start the console colours (EDI-32) next? All systems nominal.',
     );
   });
 
@@ -31,9 +31,9 @@ describe('sampleMessage', () => {
 
   it('names the kind of check at depth 2, the count at 4 and where the change sits only at 5', () => {
     const at = (depth: number) => sampleMessage({ ...BALANCED, depth }, 'good', 'Commander');
-    expect(at(1)).toContain('pull/42. Everything checks out.');
-    expect(at(2)).toContain('pull/42. The tests pass.');
-    expect(at(4)).toContain('pull/42. 214 JVM tests and the native build pass.');
+    expect(at(1)).toContain(';) Everything checks out.');
+    expect(at(2)).toContain(';) The tests pass.');
+    expect(at(4)).toContain(';) 214 JVM tests and the native build pass.');
     expect(at(4)).not.toContain('six files changed');
     expect(at(5)).toContain('six files changed, all in edi-console.');
   });
@@ -59,7 +59,7 @@ describe('sampleMessage', () => {
     expect(at(1)).not.toContain('console colours');
     expect(at(2)).toContain('The console colours are next in the queue.');
     expect(at(2)).not.toContain('?');
-    expect(at(4)).toContain('Shall I queue the console colours (EDI-32) next? Two other pages print local time; I can scout them too.');
+    expect(at(4)).toContain('Shall I start the console colours (EDI-32) next? Two other pages print local time; I can scout them too.');
     expect(at(5)).toContain('in that order, on your go.');
     expect(at(5)).not.toContain('Shall I');
   });
@@ -68,6 +68,14 @@ describe('sampleMessage', () => {
     const message = sampleMessage({ ...BALANCED, verbosity: 4, initiative: 2 }, 'good', 'Commander');
     expect(message).toContain('Next in the queue: EDI-32, the console colours.');
     expect(message).not.toContain('The console colours are next in the queue.');
+  });
+
+  it('never offers to queue what verbosity 4 already names as next, at any initiative', () => {
+    for (const initiative of [3, 4, 5]) {
+      const message = sampleMessage({ ...BALANCED, verbosity: 4, initiative }, 'good', 'Commander');
+      expect(message).toContain('Next in the queue: EDI-32, the console colours.');
+      expect(message).not.toMatch(/queue the console colours/i);
+    }
   });
 
   it("uses one ship's word at flavour 2, opens with a systems report at 4 and gives the stardate only at 5", () => {
@@ -105,6 +113,17 @@ describe('sampleMessage', () => {
     expect(at(5)).toContain('The worker took 1h12m; the bundle grew by 0.4 kB, and nothing else waits on it. Next in the queue');
   });
 
+  it('speaks in fragments at formality 1 and in contracted full sentences at formality 2', () => {
+    const at = (formality: number, news: 'good' | 'bad') => sampleMessage({ ...BALANCED, formality }, news, 'Commander');
+    expect(at(1, 'good')).toMatch(/^Good news: stardate header's done, up for review: /);
+    expect(at(1, 'good')).toContain('D7 open: local or ship time for the header;');
+    expect(at(1, 'bad')).toMatch(/^EDI-31 worker stopped: native build fails\. /);
+    expect(at(2, 'good')).toMatch(/^Good news: the stardate header's done and up for review: /);
+    expect(at(2, 'good')).toContain("D7's still open: local or ship time for the header;");
+    expect(at(2, 'bad')).toMatch(/^The EDI-31 worker's stopped: the native build fails\. /);
+    expect(sampleMessage({ ...BALANCED, formality: 1, verbosity: 1 }, 'good', 'Commander')).toMatch(/^Good news: EDI-31 ready for review: /);
+  });
+
   it('turns formal without a contraction at formality 4, and keeps the formal verb for formality 5', () => {
     expect(sampleMessage({ ...BALANCED, formality: 4 }, 'good', 'Commander')).toContain(
       'Good news: the stardate header (EDI-31) is complete and ready for your review:',
@@ -116,15 +135,19 @@ describe('sampleMessage', () => {
 
   it('calls it a clean one from enthusiasm 4, with an exclamation mark only at 5', () => {
     expect(sampleMessage({ ...BALANCED, enthusiasm: 3 }, 'good', 'Commander')).not.toContain('clean one');
-    expect(sampleMessage({ ...BALANCED, enthusiasm: 4, formality: 4 }, 'good', 'Commander')).toContain('pull/42. It is a clean one. ');
+    expect(sampleMessage({ ...BALANCED, enthusiasm: 4, formality: 4 }, 'good', 'Commander')).toContain(';) It is a clean one. ');
     expect(sampleMessage({ ...BALANCED, enthusiasm: 5 }, 'good', 'Commander')).toMatch(/^Excellent news: .* It is a clean one! /);
     expect(sampleMessage({ ...BALANCED, enthusiasm: 4 }, 'good', 'Commander')).not.toContain('!');
   });
 
-  it('brings one dry aside at humour 2 and ASCII art from humour 4', () => {
+  it('brings one dry aside at humour 2, weaves the wit into the news at 3 and brings ASCII art from humour 4', () => {
     expect(sampleMessage({ ...BALANCED, humour: 2 }, 'good', 'Commander')).toContain(
-      'The header now knows what day it is, which is more than the build cache does. Commander,',
+      'pull/42. All tests and the native build pass. The header now knows what day it is, which is more than the build cache does. Commander,',
     );
+    expect(sampleMessage({ ...BALANCED, humour: 3 }, 'good', 'Commander')).toContain(
+      'pull/42, and unlike the build cache, it knows what day it is. ;) All tests and the native build pass. Commander,',
+    );
+    expect(sampleMessage({ ...BALANCED, humour: 4 }, 'good', 'Commander')).not.toContain(';)');
     expect(sampleMessage({ ...BALANCED, humour: 4 }, 'good', 'Commander')).toContain('a very patient test suite. \\o/');
     expect(sampleMessage({ ...BALANCED, humour: 1 }, 'good', 'Commander')).not.toContain('build cache');
   });
