@@ -50,4 +50,11 @@ class ScaleDescriptionTest {
         }
         assertThat(Scale.DEPTH.description().at(Level.of(4)).words()).isEqualTo("the figures behind each check");
     }
+
+    @Test
+    void saysAnExampleWithoutTheMarks() {
+        LevelDescription formalityFive = Scale.FORMALITY.description().at(Level.of(5));
+
+        assertThat(formalityFive.exampleAsSaid()).isEqualTo("Commander, the stardate header is complete and awaits your review: <link>.");
+    }
 }

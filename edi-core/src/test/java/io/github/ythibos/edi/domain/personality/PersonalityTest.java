@@ -24,9 +24,13 @@ class PersonalityTest {
 
     @Test
     void bringsBadNewsWithoutHumourOrEnthusiasmAndWithDirectness() {
-        assertThat(BRIDGE.forBadNews()).isEqualTo(Personality.of(1, 5, 3, 4, 4, 4, 3, 1, 2));
-        assertThat(Personality.of(5, 2, 1, 4, 5, 1, 3, 5, 1).forBadNews()).isEqualTo(Personality.of(1, 2, 2, 4, 5, 1, 3, 1, 1));
-        assertThat(Preset.PLAIN.personality().forBadNews()).isEqualTo(Preset.PLAIN.personality());
+        Personality lively = Personality.of(5, 2, 1, 4, 5, 1, 3, 5, 1);
+        Personality plain = Preset.PLAIN.personality();
+
+        assertThat(BRIDGE.overriddenBy(BRIDGE.forBadNews())).isEqualTo(Personality.of(1, 5, 3, 4, 4, 4, 3, 1, 2));
+        assertThat(lively.overriddenBy(lively.forBadNews())).isEqualTo(Personality.of(1, 2, 2, 4, 5, 1, 3, 1, 1));
+        assertThat(plain.overriddenBy(plain.forBadNews())).isEqualTo(plain);
+        assertThat(BRIDGE.forBadNews().levels()).containsOnlyKeys(Scale.HUMOUR, Scale.VERBOSITY, Scale.DIRECTNESS, Scale.ENTHUSIASM, Scale.FLAVOUR);
     }
 
     @Test
