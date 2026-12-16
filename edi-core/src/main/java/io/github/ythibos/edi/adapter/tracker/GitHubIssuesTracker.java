@@ -15,9 +15,9 @@ import io.github.ythibos.edi.domain.tracker.SprintPlacement;
 import io.github.ythibos.edi.domain.tracker.Ticket;
 import io.github.ythibos.edi.domain.tracker.TicketContext;
 import io.github.ythibos.edi.domain.tracker.TicketDraft;
-import io.github.ythibos.edi.domain.tracker.TicketMove;
 import io.github.ythibos.edi.domain.tracker.TicketWalk;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
+import io.github.ythibos.edi.domain.tracker.Worklog;
 
 @Component
 public class GitHubIssuesTracker implements Tracker {
@@ -64,11 +64,6 @@ public class GitHubIssuesTracker implements Tracker {
     }
 
     @Override
-    public TicketMove transition(WorkKey key, String target) {
-        return new TicketMove.Untracked();
-    }
-
-    @Override
     public TicketWalk walk(WorkKey key, String target) {
         throw NoWorkflow.refusedFor(kind());
     }
@@ -86,5 +81,10 @@ public class GitHubIssuesTracker implements Tracker {
     @Override
     @SuppressWarnings("java:S1186") // the pull request that closes the issue links the two on the forge
     public void link(WorkKey key, String title, String url) {
+    }
+
+    @Override
+    public void book(WorkKey key, Worklog worklog) {
+        throw new Refusal(Rule.TRACKER_CONFIGURED, key + " is a GitHub issue, which holds no worklog; its time books on the machine's tooling ticket.");
     }
 }

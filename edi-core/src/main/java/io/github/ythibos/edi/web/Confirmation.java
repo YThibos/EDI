@@ -40,6 +40,9 @@ public sealed interface Confirmation {
     record Noted(TaskId task) implements Confirmation {
     }
 
+    record Retitled(Task task) implements Confirmation {
+    }
+
     record Held(Task task, HoldKind kind) implements Confirmation {
     }
 

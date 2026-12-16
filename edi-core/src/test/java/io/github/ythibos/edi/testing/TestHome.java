@@ -70,6 +70,7 @@ import io.github.ythibos.edi.adapter.store.UnplannedShipStore;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.adapter.store.WakeStore;
 import io.github.ythibos.edi.adapter.store.WakeStreamStore;
+import io.github.ythibos.edi.adapter.store.WorkBookingCutOver;
 import io.github.ythibos.edi.adapter.store.WorkKeySequenceStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.adapter.tracker.EdiNativeTracker;
@@ -203,15 +204,18 @@ import io.github.ythibos.edi.application.task.HoldTask;
 import io.github.ythibos.edi.application.task.NoteTask;
 import io.github.ythibos.edi.application.task.PromoteScout;
 import io.github.ythibos.edi.application.task.ReleaseTask;
+import io.github.ythibos.edi.application.task.RetitleTask;
 import io.github.ythibos.edi.application.task.TaskDetailQuery;
 import io.github.ythibos.edi.application.task.TaskListQuery;
 import io.github.ythibos.edi.application.task.TaskStages;
 import io.github.ythibos.edi.application.task.WeekOfWork;
 import io.github.ythibos.edi.application.task.WorkedTimes;
+import io.github.ythibos.edi.application.tracker.BookWorkedTime;
 import io.github.ythibos.edi.application.tracker.FollowTickets;
 import io.github.ythibos.edi.application.tracker.PushStory;
 import io.github.ythibos.edi.application.tracker.JiraProjects;
 import io.github.ythibos.edi.application.tracker.KeyTask;
+import io.github.ythibos.edi.application.tracker.RefusedTicketUpdates;
 import io.github.ythibos.edi.application.tracker.TaskKeys;
 import io.github.ythibos.edi.application.tracker.TicketProposals;
 import io.github.ythibos.edi.application.tracker.TicketDrifts;
@@ -570,6 +574,10 @@ public final class TestHome {
         return new NoteTask(tasks, events, rewriteBrief(), clock, transaction);
     }
 
+    public RetitleTask retitleTask() {
+        return new RetitleTask(tasks, events, clock, transaction);
+    }
+
     public RewriteBrief rewriteBrief() {
         return new RewriteBrief(tasks, dispatches, workers, registry, gatherBriefFacts(), new CurrentRoutes(dispatchRulesFile(), machineProfile()), writtenBriefs(),
                 transaction);
@@ -640,7 +648,7 @@ public final class TestHome {
     }
 
     public WeekOfWork weekOfWork() {
-        return new WeekOfWork(tasks, taskCosts, reviews, workedTimes(), registry, machineProfile(), clock, transaction);
+        return new WeekOfWork(tasks, taskCosts, reviews, workedTimes(), registry, trackers(), clock, transaction);
     }
 
     public WorkedTimes workedTimes() {
@@ -1099,8 +1107,11 @@ public final class TestHome {
     }
 
     public EventFollowers eventFollowers() {
-        EmitFleetLedger fleetLedger = new EmitFleetLedger(machineProfile(), new FleetLedger(home, json), tasks, workedTimes(), transaction);
-        FollowTickets tickets = new FollowTickets(tasks, registry, trackers(), events, ruleFirings, clock, transaction);
+        EmitFleetLedger fleetLedger = new EmitFleetLedger(machineProfile(), new FleetLedger(home, json), tasks, transaction);
+        RefusedTicketUpdates refusals = new RefusedTicketUpdates(events, ruleFirings, clock, transaction);
+        BookWorkedTime worklogs = new BookWorkedTime(tasks, registry, trackers(), workedTimes(), events, new WorkBookingCutOver(jdbc), refusals, clock,
+                transaction);
+        FollowTickets tickets = new FollowTickets(tasks, registry, trackers(), worklogs, refusals, events, clock, transaction);
         ResearchFirstPilot pilot = new ResearchFirstPilot(unplannedShips, tasks, taskCosts, reviews, dispatches, raiseDecision(), events, clock,
                 transaction);
         return new EventFollowers(fleetLedger, tickets, pilot, notifyTheCaptain(), events, eventCursors, transaction);

@@ -10,6 +10,7 @@ edi project list                                    # the registry in $EDI_HOME/
 edi task add --kind ship --project EDI --title "Fit the lamp" --key EDI-14   # EDI keys its work by its issue numbers
 edi backlog --ready                                 # the queue, or only what nothing holds or blocks
 edi task show fit-the-lamp                          # a task id, or the D number of its decision
+edi task title fit-the-lamp "Fit the brass lamp"    # a new title, before the task is first dispatched
 edi hold fit-the-lamp --kind deferral --reason "after the reports" --until 2026-11-01
 edi release fit-the-lamp                            # every hold but its open decisions, which only their answers release
 edi task add --kind ship --project EDI --title "Paint the lamp" --key EDI-15 --blocked-by fit-the-lamp   # waits until that work lands

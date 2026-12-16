@@ -30,6 +30,10 @@ public record Intake(
         }
     }
 
+    public Intake retitled(String newTitle) {
+        return new Intake(kind, newTitle, projects, workKey, base, blockedBy, delivery, size);
+    }
+
     public Intake keyedOn(WorkKey key) {
         return new Intake(kind, title, projects, key, base, blockedBy, delivery, size);
     }

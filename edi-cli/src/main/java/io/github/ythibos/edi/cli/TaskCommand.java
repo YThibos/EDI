@@ -4,9 +4,9 @@ import picocli.CommandLine.Command;
 
 @Command(
         name = "task",
-        description = "Adds, shows, lists, notes, keys, promotes, drops and adopts tasks, and recounts their costs.",
+        description = "Adds, shows, lists, notes, retitles, keys, promotes, drops and adopts tasks, and recounts their costs.",
         synopsisSubcommandLabel = "COMMAND",
-        subcommands = {TaskAddCommand.class, TaskShowCommand.class, TaskListCommand.class, TaskNoteCommand.class, TaskKeyCommand.class, TaskPromoteCommand.class,
-            TaskDropCommand.class, TaskAdoptCommand.class, TaskRecountCostsCommand.class})
+        subcommands = {TaskAddCommand.class, TaskShowCommand.class, TaskListCommand.class, TaskNoteCommand.class, TaskTitleCommand.class, TaskKeyCommand.class,
+            TaskPromoteCommand.class, TaskDropCommand.class, TaskAdoptCommand.class, TaskRecountCostsCommand.class})
 final class TaskCommand extends CommandGroup {
 }

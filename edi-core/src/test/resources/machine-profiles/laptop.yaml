@@ -16,6 +16,8 @@ tracker:
     coordination: SVC-1
     tooling: SVC-2
   workflow: [To Do, In Progress, In Review, Testing, Done]
+  workingStatus: In Progress
+  readyForReviewStatus: In Review
   mergedStatus: Testing
   issueType: Story
   epicLinkField: customfield_10008

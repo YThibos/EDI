@@ -12,12 +12,12 @@ import java.util.stream.IntStream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.PipelineReviewStore;
 import io.github.ythibos.edi.adapter.store.TaskCostStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.port.Clock;
+import io.github.ythibos.edi.application.tracker.Trackers;
 import io.github.ythibos.edi.domain.delivery.EffortYield;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
 import io.github.ythibos.edi.domain.delivery.ReviewedCost;
@@ -32,25 +32,24 @@ import io.github.ythibos.edi.domain.task.WorkedTime;
 public class WeekOfWork {
 
     private static final int DAYS = 7;
-    private static final String TOOLING = "tooling";
 
     private final TaskStore tasks;
     private final TaskCostStore costs;
     private final PipelineReviewStore reviews;
     private final WorkedTimes workedTimes;
     private final ProjectRegistry registry;
-    private final MachineProfile machine;
+    private final Trackers trackers;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public WeekOfWork(TaskStore tasks, TaskCostStore costs, PipelineReviewStore reviews, WorkedTimes workedTimes, ProjectRegistry registry,
-            MachineProfile machine, Clock clock, TransactionTemplate transaction) {
+            Trackers trackers, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.costs = costs;
         this.reviews = reviews;
         this.workedTimes = workedTimes;
         this.registry = registry;
-        this.machine = machine;
+        this.trackers = trackers;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -99,16 +98,12 @@ public class WeekOfWork {
     }
 
     private WorkKey bookedOn(Task task, WorkKey key) {
-        if (key == null || bookedOnItsOwnTicket(task)) {
-            return key;
+        if (key == null) {
+            return null;
         }
-        return machine.tracker().evergreenTicket(TOOLING).orElse(key);
-    }
-
-    private boolean bookedOnItsOwnTicket(Task task) {
         return task.intake().projects().stream().findFirst()
-                .map(project -> registry.entryOf(project).tracker().isExternal())
-                .orElse(true);
+                .flatMap(project -> trackers.bookedOn(registry.entryOf(project), key))
+                .orElse(null);
     }
 
     private List<WorkedWeek.YieldAtAnEffort> yieldPerEffortIn(List<LocalDate> days, ZoneId zone) {
