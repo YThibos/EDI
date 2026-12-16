@@ -588,6 +588,7 @@ class ApiTest {
 
         HttpResponse<String> heard = primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Spark: a tide clock on the harbour wall\"}");
         HttpResponse<String> plain = primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Carry on with the lamp.\"}");
+        HttpResponse<String> notice = primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"<task-notification>The lamp is fitted.</task-notification>\"}");
         HttpResponse<String> caught = send(inSession(primary, "/api/sparks", TEXT).header("Content-Type", JSON)
                 .POST(BodyPublishers.ofString("{\"text\":\"Log the lamp's hours\\nper night\",\"project\":\"harness\"}")));
         HttpResponse<String> fromTheTerminal = post("/api/sparks", "{\"text\":\"A spare bulb\",\"task\":\"api-spark\"}", TEXT);
@@ -604,10 +605,11 @@ class ApiTest {
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
         primaryHook(standby, "session-end", "{\"reason\":\"prompt_input_exit\"}");
 
-        assertThat(new JsonMapper().readTree(heard.body()).path("hookSpecificOutput").path("additionalContext").asString())
-                .isEqualTo("The captain's message is a spark: you caught it as spark 1, focused on the task api-spark, and it waits for the weekly"
-                        + " gardening. Acknowledge it in one line and carry on with the work in hand; do not act on the idea itself.");
-        assertThat(plain.statusCode()).isEqualTo(204);
+        assertThat(digestIn(heard))
+                .startsWith("The captain's message is a spark: you caught it as spark 1, focused on the task api-spark, and it waits for the weekly"
+                        + " gardening. Acknowledge it in one line and carry on with the work in hand; do not act on the idea itself.\nYour voice in this reply: ");
+        assertThat(digestIn(plain)).startsWith("Your voice in this reply: humour - ").endsWith("a status report is not bad news.");
+        assertThat(notice.statusCode()).isEqualTo(204);
         assertThat(caught.statusCode()).isEqualTo(201);
         assertThat(caught.body()).isEqualTo("Caught spark 2 from the primary, focused on the project harness; it waits for the weekly gardening.\n");
         assertThat(fromTheTerminal.body()).isEqualTo("Caught spark 3 from the captain, focused on the task api-spark; it waits for the weekly gardening.\n");
