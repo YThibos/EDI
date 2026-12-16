@@ -74,6 +74,11 @@ class StepTextRulesTest {
     }
 
     @Test
+    void takesAPathInACodeSpanOfAnyNumberOfBackticksAsTheObjectOfTheAct() {
+        assertThat(gapsOf("Do: Delete ``cache/old-index.json`` and `notes/draft.md` on the test server.")).isEmpty();
+    }
+
+    @Test
     void refusesADocumentPathInAStepsChecklistToo() {
         assertThat(gapsOf("Do: Review the three new mappings on the test server:\n   - mapping.json\n   - `routes.json`"))
                 .singleElement().asString().startsWith("step 1 after the merge names `mapping.json` outside a link");

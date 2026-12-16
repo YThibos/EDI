@@ -12,7 +12,7 @@ import java.util.stream.Stream;
 public final class StepTextRules {
 
     private static final int FEWEST_WORDS = 4;
-    private static final Pattern CODE_SPAN = Pattern.compile("(`+).+?\\1");
+    private static final Pattern CODE_SPAN = Pattern.compile("(`+)[^`]+\\1");
     private static final Pattern LINK = Pattern.compile("!?\\[[^\\]]*]\\([^)]*\\)|<[a-zA-Z][\\w+.-]*:[^>\\s]*>|\\b[a-zA-Z][\\w+.-]*://\\S+");
     private static final Pattern LINK_INTO_THE_NOTE = Pattern.compile("\\[[^\\]]*]\\(#([^)\\s]*)\\)");
     private static final Pattern POINTER = Pattern.compile("\\b(?:above|below|earlier|previous|the\\s+following|that\\s+directory|this\\s+directory)\\b",
