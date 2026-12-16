@@ -11,7 +11,7 @@ class AddressingTest {
 
     @Test
     void weighsTheAddressWordByContextAtTheHighestFormality() {
-        Addressing bridge = Addressing.at(Level.of(10));
+        Addressing bridge = Addressing.at(Level.of(5));
 
         assertThat(Arrays.stream(MessageContext.values()).map(bridge::in)).containsExactly(Likelihood.ALMOST_ALWAYS, Likelihood.ALMOST_ALWAYS,
                 Likelihood.ALMOST_ALWAYS, Likelihood.USUALLY, Likelihood.SOMETIMES, Likelihood.SOMETIMES);
@@ -19,7 +19,7 @@ class AddressingTest {
 
     @Test
     void usesTheAddressWordLessOftenAtANeutralFormality() {
-        Addressing neutral = Addressing.at(Level.of(5));
+        Addressing neutral = Addressing.at(Level.of(3));
 
         assertThat(neutral.in(MessageContext.BAD_NEWS)).isEqualTo(Likelihood.USUALLY);
         assertThat(neutral.in(MessageContext.GOOD_NEWS)).isEqualTo(Likelihood.SOMETIMES);
@@ -27,7 +27,7 @@ class AddressingTest {
     }
 
     @Test
-    void neverUsesTheAddressWordAtFormalityZero() {
+    void neverUsesTheAddressWordAtFormalityOne() {
         Addressing casual = Addressing.at(Level.LOWEST);
 
         assertThat(Arrays.stream(MessageContext.values()).map(casual::in)).containsOnly(Likelihood.NEVER);
@@ -38,17 +38,17 @@ class AddressingTest {
 
     @Test
     void neverReachesEveryStatementAtAnyFormality() {
-        assertThat(IntStream.rangeClosed(0, 10).mapToObj(level -> Addressing.at(Level.of(level)).in(MessageContext.NOTHING_TO_REPORT)))
+        assertThat(IntStream.rangeClosed(1, 5).mapToObj(level -> Addressing.at(Level.of(level)).in(MessageContext.NOTHING_TO_REPORT)))
                 .doesNotContain(Likelihood.USUALLY, Likelihood.ALMOST_ALWAYS);
     }
 
     @Test
     void placesTheAddressWordByFormality() {
-        assertThat(Addressing.at(Level.of(8)).places()).containsExactly(AddressPlacement.OPENING_THE_MESSAGE, AddressPlacement.OPENING_A_LATER_SENTENCE);
-        assertThat(Addressing.at(Level.of(8)).preferredPlace()).isEmpty();
-        assertThat(Addressing.at(Level.of(7)).places()).containsExactly(AddressPlacement.OPENING_THE_MESSAGE, AddressPlacement.OPENING_A_LATER_SENTENCE,
+        assertThat(Addressing.at(Level.of(5)).places()).containsExactly(AddressPlacement.OPENING_THE_MESSAGE, AddressPlacement.OPENING_A_LATER_SENTENCE);
+        assertThat(Addressing.at(Level.of(5)).preferredPlace()).isEmpty();
+        assertThat(Addressing.at(Level.of(4)).places()).containsExactly(AddressPlacement.OPENING_THE_MESSAGE, AddressPlacement.OPENING_A_LATER_SENTENCE,
                 AddressPlacement.CLOSING_TAG);
-        assertThat(Addressing.at(Level.of(7)).preferredPlace()).isEmpty();
-        assertThat(Addressing.at(Level.of(3)).preferredPlace()).contains(AddressPlacement.CLOSING_TAG);
+        assertThat(Addressing.at(Level.of(3)).preferredPlace()).isEmpty();
+        assertThat(Addressing.at(Level.of(2)).preferredPlace()).contains(AddressPlacement.CLOSING_TAG);
     }
 }

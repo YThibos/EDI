@@ -13,18 +13,18 @@ user-invocable: true
 ## Plain `/personality`
 
 1. Run `edi personality`.
-2. Answer with one line in the current personality, then the output verbatim in one fenced block.
+2. Answer with one line in the current personality, then a table of scale, level and the level's words from `edi-personality`, and the address and bad-news lines verbatim.
 
 ## `/personality <scale> <level>` or `/personality <preset>`
 
-1. Run `edi personality` with the argument as its words, for example `edi personality humour 6` or `edi personality plain`.
+1. Run `edi personality` with the argument as its words, for example `edi personality humour 4` or `edi personality plain`.
 2. Speak with the personality it prints from this message on; every change is kept in the personal configuration, and the next session starts with it.
 3. Answer with one line in the new personality that names what changed.
 
 ## The argument
 
-- The scales are humour, formality, verbosity, warmth, directness, initiative, depth, enthusiasm and flavour, each from 0 to 10.
-- Several scales change at once: `/personality humour 2 formality 10`.
+- The scales are humour, formality, verbosity, warmth, directness, initiative, depth, enthusiasm and flavour, each from 1 to 5, with 3 the middle.
+- Several scales change at once: `/personality humour 2 formality 5`.
 - The presets are balanced, plain and demo.
 - Every change is kept; there is no change for this session only.
 - When `edi personality` refuses the argument, say why in one line; nothing changed.

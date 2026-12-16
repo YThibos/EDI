@@ -8,16 +8,16 @@ presence:
     - Example working from home
 edi-personality:
   humour: 3
-  formality: 5
-  verbosity: 5
-  warmth: 4
-  directness: 6
-  initiative: 5
-  depth: 5
+  formality: 3
+  verbosity: 3
+  warmth: 3
+  directness: 3
+  initiative: 3
+  depth: 3
   enthusiasm: 3
-  flavour: 5
+  flavour: 3
   demo:
     humour: 3
-    formality: 7
-    verbosity: 5
-    flavour: 7
+    formality: 4
+    verbosity: 3
+    flavour: 4

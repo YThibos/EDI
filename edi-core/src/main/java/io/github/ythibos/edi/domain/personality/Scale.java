@@ -6,24 +6,30 @@ import java.util.stream.Collectors;
 
 public enum Scale {
 
-    HUMOUR("humour"),
-    FORMALITY("formality"),
-    VERBOSITY("verbosity"),
-    WARMTH("warmth"),
-    DIRECTNESS("directness"),
-    INITIATIVE("initiative"),
-    DEPTH("depth"),
-    ENTHUSIASM("enthusiasm"),
-    FLAVOUR("flavour");
+    HUMOUR("humour", ScaleDescriptions.HUMOUR),
+    FORMALITY("formality", ScaleDescriptions.FORMALITY),
+    VERBOSITY("verbosity", ScaleDescriptions.VERBOSITY),
+    WARMTH("warmth", ScaleDescriptions.WARMTH),
+    DIRECTNESS("directness", ScaleDescriptions.DIRECTNESS),
+    INITIATIVE("initiative", ScaleDescriptions.INITIATIVE),
+    DEPTH("depth", ScaleDescriptions.DEPTH),
+    ENTHUSIASM("enthusiasm", ScaleDescriptions.ENTHUSIASM),
+    FLAVOUR("flavour", ScaleDescriptions.FLAVOUR);
 
     private final String word;
+    private final ScaleDescription description;
 
-    Scale(String word) {
+    Scale(String word, ScaleDescription description) {
         this.word = word;
+        this.description = description;
     }
 
     public String word() {
         return word;
+    }
+
+    public ScaleDescription description() {
+        return description;
     }
 
     public static Scale named(String word) {
