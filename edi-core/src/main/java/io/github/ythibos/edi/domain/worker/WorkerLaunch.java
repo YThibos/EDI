@@ -14,4 +14,8 @@ public record WorkerLaunch(LaunchKind kind, Instant at, BootId boot, LoginName l
     public boolean happenedBefore(BootId currentBoot) {
         return boot != null && !boot.equals(currentBoot);
     }
+
+    public boolean isAFirstLaunch() {
+        return kind == LaunchKind.DISPATCH;
+    }
 }

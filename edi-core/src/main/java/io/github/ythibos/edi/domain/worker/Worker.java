@@ -211,7 +211,7 @@ public record Worker(
     }
 
     public boolean isSilentSinceItsLaunch() {
-        return lastStatus == null && !hasEndedATurn();
+        return launch.isAFirstLaunch() && lastStatus == null && !hasEndedATurn();
     }
 
     public Instant quietSince() {

@@ -19,6 +19,7 @@ import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.wake.Wake;
 import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.worker.ErrorStop;
+import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.SupervisionRules;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerHealth;
@@ -161,6 +162,27 @@ class WorkersAtAStandstillTest {
         home.raiseWorkersAtAStandstill().raise();
 
         assertThat(wakesOf(home, WakeKind.SILENT_SINCE_LAUNCH)).isEmpty();
+    }
+
+    @Test
+    void leavesAResumedIncarnationThatWorksOnWithoutAStatusUnraised() throws IOException {
+        TestHome home = WorkerFixtures.homeWithProjects(directory);
+        Worker lamp = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
+        home.workerHooks().sessionStarted(lamp.id(), lamp.session(), null);
+        home.workerHooks().promptSubmitted(lamp.id(), "Read the brief.", null);
+        home.workerHooks().stopFailed(lamp.id(), "overloaded", null);
+        stopRequested(home, lamp);
+        home.runtime().closeEveryWindow();
+        Worker resumed = home.relaunchWorker().relaunch(new TaskReference.ById(lamp.id().task()), Actor.PRIMARY).worker();
+        home.workerHooks().sessionStarted(resumed.id(), resumed.session(), null);
+        home.workerHooks().promptSubmitted(resumed.id(), "Run edi inbox first, then carry on with the task.", null);
+        home.clock().advance(SupervisionRules.SILENT_AFTER_LAUNCH.multipliedBy(2));
+        home.raiseWorkersAtAStandstill().raise();
+
+        assertThat(resumed.launch().kind()).isEqualTo(LaunchKind.RESUME);
+        assertThat(healthOf(home, resumed)).isInstanceOf(WorkerHealth.Busy.class);
+        assertThat(wakesOf(home, WakeKind.SILENT_SINCE_LAUNCH)).isEmpty();
+        assertThat(home.eventTypesOf(lamp.id().task())).doesNotContain("WorkerSilentSinceLaunch");
     }
 
     @Test
