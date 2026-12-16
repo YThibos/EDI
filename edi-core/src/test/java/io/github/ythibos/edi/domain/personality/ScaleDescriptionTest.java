@@ -42,4 +42,12 @@ class ScaleDescriptionTest {
                 four -> assertThat(four).contains("ASCII art"),
                 five -> assertThat(five).startsWith("deliberately too much"));
     }
+
+    @Test
+    void findsTheDescriptionOfEachLevel() {
+        for (Scale scale : Scale.values()) {
+            IntStream.rangeClosed(1, 5).forEach(level -> assertThat(scale.description().at(Level.of(level)).level()).isEqualTo(Level.of(level)));
+        }
+        assertThat(Scale.DEPTH.description().at(Level.of(4)).words()).isEqualTo("the figures behind each check");
+    }
 }

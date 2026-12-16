@@ -27,12 +27,16 @@ The console's sitrep page offers the same change: the header's Personality latch
 Beside the sliders a sample message (`sample-message.ts`) tells the EDI-25 board's invented good or bad news at the chosen levels, restating the bad-news rail and the address-word curve for the sample only, and names each level the rail moves.
 The `edi-personality` skill beside `edi-voice` holds the words of each level, how the scales combine and which rule wins when they meet, the character's tone in its own words, the guard rails and the presets, the anchor's Voice section keeps the register, and `edi-voice` the translation of internal labels ([captain-facing-voice](captain-facing-voice.md)).
 The anchor's Character section counts the scales and names the honesty no scale touches, `edi-personality` names the scales, and the anchor's voice rules defer to the personality.
-The captain report, boards, decision cards, worker statuses and everything others read carry no personality, which `ArchitectureRulesTest` holds; notifications stay plain, and the console greeting keeps the address word.
+A reminder of the speaking levels in words, the address word's use and the reach of bad news rides on each message the captain types as the chain's third note (`PersonalityReminder`, `MessageNotePlace.REMINDER`), so the levels stay in reach of the reply they shape however long the session runs; it holds within 900 characters for every personality, answers the demo's levels while a demo holds, and stays silent on a background job's notice and on EDI's operational notes.
+When the personal configuration cannot be read, the reminder names the refusal and tells the primary to tell the captain and speak at the middle of every scale until it is repaired, so the other notes of the chain, the spark among them, still reach the primary.
+The chain belongs to the primary's hook alone: a worker's and a reviewer's prompt never reach it (`HookControllerTest`).
+The captain report, boards, decision cards, worker statuses and everything others read carry no personality, which `ArchitectureRulesTest` holds and a canary acceptance test under I-38 pins over every brief, pipeline intent, steer, status, board and decision card; notifications stay plain, and the console greeting keeps the address word.
 The register is inspired by EDI of the Mass Effect games, by BioWare, whom the README and `edi-personality` credit without quoting a line of the games.
 
 ## Why
 
 The captain chooses how EDI sounds without a code change, and the address word appears where the context weighs instead of at the start of every message.
+A digest read once at session start fades in a long session, and a reminder of about 240 tokens on each message the captain types costs 2.6k tokens in a median session and 14.9k in the longest, and keeps the voice in reach of every reply.
 Keeping the rules for the address word and the bad-news rail in the domain makes them tested rules the digest states, rather than prose the model may drift from.
 Five levels each with its words and an example on one shared news let the captain and the primary tell neighbouring levels apart, and a single source in the domain lets the core and the console show the same words and examples.
 The repository keeps the meaning of each level and no captain's numbers, which live in the EDI home.
@@ -71,3 +75,4 @@ When the captain asks to collapse scales, a new preset ships, or the anchor near
 - 16/11/2026: the anchor reaches the primary as the `edi-primary` output style, which carries only the anchor, so the ruling against an output style reads as one with instructions of its own, as the captain confirmed (EDI-268).
 - 25/11/2026: the anchor became an index of rule numbers, so its Character section counts the nine scales and `edi-personality` names them (EDI-83).
 - 16/12/2026: scout EDI-410 settled with the captain that the scales run from 1 to 5 with 3 the middle, each level with its words and one example held in the domain, humour one step lower with emoticons from 2 and ASCII art from 4, the address-word curve and the bad-news rail on the new range, and the register credited to its inspiration; its first slice made the change.
+- 16/12/2026: EDI-410's fourth slice added the reminder on each message of the captain's as the chain's third note and pinned by a canary test that no worker, reviewer, brief, steer, status, board or card carries the personality.
