@@ -18,13 +18,13 @@ public final class TitleVocabulary {
 
     public static void requirePlain(String title) {
         foundIn(title).ifPresent(found -> {
-            throw new Refusal(Rule.TRACKER_TEXT_CLEAN, "A task's title becomes the comment of the worklogs booked on its ticket, so it carries no internal"
-                    + " vocabulary: " + found + ".");
+            throw new Refusal(Rule.TRACKER_TEXT_CLEAN, "A task's title becomes the comment of the worklogs booked on its ticket, and in it "
+                    + found + ".");
         });
     }
 
     public static Optional<String> foundIn(String title) {
         List<TextFinding> findings = EdiVocabulary.findIn(THE_TITLE, title);
-        return findings.isEmpty() ? Optional.empty() : Optional.of(findings.stream().map(TextFinding::toString).collect(Collectors.joining("; ")));
+        return findings.isEmpty() ? Optional.empty() : Optional.of(findings.stream().map(TextFinding::reason).collect(Collectors.joining("; ")));
     }
 }

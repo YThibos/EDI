@@ -127,7 +127,7 @@ class AddTaskTest {
     void refusesATitleCarryingInternalVocabularySinceItBecomesTheCommentOfItsWorklogs() {
         assertThatThrownBy(() -> home.addTask().add(ship("lamp-review", "Fit the lamp the captain chose"), Actor.PRIMARY))
                 .isInstanceOf(Refusal.class)
-                .hasMessageStartingWith("A task's title becomes the comment of the worklogs booked on its ticket, so it carries no internal vocabulary: the title: ");
+                .hasMessageStartingWith("A task's title becomes the comment of the worklogs booked on its ticket, and in it \"captain\" is internal vocabulary; write \"developer\" instead.");
         assertThat(home.tasks().contains(new TaskId("lamp-review"))).isFalse();
     }
 
