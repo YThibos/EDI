@@ -68,7 +68,8 @@ class EdiCoreApplicationTest {
     void keepsItsStoreInTheHomeWithMigrationsApplied() {
         assertThat(home.resolve("data/edi.db")).isRegularFile();
         assertThat(store.sql("select version from flyway_schema_history where success = 1").query(String.class).list()).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17",
-                "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50");
+                "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36", "37", "38", "39", "40", "41", "42", "43", "44", "45", "46", "47", "48", "49", "50",
+                "51");
         assertThat(store.sql("select name from sqlite_master where type = 'table' and name not like 'flyway%' and name not like 'sqlite%' order by name")
                 .query(String.class).list())
                 .containsExactly("adoption", "base_move_steer", "board", "board_answer", "board_decision", "call_tick", "captain_message", "captain_word", "captains_look", "clone_refresh", "console_session",
@@ -77,7 +78,7 @@ class EdiCoreApplicationTest {
                         "rule_fired", "spark", "task",
                         "task_cost", "task_dependency", "task_hold", "task_project", "task_review", "ticket_candidate", "ticket_proposal",
                         "unplanned_ship", "validation", "validation_evidence", "validation_finding", "validation_publication", "validation_reviewer", "validation_stage", "wake",
-                        "wake_stream", "work_key_sequence", "worker", "worker_notice", "workflow_status", "workflow_transition");
+                        "wake_stream", "work_booking_cut_over", "work_key_sequence", "worker", "worker_notice", "workflow_status", "workflow_transition");
         assertThat(store.sql("pragma journal_mode").query(String.class).single()).isEqualToIgnoringCase("wal");
         assertThat(store.sql("pragma foreign_keys").query(Integer.class).single()).isOne();
         assertThat(store.sql("pragma busy_timeout").query(Integer.class).single()).isEqualTo(5_000);
