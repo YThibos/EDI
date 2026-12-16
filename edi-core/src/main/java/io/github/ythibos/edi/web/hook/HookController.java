@@ -20,7 +20,6 @@ import io.github.ythibos.edi.application.primary.OpenTheSitrepAtSessionStart;
 import io.github.ythibos.edi.application.primary.PrimaryHooks;
 import io.github.ythibos.edi.application.primary.SessionStartDigest;
 import io.github.ythibos.edi.application.primary.SessionStartDigestQuery;
-import io.github.ythibos.edi.application.spark.CatchSpark;
 import io.github.ythibos.edi.application.validation.ReportReview;
 import io.github.ythibos.edi.application.worker.GuardToolCall;
 import io.github.ythibos.edi.application.worker.HookAnswer;
@@ -37,7 +36,6 @@ import io.github.ythibos.edi.web.access.Caller;
 import io.github.ythibos.edi.web.access.NotPermitted;
 import io.github.ythibos.edi.web.console.ConsoleAddress;
 import io.github.ythibos.edi.web.primary.SessionStartDigestText;
-import io.github.ythibos.edi.web.spark.SparkSentences;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -57,21 +55,21 @@ class HookController {
     private final ReportReview reviews;
     private final PrimaryHooks primaryHooks;
     private final GuardToolCall guard;
-    private final CatchSpark catchSpark;
+    private final MessageNotes notes;
     private final OpenTheSitrepAtSessionStart sitrep;
     private final SessionStartDigestQuery digests;
     private final SessionStartDigestText digestText;
     private final UndeliveredAnswersQuery undeliveredAnswers;
     private final JsonMapper json;
 
-    HookController(WorkerHooks workerHooks, ReportReview reviews, PrimaryHooks primaryHooks, GuardToolCall guard, CatchSpark catchSpark,
+    HookController(WorkerHooks workerHooks, ReportReview reviews, PrimaryHooks primaryHooks, GuardToolCall guard, MessageNotes notes,
             OpenTheSitrepAtSessionStart sitrep,
             SessionStartDigestQuery digests, SessionStartDigestText digestText, UndeliveredAnswersQuery undeliveredAnswers, JsonMapper json) {
         this.workerHooks = workerHooks;
         this.reviews = reviews;
         this.primaryHooks = primaryHooks;
         this.guard = guard;
-        this.catchSpark = catchSpark;
+        this.notes = notes;
         this.sitrep = sitrep;
         this.digests = digests;
         this.digestText = digestText;
@@ -149,8 +147,8 @@ class HookController {
 
     private ResponseEntity<String> promptSubmitted(UUID session, String prompt) {
         primaryHooks.promptSubmitted(session, prompt);
-        return catchSpark.fromTheCaptainsMessage(session, prompt)
-                .map(spark -> asJson(additionalContext(HookEvent.USER_PROMPT_SUBMIT, SparkSentences.caughtFromTheCaptainsMessage(spark))))
+        return notes.forTheCaptainsMessage(session, prompt)
+                .map(lines -> asJson(additionalContext(HookEvent.USER_PROMPT_SUBMIT, lines)))
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
