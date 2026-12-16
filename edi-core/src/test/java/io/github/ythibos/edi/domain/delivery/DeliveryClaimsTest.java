@@ -66,6 +66,14 @@ class DeliveryClaimsTest {
     }
 
     @Test
+    void handsOverAMergedRequestWhoseChecksFailedOrThatTheForgeStillShowsConflictingSinceNoNewCommitCouldMendIt() {
+        MergeRequestView merged = new MergeRequestView(ADDRESS, MergeRequestState.MERGED, false, "feature/HRN-3", "main", HEAD, HeadChecks.FAILED,
+                Mergeability.CONFLICTING, "3333", MERGED_AT);
+
+        assertThat(merged.gapsAsTheHandOverOf(BRANCH, MAIN, HEAD)).isEmpty();
+    }
+
+    @Test
     void recordsADeliveryWhoseChecksFailOrThatConflictsSinceOnlyTheHandOverWaitsForThem() {
         assertThat(handedOver(true, HeadChecks.FAILED, Mergeability.CONFLICTING).gapsAsTheDeliveryOf(BRANCH, MAIN, HEAD)).isEmpty();
     }
