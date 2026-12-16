@@ -51,7 +51,7 @@ final class WaitingEntries {
 
     private static DecisionZone.Entry stepAfterLanding(StepAfterLandingWaiting waiting) {
         return new DecisionZone.AfterLanding(ProjectSet.of(waiting.task()), waiting.task().intake().title(), waiting.step().number(),
-                waiting.step().text(), waiting.step().call());
+                waiting.step().wording(), waiting.step().call());
     }
 
     private static DecisionZone.Entry workerWaiting(WorkerQuestion question) {

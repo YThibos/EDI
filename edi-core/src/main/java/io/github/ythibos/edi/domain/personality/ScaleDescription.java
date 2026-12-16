@@ -9,9 +9,7 @@ public record ScaleDescription(String slot, List<LevelDescription> levels) {
     }
 
     public LevelDescription at(Level level) {
-        return levels.stream()
-                .filter(description -> description.level().equals(level))
-                .findFirst()
-                .orElseThrow();
+        return levels.stream().filter(description -> description.level().equals(level)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("No description is written for level " + level.value() + "."));
     }
 }

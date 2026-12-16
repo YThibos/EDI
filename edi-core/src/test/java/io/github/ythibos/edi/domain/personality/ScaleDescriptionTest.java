@@ -44,10 +44,17 @@ class ScaleDescriptionTest {
     }
 
     @Test
-    void findsTheDescriptionOfALevelAndSaysItsExampleWithoutTheMarks() {
+    void findsTheDescriptionOfEachLevel() {
+        for (Scale scale : Scale.values()) {
+            IntStream.rangeClosed(1, 5).forEach(level -> assertThat(scale.description().at(Level.of(level)).level()).isEqualTo(Level.of(level)));
+        }
+        assertThat(Scale.DEPTH.description().at(Level.of(4)).words()).isEqualTo("the figures behind each check");
+    }
+
+    @Test
+    void saysAnExampleWithoutTheMarks() {
         LevelDescription formalityFive = Scale.FORMALITY.description().at(Level.of(5));
 
-        assertThat(formalityFive.words()).startsWith("the bridge register");
         assertThat(formalityFive.exampleAsSaid()).isEqualTo("Commander, the stardate header is complete and awaits your review: <link>.");
     }
 }

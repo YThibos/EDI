@@ -57,7 +57,7 @@ public class PersonalityText implements TextPresenter<PersonalityInForce> {
         return rows;
     }
 
-    private static String levelWords(Scale scale, Level level) {
+    static String levelWords(Scale scale, Level level) {
         return scale.description().at(level).words();
     }
 
@@ -92,7 +92,7 @@ public class PersonalityText implements TextPresenter<PersonalityInForce> {
         return heading + howOften(addressing) + "; it goes " + where(addressing) + ".";
     }
 
-    private static String howOften(Addressing addressing) {
+    static String howOften(Addressing addressing) {
         Map<Likelihood, List<String>> contextsByLikelihood = new LinkedHashMap<>();
         for (MessageContext context : MessageContext.values()) {
             contextsByLikelihood.computeIfAbsent(addressing.in(context), _ -> new ArrayList<>()).add(contextWords(context));

@@ -13,7 +13,7 @@ Claude Code loads an output style named by the session's `outputStyle` setting i
 ## Decision
 
 `POST /api/primary/launch` runs `PrepareThePrimary`, which writes the composed prompt as the `edi-primary` output style, `.claude/output-styles/edi-primary.md` in the EDI home (`PrimaryOutputStyle`, `EdiHome.primaryOutputStyle`), and `state/primary/settings.json`, and answers the settings' path, the EDI home and a session name for `edi up` ([core-lifecycle](core-lifecycle.md)).
-`claude/primary/settings.json` names that style in `outputStyle`, so the anchor rides on the settings every relaunch keeps, and `edi up` starts `claude --settings <file>` with no anchor option, so the anchor loads once.
+`claude/primary/settings.json` names that style in `outputStyle`, so the anchor rides on the settings every relaunch keeps, and `edi up` starts `claude --settings <file> --name <session>` with no anchor option, so the anchor loads once.
 The style keeps Claude Code's own coding instructions (`keep-coding-instructions: true`), as the appended prompt did.
 `PrimaryPrompt` composes the prompt from the anchor bundled in the core, the checkout's `personal/anchor.local.md`, and each non-empty memory file loaded at session start, and refuses an anchor and addendum above 10,000 bytes.
 `SessionStartDigestQuery` reads, from the store, the home and tmux, the session's standing, the address word, the personality ([personality](personality.md)), the previous primary's usage-limit stop, the fleet snapshot, every serving worker's health, the open outage list, the unacknowledged wakes, the presence, the memory check, the count of expired and unticketed workarounds, the files missing from the EDI home (`HomeSetup`), the sitrep page's opening ([console](console.md)) and whether the weekly gardening round is due, which it is on Mondays from the 09:00 weekly usage reset on (`WeeklyGardening`), so the digest offers the round with its upkeep check ([weekly-gardening](weekly-gardening.md)).
@@ -71,3 +71,4 @@ When Claude Code raises the limit on hook context or offers a reloadable system 
 - 02/11/2026: the digest asks for the wake stream rather than a background `edi wait`, and counts the wakes not yet handled (EDI-158).
 - 13/11/2026: the weekly upkeep became the gardening round, offered on Mondays once the weekly usage resets at 09:00 (EDI-165).
 - 13/11/2026: a primary relaunched in Claude Code's background service lost its anchor twice, so the composed prompt became the `edi-primary` output style its settings name, `edi up` dropped the anchor option, and the digest says first when a session lacks the anchor or holds an older one (EDI-268).
+- 16/12/2026: `edi up` names the primary's Claude Code session after its tmux session with `--name` (EDI-408).

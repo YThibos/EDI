@@ -12,6 +12,7 @@ import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.application.brief.BriefFacts;
+import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
@@ -28,18 +29,20 @@ public class GatherBriefFacts {
     private final MachineProfile machine;
     private final ResearchBeforeImplementation research;
     private final WorkerRuntime runtime;
+    private final StepsAfterLanding steps;
 
-    public GatherBriefFacts(EdiHome home, MachineProfile machine, ResearchBeforeImplementation research, WorkerRuntime runtime) {
+    public GatherBriefFacts(EdiHome home, MachineProfile machine, ResearchBeforeImplementation research, WorkerRuntime runtime, StepsAfterLanding steps) {
         this.home = home;
         this.machine = machine;
         this.research = research;
         this.runtime = runtime;
+        this.steps = steps;
     }
 
     public BriefFacts factsFor(Task task, ProjectEntry project, Dispatch dispatch, ChosenRoute route, WorkerId worker) {
         return new BriefFacts(task, worker, project, dispatch, route, baseOf(task, project), home.worktreeOf(project.project().name(), task.id()),
                 home.taskDirectory(task.id()), runtime.socket(), craftRulesFor(project), research.planFor(task.id()).orElse(null),
-                machine.time().requireWorkedLine());
+                machine.time().requireWorkedLine(), steps.openBeside(task.id()));
     }
 
     private static BaseBranch baseOf(Task task, ProjectEntry project) {

@@ -197,7 +197,7 @@ class ClaudeLayerCommandsTest {
     }
 
     @Test
-    void launchesThePrimaryWithItsSettingsAloneSoTheAnchorRidesOnThem() {
+    void launchesThePrimaryWithItsSettingsAndTheNameOfItsTmuxSessionSoTheAnchorRidesOnThem() {
         PrimaryLaunch launch = PrimaryLaunch.read("""
                 session: edi-261017-0930
                 directory: /home/example/.edi
@@ -207,7 +207,7 @@ class ClaudeLayerCommandsTest {
 
         assertThat(launch.session()).isEqualTo("edi-261017-0930");
         assertThat(launch.launchKey()).isEqualTo("launch-key-of-the-primary");
-        assertThat(launch.claude()).containsExactly("claude", "--settings", "/home/example/.edi/state/primary/settings.json");
+        assertThat(launch.claude()).containsExactly("claude", "--settings", "/home/example/.edi/state/primary/settings.json", "--name", "edi-261017-0930");
     }
 
     @Test

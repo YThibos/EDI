@@ -46,7 +46,7 @@ final class DeliverySentences {
     }
 
     private static String stepOf(StepAfterLanding step) {
-        return "  " + step.call() + "  " + step.text();
+        return "  " + step.call() + "  " + step.wording();
     }
 
     static String cleanedUp(Task task) {
