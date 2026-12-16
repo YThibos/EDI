@@ -13,7 +13,7 @@ Code carries no explanatory comments; a decision record names the classes it gov
 Tracked files never hold anything about a particular person, employer or machine.
 Flag a change that trades quality for speed or cost, such as a shortcut, a "good enough for now" or a workaround kept for convenience.
 Flag configuration that is dead or off by default and kept just in case.
-Flag legacy, deprecated or "formerly" code or prose: before 1.0.0 nothing is kept for an older shape, and no prose says what a thing used to be.
+Flag legacy, deprecated or "formerly" code or prose: before 1.0.0 nothing is kept for an older shape, and no prose says what a thing used to be; a decision record's How we got here is the one exception.
 Flag a `-SNAPSHOT` dependency in work bound for a push; a reactor's own version is the one exception.
 Flag a version pinned or capped by a rule, such as a ceiling, an exclusion or an upper bound that holds a dependency back.
 
