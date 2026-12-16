@@ -196,7 +196,8 @@ public class JiraTracker implements Tracker {
     }
 
     private static boolean isTheSameBooking(JsonNode booked, Worklog worklog) {
-        return booked.path("timeSpentSeconds").asLong() == worklog.spent().toSeconds()
+        return booked.path("comment").asString("").equals(worklog.comment())
+                && booked.path("timeSpentSeconds").asLong() == worklog.spent().toSeconds()
                 && OffsetDateTime.parse(booked.path("started").asString(), WORKLOG_START).toInstant().truncatedTo(ChronoUnit.MINUTES)
                         .equals(worklog.started().toInstant().truncatedTo(ChronoUnit.MINUTES));
     }

@@ -183,6 +183,17 @@ class JiraTrackerTest {
     }
 
     @Test
+    void postsTheWorklogOfAnotherTaskStartingInTheSameMinuteForAsLongOnTheSameTicket() {
+        ZonedDateTime nineFive = ZonedDateTime.of(2026, 11, 2, 9, 5, 0, 0, ZoneId.of("Europe/Brussels"));
+
+        tracker.book(LAMPS, new Worklog(Duration.ofMinutes(47), nineFive, "Fit the harbour lamps"));
+        tracker.book(LAMPS, new Worklog(Duration.ofMinutes(47), nineFive, "Paint the harbour buoys"));
+
+        assertThat(jira.worklogsOf("SVC-40")).extracting(booked -> booked.path("comment").asString())
+                .containsExactly("Fit the harbour lamps", "Paint the harbour buoys");
+    }
+
+    @Test
     void listsEveryTicketOfAProjectPageByPageWithItsIssueType() {
         jira.holdingOfType("SVC-42", "Harbour fog", "In Progress", "Bug");
         IntStream.rangeClosed(200, 429).forEach(number -> jira.holding("SVC-" + number, "Buoy " + number, "To Do"));
