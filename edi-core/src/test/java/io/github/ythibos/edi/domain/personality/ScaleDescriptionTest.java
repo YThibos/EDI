@@ -42,4 +42,12 @@ class ScaleDescriptionTest {
                 four -> assertThat(four).contains("ASCII art"),
                 five -> assertThat(five).startsWith("deliberately too much"));
     }
+
+    @Test
+    void findsTheDescriptionOfALevelAndSaysItsExampleWithoutTheMarks() {
+        LevelDescription formalityFive = Scale.FORMALITY.description().at(Level.of(5));
+
+        assertThat(formalityFive.words()).startsWith("the bridge register");
+        assertThat(formalityFive.exampleAsSaid()).isEqualTo("Commander, the stardate header is complete and awaits your review: <link>.");
+    }
 }

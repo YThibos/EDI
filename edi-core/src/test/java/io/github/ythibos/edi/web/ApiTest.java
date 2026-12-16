@@ -649,7 +649,7 @@ class ApiTest {
         assertThat(new JsonMapper().readTree(started.body()).path("hookSpecificOutput").path("additionalContext").asString())
                 .startsWith("EDI session-start digest\n")
                 .contains("\nThis session is the primary: ")
-                .contains("\nPersonality: ", "\nAddress word \"Commander\": ", "\nBad news: humour 1, ")
+                .contains("\nPersonality: ", "\nAddress word \"Commander\": ", "\nBad news - ")
                 .contains("\nThe console's sitrep page is open in the captain's browser at " + uri("/") + ".\n");
         assertThat(refused.statusCode()).isEqualTo(403);
         assertThat(refused.body()).startsWith("This session is standby: the captain typed last in another EDI session");
@@ -800,7 +800,8 @@ class ApiTest {
         HttpResponse<String> byAWorker = send(as(worker, "/api/personality", TEXT).header("Content-Type", JSON)
                 .POST(BodyPublishers.ofString("{\"change\":[\"plain\"]}")));
 
-        assertThat(changed.body()).startsWith("Personality: humour 2, formality 5, verbosity 3,").contains("\nAddress word \"Commander\": almost always");
+        assertThat(changed.body()).startsWith("Personality: you speak with these levels, one sentence per scale;").contains("\nAddress word \"Commander\": almost always",
+                "\n| humour | 2 | ", "\n| formality | 5 | ");
         assertThat(shown.body()).isEqualTo(changed.body());
         assertThat(Files.readString(home.resolve("config/personal.yaml"))).contains("edi-personality:\n  humour: 2\n  formality: 5\n");
         assertRefusal(unknown, 400, "for is not a personality scale; the scales are humour, formality, verbosity, warmth, directness, initiative, depth,"

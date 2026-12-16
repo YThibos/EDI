@@ -327,7 +327,7 @@ class NativeSmokeIT {
         CommandRun shown = edi("", "personality");
         CommandRun refused = edi("", "personality", "humour", "6");
 
-        assertThat(changed.output()).startsWith("Personality: humour 2, formality 5, verbosity 3,").contains("\nBad news: humour 1, formality 5,");
+        assertThat(changed.output()).startsWith("Personality: you speak with these levels, one sentence per scale;").contains("\nBad news - ", "\n| humour | 2 | ", "\n| formality | 5 | ");
         assertThat(shown.output()).isEqualTo(changed.output());
         assertThat(Files.readString(home.resolve("config/personal.yaml"))).startsWith("edi-personality:\n  humour: 2\n  formality: 5\n");
         assertThat(refused.exitCode()).isNotZero();
