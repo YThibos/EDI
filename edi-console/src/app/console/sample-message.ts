@@ -66,8 +66,8 @@ function goodNews(levels: Levels, address: string): string {
       levels.verbosity >= 5 ? 'The worker took 1h12m; the bundle grew by 0.4 kB, and nothing else waits on it.' : null,
       levels.verbosity >= 4 ? 'Next in the queue: EDI-32, the console colours.' : null,
       addressedLater(goodDecision(levels), place, address),
-      offerBeyondTheAsk(levels),
       creditToTheCaptain(levels),
+      offerBeyondTheAsk(levels),
       levels.flavour >= 3 ? 'All systems nominal.' : null,
     ])
   );
@@ -101,15 +101,17 @@ function badHeadline(levels: Levels): string {
 }
 
 function badCause(levels: Levels): string {
-  return {
-    low: 'A setting the native build needs is missing.',
-    mid: 'The native build lacks a reflection hint for the new stardate type.',
-    high: './mvnw -Pnative verify fails: no reflection hint for ConsoleSitrep.Stardate, which SitrepConsolePresenter now returns.',
-  }[band(levels.depth)];
+  return atLevel(levels.depth, {
+    1: 'A setting the native build needs is missing.',
+    2: 'The native build lacks a reflection hint.',
+    3: 'The native build lacks a reflection hint for the new stardate type.',
+    4: './mvnw -Pnative verify fails: no reflection hint for ConsoleSitrep.Stardate.',
+    5: './mvnw -Pnative verify fails: no reflection hint for ConsoleSitrep.Stardate, which SitrepConsolePresenter now returns.',
+  });
 }
 
-function band(level: number): 'low' | 'mid' | 'high' {
-  return level <= 2 ? 'low' : level === 3 ? 'mid' : 'high';
+function atLevel<T>(level: number, wording: Readonly<Record<number, T>>): T {
+  return wording[level];
 }
 
 function closingTag(sentence: string, address: string): string {
@@ -117,25 +119,54 @@ function closingTag(sentence: string, address: string): string {
 }
 
 function systemsReport(levels: Levels): string {
-  return levels.flavour >= 4 ? 'Stardate 2026.295, systems report. ' : '';
+  if (levels.flavour >= 5) {
+    return 'Stardate 2026.295, systems report. ';
+  }
+  return levels.flavour >= 4 ? 'Systems report. ' : '';
 }
 
 function goodHeadline(levels: Levels): string {
-  const cheer = levels.enthusiasm >= 5 ? 'excellent news: ' : levels.enthusiasm >= 3 ? 'good news: ' : '';
-  if (levels.verbosity <= 1) {
-    return cheer + (levels.formality <= 2 ? "EDI-31's ready for review" : 'EDI-31 is ready for review');
-  }
-  return cheer + readyForReview(levels.formality);
+  return goodNewsFrame(levels) + readyForReview(levels) + calmApproval(levels);
 }
 
-function readyForReview(formality: number): string {
-  if (formality >= 5) {
-    return 'the stardate header (EDI-31) is complete and awaits your review';
+function goodNewsFrame(levels: Levels): string {
+  if (levels.enthusiasm >= 5) {
+    return 'excellent news: ';
   }
-  if (formality >= 4) {
-    return 'the stardate header (EDI-31) is complete and ready for your review';
+  return levels.enthusiasm >= 3 ? 'good news: ' : '';
+}
+
+function readyForReview(levels: Levels): string {
+  return levels.verbosity <= 1 ? readyInOneLine(levels) : readyInFull(levels);
+}
+
+function readyInOneLine(levels: Levels): string {
+  return (levels.formality <= 2 ? "EDI-31's " : 'EDI-31 is ') + listed([...shipsWord(levels), 'ready for review']);
+}
+
+function readyInFull(levels: Levels): string {
+  const online = shipsWord(levels);
+  if (levels.formality >= 5) {
+    return 'the stardate header (EDI-31) ' + listed(['is complete', ...online.map((word) => `is ${word}`), 'awaits your review']);
   }
-  return formality >= 3 ? 'the stardate header (EDI-31) is ready for your review' : "the stardate header's done and up for review";
+  if (levels.formality >= 4) {
+    return 'the stardate header (EDI-31) is ' + listed(['complete', ...online, 'ready for your review']);
+  }
+  return levels.formality >= 3
+    ? 'the stardate header (EDI-31) is ' + listed([...online, 'ready for your review'])
+    : "the stardate header's " + listed(['done', ...online, 'up for review']);
+}
+
+function shipsWord(levels: Levels): string[] {
+  return levels.flavour === 2 ? ['online'] : [];
+}
+
+function listed(parts: string[]): string {
+  return parts.length <= 1 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+
+function calmApproval(levels: Levels): string {
+  return levels.enthusiasm === 2 ? ', as planned' : '';
 }
 
 function cleanOne(levels: Levels): string | null {
@@ -146,11 +177,13 @@ function cleanOne(levels: Levels): string | null {
 }
 
 function goodEvidence(levels: Levels): string {
-  return {
-    low: 'Everything checks out.',
-    mid: 'All tests and the native build pass.',
-    high: '214 JVM tests, ./mvnw -Pnative verify and CodeQL pass; six files changed, all in edi-console.',
-  }[band(levels.depth)];
+  return atLevel(levels.depth, {
+    1: 'Everything checks out.',
+    2: 'The tests pass.',
+    3: 'All tests and the native build pass.',
+    4: '214 JVM tests and the native build pass.',
+    5: '214 JVM tests, ./mvnw -Pnative verify and CodeQL pass; six files changed, all in edi-console.',
+  });
 }
 
 function humourAside(levels: Levels): string | null {
@@ -178,27 +211,51 @@ function lowerFirstWord(sentence: string): string {
 }
 
 function goodDecision(levels: Levels): string {
-  const open = levels.formality <= 2 ? "D7's still open" : 'D7 is still open';
-  if (levels.verbosity <= 1) {
-    return levels.directness >= 4 ? 'D7: take ship time.' : `${open}: local or ship time; I recommend ship time.`;
-  }
-  return {
-    low: `${open}: local or ship time for the header. Both are reasonable; I lean towards ship time, since the console shows UTC elsewhere.`,
-    mid: `${open}: local or ship time for the header; I recommend ship time, as the console shows UTC everywhere else.`,
-    high: 'D7 needs your word: take ship time; local time would contradict the rest of the console.',
-  }[band(levels.directness)];
+  return levels.verbosity <= 1 ? decisionInOneClause(levels) : decisionWithItsReason(levels);
 }
 
-function offerBeyondTheAsk(levels: Levels): string | null {
-  if (levels.initiative >= 4) {
-    return 'Next I suggest EDI-32 and EDI-35, which share the colour tokens; I can draft both specs for your go.';
-  }
-  return levels.initiative >= 3 ? 'Shall I queue the console colours (EDI-32) next?' : null;
+function decisionInOneClause(levels: Levels): string {
+  const open = stillOpen(levels);
+  return atLevel(levels.directness, {
+    1: `${open}: local or ship time; I lean towards ship time.`,
+    2: `${open}: local or ship time; ship time looks the better fit.`,
+    3: `${open}: local or ship time; I recommend ship time.`,
+    4: 'D7: ship time.',
+    5: 'D7: take ship time.',
+  });
+}
+
+function stillOpen(levels: Levels): string {
+  return levels.formality <= 2 ? "D7's still open" : 'D7 is still open';
+}
+
+function decisionWithItsReason(levels: Levels): string {
+  const open = stillOpen(levels);
+  return atLevel(levels.directness, {
+    1: `${open}: local or ship time for the header. Both are reasonable; I lean towards ship time, since the console shows UTC elsewhere.`,
+    2: `${open}: local or ship time for the header; ship time looks the better fit, as the console shows UTC everywhere else.`,
+    3: `${open}: local or ship time for the header; I recommend ship time, as the console shows UTC everywhere else.`,
+    4: 'D7: ship time. Local time would contradict the rest of the console.',
+    5: 'D7: take ship time; local time would contradict the rest of the console.',
+  });
 }
 
 function creditToTheCaptain(levels: Levels): string | null {
-  if (levels.warmth >= 4) {
-    return 'Your call on D6 saved a day of rework; thank you, that was a good one.';
-  }
-  return levels.warmth >= 3 ? 'Your answer on D6 is what unblocked it.' : null;
+  return atLevel(levels.warmth, {
+    1: null,
+    2: 'Thank you for settling D6.',
+    3: 'Your answer on D6 is what unblocked it.',
+    4: 'Your call on D6 saved a day of rework, and it was a good one.',
+    5: 'Your call on D6 saved a day of rework, as your calls tend to. We work well together, you and I.',
+  });
+}
+
+function offerBeyondTheAsk(levels: Levels): string | null {
+  return atLevel(levels.initiative, {
+    1: null,
+    2: levels.verbosity >= 4 ? null : 'The console colours are next in the queue.',
+    3: 'Shall I queue the console colours (EDI-32) next?',
+    4: 'Shall I queue the console colours (EDI-32) next? Two other pages print local time; I can scout them too.',
+    5: 'I can queue the console colours (EDI-32), scout the two pages that print local time and draft their specs, in that order, on your go.',
+  });
 }

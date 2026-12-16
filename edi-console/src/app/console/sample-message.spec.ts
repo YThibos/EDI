@@ -7,14 +7,91 @@ describe('sampleMessage', () => {
       'Good news: the stardate header (EDI-31) is ready for your review: https://github.com/example-owner/harness/pull/42. ' +
         'All tests and the native build pass. Unlike the build cache, the header now knows what day it is. ;) ' +
         'Commander, D7 is still open: local or ship time for the header; I recommend ship time, as the console shows UTC everywhere else. ' +
-        'Shall I queue the console colours (EDI-32) next? Your answer on D6 is what unblocked it. All systems nominal.',
+        'Your answer on D6 is what unblocked it. Shall I queue the console colours (EDI-32) next? All systems nominal.',
     );
   });
 
-  it('keeps Plain to the facts and a blunt recommendation', () => {
+  it('keeps Plain to the facts, a thank-you, a firm recommendation and what comes next', () => {
     expect(sampleMessage(PLAIN, 'good', 'Commander')).toBe(
       'The stardate header (EDI-31) is ready for your review: https://github.com/example-owner/harness/pull/42. ' +
-        'Commander, D7 needs your word: take ship time; local time would contradict the rest of the console.',
+        'Commander, D7: ship time. Local time would contradict the rest of the console. ' +
+        'Thank you for settling D6. The console colours are next in the queue.',
+    );
+  });
+
+  it('puts the decision as a lean at directness 1, a suggestion at 2, first at 4 and as an instruction only at 5', () => {
+    const at = (directness: number) => sampleMessage({ ...BALANCED, directness }, 'good', 'Commander');
+    expect(at(1)).toContain('Both are reasonable; I lean towards ship time');
+    expect(at(2)).toContain('ship time looks the better fit, as the console shows UTC everywhere else.');
+    expect(at(2)).not.toContain('lean');
+    expect(at(4)).toContain('Commander, D7: ship time. Local time would contradict the rest of the console.');
+    expect(at(4)).not.toContain('take ship time');
+    expect(at(5)).toContain('Commander, D7: take ship time; local time would contradict the rest of the console.');
+  });
+
+  it('names the kind of check at depth 2, the count at 4 and where the change sits only at 5', () => {
+    const at = (depth: number) => sampleMessage({ ...BALANCED, depth }, 'good', 'Commander');
+    expect(at(1)).toContain('pull/42. Everything checks out.');
+    expect(at(2)).toContain('pull/42. The tests pass.');
+    expect(at(4)).toContain('pull/42. 214 JVM tests and the native build pass.');
+    expect(at(4)).not.toContain('six files changed');
+    expect(at(5)).toContain('six files changed, all in edi-console.');
+  });
+
+  it('names the cause of bad news a step more exactly at each depth', () => {
+    const causes = [1, 2, 3, 4, 5].map((depth) => sampleMessage({ ...BALANCED, depth }, 'bad', 'Commander'));
+    expect(new Set(causes).size).toBe(5);
+    expect(causes[1]).toContain('The native build lacks a reflection hint. D8');
+    expect(causes[3]).toContain('no reflection hint for ConsoleSitrep.Stardate. D8');
+  });
+
+  it('thanks the captain at warmth 2, credits them at 3, judges the call at 4 and reaches past the task only at 5', () => {
+    const at = (warmth: number) => sampleMessage({ ...BALANCED, warmth }, 'good', 'Commander');
+    expect(at(1)).not.toContain('D6');
+    expect(at(2)).toContain('Thank you for settling D6.');
+    expect(at(4)).toContain('Your call on D6 saved a day of rework, and it was a good one.');
+    expect(at(4)).not.toContain('you and I');
+    expect(at(5)).toContain('as your calls tend to. We work well together, you and I.');
+  });
+
+  it('names what is next at initiative 2 without offering, adds an idea at 4 and proposes a plan only at 5', () => {
+    const at = (initiative: number) => sampleMessage({ ...BALANCED, initiative }, 'good', 'Commander');
+    expect(at(1)).not.toContain('console colours');
+    expect(at(2)).toContain('The console colours are next in the queue.');
+    expect(at(2)).not.toContain('?');
+    expect(at(4)).toContain('Shall I queue the console colours (EDI-32) next? Two other pages print local time; I can scout them too.');
+    expect(at(5)).toContain('in that order, on your go.');
+    expect(at(5)).not.toContain('Shall I');
+  });
+
+  it('names what is next once when verbosity 4 already does and initiative is 2', () => {
+    const message = sampleMessage({ ...BALANCED, verbosity: 4, initiative: 2 }, 'good', 'Commander');
+    expect(message).toContain('Next in the queue: EDI-32, the console colours.');
+    expect(message).not.toContain('The console colours are next in the queue.');
+  });
+
+  it("uses one ship's word at flavour 2, opens with a systems report at 4 and gives the stardate only at 5", () => {
+    const at = (flavour: number) => sampleMessage({ ...BALANCED, flavour }, 'good', 'Commander');
+    expect(at(1)).not.toContain('online');
+    expect(at(1)).not.toContain('All systems nominal.');
+    expect(at(2)).toMatch(/^Good news: the stardate header \(EDI-31\) is online and ready for your review: /);
+    expect(at(2)).not.toContain('All systems nominal.');
+    expect(at(4)).toMatch(/^Systems report\. Good news: .* All systems nominal\.$/);
+    expect(at(4)).not.toContain('Stardate 2026');
+    expect(at(5)).toMatch(/^Stardate 2026\.295, systems report\. Good news: /);
+  });
+
+  it("keeps the ship's word grammatical in every register", () => {
+    const at = (formality: number) => sampleMessage({ ...BALANCED, flavour: 2, formality }, 'good', 'Commander');
+    expect(at(2)).toContain("Good news: the stardate header's done, online and up for review:");
+    expect(at(4)).toContain('Good news: the stardate header (EDI-31) is complete, online and ready for your review:');
+    expect(at(5)).toContain('Good news: the stardate header (EDI-31) is complete, is online and awaits your review:');
+  });
+
+  it('approves calmly at enthusiasm 2 and calls the news good only from 3', () => {
+    expect(sampleMessage({ ...BALANCED, enthusiasm: 1 }, 'good', 'Commander')).toMatch(/^The stardate header \(EDI-31\) is ready for your review: /);
+    expect(sampleMessage({ ...BALANCED, enthusiasm: 2 }, 'good', 'Commander')).toMatch(
+      /^The stardate header \(EDI-31\) is ready for your review, as planned: /,
     );
   });
 
