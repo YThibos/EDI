@@ -98,6 +98,37 @@ class DeliveryNoteTest {
     }
 
     @Test
+    void endsAnUnclosedFenceUnderAStepAtTheNextStepSoNoStepIsDropped() {
+        DeliveryNote note = DeliveryNote.of("""
+                ## After the merge
+
+                1. Do: Run the migration on the test server:
+                   ```bash
+                   psql -f migrate.sql
+                2. Do: Restart the gateway on the test server.
+                """);
+
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly(
+                "Run the migration on the test server: ` psql -f migrate.sql `",
+                "Restart the gateway on the test server.");
+        assertThat(note.linesOutsideTheStepsFormat()).isEmpty();
+    }
+
+    @Test
+    void keepsTheCodeOfAnUnclosedFenceThatRunsToTheEndOfTheSectionInItsStep() {
+        DeliveryNote note = DeliveryNote.of("""
+                ## After the merge
+
+                1. Do: Run the migration on the test server:
+                   ```bash
+                   psql -f migrate.sql
+                """);
+
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly(
+                "Run the migration on the test server: ` psql -f migrate.sql `");
+    }
+
+    @Test
     void readsAFencedCommentAsALineOutsideTheStepsRatherThanAsAHeadingThatEndsTheSection() {
         DeliveryNote note = DeliveryNote.of("""
                 ## After the merge

@@ -24,6 +24,7 @@ final class StepsSection {
     static StepsSection read(List<String> content) {
         StepsSection section = new StepsSection();
         content.forEach(section::read);
+        section.endTheCodeUnderTheStep();
         return section;
     }
 
@@ -36,6 +37,9 @@ final class StepsSection {
     }
 
     private void read(String line) {
+        if (leavesTheStep(line)) {
+            endTheCodeUnderTheStep();
+        }
         Matcher fence = FENCE.matcher(line);
         if (fence.matches()) {
             passTheFence(fence);
@@ -43,6 +47,18 @@ final class StepsSection {
             codeUnderTheStep.add(line.strip());
         } else {
             readOutsideACodeBlock(line);
+        }
+    }
+
+    private boolean leavesTheStep(String line) {
+        return !line.isBlank() && indentationOf(line) <= stepIndentation;
+    }
+
+    private void endTheCodeUnderTheStep() {
+        if (codeUnderTheStep != null) {
+            inAFence = false;
+            steps.getLast().continueWith(CodeSpans.around(String.join(" ", codeUnderTheStep)));
+            codeUnderTheStep = null;
         }
     }
 
@@ -56,10 +72,7 @@ final class StepsSection {
 
     private void closeTheFence() {
         inAFence = false;
-        if (codeUnderTheStep != null) {
-            steps.getLast().continueWith(CodeSpans.around(String.join(" ", codeUnderTheStep)));
-            codeUnderTheStep = null;
-        }
+        endTheCodeUnderTheStep();
     }
 
     private void openTheFence(Matcher fence) {
@@ -88,6 +101,10 @@ final class StepsSection {
 
     private boolean isUnderTheStep(Matcher indented) {
         return indented.group(1).length() > stepIndentation;
+    }
+
+    private static int indentationOf(String line) {
+        return line.length() - line.stripLeading().length();
     }
 
     private static boolean isIndented(String line) {
