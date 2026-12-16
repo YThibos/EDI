@@ -37,28 +37,14 @@ final class StepsSection {
     }
 
     private void read(String line) {
-        if (leavesTheStep(line)) {
-            endTheCodeUnderTheStep();
-        }
         Matcher fence = FENCE.matcher(line);
         if (fence.matches()) {
             passTheFence(fence);
-        } else if (codeUnderTheStep != null) {
-            codeUnderTheStep.add(line.strip());
+        } else if (codeUnderTheStep != null && !leavesTheStep(line)) {
+            collectTheCode(line);
         } else {
+            endTheCodeUnderTheStep();
             readOutsideACodeBlock(line);
-        }
-    }
-
-    private boolean leavesTheStep(String line) {
-        return !line.isBlank() && indentationOf(line) <= stepIndentation;
-    }
-
-    private void endTheCodeUnderTheStep() {
-        if (codeUnderTheStep != null) {
-            inAFence = false;
-            steps.getLast().continueWith(CodeSpans.around(String.join(" ", codeUnderTheStep)));
-            codeUnderTheStep = null;
         }
     }
 
@@ -75,10 +61,34 @@ final class StepsSection {
         endTheCodeUnderTheStep();
     }
 
+    private void endTheCodeUnderTheStep() {
+        if (codeUnderTheStep != null) {
+            inAFence = false;
+            foldTheCodeIntoTheStep();
+            codeUnderTheStep = null;
+        }
+    }
+
+    private void foldTheCodeIntoTheStep() {
+        if (!codeUnderTheStep.isEmpty()) {
+            steps.getLast().continueWith(CodeSpans.around(String.join(" ", codeUnderTheStep)));
+        }
+    }
+
     private void openTheFence(Matcher fence) {
         inAFence = true;
         if (inAStep && isUnderTheStep(fence)) {
             codeUnderTheStep = new ArrayList<>();
+        }
+    }
+
+    private boolean leavesTheStep(String line) {
+        return !line.isBlank() && indentationOf(line) <= stepIndentation;
+    }
+
+    private void collectTheCode(String line) {
+        if (!line.isBlank()) {
+            codeUnderTheStep.add(line.strip());
         }
     }
 

@@ -129,6 +129,42 @@ class DeliveryNoteTest {
     }
 
     @Test
+    void closesTheCodeUnderAStepAtAClosingFenceLessIndentedThanItsOpeningOne() {
+        DeliveryNote note = DeliveryNote.of("""
+                ## After the merge
+
+                1. Do: Run the migration on the test server:
+                   ```bash
+                   psql -f migrate.sql
+                ```
+                2. Do: Check the log on the test server:
+                   ```sh
+                   cat out.txt
+                   ```
+                """);
+
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly(
+                "Run the migration on the test server: ` psql -f migrate.sql `",
+                "Check the log on the test server: ` cat out.txt `");
+        assertThat(note.linesOutsideTheStepsFormat()).isEmpty();
+        assertThat(StepTextRules.gapsIn(note, List.of())).isEmpty();
+    }
+
+    @Test
+    void addsNothingToAStepForAnEmptyFencedBlockUnderIt() {
+        DeliveryNote note = DeliveryNote.of("""
+                ## After the merge
+
+                1. Do: Restart the gateway on the test server.
+                   ```
+
+                   ```
+                """);
+
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly("Restart the gateway on the test server.");
+    }
+
+    @Test
     void readsAFencedCommentAsALineOutsideTheStepsRatherThanAsAHeadingThatEndsTheSection() {
         DeliveryNote note = DeliveryNote.of("""
                 ## After the merge
