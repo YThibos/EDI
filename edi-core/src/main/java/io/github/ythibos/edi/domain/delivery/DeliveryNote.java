@@ -40,8 +40,8 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
         List<Section> sections = sectionsOf(markdown.lines().toList());
         List<String> content = sectionHeaded(sections, STEPS_HEADINGS::contains).stream().filter(line -> !line.isBlank()).toList();
         StepsSection steps = StepsSection.read(saysNothing(content) ? List.of() : content);
-        return new DeliveryNote(steps.steps(), itemsIn(sectionHeaded(sections, GOOD_TO_KNOW_TITLE::equals)),
-                landingOrderIn(sectionHeaded(sections, title -> title.contains(ORDER_HEADING))), !content.isEmpty(), steps.linesOutsideTheFormat(),
+        return new DeliveryNote(steps.steps(), itemsIn(withoutFences(sectionHeaded(sections, GOOD_TO_KNOW_TITLE::equals))),
+                landingOrderIn(withoutFences(sectionHeaded(sections, title -> title.contains(ORDER_HEADING)))), !content.isEmpty(), steps.linesOutsideTheFormat(),
                 anchorsOf(sections));
     }
 
@@ -84,7 +84,7 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
                 body.addAll(section.body());
             }
         }
-        return body.stream().filter(line -> !isTheWorkedLine(line) && !isAFence(line)).toList();
+        return body.stream().filter(line -> !isTheWorkedLine(line)).toList();
     }
 
     private static boolean isTheWorkedLine(String line) {
@@ -94,6 +94,10 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
 
     private static boolean saysNothing(List<String> content) {
         return content.size() == 1 && content.getFirst().strip().equals(NO_STEPS_LINE);
+    }
+
+    private static List<String> withoutFences(List<String> body) {
+        return body.stream().filter(line -> !isAFence(line)).toList();
     }
 
     private static List<String> itemsIn(List<String> body) {

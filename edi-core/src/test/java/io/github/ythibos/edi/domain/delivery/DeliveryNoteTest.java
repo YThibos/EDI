@@ -60,6 +60,44 @@ class DeliveryNoteTest {
     }
 
     @Test
+    void readsAFencedBlockIndentedUnderAStepAsOneCodeSpanOfItsText() {
+        DeliveryNote note = DeliveryNote.of("""
+                ## After the merge
+
+                1. Do: Run the migration on the test server:
+                   ```bash
+                   psql -f migrate.sql > out.txt
+                   ```
+                2. Do: Add the lamp worker to the crew file:
+                   ```yaml
+                   workers:
+                     - name: lamp
+                   ```
+                """);
+
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly(
+                "Run the migration on the test server: ` psql -f migrate.sql > out.txt `",
+                "Add the lamp worker to the crew file: ` workers: - name: lamp `");
+        assertThat(note.stepsAfterLanding()).allSatisfy(step -> assertThat(step.checklist()).isEmpty());
+        assertThat(note.linesOutsideTheStepsFormat()).isEmpty();
+    }
+
+    @Test
+    void readsAFencedBlockUnderAChecklistItemAsPartOfThatItem() {
+        DeliveryNote note = DeliveryNote.of("""
+                ## After the merge
+
+                1. Do: Check the new routes on the test server:
+                   - the lamp route answers
+                     ```
+                     curl -s `hostname`/lamp
+                     ```
+                """);
+
+        assertThat(note.stepsAfterLanding().getFirst().checklist()).containsExactly("the lamp route answers `` curl -s `hostname`/lamp ``");
+    }
+
+    @Test
     void readsAFencedCommentAsALineOutsideTheStepsRatherThanAsAHeadingThatEndsTheSection() {
         DeliveryNote note = DeliveryNote.of("""
                 ## After the merge

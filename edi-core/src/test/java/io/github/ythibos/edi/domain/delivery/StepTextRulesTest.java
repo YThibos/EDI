@@ -74,6 +74,11 @@ class StepTextRulesTest {
     }
 
     @Test
+    void takesAFencedBlockUnderAStepAsCodeRatherThanProse() {
+        assertThat(gapsOf("Do: Run the migration on the test server:\n   ```\n   psql -f migrate.sql > out.txt\n   cat below.json\n   ```")).isEmpty();
+    }
+
+    @Test
     void takesAPathInACodeSpanOfAnyNumberOfBackticksAsTheObjectOfTheAct() {
         assertThat(gapsOf("Do: Delete ``cache/old-index.json`` and `notes/draft.md` on the test server.")).isEmpty();
     }

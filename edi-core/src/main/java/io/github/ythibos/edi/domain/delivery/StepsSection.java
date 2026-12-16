@@ -9,11 +9,14 @@ final class StepsSection {
 
     private static final Pattern NUMBERED_STEP = Pattern.compile("^(\\s{0,3})\\d{1,3}[.)]\\s(.*)$");
     private static final Pattern LIST_ITEM = Pattern.compile("^(\\s*)(?:[-*+]|\\d{1,3}[.)])\\s(.*)$");
+    private static final Pattern FENCE = Pattern.compile("^(\\s*)(?:```|~~~).*$");
 
     private final List<StepInWriting> steps = new ArrayList<>();
     private final List<String> linesOutsideTheFormat = new ArrayList<>();
     private boolean inAStep;
     private int stepIndentation;
+    private boolean inAFence;
+    private List<String> codeUnderTheStep;
 
     private StepsSection() {
     }
@@ -33,6 +36,40 @@ final class StepsSection {
     }
 
     private void read(String line) {
+        Matcher fence = FENCE.matcher(line);
+        if (fence.matches()) {
+            passTheFence(fence);
+        } else if (codeUnderTheStep != null) {
+            codeUnderTheStep.add(line.strip());
+        } else {
+            readOutsideACodeBlock(line);
+        }
+    }
+
+    private void passTheFence(Matcher fence) {
+        if (inAFence) {
+            closeTheFence();
+        } else {
+            openTheFence(fence);
+        }
+    }
+
+    private void closeTheFence() {
+        inAFence = false;
+        if (codeUnderTheStep != null) {
+            steps.getLast().continueWith(CodeSpans.around(String.join(" ", codeUnderTheStep)));
+            codeUnderTheStep = null;
+        }
+    }
+
+    private void openTheFence(Matcher fence) {
+        inAFence = true;
+        if (inAStep && isUnderTheStep(fence)) {
+            codeUnderTheStep = new ArrayList<>();
+        }
+    }
+
+    private void readOutsideACodeBlock(String line) {
         Matcher item = LIST_ITEM.matcher(line);
         Matcher step = NUMBERED_STEP.matcher(line);
         if (inAStep && item.matches() && isUnderTheStep(item)) {
@@ -49,8 +86,8 @@ final class StepsSection {
         }
     }
 
-    private boolean isUnderTheStep(Matcher item) {
-        return item.group(1).length() > stepIndentation;
+    private boolean isUnderTheStep(Matcher indented) {
+        return indented.group(1).length() > stepIndentation;
     }
 
     private static boolean isIndented(String line) {
