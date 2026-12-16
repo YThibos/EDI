@@ -216,7 +216,7 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
     }
 
     private static String stepLine(StepAfterLandingWaiting waiting) {
-        return "step  " + waiting.step().call() + "  " + waiting.step().text();
+        return "step  " + waiting.step().call() + "  " + waiting.step().wording();
     }
 
     private static List<String> ongoing(FleetSnapshot fleet) {

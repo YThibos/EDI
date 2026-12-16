@@ -24,6 +24,8 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.delivery.SnapshotVersions;
+import io.github.ythibos.edi.domain.delivery.StepGap;
+import io.github.ythibos.edi.domain.delivery.StepTextRules;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.DeliveryRefused;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
@@ -49,13 +51,14 @@ public class DoneClaims {
     private final ObservePipelines pipelines;
     private final RunsOfRecord runsOfRecord;
     private final DeliveryNotesQuery notes;
+    private final StepsAfterLanding steps;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public DoneClaims(WorkerContext context, Git git, InboxStore inbox, DeliveryRecords records, LandedWorkCheck landedWork, Forges forges,
-            PublishCheck publishCheck, ObservePipelines pipelines, RunsOfRecord runsOfRecord, DeliveryNotesQuery notes, EventLog events, Clock clock,
-            TransactionTemplate transaction) {
+            PublishCheck publishCheck, ObservePipelines pipelines, RunsOfRecord runsOfRecord, DeliveryNotesQuery notes, StepsAfterLanding steps,
+            EventLog events, Clock clock, TransactionTemplate transaction) {
         this.context = context;
         this.git = git;
         this.inbox = inbox;
@@ -66,6 +69,7 @@ public class DoneClaims {
         this.pipelines = pipelines;
         this.runsOfRecord = runsOfRecord;
         this.notes = notes;
+        this.steps = steps;
         this.events = events;
         this.clock = clock;
         this.transaction = transaction;
@@ -126,12 +130,17 @@ public class DoneClaims {
             return List.of("the delivery note " + workplace.report() + " has no `## " + DeliveryNote.AFTER_THE_MERGE_HEADING
                     + "` section holding one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "`");
         }
-        return note.linesOutsideTheStepsFormat().stream().map(line -> linesGapOf(workplace, line)).toList();
+        return Stream.concat(note.linesOutsideTheStepsFormat().stream().map(line -> linesGapOf(workplace, line)), stepGapsOf(workplace, note).stream())
+                .toList();
     }
 
     private static String linesGapOf(Workplace workplace, String line) {
         return "the `## " + DeliveryNote.AFTER_THE_MERGE_HEADING + "` section of the delivery note " + workplace.report() + " holds the line `" + line
                 + "`, which is neither a numbered step nor the single line `" + DeliveryNote.NO_STEPS_LINE + "`";
+    }
+
+    private List<String> stepGapsOf(Workplace workplace, DeliveryNote note) {
+        return StepTextRules.gapsIn(note, steps.openBeside(workplace.task().id())).stream().map(StepGap::inWords).toList();
     }
 
     private List<String> requestGapsOf(Workplace workplace, Optional<MergeRequestView> request) {

@@ -15,6 +15,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
+import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
@@ -226,10 +227,11 @@ public sealed interface DomainEvent {
     record DraftClosed(TaskId task, MergeRequestAddress address) implements DomainEvent {
     }
 
-    record StepsAfterLandingListed(TaskId task, List<String> steps) implements DomainEvent {
+    record StepsAfterLandingListed(TaskId task, List<WrittenStep> steps, List<String> goodToKnow) implements DomainEvent {
 
         public StepsAfterLandingListed {
             steps = List.copyOf(steps);
+            goodToKnow = List.copyOf(goodToKnow);
         }
     }
 
