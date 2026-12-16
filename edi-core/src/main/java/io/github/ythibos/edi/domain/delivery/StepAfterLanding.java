@@ -13,10 +13,14 @@ import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.task.TaskId;
 
-public record StepAfterLanding(TaskId task, int number, String text) {
+public record StepAfterLanding(TaskId task, int number, WrittenStep written) {
 
     public CallKey call() {
         return new CallKey.OfAStep(task, number);
+    }
+
+    public String wording() {
+        return written.wording();
     }
 
     public static List<StepAfterLanding> openAmong(List<DomainEvent> stepEvents) {

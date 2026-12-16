@@ -16,7 +16,7 @@ public class WorkerBriefs {
     }
 
     public void requireWithinItsLength(BriefFacts facts) {
-        BriefLength.requireWithinTheLimit(BriefTemplate.sections(valuesOf(facts.withoutTheCaptainsNotesOrResearchPlan())));
+        BriefLength.requireWithinTheLimit(BriefTemplate.sections(valuesOf(facts.asCountedForItsLength())));
     }
 
     public PipelineIntent pipelineIntentFor(BriefFacts facts) {
