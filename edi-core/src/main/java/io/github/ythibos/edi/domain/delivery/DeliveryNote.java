@@ -20,7 +20,6 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
 
     private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s(.*)$");
     private static final Pattern LIST_ITEM = Pattern.compile("^\\s{0,3}(?:[-*+]|\\d{1,3}[.)])\\s(.*)$");
-    private static final Pattern FENCE = Pattern.compile("^\\s*(?:```|~~~).*$");
     private static final Pattern WORKED_LINE_START = Pattern.compile("^worked:\\s");
     private static final Pattern OUTSIDE_AN_ANCHOR = Pattern.compile("[^\\p{L}\\p{N} _-]");
     private static final String WORKED_ARROW = "->";
@@ -52,22 +51,17 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
     private static List<Section> sectionsOf(List<String> lines) {
         List<Section> sections = new ArrayList<>();
         Section current = null;
-        boolean inAFence = false;
+        CodeFence fence = new CodeFence();
         for (String line : lines) {
             Matcher heading = HEADING.matcher(line);
-            if (!inAFence && heading.matches()) {
+            if (fence.read(line) == CodeFence.Line.TEXT && heading.matches()) {
                 current = new Section(heading.group(2).strip().toLowerCase(Locale.ROOT), heading.group(1).length(), new ArrayList<>());
                 sections.add(current);
             } else if (current != null) {
                 current.body().add(line);
             }
-            inAFence ^= isAFence(line);
         }
         return sections;
-    }
-
-    private static boolean isAFence(String line) {
-        return FENCE.matcher(line).matches();
     }
 
     private static List<String> sectionHeaded(List<Section> sections, Predicate<String> isTheTitle) {
@@ -97,7 +91,7 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
     }
 
     private static List<String> withoutFences(List<String> body) {
-        return body.stream().filter(line -> !isAFence(line)).toList();
+        return body.stream().filter(line -> !CodeFence.isAFence(line)).toList();
     }
 
     private static List<String> itemsIn(List<String> body) {

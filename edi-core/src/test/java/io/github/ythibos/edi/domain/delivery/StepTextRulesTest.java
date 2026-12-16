@@ -42,6 +42,14 @@ class StepTextRulesTest {
                 + " or `Test: Restart the gateway on the test server.` when the captain checks");
     }
 
+    @Test
+    void quotesTheRewriteOfAStepThatHoldsACodeSpanAsOneSpan() {
+        assertThat(gapsOf("Run `edi up` on the desktop so the core loads the new store.")).containsExactly(
+                "step 1 after the merge opens with neither `Test:` nor `Do:`,"
+                        + " so write `` Do: Run `edi up` on the desktop so the core loads the new store. `` when the captain acts,"
+                        + " or `` Test: Run `edi up` on the desktop so the core loads the new store. `` when the captain checks");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"above", "Below", "EARLIER", "previous", "the following", "The  following", "that directory", "this directory"})
     void refusesAStepThatPointsElsewhereWhateverTheCaseOfItsWord(String pointer) {

@@ -48,8 +48,7 @@ public final class StepTextRules {
             return Optional.empty();
         }
         return Optional.of(new StepGap(number, "opens with neither `" + StepKind.TEST.marker() + "` nor `" + StepKind.DO.marker() + "`",
-                "write `" + StepKind.DO.marker() + " " + step.text() + "` when the captain acts, or `" + StepKind.TEST.marker() + " " + step.text()
-                        + "` when the captain checks"));
+                "write " + markedAs(StepKind.DO, step) + " when the captain acts, or " + markedAs(StepKind.TEST, step) + " when the captain checks"));
     }
 
     private static Optional<StepGap> pointersElsewhere(int number, WrittenStep step) {
@@ -98,6 +97,10 @@ public final class StepTextRules {
                 .findFirst();
     }
 
+    private static String markedAs(StepKind kind, WrittenStep step) {
+        return CodeSpans.around(kind.marker() + " " + step.text());
+    }
+
     private static List<String> foundIn(Pattern pattern, String text) {
         return pattern.matcher(text).results().map(MatchResult::group).distinct().toList();
     }
@@ -115,7 +118,7 @@ public final class StepTextRules {
     }
 
     private static List<String> quotedEach(List<String> found) {
-        return found.stream().map(each -> "`" + each + "`").toList();
+        return found.stream().map(CodeSpans::around).toList();
     }
 
     private static long wordsIn(String prose) {

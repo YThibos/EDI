@@ -76,8 +76,8 @@ class DeliveryNoteTest {
                 """);
 
         assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly(
-                "Run the migration on the test server: ` psql -f migrate.sql > out.txt `",
-                "Add the lamp worker to the crew file: ` workers: - name: lamp `");
+                "Run the migration on the test server: `psql -f migrate.sql > out.txt`",
+                "Add the lamp worker to the crew file: `workers: - name: lamp`");
         assertThat(note.stepsAfterLanding()).allSatisfy(step -> assertThat(step.checklist()).isEmpty());
         assertThat(note.linesOutsideTheStepsFormat()).isEmpty();
     }
@@ -109,9 +109,32 @@ class DeliveryNoteTest {
                 """);
 
         assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly(
-                "Run the migration on the test server: ` psql -f migrate.sql `",
+                "Run the migration on the test server: `psql -f migrate.sql`",
                 "Restart the gateway on the test server.");
         assertThat(note.linesOutsideTheStepsFormat()).isEmpty();
+    }
+
+    @Test
+    void endsAnUnclosedFenceUnderAStepBeforeTheNextHeadingSoTheNoteKeepsItsSections() {
+        DeliveryNote note = DeliveryNote.of("""
+                ## After the merge
+
+                1. Do: Run the migration on the test server:
+                   ```bash
+                   psql -f migrate.sql
+                2. Do: Restart the gateway on the test server, as [the note says](#good-to-know-after-the-merge).
+
+                ## Good to know after the merge
+
+                - The laptop needs nothing.
+                """);
+
+        assertThat(note.statesTheStepsAfterLanding()).isTrue();
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly(
+                "Run the migration on the test server: `psql -f migrate.sql`",
+                "Restart the gateway on the test server, as [the note says](#good-to-know-after-the-merge).");
+        assertThat(note.goodToKnow()).containsExactly("The laptop needs nothing.");
+        assertThat(StepTextRules.gapsIn(note, List.of())).isEmpty();
     }
 
     @Test
@@ -125,7 +148,7 @@ class DeliveryNoteTest {
                 """);
 
         assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly(
-                "Run the migration on the test server: ` psql -f migrate.sql `");
+                "Run the migration on the test server: `psql -f migrate.sql`");
     }
 
     @Test
@@ -144,8 +167,8 @@ class DeliveryNoteTest {
                 """);
 
         assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly(
-                "Run the migration on the test server: ` psql -f migrate.sql `",
-                "Check the log on the test server: ` cat out.txt `");
+                "Run the migration on the test server: `psql -f migrate.sql`",
+                "Check the log on the test server: `cat out.txt`");
         assertThat(note.linesOutsideTheStepsFormat()).isEmpty();
         assertThat(StepTextRules.gapsIn(note, List.of())).isEmpty();
     }

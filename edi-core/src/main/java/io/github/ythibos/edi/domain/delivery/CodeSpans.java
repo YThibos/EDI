@@ -9,8 +9,10 @@ final class CodeSpans {
     }
 
     static String around(String code) {
-        String fence = String.valueOf(BACKTICK).repeat(longestRunOfBackticksIn(code) + 1);
-        return fence + " " + code + " " + fence;
+        int longestRun = longestRunOfBackticksIn(code);
+        String fence = String.valueOf(BACKTICK).repeat(longestRun + 1);
+        String padding = longestRun == 0 ? "" : " ";
+        return fence + padding + code + padding + fence;
     }
 
     static String removedFrom(String text) {
