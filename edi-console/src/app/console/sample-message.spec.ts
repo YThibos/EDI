@@ -7,7 +7,7 @@ describe('sampleMessage', () => {
       'Good news: the stardate header (EDI-31) is ready for your review: https://github.com/example-owner/harness/pull/42, ' +
         'and unlike the build cache, it knows what day it is. ;) All tests and the native build pass. ' +
         'Commander, D7 is still open: local or ship time for the header; I recommend ship time, as the console shows UTC everywhere else. ' +
-        'Your answer on D6 is what unblocked it. Shall I start the console colours (EDI-32) next? All systems nominal.',
+        'Your answer on D6 is what unblocked it. Shall I queue the console colours (EDI-32) next? All systems nominal.',
     );
   });
 
@@ -59,7 +59,7 @@ describe('sampleMessage', () => {
     expect(at(1)).not.toContain('console colours');
     expect(at(2)).toContain('The console colours are next in the queue.');
     expect(at(2)).not.toContain('?');
-    expect(at(4)).toContain('Shall I start the console colours (EDI-32) next? Two other pages print local time; I can scout them too.');
+    expect(at(4)).toContain('Shall I queue the console colours (EDI-32) next? Two other pages print local time; I can scout them too.');
     expect(at(5)).toContain('in that order, on your go.');
     expect(at(5)).not.toContain('Shall I');
   });
@@ -75,6 +75,7 @@ describe('sampleMessage', () => {
       const message = sampleMessage({ ...BALANCED, verbosity: 4, initiative }, 'good', 'Commander');
       expect(message).toContain('Next in the queue: EDI-32, the console colours.');
       expect(message).not.toMatch(/queue the console colours/i);
+      expect(message).toMatch(/start the console colours \(EDI-32\)/);
     }
   });
 

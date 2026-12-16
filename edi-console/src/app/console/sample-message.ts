@@ -64,7 +64,7 @@ function goodNews(levels: Levels, address: string): string {
       levels.verbosity >= 3 ? goodEvidence(levels) : null,
       humourAside(levels),
       levels.verbosity >= 5 ? 'The worker took 1h12m; the bundle grew by 0.4 kB, and nothing else waits on it.' : null,
-      levels.verbosity >= 4 ? 'Next in the queue: EDI-32, the console colours.' : null,
+      nextIsNamed(levels) ? 'Next in the queue: EDI-32, the console colours.' : null,
       addressedLater(goodDecision(levels), place, address),
       creditToTheCaptain(levels),
       offerBeyondTheAsk(levels),
@@ -213,6 +213,10 @@ function humourAside(levels: Levels): string | null {
   return levels.humour === 2 ? 'The header now knows what day it is, which is more than the build cache does.' : null;
 }
 
+function nextIsNamed(levels: Levels): boolean {
+  return levels.verbosity >= 4;
+}
+
 function addressedLater(sentence: string, place: AddressPlace, address: string): string {
   if (place === 'sentence') {
     return `${address}, ${lowerFirstWord(sentence)}`;
@@ -270,9 +274,13 @@ function creditToTheCaptain(levels: Levels): string | null {
 function offerBeyondTheAsk(levels: Levels): string | null {
   return atLevel(levels.initiative, {
     1: null,
-    2: levels.verbosity >= 4 ? null : 'The console colours are next in the queue.',
-    3: 'Shall I start the console colours (EDI-32) next?',
-    4: 'Shall I start the console colours (EDI-32) next? Two other pages print local time; I can scout them too.',
-    5: 'I can start the console colours (EDI-32), scout the two pages that print local time and draft their specs, in that order, on your go.',
+    2: nextIsNamed(levels) ? null : 'The console colours are next in the queue.',
+    3: `Shall I ${stepOnTheColours(levels)} the console colours (EDI-32) next?`,
+    4: `Shall I ${stepOnTheColours(levels)} the console colours (EDI-32) next? Two other pages print local time; I can scout them too.`,
+    5: `I can ${stepOnTheColours(levels)} the console colours (EDI-32), scout the two pages that print local time and draft their specs, in that order, on your go.`,
   });
+}
+
+function stepOnTheColours(levels: Levels): string {
+  return nextIsNamed(levels) ? 'start' : 'queue';
 }
