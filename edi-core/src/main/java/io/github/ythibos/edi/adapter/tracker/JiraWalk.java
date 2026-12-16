@@ -33,8 +33,8 @@ final class JiraWalk {
         List<String> through = new ArrayList<>();
         try {
             return walked(new Walk(settings, key, target, start, through));
-        } catch (Refusal | TrackerUnavailable failed) {
-            return new TicketWalk.Stopped(start.status(), through, reasonOf(failed));
+        } catch (Refusal refused) {
+            return new TicketWalk.Stopped(start.status(), through, reasonOf(refused));
         }
     }
 
@@ -59,8 +59,8 @@ final class JiraWalk {
         }
     }
 
-    private static String reasonOf(RuntimeException failure) {
-        String sentence = failure.getMessage();
+    private static String reasonOf(Refusal refused) {
+        String sentence = refused.getMessage();
         return sentence.endsWith(".") ? sentence.substring(0, sentence.length() - 1) : sentence;
     }
 

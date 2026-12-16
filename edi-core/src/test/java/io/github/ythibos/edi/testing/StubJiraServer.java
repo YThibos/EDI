@@ -40,6 +40,7 @@ public final class StubJiraServer implements AutoCloseable {
     private final Map<String, List<String>> transitionGraph = new LinkedHashMap<>();
     private final List<String> refusedTransitionTargets = new ArrayList<>();
     private final Map<String, List<JsonNode>> worklogs = new LinkedHashMap<>();
+    private final Map<String, Answer> failingTransitions = new LinkedHashMap<>();
     private Answer forced;
     private Answer afterStoringTheNextWorklog;
     private int lastNumber = 100;
@@ -88,6 +89,10 @@ public final class StubJiraServer implements AutoCloseable {
 
     public synchronized void answersNextWith(int status, String body) {
         forced = new Answer(status, body);
+    }
+
+    public synchronized void failsTheNextTransitionTo(String target, int status, String body) {
+        failingTransitions.put(target, new Answer(status, body));
     }
 
     public synchronized void storesTheNextWorklogButAnswersWith(int status, String body) {
@@ -279,6 +284,9 @@ public final class StubJiraServer implements AutoCloseable {
         String id = body.path("transition").path("id").asString();
         if (refusedTransitionTargets.contains(id)) {
             return new Answer(400, "{\"errorMessages\":[\"Transition " + id + " is not valid for this issue\"]}");
+        }
+        if (failingTransitions.containsKey(id)) {
+            return failingTransitions.remove(id);
         }
         String next = transitionGraph.isEmpty() ? WORKFLOW.get(Integer.parseInt(id)) : id;
         issues.put(issue.key(), new StubIssue(issue.key(), issue.summary(), next, issue.sprint(), issue.issueType()));
