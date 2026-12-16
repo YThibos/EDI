@@ -66,7 +66,7 @@ public class FollowTickets {
     public void follow(LoggedEvent event) {
         List<TicketUpdate> updates = updatesAfter(event);
         if (!updates.isEmpty()) {
-            followedTicketOf(event.task()).ifPresent(ticket -> updates.forEach(update -> updated(ticket, update, event)));
+            followedTicketOf(event.task()).ifPresent(ticket -> updated(ticket, updates, event));
         }
         worklogs.bookAfter(event);
     }
@@ -107,18 +107,28 @@ public class FollowTickets {
         return followed ? Optional.of(new FollowedTicket(task, key, project)) : Optional.empty();
     }
 
-    private void updated(FollowedTicket ticket, TicketUpdate update, LoggedEvent event) {
+    private void updated(FollowedTicket ticket, List<TicketUpdate> updates, LoggedEvent event) {
+        List<TicketUpdateRefused> refused = updates.stream().flatMap(update -> refusalOf(ticket, update, event).stream()).toList();
+        refused.forEach(refusals::recorded);
+    }
+
+    private Optional<TicketUpdateRefused> refusalOf(FollowedTicket ticket, TicketUpdate update, LoggedEvent event) {
         try {
-            Tracker tracker = trackers.serving(ticket.project());
-            switch (update) {
-                case SPRINT_PLACEMENT -> placedInTheSprint(tracker, ticket);
-                case LINK -> linked(tracker, ticket, event.text("url"));
-                case WORK_STARTED -> walkedTo(trackers.workingStatus(), tracker, ticket);
-                case READY_FOR_REVIEW -> walkedOnTo(trackers.readyForReviewStatus(), tracker, ticket);
-                case MERGED -> walkedOnTo(trackers.mergedStatus(), tracker, ticket);
-            }
+            applied(ticket, update, event);
+            return Optional.empty();
         } catch (Refusal refused) {
-            refusals.recorded(new TicketUpdateRefused(ticket.task().id(), ticket.key(), update.sentence(), refused.getMessage()));
+            return Optional.of(new TicketUpdateRefused(ticket.task().id(), ticket.key(), update.sentence(), refused.getMessage()));
+        }
+    }
+
+    private void applied(FollowedTicket ticket, TicketUpdate update, LoggedEvent event) {
+        Tracker tracker = trackers.serving(ticket.project());
+        switch (update) {
+            case SPRINT_PLACEMENT -> placedInTheSprint(tracker, ticket);
+            case LINK -> linked(tracker, ticket, event.text("url"));
+            case WORK_STARTED -> walkedTo(trackers.workingStatus(), tracker, ticket);
+            case READY_FOR_REVIEW -> walkedOnTo(trackers.readyForReviewStatus(), tracker, ticket);
+            case MERGED -> walkedOnTo(trackers.mergedStatus(), tracker, ticket);
         }
     }
 

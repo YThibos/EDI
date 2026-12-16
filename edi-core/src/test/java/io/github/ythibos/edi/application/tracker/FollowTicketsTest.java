@@ -142,6 +142,25 @@ class FollowTicketsTest {
     }
 
     @Test
+    void recordsARefusedUpdateOnceWhenAnotherUpdateOfTheSameEventMeetsAnOutage() throws IOException {
+        home.writing("config/machine.yaml", MachineFixture.LAPTOP.profile().replace("  readyForReviewStatus: In Review\n", ""));
+        home.jira().endsTheSprint();
+        WorkEvents.of(home, "fix-lamps").dispatchedTo(1, "feature/SVC-40").handedOver();
+        home.eventFollowers().followTheLog();
+
+        home.jira().startsTheSprint("Sprint 8");
+        home.jira().failsNextWith(new TrackerUnavailable("JIRA at tracker.example.org cannot be reached for the sprint of SVC-40: ConnectException."));
+        WorkEvents.of(home, "fix-lamps").readyForReview();
+        home.eventFollowers().followTheLog();
+        home.eventFollowers().followTheLog();
+
+        assertThat(home.jira().sprintOf("SVC-40")).isEqualTo("Sprint 8");
+        assertThat(home.eventTypesOf(LAMPS)).filteredOn("TicketUpdateRefused"::equals).hasSize(1);
+        assertThat(home.wakes().unacknowledged()).singleElement().satisfies(queued -> assertThat(queued.wake().detail())
+                .startsWith("the move into review of SVC-40: The machine profile names no tracker.readyForReviewStatus"));
+    }
+
+    @Test
     void neverTouchesAnEvergreenTicketOrAnEdiNativeKey() {
         WorkEvents.of(home, "plan-week").dispatchedTo(1, "chore/SVC-1").deliveredAsADraft().handedOver().readyForReview().merged();
         WorkEvents.of(home, "fit-lamp").dispatchedTo(1, "feature/HRN-3").deliveredAsADraft().handedOver().readyForReview().merged();
@@ -184,7 +203,7 @@ class FollowTicketsTest {
 
         home.eventFollowers().followTheLog();
 
-        assertThat(home.eventTypesOf(LAMPS)).containsSubsequence("TicketUpdateRefused", "TicketTransitioned");
+        assertThat(home.eventTypesOf(LAMPS)).containsSubsequence("TicketTransitioned", "TicketUpdateRefused");
         assertThat(home.wakes().unacknowledged()).singleElement().satisfies(queued -> {
             assertThat(queued.wake().kind()).isEqualTo(WakeKind.TICKET_REFUSED);
             assertThat(queued.wake().detail()).isEqualTo("the sprint placement of SVC-40: several SVC sprints are active (Sprint 7, Hotfixes), so SVC-40"
