@@ -25,7 +25,7 @@ record PrimaryLaunch(String session, Path directory, Path settings, String launc
     }
 
     List<String> claude() {
-        List<String> command = new ArrayList<>(List.of("claude", "--settings", settings.toString()));
+        List<String> command = new ArrayList<>(List.of("claude", "--settings", settings.toString(), "--name", session));
         if (resumedSession != null) {
             command.addAll(List.of("--resume", resumedSession.toString()));
         }
