@@ -695,10 +695,8 @@ class ApiTest {
         HttpResponse<String> presence = get("/api/presence", JSON);
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
 
-        assertThat(afterQuiet.statusCode()).isEqualTo(204);
-        assertThat(afterQuiet.body()).isEmpty();
-        assertThat(afterAway.statusCode()).isEqualTo(204);
-        assertThat(afterAway.body()).isEmpty();
+        assertThat(digestIn(afterQuiet)).startsWith("Your voice in this reply: ").doesNotContain("Which lamp?");
+        assertThat(digestIn(afterAway)).startsWith("Your voice in this reply: ").doesNotContain("Which lamp?");
         assertThat(presence.body()).contains("\"mode\":\"present\"");
     }
 
