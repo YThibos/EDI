@@ -4,7 +4,7 @@ import { fromEvent } from 'rxjs';
 
 import { refusalOf } from './answer-sentence';
 import { ConsoleApi } from './console-api';
-import { Levels, PersonalityShown, PresetShown, SCALES, Scale, sameLevels } from './personality';
+import { HIGHEST_LEVEL, LOWEST_LEVEL, Levels, PersonalityShown, PresetShown, SCALES, Scale, sameLevels, shareOfTheRange } from './personality';
 import { News, railChanges, sampleMessage } from './sample-message';
 
 @Component({
@@ -19,6 +19,9 @@ export class PersonalityDesk {
   private readonly api = inject(ConsoleApi);
 
   protected readonly scales = SCALES;
+  protected readonly lowest = LOWEST_LEVEL;
+  protected readonly highest = HIGHEST_LEVEL;
+  protected readonly shareOfTheRange = shareOfTheRange;
   protected readonly kept = signal<PersonalityShown | null>(null);
   protected readonly draft = signal<Levels | null>(null);
   protected readonly news = signal<News>('good');

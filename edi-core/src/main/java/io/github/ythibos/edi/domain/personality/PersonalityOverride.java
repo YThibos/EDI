@@ -7,10 +7,10 @@ import java.util.Map;
 public record PersonalityOverride(Map<Scale, Level> levels) implements PersonalityChange {
 
     public static final PersonalityOverride SHIPPED_DEMO = new PersonalityOverride(Map.of(
-            Scale.FORMALITY, Level.of(7),
+            Scale.FORMALITY, Level.of(4),
             Scale.HUMOUR, Level.of(3),
-            Scale.VERBOSITY, Level.of(5),
-            Scale.FLAVOUR, Level.of(7)));
+            Scale.VERBOSITY, Level.of(3),
+            Scale.FLAVOUR, Level.of(4)));
 
     public PersonalityOverride {
         EnumMap<Scale, Level> inScaleOrder = new EnumMap<>(Scale.class);

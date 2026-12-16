@@ -50,7 +50,7 @@ final class PersonalitySection {
         }
         JsonNode demo = demos.getFirst();
         if (!demo.isObject()) {
-            throw new IllegalArgumentException(NAME + "." + DEMO + " holds the scales a demo overrides, such as formality: 7.");
+            throw new IllegalArgumentException(NAME + "." + DEMO + " holds the scales a demo overrides, such as formality: 4.");
         }
         return levelsIn(demo, NAME + "." + DEMO);
     }
@@ -79,7 +79,8 @@ final class PersonalitySection {
 
     private static Level levelOf(JsonNode written, String path) {
         if (!written.isIntegralNumber() || !Level.admits(written.asInt())) {
-            throw new IllegalArgumentException(path + " holds " + written + ", which is not a level from 0 to 10.");
+            throw new IllegalArgumentException(path + " holds " + written
+                    + ", which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
         }
         return Level.of(written.asInt());
     }
