@@ -47,13 +47,13 @@ Each task is pushed once, and the text goes through the same vocabulary check as
 
 `edi tracker walk <KEY> "<state>"` moves a ticket to a state with one call, as the primary only.
 JIRA offers no direct move between distant states, so the walk takes the shortest path through the transitions the tracker offers, learning each issue type's workflow as it goes and keeping what it learnt in the store ([trackers-and-time-booking](decisions/trackers-and-time-booking.md)).
-A step the tracker refuses stops the walk, and the refusal names the steps taken.
+A step the tracker refuses stops the walk, and the refusal names the steps taken; a tracker that cannot be reached or answers with a server error ends the walk with that error.
 
 `edi tracker drift <project>` lists the tickets whose state disagrees with the repository: work merged while the ticket is before its merged state, a story or bug in Done before its work reached the project's `production` branch, a ticket in a review state with no open request, and a ticket in an implemented state with no commit on the base branch.
 A check the profile or the project's registry entry gives no means to make is listed under "Not checked", never passed in silence.
 
 ```sh
-edi tracker walk EXAMPLE-7 "Ready For Prd"          # the shortest path, step by step, stopping with the steps taken if one fails
+edi tracker walk EXAMPLE-7 "Ready For Prd"          # the shortest path, step by step, stopping with the steps taken if one is refused
 edi tracker drift example-service                    # tickets that disagree with the repository, and the checks it could not make
 ```
 
