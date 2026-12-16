@@ -35,7 +35,7 @@ class PrimaryWindowTest {
                 "-e", "EDI_HOME=/edi/home",
                 "sh", "-c", THE_SCRIPT, "edi-primary", "/edi/home/state/primary-launch.handover", "edi-261028-0737",
                 "env", "EDI_PRIMARY_LAUNCH=edi-up",
-                "claude", "--settings", "/edi/home/settings.json",
+                "claude", "--settings", "/edi/home/settings.json", "--name", "edi-261028-0737",
                 ";", "set-option", "-t", "edi-261028-0737", "set-titles", "on",
                 ";", "set-option", "-t", "edi-261028-0737", "set-titles-string", "#S");
     }
@@ -63,7 +63,7 @@ class PrimaryWindowTest {
                 "-e", "EDI_HOME=/edi/home",
                 "sh", "-c", THE_SCRIPT, "edi-primary", "/edi/home/state/primary-launch.handover", "edi-261028-0737",
                 "env", "EDI_PRIMARY_LAUNCH=edi-up",
-                "claude", "--settings", "/edi/home/settings.json",
+                "claude", "--settings", "/edi/home/settings.json", "--name", "edi-261028-0737",
                 "--resume", "0f6c3b2a-0000-4000-8000-00000000c0de",
                 ";", "set-option", "-t", "edi-261028-0737", "set-titles", "on",
                 ";", "set-option", "-t", "edi-261028-0737", "set-titles-string", "#S");
