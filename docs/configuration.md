@@ -120,7 +120,7 @@ Without the section EDI speaks Balanced and offers the presets in the next sessi
 `edi personality` shows the personality, and `/personality` changes it in the primary session, as the console's personality desk does ([console-and-boards](console-and-boards.md)); the core rewrites only the section and keeps the rest of the file as written.
 
 ```sh
-edi personality                           # the personality, the address word and the bad-news levels
+edi personality                           # the levels in sentences and a table, the address word and how bad news is worded
 edi personality humour 2 formality 5      # changes two scales and keeps the change
 edi personality plain                     # chooses a preset: balanced, plain or demo
 ```
