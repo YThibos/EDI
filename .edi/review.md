@@ -11,6 +11,11 @@ docs/verification/ owns live evidence about the external tools EDI drives, each 
 README.md owns what EDI is and how to build it.
 Code carries no explanatory comments; a decision record names the classes it governs instead.
 Tracked files never hold anything about a particular person, employer or machine.
+Flag a change that trades quality for speed or cost, such as a shortcut, a "good enough for now" or a workaround kept for convenience.
+Flag configuration that is dead or off by default and kept just in case.
+Flag legacy, deprecated or "formerly" code or prose: before 1.0.0 nothing is kept for an older shape, and no prose says what a thing used to be.
+Flag a `-SNAPSHOT` dependency in work bound for a push; a reactor's own version is the one exception.
+Flag a version pinned or capped by a rule, such as a ceiling, an exclusion or an upper bound that holds a dependency back.
 
 ## `docs/decisions/**`
 
@@ -20,3 +25,10 @@ Flag a record that holds a preference, an answer or an operating rule rather tha
 ## `**/*.java`
 
 Code carries no explanatory comments; only licence headers, suppression justifications and TODO or FIXME lines that carry an EDI key are allowed.
+
+## `**/*.java`, `**/*.ts`
+
+Flag a method that is long or does more than one thing, or one that mixes levels of abstraction.
+Flag a public method that does not read as a table of contents, a sequence of named steps with the detail in the methods below.
+Flag a private helper placed above a caller, or out of the order in which the callers first use the helpers, so that the file does not read depth-first from top to bottom.
+Flag a mapping that has business meaning and is left inline instead of extracted into a well-named method, even when it is one line.
