@@ -90,6 +90,19 @@ class PersonalityTextTest {
     }
 
     @Test
+    void addressesTheCaptainInTheExamplesByTheWordTheCaptainChose() {
+        CaptainAddress skipper = new CaptainAddress("Skipper");
+
+        assertThat(text.lines(new PersonalityInForce(skipper, BRIDGE, NO_DEMO)))
+                .contains("Formality - the bridge register: formal words, the address word opening;"
+                        + " for example \"Skipper, the stardate header is complete and awaits your review: <link>.\".");
+        assertThat(text.lines(new PersonalityInForce(skipper, chosen(Personality.of(2, 2, 3, 4, 3, 4, 3, 4, 4)), NO_DEMO)))
+                .contains("Formality - relaxed: contractions in full sentences, the address word rare and closing;"
+                        + " for example \"The header's ready for your review: <link>, Skipper.\".")
+                .noneMatch(line -> line.contains("Commander"));
+    }
+
+    @Test
     void speaksWithTheDemoOverrideWhileADemoHolds() {
         List<String> lines = text.lines(new PersonalityInForce(CaptainAddress.DEFAULT, BRIDGE, true));
 

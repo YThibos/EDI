@@ -43,7 +43,7 @@ public class PersonalityText implements TextPresenter<PersonalityInForce> {
     public List<String> lines(PersonalityInForce personality) {
         List<String> lines = new ArrayList<>(List.of(introLine(personality)));
         lines.addAll(choiceToOffer(personality));
-        lines.addAll(scaleSentences(personality.speaking()));
+        lines.addAll(scaleSentences(personality.speaking(), personality.address()));
         lines.add(addressLine(personality.address(), personality.speaking().addressing()));
         lines.add(badNewsLine(personality.speaking()));
         return lines;
@@ -71,17 +71,21 @@ public class PersonalityText implements TextPresenter<PersonalityInForce> {
                 : List.of("No personality is chosen yet, so Balanced applies: offer the captain the presets in this session (edi-personality).");
     }
 
-    private static List<String> scaleSentences(Personality personality) {
-        return Arrays.stream(Scale.values()).map(scale -> scaleSentence(scale, personality.levelOf(scale))).toList();
+    private static List<String> scaleSentences(Personality personality, CaptainAddress address) {
+        return Arrays.stream(Scale.values()).map(scale -> scaleSentence(scale, personality.levelOf(scale), address)).toList();
     }
 
-    private static String scaleSentence(Scale scale, Level level) {
+    private static String scaleSentence(Scale scale, Level level, CaptainAddress address) {
         LevelDescription description = scale.description().at(level);
-        return capitalised(scale.word()) + " - " + description.words() + "; for example \"" + description.exampleAsSaid() + "\".";
+        return capitalised(scale.word()) + " - " + description.words() + "; for example \"" + exampleSaidTo(description, address) + "\".";
     }
 
     private static String capitalised(String word) {
         return word.substring(0, 1).toUpperCase(Locale.ROOT) + word.substring(1);
+    }
+
+    private static String exampleSaidTo(LevelDescription description, CaptainAddress address) {
+        return description.exampleAsSaid().replace(CaptainAddress.DEFAULT.word(), address.word());
     }
 
     private static String addressLine(CaptainAddress address, Addressing addressing) {
