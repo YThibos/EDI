@@ -18,12 +18,12 @@
                 <label class="sr-slider__name" [for]="'sr-scale-' + entry.scale">{{ entry.name }}</label>
                 <input
                   type="range"
-                  min="0"
-                  max="10"
+                  [min]="lowest"
+                  [max]="highest"
                   step="1"
                   [id]="'sr-scale-' + entry.scale"
                   [value]="draft[entry.scale]"
-                  [style.--level]="draft[entry.scale] / 10"
+                  [style.--level]="shareOfTheRange(draft[entry.scale])"
                   (input)="slide(entry.scale, $any($event.target).value)"
                 />
                 <output class="sr-slider__level" [attr.for]="'sr-scale-' + entry.scale">{{ draft[entry.scale] }}</output>

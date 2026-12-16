@@ -2,14 +2,14 @@ package io.github.ythibos.edi.domain.personality;
 
 public record Level(int value) {
 
-    private static final int LOWEST_VALUE = 0;
-    private static final int HIGHEST_VALUE = 10;
+    private static final int LOWEST_VALUE = 1;
+    private static final int HIGHEST_VALUE = 5;
 
     public static final Level LOWEST = new Level(LOWEST_VALUE);
 
     public Level {
         if (!admits(value)) {
-            throw new IllegalArgumentException("A personality level runs from 0 to 10, not " + value + ".");
+            throw new IllegalArgumentException("A personality level runs from 1 to 5, not " + value + ".");
         }
     }
 
@@ -25,7 +25,7 @@ public record Level(int value) {
         try {
             return of(Integer.parseInt(written.strip()));
         } catch (NumberFormatException notANumber) {
-            throw new IllegalArgumentException("A personality level is a whole number from 0 to 10, not " + written + ".");
+            throw new IllegalArgumentException("A personality level is a whole number from 1 to 5, not " + written + ".");
         }
     }
 
@@ -37,7 +37,7 @@ public record Level(int value) {
         return value < floor.value ? floor : this;
     }
 
-    double shareOfTheHighest() {
-        return (double) value / HIGHEST_VALUE;
+    double shareOfTheRange() {
+        return (double) (value - LOWEST_VALUE) / (HIGHEST_VALUE - LOWEST_VALUE);
     }
 }

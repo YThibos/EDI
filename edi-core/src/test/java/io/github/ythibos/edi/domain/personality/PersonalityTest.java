@@ -11,36 +11,42 @@ import org.junit.jupiter.api.Test;
 
 class PersonalityTest {
 
-    private static final Personality BRIDGE = Personality.of(2, 10, 5, 6, 5, 7, 5, 6, 6);
+    private static final Personality BRIDGE = Personality.of(2, 5, 3, 4, 3, 4, 3, 4, 4);
 
     @Test
-    void setsEveryScaleFromZeroToTen() {
-        assertThat(BRIDGE.levelOf(Scale.FORMALITY)).isEqualTo(Level.of(10));
-        assertThatThrownBy(() -> Level.of(11)).hasMessage("A personality level runs from 0 to 10, not 11.");
+    void setsEveryScaleFromOneToFive() {
+        assertThat(BRIDGE.levelOf(Scale.FORMALITY)).isEqualTo(Level.of(5));
+        assertThatThrownBy(() -> Level.of(0)).hasMessage("A personality level runs from 1 to 5, not 0.");
+        assertThatThrownBy(() -> Level.of(6)).hasMessage("A personality level runs from 1 to 5, not 6.");
         assertThatThrownBy(() -> new Personality(Map.of(Scale.HUMOUR, Level.of(2))))
                 .hasMessage("A personality sets every scale; this one lacks formality, verbosity, warmth, directness, initiative, depth, enthusiasm, flavour.");
     }
 
     @Test
     void bringsBadNewsWithoutHumourOrEnthusiasmAndWithDirectness() {
-        assertThat(BRIDGE.forBadNews()).isEqualTo(Personality.of(0, 10, 5, 6, 7, 7, 5, 0, 3));
-        assertThat(Personality.of(9, 4, 1, 8, 9, 2, 6, 10, 2).forBadNews()).isEqualTo(Personality.of(0, 4, 3, 8, 9, 2, 6, 0, 2));
+        assertThat(BRIDGE.forBadNews()).isEqualTo(Personality.of(1, 5, 3, 4, 4, 4, 3, 1, 2));
+        assertThat(Personality.of(5, 2, 1, 4, 5, 1, 3, 5, 1).forBadNews()).isEqualTo(Personality.of(1, 2, 2, 4, 5, 1, 3, 1, 1));
         assertThat(Preset.PLAIN.personality().forBadNews()).isEqualTo(Preset.PLAIN.personality());
     }
 
     @Test
     void takesTheLevelsAnOverrideNamesAndKeepsTheRest() {
-        assertThat(BRIDGE.overriddenBy(PersonalityOverride.SHIPPED_DEMO)).isEqualTo(Personality.of(3, 7, 5, 6, 5, 7, 5, 6, 7));
+        assertThat(BRIDGE.overriddenBy(PersonalityOverride.SHIPPED_DEMO)).isEqualTo(Personality.of(3, 4, 3, 4, 3, 4, 3, 4, 4));
+    }
+
+    @Test
+    void setsTheMiddleOfEveryScaleWhenBalanced() {
+        assertThat(Preset.BALANCED.personality().levels().values()).containsOnly(Level.of(3));
     }
 
     @Test
     void speaksBalancedUntilTheCaptainChoosesAndOverridesItForADemo() {
-        CaptainsPersonality chosen = CaptainsPersonality.UNCHOSEN.changedBy(PersonalityChange.parse(List.of("humour", "6")));
+        CaptainsPersonality chosen = CaptainsPersonality.UNCHOSEN.changedBy(PersonalityChange.parse(List.of("humour", "4")));
 
         assertThat(CaptainsPersonality.UNCHOSEN.isChosen()).isFalse();
         assertThat(CaptainsPersonality.UNCHOSEN.speaking(false)).isEqualTo(Preset.BALANCED.personality());
-        assertThat(chosen).isEqualTo(new CaptainsPersonality(Optional.of(Personality.of(6, 5, 5, 4, 6, 5, 5, 3, 5)), PersonalityOverride.SHIPPED_DEMO));
-        assertThat(chosen.speaking(true)).isEqualTo(Personality.of(3, 7, 5, 4, 6, 5, 5, 3, 7));
+        assertThat(chosen).isEqualTo(new CaptainsPersonality(Optional.of(Personality.of(4, 3, 3, 3, 3, 3, 3, 3, 3)), PersonalityOverride.SHIPPED_DEMO));
+        assertThat(chosen.speaking(true)).isEqualTo(Personality.of(3, 4, 3, 3, 3, 3, 3, 3, 4));
         assertThat(chosen.changedBy(Preset.PLAIN).own()).isEqualTo(Preset.PLAIN.personality());
     }
 }

@@ -323,15 +323,15 @@ class NativeSmokeIT {
 
     @Test
     void theCommandChangesAndKeepsThePersonality() throws Exception {
-        CommandRun changed = edi("", "personality", "humour", "2", "formality", "10");
+        CommandRun changed = edi("", "personality", "humour", "2", "formality", "5");
         CommandRun shown = edi("", "personality");
-        CommandRun refused = edi("", "personality", "humour", "11");
+        CommandRun refused = edi("", "personality", "humour", "6");
 
-        assertThat(changed.output()).startsWith("Personality: humour 2, formality 10, verbosity 5,").contains("\nBad news: humour 0, formality 10,");
+        assertThat(changed.output()).startsWith("Personality: humour 2, formality 5, verbosity 3,").contains("\nBad news: humour 1, formality 5,");
         assertThat(shown.output()).isEqualTo(changed.output());
-        assertThat(Files.readString(home.resolve("config/personal.yaml"))).startsWith("edi-personality:\n  humour: 2\n  formality: 10\n");
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).startsWith("edi-personality:\n  humour: 2\n  formality: 5\n");
         assertThat(refused.exitCode()).isNotZero();
-        assertThat(refused.output()).contains("A personality level runs from 0 to 10, not 11.");
+        assertThat(refused.output()).contains("A personality level runs from 1 to 5, not 6.");
     }
 
     @Test

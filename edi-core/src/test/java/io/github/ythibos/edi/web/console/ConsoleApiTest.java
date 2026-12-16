@@ -534,7 +534,7 @@ class ConsoleApiTest {
     @Test
     void showsAndKeepsThePersonalityFromTheConsoleThroughTheSameCoreAsEdiPersonality() throws Exception {
         String cookie = signedInCookie();
-        String change = "{\"change\":[\"humour\",\"2\",\"formality\",\"10\"]}";
+        String change = "{\"change\":[\"humour\",\"2\",\"formality\",\"5\"]}";
 
         HttpResponse<String> shown = send(withTheCookie("/api/personality", cookie, JSON).GET());
         HttpResponse<String> withoutHeader = send(withTheCookie("/api/personality", cookie, JSON).header("Content-Type", JSON)
@@ -545,13 +545,15 @@ class ConsoleApiTest {
         HttpResponse<String> toAnyone = send(withTheHomeToken("/api/personality", "*/*").GET());
 
         assertThat(shown.statusCode()).isEqualTo(200);
-        assertThat(shown.body()).startsWith("{\"address\":\"Commander\",\"chosen\":false,\"demoHolds\":false,\"levels\":{\"humour\":3,\"formality\":5,"
-                + "\"verbosity\":5,\"warmth\":4,\"directness\":6,\"initiative\":5,\"depth\":5,\"enthusiasm\":3,\"flavour\":5},")
-                .contains("\"presets\":[{\"name\":\"Balanced\",", "{\"name\":\"Plain\",\"levels\":{\"humour\":0,", "{\"name\":\"Demo\",");
+        assertThat(shown.body()).startsWith("{\"address\":\"Commander\",\"chosen\":false,\"demoHolds\":false,\"levels\":{\"humour\":3,\"formality\":3,"
+                + "\"verbosity\":3,\"warmth\":3,\"directness\":3,\"initiative\":3,\"depth\":3,\"enthusiasm\":3,\"flavour\":3},")
+                .contains("\"presets\":[{\"name\":\"Balanced\",", "{\"name\":\"Plain\",\"levels\":{\"humour\":1,", "{\"name\":\"Demo\",",
+                        "\"scales\":[{\"scale\":\"humour\",\"slot\":\"the aside, and from level 3 the news sentence itself\",\"levels\":[{\"level\":1,",
+                        "{\"scale\":\"flavour\",\"slot\":\"the frame around the message\",");
         assertThat(withoutHeader.statusCode()).isEqualTo(403);
         assertThat(kept.statusCode()).isEqualTo(200);
-        assertThat(kept.body()).contains("\"chosen\":true", "\"levels\":{\"humour\":2,\"formality\":10,\"verbosity\":5,");
-        assertThat(told.body()).startsWith("Personality: humour 2, formality 10, verbosity 5,");
+        assertThat(kept.body()).contains("\"chosen\":true", "\"levels\":{\"humour\":2,\"formality\":5,\"verbosity\":3,");
+        assertThat(told.body()).startsWith("Personality: humour 2, formality 5, verbosity 3,");
         assertThat(toAnyone.statusCode()).isEqualTo(200);
     }
 

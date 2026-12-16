@@ -172,7 +172,7 @@ class ClaudeLayerCommandsTest {
     void showsAndChangesThePersonality() {
         edi("", "personality");
         StubCore.Request shown = core.received();
-        edi("", "personality", "humour", "6", "formality", "8");
+        edi("", "personality", "humour", "2", "formality", "4");
         StubCore.Request changed = core.received();
         edi("", "personality", "plain");
         StubCore.Request preset = core.received();
@@ -180,7 +180,7 @@ class ClaudeLayerCommandsTest {
         assertThat(shown.method()).isEqualTo("GET");
         assertThat(shown.target()).isEqualTo("/api/personality");
         assertThat(changed.target()).isEqualTo("/api/personality");
-        assertThat(changed.body()).isEqualTo("{\"change\":[\"humour\",\"6\",\"formality\",\"8\"]}");
+        assertThat(changed.body()).isEqualTo("{\"change\":[\"humour\",\"2\",\"formality\",\"4\"]}");
         assertThat(preset.body()).isEqualTo("{\"change\":[\"plain\"]}");
     }
 

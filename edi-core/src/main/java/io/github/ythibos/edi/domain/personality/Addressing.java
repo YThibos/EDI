@@ -6,8 +6,8 @@ import java.util.Optional;
 public record Addressing(Level formality) {
 
     private static final double SHARE_OF_FORMALITY = 0.6;
-    private static final int BRIDGE_REGISTER_FROM = 8;
-    private static final int CLOSING_TAG_PREFERRED_UP_TO = 3;
+    private static final int BRIDGE_REGISTER_FROM = 5;
+    private static final int CLOSING_TAG_PREFERRED_UP_TO = 2;
 
     static Addressing at(Level formality) {
         return new Addressing(formality);
@@ -36,7 +36,7 @@ public record Addressing(Level formality) {
     }
 
     private double chanceIn(MessageContext context) {
-        double chanceInAPlainMessage = SHARE_OF_FORMALITY * formality.shareOfTheHighest();
+        double chanceInAPlainMessage = SHARE_OF_FORMALITY * formality.shareOfTheRange();
         return 1 - Math.pow(1 - chanceInAPlainMessage, context.weight());
     }
 }

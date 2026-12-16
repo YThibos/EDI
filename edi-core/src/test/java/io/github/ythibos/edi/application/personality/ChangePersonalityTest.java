@@ -29,9 +29,9 @@ class ChangePersonalityTest {
 
     @Test
     void keepsEveryChangeInThePersonalConfiguration() throws IOException {
-        PersonalityInForce changed = home.changePersonality().change(PersonalityChange.parse(List.of("humour", "2", "formality", "10")));
+        PersonalityInForce changed = home.changePersonality().change(PersonalityChange.parse(List.of("humour", "2", "formality", "5")));
 
-        assertThat(changed.speaking()).isEqualTo(Personality.of(2, 10, 5, 4, 6, 5, 5, 3, 5));
+        assertThat(changed.speaking()).isEqualTo(Personality.of(2, 5, 3, 3, 3, 3, 3, 3, 3));
         assertThat(changed.captains().isChosen()).isTrue();
         assertThat(home.personalityQuery().current()).isEqualTo(changed);
         assertThat(Files.readString(home.home().personalConfiguration())).startsWith("identity:\n  address: Skipper\nedi-personality:\n  humour: 2\n");
@@ -39,14 +39,14 @@ class ChangePersonalityTest {
 
     @Test
     void speaksWithTheDemoOverrideOnlyWhileTheDemoHolds() {
-        home.changePersonality().change(PersonalityChange.parse(List.of("formality", "10")));
+        home.changePersonality().change(PersonalityChange.parse(List.of("formality", "5")));
 
         home.changePresence().demo();
         PersonalityInForce duringTheDemo = home.personalityQuery().current();
         home.changePresence().demoOff();
 
         assertThat(duringTheDemo.demoHolds()).isTrue();
-        assertThat(duringTheDemo.speaking()).isEqualTo(Personality.of(3, 7, 5, 4, 6, 5, 5, 3, 7));
-        assertThat(home.personalityQuery().current().speaking()).isEqualTo(Personality.of(3, 10, 5, 4, 6, 5, 5, 3, 5));
+        assertThat(duringTheDemo.speaking()).isEqualTo(Personality.of(3, 4, 3, 3, 3, 3, 3, 3, 4));
+        assertThat(home.personalityQuery().current().speaking()).isEqualTo(Personality.of(3, 5, 3, 3, 3, 3, 3, 3, 3));
     }
 }
