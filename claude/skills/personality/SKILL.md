@@ -13,7 +13,7 @@ user-invocable: true
 ## Plain `/personality`
 
 1. Run `edi personality`.
-2. Answer with one line in the current personality, then a table of scale, level and the level's words from `edi-personality`, and the address and bad-news lines verbatim.
+2. Answer with one line in the current personality, then the table of scale, level and words that `edi personality` prints, and its address and bad-news sentences verbatim.
 
 ## `/personality <scale> <level>` or `/personality <preset>`
 
