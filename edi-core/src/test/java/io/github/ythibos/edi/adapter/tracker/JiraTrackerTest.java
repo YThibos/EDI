@@ -160,6 +160,29 @@ class JiraTrackerTest {
     }
 
     @Test
+    void booksNothingAgainWhenARetryFindsTheWorklogJiraStoredBeforeAnsweringWithATimeout() {
+        Worklog worklog = new Worklog(Duration.ofMinutes(47), ZonedDateTime.of(2026, 11, 2, 9, 5, 0, 0, ZoneId.of("Europe/Brussels")), "Fit the harbour lamps");
+        jira.storesTheNextWorklogButAnswersWith(504, "{\"errorMessages\":[\"Gateway timeout\"]}");
+
+        assertThatThrownBy(() -> tracker.book(LAMPS, worklog)).isInstanceOf(TrackerUnavailable.class);
+        tracker.book(LAMPS, worklog);
+
+        assertThat(jira.worklogsOf("SVC-40")).hasSize(1);
+        assertThat(jira.exchanges().getLast().method()).isEqualTo("GET");
+    }
+
+    @Test
+    void postsNoWorklogTheTicketAlreadyHoldsAsAfterACrashBeforeItsBookingWasRecordedButPostsAnotherOne() {
+        ZonedDateTime nineFive = ZonedDateTime.of(2026, 11, 2, 9, 5, 0, 0, ZoneId.of("Europe/Brussels"));
+        tracker.book(LAMPS, new Worklog(Duration.ofMinutes(47), nineFive, "Fit the harbour lamps"));
+
+        tracker.book(LAMPS, new Worklog(Duration.ofMinutes(47), nineFive.withZoneSameInstant(ZoneId.of("UTC")), "Fit the harbour lamps"));
+        tracker.book(LAMPS, new Worklog(Duration.ofMinutes(12), nineFive.plusHours(3), "Fit the harbour lamps"));
+
+        assertThat(jira.worklogsOf("SVC-40")).extracting(booked -> booked.path("timeSpentSeconds").asLong()).containsExactly(2820L, 720L);
+    }
+
+    @Test
     void listsEveryTicketOfAProjectPageByPageWithItsIssueType() {
         jira.holdingOfType("SVC-42", "Harbour fog", "In Progress", "Bug");
         IntStream.rangeClosed(200, 429).forEach(number -> jira.holding("SVC-" + number, "Buoy " + number, "To Do"));

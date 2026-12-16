@@ -1,6 +1,8 @@
 package io.github.ythibos.edi.adapter.tracker;
 
+import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,6 +40,7 @@ public class JiraTracker implements Tracker {
     private static final String AGILE = "/rest/agile/1.0";
     private static final String TICKET_FIELDS = "summary,status";
     private static final int TICKETS_PER_PAGE = 100;
+    private static final int WORKLOGS_PER_PAGE = 100;
     private static final DateTimeFormatter WORKLOG_START = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSZ");
 
     private final MachineProfile machine;
@@ -167,11 +170,43 @@ public class JiraTracker implements Tracker {
 
     @Override
     public void book(WorkKey key, Worklog worklog) {
+        TrackerSettings settings = settings();
+        if (!isAlreadyOn(settings, key, worklog)) {
+            posted(settings, key, worklog);
+        }
+    }
+
+    private boolean isAlreadyOn(TrackerSettings settings, WorkKey key, Worklog worklog) {
+        return worklogsOf(settings, key).stream().anyMatch(booked -> isTheSameBooking(booked, worklog));
+    }
+
+    private List<JsonNode> worklogsOf(TrackerSettings settings, WorkKey key) {
+        List<JsonNode> worklogs = new ArrayList<>();
+        int total;
+        do {
+            JsonNode page = calls.read(settings, API + "/issue/" + key + "/worklog",
+                    Map.of("startAt", String.valueOf(worklogs.size()), "maxResults", String.valueOf(WORKLOGS_PER_PAGE)), "the worklogs of " + key);
+            page.path("worklogs").valueStream().forEach(worklogs::add);
+            total = page.path("total").asInt(0);
+            if (page.path("worklogs").isEmpty() && worklogs.size() < total) {
+                throw new TrackerUnavailable("JIRA ended its list of the worklogs of " + key + " at " + worklogs.size() + " of " + total + ".");
+            }
+        } while (worklogs.size() < total);
+        return worklogs;
+    }
+
+    private static boolean isTheSameBooking(JsonNode booked, Worklog worklog) {
+        return booked.path("timeSpentSeconds").asLong() == worklog.spent().toSeconds()
+                && OffsetDateTime.parse(booked.path("started").asString(), WORKLOG_START).toInstant().truncatedTo(ChronoUnit.MINUTES)
+                        .equals(worklog.started().toInstant().truncatedTo(ChronoUnit.MINUTES));
+    }
+
+    private void posted(TrackerSettings settings, WorkKey key, Worklog worklog) {
         ObjectNode entry = json.createObjectNode()
                 .put("started", WORKLOG_START.format(worklog.started()))
                 .put("timeSpentSeconds", worklog.spent().toSeconds())
                 .put("comment", worklog.comment());
-        calls.write(settings(), "POST", API + "/issue/" + key + "/worklog", entry, "the worklog of " + worklog.minutes() + " minutes on " + key);
+        calls.write(settings, "POST", API + "/issue/" + key + "/worklog", entry, "the worklog of " + worklog.minutes() + " minutes on " + key);
     }
 
     private TrackerSettings settings() {

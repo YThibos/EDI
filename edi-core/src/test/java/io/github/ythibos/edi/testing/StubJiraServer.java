@@ -39,7 +39,9 @@ public final class StubJiraServer implements AutoCloseable {
     private final Map<Long, String> activeSprints = new LinkedHashMap<>();
     private final Map<String, List<String>> transitionGraph = new LinkedHashMap<>();
     private final List<String> refusedTransitionTargets = new ArrayList<>();
+    private final Map<String, List<JsonNode>> worklogs = new LinkedHashMap<>();
     private Answer forced;
+    private Answer afterStoringTheNextWorklog;
     private int lastNumber = 100;
 
     private StubJiraServer(String token) throws IOException {
@@ -86,6 +88,14 @@ public final class StubJiraServer implements AutoCloseable {
 
     public synchronized void answersNextWith(int status, String body) {
         forced = new Answer(status, body);
+    }
+
+    public synchronized void storesTheNextWorklogButAnswersWith(int status, String body) {
+        afterStoringTheNextWorklog = new Answer(status, body);
+    }
+
+    public synchronized List<JsonNode> worklogsOf(String key) {
+        return List.copyOf(worklogs.getOrDefault(key, List.of()));
     }
 
     public synchronized List<Exchange> exchanges() {
@@ -217,10 +227,27 @@ public final class StubJiraServer implements AutoCloseable {
         if (part == null) {
             return received.method().equals("GET") ? ok(issueNode(issue)) : new Answer(204, "");
         }
-        if (part.equals("/remotelink") || part.equals("/worklog")) {
+        if (part.equals("/worklog")) {
+            return received.method().equals("GET") ? worklogsOn(key) : worklogStored(key, json.readTree(received.body()));
+        }
+        if (part.equals("/remotelink")) {
             return new Answer(201, "{\"id\":1}");
         }
         return received.method().equals("GET") ? transitionsOf(issue) : transitioned(issue, json.readTree(received.body()));
+    }
+
+    private Answer worklogsOn(String key) {
+        List<JsonNode> booked = worklogs.getOrDefault(key, List.of());
+        ObjectNode page = json.createObjectNode().put("startAt", 0).put("maxResults", booked.size()).put("total", booked.size());
+        page.set("worklogs", json.createArrayNode().addAll(booked));
+        return ok(page);
+    }
+
+    private Answer worklogStored(String key, JsonNode worklog) {
+        worklogs.computeIfAbsent(key, _ -> new ArrayList<>()).add(worklog);
+        Answer stored = afterStoringTheNextWorklog == null ? new Answer(201, "{\"id\":1}") : afterStoringTheNextWorklog;
+        afterStoringTheNextWorklog = null;
+        return stored;
     }
 
     private Answer transitionsOf(StubIssue issue) {
