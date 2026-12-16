@@ -26,7 +26,7 @@ Flag a record that holds a preference, an answer or an operating rule rather tha
 
 Code carries no explanatory comments; only licence headers, suppression justifications and TODO or FIXME lines that carry an EDI key are allowed.
 
-## `**/*.java`, `**/*.ts`
+## `**/*.java`, `**/*.ts`, `**/*.mts`
 
 Flag a method that is long or does more than one thing, or one that mixes levels of abstraction.
 Flag a public method that does not read as a table of contents, a sequence of named steps with the detail in the methods below.
