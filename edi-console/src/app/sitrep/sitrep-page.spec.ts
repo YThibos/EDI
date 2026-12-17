@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { EVENT_SOURCES } from '../console/fleet-stream';
+import { listMeasuredOnTheEighthOfDecember, withStepDone, withoutDelivery } from '../console/merged-deliveries.fixture';
 import { personalityFixture } from '../console/personality.fixture';
 import { sitrepFixture } from '../console/sitrep.fixture';
 import { SitrepPage } from './sitrep-page';
@@ -487,6 +488,85 @@ describe('SitrepPage', () => {
     expect(text(fixture.nativeElement, '.sr-notice__title')).toBe('Sign in to see the sitrep');
   });
 
+  describe('on the list measured on 8 December 2026, 3 boards and 50 steps from 13 deliveries', () => {
+    const measured = listMeasuredOnTheEighthOfDecember();
+    const lampStepOneDone = withStepDone(measured, 'step:fit-lamp:1');
+
+    it('shows one folded box per merged delivery and counts the boxes, with the steps open beside them', async () => {
+      const page = (await rendered(measured)).nativeElement as HTMLElement;
+
+      expect(page.querySelectorAll('.sr-entry')).toHaveLength(16);
+      expect(boxes(page)).toHaveLength(13);
+      expect(text(page, '.sr-needs .sr-sub')).toBe('16 waiting · 50 steps open · 0 dealt with');
+      expect(texts(page, '.sr-stat__num')[0]).toBe('16');
+      expect(text(page, '.sr-view__count')).toBe('16');
+      expect(page.querySelectorAll('.sr-box')).toHaveLength(0);
+      expect(texts(box(page, 'steps:light-the-harbour'), '.sr-entry__sub')).toEqual(['16 steps · 0 of 16 done · lighthouse']);
+      expect(box(page, 'steps:light-the-harbour').querySelectorAll('.sr-marks__mark')).toHaveLength(16);
+    });
+
+    it('opens a box by its title or its chevron, one entry at a time, and changes no count by folding', async () => {
+      const fixture = await rendered(measured);
+      const page = fixture.nativeElement as HTMLElement;
+
+      box(page, 'steps:fit-lamp').querySelector<HTMLButtonElement>('.sr-entry__name')!.click();
+      await fixture.whenStable();
+
+      expect(texts(page, '.sr-entry--open .sr-entry__title')).toEqual(['HRB-14 Fit the lamp on the north pier']);
+      expect(page.querySelectorAll('.sr-entry--open .sr-box__step')).toHaveLength(11);
+      expect(page.querySelectorAll('.sr-entry--open .sr-box__tick:not(:disabled)')).toHaveLength(11);
+      expect(text(page, '.sr-needs .sr-sub')).toBe('16 waiting · 50 steps open · 0 dealt with');
+
+      box(page, 'steps:paint-buoy').querySelector<HTMLButtonElement>('.sr-entry__toggle')!.click();
+      await fixture.whenStable();
+
+      expect(texts(page, '.sr-entry--open .sr-entry__title')).toEqual(['HRB-15 Paint the buoys in the shipping colours']);
+      expect(page.querySelectorAll('.sr-entry--open .sr-box__step')).toHaveLength(5);
+      expect(text(page, '.sr-needs .sr-sub')).toBe('16 waiting · 50 steps open · 0 dealt with');
+      expect(texts(page, '.sr-stat__num')[0]).toBe('16');
+    });
+
+    it('closes one step with its own tick, half sets the box\'s tick and keeps the done step visible, struck through', async () => {
+      const fixture = await rendered(measured);
+      const page = fixture.nativeElement as HTMLElement;
+      box(page, 'steps:fit-lamp').querySelector<HTMLButtonElement>('.sr-entry__name')!.click();
+      await fixture.whenStable();
+
+      stepTick(page, 'step:fit-lamp:1').click();
+      http.expectOne('/api/calls/step%3Afit-lamp%3A1/tick').flush("Ticked step:fit-lamp:1 off the captain's list.\n");
+      http.expectOne('/api/sitrep').flush(lampStepOneDone);
+      await fixture.whenStable();
+
+      const lamp = box(page, 'steps:fit-lamp');
+      expect(boxTick(lamp).indeterminate).toBe(true);
+      expect(boxTick(lamp).checked).toBe(false);
+      expect(texts(lamp, '.sr-entry__sub')).toEqual(['11 steps · 1 of 11 done · harness']);
+      expect(lamp.querySelectorAll('.sr-marks__mark--done')).toHaveLength(1);
+      expect(texts(lamp, '.sr-box__step--done .sr-box__text')).toEqual(['Check part 1 of fit-lamp on the test harbour.']);
+      expect(stepTick(page, 'step:fit-lamp:1').checked).toBe(true);
+      expect(stepTick(page, 'step:fit-lamp:1').disabled).toBe(true);
+      expect(boxTick(box(page, 'steps:paint-buoy')).indeterminate).toBe(false);
+      expect(text(page, '.sr-needs .sr-sub')).toBe('16 waiting · 49 steps open · 0 dealt with');
+      expect(texts(page, '.sr-stat__num')[0]).toBe('16');
+    });
+
+    it('closes every open step of a box with its one tick, and the box leaves the list and the counts', async () => {
+      const fixture = await rendered(lampStepOneDone);
+      const page = fixture.nativeElement as HTMLElement;
+
+      boxTick(box(page, 'steps:fit-lamp')).click();
+      http.expectOne('/api/calls/steps%3Afit-lamp/tick').flush("Ticked steps:fit-lamp off the captain's list.\n");
+      http.expectOne('/api/sitrep').flush(withoutDelivery(lampStepOneDone, 'steps:fit-lamp'));
+      await fixture.whenStable();
+
+      expect(boxes(page)).toHaveLength(12);
+      expect(page.querySelector('.sr-entry__toggle[aria-label$=" steps:fit-lamp"]')).toBeNull();
+      expect(text(page, '.sr-needs .sr-sub')).toBe('15 waiting · 39 steps open · 0 dealt with');
+      expect(texts(page, '.sr-stat__num')[0]).toBe('15');
+      expect(text(page, '.sr-view__count')).toBe('15');
+    });
+  });
+
   async function rendered(sitrep = sitrepFixture()): Promise<ComponentFixture<SitrepPage>> {
     const fixture = TestBed.createComponent(SitrepPage);
     http.expectOne('/api/captains-look').flush('Recorded that the captain looked at the page.\n');
@@ -502,4 +582,20 @@ function text(page: HTMLElement, selector: string): string {
 
 function texts(page: HTMLElement, selector: string): string[] {
   return Array.from(page.querySelectorAll(selector)).map((element) => element.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+}
+
+function boxes(page: HTMLElement): HTMLElement[] {
+  return Array.from(page.querySelectorAll<HTMLElement>('.sr-entry')).filter((entry) => entry.querySelector('.sr-entry__toggle[aria-label*=" steps:"]'));
+}
+
+function box(page: HTMLElement, call: string): HTMLElement {
+  return page.querySelector<HTMLElement>(`.sr-entry__toggle[aria-label$=" ${call}"]`)!.closest<HTMLElement>('.sr-entry')!;
+}
+
+function boxTick(box: HTMLElement): HTMLInputElement {
+  return box.querySelector<HTMLInputElement>('.sr-entry__line > .sr-entry__tick')!;
+}
+
+function stepTick(page: HTMLElement, call: string): HTMLInputElement {
+  return page.querySelector<HTMLInputElement>(`.sr-box__tick[aria-label*="${call} "]`)!;
 }

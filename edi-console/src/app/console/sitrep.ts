@@ -9,7 +9,7 @@ export interface Sitrep {
   decisions: DecisionCard[];
   boards: WaitingBoard[];
   reviews: ReadyForReview[];
-  steps: StepAfterLanding[];
+  mergedDeliveries: MergedDelivery[];
   workerQuestions: WorkerQuestion[];
   dealtWith: DealtWith;
   ongoing: OngoingTask[];
@@ -91,13 +91,19 @@ export interface ReadyForReview {
   afterLanding: AfterLanding;
 }
 
-export interface StepAfterLanding {
+export interface MergedDelivery {
   call: string;
   task: string;
   title: string;
   projects: string[];
+  steps: StepAfterLanding[];
+}
+
+export interface StepAfterLanding {
+  call: string;
   number: number;
   text: string;
+  done: boolean;
 }
 
 export interface AfterLanding {

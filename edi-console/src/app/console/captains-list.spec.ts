@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { CaptainsList } from './captains-list';
 import { entriesOf } from './captains-list-entries';
-import { DecisionCard, Sitrep } from './sitrep';
+import { DecisionCard, MergedDelivery, Sitrep, TaskLinks } from './sitrep';
 import { sitrepFixture } from './sitrep.fixture';
 
 const LAMP = sitrepFixture().decisions[0];
@@ -27,14 +27,17 @@ const REVIEW_WITH_STEPS = {
   url: 'https://github.com/example-owner/harness/pull/13',
   afterLanding: { steps: ['Run edi up.', 'Restart the desktop core.'], landingOrder: 'Merges after #12.' },
 };
-const STEP = {
-  call: 'step:fit-lamp:1',
+const LAMP_STEPS: MergedDelivery = {
+  call: 'steps:fit-lamp',
   task: 'fit-lamp',
   title: 'Fit the lamp',
   projects: ['harness'],
-  number: 1,
-  text: 'Run edi up.',
+  steps: [
+    { call: 'step:fit-lamp:1', number: 1, text: 'Run edi up.', done: false },
+    { call: 'step:fit-lamp:2', number: 2, text: 'Restart the gateway.', done: false },
+  ],
 };
+const LAMP_LINKS: TaskLinks = { key: 'EDI-31', tracker: null, request: null, branch: null, board: null, report: null, decisions: [] };
 const REVIEW_WITHOUT_STEPS = {
   task: 'paint-buoy',
   title: 'Paint the buoy',
@@ -137,27 +140,51 @@ describe('CaptainsList', () => {
     expect(settled).toBe(1);
   });
 
-  it('lists a step that follows the merge after the reviews, and lets the captain tick it as he says he did it', async () => {
-    const list = await listed(
-      sitrepFixture({
-        decisions: [],
-        dealtWith: { decisions: [], boards: [], reviews: [] },
-        steps: [STEP, { ...STEP, call: 'step:fit-lamp:2', number: 2, text: 'Restart the gateway.' }],
-      }),
-    );
+  it('lists the steps of a merged delivery as one folded box after the reviews, which the captain ticks off whole', async () => {
+    const list = await listed(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] }, mergedDeliveries: [LAMP_STEPS] }));
     const ticks = Array.from(list.querySelectorAll<HTMLInputElement>('.sr-entry__tick'));
 
-    expect(texts(list, '.sr-entry__title')).toEqual(['Fit the lamp', 'Fit the lamp']);
-    expect(texts(list, '.sr-entry__sub')).toEqual(['yours after the merge · step 1 · harness', 'yours after the merge · step 2 · harness']);
-    expect(texts(list, '.sr-entry__order')).toEqual(['Run edi up.', 'Restart the gateway.']);
-    expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['step', 'step']);
-    expect(ticks.map((tick) => tick.disabled)).toEqual([false, false]);
+    expect(texts(list, '.sr-entry__title')).toEqual(['Fit the lamp']);
+    expect(texts(list, '.sr-entry__sub')).toEqual(['2 steps · 0 of 2 done · harness']);
+    expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['steps']);
+    expect(list.querySelector('.sr-box')).toBeNull();
+    expect(ticks.map((tick) => [tick.disabled, tick.indeterminate])).toEqual([[false, false]]);
 
-    ticks[1].click();
+    ticks[0].click();
+    await fixture.whenStable();
+    http.expectOne('/api/calls/steps%3Afit-lamp/tick').flush("Ticked steps:fit-lamp off the captain's list.\n");
+
+    expect(settled).toBe(1);
+  });
+
+  it('unfolds a box to each step with its own tick, then the chips of its task, and ticks one step alone', async () => {
+    fixture.componentRef.setInput('links', { 'fit-lamp': LAMP_LINKS });
+    const list = await listed(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] }, mergedDeliveries: [LAMP_STEPS] }));
+
+    await toggle(list, 'steps:fit-lamp');
+
+    expect(texts(list, '.sr-box__no')).toEqual(['1', '2']);
+    expect(texts(list, '.sr-box__text')).toEqual(['Run edi up.', 'Restart the gateway.']);
+    expect(list.querySelector('.sr-entry__body > .sr-box + app-link-chips .sr-chip--key')?.textContent).toBe('EDI-31');
+
+    list.querySelectorAll<HTMLInputElement>('.sr-box__tick')[1].click();
     await fixture.whenStable();
     http.expectOne('/api/calls/step%3Afit-lamp%3A2/tick').flush("Ticked step:fit-lamp:2 off the captain's list.\n");
 
     expect(settled).toBe(1);
+  });
+
+  it('shows a partly ticked box with its tick half set, its done steps struck through and no tick left on them', async () => {
+    const partly = { ...LAMP_STEPS, steps: [{ ...LAMP_STEPS.steps[0], done: true }, LAMP_STEPS.steps[1]] };
+    const list = await listed(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] }, mergedDeliveries: [partly] }));
+
+    await toggle(list, 'steps:fit-lamp');
+    const stepTicks = Array.from(list.querySelectorAll<HTMLInputElement>('.sr-box__tick'));
+
+    expect(list.querySelector<HTMLInputElement>('.sr-entry__line > .sr-entry__tick')!.indeterminate).toBe(true);
+    expect(texts(list, '.sr-entry__sub')).toEqual(['2 steps · 1 of 2 done · harness']);
+    expect(texts(list, '.sr-box__step--done .sr-box__text')).toEqual(['Run edi up.']);
+    expect(stepTicks.map((tick) => [tick.checked, tick.disabled])).toEqual([[true, true], [false, false]]);
   });
 
   it('says why a tick did not land', async () => {

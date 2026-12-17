@@ -103,6 +103,18 @@
   transform: rotate(-45deg) scale(1);
 }
 
+.sr-entry__tick:indeterminate {
+  border-color: var(--green);
+}
+
+.sr-entry__tick:indeterminate::after {
+  height: 0;
+  margin-top: 0;
+  border-left: none;
+  border-bottom-color: var(--green);
+  transform: scale(1);
+}
+
 .sr-entry__tick:disabled {
   cursor: default;
   opacity: 0.45;
@@ -275,6 +287,69 @@
 
 .sr-entry__steps {
   padding-left: 1.4em;
+}
+
+.sr-marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 0.3ch;
+  vertical-align: middle;
+}
+
+.sr-marks__mark {
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--amber-line);
+  border-radius: 1px;
+}
+
+.sr-marks__mark--done {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.sr-box {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sr-box__step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.sr-box__tick {
+  margin-top: 2px;
+}
+
+.sr-box__no {
+  flex: none;
+  min-width: 2ch;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+  color: var(--text-faint);
+  text-align: right;
+}
+
+.sr-box__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.sr-box__step--done .sr-box__text {
+  color: var(--text-dim);
+  text-decoration: line-through;
 }
 
 @media (max-width: 560px) {

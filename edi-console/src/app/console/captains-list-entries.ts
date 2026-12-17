@@ -1,11 +1,11 @@
-import { AnsweredDecision, DecisionCard, ReadyForReview, SettledBoard, SettledReview, Sitrep, StepAfterLanding, WaitingBoard } from './sitrep';
+import { AnsweredDecision, DecisionCard, MergedDelivery, ReadyForReview, SettledBoard, SettledReview, Sitrep, WaitingBoard } from './sitrep';
 import { cardsOffTheBoards } from './waiting';
 
 export type ListEntry =
   | { kind: 'decision'; key: string; dealtWith: false; card: DecisionCard }
   | { kind: 'board'; key: string; dealtWith: false; board: WaitingBoard }
   | { kind: 'review'; key: string; dealtWith: false; review: ReadyForReview }
-  | { kind: 'step'; key: string; dealtWith: false; step: StepAfterLanding }
+  | { kind: 'delivery'; key: string; dealtWith: false; delivery: MergedDelivery }
   | { kind: 'answered'; key: string; dealtWith: true; answer: AnsweredDecision }
   | { kind: 'settled-board'; key: string; dealtWith: true; board: SettledBoard }
   | { kind: 'settled-review'; key: string; dealtWith: true; review: SettledReview };
@@ -17,7 +17,7 @@ export function entriesOf(sitrep: Sitrep): ListEntry[] {
     ...decisions.filter((entry) => !stopsAWorker(entry)),
     ...sitrep.boards.map(boardEntry),
     ...sitrep.reviews.map(reviewEntry),
-    ...sitrep.steps.map(stepEntry),
+    ...sitrep.mergedDeliveries.map(deliveryEntry),
     ...sitrep.dealtWith.decisions.map(answeredEntry),
     ...sitrep.dealtWith.boards.map(settledBoardEntry),
     ...sitrep.dealtWith.reviews.map(settledReviewEntry),
@@ -32,25 +32,25 @@ export function opensFurther(entry: ListEntry): boolean {
   switch (entry.kind) {
     case 'decision':
     case 'answered':
+    case 'delivery':
       return true;
     case 'review':
     case 'settled-review':
       return entry.review.afterLanding.steps.length > 0 || !!entry.review.afterLanding.landingOrder;
     case 'board':
     case 'settled-board':
-    case 'step':
       return false;
   }
 }
 
 export function canBeTicked(entry: ListEntry): boolean {
-  return entry.dealtWith || entry.kind === 'step';
+  return entry.dealtWith || entry.kind === 'delivery';
 }
 
 export function callOf(entry: ListEntry): string | null {
   switch (entry.kind) {
-    case 'step':
-      return entry.step.call;
+    case 'delivery':
+      return entry.delivery.call;
     case 'answered':
       return entry.answer.call;
     case 'settled-board':
@@ -76,8 +76,8 @@ function reviewEntry(review: ReadyForReview): ListEntry {
   return { kind: 'review', key: `review:${review.task}`, dealtWith: false, review };
 }
 
-function stepEntry(step: StepAfterLanding): ListEntry {
-  return { kind: 'step', key: step.call, dealtWith: false, step };
+function deliveryEntry(delivery: MergedDelivery): ListEntry {
+  return { kind: 'delivery', key: delivery.call, dealtWith: false, delivery };
 }
 
 function answeredEntry(answer: AnsweredDecision): ListEntry {

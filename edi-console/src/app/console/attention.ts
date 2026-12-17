@@ -2,7 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router, TitleStrategy } from '@angular/router';
 
-import { Sitrep } from './sitrep';
+import { MergedDelivery, Sitrep } from './sitrep';
+import { openStepsOf } from './waiting';
 
 const ASKED = 'edi.console.notifications-asked';
 
@@ -55,8 +56,13 @@ function newsIn(sitrep: Sitrep): News[] {
   return [
     ...sitrep.decisions.map((card) => ({ id: `decision:${card.number}`, text: `I need your decision on ${card.number}: ${card.title}` })),
     ...sitrep.reviews.map((review) => ({ id: `review:${review.url}`, text: `I have ${review.title} ready for your review.` })),
-    ...sitrep.steps.map((step) => ({ id: step.call, text: `Yours after the merge of ${step.title}: step ${step.number}, ${step.text}` })),
+    ...sitrep.mergedDeliveries.map((delivery) => ({ id: delivery.call, text: `Yours after the merge of ${delivery.title}: ${stepsWaiting(delivery)}.` })),
   ];
+}
+
+function stepsWaiting(delivery: MergedDelivery): string {
+  const open = openStepsOf(delivery).length;
+  return open === 1 ? '1 step waits on you' : `${open} steps wait on you`;
 }
 
 function announce(item: News): void {
