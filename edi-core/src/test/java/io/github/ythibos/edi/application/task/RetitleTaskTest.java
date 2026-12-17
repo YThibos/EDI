@@ -46,7 +46,7 @@ class RetitleTaskTest {
     void refusesATitleCarryingInternalVocabularyAndKeepsTheOldOne() {
         assertThatThrownBy(() -> home.retitleTask().retitle(TaskReference.parse("fit-lamp"), "Fit the lamp as D12 settled", Actor.PRIMARY))
                 .isInstanceOf(Refusal.class)
-                .hasMessageStartingWith("A task's title becomes the comment of the worklogs booked on its ticket, so it carries no internal vocabulary: the title: ");
+                .hasMessageStartingWith("A task's title becomes the comment of the worklogs booked on its ticket, and in it \"D12\" is an internal decision or question code");
         assertThat(home.tasks().get(LAMP).intake().title()).isEqualTo("Work on fit-lamp");
         assertThat(home.eventTypesOf(LAMP)).isEmpty();
     }

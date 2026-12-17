@@ -83,7 +83,7 @@ class DispatchTaskTest {
 
         assertThatThrownBy(() -> dispatch("fit-lamp", "implementation"))
                 .isInstanceOf(Refusal.class)
-                .hasMessage("fit-lamp's title becomes the comment of the worklogs booked on its ticket, so it carries no internal vocabulary: the title:"
+                .hasMessage("fit-lamp's title becomes the comment of the worklogs booked on its ticket, and in it"
                         + " \"captain\" is internal vocabulary; write \"developer\" instead; give it a plain title with edi task title fit-lamp \"<title>\""
                         + " and dispatch it again.");
         assertThat(home.runtime().launches()).isEmpty();

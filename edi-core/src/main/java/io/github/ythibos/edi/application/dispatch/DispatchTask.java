@@ -155,8 +155,8 @@ public class DispatchTask {
     private static void requirePlainTitleAtItsFirstDispatch(Task task, Optional<Dispatch> earlier) {
         if (earlier.isEmpty()) {
             TitleVocabulary.foundIn(task.intake().title()).ifPresent(found -> {
-                throw new Refusal(Rule.TRACKER_TEXT_CLEAN, task.id() + "'s title becomes the comment of the worklogs booked on its ticket, so it carries no"
-                        + " internal vocabulary: " + found + "; give it a plain title with edi task title " + task.id() + " \"<title>\" and dispatch it"
+                throw new Refusal(Rule.TRACKER_TEXT_CLEAN, task.id() + "'s title becomes the comment of the worklogs booked on its ticket, and in it " + found
+                        + "; give it a plain title with edi task title " + task.id() + " \"<title>\" and dispatch it"
                         + " again.");
             });
         }
