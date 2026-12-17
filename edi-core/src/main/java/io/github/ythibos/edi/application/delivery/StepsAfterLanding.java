@@ -18,6 +18,7 @@ import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
@@ -69,6 +70,11 @@ public class StepsAfterLanding {
         return transaction.execute(_ -> StepAfterLanding.openAmong(events.stepEventsAfterMerges()));
     }
 
+    public List<StepsOfALanding> landingsWithOpenSteps() {
+        return transaction.execute(_ -> StepsOfALanding.amongEvents(events.stepEventsAfterMerges()).stream().filter(StepsOfALanding::waitsOnTheCaptain)
+                .toList());
+    }
+
     public List<StepAfterLanding> openOf(TaskId task) {
         return open().stream().filter(step -> step.task().equals(task)).toList();
     }
@@ -106,10 +112,23 @@ public class StepsAfterLanding {
         });
     }
 
+    public void closeEveryOpenStep(TaskId task, String verbatim, Actor actor) {
+        transaction.executeWithoutResult(_ -> {
+            List<StepAfterLanding> open = openOf(task);
+            if (open.isEmpty()) {
+                throw new Refusal(Rule.STEPS_AFTER_LANDING, noOpenStep(task));
+            }
+            Instant now = clock.now();
+            open.forEach(step -> events.record(new StepAfterLandingClosed(task, step.number(), verbatim), actor, now));
+        });
+    }
+
     private static String noOpenStep(TaskId task, int number, List<StepAfterLanding> open) {
-        return open.isEmpty()
-                ? task + " has no step after the merge waiting on the captain."
-                : task + " has no open step " + number + "; its open steps are " + numbersOf(open) + ".";
+        return open.isEmpty() ? noOpenStep(task) : task + " has no open step " + number + "; its open steps are " + numbersOf(open) + ".";
+    }
+
+    private static String noOpenStep(TaskId task) {
+        return task + " has no step after the merge waiting on the captain.";
     }
 
     private static String numbersOf(List<StepAfterLanding> open) {

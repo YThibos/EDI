@@ -22,6 +22,7 @@ import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.application.fleet.StepAfterLandingWaiting;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepKind;
@@ -63,6 +64,13 @@ class StepsAfterLandingTest {
             2. Restart the gateway.
 
             worked: 2026-12-03T09:00 -> 2026-12-03T09:30 = 0h30m
+            """;
+    private static final String STEPS_NOTE_OF_THREE = """
+            ## After the merge
+
+            1. Run the simulator script on the test server.
+            2. Restart the gateway.
+            3. Tell the crew the lamp is lit.
             """;
     private static final String NOTHING_NOTE = "## After the merge\n\nNothing.\n";
 
@@ -128,8 +136,67 @@ class StepsAfterLandingTest {
         assertThat(boxed).contains("Yours after the merge: " + title + " - step 1:", "(step:fit-lamp:1)\n", "(step:fit-lamp:2)\n");
         assertThat(digest).contains("Waiting on the captain (2)\n", "  step  step:fit-lamp:1  Run the simulator script on the test server.\n",
                 "  step  step:fit-lamp:2  Restart the gateway.\n");
-        assertThat(console.steps()).extracting(ConsoleSitrep.Step::call, ConsoleSitrep.Step::title, ConsoleSitrep.Step::number)
-                .containsExactly(tuple("step:fit-lamp:1", title, 1), tuple("step:fit-lamp:2", title, 2));
+        assertThat(console.mergedDeliveries()).singleElement().satisfies(merged -> {
+            assertThat(merged.call()).isEqualTo("steps:fit-lamp");
+            assertThat(merged.title()).isEqualTo(title);
+            assertThat(merged.steps()).extracting(ConsoleSitrep.Step::call, ConsoleSitrep.Step::number, ConsoleSitrep.Step::done)
+                    .containsExactly(tuple("step:fit-lamp:1", 1, false), tuple("step:fit-lamp:2", 2, false));
+        });
+        assertThat(console.dealtWith().reviews()).isEmpty();
+    }
+
+    @Test
+    void showsAStepTheCaptainTickedStruckThroughInItsDeliveryWhileAnotherIsOpen() throws IOException {
+        writeTheDeliveryNote(STEPS_NOTE);
+        theCaptainMerges();
+
+        home.tickACall().tick(CallKey.parse("step:fit-lamp:1"), Actor.CAPTAIN, "");
+
+        assertThat(consoleSitrep().mergedDeliveries()).flatExtracting(ConsoleSitrep.MergedDelivery::steps)
+                .extracting(ConsoleSitrep.Step::number, ConsoleSitrep.Step::done).containsExactly(tuple(1, true), tuple(2, false));
+        assertThat(home.fleetSnapshot().snapshot().dealtWith().reviews()).extracting(settled -> settled.task().id()).containsExactly(LAMP);
+    }
+
+    @Test
+    void closesEveryOpenStepOfTheDeliveryWithTheCaptainsOneMessageAndTicksItsMergedRequestInTheSameAct() throws IOException {
+        writeTheDeliveryNote(STEPS_NOTE_OF_THREE);
+        theCaptainMerges();
+        home.tickACall().tick(CallKey.parse("step:fit-lamp:2"), Actor.CAPTAIN, "");
+
+        home.tickACall().tick(CallKey.parse("steps:fit-lamp"), Actor.PRIMARY, "I did them all");
+
+        assertThat(closings()).extracting(StepAfterLandingClosed::step, StepAfterLandingClosed::verbatim)
+                .containsExactly(tuple(2, ""), tuple(1, "I did them all"), tuple(3, "I did them all"));
+        assertThat(waitingSteps()).isEmpty();
+        assertThat(home.fleetSnapshot().snapshot().dealtWith().reviews()).isEmpty();
+        assertThat(consoleSitrep().mergedDeliveries()).isEmpty();
+        assertThat(consoleSitrep().dealtWith().reviews()).isEmpty();
+    }
+
+    @Test
+    void ticksTheMergedRequestOnceTheCaptainTicksTheLastOpenStepOfItsDelivery() throws IOException {
+        writeTheDeliveryNote(STEPS_NOTE);
+        theCaptainMerges();
+
+        home.tickACall().tick(CallKey.parse("step:fit-lamp:2"), Actor.CAPTAIN, "");
+        home.tickACall().tick(CallKey.parse("step:fit-lamp:1"), Actor.CAPTAIN, "");
+
+        assertThat(home.fleetSnapshot().snapshot().dealtWith().reviews()).isEmpty();
+        assertThat(consoleSitrep().mergedDeliveries()).isEmpty();
+    }
+
+    @Test
+    void refusesToTickTheStepsOfADeliveryWithNoStepOpen() throws IOException {
+        writeTheDeliveryNote(STEPS_NOTE);
+        theCaptainMerges();
+        home.tickACall().tick(CallKey.parse("steps:fit-lamp"), Actor.CAPTAIN, "");
+
+        assertThatThrownBy(() -> home.tickACall().tick(CallKey.parse("steps:fit-lamp"), Actor.CAPTAIN, ""))
+                .isInstanceOfSatisfying(Refusal.class, refusal -> assertThat(refusal.rule()).isEqualTo(Rule.STEPS_AFTER_LANDING))
+                .hasMessage("fit-lamp has no step after the merge waiting on the captain.");
+        assertThatThrownBy(() -> home.tickACall().tick(CallKey.parse("steps:paint-buoy"), Actor.CAPTAIN, ""))
+                .isInstanceOf(Refusal.class).hasMessage("paint-buoy has no step after the merge waiting on the captain.");
+        assertThat(closings()).hasSize(2);
     }
 
     @Test
@@ -255,6 +322,21 @@ class StepsAfterLandingTest {
     }
 
     @Test
+    void closesTheOpenStepsOfAListingOfTheShapeBeforeKindsWithTheTickOfItsDelivery() throws IOException {
+        home.jdbc().sql("insert into event (at, actor, type, task_id, payload) values (:at, 'core', 'StepsAfterLandingListed', 'fit-lamp', :payload)")
+                .param("at", "2026-12-03T10:00:00Z")
+                .param("payload", "{\"steps\":[\"Run the simulator script.\",\"Restart the gateway.\"]}")
+                .update();
+
+        assertThat(consoleSitrep().mergedDeliveries()).flatExtracting(ConsoleSitrep.MergedDelivery::steps).extracting(ConsoleSitrep.Step::text)
+                .containsExactly("Run the simulator script.", "Restart the gateway.");
+
+        home.tickACall().tick(CallKey.parse("steps:fit-lamp"), Actor.CAPTAIN, "");
+
+        assertThat(home.restarted().stepsAfterLanding().openOf(LAMP)).isEmpty();
+    }
+
+    @Test
     void findsTheOpenStepsOfTheOtherTasksOnTheWorkKeyAndInThePlanButNotItsOwnNorAnyOtherTasks() {
         home.storing(List.of(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3"), WorkerFixtures.queuedShip("paint-lamp", "harness", "HRN-4"),
                 WorkerFixtures.queuedShip("oil-gate", "harness", "HRN-5")));
@@ -303,6 +385,15 @@ class StepsAfterLandingTest {
     private StepsAfterLandingListed listing() {
         return home.events().stepEventsAfterMerges().stream().filter(StepsAfterLandingListed.class::isInstance).map(StepsAfterLandingListed.class::cast)
                 .reduce((first, second) -> second).orElseThrow();
+    }
+
+    private List<StepAfterLandingClosed> closings() {
+        return home.events().stepEventsAfterMerges().stream().filter(StepAfterLandingClosed.class::isInstance).map(StepAfterLandingClosed.class::cast).toList();
+    }
+
+    private ConsoleSitrep consoleSitrep() {
+        return PresenterFixtures.sitrepConsolePresenter().present(home.fleetSnapshot().snapshot(), TestHome.START, ManualClock.UTC, "laptop",
+                CaptainAddress.DEFAULT, Presence.presentSince(TestHome.START), _ -> Map.of(), _ -> Map.of());
     }
 
     private List<StepAfterLandingWaiting> waitingSteps() {

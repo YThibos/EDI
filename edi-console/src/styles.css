@@ -201,6 +201,63 @@ a {
   box-shadow: none;
 }
 
+.sr-tick {
+  appearance: none;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--line-bright);
+  border-radius: 4px;
+  background: var(--panel-sunk);
+  cursor: pointer;
+  transition: border-color 120ms, background 120ms, box-shadow 120ms;
+}
+
+.sr-tick::after {
+  content: "";
+  width: 8px;
+  height: 4px;
+  margin-top: -2px;
+  border-left: 2px solid var(--void);
+  border-bottom: 2px solid var(--void);
+  transform: rotate(-45deg) scale(0);
+  transition: transform 120ms;
+}
+
+.sr-tick:checked {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.sr-tick:checked::after {
+  transform: rotate(-45deg) scale(1);
+}
+
+.sr-tick:indeterminate {
+  border-color: var(--green);
+}
+
+.sr-tick:indeterminate::after {
+  height: 0;
+  margin-top: 0;
+  border-left: none;
+  border-bottom-color: var(--green);
+  transform: scale(1);
+}
+
+.sr-tick:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.sr-tick:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
 .sr-panel {
   position: relative;
   background: linear-gradient(180deg, var(--panel-raised), var(--panel) 70%);

@@ -7,9 +7,10 @@
       <li class="sr-entry" [class.sr-entry--stops]="stopsAWorker(entry)" [class.sr-entry--dealt]="entry.dealtWith" [class.sr-entry--tickable]="canBeTicked(entry)" [class.sr-entry--open]="expanded() === entry.key">
         <div class="sr-entry__line">
           <input
-            class="sr-entry__tick"
+            class="sr-entry__tick sr-tick"
             type="checkbox"
             [checked]="ticking() === entry.key"
+            [indeterminate]="isPartlyDone(entry)"
             [disabled]="!canBeTicked(entry) || ticking() !== null"
             [attr.aria-label]="canBeTicked(entry) ? 'Tick ' + entry.key + ' off the list' : entry.key + ' waits on you; it ticks off once dealt with'"
             [attr.title]="canBeTicked(entry) ? 'Tick it off the list' : 'Ticks off once dealt with'"
@@ -53,10 +54,19 @@
               <div class="sr-entry__sub">ready for your review · {{ projectsOf(entry.review.projects, entry.review.task) }}{{ targetOf(entry.review.stackedOn) }}</div>
               <a class="sr-entry__link" [href]="entry.review.url" target="_blank" rel="noopener">{{ entry.review.url }}</a>
               <app-link-chips [links]="links()[entry.review.task]" />
-            } @else if (entry.kind === 'step') {
-              <div class="sr-entry__title"><a class="sr-row__open" [routerLink]="['/task', entry.step.task]">{{ entry.step.title }}</a></div>
-              <div class="sr-entry__sub">yours after the merge · step {{ entry.step.number }} · {{ projectsOf(entry.step.projects, entry.step.task) }}</div>
-              <p class="sr-entry__order">{{ entry.step.text }}</p>
+            } @else if (entry.kind === 'delivery') {
+              <div class="sr-entry__title">
+                <button type="button" class="sr-entry__name" (click)="toggle(entry)">{{ entry.delivery.title }}</button>
+              </div>
+              <div class="sr-entry__sub">
+                {{ stepCount(entry.delivery) }} · {{ doneOf(entry.delivery) }}
+                <span class="sr-marks" aria-hidden="true">
+                  @for (step of entry.delivery.steps; track step.call) {
+                    <i class="sr-marks__mark" [class.sr-marks__mark--done]="step.done"></i>
+                  }
+                </span>
+                · {{ projectsOf(entry.delivery.projects, entry.delivery.task) }}
+              </div>
             } @else if (entry.kind === 'settled-review') {
               <div class="sr-entry__title"><a class="sr-row__open" [routerLink]="['/task', entry.review.task]">{{ entry.review.title }}</a></div>
               <div class="sr-entry__sub">{{ entry.review.state }} · {{ projectsOf(entry.review.projects, entry.review.task) }}</div>
@@ -73,8 +83,8 @@
             <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>board</span>
           } @else if (entry.kind === 'review') {
             <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>review</span>
-          } @else if (entry.kind === 'step') {
-            <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>step</span>
+          } @else if (entry.kind === 'delivery') {
+            <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>steps</span>
           } @else if (entry.kind === 'settled-review') {
             <span class="sr-badge sr-badge--online"><span class="sr-badge__dot"></span>{{ entry.review.state }}</span>
           } @else if (entry.kind === 'answered') {
@@ -107,6 +117,25 @@
                   <span class="sr-ctx__v">{{ entry.answer.verbatim }}</span>
                 </div>
               </div>
+            } @else if (entry.kind === 'delivery') {
+              <ol class="sr-box">
+                @for (step of entry.delivery.steps; track step.call) {
+                  <li class="sr-box__step" [class.sr-box__step--done]="step.done">
+                    <input
+                      class="sr-tick sr-box__tick"
+                      type="checkbox"
+                      [checked]="step.done || isTickingOff(step, entry.delivery)"
+                      [disabled]="step.done || ticking() !== null"
+                      [attr.aria-label]="step.done ? step.call + ' is done' : 'Tick ' + step.call + ' off the list'"
+                      [attr.title]="step.done ? 'Done' : 'Tick this step off the list'"
+                      (change)="tickStep(step)"
+                    />
+                    <span class="sr-box__no">{{ step.number }}</span>
+                    <span class="sr-box__text">{{ step.text }}</span>
+                  </li>
+                }
+              </ol>
+              <app-link-chips [links]="links()[entry.delivery.task]" />
             } @else if (entry.kind === 'review' || entry.kind === 'settled-review') {
               @if (entry.review.afterLanding.steps.length) {
                 <div class="sr-entry__k">Steps that remain after the merge</div>

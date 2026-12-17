@@ -53,6 +53,7 @@ public class TickACall {
     public CallKey tick(CallKey call, Actor actor, String verbatim) {
         return switch (call) {
             case CallKey.OfAStep step -> closedStep(step, verbatim, actor);
+            case CallKey.OfTheSteps steps -> closedSteps(steps, verbatim, actor);
             case CallKey.OfADecision decision -> tickedOff(call, actor, () -> answered(decisions.get(decision.number()), call));
             case CallKey.OfABoard board -> tickedOff(call, actor, () -> roundAnswered(boards.get(board.board()).orElseThrow(() -> new UnknownCall(call)), call));
             case CallKey.OfAReview review -> tickedOff(call, actor, () -> settled(deliveries.of(review.task()).orElseThrow(() -> new UnknownCall(call)), call));
@@ -60,8 +61,26 @@ public class TickACall {
     }
 
     private CallKey closedStep(CallKey.OfAStep step, String verbatim, Actor actor) {
-        stepsAfterLanding.close(step.task(), step.number(), verbatim, actor);
-        return step;
+        return transaction.execute(_ -> {
+            stepsAfterLanding.close(step.task(), step.number(), verbatim, actor);
+            if (stepsAfterLanding.openOf(step.task()).isEmpty()) {
+                tickTheMergedRequestOf(step.task(), actor);
+            }
+            return step;
+        });
+    }
+
+    private CallKey closedSteps(CallKey.OfTheSteps steps, String verbatim, Actor actor) {
+        return transaction.execute(_ -> {
+            stepsAfterLanding.closeEveryOpenStep(steps.task(), verbatim, actor);
+            tickTheMergedRequestOf(steps.task(), actor);
+            return steps;
+        });
+    }
+
+    private void tickTheMergedRequestOf(TaskId task, Actor actor) {
+        deliveries.settledAwaitingTheirTick().stream().filter(delivery -> delivery.task().equals(task))
+                .forEach(delivery -> tickedOff(new CallKey.OfAReview(task), actor, () -> settled(delivery, new CallKey.OfAReview(task))));
     }
 
     private CallKey tickedOff(CallKey call, Actor actor, Supplier<DealtWithCall> dealtWithCall) {

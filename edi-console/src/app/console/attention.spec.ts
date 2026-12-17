@@ -3,6 +3,7 @@ import { Title } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 
 import { Attention } from './attention';
+import { listMeasuredOnTheEighthOfDecember, withStepDone } from './merged-deliveries.fixture';
 import { DecisionCard, Sitrep } from './sitrep';
 import { sitrepFixture } from './sitrep.fixture';
 
@@ -92,6 +93,17 @@ describe('Attention', () => {
       { title: 'EDI', body: 'I have Paint the buoy ready for your review.' },
     ]);
     expect(title.getTitle()).toBe('(3) SITREP · EDI');
+  });
+
+  it('announces a new merged delivery once as one box, never once per step nor again as its steps are ticked', () => {
+    const opened = sitrepFixture();
+    attention.follow(opened, 1);
+    const merged = listMeasuredOnTheEighthOfDecember().mergedDeliveries[0];
+    const withTheBox: Sitrep = { ...opened, mergedDeliveries: [merged] };
+    attention.follow(withTheBox, 2);
+    attention.follow(withStepDone(withTheBox, 'step:light-the-harbour:1'), 2);
+
+    expect(StubNotification.shown).toEqual([{ title: 'EDI', body: 'Yours after the merge of HRB-12 Light the harbour from one switch: 16 steps wait on you.' }]);
   });
 
   it('shows nothing without the browser\'s permission and asks for it only once', () => {

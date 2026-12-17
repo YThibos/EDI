@@ -9,9 +9,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
@@ -25,7 +27,7 @@ import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ParkedTask;
 import io.github.ythibos.edi.application.fleet.ReadyForReview;
-import io.github.ythibos.edi.application.fleet.StepAfterLandingWaiting;
+import io.github.ythibos.edi.application.fleet.MergedDeliveryWaiting;
 import io.github.ythibos.edi.application.fleet.TaskLinks;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.application.fleet.WorkerQuestion;
@@ -36,6 +38,8 @@ import io.github.ythibos.edi.domain.decision.DecisionCard;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.RunOfRecord;
+import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.project.ProjectName;
@@ -56,6 +60,7 @@ import io.github.ythibos.edi.web.console.ConsoleSitrep.Charted;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.DealtWithShown;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Finishing;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Landed;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.MergedDelivery;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.LimitStop;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Ongoing;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Option;
@@ -102,9 +107,9 @@ public class SitrepConsolePresenter {
                 fleet.waiting().decisions().stream().map(SitrepConsolePresenter::card).toList(),
                 fleet.waiting().boards().stream().map(SitrepConsolePresenter::board).toList(),
                 fleet.waiting().reviews().stream().map(ready -> review(ready, notes)).toList(),
-                fleet.waiting().stepsAfterLanding().stream().map(SitrepConsolePresenter::step).toList(),
+                fleet.waiting().mergedDeliveries().stream().map(SitrepConsolePresenter::mergedDelivery).toList(),
                 fleet.waiting().workerQuestions().stream().map(SitrepConsolePresenter::workerQuestion).toList(),
-                dealtWithShown(fleet.dealtWith(), notes),
+                dealtWithShown(fleet.dealtWith(), mergedDeliveryTasks(fleet), notes),
                 fleet.ongoing().stream().map(ongoing -> ongoing(ongoing, fleet)).toList(),
                 fleet.finishing().stream().map(SitrepConsolePresenter::finishing).toList(),
                 fleet.landed().stream().limit(LANDED_SHOWN).map(SitrepConsolePresenter::landed).toList(),
@@ -142,7 +147,7 @@ public class SitrepConsolePresenter {
                         fleet.waiting().decisions().stream().map(OpenDecision::task),
                         fleet.waiting().boards().stream().map(WaitingBoard::task),
                         fleet.waiting().reviews().stream().map(ReadyForReview::task),
-                        fleet.waiting().stepsAfterLanding().stream().map(StepAfterLandingWaiting::task),
+                        fleet.waiting().mergedDeliveries().stream().map(MergedDeliveryWaiting::task),
                         fleet.dealtWith().decisions().stream().map(DealtWith.Answered::task),
                         fleet.dealtWith().boards().stream().map(DealtWith.SettledBoard::task),
                         fleet.dealtWith().reviews().stream().map(SettledRequest::task),
@@ -200,10 +205,15 @@ public class SitrepConsolePresenter {
                 afterLanding(task, notes));
     }
 
-    private static Step step(StepAfterLandingWaiting waiting) {
+    private static MergedDelivery mergedDelivery(MergedDeliveryWaiting waiting) {
         Task task = waiting.task();
-        return new Step(waiting.step().call().toString(), task.id().value(), task.intake().title(), projectsOf(task), waiting.step().number(),
-                waiting.step().wording());
+        StepsOfALanding steps = waiting.steps();
+        return new MergedDelivery(steps.call().toString(), task.id().value(), task.intake().title(), projectsOf(task),
+                steps.steps().stream().map(step -> step(step, steps)).toList());
+    }
+
+    private static Step step(StepAfterLanding step, StepsOfALanding steps) {
+        return new Step(step.call().toString(), step.number(), step.wording(), steps.isClosed(step));
     }
 
     private static AfterLanding afterLanding(Task task, Map<TaskId, DeliveryNote> notes) {
@@ -216,10 +226,15 @@ public class SitrepConsolePresenter {
         return new Question(task.id().value(), task.intake().title(), projectsOf(task), waiting.question(), waiting.worker().lastStatus().at());
     }
 
-    private static DealtWithShown dealtWithShown(DealtWith dealtWith, Map<TaskId, DeliveryNote> notes) {
+    private static Set<TaskId> mergedDeliveryTasks(FleetSnapshot fleet) {
+        return fleet.waiting().mergedDeliveries().stream().map(waiting -> waiting.task().id()).collect(Collectors.toSet());
+    }
+
+    private static DealtWithShown dealtWithShown(DealtWith dealtWith, Set<TaskId> mergedDeliveryTasks, Map<TaskId, DeliveryNote> notes) {
         return new DealtWithShown(dealtWith.decisions().stream().map(SitrepConsolePresenter::answer).toList(),
                 dealtWith.boards().stream().map(SitrepConsolePresenter::settledBoard).toList(),
-                dealtWith.reviews().stream().map(settled -> settledReview(settled, notes)).toList());
+                dealtWith.reviews().stream().filter(settled -> !mergedDeliveryTasks.contains(settled.task().id())).map(settled -> settledReview(settled, notes))
+                        .toList());
     }
 
     private static Answer answer(DealtWith.Answered answered) {

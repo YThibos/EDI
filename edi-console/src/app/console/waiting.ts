@@ -1,7 +1,15 @@
-import { DecisionCard, Sitrep } from './sitrep';
+import { DecisionCard, MergedDelivery, Sitrep, StepAfterLanding } from './sitrep';
 
 export function waitingOn(sitrep: Sitrep | null): number {
-  return sitrep ? cardsOffTheBoards(sitrep).length + sitrep.boards.length + sitrep.reviews.length + sitrep.steps.length : 0;
+  return sitrep ? cardsOffTheBoards(sitrep).length + sitrep.boards.length + sitrep.reviews.length + sitrep.mergedDeliveries.length : 0;
+}
+
+export function stepsOpenIn(sitrep: Sitrep | null): number {
+  return sitrep ? sitrep.mergedDeliveries.reduce((open, delivery) => open + openStepsOf(delivery).length, 0) : 0;
+}
+
+export function openStepsOf(delivery: MergedDelivery): StepAfterLanding[] {
+  return delivery.steps.filter((step) => !step.done);
 }
 
 export function cardsOffTheBoards(sitrep: Sitrep): DecisionCard[] {

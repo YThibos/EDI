@@ -8,9 +8,10 @@ import { ConsoleApi } from './console-api';
 import { DecisionCardView } from './decision-card';
 import { LinkChips } from './link-chips';
 import { projectsOf } from './projects';
-import { AnsweredDecision, SettledBoard, TaskLinks, WaitingBoard } from './sitrep';
+import { AnsweredDecision, MergedDelivery, SettledBoard, StepAfterLanding, TaskLinks, WaitingBoard } from './sitrep';
 import { shipTime } from './stardate';
 import { waitedSince } from './waited';
+import { openStepsOf } from './waiting';
 
 @Component({
   selector: 'app-captains-list',
@@ -42,16 +43,27 @@ export class CaptainsList {
   }
 
   protected tick(entry: ListEntry): void {
-    const call = callOf(entry);
-    if (!call || this.ticking()) {
-      return;
-    }
-    this.refusal.set(null);
-    this.ticking.set(call);
-    this.api.tick(call).subscribe({
-      next: () => this.ticked(),
-      error: (refused: HttpErrorResponse) => this.refused(refused),
-    });
+    this.tickOff(callOf(entry));
+  }
+
+  protected tickStep(step: StepAfterLanding): void {
+    this.tickOff(step.call);
+  }
+
+  protected isPartlyDone(entry: ListEntry): boolean {
+    return entry.kind === 'delivery' && this.ticking() !== entry.key && openStepsOf(entry.delivery).length < entry.delivery.steps.length;
+  }
+
+  protected isTickingOff(step: StepAfterLanding, delivery: MergedDelivery): boolean {
+    return this.ticking() === step.call || this.ticking() === delivery.call;
+  }
+
+  protected stepCount(delivery: MergedDelivery): string {
+    return delivery.steps.length === 1 ? '1 step' : `${delivery.steps.length} steps`;
+  }
+
+  protected doneOf(delivery: MergedDelivery): string {
+    return `${delivery.steps.length - openStepsOf(delivery).length} of ${delivery.steps.length} done`;
   }
 
   protected stopsAWorker(entry: ListEntry): boolean {
@@ -78,6 +90,18 @@ export class CaptainsList {
   protected given(answer: AnsweredDecision): string {
     const option = answer.option ? `option ${answer.option}, ` : '';
     return `${option}in the ${answer.channel} at ${shipTime(answer.answeredAt, this.zone())}`;
+  }
+
+  private tickOff(call: string | null): void {
+    if (!call || this.ticking()) {
+      return;
+    }
+    this.refusal.set(null);
+    this.ticking.set(call);
+    this.api.tick(call).subscribe({
+      next: () => this.ticked(),
+      error: (refused: HttpErrorResponse) => this.refused(refused),
+    });
   }
 
   private ticked(): void {
