@@ -10,6 +10,7 @@ public sealed interface CallKey {
     String BOARD = "board:";
     String REVIEW = "review:";
     String STEP = "step:";
+    String STEPS = "steps:";
     int MOST_BOARD_DIGITS = 18;
     int MOST_STEP_DIGITS = 3;
 
@@ -27,7 +28,11 @@ public sealed interface CallKey {
         if (written.startsWith(STEP) && isStep(written.substring(STEP.length()))) {
             return step(written.substring(STEP.length()));
         }
-        throw new IllegalArgumentException("A call on the captain's list is a D number, board:<number>, review:<task> or step:<task>:<number>, such as D58: " + text);
+        if (written.startsWith(STEPS) && TaskId.isWritten(written.substring(STEPS.length()))) {
+            return new OfTheSteps(new TaskId(written.substring(STEPS.length())));
+        }
+        throw new IllegalArgumentException(
+                "A call on the captain's list is a D number, board:<number>, review:<task>, step:<task>:<number> or steps:<task>, such as D58: " + text);
     }
 
     private static boolean isStep(String written) {
@@ -77,6 +82,14 @@ public sealed interface CallKey {
         @Override
         public String toString() {
             return STEP + task.value() + ":" + number;
+        }
+    }
+
+    record OfTheSteps(TaskId task) implements CallKey {
+
+        @Override
+        public String toString() {
+            return STEPS + task.value();
         }
     }
 }
