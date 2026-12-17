@@ -7,7 +7,7 @@
       <li class="sr-entry" [class.sr-entry--stops]="stopsAWorker(entry)" [class.sr-entry--dealt]="entry.dealtWith" [class.sr-entry--tickable]="canBeTicked(entry)" [class.sr-entry--open]="expanded() === entry.key">
         <div class="sr-entry__line">
           <input
-            class="sr-entry__tick"
+            class="sr-entry__tick sr-tick"
             type="checkbox"
             [checked]="ticking() === entry.key"
             [indeterminate]="isPartlyDone(entry)"
@@ -122,7 +122,7 @@
                 @for (step of entry.delivery.steps; track step.call) {
                   <li class="sr-box__step" [class.sr-box__step--done]="step.done">
                     <input
-                      class="sr-entry__tick sr-box__tick"
+                      class="sr-tick sr-box__tick"
                       type="checkbox"
                       [checked]="step.done || isTickingOff(step, entry.delivery)"
                       [disabled]="step.done || ticking() !== null"
