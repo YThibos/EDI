@@ -112,6 +112,17 @@ public class StepsAfterLanding {
         });
     }
 
+    public void closeEveryOpenStep(TaskId task, String verbatim, Actor actor) {
+        transaction.executeWithoutResult(_ -> {
+            List<StepAfterLanding> open = openOf(task);
+            if (open.isEmpty()) {
+                throw new Refusal(Rule.STEPS_AFTER_LANDING, noOpenStep(task));
+            }
+            Instant now = clock.now();
+            open.forEach(step -> events.record(new StepAfterLandingClosed(task, step.number(), verbatim), actor, now));
+        });
+    }
+
     private static String noOpenStep(TaskId task, int number, List<StepAfterLanding> open) {
         return open.isEmpty() ? noOpenStep(task) : task + " has no open step " + number + "; its open steps are " + numbersOf(open) + ".";
     }
@@ -122,16 +133,5 @@ public class StepsAfterLanding {
 
     private static String numbersOf(List<StepAfterLanding> open) {
         return String.join(", ", open.stream().map(step -> String.valueOf(step.number())).toList());
-    }
-
-    public void closeEveryOpenStep(TaskId task, String verbatim, Actor actor) {
-        transaction.executeWithoutResult(_ -> {
-            List<StepAfterLanding> open = openOf(task);
-            if (open.isEmpty()) {
-                throw new Refusal(Rule.STEPS_AFTER_LANDING, noOpenStep(task));
-            }
-            Instant now = clock.now();
-            open.forEach(step -> events.record(new StepAfterLandingClosed(task, step.number(), verbatim), actor, now));
-        });
     }
 }
