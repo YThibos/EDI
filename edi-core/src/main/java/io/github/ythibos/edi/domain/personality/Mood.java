@@ -71,6 +71,10 @@ public enum Mood {
     }
 
     private static Optional<Mood> signedBy(TypedWord word) {
+        return signedAsTyped(word).or(() -> signedAsTyped(word.withoutClosingBracket()));
+    }
+
+    private static Optional<Mood> signedAsTyped(TypedWord word) {
         return Arrays.stream(values()).filter(mood -> mood.signs.areReadIn(word)).findFirst();
     }
 
