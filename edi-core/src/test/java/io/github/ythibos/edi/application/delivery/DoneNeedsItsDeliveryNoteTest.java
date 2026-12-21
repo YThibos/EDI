@@ -117,7 +117,7 @@ class DoneNeedsItsDeliveryNoteTest {
                 "step 4 after the merge names `docs/notes/the-store.md` outside a link, so link to the document with a link that opens",
                 "step 5 after the merge links to `#checks`, which no heading of this note has, so link to one of the note's headings, `#after-the-merge`",
                 "step 6 after the merge repeats step 1, so drop it",
-                "step 7 after the merge repeats the open step `step:hang-lamp:1` of another task on the same work key or in the same plan, so drop it")
+                "step 7 after the merge repeats the open step `step:hang-lamp:1` of another slice of its ticket, so drop it")
                 .message().doesNotContain("step 8");
         assertThat(home.eventTypesOf(LAMP)).endsWith("DeliveryRefused");
     }
