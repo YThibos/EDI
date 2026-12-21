@@ -329,7 +329,8 @@ class CaptainReportPresenterTest {
         String report = rendered(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, changing, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(plan)));
 
         assertThat(report.replaceAll("\\s+", " "))
-                .contains("• HRN-40 plan 1 of 4 landed, slice 2 working - slice 2 changing, back to you when it is ready (the captain closed its request)");
+                .contains("• HRN-40 plan 1 of 4 landed - slice 2 changing, back to you when it is ready (the captain closed its request)")
+                .doesNotContain("working");
     }
 
     private static Stream<OngoingTask> workingSlicesOf(PlanStandings plan) {

@@ -70,11 +70,11 @@ class PlanStandingsTest {
     }
 
     @Test
-    void countsTheSlicesThatLandedAndNamesTheOnesWorking() {
+    void countsTheSlicesThatLandedAndNamesTheOnesWorkingButNotTheOnesChanging() {
         PlanStandings halfway = PlanFixtures.lightTheHarbour(6, HALFWAY);
 
         assertThat(halfway.landed()).isEqualTo(2);
-        assertThat(halfway.workingSlices()).containsExactly(3, 4);
+        assertThat(halfway.workingSlices()).containsExactly(3);
     }
 
     @Test

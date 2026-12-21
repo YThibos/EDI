@@ -27,7 +27,7 @@ public record SliceStanding(Slice slice, Task task, List<Wait> waits, boolean di
     }
 
     public boolean isWorking() {
-        return task.stage().isOngoing();
+        return task.stage() == TaskStage.WORKING;
     }
 
     public boolean isWaitingToStart() {
