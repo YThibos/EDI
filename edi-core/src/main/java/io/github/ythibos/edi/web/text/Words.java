@@ -30,6 +30,10 @@ public final class Words {
         return count + " " + noun + (count == 1 ? "" : "s");
     }
 
+    public static String listed(List<String> words) {
+        return words.size() < 2 ? String.join("", words) : String.join(", ", words.subList(0, words.size() - 1)) + " and " + words.getLast();
+    }
+
     public static String indented(String text, String indent) {
         return text.lines().map(line -> line.isBlank() ? "" : indent + line).collect(Collectors.joining("\n"));
     }

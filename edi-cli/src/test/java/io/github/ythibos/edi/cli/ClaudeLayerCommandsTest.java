@@ -196,6 +196,27 @@ class ClaudeLayerCommandsTest {
     }
 
     @Test
+    void keepsListsAndForgetsTheCaptainsExamples() {
+        edi("", "personality", "example", "add", "--said", "Bet the lamp blew because of me ;)", "--fit", "Only if you wired it.",
+                "--trait", "humour", "--trait", "warmth");
+        StubCore.Request kept = core.received();
+        edi("", "personality", "example", "add", "--said", "Kettle on?", "--fit", "Kettle on.", "--trait", "warmth", "--mood", "pleased");
+        StubCore.Request keptInAMood = core.received();
+        edi("", "personality", "example", "list");
+        StubCore.Request listed = core.received();
+        edi("", "personality", "example", "forget", "2");
+        StubCore.Request forgotten = core.received();
+
+        assertThat(kept.target()).isEqualTo("/api/personality/examples");
+        assertThat(kept.body()).isEqualTo("{\"said\":\"Bet the lamp blew because of me ;)\",\"fit\":\"Only if you wired it.\",\"traits\":[\"humour\",\"warmth\"]}");
+        assertThat(keptInAMood.body()).endsWith(",\"mood\":\"pleased\"}");
+        assertThat(listed.method()).isEqualTo("GET");
+        assertThat(listed.target()).isEqualTo("/api/personality/examples");
+        assertThat(forgotten.method()).isEqualTo("POST");
+        assertThat(forgotten.target()).isEqualTo("/api/personality/examples/2/forget");
+    }
+
+    @Test
     void staysUpWhenTheCoreRefusesToStop() {
         core.answering(409, "1 worker is running (fit-lamp#1), so the core stays up.\n");
 

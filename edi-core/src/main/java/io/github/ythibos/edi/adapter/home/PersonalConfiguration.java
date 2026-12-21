@@ -16,6 +16,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.home.PersonalitySection.Content;
+import io.github.ythibos.edi.domain.personality.CaptainsExamples;
 import io.github.ythibos.edi.domain.personality.CaptainsPersonality;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import tools.jackson.core.JacksonException;
@@ -59,10 +61,16 @@ public class PersonalConfiguration {
         return personalityIn(document());
     }
 
+    public CaptainsExamples examples() {
+        return examplesIn(document());
+    }
+
     public void choose(CaptainsPersonality personality) {
-        String section = sectionWriting(personality);
-        String chosen = ConfigurationFile.contentOf(file).map(written -> choosingIn(written, section, personality)).orElse(section);
-        ConfigurationFile.replace(file, chosen);
+        write(new Content(personality, examples()));
+    }
+
+    public void keep(CaptainsExamples examples) {
+        write(new Content(personality(), examples));
     }
 
     public String contentAddressing(CaptainAddress address) {
@@ -89,17 +97,31 @@ public class PersonalConfiguration {
         }
     }
 
-    private String sectionWriting(CaptainsPersonality personality) {
+    private CaptainsExamples examplesIn(PersonalDocument document) {
+        try {
+            return PersonalitySection.examplesIn(document.personality());
+        } catch (IllegalArgumentException invalid) {
+            throw new InvalidConfiguration(file, invalid.getMessage());
+        }
+    }
+
+    private void write(Content content) {
+        String section = sectionWriting(content);
+        String written = ConfigurationFile.contentOf(file).map(existing -> writingIn(existing, section, content)).orElse(section);
+        ConfigurationFile.replace(file, written);
+    }
+
+    private String sectionWriting(Content content) {
         YAMLMapper writer = ConfigurationYaml.writer();
         ObjectNode configuration = writer.createObjectNode();
-        configuration.set(PersonalitySection.NAME, PersonalitySection.sectionOf(personality, writer));
+        configuration.set(PersonalitySection.NAME, PersonalitySection.sectionOf(content, writer));
         return writer.writeValueAsString(configuration);
     }
 
-    private String choosingIn(String written, String section, CaptainsPersonality personality) {
+    private String writingIn(String written, String section, Content content) {
         return withTheSectionIn(written, section)
-                .filter(edited -> readsAsTheConfigurationChoosing(edited, written, personality))
-                .orElseGet(() -> rendered(written, personality));
+                .filter(edited -> readsAsTheConfigurationHolding(edited, written, content))
+                .orElseGet(() -> rendered(written, content));
     }
 
     private static Optional<String> withTheSectionIn(String written, String section) {
@@ -128,9 +150,10 @@ public class PersonalConfiguration {
         return end;
     }
 
-    private boolean readsAsTheConfigurationChoosing(String edited, String written, CaptainsPersonality personality) {
+    private boolean readsAsTheConfigurationHolding(String edited, String written, Content content) {
         try {
-            return personalityIn(yaml.readValue(edited, PersonalDocument.class)).equals(personality)
+            PersonalDocument document = yaml.readValue(edited, PersonalDocument.class);
+            return new Content(personalityIn(document), examplesIn(document)).equals(content)
                     && withoutTheSection(edited).equals(withoutTheSection(written));
         } catch (JacksonException | InvalidConfiguration unreadable) {
             return false;
@@ -145,10 +168,10 @@ public class PersonalConfiguration {
         return configuration;
     }
 
-    private String rendered(String written, CaptainsPersonality personality) {
+    private String rendered(String written, Content content) {
         YAMLMapper writer = ConfigurationYaml.writer();
         ObjectNode configuration = (ObjectNode) yaml.readTree(written);
-        configuration.set(PersonalitySection.NAME, PersonalitySection.sectionOf(personality, writer));
+        configuration.set(PersonalitySection.NAME, PersonalitySection.sectionOf(content, writer));
         return writer.writeValueAsString(configuration);
     }
 

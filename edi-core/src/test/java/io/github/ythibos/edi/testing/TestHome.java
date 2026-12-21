@@ -161,6 +161,8 @@ import io.github.ythibos.edi.application.migration.HomeImportPlanner;
 import io.github.ythibos.edi.application.migration.HomeWriter;
 import io.github.ythibos.edi.application.migration.MigrateFirstofficer;
 import io.github.ythibos.edi.application.personality.ChangePersonality;
+import io.github.ythibos.edi.application.personality.ExampleQuery;
+import io.github.ythibos.edi.application.personality.KeepExamples;
 import io.github.ythibos.edi.application.personality.PersonalityQuery;
 import io.github.ythibos.edi.application.plan.AddPlan;
 import io.github.ythibos.edi.application.plan.CaptainsGo;
@@ -1276,6 +1278,14 @@ public final class TestHome {
 
     public ChangePersonality changePersonality() {
         return new ChangePersonality(new PersonalConfiguration(home), personalityQuery());
+    }
+
+    public ExampleQuery exampleQuery() {
+        return new ExampleQuery(new PersonalConfiguration(home), captainMessages);
+    }
+
+    public KeepExamples keepExamples() {
+        return new KeepExamples(new PersonalConfiguration(home), clock);
     }
 
     public WaitForWakes waitForWakes() {

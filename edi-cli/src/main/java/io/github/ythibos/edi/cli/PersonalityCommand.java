@@ -8,7 +8,8 @@ import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Parameters;
 
 @Command(name = "personality", description = "Shows the personality EDI speaks with, or changes it: a preset, or scales with their levels from 1 to 5;"
-        + " every change is kept.")
+        + " every change is kept. Keeps the captain's own exchanges as examples.",
+        subcommands = PersonalityExampleCommand.class)
 final class PersonalityCommand implements Callable<Integer> {
 
     @Mixin

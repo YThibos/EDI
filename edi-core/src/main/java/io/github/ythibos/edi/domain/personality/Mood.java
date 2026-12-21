@@ -6,6 +6,7 @@ import static io.github.ythibos.edi.domain.personality.MoodSigns.marks;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 public enum Mood {
 
@@ -59,6 +60,17 @@ public enum Mood {
 
     public List<String> signs() {
         return signs.written();
+    }
+
+    public static Mood named(String written) {
+        return Arrays.stream(values())
+                .filter(mood -> mood.word.equalsIgnoreCase(written.strip()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException(written + " is not a mood; the moods are " + listed() + "."));
+    }
+
+    private static String listed() {
+        return Arrays.stream(values()).map(Mood::word).collect(Collectors.joining(", "));
     }
 
     static boolean isAnEmoticon(String word) {

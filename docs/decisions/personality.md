@@ -33,6 +33,9 @@ When the personal configuration cannot be read, the reminder names the refusal a
 The chain's second note reads the captain's mood from the signs in the words they type (`Mood`, `MoodNote`, `MessageNotePlace.MOOD`): a winking, laughing, smiling, cheeky, heart, frowning, crying, thinking, flat, astonished or angry emoticon or face emoji, a shrug, `/joke`, `/j` or `/jk` for a joke and `/s` for sarcasm each carry a mood, and the note names it and how it is answered, a joke in kind at every humour level wherever it fits in the reply, while the outcome, consequence and decision keep their order and stay exact.
 Only the captain's own words are read: pasted blocks, fenced and inline code, quoted lines, which open with `>` unless with an emoticon such as `>:(`, links, background notices and EDI's operational notes carry no mood, an emoticon counts only as a whole word, or without the bracket that closes a remark such as `(not sure :/)` when the word is no sign as it stands, a mark only as the first or the last word of a line as typed, inline code and links included, or in brackets, and a face emoji only in a word without a slash, so code such as `for (;;)`, paths such as `src/j` and a switch such as `rmdir /s /q` stay silent; a mark outranks an emoticon, otherwise the last sign sets the mood, and the mood holds for its own message only.
 `edi-personality` holds the same catalogue, so the primary's own emoticons carry the same meanings, and no skill takes the name of a mark.
+The captain's own exchanges that landed well are kept as examples in the section's `examples:` list, each with the captain's line, the reply that fit, the traits it shows, its mood and the day it was kept (`CaptainsExample`, `CaptainsExamples`, `PersonalityExamples`); the primary adds one without asking when the captain praises a reply, `/personality keep`, `examples` and `forget` reach them through `edi personality example add`, `list` and `forget` (`KeepExamples`, `ExampleQuery`, `CaptainsExampleController`), and every addition, replacement or removal answers the line the primary passes on, naming each trait and its count.
+Each trait keeps at most 20 examples, the oldest of a full trait making room, a change of levels keeps them, and a section that holds only examples chooses no personality.
+The chain's fourth note (`CaptainsExampleNote`, `MessageNotePlace.EXAMPLE`) shows one of them as a register to match, never a line to repeat: on a message with a mood an example of that mood, otherwise one on every eighth message the captain types, taking the traits and their examples in turn by the count of the typed messages of the session, so nothing more is stored and the choice is deterministic.
 The chain belongs to the primary's hook alone: a worker's and a reviewer's prompt never reach it (`HookControllerTest`).
 The captain report, boards, decision cards, worker statuses and everything others read carry no personality, which `ArchitectureRulesTest` holds and a canary acceptance test under I-38 pins over every brief, pipeline intent, steer, status, board and decision card; notifications stay plain, and the console greeting keeps the address word.
 The register is inspired by EDI of the Mass Effect games, by BioWare, whom the README and `edi-personality` credit without quoting a line of the games.
@@ -44,6 +47,7 @@ A digest read once at session start fades in a long session, and a reminder of a
 Keeping the rules for the address word and the bad-news rail in the domain makes them tested rules the digest states, rather than prose the model may drift from.
 Five levels each with its words and an example on one shared news let the captain and the primary tell neighbouring levels apart, and a single source in the domain lets the core and the console show the same words and examples.
 The repository keeps the meaning of each level and no captain's numbers, which live in the EDI home.
+An exchange of the captain's own that landed well shows the register that works better than any description of a level, and keeping it in the personal configuration keeps every real exchange out of the repository.
 
 ## Alternatives rejected
 
@@ -53,6 +57,8 @@ The repository keeps the meaning of each level and no captain's numbers, which l
 - A scenario of its own per scale, or five whole replies per level, as the examples - one shared news with one part per scale shows which part of a sentence changes.
 - Lines of the game's dialogue as a style reference in the repository - they are someone else's published work and the repository is public.
 - A `/personality ... for now` change that lasts one session - the captain chose to keep every change.
+- Examples added only on the captain's word, 20 in all - the captain chose plenty per trait, added by the primary on praise and told every time.
+- A random pick of the example to show, or a counter of its own - the count of the captain's typed messages the core already keeps gives a turn that tests can pin.
 - Bad news as a setting - the captain chose a fixed rail.
 - The personality in the sitrep document - `ArchitectureRulesTest` keeps the personality packages out of everything others read, the sitrep among them, and the desk needs the levels only while it is open.
 - The sample message composed in the core - the sliders would wait on a request at every step, for a sample that carries no rule of its own.
@@ -82,3 +88,4 @@ When the captain asks to collapse scales, a new preset ships, or the anchor near
 - 16/12/2026: the digest states the levels as sentences with their words and examples, `edi personality` adds a table of scale, level and words, and bad news has a definition and a reach (EDI-410, slice S3).
 - 16/12/2026: EDI-410's fourth slice added the reminder on each message of the captain's as the chain's third note and pinned by a canary test that no worker, reviewer, brief, steer, status, board or card carries the personality.
 - 21/12/2026: EDI-410's fifth slice added the captain's mood, read from the signs in their own typed words, as the chain's second note, with its catalogue in `edi-personality`.
+- 21/12/2026: EDI-410's sixth slice kept the captain's own exchanges as examples in the personal configuration, at most 20 per trait, added on the captain's praise and always told, and shown now and then as the chain's fourth note.
