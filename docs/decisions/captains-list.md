@@ -15,6 +15,9 @@ The block "Needs your decision" is `CaptainsList`, one list of entries built by 
 Entries come in this order: the decisions that stop a worker (`OpenDecision.stopsItsWorker`, [fleet-snapshot](fleet-snapshot.md)), each saying which work it stops, then the other decisions, the boards, the reviews, the merged deliveries with open steps after the merge, and last what is dealt with.
 The steps after a merge of one delivery are one entry, a box keyed `steps:<task>` (`CallKey.OfTheSteps`), and the delivery's merged request is that entry, never a second one: `edi-sitrep.v1` carries each merged delivery with open steps under `mergedDeliveries`, with every step of its latest listing and whether it is done (`StepsOfALanding`), and leaves its settled request out of what is dealt with.
 A box is folded when the page opens and folds as a decision does; folded, it reads the delivery's title, the number of its steps, "k of n done" with one mark per step, and its projects, and unfolded, each step with its wording and its own tick, then the task's link chips.
+Each step's wording reaches the page as pieces, `StepText` reading its code spans and links and `StepTextPresenter` giving each the address it opens from the captain's browser: a link to `#<heading>` opens that section of the note on the task panel's report tab, a relative link the repository's file on the forge at the commit the delivery landed as (`TaskLinks.filesAsLanded`), a link to an absolute path inside the task's directory that file from the console, and any other path on the machine, linked or in a code span, shows as code with a "copy as address" button.
+The button copies a `file:` address `FileAddresses` builds at run time: `file://wsl.localhost/<distribution>/<path>` when the core runs under WSL, the distribution named by `edi.console.wsl-distribution`, which WSL's `WSL_DISTRO_NAME` fills, and `file://<path>` on a plain Linux machine, since a browser follows no `file:` link from a web page but opens a pasted one.
+A note whose steps section cannot be read lists one step that links to that section of the note and to the request, and names no path.
 A step's tick, `step:<task>:<number>` (`CallKey.OfAStep`), closes that step alone, and the box's tick closes every open step in it at once with one message of the captain's; both are live while a step waits, because the captain's tick is how he says he did it ([merge-following](merge-following.md)).
 A partly ticked box shows its tick half set and its done steps struck through, until its last open step is ticked, one by one or by the box's tick, and the box leaves the list.
 A decision shows its number, title, what it stops and how long it waits, and expands to its context, its options with the recommended one marked and the answer controls of `DecisionCardView`; a board and a review show the line they showed before, and a review expands to the steps that remain after the merge and its merge order when its task's delivery note has them.
@@ -48,11 +51,14 @@ Refusing a tick on what still waits keeps every open decision in every report un
 - Keeping the ticks in the browser's storage - another browser and the reports would disagree, and the page would no longer reflect the store.
 - Recording each entry when it first appears - a write on every read of the snapshot, for a fact the answers, boards and deliveries already hold.
 - Letting a tick remove an entry that still waits - an open decision would leave the reports before it is answered.
+- Serving any file of the machine from the console - a page signed in as the captain could read every file his account reads.
+- Linking a path elsewhere on the machine with a `file:` link - a browser refuses to follow one from a web page.
 
 ## Consequences
 
 - Good: the page is the one place the captain decides from, and an entry he has not ticked survives a restart, another browser and a new primary session.
 - Bad: a merged or closed request of a task that never waited for review also lands on the list as dealt with, one tick to clear.
+- Bad: a relative link opens nothing on the forge until the delivery's landed commit is recorded, so until then it shows as code.
 - Bad: the dealt-with entries grow until the captain ticks them, and a delivery note's headings are read by their words, so a note that names its steps differently shows none.
 
 ## When to revisit
@@ -71,3 +77,4 @@ When the list grows long enough to need grouping or search, or another kind of e
 - 03/12/2026: the steps a merged change's delivery note names after the merge are entries on this list, ticked as the others are, so the captain decides from one page (EDI-267).
 - 15/12/2026: a step after a merge carries its kind and its checklist, which its entry shows on its one line until a later slice gives them a place of their own (EDI-395).
 - 17/12/2026: on 8 December the list held 53 entries, 3 boards and 50 steps from 13 deliveries, each step repeating its task's title, so the steps of one delivery fold into one box with its merged request, its own tick that closes every open step and a tick per step, and the counts count boxes (EDI-396).
+- 21/12/2026: on 8 December four steps pointed to material "above" in their note and nine were only a file path, so a step's links open from the captain's browser and a path elsewhere on the machine is copied as an address, which the research of EDI-382 chose over serving any file of the machine (EDI-398).
