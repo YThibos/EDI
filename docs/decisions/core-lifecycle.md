@@ -25,6 +25,9 @@ A core counts as stopped once it has let go of `state/core.pid`: `CorePidFile.is
 On success it stops the running core without stopping a worker, waits for it to let go of the home, starts the new core, and names the commit and the anchor to re-read; on failure the installed EDI and the running core stay as they were.
 `helloedi`, from `ops/helloedi`, is the captain's way in: it checks that tmux, the checkout and `edi` are there, fetches the checkout, runs `edi update` from inside it when the recorded build does not yet contain `origin/main`, and ends in `edi up`; a failed fetch or update is reported and the installed EDI starts, and Ctrl-C stops it.
 It updates EDI only, never the machine's own tools.
+The core keeps `state/visor` in the EDI home, one word and a newline, naming the visor the captain's terminal shows behind the primary's session: `question` when anything waits on the captain, counted exactly as the sitrep counts it (`WaitingOnTheCaptain.count`), otherwise `working` when a serving worker is busy, otherwise `idle` (`Visor.showing`).
+`ShowTheVisor` decides the word when the core has started, after each recorded event and every `edi.visor.round` (PT10S by default), because a worker that turns busy on a prompt records no event, and writes `idle` when the core stops, after which nothing writes it again.
+`VisorFile` replaces the file atomically, through a temporary file in the same folder, and only when the word changes, so a reader never sees an empty or half-written file and the terminal's update handler reads the word without a configuration reload.
 `ops/edi-core.service` is an optional systemd user unit that restarts the core on failure.
 
 ## Why
@@ -32,6 +35,7 @@ It updates EDI only, never the machine's own tools.
 The command owns what the core cannot do for itself, starting the core and opening the captain's terminal, while every decision about workers stays in the core.
 The lock is the very thing a new core checks, so waiting on it removes the race between stop and start instead of narrowing it.
 The toolchain belongs to the checkout, so the script that builds the checkout chooses it, wherever it is run from, and installs what it pins and the machine lacks: every toolchain update Renovate lands would otherwise stop each machine's update until someone installed the tool by hand, and a machine's own tool update never reads the checkout's `mise.toml`.
+A terminal that reads one word from a file shows the fleet's state within a second and needs no configuration reload, which a configuration swap took 8 to 25 seconds to show in a live test.
 EDI stands alone, so its launcher ships and installs with it, and the installed build, not the checkout's `HEAD`, says whether EDI is current: a `git pull` without an install leaves the checkout ahead of what runs.
 
 ## Alternatives rejected
@@ -43,6 +47,7 @@ EDI stands alone, so its launcher ships and installs with it, and the installed 
 - Letting `mise exec` install a missing tool while it builds - a download would start unannounced inside the build; the install step names what it installs first and stops before the build when it fails.
 - Refusing and telling the captain to run `mise install` - every Renovate toolchain update stopped `edi update` and `helloedi` on every machine until someone did.
 - A shell function the captain's shell set-up sources - EDI would depend on a repository outside it, and a function works in one shell only.
+- A seventh port for the visor file - the file is written by a concrete adapter beside the fleet ledger's, since a fast test can write a temporary home and no second implementation exists.
 - Comparing the checkout's `HEAD` with `origin/main` - a pulled but uninstalled checkout reads as current while an older build runs.
 - Updating whenever the installed build is not exactly `origin/main` - a build from a branch ahead of it would be rebuilt at every start.
 - Updating the machine's tools in the launcher - they belong to the machine's own set-up, not to EDI.
@@ -76,3 +81,4 @@ When releases are published as built executables, or something other than the co
 - 24/11/2026: the update refused after GraalVM Community 25.5.5.0.3 moved to the `github` backend and left every machine on the old build, so the install now installs the pinned tools the machine lacks (EDI-323).
 - 02/12/2026: the primary's session is created detached, titled, then attached, so its title options are in force before any client attaches, whatever the server's own configuration (EDI-310).
 - 16/12/2026: at the captain's request the primary's Claude Code session is named after its tmux session with `--name`, so it shows under that name in Claude Code's session overview and resume list (EDI-408).
+- 21/12/2026: the core keeps the visor the terminal shows in `state/visor`: question, working or idle (EDI-439).
