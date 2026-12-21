@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import io.github.ythibos.edi.domain.landing.AfterTheMergedHead;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 
 public sealed interface StageTrigger {
@@ -12,6 +13,13 @@ public sealed interface StageTrigger {
     record Dispatch(Holds holds, List<TaskId> unmetWaits, boolean capacityFree) implements StageTrigger {
 
         public Dispatch {
+            unmetWaits = List.copyOf(unmetWaits);
+        }
+    }
+
+    record TakenByThePrimary(Holds holds, List<TaskId> unmetWaits, boolean validatedByEdi) implements StageTrigger {
+
+        public TakenByThePrimary {
             unmetWaits = List.copyOf(unmetWaits);
         }
     }
@@ -36,6 +44,13 @@ public sealed interface StageTrigger {
         }
     }
 
+    record FinishedByThePrimary(DoneReported done) implements StageTrigger {
+
+        public FinishedByThePrimary {
+            Objects.requireNonNull(done, "The primary's finish carries what its done claims.");
+        }
+    }
+
     record ForgeObserved(boolean draft, Optional<String> heldByItsRun, boolean checksFailing, boolean atTheDeliveredHead, boolean textRefused)
             implements StageTrigger {
     }
@@ -47,13 +62,13 @@ public sealed interface StageTrigger {
         }
     }
 
-    record RequestMerged(String mergedHead, List<BranchCommit> commitsAfterTheMergedHead) implements StageTrigger {
+    record RequestMerged(String mergedHead, AfterTheMergedHead after) implements StageTrigger {
 
         public RequestMerged {
             if (mergedHead == null || mergedHead.isBlank()) {
                 throw new IllegalArgumentException("A followed merge records the head the forge merged.");
             }
-            commitsAfterTheMergedHead = List.copyOf(commitsAfterTheMergedHead);
+            Objects.requireNonNull(after, "A followed merge knows what the task made after its merged head.");
         }
     }
 

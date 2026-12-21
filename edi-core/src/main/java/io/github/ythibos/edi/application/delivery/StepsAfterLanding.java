@@ -1,6 +1,5 @@
 package io.github.ythibos.edi.application.delivery;
 
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -61,13 +60,14 @@ public class StepsAfterLanding {
 
     private List<WrittenStep> stepsToList(DeliveryNote note, TaskId task, MergeRequestAddress request) {
         if (note.hasTheSectionAfterLanding() && !note.statesTheStepsAfterLanding()) {
-            return List.of(WrittenStep.unmarked(unreadableNote(notes.noteFileOf(task), request)));
+            return List.of(WrittenStep.unmarked(unreadableNote(note, request)));
         }
         return note.stepsAfterLanding();
     }
 
-    private static String unreadableNote(Path note, MergeRequestAddress request) {
-        return "The steps after the merge in the delivery note could not be read as a numbered list; read " + note + " for the request " + request.url() + ".";
+    private static String unreadableNote(DeliveryNote note, MergeRequestAddress request) {
+        return "The steps after the merge in the delivery note could not be read as a numbered list; read [the note's steps](#" + note.anchorOfTheSteps()
+                + ") for [the request](" + request.url() + ").";
     }
 
     public List<StepAfterLanding> open() {

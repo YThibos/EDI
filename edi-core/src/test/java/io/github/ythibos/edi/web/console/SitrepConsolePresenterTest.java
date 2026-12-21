@@ -197,7 +197,7 @@ class SitrepConsolePresenterTest {
         Delivery merged = new Delivery(bell.id(), DRAFT, false, "abc123", HeadChecks.PASSED, Mergeability.UNDECIDED, MergeRequestState.MERGED, "def456", null, null, NOW, NOW, null, false);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(new ReadyForReview(lamp, delivery(lamp), 0)), List.of(), List.of(), List.of(), List.of());
         DealtWith settled = new DealtWith(List.of(), List.of(), List.of(new DealtWith.SettledRequest(bell, merged)));
-        DeliveryNote note = new DeliveryNote(List.of(WrittenStep.unmarked("Run edi up.")), List.of(), "Merges after #329.", true, List.of(), List.of());
+        DeliveryNote note = new DeliveryNote(List.of(WrittenStep.unmarked("Run edi up.")), List.of(), "Merges after #329.", true, List.of(), List.of(), null);
         List<TaskId> asked = new ArrayList<>();
 
         ConsoleSitrep sitrep = presenter.present(new FleetSnapshot(waiting, settled, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), NOW,
@@ -310,7 +310,7 @@ class SitrepConsolePresenterTest {
     @Test
     void carriesTheLinksOfEveryTaskItShowsKeyedByTask() {
         Task horn = ship("horn", "Tune the horn");
-        TaskLinks hornLinks = new TaskLinks("SVC-7", "https://jira.example.org/browse/SVC-7", null, null, null, null, List.of("D58"));
+        TaskLinks hornLinks = new TaskLinks("SVC-7", "https://jira.example.org/browse/SVC-7", null, null, null, null, List.of("D58"), null);
         List<Task> asked = new ArrayList<>();
 
         ConsoleSitrep sitrep = presenter.present(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(new OngoingTask(horn, null, null, null, null)), List.of(), List.of(), List.of(), List.of(),

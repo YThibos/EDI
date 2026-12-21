@@ -3,6 +3,7 @@ import { Component, computed, input, output } from '@angular/core';
 
 import { LinkChips } from './link-chips';
 import { MergedDelivery, StepAfterLanding, TaskLinks, Ticket } from './sitrep';
+import { StepText } from './step-text';
 import { StepGroup, kindWordOf, sliceNameOf, stepGroupsOf } from './steps-box-words';
 
 interface NotesOfASlice {
@@ -12,7 +13,7 @@ interface NotesOfASlice {
 
 @Component({
   selector: 'app-steps-box',
-  imports: [LinkChips, NgTemplateOutlet],
+  imports: [LinkChips, NgTemplateOutlet, StepText],
   templateUrl: './steps-box.html',
   styleUrl: './steps-box.css',
 })

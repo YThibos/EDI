@@ -43,7 +43,7 @@ final class CodeSpans {
         return longest;
     }
 
-    private static int runOfBackticksAt(String text, int start) {
+    static int runOfBackticksAt(String text, int start) {
         int end = start;
         while (end < text.length() && text.charAt(end) == BACKTICK) {
             end++;
@@ -51,7 +51,7 @@ final class CodeSpans {
         return end - start;
     }
 
-    private static int closingRunOf(String text, int from, int ticks) {
+    static int closingRunOf(String text, int from, int ticks) {
         int at = text.indexOf(BACKTICK, from);
         while (at != NONE) {
             int run = runOfBackticksAt(text, at);

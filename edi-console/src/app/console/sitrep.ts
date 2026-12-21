@@ -31,6 +31,7 @@ export interface TaskLinks {
   board: string | null;
   report: string | null;
   decisions: string[];
+  filesAsLanded: string | null;
 }
 
 export interface PresenceShown {
@@ -126,7 +127,16 @@ export interface StepAfterLanding {
   kind: StepKind;
   text: string;
   checklist: string[];
+  pieces: StepPiece[];
   done: boolean;
+}
+
+export interface StepPiece {
+  kind: 'text' | 'code' | 'link' | 'heading' | 'path';
+  text: string;
+  href: string | null;
+  anchor: string | null;
+  address: string | null;
 }
 
 export interface AfterLanding {

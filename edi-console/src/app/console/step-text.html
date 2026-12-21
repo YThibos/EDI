@@ -1,0 +1,15 @@
+@for (piece of pieces(); track $index) {
+  @switch (piece.kind) {
+    @case ('code') {<code class="sr-step-text__code">{{ piece.text }}</code>}
+    @case ('link') {<a class="sr-step-text__link" [href]="piece.href" [title]="piece.href" target="_blank" rel="noopener">{{ piece.text }}</a>}
+    @case ('heading') {<a class="sr-step-text__link" [routerLink]="piece.href" [fragment]="piece.anchor ?? undefined">{{ piece.text }}</a>}
+    @case ('path') {<code class="sr-step-text__code">{{ piece.text }}</code><button
+        type="button"
+        class="sr-step-text__copy"
+        [title]="piece.address"
+        [attr.aria-label]="'Copy ' + piece.address + ' as an address to paste in the address bar'"
+        (click)="copy(piece.address ?? '')"
+      >{{ copied() === piece.address ? 'copied' : 'copy as address' }}</button>@if (uncopied() === piece.address) {<span class="sr-step-text__uncopied" role="alert">the browser refused the copy; the address is {{ piece.address }}</span>}}
+    @default {<ng-container>{{ piece.text }}</ng-container>}
+  }
+}

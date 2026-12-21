@@ -20,7 +20,7 @@ public record ProjectName(String value) {
         return equals(EDI);
     }
 
-    private static boolean isRegistryName(String value) {
+    public static boolean isRegistryName(String value) {
         return value != null
                 && !value.isEmpty()
                 && value.length() <= LONGEST

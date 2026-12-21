@@ -4,15 +4,17 @@ import java.util.Arrays;
 import java.util.Locale;
 
 public enum ForgeKind {
-    GITLAB("/-/merge_requests/", "/-/tree/"),
-    GITHUB("/pull/", "/tree/");
+    GITLAB("/-/merge_requests/", "/-/tree/", "/-/blob/"),
+    GITHUB("/pull/", "/tree/", "/blob/");
 
     private final String mergeRequestPath;
     private final String treePath;
+    private final String filePath;
 
-    ForgeKind(String mergeRequestPath, String treePath) {
+    ForgeKind(String mergeRequestPath, String treePath, String filePath) {
         this.mergeRequestPath = mergeRequestPath;
         this.treePath = treePath;
+        this.filePath = filePath;
     }
 
     public static ForgeKind named(String word) {
@@ -32,5 +34,9 @@ public enum ForgeKind {
 
     String treePath() {
         return treePath;
+    }
+
+    String filePath() {
+        return filePath;
     }
 }

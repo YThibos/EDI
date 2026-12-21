@@ -28,19 +28,23 @@ public class DeliveryNotesQuery {
         return notes;
     }
 
-    public Path noteFileOf(TaskId task) {
-        return home.taskDirectory(task).resolve(TaskLinksQuery.REPORT);
-    }
-
     public DeliveryNote noteOf(TaskId task) {
         Path note = noteFileOf(task);
         if (!Files.isRegularFile(note)) {
             return DeliveryNote.BLANK;
         }
         try {
-            return DeliveryNote.of(Files.readString(note));
+            return noteReadFrom(Files.readString(note));
         } catch (IOException unreadable) {
             return DeliveryNote.BLANK;
         }
+    }
+
+    private Path noteFileOf(TaskId task) {
+        return home.taskDirectory(task).resolve(TaskLinksQuery.REPORT);
+    }
+
+    private static DeliveryNote noteReadFrom(String markdown) {
+        return DeliveryNote.of(markdown, NoteHeadings.of(markdown));
     }
 }

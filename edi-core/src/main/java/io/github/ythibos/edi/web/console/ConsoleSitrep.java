@@ -104,11 +104,21 @@ public record ConsoleSitrep(
         }
     }
 
-    public record Step(String call, String task, int number, String kind, String text, List<String> checklist, boolean done) {
+    public record Step(String call, String task, int number, String kind, String text, List<Piece> pieces, List<String> checklist, boolean done) {
 
         public Step {
+            pieces = List.copyOf(pieces);
             checklist = List.copyOf(checklist);
         }
+    }
+
+    public record Piece(String kind, String text, String href, String anchor, String address) {
+
+        public static final String PROSE = "text";
+        public static final String CODE = "code";
+        public static final String LINK = "link";
+        public static final String HEADING = "heading";
+        public static final String PATH = "path";
     }
 
     public record AfterLanding(List<String> steps, String landingOrder) {

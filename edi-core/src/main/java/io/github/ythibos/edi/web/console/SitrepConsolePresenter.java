@@ -86,9 +86,11 @@ public class SitrepConsolePresenter {
     private static final String CHANGING = "changing";
 
     private final PresenceWords presenceWords;
+    private final StepTextPresenter stepTexts;
 
-    public SitrepConsolePresenter(PresenceWords presenceWords) {
+    public SitrepConsolePresenter(PresenceWords presenceWords, StepTextPresenter stepTexts) {
         this.presenceWords = presenceWords;
+        this.stepTexts = stepTexts;
     }
 
     public ConsoleSitrep present(FleetSnapshot fleet, Instant generated, ZoneId zone, String machine, CaptainAddress address, Presence presence,
@@ -96,6 +98,7 @@ public class SitrepConsolePresenter {
         List<ChartedTask> chartedTasks = chartedTasksOf(fleet);
         List<Charted> charted = chartedTasks.stream().map(ChartedTask::row).toList();
         Map<TaskId, DeliveryNote> notes = notesOf.apply(reviewedTasks(fleet));
+        Map<TaskId, TaskLinks> links = linksOf.apply(tasksShown(fleet, chartedTasks));
         return new ConsoleSitrep(
                 ConsoleSitrep.EDI_SITREP_V1,
                 generated,
@@ -107,9 +110,9 @@ public class SitrepConsolePresenter {
                 fleet.waiting().decisions().stream().map(SitrepConsolePresenter::card).toList(),
                 fleet.waiting().boards().stream().map(SitrepConsolePresenter::board).toList(),
                 fleet.waiting().reviews().stream().map(ready -> review(ready, notes)).toList(),
-                fleet.waiting().mergedDeliveries().stream().map(SitrepConsolePresenter::mergedDelivery).toList(),
-                fleet.waiting().tickets().stream().map(SitrepConsolePresenter::ticket).toList(),
-                fleet.waiting().quietTickets().stream().map(SitrepConsolePresenter::ticket).toList(),
+                fleet.waiting().mergedDeliveries().stream().map(waiting -> mergedDelivery(waiting, links)).toList(),
+                fleet.waiting().tickets().stream().map(waiting -> ticket(waiting, links)).toList(),
+                fleet.waiting().quietTickets().stream().map(waiting -> ticket(waiting, links)).toList(),
                 fleet.waiting().workerQuestions().stream().map(SitrepConsolePresenter::workerQuestion).toList(),
                 dealtWithShown(fleet.dealtWith(), tasksInABox(fleet), notes),
                 fleet.ongoing().stream().map(ongoing -> ongoing(ongoing, fleet)).toList(),
@@ -118,7 +121,7 @@ public class SitrepConsolePresenter {
                 fleet.landed().size(),
                 charted.stream().limit(CHARTED_SHOWN).toList(),
                 charted.size(),
-                linksShown(linksOf.apply(tasksShown(fleet, chartedTasks))));
+                linksShown(links));
     }
 
     private static List<TaskId> reviewedTasks(FleetSnapshot fleet) {
@@ -209,25 +212,26 @@ public class SitrepConsolePresenter {
                 afterLanding(task, notes));
     }
 
-    private static MergedDelivery mergedDelivery(MergedDeliveryWaiting waiting) {
+    private MergedDelivery mergedDelivery(MergedDeliveryWaiting waiting, Map<TaskId, TaskLinks> links) {
         Task task = waiting.task();
         StepsOfALanding steps = waiting.steps();
         return new MergedDelivery(steps.call().toString(), task.id().value(), task.intake().title(), projectsOf(task),
-                steps.steps().stream().map(step -> step(step, steps.isClosed(step))).toList(), steps.goodToKnow());
+                steps.steps().stream().map(step -> step(step, steps.isClosed(step), links.get(task.id()))).toList(), steps.goodToKnow());
     }
 
-    private static Step step(StepAfterLanding step, boolean done) {
+    private Step step(StepAfterLanding step, boolean done, TaskLinks links) {
         WrittenStep written = step.written();
-        return new Step(step.call().toString(), step.task().value(), step.number(), written.kind().word(), written.text(), written.checklist(), done);
+        return new Step(step.call().toString(), step.task().value(), step.number(), written.kind().word(), written.text(),
+                stepTexts.piecesOf(step.task(), written.text(), links), written.checklist(), done);
     }
 
-    private static ConsoleSitrep.Ticket ticket(TicketWaiting waiting) {
+    private ConsoleSitrep.Ticket ticket(TicketWaiting waiting, Map<TaskId, TaskLinks> links) {
         StepsOfATicket steps = waiting.steps();
         Ticket ticket = steps.ticket();
         return new ConsoleSitrep.Ticket(steps.call().toString(), ticket.key().toString(),
                 ticket.slices().stream().flatMap(slice -> projectsOf(slice).stream()).distinct().toList(),
                 ticket.slices().stream().map(slice -> slice(slice, steps)).toList(),
-                steps.inOrderOfKind().stream().map(step -> step(step, steps.isClosed(step))).toList());
+                steps.inOrderOfKind().stream().map(step -> step(step, steps.isClosed(step), links.get(step.task()))).toList());
     }
 
     private static Slice slice(Task slice, StepsOfATicket steps) {

@@ -246,8 +246,8 @@ class StepsAfterLandingTest {
         MergedWork merged = theCaptainMerges();
 
         String request = home.deliveries().of(LAMP).orElseThrow().address().url();
-        String entry = "The steps after the merge in the delivery note could not be read as a numbered list; read "
-                + home.home().taskDirectory(LAMP).resolve("report.md") + " for the request " + request + ".";
+        String entry = "The steps after the merge in the delivery note could not be read as a numbered list;"
+                + " read [the note's steps](#steps-that-remain-after-the-merge) for [the request](" + request + ").";
         assertThat(merged.stepsAfterLanding()).extracting(StepAfterLanding::number, StepAfterLanding::wording).containsExactly(tuple(1, entry));
         assertThat(waitingSteps()).hasSize(1);
 

@@ -10,6 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.testing.DeliveryNotes;
 
 class StepTextRulesTest {
 
@@ -17,7 +18,7 @@ class StepTextRulesTest {
 
     @Test
     void passesStepsThatEachStandOnTheirOwn() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Do: Run `edi up` on the desktop so the core loads the new store.
@@ -99,7 +100,7 @@ class StepTextRulesTest {
 
     @Test
     void refusesALinkToAHeadingTheNoteDoesNotHaveNamingTheHeadingsItHas() {
-        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Do: Run the checks in [the checks](#checks) on the desktop.\n\n## Evidence\n\n- Tests.\n");
+        DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Do: Run the checks in [the checks](#checks) on the desktop.\n\n## Evidence\n\n- Tests.\n");
 
         assertThat(inWords(StepTextRules.gapsIn(note, List.of()))).containsExactly("step 1 after the merge links to `#checks`, which no heading of this"
                 + " note has, so link to one of the note's headings, `#after-the-merge`, `#evidence`, or say in the step itself what the link points at");
@@ -107,7 +108,7 @@ class StepTextRulesTest {
 
     @Test
     void refusesTwoStepsOfOneNoteThatDifferOnlyInCaseOrWhitespace() {
-        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Do: Run `edi up` on the desktop machine.\n"
+        DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Do: Run `edi up` on the desktop machine.\n"
                 + "2. Test: Open the sitrep page and check the column.\n3. Do: run `edi up`  on the Desktop machine.\n");
 
         assertThat(inWords(StepTextRules.gapsIn(note, List.of())))
@@ -125,7 +126,7 @@ class StepTextRulesTest {
 
     @Test
     void passesTwoStepsOfOneNoteThatShareTheirTextButNotTheirKindOrTheirChecklist() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Do: Restart the gateway on the test server.
@@ -144,7 +145,7 @@ class StepTextRulesTest {
     void passesAStepWhoseChecklistDiffersFromThatOfAnOpenStepWithTheSameLeadIn() {
         WrittenStep themed = new WrittenStep(StepKind.TEST, "Open each page and check that it follows the dark theme:",
                 List.of("the sitrep page;", "the board page."));
-        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Test: Open each page and check that it follows the dark theme:\n"
+        DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Test: Open each page and check that it follows the dark theme:\n"
                 + "   - the settings page.\n");
 
         assertThat(StepTextRules.gapsIn(note, List.of(new StepAfterLanding(HANG_LAMP, 1, themed)))).isEmpty();
@@ -154,7 +155,7 @@ class StepTextRulesTest {
     void refusesAStepOfEitherKindEqualToAnUnmarkedOpenStepWithTheSameTextAndChecklist() {
         StepAfterLanding open = new StepAfterLanding(HANG_LAMP, 3,
                 new WrittenStep(StepKind.UNMARKED, "Restart the core on both machines:", List.of("on the desktop;", "on the laptop.")));
-        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Test: Restart the core on both  machines:\n   1. On the desktop;\n"
+        DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Test: Restart the core on both  machines:\n   1. On the desktop;\n"
                 + "   2. on the laptop.\n");
 
         assertThat(StepTextRules.gapsIn(note, List.of(open))).extracting(StepGap::step, StepGap::breaks).containsExactly(tuple(1,
@@ -163,7 +164,7 @@ class StepTextRulesTest {
 
     @Test
     void namesEveryBrokenStepAndEveryRuleItBreaksAtOnce() {
-        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. See above.\n2. Do: Restart the gateway on the test server.\n3. Test: notes.md\n");
+        DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. See above.\n2. Do: Restart the gateway on the test server.\n3. Test: notes.md\n");
 
         assertThat(StepTextRules.gapsIn(note, List.of())).extracting(StepGap::step, StepGap::breaks).containsExactly(
                 tuple(1, "opens with neither `Test:` nor `Do:`"),
@@ -178,7 +179,7 @@ class StepTextRulesTest {
     }
 
     private static DeliveryNote note(String step) {
-        return DeliveryNote.of("## After the merge\n\n1. " + step + "\n");
+        return DeliveryNotes.read("## After the merge\n\n1. " + step + "\n");
     }
 
     private static List<String> inWords(List<StepGap> gaps) {

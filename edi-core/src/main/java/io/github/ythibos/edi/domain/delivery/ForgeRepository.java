@@ -44,6 +44,10 @@ public record ForgeRepository(ForgeKind kind, String host, String path) {
         return url() + kind.treePath() + branch;
     }
 
+    public String filesAtUrl(String commit) {
+        return url() + kind.filePath() + commit + SEGMENT_SEPARATOR;
+    }
+
     public boolean holds(String mergeRequestUrl) {
         return mergeRequestUrl.startsWith(mergeRequestPrefix());
     }

@@ -1,4 +1,4 @@
-import { MergedDelivery, Sitrep, StepAfterLanding, StepKind, Ticket, WaitingBoard } from './sitrep';
+import { MergedDelivery, Sitrep, StepAfterLanding, StepKind, StepPiece, Ticket, WaitingBoard } from './sitrep';
 import { sitrepFixture } from './sitrep.fixture';
 
 const DELIVERIES: [task: string, title: string, project: string, steps: number][] = [
@@ -100,6 +100,7 @@ function stepsOf(task: string, count: number): StepAfterLanding[] {
     number: index + 1,
     kind: kindOfStep(index),
     text: `Check part ${index + 1} of ${task} on the test harbour.`,
+    pieces: [prose(`Check part ${index + 1} of ${task} on the test harbour.`)],
     checklist: [],
     done: false,
   }));
@@ -107,4 +108,8 @@ function stepsOf(task: string, count: number): StepAfterLanding[] {
 
 function kindOfStep(index: number): StepKind {
   return index === 0 ? 'test' : 'do';
+}
+
+function prose(text: string): StepPiece {
+  return { kind: 'text', text, href: null, anchor: null, address: null };
 }
