@@ -26,8 +26,8 @@ record MoodSigns(List<String> emoticons, List<Integer> faces, List<String> marks
         return !marks.isEmpty();
     }
 
-    boolean areReadIn(String word) {
-        return isEmoticon(word) || isMark(word) || holdsAFace(word);
+    boolean areReadIn(TypedWord word) {
+        return isEmoticon(word.text()) || isMark(word) || holdsAFace(word.text());
     }
 
     List<String> written() {
@@ -38,8 +38,9 @@ record MoodSigns(List<String> emoticons, List<Integer> faces, List<String> marks
         return emoticons.contains(withoutClosingPunctuation(word));
     }
 
-    private boolean isMark(String word) {
-        return marks.contains(ENCLOSING_BRACKETS.matcher(withoutClosingPunctuation(word)).replaceAll(""));
+    private boolean isMark(TypedWord word) {
+        String mark = withoutClosingPunctuation(word.text());
+        return (word.opensOrEndsItsLine() || isInBrackets(mark)) && marks.contains(withoutBrackets(mark));
     }
 
     private boolean holdsAFace(String word) {
@@ -48,5 +49,13 @@ record MoodSigns(List<String> emoticons, List<Integer> faces, List<String> marks
 
     private static String withoutClosingPunctuation(String word) {
         return CLOSING_PUNCTUATION.matcher(word).replaceAll("");
+    }
+
+    private static boolean isInBrackets(String mark) {
+        return ENCLOSING_BRACKETS.matcher(mark).find();
+    }
+
+    private static String withoutBrackets(String mark) {
+        return ENCLOSING_BRACKETS.matcher(mark).replaceAll("");
     }
 }

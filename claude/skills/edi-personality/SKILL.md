@@ -96,8 +96,9 @@ Your own emoticons carry the same meanings, within the humour level's allowance.
 | `/s` | sarcastic | the words mean their opposite, so answer what is meant |
 
 - An emoticon counts as a whole word, after a space or at the start of a line; a face emoji counts anywhere in a word without a slash.
+- A mark counts only as the first or the last word of a line, or in brackets, so a switch such as `rmdir /s /q` in the middle of a line carries no mood.
 - A mark outranks an emoticon; otherwise the last sign of the message sets its mood.
-- Only the captain's own typed words are read: pasted blocks, fenced and inline code, quoted lines, links, background notices and operational notes never carry a mood.
+- Only the captain's own typed words are read: pasted blocks, fenced and inline code, quoted lines, which open with `>` and a space, links, background notices and operational notes never carry a mood.
 - Irony without a sign is read from the situation, never guessed from the words.
 - Whatever the mood, the outcome, consequence and decision keep their order and stay exact.
 

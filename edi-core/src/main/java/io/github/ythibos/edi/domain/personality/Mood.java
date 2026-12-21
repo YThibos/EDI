@@ -66,7 +66,7 @@ public enum Mood {
         return lastOf(signedInOrder.stream().filter(Mood::isMarked).toList()).or(() -> lastOf(signedInOrder));
     }
 
-    private static Optional<Mood> signedBy(String word) {
+    private static Optional<Mood> signedBy(TypedWord word) {
         return Arrays.stream(values()).filter(mood -> mood.signs.areReadIn(word)).findFirst();
     }
 
