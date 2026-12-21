@@ -18,9 +18,14 @@
       <ul class="sr-plan__slices">
         @for (slice of plan().slices; track slice.number) {
           <li class="sr-plan__slice">
-            <span class="sr-plan__number">{{ slice.number }}</span>
-            <a class="sr-row__open" [routerLink]="['/task', slice.task]">{{ slice.title }}</a>
-            <span class="sr-badge" [class]="'sr-badge--' + toneOf(slice.stage)"><span class="sr-badge__dot"></span>{{ slice.stage }}</span>
+            <div class="sr-plan__line">
+              <span class="sr-plan__number">{{ slice.number }}</span>
+              <a class="sr-row__open" [routerLink]="['/task', slice.task]">{{ slice.title }}</a>
+              <span class="sr-badge" [class]="'sr-badge--' + toneOf(slice.stage)"><span class="sr-badge__dot"></span>{{ slice.stage }}</span>
+            </div>
+            @if (slice.comingBack; as why) {
+              <div class="sr-row__sub sr-row__back sr-plan__back">changing, back to you when it is ready: {{ why }}</div>
+            }
           </li>
         }
       </ul>

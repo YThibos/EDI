@@ -321,6 +321,17 @@ class CaptainReportPresenterTest {
         assertThat(report).doesNotContain("BACKLOG");
     }
 
+    @Test
+    void saysOnThePlanItemWhyASliceIsChangingAndThatItComesBack() {
+        PlanStandings plan = PlanFixtures.lightTheHarbour(4, Map.of(1, TaskStage.RETIRED, 2, TaskStage.CHANGING));
+        List<OngoingTask> changing = List.of(new OngoingTask(plan.slices().get(1).task(), null, null, null, "the captain closed its request"));
+
+        String report = rendered(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, changing, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(plan)));
+
+        assertThat(report.replaceAll("\\s+", " "))
+                .contains("• HRN-40 plan 1 of 4 landed, slice 2 working - slice 2 changing, back to you when it is ready (the captain closed its request)");
+    }
+
     private static Stream<OngoingTask> workingSlicesOf(PlanStandings plan) {
         return plan.slices().stream().filter(SliceStanding::isWorking).map(standing -> new OngoingTask(standing.task(), null, null, null, null));
     }

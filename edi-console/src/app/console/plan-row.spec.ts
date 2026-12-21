@@ -15,14 +15,14 @@ const HARBOUR: OngoingPlan = {
     { stage: 'landed', count: 2 },
   ],
   slices: [
-    { number: 1, task: 'fit-lamp', key: 'EDI-75', title: 'Fit the lamp', stage: 'landed' },
-    { number: 2, task: 'paint-lamp', key: 'EDI-76', title: 'Paint the lamp', stage: 'landed' },
-    { number: 3, task: 'oil-gate', key: 'EDI-77', title: 'Oil the gate', stage: 'working' },
-    { number: 4, task: 'tune-horn', key: 'EDI-78', title: 'Tune the horn', stage: 'queued' },
-    { number: 5, task: 'scrub-deck', key: 'EDI-79', title: 'Scrub the deck', stage: 'queued' },
-    { number: 6, task: 'raise-flag', key: 'EDI-80', title: 'Raise the flag', stage: 'queued' },
+    { number: 1, task: 'fit-lamp', title: 'Fit the lamp', stage: 'landed', comingBack: null },
+    { number: 2, task: 'paint-lamp', title: 'Paint the lamp', stage: 'landed', comingBack: null },
+    { number: 3, task: 'oil-gate', title: 'Oil the gate', stage: 'working', comingBack: null },
+    { number: 4, task: 'tune-horn', title: 'Tune the horn', stage: 'queued', comingBack: null },
+    { number: 5, task: 'scrub-deck', title: 'Scrub the deck', stage: 'queued', comingBack: null },
+    { number: 6, task: 'raise-flag', title: 'Raise the flag', stage: 'queued', comingBack: null },
   ],
-  next: { number: 4, task: 'tune-horn', title: 'Tune the horn', waitsFor: 'after 3 merged' },
+  next: { number: 4, title: 'Tune the horn', waitsFor: 'after 3 merged' },
 };
 
 describe('PlanRow', () => {
@@ -78,6 +78,16 @@ describe('PlanRow', () => {
     click(row);
     await fixture.whenStable();
     expect(row.querySelector('.sr-plan__slices')).toBeNull();
+  });
+
+  it('says under a changing slice why it is changing and that it comes back when it is ready', async () => {
+    const changing = { ...HARBOUR.slices[2], stage: 'changing', comingBack: 'checks failing on its head' };
+    const row = await shown({ ...HARBOUR, slices: HARBOUR.slices.map((slice) => (slice.number === 3 ? changing : slice)) });
+    click(row);
+    await fixture.whenStable();
+
+    expect(texts(row, '.sr-plan__back')).toEqual(['changing, back to you when it is ready: checks failing on its head']);
+    expect(row.querySelectorAll('.sr-plan__slice')[2].querySelector('.sr-plan__back')).not.toBeNull();
   });
 
   async function shown(plan: OngoingPlan): Promise<HTMLElement> {

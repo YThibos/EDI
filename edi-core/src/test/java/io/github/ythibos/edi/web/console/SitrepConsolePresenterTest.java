@@ -57,6 +57,7 @@ import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskStage;
+import io.github.ythibos.edi.domain.task.Wait;
 import io.github.ythibos.edi.domain.worker.BootId;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.LoginName;
@@ -356,10 +357,36 @@ class SitrepConsolePresenterTest {
                     .containsExactly(tuple("queued", 3L), tuple("working", 1L), tuple("landed", 2L));
             assertThat(row.slices()).extracting(ConsoleSitrep.PlanSlice::number, ConsoleSitrep.PlanSlice::stage)
                     .containsExactly(tuple(1, "landed"), tuple(2, "landed"), tuple(3, "working"), tuple(4, "queued"), tuple(5, "queued"), tuple(6, "queued"));
-            assertThat(row.slices().get(2)).extracting(ConsoleSitrep.PlanSlice::task, ConsoleSitrep.PlanSlice::key, ConsoleSitrep.PlanSlice::title)
-                    .containsExactly("slice-3", "HRN-43", "Slice 3");
+            assertThat(row.slices().get(2)).extracting(ConsoleSitrep.PlanSlice::task, ConsoleSitrep.PlanSlice::title, ConsoleSitrep.PlanSlice::comingBack)
+                    .containsExactly("slice-3", "Slice 3", null);
             assertThat(row.next()).extracting(ConsoleSitrep.NextSlice::number, ConsoleSitrep.NextSlice::waitsFor).containsExactly(4, "after 3 merged");
         });
+    }
+
+    @Test
+    void namesTheWaitOutsideThePlanThatStillHoldsTheNextSliceOnceItsWaitInThePlanIsMet() {
+        PlanStandings harbour = PlanFixtures.lightTheHarbour(5, Map.of(1, TaskStage.RETIRED, 2, TaskStage.RETIRED, 3, TaskStage.MERGED));
+        PlanStandings plan = withTheFourthSliceDispatchedResearchFirst(harbour);
+
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(plan)));
+
+        assertThat(sitrep.plans()).singleElement().extracting(ConsoleSitrep.OngoingPlan::next)
+                .isEqualTo(new ConsoleSitrep.NextSlice(4, "Slice 4", "waits for plan-work-on-slice-4 to land (working)"));
+    }
+
+    @Test
+    void saysWhyASliceOfAPlanIsChangingAndThatItComesBack() {
+        PlanStandings plan = PlanFixtures.lightTheHarbour(4, Map.of(1, TaskStage.RETIRED, 2, TaskStage.WORKING, 3, TaskStage.CHANGING));
+        List<OngoingTask> ongoing = List.of(new OngoingTask(plan.slices().get(1).task(), null, null, null, null),
+                new OngoingTask(plan.slices().get(2).task(), null, null, null, "the captain closed its request"));
+
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, ongoing, List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(plan)));
+
+        assertThat(sitrep.plans()).singleElement().satisfies(row -> assertThat(row.slices())
+                .extracting(ConsoleSitrep.PlanSlice::number, ConsoleSitrep.PlanSlice::comingBack)
+                .containsExactly(tuple(1, null), tuple(2, null), tuple(3, "the captain closed its request"), tuple(4, null)));
     }
 
     @Test
@@ -372,6 +399,13 @@ class SitrepConsolePresenterTest {
                 List.of(), List.of(plan)));
 
         assertThat(sitrep.charted()).extracting(ConsoleSitrep.Charted::task).containsExactly("lamp");
+    }
+
+    private static PlanStandings withTheFourthSliceDispatchedResearchFirst(PlanStandings harbour) {
+        SliceStanding fourth = harbour.slices().get(3);
+        List<Wait> waits = Stream.concat(fourth.waits().stream(), Stream.of(Wait.afterLanded(new TaskId("plan-work-on-slice-4"), TaskStage.WORKING))).toList();
+        SliceStanding waitingOnItsResearch = new SliceStanding(fourth.slice(), fourth.task(), waits, true);
+        return new PlanStandings(harbour.plan(), harbour.slices().stream().map(standing -> standing == fourth ? waitingOnItsResearch : standing).toList());
     }
 
     private static WaitingOnTheCaptain theLampDecision() {

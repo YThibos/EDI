@@ -5,7 +5,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 public record PlanStandings(Plan plan, List<SliceStanding> slices) {
@@ -22,12 +21,8 @@ public record PlanStandings(Plan plan, List<SliceStanding> slices) {
         return Math.max(0, plan.heading().capacity() - slices.stream().filter(SliceStanding::takesAPlace).count());
     }
 
-    public boolean isUnderway() {
-        return hasASliceToFinish() && hasASliceThatStarted();
-    }
-
     public long landed() {
-        return count(SliceStanding::hasLanded);
+        return slices.stream().filter(SliceStanding::hasLanded).count();
     }
 
     public List<Integer> workingSlices() {
@@ -42,17 +37,5 @@ public record PlanStandings(Plan plan, List<SliceStanding> slices) {
         return slices.stream()
                 .sorted(Comparator.comparing(standing -> standing.task().stage()))
                 .collect(Collectors.groupingBy(SliceStanding::stageWord, LinkedHashMap::new, Collectors.counting()));
-    }
-
-    private boolean hasASliceToFinish() {
-        return count(SliceStanding::isUnfinished) > 0;
-    }
-
-    private boolean hasASliceThatStarted() {
-        return count(SliceStanding::hasStarted) > 0;
-    }
-
-    private long count(Predicate<SliceStanding> kind) {
-        return slices.stream().filter(kind).count();
     }
 }

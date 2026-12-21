@@ -68,11 +68,18 @@
 }
 
 .sr-plan__slice {
+  font-size: var(--fs-xs);
+  color: var(--text);
+}
+
+.sr-plan__line {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: var(--fs-xs);
-  color: var(--text);
+}
+
+.sr-plan__back {
+  margin-left: calc(2ch + 10px);
 }
 
 .sr-plan__number {
@@ -82,6 +89,6 @@
   text-align: right;
 }
 
-.sr-plan__slice .sr-badge {
+.sr-plan__line .sr-badge {
   margin-left: auto;
 }

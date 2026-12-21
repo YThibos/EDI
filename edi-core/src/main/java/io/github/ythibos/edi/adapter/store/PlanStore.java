@@ -3,6 +3,7 @@ package io.github.ythibos.edi.adapter.store;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -64,8 +65,16 @@ public class PlanStore {
                 .optional();
     }
 
-    public List<WorkKey> keys() {
-        return store.sql("select work_key from plan order by added_at, work_key")
+    public List<WorkKey> underway() {
+        return store.sql("""
+                        select work_key from plan
+                        where exists (select 1 from plan_slice join task on task.id = plan_slice.task_id
+                                      where plan_slice.plan_key = plan.work_key and task.stage not in (:notStarted))
+                          and exists (select 1 from plan_slice join task on task.id = plan_slice.task_id
+                                      where plan_slice.plan_key = plan.work_key and task.stage not in (:finished))
+                        order by added_at, work_key""")
+                .param("notStarted", stageWords(TaskStage.QUEUED, TaskStage.DROPPED))
+                .param("finished", stageWords(TaskStage.LANDED, TaskStage.RETIRED, TaskStage.DROPPED))
                 .query((row, _) -> WorkKey.parse(row.getString("work_key")))
                 .list();
     }
@@ -137,5 +146,9 @@ public class PlanStore {
     private static SliceWait waitOf(ResultSet row) throws SQLException {
         String until = row.getString("waits_until");
         return until == null ? new SliceWait.None() : new SliceWait.After(row.getInt("waits_after"), AwaitedStage.named(until));
+    }
+
+    private static List<String> stageWords(TaskStage... stages) {
+        return Arrays.stream(stages).map(TaskStage::word).toList();
     }
 }

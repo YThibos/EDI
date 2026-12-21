@@ -27,8 +27,8 @@ const PLAN: OngoingPlan = {
     { stage: 'landed', count: 1 },
   ],
   slices: [
-    { number: 1, task: 'fit-lamp', key: 'EDI-75', title: 'Fit the lamp', stage: 'landed' },
-    { number: 2, task: 'paint-lamp', key: 'EDI-76', title: 'Paint the lamp', stage: 'working' },
+    { number: 1, task: 'fit-lamp', title: 'Fit the lamp', stage: 'landed', comingBack: null },
+    { number: 2, task: 'paint-lamp', title: 'Paint the lamp', stage: 'working', comingBack: null },
   ],
   next: null,
 };

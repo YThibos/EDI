@@ -132,10 +132,10 @@ public record ConsoleSitrep(
     public record StageCount(String stage, long count) {
     }
 
-    public record PlanSlice(int number, String task, String key, String title, String stage) {
+    public record PlanSlice(int number, String task, String title, String stage, String comingBack) {
     }
 
-    public record NextSlice(int number, String task, String title, String waitsFor) {
+    public record NextSlice(int number, String title, String waitsFor) {
     }
 
     public record Finishing(String task, String key, String title, String kind, List<String> projects, String state, String note, String notLanded,

@@ -188,14 +188,13 @@ export interface StageCount {
 export interface PlanSlice {
   number: number;
   task: string;
-  key: string | null;
   title: string;
   stage: string;
+  comingBack: string | null;
 }
 
 export interface NextSlice {
   number: number;
-  task: string;
   title: string;
   waitsFor: string;
 }

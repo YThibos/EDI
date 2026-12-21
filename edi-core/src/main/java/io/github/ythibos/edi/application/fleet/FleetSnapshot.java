@@ -34,6 +34,10 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
         return ongoing.whyChanging(changing);
     }
 
+    public Optional<String> whyChanging(TaskId task) {
+        return ongoing.stream().filter(standing -> standing.task().id().equals(task)).findFirst().flatMap(standing -> whyChanging(standing));
+    }
+
     public List<OngoingTask> ongoingOutsideThePlans() {
         Set<TaskId> inThePlans = slicesOfThePlans();
         return ongoing.stream().filter(standing -> !inThePlans.contains(standing.task().id())).toList();

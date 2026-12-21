@@ -10,16 +10,16 @@ public final class SliceNumbers {
     private SliceNumbers() {
     }
 
-    public static String words(List<Integer> numbers) {
+    public static String slices(List<Integer> numbers) {
+        return (numbers.size() == 1 ? "slice " : "slices ") + words(numbers);
+    }
+
+    private static String words(List<Integer> numbers) {
         List<String> parts = partsOf(numbers);
         if (parts.size() == 1) {
             return parts.getFirst();
         }
         return String.join(", ", parts.subList(0, parts.size() - 1)) + " and " + parts.getLast();
-    }
-
-    public static String slices(List<Integer> numbers) {
-        return (numbers.size() == 1 ? "slice " : "slices ") + words(numbers);
     }
 
     private static List<String> partsOf(List<Integer> numbers) {

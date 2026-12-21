@@ -34,16 +34,13 @@ public record SliceStanding(Slice slice, Task task, List<Wait> waits, boolean di
         return task.stage() == TaskStage.QUEUED;
     }
 
-    public boolean hasStarted() {
-        return !isWaitingToStart() && task.stage() != TaskStage.DROPPED;
-    }
-
     public boolean hasLanded() {
         return task.stage().hasLanded();
     }
 
-    public boolean isUnfinished() {
-        return !hasLanded() && task.stage() != TaskStage.DROPPED;
+    public boolean stillWaitsInThePlan(Plan plan) {
+        Optional<TaskId> awaitedInThePlan = plan.taskAwaitedBy(slice);
+        return Wait.unmet(waits).stream().anyMatch(wait -> isOn(awaitedInThePlan, wait));
     }
 
     public List<Wait> unmetWaitsOutside(Plan plan) {

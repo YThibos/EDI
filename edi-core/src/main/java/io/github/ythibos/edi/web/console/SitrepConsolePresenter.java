@@ -2,6 +2,7 @@ package io.github.ythibos.edi.web.console;
 
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -41,6 +42,7 @@ import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
+import io.github.ythibos.edi.domain.plan.Plan;
 import io.github.ythibos.edi.domain.plan.PlanHeading;
 import io.github.ythibos.edi.domain.plan.PlanStandings;
 import io.github.ythibos.edi.domain.plan.SliceStanding;
@@ -53,6 +55,7 @@ import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.Wait;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.AfterLanding;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Answer;
@@ -80,6 +83,7 @@ import io.github.ythibos.edi.web.console.ConsoleSitrep.Step;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Question;
 import io.github.ythibos.edi.web.presence.PresenceWords;
 import io.github.ythibos.edi.web.text.WaitingWords;
+import io.github.ythibos.edi.web.text.Words;
 
 @Component
 public class SitrepConsolePresenter {
@@ -120,7 +124,7 @@ public class SitrepConsolePresenter {
                 fleet.waiting().workerQuestions().stream().map(SitrepConsolePresenter::workerQuestion).toList(),
                 dealtWithShown(fleet.dealtWith(), mergedDeliveryTasks(fleet), notes),
                 fleet.ongoingOutsideThePlans().stream().map(ongoing -> ongoing(ongoing, fleet)).toList(),
-                fleet.plans().stream().map(SitrepConsolePresenter::ongoingPlan).toList(),
+                fleet.plans().stream().map(standings -> ongoingPlan(standings, fleet)).toList(),
                 fleet.finishing().stream().map(SitrepConsolePresenter::finishing).toList(),
                 fleet.landed().stream().limit(LANDED_SHOWN).map(SitrepConsolePresenter::landed).toList(),
                 fleet.landed().size(),
@@ -274,29 +278,41 @@ public class SitrepConsolePresenter {
                 stateOf(ongoing.worker(), whyChanging), doingOf(ongoing), draftOf(ongoing.delivery()), whyChanging.orElse(null), limitResetOf(ongoing));
     }
 
-    private static OngoingPlan ongoingPlan(PlanStandings standings) {
+    private static OngoingPlan ongoingPlan(PlanStandings standings, FleetSnapshot fleet) {
         PlanHeading heading = standings.plan().heading();
         return new OngoingPlan(heading.key().toString(), heading.title(), heading.project().value(), standings.slices().size(),
                 standings.slicesByStage().entrySet().stream().map(stage -> new StageCount(stage.getKey(), stage.getValue())).toList(),
-                standings.slices().stream().map(SitrepConsolePresenter::planSlice).toList(),
-                standings.nextSlice().map(SitrepConsolePresenter::nextSlice).orElse(null));
+                standings.slices().stream().map(standing -> planSlice(standing, fleet)).toList(),
+                standings.nextSlice().map(next -> nextSlice(next, standings.plan())).orElse(null));
     }
 
-    private static PlanSlice planSlice(SliceStanding standing) {
+    private static PlanSlice planSlice(SliceStanding standing, FleetSnapshot fleet) {
         Task task = standing.task();
-        return new PlanSlice(standing.slice().number(), task.id().value(), keyOf(task.intake()), titleAfterItsKey(task.intake()), standing.stageWord());
+        return new PlanSlice(standing.slice().number(), task.id().value(), titleAfterItsKey(task.intake()), standing.stageWord(),
+                fleet.whyChanging(task.id()).orElse(null));
     }
 
-    private static NextSlice nextSlice(SliceStanding next) {
-        Task task = next.task();
-        return new NextSlice(next.slice().number(), task.id().value(), titleAfterItsKey(task.intake()), waitOf(next));
+    private static NextSlice nextSlice(SliceStanding next, Plan plan) {
+        return new NextSlice(next.slice().number(), titleAfterItsKey(next.task().intake()), waitOf(next, plan));
     }
 
-    private static String waitOf(SliceStanding next) {
-        if (next.isEligible()) {
-            return READY_TO_START;
+    private static String waitOf(SliceStanding next, Plan plan) {
+        return next.isEligible() ? READY_TO_START : whatHoldsItBack(next, plan);
+    }
+
+    private static String whatHoldsItBack(SliceStanding next, Plan plan) {
+        List<String> reasons = new ArrayList<>();
+        if (next.task().isHeld()) {
+            reasons.add(HELD);
         }
-        return next.task().isHeld() ? HELD : next.slice().awaits().words();
+        if (next.stillWaitsInThePlan(plan)) {
+            reasons.add(next.slice().awaits().words());
+        }
+        List<Wait> outsideThePlan = next.unmetWaitsOutside(plan);
+        if (!outsideThePlan.isEmpty()) {
+            reasons.add(Words.waits(outsideThePlan));
+        }
+        return String.join("; ", reasons);
     }
 
     private static Finishing finishing(FinishingTask finishing) {

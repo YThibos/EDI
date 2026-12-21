@@ -58,6 +58,7 @@ import io.github.ythibos.edi.domain.task.StageTrigger.LandingObserved;
 import io.github.ythibos.edi.domain.task.StageTrigger.RequestMerged;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.BoardRounds;
 import io.github.ythibos.edi.testing.Intakes;
@@ -126,19 +127,32 @@ class FleetSnapshotQueryTest {
     @Test
     void showsNoPlanBeforeItsFirstSliceStarts() {
         home.addPlan().add(harbourPlan(), Actor.PRIMARY);
+        home.putAt(new TaskId("fit-the-lamp"), TaskStage.DROPPED);
 
         FleetSnapshot fleet = home.fleetSnapshot().snapshot();
 
         assertThat(fleet.plans()).isEmpty();
-        assertThat(fleet.queuedOutsideThePlans()).hasSize(3);
+        assertThat(fleet.queuedOutsideThePlans()).extracting(Task::id).containsExactlyInAnyOrder(new TaskId("paint-the-lamp"), new TaskId("oil-the-gate"));
     }
 
     @Test
-    void showsNoPlanOnceEverySliceHasLanded() {
+    void showsNoPlanOnceEverySliceHasLandedOrBeenDropped() {
         home.addPlan().add(harbourPlan(), Actor.PRIMARY);
-        harbourPlan().slices().forEach(slice -> home.markDone(new TaskId(slice.title().toLowerCase().replace(' ', '-'))));
+        home.markDone(new TaskId("fit-the-lamp"));
+        home.putAt(new TaskId("paint-the-lamp"), TaskStage.LANDED);
+        home.putAt(new TaskId("oil-the-gate"), TaskStage.DROPPED);
 
         assertThat(home.fleetSnapshot().snapshot().plans()).isEmpty();
+    }
+
+    @Test
+    void keepsAPlanUnderwayWhileASliceThatStartedHasNotLanded() {
+        home.addPlan().add(harbourPlan(), Actor.PRIMARY);
+        home.putAt(new TaskId("fit-the-lamp"), TaskStage.MERGED);
+        home.putAt(new TaskId("paint-the-lamp"), TaskStage.DROPPED);
+        home.putAt(new TaskId("oil-the-gate"), TaskStage.DROPPED);
+
+        assertThat(home.fleetSnapshot().snapshot().plans()).extracting(standings -> standings.plan().key()).containsExactly(WorkKey.parse("HRN-40"));
     }
 
     @Test
