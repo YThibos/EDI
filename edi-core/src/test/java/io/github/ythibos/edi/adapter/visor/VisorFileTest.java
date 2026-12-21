@@ -57,7 +57,18 @@ class VisorFileTest {
     }
 
     @Test
-    void writesTheWordAgainWhenTheFileWasRemovedOrHoldsSomethingElse() throws IOException {
+    void writesTheWordAgainWhenTheFileWasRemoved() throws IOException {
+        VisorFile visor = new VisorFile(new EdiHome(home));
+        visor.show(Visor.IDLE);
+        Files.delete(home.resolve("state/visor"));
+
+        visor.show(Visor.IDLE);
+
+        assertThat(Files.readString(home.resolve("state/visor"))).isEqualTo("idle\n");
+    }
+
+    @Test
+    void writesTheWordAgainWhenTheFileHoldsSomethingElse() throws IOException {
         VisorFile visor = new VisorFile(new EdiHome(home));
         visor.show(Visor.IDLE);
         Files.writeString(home.resolve("state/visor"), "wor");

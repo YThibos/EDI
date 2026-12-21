@@ -52,22 +52,26 @@ public class ShowTheVisor implements AutoCloseable {
 
     @Scheduled(fixedDelayString = "${edi.visor.round:PT10S}", initialDelayString = "${edi.visor.round:PT10S}")
     public void show() {
-        try {
-            showWhatTheFleetCalls();
-        } catch (RuntimeException unwritten) {
-            LOG.warn("The visor could not be shown and is tried again at the next change or round: {}", unwritten.getMessage());
-        }
+        tryToShow(this::showWhatTheFleetCalls);
     }
 
     @EventListener(ContextClosedEvent.class)
     public synchronized void coreStopping() {
         coreStopped = true;
-        file.show(Visor.IDLE);
+        tryToShow(() -> file.show(Visor.IDLE));
     }
 
     @Override
     public void close() {
         runs.close();
+    }
+
+    private void tryToShow(Runnable showing) {
+        try {
+            showing.run();
+        } catch (RuntimeException unwritten) {
+            LOG.warn("The visor could not be shown: {}", unwritten.getMessage());
+        }
     }
 
     private synchronized void showWhatTheFleetCalls() {

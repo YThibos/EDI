@@ -2,6 +2,7 @@ package io.github.ythibos.edi.application.visor;
 
 import static io.github.ythibos.edi.testing.Cards.card;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.adapter.store.EventRecorded;
 import io.github.ythibos.edi.application.decision.GivenAnswer;
 import io.github.ythibos.edi.domain.decision.AnswerChannel;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
@@ -78,6 +80,17 @@ class ShowTheVisorTest {
     }
 
     @Test
+    void showsTheQuestionOnceTheFleetChangeThatRaisedItIsRecorded() throws IOException {
+        Worker lamp = servingWorker();
+
+        raise(lamp);
+        visor.fleetChanged(new EventRecorded(1));
+        visor.close();
+
+        assertThat(shown()).isEqualTo("question\n");
+    }
+
+    @Test
     void showsIdleOnACleanShutdownAndKeepsItWhateverChangesAfterwards() throws IOException {
         Worker lamp = servingWorker();
         visor.show();
@@ -87,6 +100,13 @@ class ShowTheVisorTest {
         visor.show();
 
         assertThat(shown()).isEqualTo("idle\n");
+    }
+
+    @Test
+    void stopsCleanlyWhenTheIdleVisorCannotBeWritten() throws IOException {
+        Files.createDirectories(home.home().visorState().resolve("occupied"));
+
+        assertThatCode(visor::coreStopping).doesNotThrowAnyException();
     }
 
     private Worker servingWorker() {
