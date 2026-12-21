@@ -13,11 +13,11 @@ import io.github.ythibos.edi.domain.primary.Prompt;
 final class TheCaptainsWords {
 
     private static final Pattern CODE_FENCE = Pattern.compile("^\\s*(```|~~~)");
-    private static final Pattern QUOTED = Pattern.compile("^\\s*>+(\\s|$)");
+    private static final Pattern QUOTED = Pattern.compile("^\\s*>");
     private static final Pattern INLINE_CODE = Pattern.compile("`[^`]*`");
     private static final Pattern LINK = Pattern.compile("\\b(?:https?|file)://\\S+");
     private static final Pattern BETWEEN_WORDS = Pattern.compile("\\s+");
-    private static final String BLANK = " ";
+    private static final String SET_ASIDE = " … ";
 
     private TheCaptainsWords() {
     }
@@ -26,7 +26,7 @@ final class TheCaptainsWords {
         if (!new Prompt(message).isTypedByTheCaptain()) {
             return List.of();
         }
-        return typedProse(message).stream().map(TheCaptainsWords::withoutCodeAndLinks).flatMap(TheCaptainsWords::wordsOf).toList();
+        return typedProse(message).stream().map(TheCaptainsWords::withCodeAndLinksSetAside).flatMap(TheCaptainsWords::wordsOf).toList();
     }
 
     private static List<String> typedProse(String message) {
@@ -47,11 +47,19 @@ final class TheCaptainsWords {
     }
 
     private static boolean isTypedProse(MessageLine line) {
-        return !line.pasted() && !QUOTED.matcher(line.text()).find();
+        return !line.pasted() && !isQuoted(line.text());
     }
 
-    private static String withoutCodeAndLinks(String line) {
-        return LINK.matcher(INLINE_CODE.matcher(line).replaceAll(BLANK)).replaceAll(BLANK);
+    private static boolean isQuoted(String line) {
+        return QUOTED.matcher(line).find() && !Mood.isAnEmoticon(firstWordOf(line));
+    }
+
+    private static String firstWordOf(String line) {
+        return BETWEEN_WORDS.split(line.strip(), 2)[0];
+    }
+
+    private static String withCodeAndLinksSetAside(String line) {
+        return LINK.matcher(INLINE_CODE.matcher(line).replaceAll(SET_ASIDE)).replaceAll(SET_ASIDE);
     }
 
     private static Stream<TypedWord> wordsOf(String line) {

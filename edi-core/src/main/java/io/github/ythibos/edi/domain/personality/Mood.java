@@ -61,6 +61,10 @@ public enum Mood {
         return signs.written();
     }
 
+    static boolean isAnEmoticon(String word) {
+        return Arrays.stream(values()).anyMatch(mood -> mood.signs.isEmoticon(word));
+    }
+
     public static Optional<Mood> readFrom(String message) {
         List<Mood> signedInOrder = TheCaptainsWords.in(message).stream().flatMap(word -> signedBy(word).stream()).toList();
         return lastOf(signedInOrder.stream().filter(Mood::isMarked).toList()).or(() -> lastOf(signedInOrder));

@@ -26,15 +26,15 @@ record MoodSigns(List<String> emoticons, List<Integer> faces, List<String> marks
         return !marks.isEmpty();
     }
 
-    boolean areReadIn(TypedWord word) {
-        return isEmoticon(word.text()) || isMark(word) || holdsAFace(word.text());
-    }
-
     List<String> written() {
         return Stream.of(emoticons.stream(), faces.stream().map(Character::toString), marks.stream()).flatMap(signs -> signs).toList();
     }
 
-    private boolean isEmoticon(String word) {
+    boolean areReadIn(TypedWord word) {
+        return isEmoticon(word.text()) || isMark(word) || holdsAFace(word.text());
+    }
+
+    boolean isEmoticon(String word) {
         return emoticons.contains(withoutClosingPunctuation(word));
     }
 
