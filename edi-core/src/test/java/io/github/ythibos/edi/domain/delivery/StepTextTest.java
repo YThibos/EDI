@@ -64,4 +64,20 @@ class StepTextTest {
     void keepsALinkInsideACodeSpanAsCode() {
         assertThat(StepText.piecesOf("Do: Keep `[x](#y)` as written.")).containsExactly(new Prose("Do: Keep "), new Code("[x](#y)"), new Prose(" as written."));
     }
+
+    @Test
+    void keepsACodeSpanInsideTheWordsOfALinkPartOfTheLink() {
+        assertThat(StepText.piecesOf("Do: Read [the `lamp` guide](docs/lamps.md) first."))
+                .contains(new Link("the `lamp` guide", new ToARepositoryFile("docs/lamps.md")));
+    }
+
+    @Test
+    void readsALongStepAndALongPathWithoutBacktrackingOrOverflowingTheStack() {
+        String longPath = "/srv" + "/lamp".repeat(50_000);
+        String unclosedTicks = "Do: Check `` the lamp " + "and its wick ".repeat(50_000);
+
+        assertThat(StepText.piecesOf("Do: Keep `" + longPath + "` safe.")).filteredOn(Code.class::isInstance).map(Code.class::cast)
+                .allMatch(Code::namesAPathOnTheMachine);
+        assertThat(StepText.piecesOf(unclosedTicks)).containsExactly(new Prose(unclosedTicks));
+    }
 }

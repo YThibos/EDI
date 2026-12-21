@@ -92,7 +92,7 @@ public record ConsoleSitrep(
 
     public record Piece(String kind, String text, String href, String anchor, String address) {
 
-        public static final String TEXT = "text";
+        public static final String PROSE = "text";
         public static final String CODE = "code";
         public static final String LINK = "link";
         public static final String HEADING = "heading";

@@ -27,7 +27,7 @@ public class StepTextPresenter {
 
     private static final String TASK_PANELS = "/task/";
     private static final String THE_NOTES_TAB = "/report";
-    private static final String FILES = "/files/";
+    private static final String THE_TASKS_FILES = "/files/";
 
     private final TaskFiles files;
     private final FileAddresses addresses;
@@ -50,7 +50,7 @@ public class StepTextPresenter {
     }
 
     private static Piece text(String text) {
-        return new Piece(Piece.TEXT, text, null, null, null);
+        return new Piece(Piece.PROSE, text, null, null, null);
     }
 
     private Piece pathOnTheMachine(ToAPathOnTheMachine written) {
@@ -92,6 +92,6 @@ public class StepTextPresenter {
     }
 
     private static String fileOfTheTask(TaskId task, String inTheDirectory) {
-        return TaskLinksQuery.TASK_PAGES + task.value() + FILES + UriUtils.encodePath(inTheDirectory, StandardCharsets.UTF_8);
+        return TaskLinksQuery.TASK_PAGES + task.value() + THE_TASKS_FILES + UriUtils.encodePath(inTheDirectory, StandardCharsets.UTF_8);
     }
 }

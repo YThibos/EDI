@@ -25,9 +25,9 @@ class StepTextPresenterTest {
     @Test
     void opensALinkToAHeadingOfItsNoteOnTheNotesTabOfTheTask() {
         assertThat(ON_PLAIN_LINUX.piecesOf(LAMP, "Test: Check every lamp of [the list](#the-lamps).", MERGED)).containsExactly(
-                new Piece(Piece.TEXT, "Test: Check every lamp of ", null, null, null),
+                new Piece(Piece.PROSE, "Test: Check every lamp of ", null, null, null),
                 new Piece(Piece.HEADING, "the list", "/task/fit-lamp/report", "the-lamps", null),
-                new Piece(Piece.TEXT, ".", null, null, null));
+                new Piece(Piece.PROSE, ".", null, null, null));
     }
 
     @Test
@@ -76,10 +76,10 @@ class StepTextPresenterTest {
     @Test
     void keepsCodeThatNamesNoPathAndWebLinksAsWritten() {
         assertThat(ON_PLAIN_LINUX.piecesOf(LAMP, "Do: Run `edi up` and read https://example.org/lamps.", MERGED)).containsExactly(
-                new Piece(Piece.TEXT, "Do: Run ", null, null, null),
+                new Piece(Piece.PROSE, "Do: Run ", null, null, null),
                 new Piece(Piece.CODE, "edi up", null, null, null),
-                new Piece(Piece.TEXT, " and read ", null, null, null),
+                new Piece(Piece.PROSE, " and read ", null, null, null),
                 new Piece(Piece.LINK, "https://example.org/lamps", "https://example.org/lamps", null, null),
-                new Piece(Piece.TEXT, ".", null, null, null));
+                new Piece(Piece.PROSE, ".", null, null, null));
     }
 }
