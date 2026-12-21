@@ -1,0 +1,87 @@
+:host {
+  display: block;
+}
+
+:host:not(:first-child) .sr-plan {
+  border-top: 1px solid rgba(28, 42, 82, 0.75);
+}
+
+.sr-plan__toggle {
+  all: unset;
+  cursor: pointer;
+  border-radius: 2px;
+}
+
+.sr-plan__toggle:hover,
+.sr-plan__toggle:focus-visible {
+  color: var(--ion);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.sr-plan__strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 6px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+
+.sr-plan__cell {
+  width: 14px;
+  height: 6px;
+  border-radius: 2px;
+  border: 1px solid var(--line-bright);
+  background: transparent;
+}
+
+.sr-plan__cell--landed {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.sr-plan__cell--working {
+  background: var(--ion);
+  border-color: var(--ion);
+}
+
+.sr-plan__cell--delivered,
+.sr-plan__cell--ready,
+.sr-plan__cell--merged {
+  background: var(--amber);
+  border-color: var(--amber);
+}
+
+.sr-plan__cell--changing {
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.sr-plan__slices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0 2px;
+  padding: 0;
+  list-style: none;
+}
+
+.sr-plan__slice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--fs-xs);
+  color: var(--text);
+}
+
+.sr-plan__number {
+  font-family: var(--font-mono);
+  color: var(--text-dim);
+  min-width: 2ch;
+  text-align: right;
+}
+
+.sr-plan__slice .sr-badge {
+  margin-left: auto;
+}

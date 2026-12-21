@@ -37,6 +37,10 @@ public class PlanQuery {
         });
     }
 
+    public List<PlanStandings> underway() {
+        return transaction.execute(_ -> plans.keys().stream().map(this::standings).filter(PlanStandings::isUnderway).toList());
+    }
+
     private List<SliceStanding> standingsOf(Plan plan) {
         return plan.slices().stream().map(this::standingOf).toList();
     }

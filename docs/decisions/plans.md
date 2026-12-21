@@ -24,6 +24,7 @@ A `Slice` is a task with its number in the plan, its dispatch category and one `
 `edi plan add --from -` takes the plan as JSON on standard input (I-36), with per slice its number, title, category, key, body and wait; `AddPlan` queues each slice as a ship through `AddTask`, so every intake rule of a task holds for a slice, and stores the plan and a `SlicePlanned` event on each slice in one transaction.
 `AddPlan` refuses a second plan on the same umbrella key and a capacity above the project's own (`task.plan-intake`); a slice's category is checked against the dispatch rules when the slice is dispatched.
 `edi plan show <key>` prints the heading and each slice with its task, key, stage and wait, and marks the eligible slices.
+A plan with a slice started and a slice still to land shows as one row under Ongoing on the sitrep page and as one item in the captain report's ONGOING section, and its slices show nowhere else among the ongoing and queued work ([fleet-snapshot](fleet-snapshot.md)).
 A slice that is not eligible names what holds it back, worded as the backlog words it: each of its holds, and each unmet wait of its task outside the plan, such as the scout a research-first dispatch queued for it.
 The backlog, `edi task show` and the console name only the waits not yet met, so a task whose waits are all met is never shown as waiting.
 `V29__plans_and_their_waits.sql` adds the `plan` and `plan_slice` tables; a slice's wait refers to an earlier slice of the same plan by a foreign key and a check.
@@ -80,3 +81,4 @@ When a slice needs to wait for more than one earlier slice, or a plan needs to c
 - 24/11/2026: the supervision round began dispatching each eligible slice within the plan's and the project's capacity and the captain's presence, and waking the primary with each, only under a go that cites the captain's stored word, a rule settled while the captain was away and his to change; a slice dispatched but still queued keeps its place until it is eligible again (EDI-89).
 - 24/11/2026: a slice that is not eligible names each of its task's holds, since a task waits on several at once (EDI-87).
 - 02/12/2026: a plan's effort above the ceiling applies to every slice under one captain's word on the plan, which lasts as long as the plan, and the slice's relaunches keep it (EDI-71).
+- 21/12/2026: the sitrep page and the captain report show a plan underway as one row with its counts, its strip of slices and its next slice, in place of one row per slice (EDI-93).

@@ -2,12 +2,15 @@ package io.github.ythibos.edi.application.fleet;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import io.github.ythibos.edi.domain.plan.PlanStandings;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, List<OngoingTask> ongoing, List<ChangingRequest> changing,
-        List<FinishingTask> finishing, List<ParkedTask> parked, List<Task> queued, List<LandedTask> landed) {
+        List<FinishingTask> finishing, List<ParkedTask> parked, List<Task> queued, List<LandedTask> landed, List<PlanStandings> plans) {
 
     public FleetSnapshot {
         ongoing = List.copyOf(ongoing);
@@ -16,10 +19,11 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
         parked = List.copyOf(parked);
         queued = List.copyOf(queued);
         landed = List.copyOf(landed);
+        plans = List.copyOf(plans);
     }
 
     public boolean isQuiet() {
-        return waiting.isEmpty() && ongoing.isEmpty() && finishing.isEmpty();
+        return waiting.isEmpty() && ongoing.isEmpty() && finishing.isEmpty() && plans.isEmpty();
     }
 
     public Optional<ChangingRequest> comingBackOf(TaskId task) {
@@ -28,5 +32,19 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
 
     public Optional<String> whyChanging(OngoingTask ongoing) {
         return ongoing.whyChanging(changing);
+    }
+
+    public List<OngoingTask> ongoingOutsideThePlans() {
+        Set<TaskId> inThePlans = slicesOfThePlans();
+        return ongoing.stream().filter(standing -> !inThePlans.contains(standing.task().id())).toList();
+    }
+
+    public List<Task> queuedOutsideThePlans() {
+        Set<TaskId> inThePlans = slicesOfThePlans();
+        return queued.stream().filter(task -> !inThePlans.contains(task.id())).toList();
+    }
+
+    private Set<TaskId> slicesOfThePlans() {
+        return plans.stream().flatMap(standings -> standings.plan().tasks().stream()).collect(Collectors.toSet());
     }
 }

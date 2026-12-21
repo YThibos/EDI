@@ -64,6 +64,12 @@ public class PlanStore {
                 .optional();
     }
 
+    public List<WorkKey> keys() {
+        return store.sql("select work_key from plan order by added_at, work_key")
+                .query((row, _) -> WorkKey.parse(row.getString("work_key")))
+                .list();
+    }
+
     public List<WorkKey> withQueuedSlices() {
         return store.sql("""
                         select work_key from plan

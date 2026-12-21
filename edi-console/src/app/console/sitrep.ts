@@ -13,6 +13,7 @@ export interface Sitrep {
   workerQuestions: WorkerQuestion[];
   dealtWith: DealtWith;
   ongoing: OngoingTask[];
+  plans: OngoingPlan[];
   finishing: FinishingTask[];
   landed: LandedTask[];
   landedTotal: number;
@@ -167,6 +168,36 @@ export interface OngoingTask {
   draft: string | null;
   comingBack: string | null;
   limitResetsAt: string | null;
+}
+
+export interface OngoingPlan {
+  key: string;
+  title: string;
+  project: string;
+  total: number;
+  stages: StageCount[];
+  slices: PlanSlice[];
+  next: NextSlice | null;
+}
+
+export interface StageCount {
+  stage: string;
+  count: number;
+}
+
+export interface PlanSlice {
+  number: number;
+  task: string;
+  key: string | null;
+  title: string;
+  stage: string;
+}
+
+export interface NextSlice {
+  number: number;
+  task: string;
+  title: string;
+  waitsFor: string;
 }
 
 export interface FinishingTask {
