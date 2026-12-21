@@ -3,6 +3,7 @@ package io.github.ythibos.edi.application.delivery;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -28,6 +29,7 @@ import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.ticket.StepsOfATicket;
+import io.github.ythibos.edi.domain.ticket.Ticket;
 
 @Service
 public class StepsAfterLanding {
@@ -88,10 +90,27 @@ public class StepsAfterLanding {
     }
 
     private Set<TaskId> otherSlicesOfTheTicketOf(Task task) {
-        return tickets.ticketsOf(List.of(task)).stream().filter(ticket -> ticket.holds(task.id()))
-                .flatMap(ticket -> ticket.slices().stream().map(Task::id))
+        return ticketOf(task).stream().flatMap(ticket -> ticket.slices().stream().map(Task::id))
                 .filter(slice -> !slice.equals(task.id()))
                 .collect(Collectors.toSet());
+    }
+
+    private Optional<Ticket> ticketOf(Task task) {
+        return tickets.ticketsOf(List.of(task)).stream().filter(ticket -> ticket.holds(task.id())).findFirst();
+    }
+
+    public List<TaskId> landingsDealtWithOnceClosed(TaskId task) {
+        return transaction.execute(_ -> {
+            if (!openOf(task).isEmpty()) {
+                return List.of();
+            }
+            return ticketOf(tasks.get(task)).map(ticket -> new StepsOfATicket(ticket, landings())).filter(box -> !box.waitsOnTheCaptain())
+                    .map(StepsAfterLanding::landedSlicesOf).orElse(List.of(task));
+        });
+    }
+
+    private static List<TaskId> landedSlicesOf(StepsOfATicket box) {
+        return box.landings().stream().map(StepsOfALanding::task).toList();
     }
 
     public void close(TaskId task, int number, String verbatim, Actor actor) {
@@ -117,13 +136,14 @@ public class StepsAfterLanding {
 
     public List<TaskId> closeEveryOpenStepOfTheTicket(WorkKey key, String verbatim, Actor actor) {
         return transaction.execute(_ -> {
-            List<StepAfterLanding> open = tickets.ticket(key).map(ticket -> new StepsOfATicket(ticket, landings()).open()).orElse(List.of());
+            Optional<StepsOfATicket> box = tickets.ticket(key).map(ticket -> new StepsOfATicket(ticket, landings()));
+            List<StepAfterLanding> open = box.map(StepsOfATicket::open).orElse(List.of());
             if (open.isEmpty()) {
                 throw new Refusal(Rule.STEPS_AFTER_LANDING, key + " has no step after the merge waiting on the captain.");
             }
             Instant now = clock.now();
             open.forEach(step -> events.record(new StepAfterLandingClosed(step.task(), step.number(), verbatim), actor, now));
-            return open.stream().map(StepAfterLanding::task).distinct().toList();
+            return landedSlicesOf(box.orElseThrow());
         });
     }
 

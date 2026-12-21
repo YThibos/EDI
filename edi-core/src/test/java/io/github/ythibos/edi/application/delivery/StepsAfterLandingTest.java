@@ -16,6 +16,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
@@ -86,6 +88,7 @@ class StepsAfterLandingTest {
             - The old bulb is kept in the store room.
             """;
     private static final String NOTHING_NOTE = "## After the merge\n\nNothing.\n";
+    private static final String NOTES_ONLY_NOTE = "## After the merge\n\nNothing.\n\n## Good to know after the merge\n\n- The old bulb is kept in the store room.\n";
 
     @TempDir
     private Path directory;
@@ -392,6 +395,23 @@ class StepsAfterLandingTest {
         assertThatThrownBy(() -> home.tickACall().tick(CallKey.parse("ticket:HRN-3"), Actor.CAPTAIN, ""))
                 .isInstanceOfSatisfying(Refusal.class, refusal -> assertThat(refusal.rule()).isEqualTo(Rule.STEPS_AFTER_LANDING))
                 .hasMessage("HRN-3 has no step after the merge waiting on the captain.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "ticket:HRN-3", "step:hang-lamp:1" })
+    void ticksTheMergedRequestOfASliceWhoseListingCarriesOnlyNotesOnceTheTicketBoxHasNothingOpen(String tick) throws IOException {
+        home.storing(List.of(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3")));
+        writeTheDeliveryNote(NOTES_ONLY_NOTE);
+        theCaptainMerges();
+        listed("hang-lamp", "Restart the gateway on the test server.");
+
+        assertThat(home.fleetSnapshot().snapshot().dealtWith().reviews()).extracting(settled -> settled.task().id()).containsExactly(LAMP);
+        assertThat(consoleSitrep().dealtWith().reviews()).isEmpty();
+
+        home.tickACall().tick(CallKey.parse(tick), Actor.CAPTAIN, "");
+
+        assertThat(home.fleetSnapshot().snapshot().dealtWith().reviews()).isEmpty();
+        assertThat(consoleSitrep().quietTickets()).singleElement().extracting(ConsoleSitrep.Ticket::call).isEqualTo("ticket:HRN-3");
     }
 
     @Test

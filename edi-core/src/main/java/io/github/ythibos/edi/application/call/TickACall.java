@@ -64,9 +64,7 @@ public class TickACall {
     private CallKey closedStep(CallKey.OfAStep step, String verbatim, Actor actor) {
         return transaction.execute(_ -> {
             stepsAfterLanding.close(step.task(), step.number(), verbatim, actor);
-            if (stepsAfterLanding.openOf(step.task()).isEmpty()) {
-                tickTheMergedRequestOf(step.task(), actor);
-            }
+            tickTheMergedRequestsOf(stepsAfterLanding.landingsDealtWithOnceClosed(step.task()), actor);
             return step;
         });
     }
@@ -74,21 +72,21 @@ public class TickACall {
     private CallKey closedSteps(CallKey.OfTheSteps steps, String verbatim, Actor actor) {
         return transaction.execute(_ -> {
             stepsAfterLanding.closeEveryOpenStep(steps.task(), verbatim, actor);
-            tickTheMergedRequestOf(steps.task(), actor);
+            tickTheMergedRequestsOf(stepsAfterLanding.landingsDealtWithOnceClosed(steps.task()), actor);
             return steps;
         });
     }
 
     private CallKey closedTicket(CallKey.OfATicket ticket, String verbatim, Actor actor) {
         return transaction.execute(_ -> {
-            stepsAfterLanding.closeEveryOpenStepOfTheTicket(ticket.key(), verbatim, actor).forEach(slice -> tickTheMergedRequestOf(slice, actor));
+            tickTheMergedRequestsOf(stepsAfterLanding.closeEveryOpenStepOfTheTicket(ticket.key(), verbatim, actor), actor);
             return ticket;
         });
     }
 
-    private void tickTheMergedRequestOf(TaskId task, Actor actor) {
-        deliveries.settledAwaitingTheirTick().stream().filter(delivery -> delivery.task().equals(task))
-                .forEach(delivery -> tickedOff(new CallKey.OfAReview(task), actor, () -> settled(delivery, new CallKey.OfAReview(task))));
+    private void tickTheMergedRequestsOf(List<TaskId> landed, Actor actor) {
+        deliveries.settledAwaitingTheirTick().stream().filter(delivery -> landed.contains(delivery.task()))
+                .forEach(delivery -> tickedOff(new CallKey.OfAReview(delivery.task()), actor, () -> settled(delivery, new CallKey.OfAReview(delivery.task()))));
     }
 
     private CallKey tickedOff(CallKey call, Actor actor, Supplier<DealtWithCall> dealtWithCall) {
