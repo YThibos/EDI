@@ -58,6 +58,15 @@
   border-color: var(--red);
 }
 
+.sr-plan__cell--dropped {
+  border-style: dashed;
+  border-color: var(--text-dim);
+  background:
+    linear-gradient(to top right, transparent calc(50% - 0.75px), var(--text-dim) 50%, transparent calc(50% + 0.75px)),
+    rgba(131, 145, 189, 0.18);
+  opacity: 0.75;
+}
+
 .sr-plan__slices {
   display: flex;
   flex-direction: column;

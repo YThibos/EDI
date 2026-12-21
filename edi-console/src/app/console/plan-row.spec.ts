@@ -102,6 +102,28 @@ describe('PlanRow', () => {
     expect(texts(row, '.sr-row__asked')).toEqual(['Slice 3, Oil the gate, waiting on me for 20 minutes: Which oil?']);
   });
 
+  it('leaves the question of a slice already handed over to its finishing row', async () => {
+    fixture.componentRef.setInput('generated', '2026-10-15T06:20:00Z');
+    fixture.componentRef.setInput('workerQuestions', [
+      { task: 'paint-lamp', title: 'Paint the lamp', projects: ['harness'], question: 'Which tag?', askedAt: '2026-10-15T06:00:00Z' },
+      { task: 'oil-gate', title: 'Oil the gate', projects: ['harness'], question: 'Which oil?', askedAt: '2026-10-15T06:00:00Z' },
+    ]);
+    const handedOver = { ...HARBOUR.slices[1], stage: 'ready' };
+    const row = await shown({ ...HARBOUR, slices: HARBOUR.slices.map((slice) => (slice.number === 2 ? handedOver : slice)) });
+
+    expect(texts(row, '.sr-row__asked')).toEqual(['Slice 3, Oil the gate, waiting on me for 20 minutes: Which oil?']);
+  });
+
+  it('draws a dropped slice apart from one still queued', async () => {
+    const dropped = { ...HARBOUR.slices[4], stage: 'dropped' };
+    const row = await shown({ ...HARBOUR, slices: HARBOUR.slices.map((slice) => (slice.number === 5 ? dropped : slice)) });
+
+    const cells = row.querySelectorAll('.sr-plan__cell');
+    expect(cells[4].classList).toContain('sr-plan__cell--dropped');
+    expect(getComputedStyle(cells[4]).borderTopStyle).toBe('dashed');
+    expect(getComputedStyle(cells[3]).borderTopStyle).not.toBe('dashed');
+  });
+
   async function shown(plan: OngoingPlan): Promise<HTMLElement> {
     fixture.componentRef.setInput('plan', plan);
     await fixture.whenStable();
