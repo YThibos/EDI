@@ -6,7 +6,7 @@ import java.util.stream.Stream;
 
 record MoodSigns(List<String> emoticons, List<Integer> faces, List<String> marks) {
 
-    private static final Pattern CLOSING_PUNCTUATION = Pattern.compile("[.,!?]+$");
+    private static final String CLOSING_PUNCTUATION = ".,!?";
     private static final Pattern ENCLOSING_BRACKETS = Pattern.compile("(?:^\\()|(?:\\)$)");
     private static final String SLASH = "/";
 
@@ -48,7 +48,11 @@ record MoodSigns(List<String> emoticons, List<Integer> faces, List<String> marks
     }
 
     private static String withoutClosingPunctuation(String word) {
-        return CLOSING_PUNCTUATION.matcher(word).replaceAll("");
+        int end = word.length();
+        while (end > 0 && CLOSING_PUNCTUATION.indexOf(word.charAt(end - 1)) >= 0) {
+            end--;
+        }
+        return word.substring(0, end);
     }
 
     private static boolean isInBrackets(String mark) {

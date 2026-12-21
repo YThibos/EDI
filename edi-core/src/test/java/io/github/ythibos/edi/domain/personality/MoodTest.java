@@ -123,6 +123,12 @@ class MoodTest {
     }
 
     @Test
+    void readsAWordWithALongRunOfPunctuationInOnePass() {
+        assertThat(Mood.readFrom("the lamp ;)" + "!".repeat(50_000) + "x")).isEmpty();
+        assertThat(Mood.readFrom("the lamp ;)" + "!".repeat(50_000))).contains(Mood.TEASING);
+    }
+
+    @Test
     void isNamedByItsWordWhateverTheCase() {
         assertThat(Mood.named("Let Down")).isEqualTo(Mood.LET_DOWN);
         assertThat(Mood.named(" teasing ")).isEqualTo(Mood.TEASING);
