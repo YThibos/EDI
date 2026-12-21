@@ -724,7 +724,7 @@ class ApiTest {
 
         assertThat(heard.statusCode()).isEqualTo(200);
         assertThat(digestIn(heard)).startsWith("The captain's message is a spark: ").contains("\nYour voice cannot be read, so tell the captain")
-                .endsWith("write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
+                .endsWith("write a level from 1 to 5 there, or remove the levels from the edi-personality section, keeping its examples, to start from Balanced.");
     }
 
     @Test
@@ -876,6 +876,39 @@ class ApiTest {
         assertRefusal(unknown, 400, "for is not a personality scale; the scales are humour, formality, verbosity, warmth, directness, initiative, depth,"
                 + " enthusiasm, flavour.");
         assertThat(byAWorker.statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void keepsTheCaptainsExamplesThroughALevelChangeShowsOneOnAMessageInItsMoodAndTellsEachChange() throws Exception {
+        String worker = workerTokenFor("api-examples");
+        UUID primary = UUID.randomUUID();
+        String lamp = "{\"said\":\"Bet the lamp blew because of me ;)\",\"fit\":\"Only if you wired it. The fuse log names a spike.\","
+                + "\"traits\":[\"humour\",\"warmth\"]}";
+        primaryHook(primary, "session-start", "{}");
+
+        HttpResponse<String> kept = post("/api/personality/examples", lamp, TEXT);
+        HttpResponse<String> keptAgain = post("/api/personality/examples", lamp, TEXT);
+        post("/api/personality", "{\"change\":[\"humour\",\"2\",\"formality\",\"5\"]}", TEXT);
+        HttpResponse<String> listed = get("/api/personality/examples", TEXT);
+        HttpResponse<String> shown = primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Did the kettle trip the fuse too? ;)\"}");
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+        HttpResponse<String> byAWorker = send(as(worker, "/api/personality/examples", TEXT).GET());
+        HttpResponse<String> unknown = post("/api/personality/examples", "{\"said\":\"Lamp?\",\"fit\":\"Lamp.\",\"traits\":[\"wit\"]}", TEXT);
+        HttpResponse<String> forgotten = post("/api/personality/examples/1/forget", "{}", TEXT);
+        HttpResponse<String> forgottenAgain = post("/api/personality/examples/1/forget", "{}", TEXT);
+
+        assertThat(kept.body()).isEqualTo("Kept as a humour and warmth example: humour 1 of 20, warmth 1 of 20.\n");
+        assertRefusal(keptAgain, 400, "This exchange is kept already, as example 1.");
+        assertThat(listed.body()).startsWith("The captain's examples (1)\n1. humour and warmth, teasing, kept on ")
+                .contains("\n   said: \"Bet the lamp blew because of me ;)\"\n");
+        assertThat(shown.body()).contains("One of the captain's own exchanges in this mood, a register to match and never a line to repeat:");
+        assertThat(byAWorker.statusCode()).isEqualTo(403);
+        assertRefusal(unknown, 400, "wit is not a personality scale; the scales are humour, formality, verbosity, warmth, directness, initiative, depth,"
+                + " enthusiasm, flavour.");
+        assertThat(forgotten.body()).isEqualTo("Forgot example 1, \"Bet the lamp blew because of me ;)\": humour 0 of 20, warmth 0 of 20.\n");
+        assertRefusal(forgottenAgain, 400, "No example of the captain's is kept, so there is no example 1 to forget.");
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).contains("edi-personality:\n  humour: 2\n  formality: 5\n")
+                .doesNotContain("examples:");
     }
 
     @Test

@@ -60,6 +60,14 @@ public class CaptainMessageStore {
                 .list());
     }
 
+    public int typedCountIn(UUID session) {
+        return store.sql("select count(*) from captain_message where session_id = :session and kind = :kind")
+                .param("session", session.toString())
+                .param("kind", TYPED)
+                .query((row, _) -> row.getInt(1))
+                .single();
+    }
+
     private int nextNumberIn(UUID session) {
         return store.sql("select coalesce(max(number), 0) + 1 from captain_message where session_id = :session")
                 .param("session", session.toString())

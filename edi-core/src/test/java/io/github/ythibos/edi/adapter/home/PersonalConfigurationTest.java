@@ -7,17 +7,22 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.domain.personality.CaptainsExample;
+import io.github.ythibos.edi.domain.personality.CaptainsExamples;
 import io.github.ythibos.edi.domain.personality.CaptainsPersonality;
 import io.github.ythibos.edi.domain.personality.Level;
+import io.github.ythibos.edi.domain.personality.Mood;
 import io.github.ythibos.edi.domain.personality.Personality;
 import io.github.ythibos.edi.domain.personality.PersonalityOverride;
 import io.github.ythibos.edi.domain.personality.Preset;
@@ -45,6 +50,26 @@ class PersonalConfigurationTest {
                 verbosity: 3
                 flavour: 4
             """;
+
+    private static final String TWO_EXAMPLES = """
+              examples:
+                - said: The lamp again? ;)
+                  fit: "The lamp, again. It has a fan club."
+                  traits:
+                    - humour
+                  mood: teasing
+                  added: 2026-12-17
+                - said: Kettle on?
+                  fit: "Kettle on, and the brass polished."
+                  traits:
+                    - warmth
+                    - initiative
+                  added: 2026-12-18
+            """;
+    private static final CaptainsExample LAMP = new CaptainsExample("The lamp again? ;)", "The lamp, again. It has a fan club.", Set.of(Scale.HUMOUR),
+            Optional.of(Mood.TEASING), LocalDate.of(2026, 12, 17));
+    private static final CaptainsExample KETTLE = new CaptainsExample("Kettle on?", "Kettle on, and the brass polished.",
+            Set.of(Scale.WARMTH, Scale.INITIATIVE), Optional.empty(), LocalDate.of(2026, 12, 18));
 
     @TempDir
     private Path home;
@@ -109,11 +134,11 @@ class PersonalConfigurationTest {
     @Test
     void refusesAPersonalityItCannotRead() {
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  humour: 8\n").personality())
-                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds 8, which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds 8, which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the levels from the edi-personality section, keeping its examples, to start from Balanced.");
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  demo:\n    formality: 0\n").personality())
-                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.demo.formality holds 0, which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.demo.formality holds 0, which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the levels from the edi-personality section, keeping its examples, to start from Balanced.");
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  humour: dry\n").personality())
-                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds \"dry\", which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds \"dry\", which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the levels from the edi-personality section, keeping its examples, to start from Balanced.");
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  humor: 2\n").personality())
                 .isInstanceOf(InvalidConfiguration.class).hasMessageContaining("humor is not a personality scale");
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  humour: 3\n  Humour: 4\n").personality())
@@ -166,6 +191,103 @@ class PersonalConfigurationTest {
         configuration.choose(configuration.personality().changedBy(Preset.PLAIN));
 
         assertThat(Files.readString(home.resolve("config/personal.yaml"))).isEqualTo("identity:\n  address: Skipper\n" + PLAIN_SECTION);
+    }
+
+    @Test
+    void readsTheCaptainsExamplesWithTheirTraitsMoodAndDay() throws IOException {
+        PersonalConfiguration configuration = configurationOf(PLAIN_SECTION + TWO_EXAMPLES);
+
+        assertThat(configuration.examples().inOrderKept()).containsExactly(LAMP, KETTLE);
+        assertThat(configuration.personality().own()).isEqualTo(Preset.PLAIN.personality());
+    }
+
+    @Test
+    void keepsTheExamplesWhenTheLevelsChange() throws IOException {
+        PersonalConfiguration configuration = configurationOf("identity:\n  address: Skipper\n" + PLAIN_SECTION + TWO_EXAMPLES);
+
+        configuration.choose(configuration.personality().changedBy(Preset.BALANCED));
+
+        assertThat(configuration.examples().inOrderKept()).containsExactly(LAMP, KETTLE);
+        assertThat(configuration.personality().own()).isEqualTo(Preset.BALANCED.personality());
+    }
+
+    @Test
+    void writesTheExamplesBelowTheLevelsAndKeepsTheRestAsWritten() throws IOException {
+        String before = "identity:\n  address: Skipper # short\n";
+        String after = "\n# Presence follows\npresence:\n  quietBatch: PT10M\n";
+        PersonalConfiguration configuration = configurationOf(before + PLAIN_SECTION + after);
+
+        configuration.keep(new CaptainsExamples(List.of(LAMP, KETTLE)));
+
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).isEqualTo(before + PLAIN_SECTION + TWO_EXAMPLES + after);
+    }
+
+    @Test
+    void keepsExamplesWithoutChoosingAPersonality() throws IOException {
+        PersonalConfiguration configuration = configurationOf("identity:\n  address: Skipper\n");
+
+        configuration.keep(new CaptainsExamples(List.of(LAMP)));
+
+        assertThat(configuration.personality()).isEqualTo(CaptainsPersonality.UNCHOSEN);
+        assertThat(configuration.examples().inOrderKept()).containsExactly(LAMP);
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).startsWith("identity:\n  address: Skipper\nedi-personality:\n  examples:\n");
+    }
+
+    @Test
+    void removesTheSectionWhenTheLastExampleOfAnUnchosenPersonalityIsForgotten() throws IOException {
+        String written = "# The captain's own settings\nidentity:\n  address: Skipper # short\n";
+        PersonalConfiguration configuration = configurationOf(written);
+        configuration.keep(new CaptainsExamples(List.of(LAMP)));
+
+        configuration.keep(CaptainsExamples.NONE);
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).isEqualTo(written);
+
+        configuration.keep(new CaptainsExamples(List.of(LAMP)));
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).startsWith(written + "edi-personality:\n  examples:\n");
+    }
+
+    @Test
+    void leavesNoSectionBehindWhenTheConfigurationHeldOnlyItsLastExample() throws IOException {
+        PersonalConfiguration configuration = configurationOf("edi-personality:\n" + TWO_EXAMPLES);
+
+        configuration.keep(CaptainsExamples.NONE);
+
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).doesNotContain("edi-personality");
+        assertThat(configuration.personality()).isEqualTo(CaptainsPersonality.UNCHOSEN);
+        assertThat(configuration.examples()).isEqualTo(CaptainsExamples.NONE);
+    }
+
+    @Test
+    void readsNoExamplesWithoutTheList() throws IOException {
+        assertThat(configurationOf(PLAIN_SECTION).examples()).isEqualTo(CaptainsExamples.NONE);
+        assertThat(configurationOf("identity:\n  address: Skipper\n").examples()).isEqualTo(CaptainsExamples.NONE);
+    }
+
+    @Test
+    void refusesExamplesItCannotRead() {
+        assertThatThrownBy(() -> configurationOf("edi-personality:\n  examples: the lamp\n").examples())
+                .isInstanceOf(InvalidConfiguration.class)
+                .hasMessageEndingWith("edi-personality.examples holds a list of the captain's exchanges, each with said, fit, traits, mood and added.");
+        assertThatThrownBy(() -> configurationOf("edi-personality:\n  examples:\n    - said: Lamp?\n      fit: Lamp.\n      traits: [wit]\n"
+                + "      added: 2026-12-18\n").examples())
+                .hasMessageEndingWith("edi-personality.examples, example 1, is refused: wit is not a personality scale; the scales are humour, formality,"
+                        + " verbosity, warmth, directness, initiative, depth, enthusiasm, flavour.");
+        assertThatThrownBy(() -> configurationOf("edi-personality:\n  examples:\n    - said: Lamp?\n      fit: Lamp.\n      traits: [humour]\n"
+                + "      mood: playful\n      added: 2026-12-18\n").examples())
+                .hasMessageContaining("example 1, is refused: playful is not a mood;");
+        assertThatThrownBy(() -> configurationOf("edi-personality:\n  examples:\n    - said: Lamp?\n      fit: Lamp.\n      traits: [humour]\n"
+                + "      added: yesterday\n").examples())
+                .hasMessageEndingWith("example 1, is refused: added holds yesterday, which is not a day such as 2026-12-16.");
+        assertThatThrownBy(() -> configurationOf("edi-personality:\n  examples:\n    - said: Lamp?\n      traits: [humour]\n"
+                + "      added: 2026-12-18\n").examples())
+                .hasMessageEndingWith("example 1, is refused: An example holds the reply that fit the captain's line.");
+    }
+
+    @Test
+    void readsTheLevelsWhileAnExampleIsRefused() throws IOException {
+        PersonalConfiguration configuration = configurationOf(PLAIN_SECTION + "  examples: the lamp\n");
+
+        assertThat(configuration.personality().own()).isEqualTo(Preset.PLAIN.personality());
     }
 
     private PersonalConfiguration configurationOf(String content) throws IOException {

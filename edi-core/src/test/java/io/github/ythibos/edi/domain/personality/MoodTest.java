@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.domain.personality;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Arrays;
 import java.util.stream.Stream;
@@ -119,5 +120,20 @@ class MoodTest {
     void takesAMarkBeforeAnEmoticonAndOtherwiseTheLastSign() {
         assertThat(Mood.readFrom("the lamp failed :( /j")).contains(Mood.JOKING);
         assertThat(Mood.readFrom("the lamp failed :( but the weekend starts ;)")).contains(Mood.TEASING);
+    }
+
+    @Test
+    void readsAWordWithALongRunOfPunctuationInOnePass() {
+        assertThat(Mood.readFrom("the lamp ;)" + "!".repeat(50_000) + "x")).isEmpty();
+        assertThat(Mood.readFrom("the lamp ;)" + "!".repeat(50_000))).contains(Mood.TEASING);
+    }
+
+    @Test
+    void isNamedByItsWordWhateverTheCase() {
+        assertThat(Mood.named("Let Down")).isEqualTo(Mood.LET_DOWN);
+        assertThat(Mood.named(" teasing ")).isEqualTo(Mood.TEASING);
+        assertThatThrownBy(() -> Mood.named("playful")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("playful is not a mood; the moods are teasing, laughing, pleased, cheeky, affectionate, let down, sad, sceptical,"
+                        + " unimpressed, surprised, annoyed, shrugging, joking, sarcastic.");
     }
 }

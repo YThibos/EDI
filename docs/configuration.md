@@ -118,12 +118,16 @@ An effort in the file is `low`, `medium` or `high`; only the captain's word reco
 Its `edi-personality:` section holds the personality EDI speaks with: humour, formality, verbosity, warmth, directness, initiative, depth, enthusiasm and flavour, each from 1 to 5 with 3 the middle, and under `demo:` the levels a demo overrides ([personality](decisions/personality.md)).
 A scale the section leaves out takes its Balanced level, and a demo override left out is formality 4, humour 3, verbosity 3 and flavour 4.
 Without the section EDI speaks Balanced and offers the presets in the next session.
+Its `examples:` list keeps the captain's own exchanges that landed well, each with `said`, the captain's line, `fit`, the reply that fit it, `traits`, the scales it shows, `mood`, a mood of `edi-personality`'s catalogue or none, and `added`, the day it was kept; the primary adds one when the captain praises a reply, at most 20 per trait, and the hook shows one now and then.
 `edi personality` shows the personality, and `/personality` changes it in the primary session, as the console's personality desk does ([console-and-boards](console-and-boards.md)); the core rewrites only the section and keeps the rest of the file as written.
 
 ```sh
 edi personality                           # the levels in sentences and a table, the address word and how bad news is worded
 edi personality humour 2 formality 5      # changes two scales and keeps the change
 edi personality plain                     # chooses a preset: balanced, plain or demo
+edi personality example add --said 'Bet the lamp blew because of me ;)' --fit 'Only if you wired it. The fuse log names a power spike.' --trait humour
+edi personality example list              # the examples in the order kept, with the count per trait
+edi personality example forget 3          # forgets the third
 ```
 
 ## The memory files

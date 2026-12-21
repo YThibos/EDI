@@ -335,6 +335,18 @@ class NativeSmokeIT {
     }
 
     @Test
+    void theCommandKeepsAndForgetsAnExampleOfTheCaptains() throws Exception {
+        CommandRun kept = edi("", "personality", "example", "add", "--said", "Bet the lamp blew because of me ;)", "--fit", "Only if you wired it.",
+                "--trait", "humour");
+        CommandRun listed = edi("", "personality", "example", "list");
+        CommandRun forgotten = edi("", "personality", "example", "forget", "1");
+
+        assertThat(kept.output()).isEqualTo("Kept as a humour example, 1 of 20.\n");
+        assertThat(listed.output()).startsWith("The captain's examples (1)\n1. humour, teasing, kept on ");
+        assertThat(forgotten.output()).isEqualTo("Forgot example 1, \"Bet the lamp blew because of me ;)\": humour 0 of 20.\n");
+    }
+
+    @Test
     void theCommandPromotesAScoutOnlyOnTheCaptainsWord() throws Exception {
         edi("", "task", "add", "--kind", "scout", "--id", "native-survey", "--project", "harness", "--title", "Survey natively", "--key", "HRN-9");
         Map<String, String> primary = Map.of("CLAUDE_CODE_SESSION_ID", UUID.randomUUID().toString());
