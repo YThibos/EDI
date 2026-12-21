@@ -15,6 +15,8 @@ public enum Rule {
     MERGE(RuleArea.GUARD, "Only the captain merges (I-03)."),
     SKIPPED_HOOKS(RuleArea.GUARD, "git's commit-msg and pre-push checks are never skipped."),
     OUTSIDE_ISOLATED_COPY(RuleArea.GUARD, "A worker writes only inside its isolated copy and its task directory (I-07)."),
+    PRIMARY_PROJECT_CHANGE(RuleArea.GUARD, "The primary changes no project itself, unless the captain's word lets it do one task itself; every other"
+            + " project change is a worker's, made in its own isolated copy."),
     CLAUDE_SETTINGS(RuleArea.GUARD, "A worker never writes its copy's Claude Code settings, which hold the hooks that guard it."),
     REVIEWER_READS_ONLY(RuleArea.GUARD, "A reviewer only reads: it writes no file, changes no repository and no forge, and fixes nothing it judges."),
     SECRET(RuleArea.GUARD, "Secret files and forge tokens are never read or printed (I-32)."),

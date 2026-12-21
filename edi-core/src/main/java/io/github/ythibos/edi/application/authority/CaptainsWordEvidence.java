@@ -2,6 +2,7 @@ package io.github.ythibos.edi.application.authority;
 
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -28,10 +29,13 @@ import io.github.ythibos.edi.domain.authority.Exchange;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.CaptainSaid;
+import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.CaptainsWord;
+import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskState;
 
 @Service
 public class CaptainsWordEvidence {
@@ -131,6 +135,14 @@ public class CaptainsWordEvidence {
         return currentExchange(calling).flatMap(exchange -> onTheHome(exchange, act));
     }
 
+    public Optional<TaskId> taskThePrimaryDoesItself(CallingSession calling, Set<ProjectName> changed) {
+        return currentExchange(calling).flatMap(exchange -> transaction.execute(_ -> {
+            Heard heard = heardIn(exchange);
+            return openTasksOn(changed).filter(task -> CaptainsAuthority.saidForActOnTask(task, CaptainWordAct.DO_IT_YOURSELF, exchange, heard).isPresent())
+                    .findFirst();
+        }));
+    }
+
     private Exchange exchangeOf(CallingSession calling) {
         return currentExchange(calling).orElseThrow(() -> new Refusal(Rule.TYPED_WORDS, calling.namesItself()
                 ? "Session " + calling.id() + " is not a known primary session, so the captain's word cannot be heard there."
@@ -161,5 +173,11 @@ public class CaptainsWordEvidence {
 
     private Optional<CaptainsWord> onTheHome(Exchange exchange, CaptainWordAct act) {
         return transaction.execute(_ -> CaptainsAuthority.onTheHome(act, exchange, heardIn(exchange)));
+    }
+
+    private Stream<TaskId> openTasksOn(Set<ProjectName> changed) {
+        return Stream.of(TaskState.QUEUED, TaskState.IN_FLIGHT).flatMap(state -> tasks.inState(state).stream())
+                .filter(task -> task.intake().projects().containsAll(changed))
+                .map(Task::id);
     }
 }

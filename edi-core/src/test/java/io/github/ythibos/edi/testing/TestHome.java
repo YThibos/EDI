@@ -243,6 +243,7 @@ import io.github.ythibos.edi.application.worker.OpenWorkerQuestionsQuery;
 import io.github.ythibos.edi.application.worker.RemindOfUnansweredQuestions;
 import io.github.ythibos.edi.application.worker.CheckMechanicalChange;
 import io.github.ythibos.edi.application.worker.CountRecoveryCost;
+import io.github.ythibos.edi.application.worker.ChangedProjects;
 import io.github.ythibos.edi.application.worker.GuardToolCall;
 import io.github.ythibos.edi.application.worker.HandoverStages;
 import io.github.ythibos.edi.application.worker.InboxNotice;
@@ -1164,8 +1165,8 @@ public final class TestHome {
     }
 
     public GuardToolCall guardToolCall() {
-        return new GuardToolCall(home, workerContext(), validations, registry, dispatches, machineProfile(), captainsWord(), runtime, events,
-                firedRules(), clock, transaction);
+        return new GuardToolCall(home, workerContext(), validations, registry, dispatches, machineProfile(), captainsWord(), new ChangedProjects(registry),
+                runtime, events, firedRules(), clock, transaction);
     }
 
     public NoticeOverdueSteers noticeOverdueSteers() {

@@ -100,6 +100,17 @@ class ClaudeLayerCommandsTest {
     }
 
     @Test
+    void recordsTheCaptainsWordToDoOneTaskWithoutAWorkerOnTheTaskOrOnNoTask() {
+        edi("", "captain", "said", "--task", "fit-lamp", "--for", "do-it-yourself", "--message", "3");
+        StubCore.Request forTheLamp = core.received();
+        edi("", "captain", "said", "--for", "do-it-yourself", "--message", "4");
+        StubCore.Request forNoTask = core.received();
+
+        assertThat(forTheLamp.body()).isEqualTo("{\"message\":3,\"task\":\"fit-lamp\",\"for\":\"do-it-yourself\"}");
+        assertThat(forNoTask.body()).isEqualTo("{\"message\":4,\"for\":\"do-it-yourself\"}");
+    }
+
+    @Test
     void recordsTheCaptainsWordOnAPlanForEffortAboveHighOnlyWithItsActAndNotWithATask() {
         int recorded = edi("", "captain", "said", "--plan", "EDI-52", "--for", "effort-above-high", "--text", "The plan runs at xhigh.");
         StubCore.Request forThePlan = core.received();

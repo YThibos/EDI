@@ -1,7 +1,9 @@
 package io.github.ythibos.edi.application.worker;
 
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
 public record ToolCall(String tool, String command, String filePath, Path workingDirectory, String pattern, boolean answersFilledIn) {
@@ -49,7 +51,18 @@ public record ToolCall(String tool, String command, String filePath, Path workin
     }
 
     public Path file() {
-        Path file = Path.of(filePath);
-        return file.isAbsolute() || workingDirectory == null ? file : workingDirectory.resolve(file);
+        return fromTheWorkingDirectory(Path.of(filePath));
+    }
+
+    public Optional<Path> pathOf(String word) {
+        try {
+            return Optional.of(fromTheWorkingDirectory(Path.of(word)));
+        } catch (InvalidPathException unreadable) {
+            return Optional.empty();
+        }
+    }
+
+    private Path fromTheWorkingDirectory(Path path) {
+        return path.isAbsolute() || workingDirectory == null ? path : workingDirectory.resolve(path);
     }
 }

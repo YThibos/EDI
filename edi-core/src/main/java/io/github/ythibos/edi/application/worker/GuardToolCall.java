@@ -34,12 +34,14 @@ import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ToolCallRefused;
 import io.github.ythibos.edi.domain.guard.GuardRefusal;
+import io.github.ythibos.edi.domain.guard.ProjectChanges;
 import io.github.ythibos.edi.domain.guard.ReadingPrograms;
 import io.github.ythibos.edi.domain.guard.SecretReads;
 import io.github.ythibos.edi.domain.guard.Secrets;
 import io.github.ythibos.edi.domain.guard.SettingsWrites;
 import io.github.ythibos.edi.domain.guard.ShellGuard;
 import io.github.ythibos.edi.domain.guard.StatusReports;
+import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.rule.RuleFired;
 import io.github.ythibos.edi.domain.rule.RuleOutcome;
@@ -67,6 +69,7 @@ public class GuardToolCall {
     private final DispatchStore dispatches;
     private final MachineProfile machine;
     private final CaptainsWordEvidence captainsWord;
+    private final ChangedProjects changedProjects;
     private final WorkerRuntime runtime;
     private final EventLog events;
     private final FiredRules firedRules;
@@ -74,8 +77,8 @@ public class GuardToolCall {
     private final TransactionTemplate transaction;
 
     public GuardToolCall(EdiHome home, WorkerContext context, ValidationStore validations, ProjectRegistry registry, DispatchStore dispatches,
-            MachineProfile machine, CaptainsWordEvidence captainsWord, WorkerRuntime runtime, EventLog events, FiredRules firedRules, Clock clock,
-            TransactionTemplate transaction) {
+            MachineProfile machine, CaptainsWordEvidence captainsWord, ChangedProjects changedProjects, WorkerRuntime runtime, EventLog events,
+            FiredRules firedRules, Clock clock, TransactionTemplate transaction) {
         this.home = home;
         this.context = context;
         this.validations = validations;
@@ -83,6 +86,7 @@ public class GuardToolCall {
         this.dispatches = dispatches;
         this.machine = machine;
         this.captainsWord = captainsWord;
+        this.changedProjects = changedProjects;
         this.runtime = runtime;
         this.events = events;
         this.firedRules = firedRules;
@@ -103,7 +107,8 @@ public class GuardToolCall {
     }
 
     public HookAnswer checkForPrimary(ToolCall call, CallingSession calling) {
-        return refusalForPrimary(call).map(refusal -> answerToThePrimary(refusal, calling)).orElse(HookAnswer.PROCEED);
+        HookAnswer answer = refusalForPrimary(call).map(refusal -> answerToThePrimary(refusal, calling)).orElse(HookAnswer.PROCEED);
+        return answer.equals(HookAnswer.PROCEED) ? answerToAProjectChange(call, calling) : answer;
     }
 
     private Optional<GuardRefusal> refusalForWorker(WorkerId worker, ToolCall call) {
@@ -163,6 +168,17 @@ public class GuardToolCall {
         boolean allowed = allowedOnTheCaptainsWord(refusal, calling);
         firedRules.record(firingForThePrimary(refusal, allowed, calling));
         return allowed ? HookAnswer.PROCEED : denialToThePrimary(refusal);
+    }
+
+    private HookAnswer answerToAProjectChange(ToolCall call, CallingSession calling) {
+        Set<ProjectName> changed = changedProjects.changedBy(call);
+        if (changed.isEmpty()) {
+            return HookAnswer.PROCEED;
+        }
+        GuardRefusal refusal = ProjectChanges.refusalFor(changed);
+        Optional<TaskId> doneItself = captainsWord.taskThePrimaryDoesItself(calling, changed);
+        firedRules.record(firingForThePrimary(refusal, doneItself.isPresent(), calling).onTask(doneItself.orElse(null)));
+        return doneItself.isPresent() ? HookAnswer.PROCEED : denial(refusal);
     }
 
     private static Optional<GuardRefusal> secretRead(Path file, Secrets secrets) {
@@ -291,23 +307,13 @@ public class GuardToolCall {
     private static Predicate<String> underTheSettingsOf(Workplace workplace, ToolCall call) {
         Path settings = RealPaths.of(workplace.worktree()).resolve(CLAUDE_DIRECTORY);
         Path written = workplace.worktree().toAbsolutePath().normalize().resolve(CLAUDE_DIRECTORY);
-        return word -> {
-            Path path = pathOf(word, call.workingDirectory());
-            return path != null && (path.toAbsolutePath().normalize().startsWith(written) || RealPaths.of(path).startsWith(settings));
-        };
+        return word -> call.pathOf(word)
+                .filter(path -> path.toAbsolutePath().normalize().startsWith(written) || RealPaths.of(path).startsWith(settings))
+                .isPresent();
     }
 
     private static Optional<GuardRefusal> settingsWrittenByTheShell(ToolCall call, Workplace workplace) {
         return call.runsAShellCommand() ? SettingsWrites.refusalFor(call.command(), underTheSettingsOf(workplace, call)) : Optional.empty();
-    }
-
-    private static Path pathOf(String word, Path workingDirectory) {
-        try {
-            Path path = Path.of(word);
-            return path.isAbsolute() || workingDirectory == null ? path : workingDirectory.resolve(path);
-        } catch (InvalidPathException unreadable) {
-            return null;
-        }
     }
 
     private static String realisedFrom(Path workingDirectory, String written) {

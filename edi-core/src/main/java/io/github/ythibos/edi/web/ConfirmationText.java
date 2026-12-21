@@ -15,6 +15,7 @@ import io.github.ythibos.edi.application.tracker.KeyedTask;
 import io.github.ythibos.edi.application.worker.SteerWorker;
 import io.github.ythibos.edi.application.worker.StopWorker;
 import io.github.ythibos.edi.domain.authority.Authorisation;
+import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.board.BoardBinding;
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
@@ -197,7 +198,16 @@ class ConfirmationText implements TextPresenter<Confirmation> {
         if (word.plan() != null) {
             return "on the plan " + word.plan() + " for as long as the plan lasts";
         }
+        if (word.isFor(CaptainWordAct.DO_IT_YOURSELF)) {
+            return doneWithoutAWorker(word);
+        }
         return word.concernsTheHome() ? "for this session" : "on " + word.task() + " for this session";
+    }
+
+    private static String doneWithoutAWorker(Authorisation word) {
+        return word.concernsTheHome()
+                ? "to do the work it names without a worker, for this session"
+                : "to do " + word.task() + " without a worker, until it is done or dropped or this session ends";
     }
 
     private static String coreStopping(CoreStopping stopping) {

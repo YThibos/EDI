@@ -515,6 +515,30 @@ class ApiTest {
     }
 
     @Test
+    void refusesThePrimaryAChangeToAProjectUntilTheCaptainTellsItToDoThatTaskItself() throws Exception {
+        post("/api/tasks", "{\"id\":\"api-latch\",\"kind\":\"ship\",\"projects\":[\"harness\"],\"title\":\"Fit the latch\",\"key\":\"HRN-12\"}", TEXT);
+        Path clone = Files.createDirectories(home.resolve("projects/harness"));
+        String edit = "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"" + clone.resolve("latch.txt") + "\"},\"cwd\":\"" + clone + "\"}";
+        UUID primary = UUID.randomUUID();
+        primaryHook(primary, "session-start", "{}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Fit the latch yourself, EDI.\"}");
+
+        HttpResponse<String> withoutTheWord = primaryHook(primary, "pre-tool-use", edit);
+        captainSaidInSession(primary, "{\"message\":1,\"task\":\"api-latch\",\"for\":\"do-it-yourself\"}");
+        HttpResponse<String> onTheWord = primaryHook(primary, "pre-tool-use", edit);
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+        UUID next = UUID.randomUUID();
+        primaryHook(next, "session-start", "{}");
+        HttpResponse<String> inTheNextSession = primaryHook(next, "pre-tool-use", edit);
+        primaryHook(next, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(withoutTheWord.body()).contains("\"permissionDecision\":\"deny\"",
+                "The guard refuses a change to the project harness under the rule guard.primary-project-change");
+        assertThat(onTheWord.statusCode()).isEqualTo(204);
+        assertThat(inTheNextSession.body()).contains("\"permissionDecision\":\"deny\"", "guard.primary-project-change");
+    }
+
+    @Test
     void refusesAWorkerAndThePrimaryTheCredentialsOfEveryClaudeLogin() throws Exception {
         String worker = workerTokenFor("api-credentials");
         UUID primary = UUID.randomUUID();
@@ -1026,11 +1050,34 @@ class ApiTest {
         assertRefusal(withoutTheWordForIt, 409, "To run one task above high, the effort ceiling, you need the captain's word on api-beacon in this session"
                 + " recorded for it: record it with edi captain said --task api-beacon --for effort-above-high --message <n>,"
                 + " or have the captain choose a dialog option that opens with effort-above-high and names api-beacon and no other task.");
-        assertRefusal(forAnotherAct, 400, "The captain's word is recorded for effort-above-high alone, not drop.");
+        assertRefusal(forAnotherAct, 400, "The captain's word is recorded for effort-above-high or do-it-yourself, not drop.");
         assertRefusal(forTheHome, 400, "The captain's word for effort-above-high is on one task or on one plan.");
         assertRefusal(withoutAReason, 400, "An override of the dispatch rules records the captain's reason for it.");
         assertRefusal(beyondTheHarness, 400, "Effort is low, medium or high, and high is the ceiling, so not ultra;"
                 + " only the captain's word for one task lifts that task to xhigh or max.");
+    }
+
+    @Test
+    void recordsTheCaptainsWordToDoOneTaskWithoutAWorkerOnTheTaskOrOnNoTaskButNeverOnAPlan() throws Exception {
+        post("/api/tasks", "{\"id\":\"api-hinge\",\"kind\":\"ship\",\"projects\":[\"harness\"],\"title\":\"Oil the hinge\",\"key\":\"HRN-9\"}", TEXT);
+        post("/api/plans", """
+                {"key":"HRN-70","title":"Light the quay","project":"harness","report":"docs/research/HRN-70-plan.md","decision":"D45",
+                 "capacity":1,"slices":[{"number":1,"title":"Fit the quay lamp","category":"implementation","key":"HRN-71"}]}""", TEXT);
+        UUID primary = UUID.randomUUID();
+        primaryHook(primary, "session-start", "{}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Oil the hinge yourself, EDI.\"}");
+
+        HttpResponse<String> onTheTask = captainSaidInSession(primary, "{\"message\":1,\"task\":\"api-hinge\",\"for\":\"do-it-yourself\"}");
+        HttpResponse<String> onNoTask = captainSaidInSession(primary, "{\"message\":1,\"for\":\"do-it-yourself\"}");
+        HttpResponse<String> onAPlan = captainSaidInSession(primary, "{\"message\":1,\"plan\":\"HRN-70\",\"for\":\"do-it-yourself\"}");
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(onTheTask.statusCode()).isEqualTo(200);
+        assertThat(onTheTask.body()).isEqualTo("Recorded the captain's word to do api-hinge without a worker, until it is done or dropped or this session ends:"
+                + " \"Oil the hinge yourself, EDI.\"\n");
+        assertThat(onNoTask.body()).isEqualTo("Recorded the captain's word to do the work it names without a worker, for this session:"
+                + " \"Oil the hinge yourself, EDI.\"\n");
+        assertRefusal(onAPlan, 400, "The captain's word for do-it-yourself is on one task or on none, never on a plan.");
     }
 
     @Test

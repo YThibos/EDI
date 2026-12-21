@@ -19,6 +19,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `guard.merge` | `MergingCommands` | Only the captain merges (I-03). |
 | `guard.skipped-hooks` | `SkippedHooks` | git's commit-msg and pre-push checks are never skipped. |
 | `guard.outside-isolated-copy` | `GuardToolCall` | A worker writes only inside its isolated copy and its task directory (I-07). |
+| `guard.primary-project-change` | `ProjectChanges` | The primary changes no project itself, unless the captain's word lets it do one task itself; every other project change is a worker's, made in its own isolated copy. |
 | `guard.claude-settings` | `SettingsWrites` | A worker never writes its copy's Claude Code settings, which hold the hooks that guard it. |
 | `guard.reviewer-reads-only` | `ReadingPrograms` | A reviewer only reads: it writes no file, changes no repository and no forge, and fixes nothing it judges. |
 | `guard.secret` | `GuardToolCall`, `SecretReads` | Secret files and forge tokens are never read or printed (I-32). |
