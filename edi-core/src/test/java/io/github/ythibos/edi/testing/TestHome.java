@@ -986,7 +986,7 @@ public final class TestHome {
     }
 
     public TicketsQuery ticketsQuery() {
-        return new TicketsQuery(tasks, plans(), transaction);
+        return new TicketsQuery(tasks, plans(), events, machineProfile, transaction);
     }
 
     public BaseMoves baseMoves() {

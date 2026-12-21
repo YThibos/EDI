@@ -290,6 +290,17 @@ describe('CaptainsList', () => {
     expect(quietLine.querySelector('button.sr-entry__toggle')).toBeNull();
   });
 
+  it('shows an unfolded ticket box that the captain ticks to a quiet line as a quiet line like any other, never as open', async () => {
+    const ticket = ticketOfSevenSlicesInTwoProjects();
+    const list = await listed(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] }, tickets: [ticket] }));
+    await toggle(list, 'ticket:HRB-36');
+
+    await listed(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] }, quietTickets: [quietTicket(ticket)] }));
+
+    expect(list.querySelector('.sr-entry--quiet')).not.toBeNull();
+    expect(list.querySelectorAll('.sr-entry--open')).toHaveLength(0);
+  });
+
   it('says why a tick did not land', async () => {
     const list = await listed(everything());
 

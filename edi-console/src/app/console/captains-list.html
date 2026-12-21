@@ -127,7 +127,7 @@
             <span class="sr-entry__toggle sr-entry__toggle--none" aria-hidden="true"></span>
           }
         </div>
-        @if (expanded() === entry.key && opensFurther(entry)) {
+        @if (expanded() === entry.key) {
           <div class="sr-entry__body">
             @if (entry.kind === 'decision') {
               <app-decision-card [card]="entry.card" [links]="links()[entry.card.task]" (settled)="settled.emit()" />

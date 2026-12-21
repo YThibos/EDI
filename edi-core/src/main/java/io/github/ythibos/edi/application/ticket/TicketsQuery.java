@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.application.ticket;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -7,17 +8,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import io.github.ythibos.edi.adapter.home.MachineProfile;
+import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.PlanStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
+import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.plan.Plan;
 import io.github.ythibos.edi.domain.plan.PlanHeading;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.ticket.SliceCompletion;
 import io.github.ythibos.edi.domain.ticket.Ticket;
 import io.github.ythibos.edi.domain.ticket.Tickets;
 
@@ -26,11 +33,15 @@ public class TicketsQuery {
 
     private final TaskStore tasks;
     private final PlanStore plans;
+    private final EventLog events;
+    private final MachineProfile machine;
     private final TransactionTemplate transaction;
 
-    public TicketsQuery(TaskStore tasks, PlanStore plans, TransactionTemplate transaction) {
+    public TicketsQuery(TaskStore tasks, PlanStore plans, EventLog events, MachineProfile machine, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.plans = plans;
+        this.events = events;
+        this.machine = machine;
         this.transaction = transaction;
     }
 
@@ -38,7 +49,8 @@ public class TicketsQuery {
         return transaction.execute(_ -> {
             Gathering gathering = new Gathering();
             seeds.forEach(gathering::around);
-            return Tickets.gather(gathering.tasks.values(), gathering.plans.values());
+            Map<TaskId, StepsOfALanding> landings = landingOfEachTask();
+            return Tickets.gather(gathering.tasks.values(), gathering.plans.values(), ship -> completionOf(ship, landings), machine.tracker().evergreen());
         });
     }
 
@@ -47,6 +59,19 @@ public class TicketsQuery {
             List<Task> seeds = plans.contains(key) ? plans.get(key).tasks().stream().map(tasks::get).toList() : tasks.keyedOn(key);
             return ticketsOf(seeds).stream().filter(ticket -> ticket.key().equals(key)).findFirst();
         });
+    }
+
+    public boolean isEvergreen(WorkKey key) {
+        return machine.tracker().evergreen().contains(key);
+    }
+
+    private Map<TaskId, StepsOfALanding> landingOfEachTask() {
+        return StepsOfALanding.amongEvents(events.stepEventsAfterMerges()).stream().collect(Collectors.toMap(StepsOfALanding::task, Function.identity()));
+    }
+
+    private Optional<Instant> completionOf(Task ship, Map<TaskId, StepsOfALanding> landings) {
+        return Optional.of(ship).filter(candidate -> SliceCompletion.isComplete(candidate, Optional.ofNullable(landings.get(candidate.id()))))
+                .map(complete -> SliceCompletion.momentOf(complete, events.stagesOf(complete.id()), events.timelineOf(complete.id())));
     }
 
     private final class Gathering {

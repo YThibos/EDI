@@ -33,7 +33,7 @@ export class CaptainsList {
 
   protected readonly expanded = linkedSignal<ListEntry[], string | null>({
     source: this.entries,
-    computation: (entries, previous) => (previous ? stillListed(entries, previous.value) : firstStopperIn(entries)),
+    computation: (entries, previous) => (previous ? stillOpenIn(entries, previous.value) : firstStopperIn(entries)),
   });
   protected readonly ticking = signal<string | null>(null);
   protected readonly refusal = signal<string | null>(null);
@@ -136,8 +136,8 @@ function boxOf(entry: ListEntry): BoxOfSteps | null {
   }
 }
 
-function stillListed(entries: ListEntry[], key: string | null): string | null {
-  return entries.some((entry) => entry.key === key) ? key : null;
+function stillOpenIn(entries: ListEntry[], key: string | null): string | null {
+  return entries.some((entry) => entry.key === key && opensFurther(entry)) ? key : null;
 }
 
 function firstStopperIn(entries: ListEntry[]): string | null {

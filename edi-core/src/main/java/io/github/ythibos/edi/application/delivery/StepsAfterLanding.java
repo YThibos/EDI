@@ -136,6 +136,7 @@ public class StepsAfterLanding {
 
     public List<TaskId> closeEveryOpenStepOfTheTicket(WorkKey key, String verbatim, Actor actor) {
         return transaction.execute(_ -> {
+            refuseAnEvergreenKey(key);
             Optional<StepsOfATicket> box = tickets.ticket(key).map(ticket -> new StepsOfATicket(ticket, landings()));
             List<StepAfterLanding> open = box.map(StepsOfATicket::open).orElse(List.of());
             if (open.isEmpty()) {
@@ -145,6 +146,12 @@ public class StepsAfterLanding {
             open.forEach(step -> events.record(new StepAfterLandingClosed(step.task(), step.number(), verbatim), actor, now));
             return landedSlicesOf(box.orElseThrow());
         });
+    }
+
+    private void refuseAnEvergreenKey(WorkKey key) {
+        if (tickets.isEvergreen(key)) {
+            throw new Refusal(Rule.STEPS_AFTER_LANDING, key + " is an evergreen key, so its deliveries form no ticket; tick them one by one with steps:<task>.");
+        }
     }
 
     private static String noOpenStep(TaskId task, int number, List<StepAfterLanding> open) {

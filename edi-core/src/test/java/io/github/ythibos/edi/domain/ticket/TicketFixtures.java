@@ -2,7 +2,10 @@ package io.github.ythibos.edi.domain.ticket;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
@@ -21,8 +24,18 @@ import io.github.ythibos.edi.domain.task.TaskStage;
 final class TicketFixtures {
 
     static final Instant MORNING = Instant.parse("2026-12-08T08:00:00Z");
+    static final Function<Task, Optional<Instant>> NOTHING_COMPLETE = _ -> Optional.empty();
+    static final Set<WorkKey> NO_EVERGREEN = Set.of();
 
     private TicketFixtures() {
+    }
+
+    static Instant atMinute(int minute) {
+        return MORNING.plusSeconds(60L * minute);
+    }
+
+    static Function<Task, Optional<Instant>> completedAtMinutes(Map<String, Integer> minuteOfEachShip) {
+        return ship -> Optional.ofNullable(minuteOfEachShip.get(ship.id().value())).map(TicketFixtures::atMinute);
     }
 
     static Task merged(String id, String key, String project, int minute) {
@@ -36,7 +49,7 @@ final class TicketFixtures {
     static Task task(String id, TaskKind kind, String key, String project, TaskStage stage, int minute) {
         Intake intake = new Intake(kind, key + " " + id, List.of(new ProjectName(project)), key == null ? null : WorkKey.parse(key), null, List.of(), null,
                 null);
-        Instant created = MORNING.plusSeconds(60L * minute);
+        Instant created = atMinute(minute);
         return new Task(new TaskId(id), intake, stage, "", Holds.none(), created, stage.isClosed() ? created : null);
     }
 

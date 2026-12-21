@@ -43,8 +43,10 @@ import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.rule.Rule;
+import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.testing.FixtureRepository;
+import io.github.ythibos.edi.testing.MachineFixture;
 import io.github.ythibos.edi.testing.ManualClock;
 import io.github.ythibos.edi.testing.Stages;
 import io.github.ythibos.edi.testing.TestHome;
@@ -423,6 +425,43 @@ class StepsAfterLandingTest {
         home.tickACall().tick(CallKey.parse("ticket:HRN-3"), Actor.CAPTAIN, "");
 
         assertThat(consoleSitrep().tickets()).isEmpty();
+        assertThat(consoleSitrep().quietTickets()).isEmpty();
+    }
+
+    @Test
+    void showsTheNextMergeOnAKeyWhoseEarlierSlicesAreAllMergedAndTickedAsADeliveryBoxWithNoTicket() throws IOException {
+        home.storing(List.of(Stages.retired(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3"), TestHome.START)));
+        writeTheDeliveryNote(STEPS_NOTE);
+        theCaptainMerges();
+        home.tickACall().tick(CallKey.parse("steps:fit-lamp"), Actor.CAPTAIN, "");
+        home.clock().advance(Duration.ofDays(30));
+        Task filedLater = WorkerFixtures.queuedShip("paint-lamp", "harness", "HRN-3");
+        home.storing(List.of(Stages.retired(Task.queued(filedLater.id(), filedLater.intake(), filedLater.notes(), home.clock().now()), home.clock().now())));
+        listed("paint-lamp", "Look at the paint on the lamp from the quay.");
+
+        ConsoleSitrep console = consoleSitrep();
+
+        assertThat(console.mergedDeliveries()).extracting(ConsoleSitrep.MergedDelivery::call).containsExactly("steps:paint-lamp");
+        assertThat(console.tickets()).isEmpty();
+        assertThat(console.quietTickets()).isEmpty();
+    }
+
+    @Test
+    void keepsTheDeliveriesOnAnEvergreenKeyAsDeliveryBoxesAndRefusesToTickTheKeyAsATicket() throws IOException {
+        home.on(MachineFixture.LAPTOP);
+        home.storing(List.of(Stages.retired(WorkerFixtures.queuedShip("bump-deps", "harness", "SVC-2"), TestHome.START),
+                WorkerFixtures.queuedShip("bump-plugins", "harness", "SVC-2")));
+        listed("bump-deps", "Start the gateway on the new libraries.");
+
+        assertThat(consoleSitrep().mergedDeliveries()).extracting(ConsoleSitrep.MergedDelivery::call).containsExactly("steps:bump-deps");
+        assertThat(consoleSitrep().tickets()).isEmpty();
+        assertThatThrownBy(() -> home.tickACall().tick(CallKey.parse("ticket:SVC-2"), Actor.CAPTAIN, ""))
+                .isInstanceOfSatisfying(Refusal.class, refusal -> assertThat(refusal.rule()).isEqualTo(Rule.STEPS_AFTER_LANDING))
+                .hasMessage("SVC-2 is an evergreen key, so its deliveries form no ticket; tick them one by one with steps:<task>.");
+
+        home.tickACall().tick(CallKey.parse("steps:bump-deps"), Actor.CAPTAIN, "");
+
+        assertThat(consoleSitrep().mergedDeliveries()).isEmpty();
         assertThat(consoleSitrep().quietTickets()).isEmpty();
     }
 
