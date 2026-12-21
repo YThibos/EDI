@@ -7,7 +7,7 @@ import java.util.stream.Stream;
 record MoodSigns(List<String> emoticons, List<Integer> faces, List<String> marks) {
 
     private static final Pattern CLOSING_PUNCTUATION = Pattern.compile("[.,!?]+$");
-    private static final Pattern ENCLOSING_BRACKETS = Pattern.compile("^\\(|\\)$");
+    private static final Pattern ENCLOSING_BRACKETS = Pattern.compile("(?:^\\()|(?:\\)$)");
     private static final String SLASH = "/";
 
     static MoodSigns emoticons(String... emoticons) {
