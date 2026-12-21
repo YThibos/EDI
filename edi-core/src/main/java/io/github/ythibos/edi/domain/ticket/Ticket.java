@@ -6,7 +6,6 @@ import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
-import io.github.ythibos.edi.domain.task.TaskStage;
 
 public record Ticket(WorkKey key, List<Task> slices) {
 
@@ -23,7 +22,7 @@ public record Ticket(WorkKey key, List<Task> slices) {
     }
 
     public boolean gathersSeveralDeliveries() {
-        return slices.stream().filter(Ticket::delivers).count() > 1;
+        return slices.size() > 1;
     }
 
     public boolean holds(TaskId task) {
@@ -36,9 +35,5 @@ public record Ticket(WorkKey key, List<Task> slices) {
 
     public static String nameOf(Task slice) {
         return slice.intake().titleAfterItsKey();
-    }
-
-    private static boolean delivers(Task slice) {
-        return slice.stage() != TaskStage.DROPPED;
     }
 }

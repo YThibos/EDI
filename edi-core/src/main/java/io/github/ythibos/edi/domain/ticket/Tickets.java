@@ -14,6 +14,7 @@ import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TaskStage;
 
 public final class Tickets {
 
@@ -35,7 +36,7 @@ public final class Tickets {
     }
 
     private static boolean isASlice(Task task) {
-        return task.intake().kind() == TaskKind.SHIP;
+        return task.intake().kind() == TaskKind.SHIP && task.stage() != TaskStage.DROPPED;
     }
 
     private Optional<WorkKey> ticketKeyOf(Task task) {

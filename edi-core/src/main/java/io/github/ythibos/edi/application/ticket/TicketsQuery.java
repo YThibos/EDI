@@ -14,6 +14,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import io.github.ythibos.edi.adapter.store.PlanStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.domain.plan.Plan;
+import io.github.ythibos.edi.domain.plan.PlanHeading;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -61,9 +62,10 @@ public class TicketsQuery {
         private List<Task> onTheKeyOf(Task task) {
             tasks.putIfAbsent(task.id(), task);
             WorkKey key = task.intake().workKey();
-            if (key == null) {
-                return List.of(task);
-            }
+            return key == null ? List.of(task) : onThe(key);
+        }
+
+        private List<Task> onThe(WorkKey key) {
             if (!keysGathered.add(key)) {
                 return List.of();
             }
@@ -73,13 +75,19 @@ public class TicketsQuery {
         }
 
         private void withItsPlan(Task task) {
-            TicketsQuery.this.plans.headingOfTheSlice(task.id()).filter(heading -> !plans.containsKey(heading.key()))
-                    .map(heading -> TicketsQuery.this.plans.get(heading.key()))
+            planKeyOf(task).filter(key -> !plans.containsKey(key))
+                    .map(TicketsQuery.this.plans::get)
                     .ifPresent(this::withItsSlices);
+        }
+
+        private Optional<WorkKey> planKeyOf(Task task) {
+            return TicketsQuery.this.plans.headingOfTheSlice(task.id()).map(PlanHeading::key)
+                    .or(() -> Optional.ofNullable(task.intake().workKey()).filter(TicketsQuery.this.plans::contains));
         }
 
         private void withItsSlices(Plan plan) {
             plans.put(plan.key(), plan);
+            onThe(plan.key());
             plan.tasks().stream().map(TicketsQuery.this.tasks::get).forEach(this::onTheKeyOf);
         }
     }

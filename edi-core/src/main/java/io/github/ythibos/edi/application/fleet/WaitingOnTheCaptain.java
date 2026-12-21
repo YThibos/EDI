@@ -16,11 +16,6 @@ public record WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoar
         quietTickets = List.copyOf(quietTickets);
     }
 
-    public WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoard> boards, List<ReadyForReview> reviews, List<WorkerQuestion> workerQuestions,
-            List<MergedDeliveryWaiting> mergedDeliveries) {
-        this(decisions, boards, reviews, workerQuestions, mergedDeliveries, List.of(), List.of());
-    }
-
     public List<StepAfterLandingWaiting> stepsAfterLanding() {
         return Stream.concat(mergedDeliveries.stream().flatMap(merged -> merged.openSteps().stream()),
                 tickets.stream().flatMap(ticket -> ticket.openSteps().stream())).toList();

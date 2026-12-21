@@ -423,6 +423,25 @@ class StepsAfterLandingTest {
     }
 
     @Test
+    void gathersTheTasksOnThePlansOwnKeyWithItsSlicesWhicheverTaskTheGatheringStartsFrom() {
+        home.storing(List.of(WorkerFixtures.queuedShip("paint-lamp", "harness", "HRN-4"), WorkerFixtures.queuedShip("light-harbour", "harness", "HRN-40")));
+        home.plans().insert(new Plan(new PlanHeading(WorkKey.parse("HRN-40"), "Light the harbour", new ProjectName("harness"), "docs/plan.md",
+                PlanGo.named("D44"), 2, null), List.of(new Slice(1, LAMP, CategoryId.IMPLEMENTATION, new SliceWait.None()),
+                        new Slice(2, new TaskId("paint-lamp"), CategoryId.IMPLEMENTATION, new SliceWait.None()))), TestHome.START);
+        listed("fit-lamp", "Run the script on the test server.");
+        listed("paint-lamp", "Check the paint on the lamp.");
+        listed("light-harbour", "Look at the harbour from the quay after dark.");
+
+        assertThat(home.stepsAfterLanding().openBeside(LAMP)).extracting(StepAfterLanding::call).extracting(Object::toString)
+                .containsExactlyInAnyOrder("step:paint-lamp:1", "step:light-harbour:1");
+        assertThat(home.stepsAfterLanding().openBeside(new TaskId("light-harbour"))).extracting(StepAfterLanding::call).extracting(Object::toString)
+                .containsExactlyInAnyOrder("step:fit-lamp:1", "step:paint-lamp:1");
+        assertThat(home.stepsAfterLanding().closeEveryOpenStepOfTheTicket(WorkKey.parse("HRN-40"), "I did all of HRN-40", Actor.CAPTAIN))
+                .extracting(TaskId::value).containsExactlyInAnyOrder("fit-lamp", "paint-lamp", "light-harbour");
+        assertThat(home.stepsAfterLanding().open()).isEmpty();
+    }
+
+    @Test
     void showsTheOpenStepsOfItsWorkKeyInTheBriefOfTheNextTaskOnIt() throws IOException {
         writeTheDeliveryNote(STEPS_NOTE);
         theCaptainMerges();

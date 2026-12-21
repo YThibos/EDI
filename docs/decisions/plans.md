@@ -23,7 +23,7 @@ A `Slice` is a task with its number in the plan, its dispatch category and one `
 `SliceStanding` is a slice with its task and the waits `TaskStore.waitsOf` returns for it, and `isEligible` says the slice may start: its task is queued, not held, and every wait is met.
 `edi plan add --from -` takes the plan as JSON on standard input (I-36), with per slice its number, title, category, key, body and wait; `AddPlan` queues each slice as a ship through `AddTask`, so every intake rule of a task holds for a slice, and stores the plan and a `SlicePlanned` event on each slice in one transaction.
 `AddPlan` refuses a second plan on the same umbrella key and a capacity above the project's own (`task.plan-intake`); a slice's category is checked against the dispatch rules when the slice is dispatched.
-The slices of a plan, with every task keyed on a slice's own key, are one ticket under the plan's key (`Tickets.gather`), so their steps after the merge gather into one box on the captain's list ([captains-list](captains-list.md)).
+The slices of a plan, with every task keyed on the plan's key or on a slice's own key, are one ticket under the plan's key (`Tickets.gather`), so their steps after the merge gather into one box on the captain's list ([captains-list](captains-list.md)).
 `edi plan show <key>` prints the heading and each slice with its task, key, stage and wait, and marks the eligible slices.
 A slice that is not eligible names what holds it back, worded as the backlog words it: each of its holds, and each unmet wait of its task outside the plan, such as the scout a research-first dispatch queued for it.
 The backlog, `edi task show` and the console name only the waits not yet met, so a task whose waits are all met is never shown as waiting.

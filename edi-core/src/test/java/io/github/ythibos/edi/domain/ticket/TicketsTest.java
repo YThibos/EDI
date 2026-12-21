@@ -52,7 +52,7 @@ class TicketsTest {
     }
 
     @Test
-    void namesTheSlicesStillToMergeAndCountsNoDroppedSliceAsADelivery() {
+    void namesTheSlicesStillToMergeAndLeavesADroppedSliceOutOfTheTicket() {
         Ticket ticket = Tickets.gather(List.of(merged("fit-lamp", "HRB-36", "harbour", 1), working("light-pier", "HRB-36", "harbour", 2),
                 task("tune-horn", TaskKind.SHIP, "HRB-36", "harbour", TaskStage.QUEUED, 3)), List.of()).getFirst();
         Ticket withADroppedSlice = Tickets.gather(List.of(merged("fit-lamp", "HRB-36", "harbour", 1),
@@ -60,6 +60,7 @@ class TicketsTest {
 
         assertThat(ticket.stillToBeMerged()).extracting(slice -> slice.id().value()).containsExactly("light-pier", "tune-horn");
         assertThat(Ticket.nameOf(ticket.slices().getFirst())).isEqualTo("fit-lamp");
+        assertThat(withADroppedSlice.slices()).extracting(slice -> slice.id().value()).containsExactly("fit-lamp");
         assertThat(withADroppedSlice.gathersSeveralDeliveries()).isFalse();
     }
 
