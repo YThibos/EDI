@@ -90,6 +90,18 @@ describe('PlanRow', () => {
     expect(row.querySelectorAll('.sr-plan__slice')[2].querySelector('.sr-plan__back')).not.toBeNull();
   });
 
+  it('shows the question a worker of a slice asks while the slices are closed, naming the slice and how long it has waited', async () => {
+    fixture.componentRef.setInput('generated', '2026-10-15T06:20:00Z');
+    fixture.componentRef.setInput('workerQuestions', [
+      { task: 'oil-gate', title: 'Oil the gate', projects: ['harness'], question: 'Which oil?', askedAt: '2026-10-15T06:00:00Z' },
+      { task: 'lone-buoy', title: 'Paint the buoy', projects: ['harness'], question: 'Which red?', askedAt: '2026-10-15T06:10:00Z' },
+    ]);
+    const row = await shown(HARBOUR);
+
+    expect(row.querySelector('.sr-plan__slices')).toBeNull();
+    expect(texts(row, '.sr-row__asked')).toEqual(['Slice 3, Oil the gate, waiting on me for 20 minutes: Which oil?']);
+  });
+
   async function shown(plan: OngoingPlan): Promise<HTMLElement> {
     fixture.componentRef.setInput('plan', plan);
     await fixture.whenStable();

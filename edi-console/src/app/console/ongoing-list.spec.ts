@@ -84,6 +84,17 @@ describe('OngoingList', () => {
     expect(list.querySelector('.sr-empty')).toBeNull();
   });
 
+  it('passes the question a worker of a plan slice asks on to the plan row', async () => {
+    fixture.componentRef.setInput('generated', '2026-10-15T06:20:00Z');
+    fixture.componentRef.setInput('workerQuestions', [
+      { task: 'paint-lamp', title: 'Paint the lamp', projects: ['harness'], question: 'Which colour?', askedAt: '2026-10-15T06:00:00Z' },
+    ]);
+    fixture.componentRef.setInput('plans', [PLAN]);
+    const list = await listed([]);
+
+    expect(texts(list, 'app-plan-row .sr-row__asked')).toEqual(['Slice 2, Paint the lamp, waiting on me for 20 minutes: Which colour?']);
+  });
+
   async function listed(tasks: OngoingTask[]): Promise<HTMLElement> {
     fixture.componentRef.setInput('tasks', tasks);
     await fixture.whenStable();

@@ -14,6 +14,9 @@
     @if (plan().next; as next) {
       <div class="sr-row__sub">Next I take slice {{ next.number }}, {{ next.title }}: {{ next.waitsFor }}.</div>
     }
+    @for (asked of questions(); track asked.slice.number) {
+      <div class="sr-row__sub sr-row__asked">{{ askedOfMe(asked) }}</div>
+    }
     @if (open()) {
       <ul class="sr-plan__slices">
         @for (slice of plan().slices; track slice.number) {
