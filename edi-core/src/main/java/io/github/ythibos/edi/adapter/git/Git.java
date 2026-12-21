@@ -282,11 +282,22 @@ public class Git {
     }
 
     public boolean holdsTheContentAfter(Path repository, String base, String mergedHead, String head) {
-        return keepsItsTree(repository, base, run(repository, "merge-tree", "--write-tree", "--merge-base=" + mergedHead, base, head));
+        return mergedHeadWithTheBaseTakenIn(repository, base, mergedHead, head)
+                .map(mergeBase -> keepsItsTree(repository, base, run(repository, "merge-tree", "--write-tree", "--merge-base=" + mergeBase, base, head)))
+                .orElse(false);
     }
 
     private boolean keepsItsTree(Path repository, String base, ProgramRun merged) {
         return merged.succeeded() && merged.output().lines().findFirst().orElse("").equals(git(repository, "rev-parse", base + "^{tree}").strip());
+    }
+
+    private Optional<String> mergedHeadWithTheBaseTakenIn(Path repository, String base, String mergedHead, String head) {
+        return commonAncestor(repository, base, head).flatMap(takenIn -> cleanMergeOf(repository, mergedHead, takenIn));
+    }
+
+    private Optional<String> cleanMergeOf(Path repository, String ours, String theirs) {
+        ProgramRun merged = run(repository, "merge-tree", "--write-tree", ours, theirs);
+        return merged.succeeded() ? merged.output().lines().findFirst().map(String::strip) : Optional.empty();
     }
 
     public LocalChange changeSince(Path worktree, String base) {

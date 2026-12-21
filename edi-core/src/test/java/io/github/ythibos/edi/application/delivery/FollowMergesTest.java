@@ -279,6 +279,45 @@ class FollowMergesTest {
     }
 
     @Test
+    void cleansUpATaskWhoseCopyTookTheBaseInBeforeTheBaseChangedTheSameLinesAgain() throws IOException {
+        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        DeliveryFixtures.deliveredAsADraft(home, dispatched);
+        String mergedHead = headFetchedFrom(copy);
+        upstream.write("bell.txt", "bronze\n").commit("Hang the bell");
+        takesTheBaseIn(copy);
+        upstream.write("bell.txt", "silver\n").commit("Silver the bell");
+        upstream.run("merge", "--quiet", "--squash", mergedHead);
+        String landed = upstream.commit("Fit the lamp, squashed").head();
+        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), landed);
+
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.RETIRED);
+        assertThat(home.events().stagesOf(LAMP)).filteredOn(stage -> stage.stage() == TaskStage.MERGED).singleElement().extracting(StageReached::reason)
+                .isEqualTo("merged at " + mergedHead + "; the 1 commit after it holds nothing the base lacks, so no decision is raised");
+        assertThat(home.decisions().everyOneOfTask(LAMP)).isEmpty();
+        assertThat(copy.root()).doesNotExist();
+    }
+
+    @Test
+    void keepsTheDecisionForACommitUndoingTheSquashMergedChange() throws IOException {
+        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        DeliveryFixtures.deliveredAsADraft(home, dispatched);
+        String landed = squashedOntoMain(copy);
+        String undone = copy.remove("lamp.txt").commit("HRN-3 Take the lamp off again").head();
+        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), landed);
+
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.MERGED);
+        assertThat(home.decisions().everyOneOfTask(LAMP)).singleElement().satisfies(decision -> assertThat(decision.card().context())
+                .contains("- " + undone.substring(0, 12) + " \"HRN-3 Take the lamp off again\""));
+        assertThat(copy.root()).isDirectory();
+    }
+
+    @Test
     void keepsTheDecisionForAMergeOfTheBaseThatAddsContentTheBaseLacks() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
@@ -316,7 +355,8 @@ class FollowMergesTest {
         assertThat(home.events().stagesOf(LAMP)).last().extracting(StageReached::reason).asString()
                 .endsWith("2 commits not landed: " + late.substring(0, 12) + ", " + merge.substring(0, 12));
         assertThat(home.decisions().everyOneOfTask(LAMP)).singleElement().satisfies(decision -> assertThat(decision.card().context().lines().toList())
-                .contains("- " + late.substring(0, 12) + " \"HRN-3 Fit the cap\"", "- " + merge.substring(0, 12) + " \"HRN-3 Merge origin/main into the branch\"")
+                .contains("- " + late.substring(0, 12) + " \"HRN-3 Fit the cap\"",
+                        "- " + merge.substring(0, 12) + " \"HRN-3 Merge origin/main into the branch\"")
                 .noneMatch(line -> line.contains("Hang the bell") || line.contains("Fit the lamp, squashed")));
         assertThat(copy.root()).isDirectory();
     }
