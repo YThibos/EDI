@@ -13,6 +13,7 @@ import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.plan.PlanStandings;
 import io.github.ythibos.edi.domain.status.WorkerWords;
 
 public final class WaitingWords {
@@ -72,6 +73,12 @@ public final class WaitingWords {
 
     public static String ongoing(String title, OngoingTask ongoing) {
         return offTheBase(ongoing).map(note -> title + ": " + note).orElse(title);
+    }
+
+    public static String plan(PlanStandings standings) {
+        String landed = standings.plan().key() + " plan " + standings.landed() + " of " + standings.slices().size() + " landed";
+        List<Integer> working = standings.workingSlices();
+        return working.isEmpty() ? landed : landed + ", " + SliceNumbers.slices(working) + " working";
     }
 
     public static String doing(String activity, OngoingTask ongoing) {

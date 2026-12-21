@@ -18,17 +18,25 @@ import io.github.ythibos.edi.domain.decision.DecisionOption;
 import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.Recommendation;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.plan.PlanDraft;
+import io.github.ythibos.edi.domain.plan.PlanGo;
+import io.github.ythibos.edi.domain.plan.PlanHeading;
+import io.github.ythibos.edi.domain.plan.SliceDraft;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.presence.UnreadableCalendar;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.HoldKind;
 import io.github.ythibos.edi.domain.task.HoldUntil;
 import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.WorkEvents;
 import io.github.ythibos.edi.web.PresenterFixtures;
 import io.github.ythibos.edi.web.report.CaptainReport;
 import io.github.ythibos.edi.web.report.ReportWidth;
@@ -76,6 +84,7 @@ final class ReportGoldenCases {
                 new GoldenCase("latin-text", ReportGoldenCases::latinText),
                 new GoldenCase("wrapping", ReportGoldenCases::wrapping),
                 new GoldenCase("unreadable-calendar", ReportGoldenCases::unreadableCalendar),
+                new GoldenCase("plan-underway", ReportGoldenCases::planUnderway),
                 new GoldenCase("large-backlog", home -> queuedBacklog(home, 60, 300)),
                 new GoldenCase("two-megabyte-backlog", home -> queuedBacklog(home, TWO_MEGABYTE_TASKS, TWO_MEGABYTE_NOTE_WORDS)));
     }
@@ -197,6 +206,27 @@ final class ReportGoldenCases {
         raise(home, "crane-call", card("Rent the crane", ""));
         inFlight(home, "survey", "Survey the breakwater after the storm and list every block that moved more than a hand's width", "HarbourMaster");
         return new Shown(new ReportWidth(72));
+    }
+
+    private static Shown planUnderway(TestHome home) {
+        home.addPlan().add(harbourLights(), Actor.PRIMARY);
+        home.markDone(new TaskId("fit-the-lamp"));
+        home.putAt(new TaskId("paint-the-lamp"), TaskStage.LANDED);
+        home.putInFlight(new TaskId("oil-the-gate"));
+        home.putInFlight(new TaskId("tune-the-horn"));
+        home.putAt(new TaskId("scrub-the-deck"), TaskStage.CHANGING);
+        WorkEvents.of(home, "scrub-the-deck").changing("a steer was sent");
+        inFlight(home, "survey", "Survey the breakwater", "deckhand");
+        return new Shown(ReportWidth.standard());
+    }
+
+    private static PlanDraft harbourLights() {
+        PlanHeading heading = new PlanHeading(WorkKey.parse("HRN-40"), "Light the harbour", new ProjectName("HarbourMaster"),
+                "docs/research/HRN-40-plan.md", PlanGo.named("D44"), 3, null);
+        List<String> titles = List.of("Fit the lamp", "Paint the lamp", "Oil the gate", "Tune the horn", "Scrub the deck", "Raise the flag");
+        return new PlanDraft(heading, IntStream.rangeClosed(1, titles.size())
+                .mapToObj(number -> new SliceDraft(number, titles.get(number - 1), CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-" + (40 + number)), "", null))
+                .toList());
     }
 
     private static Intake shipOn(String title, String project) {

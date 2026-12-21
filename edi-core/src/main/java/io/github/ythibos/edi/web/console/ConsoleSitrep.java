@@ -21,6 +21,7 @@ public record ConsoleSitrep(
         List<Question> workerQuestions,
         DealtWithShown dealtWith,
         List<Ongoing> ongoing,
+        List<OngoingPlan> plans,
         List<Finishing> finishing,
         List<Landed> landed,
         int landedTotal,
@@ -37,6 +38,7 @@ public record ConsoleSitrep(
         mergedDeliveries = List.copyOf(mergedDeliveries);
         workerQuestions = List.copyOf(workerQuestions);
         ongoing = List.copyOf(ongoing);
+        plans = List.copyOf(plans);
         finishing = List.copyOf(finishing);
         landed = List.copyOf(landed);
         charted = List.copyOf(charted);
@@ -130,6 +132,23 @@ public record ConsoleSitrep(
 
     public record Ongoing(String task, String key, String title, String kind, List<String> projects, String state, String doing, String draft,
             String comingBack, Instant limitResetsAt) {
+    }
+
+    public record OngoingPlan(String key, String title, String project, int total, List<StageCount> stages, List<PlanSlice> slices, NextSlice next) {
+
+        public OngoingPlan {
+            stages = List.copyOf(stages);
+            slices = List.copyOf(slices);
+        }
+    }
+
+    public record StageCount(String stage, long count) {
+    }
+
+    public record PlanSlice(int number, String task, String title, String stage, boolean ongoing, String comingBack) {
+    }
+
+    public record NextSlice(int number, String title, String waitsFor) {
     }
 
     public record Finishing(String task, String key, String title, String kind, List<String> projects, String state, String note, String notLanded,
