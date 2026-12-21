@@ -23,6 +23,7 @@ A `Slice` is a task with its number in the plan, its dispatch category and one `
 `SliceStanding` is a slice with its task and the waits `TaskStore.waitsOf` returns for it, and `isEligible` says the slice may start: its task is queued, not held, and every wait is met.
 `edi plan add --from -` takes the plan as JSON on standard input (I-36), with per slice its number, title, category, key, body and wait; `AddPlan` queues each slice as a ship through `AddTask`, so every intake rule of a task holds for a slice, and stores the plan and a `SlicePlanned` event on each slice in one transaction.
 `AddPlan` refuses a second plan on the same umbrella key and a capacity above the project's own (`task.plan-intake`); a slice's category is checked against the dispatch rules when the slice is dispatched.
+The slices of a plan, with every task keyed on the plan's key or on a slice's own key, are one ticket under the plan's key (`Tickets.gather`), holding the ships that joined its keys in its current round as on any ticket, so their steps after the merge gather into one box on the captain's list ([captains-list](captains-list.md)).
 `edi plan show <key>` prints the heading and each slice with its task, key, stage and wait, and marks the eligible slices.
 A plan with a slice started and a slice still to land shows as one row under Ongoing on the sitrep page and as one item in the captain report's ONGOING section, and its slices show nowhere else among the ongoing and queued work ([fleet-snapshot](fleet-snapshot.md)).
 A slice that is not eligible names what holds it back, worded as the backlog words it: each of its holds, and each unmet wait of its task outside the plan, such as the scout a research-first dispatch queued for it.
@@ -82,3 +83,4 @@ When a slice needs to wait for more than one earlier slice, or a plan needs to c
 - 24/11/2026: a slice that is not eligible names each of its task's holds, since a task waits on several at once (EDI-87).
 - 02/12/2026: a plan's effort above the ceiling applies to every slice under one captain's word on the plan, which lasts as long as the plan, and the slice's relaunches keep it (EDI-71).
 - 21/12/2026: the sitrep page and the captain report show a plan underway as one row with its counts, its strip of slices and its next slice, in place of one row per slice (EDI-93).
+- 21/12/2026: a plan's slices gather into one ticket under the plan's key, built once in the domain and holding the ships that joined its keys in its current round, so their steps after the merge show as one box (EDI-397).

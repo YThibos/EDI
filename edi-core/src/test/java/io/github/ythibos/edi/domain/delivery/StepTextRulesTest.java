@@ -120,7 +120,7 @@ class StepTextRulesTest {
         StepAfterLanding open = new StepAfterLanding(HANG_LAMP, 2, WrittenStep.unmarked("Run `edi up` on the desktop machine."));
 
         assertThat(inWords(StepTextRules.gapsIn(note("Do: RUN `edi up` on the desktop   machine."), List.of(open)))).containsExactly(
-                "step 1 after the merge repeats the open step `step:hang-lamp:2` of another task on the same work key or in the same plan,"
+                "step 1 after the merge repeats the open step `step:hang-lamp:2` of another slice of its ticket, or on an evergreen key another task on that key,"
                         + " so drop it, since the captain's list holds that step until it is ticked");
     }
 
@@ -159,7 +159,7 @@ class StepTextRulesTest {
                 + "   2. on the laptop.\n");
 
         assertThat(StepTextRules.gapsIn(note, List.of(open))).extracting(StepGap::step, StepGap::breaks).containsExactly(tuple(1,
-                "repeats the open step `step:hang-lamp:3` of another task on the same work key or in the same plan"));
+                "repeats the open step `step:hang-lamp:3` of another slice of its ticket, or on an evergreen key another task on that key"));
     }
 
     @Test

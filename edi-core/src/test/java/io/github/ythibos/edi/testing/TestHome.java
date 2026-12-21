@@ -214,6 +214,7 @@ import io.github.ythibos.edi.application.task.TaskListQuery;
 import io.github.ythibos.edi.application.task.TaskStages;
 import io.github.ythibos.edi.application.task.WeekOfWork;
 import io.github.ythibos.edi.application.task.WorkedTimes;
+import io.github.ythibos.edi.application.ticket.TicketsQuery;
 import io.github.ythibos.edi.application.tracker.BookWorkedTime;
 import io.github.ythibos.edi.application.tracker.FollowTickets;
 import io.github.ythibos.edi.application.tracker.PushStory;
@@ -667,7 +668,8 @@ public final class TestHome {
     }
 
     public FleetSnapshotQuery fleetSnapshot() {
-        return new FleetSnapshotQuery(tasks, decisions, workers, runsOfRecord(), deliveries, inbox, boards, events, deliveryNotes(), stepsAfterLanding(), planQuery(), clock, transaction);
+        return new FleetSnapshotQuery(tasks, decisions, workers, runsOfRecord(), deliveries, inbox, boards, events, deliveryNotes(), stepsAfterLanding(), planQuery(),
+                ticketsQuery(), clock, transaction);
     }
 
     public ForkMigrationPlanner forkMigrationPlanner() {
@@ -980,7 +982,11 @@ public final class TestHome {
     }
 
     public StepsAfterLanding stepsAfterLanding() {
-        return new StepsAfterLanding(events, deliveryNotes(), tasks, plans(), clock, transaction);
+        return new StepsAfterLanding(events, deliveryNotes(), tasks, ticketsQuery(), clock, transaction);
+    }
+
+    public TicketsQuery ticketsQuery() {
+        return new TicketsQuery(tasks, plans(), events, machineProfile, transaction);
     }
 
     public BaseMoves baseMoves() {

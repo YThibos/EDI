@@ -13,17 +13,19 @@ import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.task.TaskId;
 
-public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Set<Integer> closed) {
+public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Set<Integer> closed, List<String> goodToKnow) {
 
     public StepsOfALanding {
         steps = List.copyOf(steps);
         closed = Set.copyOf(closed);
+        goodToKnow = List.copyOf(goodToKnow);
     }
 
     public static List<StepsOfALanding> amongEvents(List<DomainEvent> stepEvents) {
         Map<TaskId, Set<Integer>> closedOfEachTask = closedOfEachTask(stepEvents);
         return latestListingOfEachTask(stepEvents).values().stream()
-                .map(listing -> new StepsOfALanding(listing.task(), numbered(listing), closedOfEachTask.getOrDefault(listing.task(), Set.of())))
+                .map(listing -> new StepsOfALanding(listing.task(), numbered(listing), closedOfEachTask.getOrDefault(listing.task(), Set.of()),
+                        listing.goodToKnow()))
                 .toList();
     }
 
@@ -41,6 +43,10 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Set<Int
 
     public boolean waitsOnTheCaptain() {
         return !open().isEmpty();
+    }
+
+    public boolean listsAnyStep() {
+        return !steps.isEmpty();
     }
 
     private static Map<TaskId, Set<Integer>> closedOfEachTask(List<DomainEvent> stepEvents) {

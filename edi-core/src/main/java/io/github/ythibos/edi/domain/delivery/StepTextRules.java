@@ -92,7 +92,7 @@ public final class StepTextRules {
     private static Optional<StepGap> repeatedOnTheList(int number, WrittenStep step, List<StepAfterLanding> openBeside) {
         return openBeside.stream()
                 .filter(open -> open.written().asksTheSameAs(step))
-                .map(open -> new StepGap(number, "repeats the open step `" + open.call() + "` of another task on the same work key or in the same plan",
+                .map(open -> new StepGap(number, "repeats the open step `" + open.call() + "` of another slice of its ticket, or on an evergreen key another task on that key",
                         "drop it, since the captain's list holds that step until it is ticked"))
                 .findFirst();
     }

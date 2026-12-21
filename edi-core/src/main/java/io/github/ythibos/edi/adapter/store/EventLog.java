@@ -229,6 +229,16 @@ public class EventLog {
         return firstRaises;
     }
 
+    public Map<TaskId, Instant> latestKeyingOfEachTask() {
+        Map<TaskId, Instant> keyings = new HashMap<>();
+        store.sql("select task_id, at from event where type = :keyed order by sequence")
+                .param("keyed", TaskKeyed.class.getSimpleName())
+                .query((row, _) -> Map.entry(new TaskId(row.getString("task_id")), Columns.instant(row.getString("at"))))
+                .list()
+                .forEach(keying -> keyings.put(keying.getKey(), keying.getValue()));
+        return keyings;
+    }
+
     public List<RecordedEvent> timelineOf(TaskId task) {
         return store.sql("select sequence, at, actor, type from event where task_id = :task order by sequence")
                 .param("task", task.value())

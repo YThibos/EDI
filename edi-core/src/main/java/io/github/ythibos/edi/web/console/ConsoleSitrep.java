@@ -18,6 +18,8 @@ public record ConsoleSitrep(
         List<Board> boards,
         List<Review> reviews,
         List<MergedDelivery> mergedDeliveries,
+        List<Ticket> tickets,
+        List<Ticket> quietTickets,
         List<Question> workerQuestions,
         DealtWithShown dealtWith,
         List<Ongoing> ongoing,
@@ -36,6 +38,8 @@ public record ConsoleSitrep(
         boards = List.copyOf(boards);
         reviews = List.copyOf(reviews);
         mergedDeliveries = List.copyOf(mergedDeliveries);
+        tickets = List.copyOf(tickets);
+        quietTickets = List.copyOf(quietTickets);
         workerQuestions = List.copyOf(workerQuestions);
         ongoing = List.copyOf(ongoing);
         plans = List.copyOf(plans);
@@ -78,17 +82,35 @@ public record ConsoleSitrep(
     public record Review(String task, String title, List<String> projects, String url, String stackedOn, AfterLanding afterLanding) {
     }
 
-    public record MergedDelivery(String call, String task, String title, List<String> projects, List<Step> steps) {
+    public record MergedDelivery(String call, String task, String title, List<String> projects, List<Step> steps, List<String> notes) {
 
         public MergedDelivery {
+            steps = List.copyOf(steps);
+            notes = List.copyOf(notes);
+        }
+    }
+
+    public record Ticket(String call, String key, List<String> projects, List<Slice> slices, List<Step> steps) {
+
+        public Ticket {
+            projects = List.copyOf(projects);
+            slices = List.copyOf(slices);
             steps = List.copyOf(steps);
         }
     }
 
-    public record Step(String call, int number, String text, List<Piece> pieces, boolean done) {
+    public record Slice(String task, String name, boolean stillToBeMerged, List<String> notes) {
+
+        public Slice {
+            notes = List.copyOf(notes);
+        }
+    }
+
+    public record Step(String call, String task, int number, String kind, String text, List<Piece> pieces, List<String> checklist, boolean done) {
 
         public Step {
             pieces = List.copyOf(pieces);
+            checklist = List.copyOf(checklist);
         }
     }
 

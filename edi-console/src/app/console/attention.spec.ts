@@ -3,8 +3,8 @@ import { Title } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 
 import { Attention } from './attention';
-import { listMeasuredOnTheEighthOfDecember, withStepDone } from './merged-deliveries.fixture';
-import { DecisionCard, Sitrep } from './sitrep';
+import { listMeasuredOnTheEighthOfDecember, quietTicket, ticketOfSevenSlicesInTwoProjects, withStepDone } from './merged-deliveries.fixture';
+import { DecisionCard, Sitrep, Ticket } from './sitrep';
 import { sitrepFixture } from './sitrep.fixture';
 
 const BULB: DecisionCard = {
@@ -104,6 +104,42 @@ describe('Attention', () => {
     attention.follow(withStepDone(withTheBox, 'step:light-the-harbour:1'), 2);
 
     expect(StubNotification.shown).toEqual([{ title: 'EDI', body: 'Yours after the merge of HRB-12 Light the harbour from one switch: 16 steps wait on you.' }]);
+  });
+
+  it('announces a ticket box once, again only when a merge brings it more steps, and never its quiet line', () => {
+    const opened = sitrepFixture();
+    const ticket = ticketOfSevenSlicesInTwoProjects();
+    attention.follow(opened, 1);
+    attention.follow({ ...opened, quietTickets: [quietTicket(ticket)] }, 1);
+    attention.follow({ ...opened, tickets: [ticket] }, 2);
+    attention.follow(withStepDone({ ...opened, tickets: [ticket] }, 'step:o1-quay:1'), 2);
+    attention.follow({ ...opened, tickets: [{ ...ticket, steps: [...ticket.steps, { ...ticket.steps[0], call: 'step:j7-pier:1', task: 'j7-pier' }] }] }, 2);
+
+    expect(StubNotification.shown).toEqual([
+      { title: 'EDI', body: 'Yours after the merges of HRB-36: 22 steps wait on you.' },
+      { title: 'EDI', body: 'Yours after the merges of HRB-36: 23 steps wait on you.' },
+    ]);
+  });
+
+  it('does not announce a delivery box again when a slice queued on its key turns it into a ticket box, nor when it turns back', () => {
+    const opened = sitrepFixture();
+    const fitLamp = listMeasuredOnTheEighthOfDecember().mergedDeliveries[1];
+    const asATicket: Ticket = {
+      call: 'ticket:HRB-14',
+      key: 'HRB-14',
+      projects: fitLamp.projects,
+      slices: [
+        { task: fitLamp.task, name: 'Fit the lamp on the north pier', stillToBeMerged: false, notes: [] },
+        { task: 'hang-lamp', name: 'Hang the lamp on the north pier', stillToBeMerged: true, notes: [] },
+      ],
+      steps: fitLamp.steps,
+    };
+    attention.follow(opened, 1);
+    attention.follow({ ...opened, mergedDeliveries: [fitLamp] }, 2);
+    attention.follow({ ...opened, tickets: [asATicket] }, 2);
+    attention.follow({ ...opened, mergedDeliveries: [fitLamp] }, 2);
+
+    expect(StubNotification.shown).toEqual([{ title: 'EDI', body: 'Yours after the merge of HRB-14 Fit the lamp on the north pier: 11 steps wait on you.' }]);
   });
 
   it('shows nothing without the browser\'s permission and asks for it only once', () => {

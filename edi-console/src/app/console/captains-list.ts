@@ -1,22 +1,24 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, inject, input, linkedSignal, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { refusalOf } from './answer-sentence';
-import { ListEntry, callOf, canBeTicked, opensFurther, stopsAWorker } from './captains-list-entries';
+import { ListEntry, callOf, canBeTicked, isQuiet, opensFurther, stopsAWorker } from './captains-list-entries';
 import { ConsoleApi } from './console-api';
 import { DecisionCardView } from './decision-card';
 import { LinkChips } from './link-chips';
 import { projectsOf } from './projects';
-import { AnsweredDecision, MergedDelivery, SettledBoard, StepAfterLanding, TaskLinks, WaitingBoard } from './sitrep';
+import { AnsweredDecision, SettledBoard, StepAfterLanding, TaskLinks, WaitingBoard } from './sitrep';
 import { shipTime } from './stardate';
-import { StepText } from './step-text';
 import { waitedSince } from './waited';
-import { openStepsOf } from './waiting';
+import { StepsBox } from './steps-box';
+import { doneOf, kindsOf, sliceNamesOf, stepsTicked, stillToBeMergedIn } from './steps-box-words';
+import { BoxOfSteps, openStepsOf } from './waiting';
 
 @Component({
   selector: 'app-captains-list',
-  imports: [RouterLink, LinkChips, DecisionCardView, StepText],
+  imports: [RouterLink, LinkChips, DecisionCardView, StepsBox, NgTemplateOutlet],
   templateUrl: './captains-list.html',
   styleUrl: './captains-list.css',
 })
@@ -31,13 +33,19 @@ export class CaptainsList {
 
   protected readonly expanded = linkedSignal<ListEntry[], string | null>({
     source: this.entries,
-    computation: (entries, previous) => (previous ? stillListed(entries, previous.value) : firstStopperIn(entries)),
+    computation: (entries, previous) => (previous ? stillOpenIn(entries, previous.value) : firstStopperIn(entries)),
   });
   protected readonly ticking = signal<string | null>(null);
   protected readonly refusal = signal<string | null>(null);
   protected readonly opensFurther = opensFurther;
   protected readonly canBeTicked = canBeTicked;
+  protected readonly isQuiet = isQuiet;
   protected readonly projectsOf = projectsOf;
+  protected readonly kindsOf = kindsOf;
+  protected readonly doneOf = doneOf;
+  protected readonly sliceNamesOf = sliceNamesOf;
+  protected readonly stillToBeMergedIn = stillToBeMergedIn;
+  protected readonly stepsTicked = stepsTicked;
 
   protected toggle(entry: ListEntry): void {
     this.expanded.set(this.expanded() === entry.key ? null : entry.key);
@@ -52,19 +60,20 @@ export class CaptainsList {
   }
 
   protected isPartlyDone(entry: ListEntry): boolean {
-    return entry.kind === 'delivery' && this.ticking() !== entry.key && openStepsOf(entry.delivery).length < entry.delivery.steps.length;
+    const box = boxOf(entry);
+    return !!box && this.ticking() !== entry.key && openStepsOf(box).length < box.steps.length;
   }
 
-  protected isTickingOff(step: StepAfterLanding, delivery: MergedDelivery): boolean {
-    return this.ticking() === step.call || this.ticking() === delivery.call;
+  protected isFirstQuiet(index: number): boolean {
+    const entries = this.entries();
+    return isQuiet(entries[index]) && (index === 0 || !isQuiet(entries[index - 1]));
   }
 
-  protected stepCount(delivery: MergedDelivery): string {
-    return delivery.steps.length === 1 ? '1 step' : `${delivery.steps.length} steps`;
-  }
-
-  protected doneOf(delivery: MergedDelivery): string {
-    return `${delivery.steps.length - openStepsOf(delivery).length} of ${delivery.steps.length} done`;
+  protected tickLabel(entry: ListEntry): string {
+    if (isQuiet(entry)) {
+      return `${entry.key} waits on slices still to merge; nothing of it is yours now`;
+    }
+    return canBeTicked(entry) ? `Tick ${entry.key} off the list` : `${entry.key} waits on you; it ticks off once dealt with`;
   }
 
   protected stopsAWorker(entry: ListEntry): boolean {
@@ -116,8 +125,19 @@ export class CaptainsList {
   }
 }
 
-function stillListed(entries: ListEntry[], key: string | null): string | null {
-  return entries.some((entry) => entry.key === key) ? key : null;
+function boxOf(entry: ListEntry): BoxOfSteps | null {
+  switch (entry.kind) {
+    case 'delivery':
+      return entry.delivery;
+    case 'ticket':
+      return entry.ticket;
+    default:
+      return null;
+  }
+}
+
+function stillOpenIn(entries: ListEntry[], key: string | null): string | null {
+  return entries.some((entry) => entry.key === key && opensFurther(entry)) ? key : null;
 }
 
 function firstStopperIn(entries: ListEntry[]): string | null {

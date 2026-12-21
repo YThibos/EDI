@@ -3,17 +3,20 @@
     <p class="sr-list__refusal" role="alert">{{ sentence }}</p>
   }
   <ul class="sr-list__entries">
-    @for (entry of entries(); track entry.key) {
-      <li class="sr-entry" [class.sr-entry--stops]="stopsAWorker(entry)" [class.sr-entry--dealt]="entry.dealtWith" [class.sr-entry--tickable]="canBeTicked(entry)" [class.sr-entry--open]="expanded() === entry.key">
+    @for (entry of entries(); track entry.key; let index = $index) {
+      @if (isFirstQuiet(index)) {
+        <li class="sr-list__quiet-head" aria-hidden="true">Nothing yours now · waits on slices still to merge</li>
+      }
+      <li class="sr-entry" [class.sr-entry--quiet]="isQuiet(entry)" [class.sr-entry--stops]="stopsAWorker(entry)" [class.sr-entry--dealt]="entry.dealtWith" [class.sr-entry--tickable]="canBeTicked(entry)" [class.sr-entry--open]="expanded() === entry.key">
         <div class="sr-entry__line">
           <input
             class="sr-entry__tick sr-tick"
             type="checkbox"
-            [checked]="ticking() === entry.key"
+            [checked]="ticking() === entry.key || isQuiet(entry)"
             [indeterminate]="isPartlyDone(entry)"
             [disabled]="!canBeTicked(entry) || ticking() !== null"
-            [attr.aria-label]="canBeTicked(entry) ? 'Tick ' + entry.key + ' off the list' : entry.key + ' waits on you; it ticks off once dealt with'"
-            [attr.title]="canBeTicked(entry) ? 'Tick it off the list' : 'Ticks off once dealt with'"
+            [attr.aria-label]="tickLabel(entry)"
+            [attr.title]="isQuiet(entry) ? 'Everything in it is ticked' : canBeTicked(entry) ? 'Tick it off the list' : 'Ticks off once dealt with'"
             (change)="tick(entry)"
           />
           <div class="sr-entry__main">
@@ -59,14 +62,28 @@
                 <button type="button" class="sr-entry__name" (click)="toggle(entry)">{{ entry.delivery.title }}</button>
               </div>
               <div class="sr-entry__sub">
-                {{ stepCount(entry.delivery) }} · {{ doneOf(entry.delivery) }}
-                <span class="sr-marks" aria-hidden="true">
-                  @for (step of entry.delivery.steps; track step.call) {
-                    <i class="sr-marks__mark" [class.sr-marks__mark--done]="step.done"></i>
-                  }
-                </span>
+                {{ kindsOf(entry.delivery) }} · {{ doneOf(entry.delivery) }}
+                <ng-container *ngTemplateOutlet="marks; context: { $implicit: entry.delivery.steps }" />
                 · {{ projectsOf(entry.delivery.projects, entry.delivery.task) }}
               </div>
+            } @else if (entry.kind === 'ticket') {
+              <div class="sr-entry__title">
+                <span class="sr-row__key">{{ entry.ticket.key }}</span>{{ ' ' }}
+                <button type="button" class="sr-entry__name" (click)="toggle(entry)">{{ sliceNamesOf(entry.ticket) }}</button>
+              </div>
+              <div class="sr-entry__sub">
+                {{ kindsOf(entry.ticket) }} · {{ doneOf(entry.ticket) }}
+                <ng-container *ngTemplateOutlet="marks; context: { $implicit: entry.ticket.steps }" />
+                @if (stillToBeMergedIn(entry.ticket); as pending) {
+                  · <span class="sr-entry__stops">{{ pending }}</span>
+                }
+                · {{ projectsOf(entry.ticket.projects, entry.ticket.key) }}
+              </div>
+            } @else if (entry.kind === 'quiet-ticket') {
+              <div class="sr-entry__title">
+                <span class="sr-row__key">{{ entry.ticket.key }}</span>{{ ' ' }}<span>{{ sliceNamesOf(entry.ticket) }}</span>
+              </div>
+              <div class="sr-entry__sub">nothing yours now · {{ stillToBeMergedIn(entry.ticket) }} · {{ stepsTicked(entry.ticket) }} · not counted</div>
             } @else if (entry.kind === 'settled-review') {
               <div class="sr-entry__title"><a class="sr-row__open" [routerLink]="['/task', entry.review.task]">{{ entry.review.title }}</a></div>
               <div class="sr-entry__sub">{{ entry.review.state }} · {{ projectsOf(entry.review.projects, entry.review.task) }}</div>
@@ -85,6 +102,10 @@
             <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>review</span>
           } @else if (entry.kind === 'delivery') {
             <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>steps</span>
+          } @else if (entry.kind === 'ticket') {
+            <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>ticket</span>
+          } @else if (entry.kind === 'quiet-ticket') {
+            <span class="sr-badge sr-badge--neutral"><span class="sr-badge__dot"></span>waits on slices</span>
           } @else if (entry.kind === 'settled-review') {
             <span class="sr-badge sr-badge--online"><span class="sr-badge__dot"></span>{{ entry.review.state }}</span>
           } @else if (entry.kind === 'answered') {
@@ -106,7 +127,7 @@
             <span class="sr-entry__toggle sr-entry__toggle--none" aria-hidden="true"></span>
           }
         </div>
-        @if (expanded() === entry.key && opensFurther(entry)) {
+        @if (expanded() === entry.key) {
           <div class="sr-entry__body">
             @if (entry.kind === 'decision') {
               <app-decision-card [card]="entry.card" [links]="links()[entry.card.task]" (settled)="settled.emit()" />
@@ -118,24 +139,9 @@
                 </div>
               </div>
             } @else if (entry.kind === 'delivery') {
-              <ol class="sr-box">
-                @for (step of entry.delivery.steps; track step.call) {
-                  <li class="sr-box__step" [class.sr-box__step--done]="step.done">
-                    <input
-                      class="sr-tick sr-box__tick"
-                      type="checkbox"
-                      [checked]="step.done || isTickingOff(step, entry.delivery)"
-                      [disabled]="step.done || ticking() !== null"
-                      [attr.aria-label]="step.done ? step.call + ' is done' : 'Tick ' + step.call + ' off the list'"
-                      [attr.title]="step.done ? 'Done' : 'Tick this step off the list'"
-                      (change)="tickStep(step)"
-                    />
-                    <span class="sr-box__no">{{ step.number }}</span>
-                    <span class="sr-box__text"><app-step-text [pieces]="step.pieces" /></span>
-                  </li>
-                }
-              </ol>
-              <app-link-chips [links]="links()[entry.delivery.task]" />
+              <app-steps-box [delivery]="entry.delivery" [links]="links()" [ticking]="ticking()" (tickStep)="tickStep($event)" />
+            } @else if (entry.kind === 'ticket') {
+              <app-steps-box [ticket]="entry.ticket" [links]="links()" [ticking]="ticking()" (tickStep)="tickStep($event)" />
             } @else if (entry.kind === 'review' || entry.kind === 'settled-review') {
               @if (entry.review.afterLanding.steps.length) {
                 <div class="sr-entry__k">Steps that remain after the merge</div>
@@ -156,3 +162,11 @@
     }
   </ul>
 </div>
+
+<ng-template #marks let-steps>
+  <span class="sr-marks" aria-hidden="true">
+    @for (step of steps; track step.call) {
+      <i class="sr-marks__mark" [class.sr-marks__mark--done]="step.done"></i>
+    }
+  </span>
+</ng-template>

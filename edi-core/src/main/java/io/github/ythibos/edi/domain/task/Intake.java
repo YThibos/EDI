@@ -3,6 +3,8 @@ package io.github.ythibos.edi.domain.task;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.project.ProjectName;
@@ -17,6 +19,8 @@ public record Intake(
         List<TaskId> blockedBy,
         DeliveryMode delivery,
         TaskSize size) {
+
+    private static final String AFTER_A_LEADING_KEY = "\\b[\\s:|-]*";
 
     public Intake {
         title = title.strip();
@@ -50,6 +54,18 @@ public record Intake(
         List<TaskId> blockers = new ArrayList<>(blockedBy);
         blockers.add(blocker);
         return new Intake(kind, title, projects, workKey, base, blockers, delivery, size);
+    }
+
+    public String titleAfterItsKey() {
+        if (workKey == null) {
+            return title;
+        }
+        Matcher leadingKey = leadingKey(workKey).matcher(title);
+        return leadingKey.lookingAt() ? title.substring(leadingKey.end()) : title;
+    }
+
+    private static Pattern leadingKey(WorkKey key) {
+        return Pattern.compile(Pattern.quote(key.toString()) + AFTER_A_LEADING_KEY, Pattern.CASE_INSENSITIVE);
     }
 
     public DeliveryMode deliveryOr(DeliveryMode projectsDelivery) {

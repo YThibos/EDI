@@ -1,4 +1,4 @@
-import { MergedDelivery, Sitrep, WaitingBoard } from './sitrep';
+import { MergedDelivery, Sitrep, StepAfterLanding, StepKind, StepPiece, Ticket, WaitingBoard } from './sitrep';
 import { sitrepFixture } from './sitrep.fixture';
 
 const DELIVERIES: [task: string, title: string, project: string, steps: number][] = [
@@ -36,14 +36,46 @@ export function listMeasuredOnTheEighthOfDecember(): Sitrep {
   });
 }
 
+const SEVEN_SLICES: [task: string, name: string, project: string, steps: number][] = [
+  ['o1-quay', 'O1 the quay pages rewritten for the new crane', 'quay', 5],
+  ['o3a-quay', 'O3a the quay reference pages', 'quay', 3],
+  ['o3b-quay', 'O3b the quay cheat sheet', 'quay', 3],
+  ['j1-pier', 'J1 the pier profile', 'pier', 2],
+  ['j2-pier', 'J2 the pier lamps', 'pier', 3],
+  ['j3-pier', 'J3 the pier proof run', 'pier', 4],
+  ['j6-pier', 'J6 the pier gate', 'pier', 2],
+];
+
+const CRANE_NOTE = 'The old crane manual stays in the harbour office.';
+
+export function ticketOfSevenSlicesInTwoProjects(): Ticket {
+  const steps = SEVEN_SLICES.flatMap(([task, , , count]) => stepsOf(task, count));
+  return {
+    call: 'ticket:HRB-36',
+    key: 'HRB-36',
+    projects: ['quay', 'pier'],
+    slices: [
+      ...SEVEN_SLICES.map(([task, name]) => ({ task, name, stillToBeMerged: false, notes: task === 'o1-quay' ? [CRANE_NOTE] : [] })),
+      { task: 'j7-pier', name: 'J7 the adopt step', stillToBeMerged: true, notes: [] },
+    ],
+    steps: [...steps.filter((step) => step.kind === 'test'), ...steps.filter((step) => step.kind === 'do')],
+  };
+}
+
+export function quietTicket(ticket: Ticket): Ticket {
+  return { ...ticket, steps: ticket.steps.map((step) => ({ ...step, done: true })) };
+}
+
 export function withStepDone(sitrep: Sitrep, call: string): Sitrep {
   return {
     ...sitrep,
-    mergedDeliveries: sitrep.mergedDeliveries.map((delivery) => ({
-      ...delivery,
-      steps: delivery.steps.map((step) => (step.call === call ? { ...step, done: true } : step)),
-    })),
+    mergedDeliveries: sitrep.mergedDeliveries.map((delivery) => ({ ...delivery, steps: doneIn(delivery.steps, call) })),
+    tickets: sitrep.tickets.map((ticket) => ({ ...ticket, steps: doneIn(ticket.steps, call) })),
   };
+}
+
+function doneIn(steps: StepAfterLanding[], call: string): StepAfterLanding[] {
+  return steps.map((step) => (step.call === call ? { ...step, done: true } : step));
 }
 
 export function withoutDelivery(sitrep: Sitrep, call: string): Sitrep {
@@ -56,12 +88,28 @@ function mergedDelivery(task: string, title: string, project: string, steps: num
     task,
     title,
     projects: [project],
-    steps: Array.from({ length: steps }, (_, index) => ({
-      call: `step:${task}:${index + 1}`,
-      number: index + 1,
-      text: `Check part ${index + 1} of ${task} on the test harbour.`,
-      pieces: [{ kind: 'text', text: `Check part ${index + 1} of ${task} on the test harbour.`, href: null, anchor: null, address: null }],
-      done: false,
-    })),
+    steps: stepsOf(task, steps),
+    notes: [],
   };
+}
+
+function stepsOf(task: string, count: number): StepAfterLanding[] {
+  return Array.from({ length: count }, (_, index) => ({
+    call: `step:${task}:${index + 1}`,
+    task,
+    number: index + 1,
+    kind: kindOfStep(index),
+    text: `Check part ${index + 1} of ${task} on the test harbour.`,
+    pieces: [prose(`Check part ${index + 1} of ${task} on the test harbour.`)],
+    checklist: [],
+    done: false,
+  }));
+}
+
+function kindOfStep(index: number): StepKind {
+  return index === 0 ? 'test' : 'do';
+}
+
+function prose(text: string): StepPiece {
+  return { kind: 'text', text, href: null, anchor: null, address: null };
 }
