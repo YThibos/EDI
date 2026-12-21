@@ -125,7 +125,7 @@ Its `examples:` list keeps the captain's own exchanges that landed well, each wi
 edi personality                           # the levels in sentences and a table, the address word and how bad news is worded
 edi personality humour 2 formality 5      # changes two scales and keeps the change
 edi personality plain                     # chooses a preset: balanced, plain or demo
-edi personality example add --said "Bet the lamp blew because of me ;)" --fit "Only if you wired it. The fuse log names a power spike." --trait humour
+edi personality example add --said 'Bet the lamp blew because of me ;)' --fit 'Only if you wired it. The fuse log names a power spike.' --trait humour
 edi personality example list              # the examples in the order kept, with the count per trait
 edi personality example forget 3          # forgets the third
 ```

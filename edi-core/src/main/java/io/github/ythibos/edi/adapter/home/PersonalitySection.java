@@ -39,7 +39,10 @@ final class PersonalitySection {
                 .orElse(CaptainsExamples.NONE);
     }
 
-    static ObjectNode sectionOf(Content content, YAMLMapper writer) {
+    static Optional<ObjectNode> sectionOf(Content content, YAMLMapper writer) {
+        if (content.holdsNothing()) {
+            return Optional.empty();
+        }
         ObjectNode section = writer.createObjectNode();
         if (content.personality().isChosen()) {
             content.personality().own().levels().forEach((scale, level) -> section.put(scale.word(), level.value()));
@@ -49,7 +52,7 @@ final class PersonalitySection {
         if (!content.examples().isEmpty()) {
             section.set(EXAMPLES, PersonalityExamples.listOf(content.examples(), writer));
         }
-        return section;
+        return Optional.of(section);
     }
 
     private static boolean isAbsent(JsonNode section) {
@@ -111,11 +114,15 @@ final class PersonalitySection {
     private static Level levelOf(JsonNode written, String path) {
         if (!written.isIntegralNumber() || !Level.admits(written.asInt())) {
             throw new IllegalArgumentException(path + " holds " + written
-                    + ", which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
+                    + ", which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the levels from the edi-personality section, keeping its examples, to start from Balanced.");
         }
         return Level.of(written.asInt());
     }
 
     record Content(CaptainsPersonality personality, CaptainsExamples examples) {
+
+        boolean holdsNothing() {
+            return !personality.isChosen() && examples.isEmpty();
+        }
     }
 }

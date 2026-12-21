@@ -25,7 +25,8 @@ user-invocable: true
 
 1. Take the exchange the captain names, or else the last one: their line as typed, and your reply or the part of it that fit.
 2. Name the traits it shows, one or more of the nine scales, and its mood when the line carries one.
-3. Run `edi personality example add --said "<their line>" --fit "<the reply that fit>" --trait <scale>`, with `--trait` once per trait and `--mood <mood>` when it is not read from the signs in their line.
+3. Run `edi personality example add --said '<their line>' --fit '<the reply that fit>' --trait <scale>`, with `--trait` once per trait and `--mood <mood>` when it is not read from the signs in their line.
+   Both texts go in single quotes, each `'` inside them written as `'\''`, so the shell runs no backtick, `$(...)` or `$VAR` in them and the core keeps them as typed.
 4. Answer with the line it prints, which names each trait and its count; when a trait was full, that line names the example that made room, and you pass that on too.
 
 ## `/personality examples`

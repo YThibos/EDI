@@ -114,8 +114,9 @@ public class PersonalConfiguration {
     private String sectionWriting(Content content) {
         YAMLMapper writer = ConfigurationYaml.writer();
         ObjectNode configuration = writer.createObjectNode();
-        configuration.set(PersonalitySection.NAME, PersonalitySection.sectionOf(content, writer));
-        return writer.writeValueAsString(configuration);
+        return PersonalitySection.sectionOf(content, writer)
+                .map(section -> writer.writeValueAsString(configuration.set(PersonalitySection.NAME, section)))
+                .orElse("");
     }
 
     private String writingIn(String written, String section, Content content) {
@@ -171,7 +172,8 @@ public class PersonalConfiguration {
     private String rendered(String written, Content content) {
         YAMLMapper writer = ConfigurationYaml.writer();
         ObjectNode configuration = (ObjectNode) yaml.readTree(written);
-        configuration.set(PersonalitySection.NAME, PersonalitySection.sectionOf(content, writer));
+        PersonalitySection.sectionOf(content, writer).ifPresentOrElse(section -> configuration.set(PersonalitySection.NAME, section),
+                () -> configuration.remove(PersonalitySection.NAME));
         return writer.writeValueAsString(configuration);
     }
 

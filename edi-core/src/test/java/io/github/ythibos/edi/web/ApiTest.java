@@ -724,7 +724,7 @@ class ApiTest {
 
         assertThat(heard.statusCode()).isEqualTo(200);
         assertThat(digestIn(heard)).startsWith("The captain's message is a spark: ").contains("\nYour voice cannot be read, so tell the captain")
-                .endsWith("write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
+                .endsWith("write a level from 1 to 5 there, or remove the levels from the edi-personality section, keeping its examples, to start from Balanced.");
     }
 
     @Test

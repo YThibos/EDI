@@ -134,11 +134,11 @@ class PersonalConfigurationTest {
     @Test
     void refusesAPersonalityItCannotRead() {
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  humour: 8\n").personality())
-                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds 8, which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds 8, which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the levels from the edi-personality section, keeping its examples, to start from Balanced.");
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  demo:\n    formality: 0\n").personality())
-                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.demo.formality holds 0, which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.demo.formality holds 0, which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the levels from the edi-personality section, keeping its examples, to start from Balanced.");
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  humour: dry\n").personality())
-                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds \"dry\", which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("edi-personality.humour holds \"dry\", which is not a level from 1 to 5; write a level from 1 to 5 there, or remove the levels from the edi-personality section, keeping its examples, to start from Balanced.");
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  humor: 2\n").personality())
                 .isInstanceOf(InvalidConfiguration.class).hasMessageContaining("humor is not a personality scale");
         assertThatThrownBy(() -> configurationOf("edi-personality:\n  humour: 3\n  Humour: 4\n").personality())
@@ -231,6 +231,30 @@ class PersonalConfigurationTest {
         assertThat(configuration.personality()).isEqualTo(CaptainsPersonality.UNCHOSEN);
         assertThat(configuration.examples().inOrderKept()).containsExactly(LAMP);
         assertThat(Files.readString(home.resolve("config/personal.yaml"))).startsWith("identity:\n  address: Skipper\nedi-personality:\n  examples:\n");
+    }
+
+    @Test
+    void removesTheSectionWhenTheLastExampleOfAnUnchosenPersonalityIsForgotten() throws IOException {
+        String written = "# The captain's own settings\nidentity:\n  address: Skipper # short\n";
+        PersonalConfiguration configuration = configurationOf(written);
+        configuration.keep(new CaptainsExamples(List.of(LAMP)));
+
+        configuration.keep(CaptainsExamples.NONE);
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).isEqualTo(written);
+
+        configuration.keep(new CaptainsExamples(List.of(LAMP)));
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).startsWith(written + "edi-personality:\n  examples:\n");
+    }
+
+    @Test
+    void leavesNoSectionBehindWhenTheConfigurationHeldOnlyItsLastExample() throws IOException {
+        PersonalConfiguration configuration = configurationOf("edi-personality:\n" + TWO_EXAMPLES);
+
+        configuration.keep(CaptainsExamples.NONE);
+
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).doesNotContain("edi-personality");
+        assertThat(configuration.personality()).isEqualTo(CaptainsPersonality.UNCHOSEN);
+        assertThat(configuration.examples()).isEqualTo(CaptainsExamples.NONE);
     }
 
     @Test
