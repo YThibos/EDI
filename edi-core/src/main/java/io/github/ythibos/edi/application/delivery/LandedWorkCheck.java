@@ -55,8 +55,9 @@ public class LandedWorkCheck {
         if (head.isEmpty() || git.commitAt(repository, ref).isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new FollowUpBranch(ref, git.commitsBeyond(repository, ref, head.get()), git.mergesOnlyIn(repository, head.get(), workplace.baseRef()),
-                git.holdsTheContentOf(repository, ref, head.get())));
+        return Optional.of(new FollowUpBranch(ref, git.commitsBeyond(repository, ref, head.get()),
+                git.mergesOnlyIn(repository, head.get(), workplace.baseRef()),
+                holdsTheCopysContent(repository, ref, mergedHeadOf(workplace, repository), head.get())));
     }
 
     public AfterTheMergedHead commitsAfter(Workplace workplace, String mergedHead) {
@@ -91,7 +92,7 @@ public class LandedWorkCheck {
         Optional<String> mergedHead = mergedHeadOf(workplace, copy);
         return new LandedWork(base, git.uncommittedPaths(copy), git.nestedRepositories(copy), git.commitsBeyond(copy, base, "HEAD"),
                 git.mergesOnlyIn(copy, "HEAD", base), commitsUpToTheMergedHead(copy, base, mergedHead, "HEAD"),
-                contentInTheBase(copy, base, mergedHead, "HEAD"), captainsCopyOf(workplace, git.head(copy)));
+                holdsTheCopysContent(copy, base, mergedHead, "HEAD"), captainsCopyOf(workplace, git.head(copy)));
     }
 
     private Optional<String> mergedHeadOf(Workplace workplace, Path repository) {
@@ -112,9 +113,9 @@ public class LandedWorkCheck {
         return upToIt;
     }
 
-    private boolean contentInTheBase(Path repository, String base, Optional<String> mergedHead, String head) {
-        return mergedHead.map(merged -> git.holdsTheContentAfter(repository, base, merged, head))
-                .orElseGet(() -> git.holdsTheContentOf(repository, base, head));
+    private boolean holdsTheCopysContent(Path repository, String holder, Optional<String> mergedHead, String head) {
+        return mergedHead.map(merged -> git.holdsTheContentAfter(repository, holder, merged, head))
+                .orElseGet(() -> git.holdsTheContentOf(repository, holder, head));
     }
 
     private LandedWork ofTheBranchAlone(Workplace workplace) {
@@ -126,7 +127,7 @@ public class LandedWorkCheck {
         }
         Optional<String> mergedHead = mergedHeadOf(workplace, clone);
         return new LandedWork(base, List.of(), List.of(), git.commitsBeyond(clone, base, head.get()), git.mergesOnlyIn(clone, head.get(), base),
-                commitsUpToTheMergedHead(clone, base, mergedHead, head.get()), contentInTheBase(clone, base, mergedHead, head.get()),
+                commitsUpToTheMergedHead(clone, base, mergedHead, head.get()), holdsTheCopysContent(clone, base, mergedHead, head.get()),
                 captainsCopyOf(workplace, head.get()));
     }
 

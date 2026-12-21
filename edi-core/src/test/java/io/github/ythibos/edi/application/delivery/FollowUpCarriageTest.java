@@ -163,6 +163,35 @@ class FollowUpCarriageTest {
         assertThat(copy.root()).doesNotExist();
     }
 
+    @Test
+    void keepsACommitUndoingTheSquashMergedChangeUntilAFollowUpTasksBranchHoldsTheUndoing() throws IOException {
+        FixtureRepository copy = deliveredAsADraft();
+        upstream.run("fetch", "--quiet", copy.root().toString(), "HEAD");
+        upstream.run("merge", "--quiet", "--squash", "FETCH_HEAD");
+        String landed = upstream.commit("Fit the lamp, squashed").head();
+        String undone = copy.remove("lamp.txt").commit("HRN-3 Take the lamp off again").head();
+        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), landed);
+        home.followMerges().watchTheOpenDrafts();
+        home.runtime().closeEveryWindow();
+        CallingSession session = theCaptainChose(new OptionKey('A'));
+        home.clock().advance(Duration.ofMinutes(5));
+        FixtureRepository followUp = FixtureRepository.at(
+                DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("carry-lamp", "harness", "HRN-4")).launched().worktree());
+        followUp.write("bell.txt", "bronze\n").commit("HRN-4 Hang the bell");
+        upstream.run("fetch", "--quiet", followUp.root().toString(), "feature/HRN-4:feature/HRN-4");
+
+        assertThatThrownBy(() -> home.discardWork().discard(new TaskReference.ById(LAMP), session, Actor.PRIMARY)).isInstanceOf(Refusal.class)
+                .hasMessageContaining("the captain chose to deliver " + undone.substring(0, 12))
+                .hasMessageContaining("neither origin/feature/HRN-4 holds them");
+        assertThat(copy.root()).isDirectory();
+
+        followUp.remove("lamp.txt").commit("HRN-4 Take the lamp off again");
+        upstream.run("fetch", "--quiet", followUp.root().toString(), "feature/HRN-4:feature/HRN-4");
+        home.discardWork().discard(new TaskReference.ById(LAMP), session, Actor.PRIMARY);
+
+        assertThat(copy.root()).doesNotExist();
+    }
+
     private FixtureRepository mergedWithALateCommit() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
