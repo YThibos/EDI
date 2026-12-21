@@ -103,9 +103,6 @@ public class SteerWorker {
     }
 
     public Optional<StoredSteer> checksFailOn(TaskId task, MergeRequestAddress request, String head, Actor actor) {
-        if (primaryTasks.holds(task)) {
-            handovers.changed(task, ChangeCause.CHECKS_FAILED, actor, clock.now());
-        }
         String why = checksFailingOn(request, head);
         return storedForItsWorker(task, why, fixTheChecksAfter(why), actor).map(stored -> changing(stored, actor));
     }

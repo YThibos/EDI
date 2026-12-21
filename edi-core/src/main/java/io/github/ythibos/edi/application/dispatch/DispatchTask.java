@@ -14,6 +14,7 @@ import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.PlanStore;
+import io.github.ythibos.edi.adapter.store.PrimaryTaskStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.authority.CaptainsWordEvidence;
 import io.github.ythibos.edi.application.delivery.CloneRefreshes;
@@ -49,6 +50,7 @@ public class DispatchTask {
     private final TaskStore tasks;
     private final DispatchStore dispatches;
     private final TaskBranches branches;
+    private final PrimaryTaskStore primaryTasks;
     private final PlanStore plans;
     private final EventLog events;
     private final ProjectRegistry registry;
@@ -63,13 +65,14 @@ public class DispatchTask {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public DispatchTask(TaskStore tasks, DispatchStore dispatches, TaskBranches branches, PlanStore plans, EventLog events, ProjectRegistry registry,
-            MachineProfile machine, DispatchRulesFile rulesFile, WorkerPlaces places, LaunchWorker launcher, CloneRefreshes refreshes,
-            ResearchBeforeImplementation research, AwayLimit awayLimit, CaptainsWordEvidence captainsWord, Clock clock,
+    public DispatchTask(TaskStore tasks, DispatchStore dispatches, TaskBranches branches, PrimaryTaskStore primaryTasks, PlanStore plans, EventLog events,
+            ProjectRegistry registry, MachineProfile machine, DispatchRulesFile rulesFile, WorkerPlaces places, LaunchWorker launcher,
+            CloneRefreshes refreshes, ResearchBeforeImplementation research, AwayLimit awayLimit, CaptainsWordEvidence captainsWord, Clock clock,
             TransactionTemplate transaction) {
         this.tasks = tasks;
         this.dispatches = dispatches;
         this.branches = branches;
+        this.primaryTasks = primaryTasks;
         this.plans = plans;
         this.events = events;
         this.registry = registry;
@@ -95,6 +98,7 @@ public class DispatchTask {
 
     private Dispatching authorisedDispatching(TaskReference reference, DispatchRequest request, CallingSession calling) {
         requireTheCaptainsWordAboveTheEffortCeiling(reference, request, calling);
+        requireNoWordForThePrimaryToDoIt(transaction.execute(_ -> tasks.get(reference)).id(), calling);
         Dispatching dispatching = transaction.execute(_ -> dispatching(reference, request));
         requireTheCaptainsWordForTheEffortOfItsPlan(dispatching);
         return dispatching;
@@ -103,6 +107,13 @@ public class DispatchTask {
     private void requireTheCaptainsWordAboveTheEffortCeiling(TaskReference reference, DispatchRequest request, CallingSession calling) {
         if (request.liftsTheEffortCeiling()) {
             captainsWord.requireSaidForActOnTask(calling, transaction.execute(_ -> tasks.get(reference)).id(), CaptainWordAct.EFFORT_ABOVE_HIGH);
+        }
+    }
+
+    private void requireNoWordForThePrimaryToDoIt(TaskId task, CallingSession calling) {
+        if (transaction.execute(_ -> primaryTasks.holds(task)) && captainsWord.saidToDoItself(calling, task).isPresent()) {
+            throw new Refusal(Rule.ONE_WORKER_PER_TASK, task + " is the primary's own on the captain's word in this session, so no worker serves it;"
+                    + " edi task finish hands it over.");
         }
     }
 
@@ -126,7 +137,7 @@ public class DispatchTask {
         Dispatch dispatch = earlier
                 .map(redone -> redispatch(redone, project, category, request, captainsOverride))
                 .orElseGet(() -> firstDispatch(task, project, category, request, captainsOverride));
-        places.requireNobodyServes(task.id());
+        places.requireNoLiveWorker(task.id());
         return new Dispatching(dispatch, places.roomOn(project), researchFirstFor(task, earlier.isPresent(), rules, category, request),
                 liftByItsPlan.map(PlanLift::plan));
     }
@@ -261,6 +272,7 @@ public class DispatchTask {
     private DispatchOutcome deferred(Dispatching dispatching, Actor actor) {
         Dispatch deferred = dispatching.dispatch().deferred(clock.now());
         dispatches.save(deferred);
+        primaryTasks.released(deferred.task());
         ProjectRoom room = dispatching.room();
         int capacity = room.capacity().orElseThrow();
         events.record(new DispatchDeferred(deferred.task(), room.project(), deferred.category(), room.working(), capacity),
@@ -269,7 +281,10 @@ public class DispatchTask {
     }
 
     private void reserveTheBranchOf(Dispatch dispatch) {
-        transaction.executeWithoutResult(_ -> dispatches.save(dispatch));
+        transaction.executeWithoutResult(_ -> {
+            dispatches.save(dispatch);
+            primaryTasks.released(dispatch.task());
+        });
     }
 
     private record Dispatching(Dispatch dispatch, ProjectRoom room, ResearchFirst researchFirst, Optional<WorkKey> liftingPlan) {

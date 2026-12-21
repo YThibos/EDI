@@ -118,9 +118,7 @@ class DoItYourselfTest {
                 .startsWith(REFUSED + "the project harness" + RULE);
         assertThat(guarded(new ToolCall("Bash", "cp lamp.txt " + clone, null, taken.copy()), session).reason())
                 .startsWith(REFUSED + "the project harness" + RULE);
-        assertThatThrownBy(() -> home.dispatchTask().dispatch(TaskReference.parse(LAMP.value()),
-                new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), null, false), session, Actor.PRIMARY))
-                .isInstanceOf(Refusal.class).hasMessageContaining("is the primary's own");
+        assertThatThrownBy(() -> dispatchedIn(session, LAMP)).isInstanceOf(Refusal.class).hasMessageContaining("is the primary's own");
     }
 
     @Test
@@ -219,6 +217,39 @@ class DoItYourselfTest {
         assertThatThrownBy(() -> home.launchWorker().launch(home.dispatches().of(LAMP).orElseThrow(), "a place came free", Actor.CORE))
                 .isInstanceOf(Refusal.class).hasMessageContaining("fit-lamp is the primary's own");
         assertThat(home.workers().latestOf(LAMP)).isEmpty();
+    }
+
+    @Test
+    void handsATaskThePrimaryTookToAWorkerInItsCopyOnceTheWordIsNoLongerInTheSession() throws IOException {
+        CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
+        saidToDoItself(session, LAMP, 1);
+        TakenTask taken = taken(session, LAMP);
+        FixtureRepository.at(taken.copy()).write("lamp.txt", "half fitted\n").commit("HRN-3 Start fitting the lamp");
+
+        assertThatThrownBy(() -> dispatchedIn(session, LAMP)).isInstanceOf(Refusal.class)
+                .hasMessageContaining("fit-lamp is the primary's own").hasMessageContaining("edi task finish");
+
+        CallingSession next = primarySessionIn("Let a worker finish the lamp.");
+        DispatchOutcome.Launched launched = dispatchedIn(next, LAMP).launched();
+
+        assertThat(launched.worker().id().task()).isEqualTo(LAMP);
+        assertThat(launched.worktree()).isEqualTo(taken.copy());
+        assertThat(launched.branch()).isEqualTo(taken.branch());
+        assertThat(FixtureRepository.at(taken.copy()).run("log", "-1", "--format=%s").strip()).isEqualTo("HRN-3 Start fitting the lamp");
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.WORKING);
+        assertThatThrownBy(() -> home.finishTaskItself().finish(TaskReference.parse(LAMP.value()), Actor.PRIMARY))
+                .isInstanceOf(Refusal.class).hasMessageContaining("fit-lamp is not the primary's own");
+    }
+
+    @Test
+    void takesNoTaskOnAProjectEdiValidates() throws IOException {
+        WorkerFixtures.harnessWith(home, "validation: edi");
+        CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
+        saidToDoItself(session, LAMP, 1);
+
+        assertThatThrownBy(() -> taken(session, LAMP)).isInstanceOf(Refusal.class).hasMessageContaining("validated by EDI");
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.QUEUED);
+        assertThat(home.home().worktreeOf(HARNESS, LAMP)).doesNotExist();
     }
 
     @Test
@@ -362,8 +393,12 @@ class DoItYourselfTest {
     }
 
     private DispatchOutcome dispatched(TaskId task) {
+        return dispatchedIn(CallingSession.UNNAMED, task);
+    }
+
+    private DispatchOutcome dispatchedIn(CallingSession session, TaskId task) {
         return home.dispatchTask().dispatch(TaskReference.parse(task.value()), new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), null, false),
-                CallingSession.UNNAMED, Actor.PRIMARY);
+                session, Actor.PRIMARY);
     }
 
     private CallingSession primarySessionIn(String... typed) {

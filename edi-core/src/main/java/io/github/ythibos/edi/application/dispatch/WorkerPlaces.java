@@ -41,6 +41,10 @@ public class WorkerPlaces {
 
     public void requireNobodyServes(TaskId task) {
         requireNotThePrimarysOwn(task);
+        requireNoLiveWorker(task);
+    }
+
+    public void requireNoLiveWorker(TaskId task) {
         liveWorkerOf(task).ifPresent(live -> {
             throw new Refusal(Rule.ONE_WORKER_PER_TASK, task + " already has a live worker, " + live.id() + "; one worker serves a task at a time.");
         });
@@ -49,7 +53,7 @@ public class WorkerPlaces {
     private void requireNotThePrimarysOwn(TaskId task) {
         if (primaryTasks.holds(task)) {
             throw new Refusal(Rule.ONE_WORKER_PER_TASK, task + " is the primary's own, taken with edi task take on the captain's word, so no worker"
-                    + " serves it; edi task finish hands it over.");
+                    + " serves it; edi task finish hands it over, or edi dispatch once the captain's word is no longer in the primary session.");
         }
     }
 

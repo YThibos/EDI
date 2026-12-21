@@ -13,7 +13,6 @@ public enum ChangeCause {
     WORKER_PAUSED("its worker paused"),
     REQUEST_HEAD_MOVED("its request's head moved"),
     BASE_MOVED("its base moved"),
-    CHECKS_FAILED("its checks fail on its head"),
     REQUEST_CLOSED("its request was closed");
 
     private final String sentence;

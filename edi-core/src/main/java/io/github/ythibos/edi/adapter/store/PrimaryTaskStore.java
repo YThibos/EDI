@@ -23,6 +23,12 @@ public class PrimaryTaskStore {
                 .update();
     }
 
+    public void released(TaskId task) {
+        store.sql("delete from primary_task where task_id = :task")
+                .param("task", task.value())
+                .update();
+    }
+
     public boolean holds(TaskId task) {
         return store.sql("select count(*) from primary_task where task_id = :task")
                 .param("task", task.value())

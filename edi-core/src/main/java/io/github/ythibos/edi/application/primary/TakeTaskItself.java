@@ -91,16 +91,16 @@ public class TakeTaskItself {
     private Taking taking(TaskId id, CategoryId category) {
         Task task = tasks.get(id);
         task.requireFreeToWork();
-        task.transitions().move(task.stage(), takenByThePrimary(task));
         ProjectEntry project = registry.entryOf(TaskBranches.onlyProjectOf(task));
+        task.transitions().move(task.stage(), takenByThePrimary(task, project));
         places.requireNobodyServes(id);
         Dispatch dispatch = dispatches.of(id).map(Dispatch::undeferred).orElseGet(() -> firstDispatchOf(task, project, category));
         return new Taking(task, project, dispatch, baseOf(task, project));
     }
 
-    private TakenByThePrimary takenByThePrimary(Task task) {
+    private TakenByThePrimary takenByThePrimary(Task task, ProjectEntry project) {
         List<TaskId> unmetWaits = tasks.waitsOf(task).stream().filter(wait -> !wait.isMet()).map(Wait::task).toList();
-        return new TakenByThePrimary(task.holds(), unmetWaits);
+        return new TakenByThePrimary(task.holds(), unmetWaits, project.validation().isEdisOfRecord());
     }
 
     private Dispatch firstDispatchOf(Task task, ProjectEntry project, CategoryId category) {
@@ -124,7 +124,7 @@ public class TakeTaskItself {
         Task task = tasks.get(taking.task().id());
         dispatches.save(taking.dispatch());
         primaryTasks.taken(task.id(), clock.now());
-        stages.moved(task, takenByThePrimary(task), actor, clock.now());
+        stages.moved(task, takenByThePrimary(task, taking.project()), actor, clock.now());
     }
 
     public record TakenTask(TaskId task, BranchName branch, Path copy, Path taskDirectory) {

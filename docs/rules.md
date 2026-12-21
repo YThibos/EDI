@@ -68,7 +68,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `dispatch.brief-length` | `BriefLength` | A brief stays within its line budget. |
 | `dispatch.clone-current` | `CloneRefreshes` | Follow-up work starts from a clone that holds the merge it follows. |
 | `worker.live` | `Worker`, `WorkerLookup` | A command reaches only a known worker that is not retired. |
-| `worker.one-worker-per-task` | `WorkerPlaces` | One worker serves a task at a time. |
+| `worker.one-worker-per-task` | `DispatchTask`, `WorkerPlaces` | One worker serves a task at a time. |
 | `worker.relaunch-stopped-first` | `LaunchWorker`, `RelaunchWorker` | A worker is relaunched only once its session stopped and nothing else holds its copy. |
 | `worker.own-process-signalled` | `StopWorker` | Only a worker's recorded process is signalled. |
 | `worker.launch-hooks-intact` | `LocalHooks` | A worker launches only where no local setting can switch off or redirect its hooks. |
