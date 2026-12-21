@@ -34,7 +34,7 @@ public class DeliveryNotesQuery {
             return DeliveryNote.BLANK;
         }
         try {
-            return DeliveryNote.of(Files.readString(note));
+            return noteReadFrom(Files.readString(note));
         } catch (IOException unreadable) {
             return DeliveryNote.BLANK;
         }
@@ -42,5 +42,9 @@ public class DeliveryNotesQuery {
 
     private Path noteFileOf(TaskId task) {
         return home.taskDirectory(task).resolve(TaskLinksQuery.REPORT);
+    }
+
+    private static DeliveryNote noteReadFrom(String markdown) {
+        return DeliveryNote.of(markdown, NoteHeadings.of(markdown));
     }
 }

@@ -3,12 +3,10 @@ package io.github.ythibos.edi.domain.delivery;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.IntStream;
 
 public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goodToKnow, String landingOrder, boolean hasTheSectionAfterLanding,
         List<String> linesOutsideTheStepsFormat, List<String> headingAnchors, String anchorOfTheSteps) {
@@ -18,6 +16,7 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
     public static final String NO_STEPS_LINE = "Nothing.";
     public static final DeliveryNote BLANK = new DeliveryNote(List.of(), List.of(), null, false, List.of(), List.of(), null);
 
+    private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s(.*)$");
     private static final Pattern LIST_ITEM = Pattern.compile("^\\s{0,3}(?:[-*+]|\\d{1,3}[.)])\\s(.*)$");
     private static final Pattern WORKED_LINE_START = Pattern.compile("^worked:\\s");
     private static final String WORKED_ARROW = "->";
@@ -33,14 +32,13 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
         landingOrder = landingOrder == null || landingOrder.isBlank() ? null : landingOrder.strip();
     }
 
-    public static DeliveryNote of(String markdown) {
+    public static DeliveryNote of(String markdown, List<NoteHeading> headings) {
         List<Section> sections = sectionsOf(markdown.lines().toList());
         List<String> content = sectionHeaded(sections, STEPS_HEADINGS::contains).stream().filter(line -> !line.isBlank()).toList();
         StepsSection steps = StepsSection.read(saysNothing(content) ? List.of() : content);
-        List<String> anchors = anchorsOf(sections);
         return new DeliveryNote(steps.steps(), itemsIn(withoutFences(sectionHeaded(sections, GOOD_TO_KNOW_TITLE::equals))),
                 landingOrderIn(withoutFences(sectionHeaded(sections, title -> title.contains(ORDER_HEADING)))), !content.isEmpty(), steps.linesOutsideTheFormat(),
-                anchors, anchorOfTheSteps(sections, anchors));
+                anchorsOf(headings), anchorOfTheSteps(headings));
     }
 
     public boolean statesTheStepsAfterLanding() {
@@ -52,9 +50,9 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
         Section current = null;
         CodeFence fence = new CodeFence();
         for (String line : lines) {
-            Optional<HeadingLine> heading = fence.read(line) == CodeFence.Line.TEXT ? HeadingLine.read(line) : Optional.empty();
-            if (heading.isPresent()) {
-                current = new Section(heading.get().title().toLowerCase(Locale.ROOT), heading.get().level(), new ArrayList<>());
+            Matcher heading = HEADING.matcher(line);
+            if (fence.read(line) == CodeFence.Line.TEXT && heading.matches()) {
+                current = new Section(heading.group(2).strip().toLowerCase(Locale.ROOT), heading.group(1).length(), new ArrayList<>());
                 sections.add(current);
             } else if (current != null) {
                 current.body().add(line);
@@ -121,14 +119,16 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
         return String.join(" ", itemsIn(body));
     }
 
-    private static List<String> anchorsOf(List<Section> sections) {
-        HeadingAnchors anchors = new HeadingAnchors();
-        return sections.stream().map(section -> anchors.anchorOfTheNext(section.title())).toList();
+    private static List<String> anchorsOf(List<NoteHeading> headings) {
+        return headings.stream().map(NoteHeading::anchor).toList();
     }
 
-    private static String anchorOfTheSteps(List<Section> sections, List<String> anchors) {
-        return IntStream.range(0, sections.size()).filter(index -> STEPS_HEADINGS.contains(sections.get(index).title())).mapToObj(anchors::get).findFirst()
-                .orElse(null);
+    private static String anchorOfTheSteps(List<NoteHeading> headings) {
+        return headings.stream().filter(DeliveryNote::headsTheSteps).map(NoteHeading::anchor).findFirst().orElse(null);
+    }
+
+    private static boolean headsTheSteps(NoteHeading heading) {
+        return STEPS_HEADINGS.contains(heading.text().strip().toLowerCase(Locale.ROOT));
     }
 
     private record Section(String title, int level, List<String> body) {

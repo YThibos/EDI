@@ -38,10 +38,10 @@ import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.PipelineReviewStore;
 import io.github.ythibos.edi.adapter.store.TaskCostStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
+import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.worker.WorkerTokens;
 import io.github.ythibos.edi.domain.branch.BranchKind;
 import io.github.ythibos.edi.domain.branch.BranchName;
-import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
@@ -96,6 +96,9 @@ class ConsoleApiTest {
 
     @Autowired
     private RecordingBrowser browser;
+
+    @Autowired
+    private DeliveryNotesQuery deliveryNotes;
 
     @BeforeAll
     static void prepareTheHome() throws IOException {
@@ -494,16 +497,16 @@ class ConsoleApiTest {
         String cookie = signedInCookie();
         post(withTheHomeToken("/api/tasks", TEXT), "{\"id\":\"cave-notes\",\"kind\":\"scout\",\"projects\":[\"harness\"],\"title\":\"Note the caves\"}");
         String written = "# Evidence from [the _first_ run](https://ci.example.org/7)\n\n## The _quick_ build\n\n## Evidence ##\n\n## The `snake_case` lamp\n\n"
-                + "## Changes to _config.yml\n\n## \\_raw\\_\n\n## Press <kbd>Ctrl</kbd>\n\nEvidence\n--------\n\n## Evidence\n";
+                + "## Changes to _config.yml\n\n## \\_raw\\_\n\n## Press <kbd>Ctrl</kbd>\n\nEvidence\n--------\n\n  ## Indented lamp\n\n> ## Quoted lamp\n\n## Evidence\n";
         Files.writeString(Files.createDirectories(home.resolve("data/tasks/cave-notes")).resolve("report.md"), written);
 
         HttpResponse<String> shown = send(withTheCookie("/api/tasks/cave-notes/pages/report", cookie).header("Accept", "text/html").GET());
 
-        List<String> anchors = List.of("evidence-from-the-first-run", "the-quick-build", "evidence", "the-snake_case-lamp", "changes-to-configyml", "raw",
-                "press-kbdctrlkbd", "evidence-1");
-        assertThat(DeliveryNote.of(written).headingAnchors()).isEqualTo(anchors);
+        List<String> anchors = List.of("evidence-from-the-first-run", "the-quick-build", "evidence", "the-snake_case-lamp", "changes-to-_configyml", "_raw_",
+                "press-ctrl", "evidence-1", "indented-lamp", "quoted-lamp", "evidence-2");
+        assertThat(deliveryNotes.noteOf(new TaskId("cave-notes")).headingAnchors()).isEqualTo(anchors);
         assertThat(Pattern.compile("<h[1-6] id=\"([^\"]*)\">").matcher(shown.body()).results().map(heading -> heading.group(1))).containsExactlyElementsOf(anchors);
-        assertThat(shown.body()).contains("<h2>Evidence</h2>");
+        assertThat(Pattern.compile("<h[1-6]>").matcher(shown.body()).find()).as("a heading without an anchor").isFalse();
     }
 
     @Test
