@@ -11,8 +11,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -29,6 +27,7 @@ import io.github.ythibos.edi.application.fleet.ParkedTask;
 import io.github.ythibos.edi.application.fleet.ReadyForReview;
 import io.github.ythibos.edi.application.fleet.MergedDeliveryWaiting;
 import io.github.ythibos.edi.application.fleet.TaskLinks;
+import io.github.ythibos.edi.application.fleet.TicketWaiting;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.application.fleet.WorkerQuestion;
 import io.github.ythibos.edi.domain.call.CallKey;
@@ -43,13 +42,14 @@ import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.project.ProjectName;
-import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.ticket.StepsOfATicket;
+import io.github.ythibos.edi.domain.ticket.Ticket;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.AfterLanding;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Answer;
@@ -69,6 +69,7 @@ import io.github.ythibos.edi.web.console.ConsoleSitrep.Recommendation;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Review;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.SettledBoard;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.SettledReview;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.Slice;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Step;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Question;
 import io.github.ythibos.edi.web.presence.PresenceWords;
@@ -83,7 +84,6 @@ public class SitrepConsolePresenter {
     private static final String WITH_ME = "with me";
     private static final String ON_THE_USAGE_LIMIT = "usage limit";
     private static final String CHANGING = "changing";
-    private static final String AFTER_A_LEADING_KEY = "\\b[\\s:|-]*";
 
     private final PresenceWords presenceWords;
 
@@ -108,8 +108,10 @@ public class SitrepConsolePresenter {
                 fleet.waiting().boards().stream().map(SitrepConsolePresenter::board).toList(),
                 fleet.waiting().reviews().stream().map(ready -> review(ready, notes)).toList(),
                 fleet.waiting().mergedDeliveries().stream().map(SitrepConsolePresenter::mergedDelivery).toList(),
+                fleet.waiting().tickets().stream().map(SitrepConsolePresenter::ticket).toList(),
+                fleet.waiting().quietTickets().stream().map(SitrepConsolePresenter::ticket).toList(),
                 fleet.waiting().workerQuestions().stream().map(SitrepConsolePresenter::workerQuestion).toList(),
-                dealtWithShown(fleet.dealtWith(), mergedDeliveryTasks(fleet), notes),
+                dealtWithShown(fleet.dealtWith(), tasksInABox(fleet), notes),
                 fleet.ongoing().stream().map(ongoing -> ongoing(ongoing, fleet)).toList(),
                 fleet.finishing().stream().map(SitrepConsolePresenter::finishing).toList(),
                 fleet.landed().stream().limit(LANDED_SHOWN).map(SitrepConsolePresenter::landed).toList(),
@@ -148,6 +150,8 @@ public class SitrepConsolePresenter {
                         fleet.waiting().boards().stream().map(WaitingBoard::task),
                         fleet.waiting().reviews().stream().map(ReadyForReview::task),
                         fleet.waiting().mergedDeliveries().stream().map(MergedDeliveryWaiting::task),
+                        Stream.concat(fleet.waiting().tickets().stream(), fleet.waiting().quietTickets().stream())
+                                .flatMap(waiting -> waiting.steps().ticket().slices().stream()),
                         fleet.dealtWith().decisions().stream().map(DealtWith.Answered::task),
                         fleet.dealtWith().boards().stream().map(DealtWith.SettledBoard::task),
                         fleet.dealtWith().reviews().stream().map(SettledRequest::task),
@@ -185,7 +189,7 @@ public class SitrepConsolePresenter {
 
     private static String workOf(Task task) {
         String key = keyOf(task.intake());
-        return key == null ? task.intake().title() : key + " " + titleAfterItsKey(task.intake());
+        return key == null ? task.intake().title() : key + " " + task.intake().titleAfterItsKey();
     }
 
     private static Board board(WaitingBoard waiting) {
@@ -209,11 +213,29 @@ public class SitrepConsolePresenter {
         Task task = waiting.task();
         StepsOfALanding steps = waiting.steps();
         return new MergedDelivery(steps.call().toString(), task.id().value(), task.intake().title(), projectsOf(task),
-                steps.steps().stream().map(step -> step(step, steps)).toList());
+                steps.steps().stream().map(step -> step(step, steps.isClosed(step))).toList(), steps.goodToKnow());
     }
 
-    private static Step step(StepAfterLanding step, StepsOfALanding steps) {
-        return new Step(step.call().toString(), step.number(), step.wording(), steps.isClosed(step));
+    private static Step step(StepAfterLanding step, boolean done) {
+        WrittenStep written = step.written();
+        return new Step(step.call().toString(), step.task().value(), step.number(), written.kind().word(), written.text(), written.checklist(), done);
+    }
+
+    private static ConsoleSitrep.Ticket ticket(TicketWaiting waiting) {
+        StepsOfATicket steps = waiting.steps();
+        Ticket ticket = steps.ticket();
+        return new ConsoleSitrep.Ticket(steps.call().toString(), ticket.key().toString(),
+                ticket.slices().stream().flatMap(slice -> projectsOf(slice).stream()).distinct().toList(),
+                ticket.slices().stream().map(slice -> slice(slice, steps)).toList(),
+                steps.inOrderOfKind().stream().map(step -> step(step, steps.isClosed(step))).toList());
+    }
+
+    private static Slice slice(Task slice, StepsOfATicket steps) {
+        return new Slice(slice.id().value(), Ticket.nameOf(slice), slice.stage().isStillToBeMerged(), notesOf(slice, steps));
+    }
+
+    private static List<String> notesOf(Task slice, StepsOfATicket steps) {
+        return steps.landings().stream().filter(landing -> landing.task().equals(slice.id())).flatMap(landing -> landing.goodToKnow().stream()).toList();
     }
 
     private static AfterLanding afterLanding(Task task, Map<TaskId, DeliveryNote> notes) {
@@ -226,14 +248,16 @@ public class SitrepConsolePresenter {
         return new Question(task.id().value(), task.intake().title(), projectsOf(task), waiting.question(), waiting.worker().lastStatus().at());
     }
 
-    private static Set<TaskId> mergedDeliveryTasks(FleetSnapshot fleet) {
-        return fleet.waiting().mergedDeliveries().stream().map(waiting -> waiting.task().id()).collect(Collectors.toSet());
+    private static Set<TaskId> tasksInABox(FleetSnapshot fleet) {
+        return Stream.concat(fleet.waiting().mergedDeliveries().stream().map(waiting -> waiting.task().id()),
+                        fleet.waiting().tickets().stream().flatMap(waiting -> waiting.steps().landings().stream().map(StepsOfALanding::task)))
+                .collect(Collectors.toSet());
     }
 
-    private static DealtWithShown dealtWithShown(DealtWith dealtWith, Set<TaskId> mergedDeliveryTasks, Map<TaskId, DeliveryNote> notes) {
+    private static DealtWithShown dealtWithShown(DealtWith dealtWith, Set<TaskId> tasksInABox, Map<TaskId, DeliveryNote> notes) {
         return new DealtWithShown(dealtWith.decisions().stream().map(SitrepConsolePresenter::answer).toList(),
                 dealtWith.boards().stream().map(SitrepConsolePresenter::settledBoard).toList(),
-                dealtWith.reviews().stream().filter(settled -> !mergedDeliveryTasks.contains(settled.task().id())).map(settled -> settledReview(settled, notes))
+                dealtWith.reviews().stream().filter(settled -> !tasksInABox.contains(settled.task().id())).map(settled -> settledReview(settled, notes))
                         .toList());
     }
 
@@ -260,13 +284,13 @@ public class SitrepConsolePresenter {
     private static Ongoing ongoing(OngoingTask ongoing, FleetSnapshot fleet) {
         Task task = ongoing.task();
         Optional<String> whyChanging = fleet.whyChanging(ongoing);
-        return new Ongoing(task.id().value(), keyOf(task.intake()), titleAfterItsKey(task.intake()), task.intake().kind().word(), projectsOf(task),
+        return new Ongoing(task.id().value(), keyOf(task.intake()), task.intake().titleAfterItsKey(), task.intake().kind().word(), projectsOf(task),
                 stateOf(ongoing.worker(), whyChanging), doingOf(ongoing), draftOf(ongoing.delivery()), whyChanging.orElse(null), limitResetOf(ongoing));
     }
 
     private static Finishing finishing(FinishingTask finishing) {
         Task task = finishing.task();
-        return new Finishing(task.id().value(), keyOf(task.intake()), titleAfterItsKey(task.intake()), task.intake().kind().word(), projectsOf(task),
+        return new Finishing(task.id().value(), keyOf(task.intake()), task.intake().titleAfterItsKey(), task.intake().kind().word(), projectsOf(task),
                 finishing.standing().word(), WaitingWords.offTheBase(finishing).orElse(null), finishing.whatHasNotLanded().orElse(null),
                 draftOf(finishing.delivery()));
     }
@@ -295,17 +319,6 @@ public class SitrepConsolePresenter {
         return intake.workKey() == null ? null : intake.workKey().toString();
     }
 
-    private static String titleAfterItsKey(Intake intake) {
-        if (intake.workKey() == null) {
-            return intake.title();
-        }
-        Matcher leadingKey = leadingKey(intake.workKey()).matcher(intake.title());
-        return leadingKey.lookingAt() ? intake.title().substring(leadingKey.end()) : intake.title();
-    }
-
-    private static Pattern leadingKey(WorkKey key) {
-        return Pattern.compile(Pattern.quote(key.toString()) + AFTER_A_LEADING_KEY, Pattern.CASE_INSENSITIVE);
-    }
 
     private static String stateOf(Worker worker, Optional<String> whyChanging) {
         return whyChanging.isPresent() ? CHANGING : stateOf(worker);

@@ -23,10 +23,12 @@ import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.delivery.RunsOfRecord;
 import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
 import io.github.ythibos.edi.application.port.Clock;
+import io.github.ythibos.edi.application.ticket.TicketsQuery;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionsOfATask;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
@@ -36,6 +38,7 @@ import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.task.TaskState;
 import io.github.ythibos.edi.domain.task.Wait;
+import io.github.ythibos.edi.domain.ticket.BoxesOfSteps;
 import io.github.ythibos.edi.domain.worker.Worker;
 
 @Service
@@ -55,12 +58,13 @@ public class FleetSnapshotQuery {
     private final EventLog events;
     private final DeliveryNotesQuery notes;
     private final StepsAfterLanding stepsAfterLanding;
+    private final TicketsQuery tickets;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public FleetSnapshotQuery(TaskStore tasks, DecisionStore decisions, WorkerStore workers, RunsOfRecord runsOfRecord, DeliveryStore deliveries,
-            InboxStore inbox, BoardStore boards, EventLog events, DeliveryNotesQuery notes, StepsAfterLanding stepsAfterLanding, Clock clock,
-            TransactionTemplate transaction) {
+            InboxStore inbox, BoardStore boards, EventLog events, DeliveryNotesQuery notes, StepsAfterLanding stepsAfterLanding, TicketsQuery tickets,
+            Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.decisions = decisions;
         this.workers = workers;
@@ -71,6 +75,7 @@ public class FleetSnapshotQuery {
         this.events = events;
         this.notes = notes;
         this.stepsAfterLanding = stepsAfterLanding;
+        this.tickets = tickets;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -85,7 +90,7 @@ public class FleetSnapshotQuery {
             List<ChangingRequest> changing = changingAmong(inFlight);
             List<ReadyForReview> reviews = readyForReviewAmong(inFlight);
             List<Task> unheldInFlight = unheld(inFlight);
-            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, reviews, now), dealtWith(),
+            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, openWork, reviews, now), dealtWith(),
                     ongoingAmong(unheldInFlight, changing), changing, finishingAmong(unheldInFlight), parkedAmong(openWork, openDecisions), unheld(queued),
                     landedSince(now.minus(LANDED_RECENTLY)));
         });
@@ -114,15 +119,27 @@ public class FleetSnapshotQuery {
         return inbox.unacknowledgedOf(task.id()).stream().map(InboxMessage::number).toList();
     }
 
-    private WaitingOnTheCaptain waitingOnTheCaptain(List<Decision> openDecisions, List<Task> inFlight, List<ReadyForReview> reviews, Instant now) {
+    private WaitingOnTheCaptain waitingOnTheCaptain(List<Decision> openDecisions, List<Task> inFlight, List<Task> openWork, List<ReadyForReview> reviews,
+            Instant now) {
         List<OpenDecision> open = decisionsOf(openDecisions);
         List<WaitingBoard> waitingBoards = waitingBoards(open);
-        return new WaitingOnTheCaptain(boundToNoWaitingBoard(open, waitingBoards), waitingBoards, reviews,
-                questionsOfWorkersAmong(inFlight, now), mergedDeliveriesWithOpenSteps());
+        BoxesOfSteps boxes = boxesOfSteps(openWork);
+        return new WaitingOnTheCaptain(boundToNoWaitingBoard(open, waitingBoards), waitingBoards, reviews, questionsOfWorkersAmong(inFlight, now),
+                mergedDeliveriesIn(boxes), boxes.tickets().stream().map(TicketWaiting::new).toList(), boxes.quietTickets().stream().map(TicketWaiting::new).toList());
     }
 
-    private List<MergedDeliveryWaiting> mergedDeliveriesWithOpenSteps() {
-        return stepsAfterLanding.landingsWithOpenSteps().stream().map(steps -> new MergedDeliveryWaiting(tasks.get(steps.task()), steps)).toList();
+    private BoxesOfSteps boxesOfSteps(List<Task> openWork) {
+        List<StepsOfALanding> landings = stepsAfterLanding.landings();
+        return BoxesOfSteps.of(landings, tickets.ticketsOf(seedsOfTickets(landings, openWork)));
+    }
+
+    private List<MergedDeliveryWaiting> mergedDeliveriesIn(BoxesOfSteps boxes) {
+        return boxes.deliveries().stream().map(steps -> new MergedDeliveryWaiting(tasks.get(steps.task()), steps)).toList();
+    }
+
+    private List<Task> seedsOfTickets(List<StepsOfALanding> landings, List<Task> openWork) {
+        return Stream.concat(landings.stream().filter(StepsOfALanding::waitsOnTheCaptain).map(landing -> tasks.get(landing.task())),
+                openWork.stream().filter(task -> task.stage().isStillToBeMerged())).toList();
     }
 
     private DealtWith dealtWith() {

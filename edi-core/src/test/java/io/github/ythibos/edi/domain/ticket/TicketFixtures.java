@@ -1,0 +1,57 @@
+package io.github.ythibos.edi.domain.ticket;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.IntStream;
+
+import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepKind;
+import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
+import io.github.ythibos.edi.domain.delivery.WrittenStep;
+import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.task.Holds;
+import io.github.ythibos.edi.domain.task.Intake;
+import io.github.ythibos.edi.domain.task.Task;
+import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TaskStage;
+
+final class TicketFixtures {
+
+    static final Instant MORNING = Instant.parse("2026-12-08T08:00:00Z");
+
+    private TicketFixtures() {
+    }
+
+    static Task merged(String id, String key, String project, int minute) {
+        return task(id, TaskKind.SHIP, key, project, TaskStage.MERGED, minute);
+    }
+
+    static Task working(String id, String key, String project, int minute) {
+        return task(id, TaskKind.SHIP, key, project, TaskStage.WORKING, minute);
+    }
+
+    static Task task(String id, TaskKind kind, String key, String project, TaskStage stage, int minute) {
+        Intake intake = new Intake(kind, key + " " + id, List.of(new ProjectName(project)), key == null ? null : WorkKey.parse(key), null, List.of(), null,
+                null);
+        Instant created = MORNING.plusSeconds(60L * minute);
+        return new Task(new TaskId(id), intake, stage, "", Holds.none(), created, stage.isClosed() ? created : null);
+    }
+
+    static StepsOfALanding landing(String task, Set<Integer> closed, WrittenStep... steps) {
+        TaskId id = new TaskId(task);
+        List<StepAfterLanding> numbered = IntStream.range(0, steps.length)
+                .mapToObj(index -> new StepAfterLanding(id, index + 1, steps[index])).toList();
+        return new StepsOfALanding(id, numbered, closed, List.of());
+    }
+
+    static WrittenStep test(String text) {
+        return new WrittenStep(StepKind.TEST, text, List.of());
+    }
+
+    static WrittenStep todo(String text) {
+        return new WrittenStep(StepKind.DO, text, List.of());
+    }
+}

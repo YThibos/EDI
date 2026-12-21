@@ -2,18 +2,18 @@ package io.github.ythibos.edi.application.delivery;
 
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.store.EventLog;
-import io.github.ythibos.edi.adapter.store.PlanStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.port.Clock;
+import io.github.ythibos.edi.application.ticket.TicketsQuery;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
@@ -27,6 +27,7 @@ import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.ticket.StepsOfATicket;
 
 @Service
 public class StepsAfterLanding {
@@ -34,15 +35,16 @@ public class StepsAfterLanding {
     private final EventLog events;
     private final DeliveryNotesQuery notes;
     private final TaskStore tasks;
-    private final PlanStore plans;
+    private final TicketsQuery tickets;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public StepsAfterLanding(EventLog events, DeliveryNotesQuery notes, TaskStore tasks, PlanStore plans, Clock clock, TransactionTemplate transaction) {
+    public StepsAfterLanding(EventLog events, DeliveryNotesQuery notes, TaskStore tasks, TicketsQuery tickets, Clock clock,
+            TransactionTemplate transaction) {
         this.events = events;
         this.notes = notes;
         this.tasks = tasks;
-        this.plans = plans;
+        this.tickets = tickets;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -70,9 +72,8 @@ public class StepsAfterLanding {
         return transaction.execute(_ -> StepAfterLanding.openAmong(events.stepEventsAfterMerges()));
     }
 
-    public List<StepsOfALanding> landingsWithOpenSteps() {
-        return transaction.execute(_ -> StepsOfALanding.amongEvents(events.stepEventsAfterMerges()).stream().filter(StepsOfALanding::waitsOnTheCaptain)
-                .toList());
+    public List<StepsOfALanding> landings() {
+        return transaction.execute(_ -> StepsOfALanding.amongEvents(events.stepEventsAfterMerges()));
     }
 
     public List<StepAfterLanding> openOf(TaskId task) {
@@ -81,25 +82,16 @@ public class StepsAfterLanding {
 
     public List<StepAfterLanding> openBeside(TaskId task) {
         return transaction.execute(_ -> {
-            Set<TaskId> beside = tasksBeside(tasks.get(task));
+            Set<TaskId> beside = otherSlicesOfTheTicketOf(tasks.get(task));
             return open().stream().filter(step -> beside.contains(step.task())).toList();
         });
     }
 
-    private Set<TaskId> tasksBeside(Task task) {
-        Set<TaskId> beside = new HashSet<>(tasksOnTheWorkKeyOf(task));
-        beside.addAll(tasksInThePlanOf(task));
-        beside.remove(task.id());
-        return beside;
-    }
-
-    private List<TaskId> tasksOnTheWorkKeyOf(Task task) {
-        WorkKey key = task.intake().workKey();
-        return key == null ? List.of() : tasks.keyedOn(key).stream().map(Task::id).toList();
-    }
-
-    private List<TaskId> tasksInThePlanOf(Task task) {
-        return plans.headingOfTheSlice(task.id()).map(heading -> plans.get(heading.key()).tasks()).orElse(List.of());
+    private Set<TaskId> otherSlicesOfTheTicketOf(Task task) {
+        return tickets.ticketsOf(List.of(task)).stream().filter(ticket -> ticket.holds(task.id()))
+                .flatMap(ticket -> ticket.slices().stream().map(Task::id))
+                .filter(slice -> !slice.equals(task.id()))
+                .collect(Collectors.toSet());
     }
 
     public void close(TaskId task, int number, String verbatim, Actor actor) {
@@ -120,6 +112,18 @@ public class StepsAfterLanding {
             }
             Instant now = clock.now();
             open.forEach(step -> events.record(new StepAfterLandingClosed(task, step.number(), verbatim), actor, now));
+        });
+    }
+
+    public List<TaskId> closeEveryOpenStepOfTheTicket(WorkKey key, String verbatim, Actor actor) {
+        return transaction.execute(_ -> {
+            List<StepAfterLanding> open = tickets.ticket(key).map(ticket -> new StepsOfATicket(ticket, landings()).open()).orElse(List.of());
+            if (open.isEmpty()) {
+                throw new Refusal(Rule.STEPS_AFTER_LANDING, key + " has no step after the merge waiting on the captain.");
+            }
+            Instant now = clock.now();
+            open.forEach(step -> events.record(new StepAfterLandingClosed(step.task(), step.number(), verbatim), actor, now));
+            return open.stream().map(StepAfterLanding::task).distinct().toList();
         });
     }
 

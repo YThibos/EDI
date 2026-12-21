@@ -10,6 +10,8 @@ export interface Sitrep {
   boards: WaitingBoard[];
   reviews: ReadyForReview[];
   mergedDeliveries: MergedDelivery[];
+  tickets: Ticket[];
+  quietTickets: Ticket[];
   workerQuestions: WorkerQuestion[];
   dealtWith: DealtWith;
   ongoing: OngoingTask[];
@@ -97,12 +99,33 @@ export interface MergedDelivery {
   title: string;
   projects: string[];
   steps: StepAfterLanding[];
+  notes: string[];
 }
+
+export interface Ticket {
+  call: string;
+  key: string;
+  projects: string[];
+  slices: TicketSlice[];
+  steps: StepAfterLanding[];
+}
+
+export interface TicketSlice {
+  task: string;
+  name: string;
+  stillToBeMerged: boolean;
+  notes: string[];
+}
+
+export type StepKind = 'test' | 'do' | 'unmarked';
 
 export interface StepAfterLanding {
   call: string;
+  task: string;
   number: number;
+  kind: StepKind;
   text: string;
+  checklist: string[];
   done: boolean;
 }
 

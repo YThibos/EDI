@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { EVENT_SOURCES } from '../console/fleet-stream';
-import { listMeasuredOnTheEighthOfDecember, withStepDone, withoutDelivery } from '../console/merged-deliveries.fixture';
+import { listMeasuredOnTheEighthOfDecember, quietTicket, ticketOfSevenSlicesInTwoProjects, withStepDone, withoutDelivery } from '../console/merged-deliveries.fixture';
 import { personalityFixture } from '../console/personality.fixture';
 import { sitrepFixture } from '../console/sitrep.fixture';
 import { SitrepPage } from './sitrep-page';
@@ -501,7 +501,7 @@ describe('SitrepPage', () => {
       expect(texts(page, '.sr-stat__num')[0]).toBe('16');
       expect(text(page, '.sr-view__count')).toBe('16');
       expect(page.querySelectorAll('.sr-box')).toHaveLength(0);
-      expect(texts(box(page, 'steps:light-the-harbour'), '.sr-entry__sub')).toEqual(['16 steps · 0 of 16 done · lighthouse']);
+      expect(texts(box(page, 'steps:light-the-harbour'), '.sr-entry__sub')).toEqual(['1 test · 15 to-dos · 0 of 16 done · lighthouse']);
       expect(box(page, 'steps:light-the-harbour').querySelectorAll('.sr-marks__mark')).toHaveLength(16);
     });
 
@@ -540,7 +540,7 @@ describe('SitrepPage', () => {
       const lamp = box(page, 'steps:fit-lamp');
       expect(boxTick(lamp).indeterminate).toBe(true);
       expect(boxTick(lamp).checked).toBe(false);
-      expect(texts(lamp, '.sr-entry__sub')).toEqual(['11 steps · 1 of 11 done · harness']);
+      expect(texts(lamp, '.sr-entry__sub')).toEqual(['1 test · 10 to-dos · 1 of 11 done · harness']);
       expect(lamp.querySelectorAll('.sr-marks__mark--done')).toHaveLength(1);
       expect(texts(lamp, '.sr-box__step--done .sr-box__text')).toEqual(['Check part 1 of fit-lamp on the test harbour.']);
       expect(stepTick(page, 'step:fit-lamp:1').checked).toBe(true);
@@ -564,6 +564,36 @@ describe('SitrepPage', () => {
       expect(text(page, '.sr-needs .sr-sub')).toBe('15 waiting · 39 steps open · 0 dealt with');
       expect(texts(page, '.sr-stat__num')[0]).toBe('15');
       expect(text(page, '.sr-view__count')).toBe('15');
+    });
+  });
+
+  describe('with a ticket of seven slices in two projects beside two deliveries and three boards', () => {
+    const measured = listMeasuredOnTheEighthOfDecember();
+    const ticket = ticketOfSevenSlicesInTwoProjects();
+    const withTheTicket = { ...measured, mergedDeliveries: measured.mergedDeliveries.slice(0, 2), tickets: [ticket] };
+
+    it('counts the ticket box as one in "need you" and in "n waiting", whatever the number of its slices', async () => {
+      const page = (await rendered(withTheTicket)).nativeElement as HTMLElement;
+
+      expect(text(page, '.sr-needs .sr-sub')).toBe('6 waiting · 49 steps open · 0 dealt with');
+      expect(texts(page, '.sr-stat__num')[0]).toBe('6');
+      expect(text(page, '.sr-view__count')).toBe('6');
+    });
+
+    it('moves the ticket to a quiet line its tick leaves uncounted, while a slice is still to merge', async () => {
+      const fixture = await rendered(withTheTicket);
+      const page = fixture.nativeElement as HTMLElement;
+
+      boxTick(box(page, 'ticket:HRB-36')).click();
+      http.expectOne('/api/calls/ticket%3AHRB-36/tick').flush("Ticked ticket:HRB-36 off the captain's list.\n");
+      http.expectOne('/api/sitrep').flush({ ...withTheTicket, tickets: [], quietTickets: [quietTicket(ticket)] });
+      await fixture.whenStable();
+
+      expect(text(page, '.sr-needs .sr-sub')).toBe('5 waiting · 27 steps open · 0 dealt with');
+      expect(texts(page, '.sr-stat__num')[0]).toBe('5');
+      expect(text(page, '.sr-view__count')).toBe('5');
+      expect(texts(page, '.sr-entry--quiet .sr-entry__title .sr-row__key')).toEqual(['HRB-36']);
+      expect(page.querySelector('.sr-entry:last-child')!.classList).toContain('sr-entry--quiet');
     });
   });
 

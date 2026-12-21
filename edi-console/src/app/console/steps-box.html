@@ -1,0 +1,77 @@
+@for (group of groups(); track group.heading) {
+  @if (group.heading) {
+    <div class="sr-entry__k">{{ group.heading }}</div>
+  }
+  <ol class="sr-box">
+    @for (step of group.steps; track step.call) {
+      <ng-container *ngTemplateOutlet="stepRow; context: { $implicit: step }" />
+    }
+  </ol>
+}
+@if (ticket(); as ticket) {
+  <ul class="sr-box__slices">
+    @for (slice of ticket.slices; track slice.task) {
+      <li class="sr-box__slice">
+        <span class="sr-box__name">{{ slice.name }}</span>
+        @if (slice.stillToBeMerged) {
+          <span class="sr-box__pending">still to merge</span>
+        }
+        <app-link-chips [links]="links()[slice.task]" />
+      </li>
+    }
+  </ul>
+} @else if (delivery(); as delivery) {
+  <app-link-chips [links]="links()[delivery.task]" />
+}
+@if (noteCount() > 0) {
+  <details class="sr-box__notes">
+    <summary>Good to know · {{ noteCount() === 1 ? '1 note' : noteCount() + ' notes' }}, nothing to tick</summary>
+    <ul>
+      @for (ofASlice of notes(); track $index) {
+        @for (note of ofASlice.notes; track $index) {
+          <li>
+            @if (ofASlice.slice) {
+              <span class="sr-box__from">{{ ofASlice.slice }}</span>{{ ' ' }}
+            }
+            {{ note }}
+          </li>
+        }
+      }
+    </ul>
+  </details>
+}
+
+<ng-template #stepRow let-step>
+  <li class="sr-box__step" [class.sr-box__step--done]="step.done">
+    <input
+      class="sr-tick sr-box__tick"
+      type="checkbox"
+      [checked]="step.done || isTickingOff(step)"
+      [disabled]="step.done || ticking() !== null"
+      [attr.aria-label]="step.done ? step.call + ' is done' : 'Tick ' + step.call + ' off the list'"
+      [attr.title]="step.done ? 'Done' : 'Tick this step off the list'"
+      (change)="tickStep.emit(step)"
+    />
+    @if (!ticket()) {
+      <span class="sr-box__no">{{ step.number }}</span>
+    }
+    <div class="sr-box__main">
+      <div class="sr-box__line">
+        @if (kindWordOf(step); as kind) {
+          <span class="sr-box__kind" [class.sr-box__kind--test]="step.kind === 'test'">{{ kind }}</span>
+        }
+        <span class="sr-box__text">{{ step.text }}</span>
+      </div>
+      @if (step.checklist.length) {
+        <ul class="sr-box__checklist">
+          @for (item of step.checklist; track $index) {
+            <li>{{ item }}</li>
+          }
+        </ul>
+      }
+      @if (sliceOf(step); as from) {
+        <div class="sr-box__from">{{ from }}</div>
+      }
+    </div>
+  </li>
+</ng-template>

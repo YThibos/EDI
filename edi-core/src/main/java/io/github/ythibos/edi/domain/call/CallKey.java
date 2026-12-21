@@ -3,6 +3,7 @@ package io.github.ythibos.edi.domain.call;
 import io.github.ythibos.edi.domain.AsciiCharacters;
 import io.github.ythibos.edi.domain.board.BoardId;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 public sealed interface CallKey {
@@ -11,6 +12,7 @@ public sealed interface CallKey {
     String REVIEW = "review:";
     String STEP = "step:";
     String STEPS = "steps:";
+    String TICKET = "ticket:";
     int MOST_BOARD_DIGITS = 18;
     int MOST_STEP_DIGITS = 3;
 
@@ -31,8 +33,15 @@ public sealed interface CallKey {
         if (written.startsWith(STEPS) && TaskId.isWritten(written.substring(STEPS.length()))) {
             return new OfTheSteps(new TaskId(written.substring(STEPS.length())));
         }
-        throw new IllegalArgumentException(
-                "A call on the captain's list is a D number, board:<number>, review:<task>, step:<task>:<number> or steps:<task>, such as D58: " + text);
+        if (written.startsWith(TICKET) && isWorkKey(written.substring(TICKET.length()))) {
+            return new OfATicket(WorkKey.parse(written.substring(TICKET.length())));
+        }
+        throw new IllegalArgumentException("A call on the captain's list is a D number, board:<number>, review:<task>, step:<task>:<number>, steps:<task>"
+                + " or ticket:<key>, such as D58: " + text);
+    }
+
+    private static boolean isWorkKey(String written) {
+        return WorkKey.opening(written).filter(key -> key.toString().equals(written)).isPresent();
     }
 
     private static boolean isStep(String written) {
@@ -90,6 +99,14 @@ public sealed interface CallKey {
         @Override
         public String toString() {
             return STEPS + task.value();
+        }
+    }
+
+    record OfATicket(WorkKey key) implements CallKey {
+
+        @Override
+        public String toString() {
+            return TICKET + key;
         }
     }
 }

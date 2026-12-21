@@ -54,6 +54,7 @@ public class TickACall {
         return switch (call) {
             case CallKey.OfAStep step -> closedStep(step, verbatim, actor);
             case CallKey.OfTheSteps steps -> closedSteps(steps, verbatim, actor);
+            case CallKey.OfATicket ticket -> closedTicket(ticket, verbatim, actor);
             case CallKey.OfADecision decision -> tickedOff(call, actor, () -> answered(decisions.get(decision.number()), call));
             case CallKey.OfABoard board -> tickedOff(call, actor, () -> roundAnswered(boards.get(board.board()).orElseThrow(() -> new UnknownCall(call)), call));
             case CallKey.OfAReview review -> tickedOff(call, actor, () -> settled(deliveries.of(review.task()).orElseThrow(() -> new UnknownCall(call)), call));
@@ -75,6 +76,13 @@ public class TickACall {
             stepsAfterLanding.closeEveryOpenStep(steps.task(), verbatim, actor);
             tickTheMergedRequestOf(steps.task(), actor);
             return steps;
+        });
+    }
+
+    private CallKey closedTicket(CallKey.OfATicket ticket, String verbatim, Actor actor) {
+        return transaction.execute(_ -> {
+            stepsAfterLanding.closeEveryOpenStepOfTheTicket(ticket.key(), verbatim, actor).forEach(slice -> tickTheMergedRequestOf(slice, actor));
+            return ticket;
         });
     }
 
