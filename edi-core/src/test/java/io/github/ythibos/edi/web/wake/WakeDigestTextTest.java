@@ -17,6 +17,7 @@ import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswerRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswered;
+import io.github.ythibos.edi.domain.event.DomainEvent.PrimaryTaskChanging;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceNotDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
@@ -229,6 +230,15 @@ class WakeDigestTextTest {
         assertThat(digest.text(delivery)).contains("1. fit-lamp: the captain answered on board 3 round 2: 1 prompt, and the captain ended the session,"
                 + " but its worker is gone, so nobody reads them; edi board show fit-lamp reads them, and edi worker relaunch fit-lamp brings the scout"
                 + " back to serve its board.\n");
+    }
+
+    @Test
+    void tellsThePrimaryWhyATaskItDidItselfIsChangingAgainAndToFinishItAgain() {
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, WakeRule.wakeFor(
+                new PrimaryTaskChanging(LAMP, "its base moved: origin/main moved to c0ffee1"), Actor.CORE).orElseThrow())), 0, 1, 0, PRESENT, true);
+
+        assertThat(digest.text(delivery)).contains("1. fit-lamp, the task you did yourself, is changing again because its base moved: origin/main moved to"
+                + " c0ffee1; bring its isolated copy up to date with commits on top, never by rewriting history, then run edi task finish fit-lamp again.\n");
     }
 
     @Test

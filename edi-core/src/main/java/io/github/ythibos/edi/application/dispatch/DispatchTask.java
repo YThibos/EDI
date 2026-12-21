@@ -14,7 +14,6 @@ import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.PlanStore;
-import io.github.ythibos.edi.adapter.store.PrimaryTaskStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.authority.CaptainsWordEvidence;
 import io.github.ythibos.edi.application.delivery.CloneRefreshes;
@@ -50,7 +49,6 @@ public class DispatchTask {
     private final TaskStore tasks;
     private final DispatchStore dispatches;
     private final TaskBranches branches;
-    private final PrimaryTaskStore primaryTasks;
     private final PlanStore plans;
     private final EventLog events;
     private final ProjectRegistry registry;
@@ -65,14 +63,13 @@ public class DispatchTask {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public DispatchTask(TaskStore tasks, DispatchStore dispatches, TaskBranches branches, PrimaryTaskStore primaryTasks, PlanStore plans, EventLog events, ProjectRegistry registry,
+    public DispatchTask(TaskStore tasks, DispatchStore dispatches, TaskBranches branches, PlanStore plans, EventLog events, ProjectRegistry registry,
             MachineProfile machine, DispatchRulesFile rulesFile, WorkerPlaces places, LaunchWorker launcher, CloneRefreshes refreshes,
             ResearchBeforeImplementation research, AwayLimit awayLimit, CaptainsWordEvidence captainsWord, Clock clock,
             TransactionTemplate transaction) {
         this.tasks = tasks;
         this.dispatches = dispatches;
         this.branches = branches;
-        this.primaryTasks = primaryTasks;
         this.plans = plans;
         this.events = events;
         this.registry = registry;
@@ -117,7 +114,6 @@ public class DispatchTask {
         Task task = tasks.get(reference);
         task.requireFreeToWork();
         requireUnblocked(task);
-        requireNotThePrimarysOwn(task);
         ProjectEntry project = registry.entryOf(TaskBranches.onlyProjectOf(task));
         WorkerSettings settings = machine.workers();
         DispatchRules rules = rulesFile.validatedAgainst(settings.models());
@@ -130,16 +126,9 @@ public class DispatchTask {
         Dispatch dispatch = earlier
                 .map(redone -> redispatch(redone, project, category, request, captainsOverride))
                 .orElseGet(() -> firstDispatch(task, project, category, request, captainsOverride));
-        places.requireNoLiveWorker(task.id());
+        places.requireNobodyServes(task.id());
         return new Dispatching(dispatch, places.roomOn(project), researchFirstFor(task, earlier.isPresent(), rules, category, request),
                 liftByItsPlan.map(PlanLift::plan));
-    }
-
-    private void requireNotThePrimarysOwn(Task task) {
-        if (primaryTasks.holds(task.id())) {
-            throw new Refusal(Rule.ONE_WORKER_PER_TASK, task.id() + " is the primary's own, taken with edi task take on the captain's word, so no worker"
-                    + " serves it; edi task finish hands it over.");
-        }
     }
 
     private void requireUnblocked(Task task) {

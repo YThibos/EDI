@@ -232,7 +232,7 @@ public class LaunchWorker {
         WorkerSettings settings = machine.workers();
         DispatchRules rules = rulesFile.validatedAgainst(settings.models());
         ChosenRoute route = rules.routeFor(task.intake().projects(), dispatch.category(), task.intake().size(), dispatch.captainsOverride());
-        places.requireNoLiveWorker(task.id());
+        places.requireNobodyServes(task.id());
         Worker earlier = workers.latestOf(task.id()).orElse(null);
         WorkerId worker = earlier == null ? WorkerId.first(task.id()) : earlier.id().next();
         SessionStart start = sessionStartFor(kind, task, earlier, project, answered);

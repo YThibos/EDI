@@ -817,7 +817,7 @@ public final class TestHome {
     }
 
     public WorkerPlaces workerPlaces() {
-        return new WorkerPlaces(workers, tasks, runsOfRecord(), runtime, processes);
+        return new WorkerPlaces(workers, tasks, primaryTasks, runsOfRecord(), runtime, processes);
     }
 
     public WorkerTokens workerTokens() {
@@ -830,7 +830,7 @@ public final class TestHome {
 
     public LaunchWorker launchWorkerOn(WorkerRuntime workerRuntime) {
         return new LaunchWorker(home, tasks, dispatches, workers, adoptions, boards, leaveTheOutageList(), events, registry, machineProfile(),
-                dispatchRulesFile(), isolatedCopies(), new WorkerPlaces(workers, tasks, runsOfRecord(), workerRuntime, processes), new WorkerBriefs(),
+                dispatchRulesFile(), isolatedCopies(), new WorkerPlaces(workers, tasks, primaryTasks, runsOfRecord(), workerRuntime, processes), new WorkerBriefs(),
                 writtenBriefs(), gatherBriefFacts(), resumeNotes(), new Handovers(git, resumeNotes(), runsOfRecord(), researchBeforeImplementation(), transaction),
                 workerTokens(), workerRuntime, pipeline, processes, machineBoot(), taskStages(), meters, clock, transaction);
     }
@@ -844,8 +844,8 @@ public final class TestHome {
     }
 
     public DispatchTask dispatchTask() {
-        return new DispatchTask(tasks, dispatches, taskBranches(), primaryTasks, plans(), events, registry, machineProfile(), dispatchRulesFile(), workerPlaces(), launchWorker(),
-                cloneRefreshes(), researchBeforeImplementation(), awayLimit(), captainsWord(), clock, transaction);
+        return new DispatchTask(tasks, dispatches, taskBranches(), plans(), events, registry, machineProfile(), dispatchRulesFile(), workerPlaces(),
+                launchWorker(), cloneRefreshes(), researchBeforeImplementation(), awayLimit(), captainsWord(), clock, transaction);
     }
 
     public LaunchDeferredDispatches launchDeferredDispatches() {
@@ -1161,8 +1161,8 @@ public final class TestHome {
     }
 
     public SteerWorker steerWorker() {
-        return new SteerWorker(tasks, workers, decisions, inbox, new BaseMoveSteerStore(jdbc), events, new InboxNotice(runtime), handoverStages(), clock,
-                transaction);
+        return new SteerWorker(tasks, workers, primaryTasks, decisions, inbox, new BaseMoveSteerStore(jdbc), events, new InboxNotice(runtime),
+                handoverStages(), clock, transaction);
     }
 
     public WorkerHooks workerHooks() {

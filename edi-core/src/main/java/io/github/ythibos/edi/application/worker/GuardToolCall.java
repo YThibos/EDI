@@ -158,9 +158,10 @@ public class GuardToolCall {
         if (call.asksTheCaptainWithItsAnswersGiven()) {
             return Optional.of(DIALOG_ANSWERED_AHEAD);
         }
-        return call.readsAFile()
-                ? secretRead(call.file(), secretsKeptFromThePrimary())
-                : shellRefusal(call, everyRegisteredBase(), secretsKeptFromThePrimary(), false);
+        if (call.readsAFile()) {
+            return secretRead(call.file(), secretsKeptFromThePrimary());
+        }
+        return call.runsAShellCommand() ? shellRefusal(call, everyRegisteredBase(), secretsKeptFromThePrimary(), false) : Optional.empty();
     }
 
     private HookAnswer answerToThePrimary(GuardRefusal refusal, CallingSession calling) {

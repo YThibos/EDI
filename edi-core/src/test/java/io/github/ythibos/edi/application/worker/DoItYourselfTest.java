@@ -9,6 +9,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.assertj.core.groups.Tuple;
@@ -18,8 +19,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
+import io.github.ythibos.edi.adapter.store.WakeStore.QueuedWake;
+import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.dispatch.DispatchRequest;
 import io.github.ythibos.edi.application.primary.TakeTaskItself.TakenTask;
+import io.github.ythibos.edi.application.worker.SteerWorker.StoredSteer;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.AnsweredQuestion;
 import io.github.ythibos.edi.domain.authority.CallingSession;
@@ -31,8 +35,14 @@ import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
+import io.github.ythibos.edi.domain.wake.Wake;
+import io.github.ythibos.edi.domain.wake.WakeKind;
+import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
@@ -154,13 +164,73 @@ class DoItYourselfTest {
         assertThatThrownBy(() -> home.finishTaskItself().finish(TaskReference.parse(LAMP.value()), Actor.PRIMARY)).isInstanceOf(Refusal.class);
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.WORKING);
 
-        FixtureRepository.at(taken.copy()).write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
-        Files.writeString(taken.taskDirectory().resolve("report.md"), "The lamp is fitted.\n\n## After the merge\n\nNothing.\n\nworked: 10:00 -> 10:30 = 0h30m\n");
-        opensTheDraftOf(taken);
-        home.finishTaskItself().finish(TaskReference.parse(LAMP.value()), Actor.PRIMARY);
+        finished(taken);
 
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.DELIVERED);
         assertThat(guarded(edit, session).reason()).startsWith(REFUSED + "the isolated copy of fit-lamp" + RULE);
+    }
+
+    @Test
+    void wakesThePrimaryOnceForEachMoveOfTheBaseUnderATaskItFinished() throws IOException {
+        CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
+        saidToDoItself(session, LAMP, 1);
+        finished(taken(session, LAMP));
+
+        assertThat(baseMovedPast(LAMP, "c0ffee1")).isEmpty();
+        assertThat(baseMovedPast(LAMP, "c0ffee1")).isEmpty();
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(primaryTaskChangingWakes()).extracting(Wake::detail).containsExactly("its base moved: origin/main moved to c0ffee1");
+
+        home.finishTaskItself().finish(TaskReference.parse(LAMP.value()), Actor.PRIMARY);
+        baseMovedPast(LAMP, "decade2");
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(primaryTaskChangingWakes()).extracting(Wake::detail)
+                .containsExactly("its base moved: origin/main moved to c0ffee1", "its base moved: origin/main moved to decade2");
+    }
+
+    @Test
+    void steersTheWorkerOfAWorkersTaskWhoseBaseMovesAndWakesNoPrimaryForIt() throws IOException {
+        Worker worker = dispatched(DOOR).launched().worker();
+        WorkerFixtures.opensTheDraftOf(home, worker);
+        home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "The door is fitted.");
+
+        assertThat(baseMovedPast(DOOR, "c0ffee1")).hasValueSatisfying(steer -> assertThat(steer.message().body()).contains("origin/main moved to c0ffee1"));
+        assertThat(home.tasks().get(DOOR).stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(primaryTaskChangingWakes()).isEmpty();
+    }
+
+    @Test
+    void launchesNoWorkerIntoATaskThePrimaryTookWhileItsDispatchWasDeferred() throws IOException {
+        WorkerFixtures.harnessWith(home, "capacity: 1");
+        Worker door = dispatched(DOOR).launched().worker();
+        assertThat(dispatched(LAMP).wasDeferred()).isTrue();
+        CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
+        saidToDoItself(session, LAMP, 1);
+        taken(session, LAMP);
+        WorkerFixtures.opensTheDraftOf(home, door);
+        home.recordStatus().report(door.id(), StatusState.DONE, null, null, "The door is fitted.");
+
+        assertThat(home.launchDeferredDispatches().launchWhereThereIsRoom()).isEmpty();
+
+        assertThat(home.workers().latestOf(LAMP)).isEmpty();
+        assertThat(home.eventTypesOf(LAMP)).doesNotContain("DeferredLaunchFailed");
+        assertThatThrownBy(() -> home.launchWorker().launch(home.dispatches().of(LAMP).orElseThrow(), "a place came free", Actor.CORE))
+                .isInstanceOf(Refusal.class).hasMessageContaining("fit-lamp is the primary's own");
+        assertThat(home.workers().latestOf(LAMP)).isEmpty();
+    }
+
+    @Test
+    void letsThePrimaryRepairARegistryItCannotReadAndStillGuardsTheCopiesOfTasks() throws IOException {
+        CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
+        Files.writeString(home.home().projectRegistry(), "projects: [ { name: harness\n");
+        Path doorsCopy = home.home().worktreeOf(HARNESS, DOOR);
+
+        assertThat(guarded(new ToolCall("Read", null, clone.resolve("README.md").toString(), clone), session)).isEqualTo(HookAnswer.PROCEED);
+        assertThat(guarded(new ToolCall("Edit", null, home.home().projectRegistry().toString(), directory), session)).isEqualTo(HookAnswer.PROCEED);
+        assertThat(guarded(new ToolCall("Write", null, doorsCopy.resolve("door.txt").toString(), doorsCopy), session).reason())
+                .startsWith(REFUSED + "the isolated copy of fit-door" + RULE);
     }
 
     @Test
@@ -269,10 +339,31 @@ class DoItYourselfTest {
                 Actor.PRIMARY);
     }
 
+    private void finished(TakenTask taken) throws IOException {
+        FixtureRepository.at(taken.copy()).write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
+        Files.writeString(taken.taskDirectory().resolve("report.md"), "The lamp is fitted.\n\n## After the merge\n\nNothing.\n\nworked: 10:00 -> 10:30 = 0h30m\n");
+        opensTheDraftOf(taken);
+        home.finishTaskItself().finish(TaskReference.parse(taken.task().value()), Actor.PRIMARY);
+    }
+
     private void opensTheDraftOf(TakenTask taken) throws IOException {
         ProjectEntry project = home.registry().entryOf(HARNESS);
         RegisteredForge forge = project.requireForge();
         home.forge(forge.repository().kind()).opensADraft(forge, taken.branch(), project.requireBase(), FixtureRepository.at(taken.copy()).head());
+    }
+
+    private Optional<StoredSteer> baseMovedPast(TaskId task, String targetCommit) {
+        WorkKey key = home.dispatches().of(task).orElseThrow().branch().workKey();
+        return home.steerWorker().baseMovedPast(task, key, new BaseBranch("main"), targetCommit, Actor.CORE, home.clock().now());
+    }
+
+    private List<Wake> primaryTaskChangingWakes() {
+        return home.wakes().unacknowledged().stream().map(QueuedWake::wake).filter(wake -> wake.kind() == WakeKind.PRIMARY_TASK_CHANGING).toList();
+    }
+
+    private DispatchOutcome dispatched(TaskId task) {
+        return home.dispatchTask().dispatch(TaskReference.parse(task.value()), new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), null, false),
+                CallingSession.UNNAMED, Actor.PRIMARY);
     }
 
     private CallingSession primarySessionIn(String... typed) {

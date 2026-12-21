@@ -93,8 +93,8 @@ public class TakeTaskItself {
         task.requireFreeToWork();
         task.transitions().move(task.stage(), takenByThePrimary(task));
         ProjectEntry project = registry.entryOf(TaskBranches.onlyProjectOf(task));
-        places.requireNoLiveWorker(id);
-        Dispatch dispatch = dispatches.of(id).orElseGet(() -> firstDispatchOf(task, project, category));
+        places.requireNobodyServes(id);
+        Dispatch dispatch = dispatches.of(id).map(Dispatch::undeferred).orElseGet(() -> firstDispatchOf(task, project, category));
         return new Taking(task, project, dispatch, baseOf(task, project));
     }
 

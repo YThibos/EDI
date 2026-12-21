@@ -12,8 +12,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.home.InvalidConfiguration;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
+import io.github.ythibos.edi.adapter.registry.UnreadableRegistry;
 import io.github.ythibos.edi.adapter.store.PrimaryTaskStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.authority.CaptainsWordEvidence;
@@ -54,8 +56,12 @@ public class PrimaryProjectChanges {
     }
 
     private Set<ChangedPlace> placesChangedBy(ToolCall call) {
-        List<ProjectEntry> projects = registry.entries();
-        return filesWrittenBy(call).stream().flatMap(file -> placeHolding(file, projects).stream()).collect(Collectors.toUnmodifiableSet());
+        List<Path> written = filesWrittenBy(call);
+        if (written.isEmpty()) {
+            return Set.of();
+        }
+        List<ProjectEntry> projects = registeredProjects();
+        return written.stream().flatMap(file -> placeHolding(file, projects).stream()).collect(Collectors.toUnmodifiableSet());
     }
 
     private List<Path> filesWrittenBy(ToolCall call) {
@@ -78,14 +84,20 @@ public class PrimaryProjectChanges {
         }
     }
 
-    private Optional<ChangedPlace> placeHolding(Path file, List<ProjectEntry> projects) {
-        return copyHolding(file, projects).or(() -> projectFolderHolding(file, projects));
+    private List<ProjectEntry> registeredProjects() {
+        try {
+            return registry.entries();
+        } catch (UnreadableRegistry | InvalidConfiguration unreadable) {
+            return List.of();
+        }
     }
 
-    private Optional<ChangedPlace> copyHolding(Path file, List<ProjectEntry> projects) {
-        return within(file, home.worktrees()).flatMap(inside -> projects.stream().map(entry -> entry.project().name())
-                .filter(name -> name.value().equals(inside.getName(0).toString())).findFirst()
-                .map(project -> copyOrFolder(project, inside)));
+    private Optional<ChangedPlace> placeHolding(Path file, List<ProjectEntry> projects) {
+        return copyHolding(file).or(() -> projectFolderHolding(file, projects));
+    }
+
+    private Optional<ChangedPlace> copyHolding(Path file) {
+        return within(file, home.worktrees()).flatMap(inside -> projectNamed(inside.getName(0).toString()).map(project -> copyOrFolder(project, inside)));
     }
 
     private static Optional<Path> within(Path file, Path folder) {
@@ -97,6 +109,10 @@ public class PrimaryProjectChanges {
         Path real = RealPaths.of(file);
         Path realFolder = RealPaths.of(folder);
         return real.startsWith(realFolder) ? Optional.of(realFolder.relativize(real)) : Optional.empty();
+    }
+
+    private static Optional<ProjectName> projectNamed(String folder) {
+        return ProjectName.isRegistryName(folder) ? Optional.of(new ProjectName(folder)) : Optional.empty();
     }
 
     private static ChangedPlace copyOrFolder(ProjectName project, Path inside) {
