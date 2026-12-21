@@ -90,7 +90,7 @@ public class SteerWorker {
         }
         handovers.changed(task, ChangeCause.BASE_MOVED, actor, at);
         String why = mergedInto(merged);
-        return storedForItsWorker(task, ChangeCause.BASE_MOVED, why, catchUpWithTheBaseAfter(why, merged, key), actor);
+        return storedForItsWorker(task, why, catchUpWithTheBaseAfter(why, merged, key), actor);
     }
 
     public Optional<StoredSteer> baseMovedPast(TaskId task, WorkKey key, BaseBranch target, String targetCommit, Actor actor, Instant at) {
@@ -99,12 +99,15 @@ public class SteerWorker {
         }
         handovers.changed(task, ChangeCause.BASE_MOVED, actor, at);
         String why = movedTo(target, targetCommit);
-        return storedForItsWorker(task, ChangeCause.BASE_MOVED, why, catchUpWithTheTarget(why, target, key), actor);
+        return storedForItsWorker(task, why, catchUpWithTheTarget(why, target, key), actor);
     }
 
     public Optional<StoredSteer> checksFailOn(TaskId task, MergeRequestAddress request, String head, Actor actor) {
+        if (primaryTasks.holds(task)) {
+            handovers.changed(task, ChangeCause.CHECKS_FAILED, actor, clock.now());
+        }
         String why = checksFailingOn(request, head);
-        return storedForItsWorker(task, ChangeCause.CHECKS_FAILED, why, fixTheChecksAfter(why), actor).map(stored -> changing(stored, actor));
+        return storedForItsWorker(task, why, fixTheChecksAfter(why), actor).map(stored -> changing(stored, actor));
     }
 
     public Steered announced(StoredSteer stored) {
@@ -123,21 +126,19 @@ public class SteerWorker {
         if (!handovers.changed(task, cause, actor, at)) {
             return Optional.empty();
         }
-        return storedForItsWorker(task, cause, cause.sentence(), doneAgainAfter(cause), actor);
+        return storedForItsWorker(task, cause.sentence(), doneAgainAfter(cause), actor);
     }
 
-    private Optional<StoredSteer> storedForItsWorker(TaskId task, ChangeCause cause, String why, String body, Actor actor) {
+    private Optional<StoredSteer> storedForItsWorker(TaskId task, String why, String body, Actor actor) {
         Optional<StoredSteer> stored = workers.latestOf(task).filter(worker -> !worker.isRetired()).map(worker -> stored(worker, body, null, actor));
         if (stored.isEmpty() && primaryTasks.holds(task)) {
-            toldThePrimary(task, cause, why, actor);
+            toldThePrimary(task, why);
         }
         return stored;
     }
 
-    private void toldThePrimary(TaskId task, ChangeCause cause, String why, Actor actor) {
-        Instant now = clock.now();
-        handovers.changed(task, cause, actor, now);
-        events.record(new PrimaryTaskChanging(task, why), Actor.CORE, now);
+    private void toldThePrimary(TaskId task, String why) {
+        events.record(new PrimaryTaskChanging(task, why), Actor.CORE, clock.now());
     }
 
     private StoredSteer changing(StoredSteer stored, Actor actor) {
