@@ -116,6 +116,44 @@ class FollowUpCarriageTest {
         assertThat(copy.root()).doesNotExist();
     }
 
+    @Test
+    void discardsAMergeOfTheBaseAddingContentOnTheFollowUpAnswerOnlyOnceAFollowUpTasksBranchHoldsItsContent() throws IOException {
+        FixtureRepository copy = mergedAfterTakingTheBaseInWithContentOfItsOwn();
+        CallingSession session = theCaptainChose(new OptionKey('A'));
+        home.clock().advance(Duration.ofMinutes(5));
+        FixtureRepository followUp = FixtureRepository.at(
+                DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("carry-chain", "harness", "HRN-4")).launched().worktree());
+        upstream.run("fetch", "--quiet", followUp.root().toString(), "feature/HRN-4:feature/HRN-4");
+
+        assertThatThrownBy(() -> home.discardWork().discard(new TaskReference.ById(LAMP), session, Actor.PRIMARY)).isInstanceOf(Refusal.class)
+                .hasMessageContaining("the captain chose to deliver " + copy.head().substring(0, 12))
+                .hasMessageContaining("neither origin/feature/HRN-4 holds them");
+        assertThat(copy.root()).isDirectory();
+
+        followUp.write("chain.txt", "iron\n").commit("HRN-4 Hang the chain");
+        upstream.run("fetch", "--quiet", followUp.root().toString(), "feature/HRN-4:feature/HRN-4");
+        home.discardWork().discard(new TaskReference.ById(LAMP), session, Actor.PRIMARY);
+
+        assertThat(copy.root()).doesNotExist();
+    }
+
+    private FixtureRepository mergedAfterTakingTheBaseInWithContentOfItsOwn() throws IOException {
+        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        DeliveryFixtures.deliveredAsADraft(home, dispatched);
+        upstream.run("fetch", "--quiet", copy.root().toString(), "HEAD");
+        String mergedHead = upstream.run("rev-parse", "FETCH_HEAD").strip();
+        upstream.write("bell.txt", "bronze\n").commit("Hang the bell");
+        copy.run("fetch", "--quiet", "origin");
+        copy.run("merge", "--quiet", "--no-ff", "--no-commit", "origin/main");
+        copy.write("chain.txt", "iron\n").commit("HRN-3 Merge origin/main into the branch");
+        upstream.run("merge", "--quiet", "--no-ff", "-m", "Merge the lamp", mergedHead);
+        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), upstream.head());
+        home.followMerges().watchTheOpenDrafts();
+        home.runtime().closeEveryWindow();
+        return copy;
+    }
+
     private FixtureRepository mergedWithALateCommit() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
