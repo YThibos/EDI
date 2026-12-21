@@ -330,9 +330,10 @@ class ConsoleApiTest {
         HttpResponse<String> week = send(HttpRequest.newBuilder(uri("/week")).GET());
         HttpResponse<String> landed = send(HttpRequest.newBuilder(uri("/landed")).GET());
         HttpResponse<String> task = send(HttpRequest.newBuilder(uri("/task/fit-lamp")).GET());
+        HttpResponse<String> taskTab = send(HttpRequest.newBuilder(uri("/task/fit-lamp/report")).GET());
 
-        assertThat(Stream.of(fleet, week, landed, task).map(HttpResponse::body)).allSatisfy(body -> assertThat(body).contains("<app-root></app-root>"));
-        Stream.of(console, signIn, fleet, week, landed, task).forEach(page -> {
+        assertThat(Stream.of(fleet, week, landed, task, taskTab).map(HttpResponse::body)).allSatisfy(body -> assertThat(body).contains("<app-root></app-root>"));
+        Stream.of(console, signIn, fleet, week, landed, task, taskTab).forEach(page -> {
             assertThat(page.statusCode()).isEqualTo(200);
             assertThat(page.headers().firstValue("Cache-Control")).contains("no-cache");
             assertThat(page.headers().firstValue("Last-Modified")).isEmpty();
@@ -485,6 +486,35 @@ class ConsoleApiTest {
         assertThat(noBrief.statusCode()).isEqualTo(404);
         assertThat(noBrief.body()).isEqualTo("cave-map has no brief yet.\n");
         assertThat(toTheWorker.statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void servesAFileOfATasksDirectoryReadOnlyToTheConsoleAndThePrimaryAndNothingOutsideIt() throws Exception {
+        String cookie = signedInCookie();
+        String worker = workerTokenFor("cave-survey");
+        Path taskDirectory = Files.createDirectories(home.resolve("data/tasks/cave-survey/evidence"));
+        Files.writeString(taskDirectory.resolve("chambers.txt"), "Three dry chambers.\n");
+        Files.writeString(taskDirectory.resolve("survey.md"), "# The survey\n\nAll dry.\n");
+        Files.writeString(home.resolve("config/secret.txt"), "not for the console\n");
+        Files.createSymbolicLink(taskDirectory.resolve("shortcut.txt"), home.resolve("config/secret.txt"));
+
+        HttpResponse<String> text = send(withTheCookie("/api/tasks/cave-survey/files/evidence/chambers.txt", cookie).GET());
+        HttpResponse<String> note = send(withTheCookie("/api/tasks/cave-survey/files/evidence/survey.md", cookie).GET());
+        HttpResponse<String> toThePrimary = send(withTheHomeToken("/api/tasks/cave-survey/files/evidence/chambers.txt", "text/plain").GET());
+        HttpResponse<String> toTheWorker = send(withToken(worker, "/api/tasks/cave-survey/files/evidence/chambers.txt", "text/plain").GET());
+        HttpResponse<String> throughALink = send(withTheCookie("/api/tasks/cave-survey/files/evidence/shortcut.txt", cookie).GET());
+        HttpResponse<String> missing = send(withTheCookie("/api/tasks/cave-survey/files/evidence/none.txt", cookie).GET());
+
+        assertThat(text.statusCode()).isEqualTo(200);
+        assertThat(text.body()).isEqualTo("Three dry chambers.\n");
+        assertThat(text.headers().firstValue("Content-Type")).hasValueSatisfying(type -> assertThat(type).startsWith("text/plain"));
+        assertThat(text.headers().firstValue("Content-Security-Policy")).hasValueSatisfying(policy -> assertThat(policy).startsWith("sandbox; default-src 'none'"));
+        assertThat(note.body()).contains("<h1 id=\"the-survey\">The survey</h1>");
+        assertThat(toThePrimary.statusCode()).isEqualTo(200);
+        assertThat(toTheWorker.statusCode()).isEqualTo(403);
+        assertThat(throughALink.statusCode()).isEqualTo(403);
+        assertThat(throughALink.body()).isEqualTo("evidence/shortcut.txt leaves the directory of cave-survey; the console serves only the task's own files.\n");
+        assertThat(missing.statusCode()).isEqualTo(404);
     }
 
     @Test

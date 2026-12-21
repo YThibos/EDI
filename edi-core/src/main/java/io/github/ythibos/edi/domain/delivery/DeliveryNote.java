@@ -7,14 +7,15 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goodToKnow, String landingOrder, boolean hasTheSectionAfterLanding,
-        List<String> linesOutsideTheStepsFormat, List<String> headingAnchors) {
+        List<String> linesOutsideTheStepsFormat, List<String> headingAnchors, String anchorOfTheSteps) {
 
     public static final String AFTER_THE_MERGE_HEADING = "After the merge";
     public static final String GOOD_TO_KNOW_HEADING = "Good to know after the merge";
     public static final String NO_STEPS_LINE = "Nothing.";
-    public static final DeliveryNote BLANK = new DeliveryNote(List.of(), List.of(), null, false, List.of(), List.of());
+    public static final DeliveryNote BLANK = new DeliveryNote(List.of(), List.of(), null, false, List.of(), List.of(), null);
 
     private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s(.*)$");
     private static final Pattern LIST_ITEM = Pattern.compile("^\\s{0,3}(?:[-*+]|\\d{1,3}[.)])\\s(.*)$");
@@ -36,9 +37,10 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
         List<Section> sections = sectionsOf(markdown.lines().toList());
         List<String> content = sectionHeaded(sections, STEPS_HEADINGS::contains).stream().filter(line -> !line.isBlank()).toList();
         StepsSection steps = StepsSection.read(saysNothing(content) ? List.of() : content);
+        List<String> anchors = anchorsOf(sections);
         return new DeliveryNote(steps.steps(), itemsIn(withoutFences(sectionHeaded(sections, GOOD_TO_KNOW_TITLE::equals))),
                 landingOrderIn(withoutFences(sectionHeaded(sections, title -> title.contains(ORDER_HEADING)))), !content.isEmpty(), steps.linesOutsideTheFormat(),
-                anchorsOf(sections));
+                anchors, anchorOfTheSteps(sections, anchors));
     }
 
     public boolean statesTheStepsAfterLanding() {
@@ -122,6 +124,11 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
     private static List<String> anchorsOf(List<Section> sections) {
         HeadingAnchors anchors = new HeadingAnchors();
         return sections.stream().map(section -> anchors.anchorOfTheNext(section.title())).toList();
+    }
+
+    private static String anchorOfTheSteps(List<Section> sections, List<String> anchors) {
+        return IntStream.range(0, sections.size()).filter(index -> STEPS_HEADINGS.contains(sections.get(index).title())).mapToObj(anchors::get).findFirst()
+                .orElse(null);
     }
 
     private record Section(String title, int level, List<String> body) {

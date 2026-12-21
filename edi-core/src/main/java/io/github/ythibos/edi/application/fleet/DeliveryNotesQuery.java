@@ -28,10 +28,6 @@ public class DeliveryNotesQuery {
         return notes;
     }
 
-    public Path noteFileOf(TaskId task) {
-        return home.taskDirectory(task).resolve(TaskLinksQuery.REPORT);
-    }
-
     public DeliveryNote noteOf(TaskId task) {
         Path note = noteFileOf(task);
         if (!Files.isRegularFile(note)) {
@@ -42,5 +38,9 @@ public class DeliveryNotesQuery {
         } catch (IOException unreadable) {
             return DeliveryNote.BLANK;
         }
+    }
+
+    private Path noteFileOf(TaskId task) {
+        return home.taskDirectory(task).resolve(TaskLinksQuery.REPORT);
     }
 }

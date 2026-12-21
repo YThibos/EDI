@@ -214,7 +214,7 @@ class DeliveryNoteTest {
     void findsNothingInANoteWithoutEitherSection() {
         DeliveryNote note = DeliveryNote.of("# Delivery note\n\n## What changed\n\n- The lamp is fitted.\n\nworked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m\n");
 
-        assertThat(note).isEqualTo(new DeliveryNote(List.of(), List.of(), null, false, List.of(), List.of("delivery-note", "what-changed")));
+        assertThat(note).isEqualTo(new DeliveryNote(List.of(), List.of(), null, false, List.of(), List.of("delivery-note", "what-changed"), null));
     }
 
     @Test
@@ -388,5 +388,12 @@ class DeliveryNoteTest {
         DeliveryNote note = DeliveryNote.of("# Delivery note\n\n## What's new: the `lamp`\n\n## Evidence\n\n## Evidence\n\n```\n# not a heading\n```\n");
 
         assertThat(note.headingAnchors()).containsExactly("delivery-note", "whats-new-the-lamp", "evidence", "evidence-1");
+    }
+
+    @Test
+    void namesTheAnchorOfTheHeadingOfItsStepsAfterTheMerge() {
+        DeliveryNote note = DeliveryNote.of("# Delivery note\n\n## Evidence\n\n## Steps that remain after the merge\n\n- Run `edi up`.\n");
+
+        assertThat(note.anchorOfTheSteps()).isEqualTo("steps-that-remain-after-the-merge");
     }
 }

@@ -1,11 +1,14 @@
 package io.github.ythibos.edi.web;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.IntStream;
 
+import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
+import io.github.ythibos.edi.application.fleet.TaskFiles;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.board.BoardBinding;
@@ -26,7 +29,9 @@ import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.testing.BoardRounds;
 import io.github.ythibos.edi.testing.Cards;
 import io.github.ythibos.edi.testing.ManualClock;
+import io.github.ythibos.edi.web.console.FileAddresses;
 import io.github.ythibos.edi.web.console.SitrepConsolePresenter;
+import io.github.ythibos.edi.web.console.StepTextPresenter;
 import io.github.ythibos.edi.web.decision.DecisionLines;
 import io.github.ythibos.edi.web.personality.PersonalityText;
 import io.github.ythibos.edi.web.presence.PresenceWords;
@@ -71,8 +76,19 @@ public final class PresenterFixtures {
         return new CaptainReportPresenter(presenceWords());
     }
 
+    public static final Path INVENTED_HOME = Path.of("/srv/edi-home");
+    public static final Path INVENTED_USER_HOME = Path.of("/srv/captain");
+
     public static SitrepConsolePresenter sitrepConsolePresenter() {
-        return new SitrepConsolePresenter(presenceWords());
+        return sitrepConsolePresenter(new EdiHome(INVENTED_HOME));
+    }
+
+    public static SitrepConsolePresenter sitrepConsolePresenter(EdiHome home) {
+        return new SitrepConsolePresenter(presenceWords(), stepTextPresenter(home, ""));
+    }
+
+    public static StepTextPresenter stepTextPresenter(EdiHome home, String wslDistribution) {
+        return new StepTextPresenter(new TaskFiles(home), new FileAddresses(wslDistribution, INVENTED_USER_HOME));
     }
 
     public static Task lantern() {
