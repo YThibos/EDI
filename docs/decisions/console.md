@@ -55,7 +55,7 @@ Opening the page from the core works however the session started, and the store'
 - Good: an answer given anywhere shows on an open console within a moment, a console update shows at the next load, and the page appears without copying a link.
 - Bad: a user of the machine who reads the hand-off address from the process list and follows it before the captain's browser does gets the sign-in link; the captain's browser then shows that the page was opened already, so the theft does not go unnoticed.
 - Bad: a core restarted within the two minutes forgets its hand-offs, and an address opened after the restart leads nowhere.
-- Bad: a core started without `WSL_DISTRO_NAME`, as a systemd unit may be, builds the plain Linux `file:` address on WSL too, which a Windows browser cannot open, until `edi.console.wsl-distribution` names the distribution.
+- Bad: a core started without `WSL_DISTRO_NAME`, as a systemd unit may be, builds the plain Linux `file:` address on WSL too, which a Windows browser cannot open, unless the machine profile's `console.wslDistribution` names the distribution, which covers that start.
 - Bad: the build needs Node to compile the console, a busy fleet makes every open page read the sitrep once per event, and a session start waits up to 15 seconds for the browser.
 
 ## When to revisit
@@ -85,4 +85,4 @@ When the console must run without the core, more than a few pages stay open, the
 - 03/12/2026: the sitrep page tells the core when the captain looks at it, on opening, on focus and on coming back into view, so his last look is recorded (EDI-90).
 - 07/12/2026: a request chip names the step or stages its run of record is at work in, so where EDI validates it names the validation's stages (EDI-149).
 - 17/12/2026: a merge with 16 steps after it raised 16 notifications, so a merged delivery raises one for all its steps (EDI-396).
-- 21/12/2026: a step after a merge had to point the captain to a section of its note or to a file, and no address opened either, so the note's headings carry anchors, the task panel names its tab in its address, and the console serves a file of a task's directory; the core reads the distribution's name again, only to build an address the captain copies (EDI-398).
+- 21/12/2026: a step after a merge had to point the captain to a section of its note or to a file, and no address opened either, so the note's headings carry anchors, the task panel names its tab in its address, and the console serves a file of a task's directory; the core reads the distribution's name again, from the machine profile or else from WSL, only to build an address the captain copies (EDI-398).

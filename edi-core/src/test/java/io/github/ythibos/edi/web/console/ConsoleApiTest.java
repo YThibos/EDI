@@ -41,6 +41,7 @@ import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.worker.WorkerTokens;
 import io.github.ythibos.edi.domain.branch.BranchKind;
 import io.github.ythibos.edi.domain.branch.BranchName;
+import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
@@ -486,6 +487,20 @@ class ConsoleApiTest {
         assertThat(noBrief.statusCode()).isEqualTo(404);
         assertThat(noBrief.body()).isEqualTo("cave-map has no brief yet.\n");
         assertThat(toTheWorker.statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void givesEachHeadingOfAServedNoteTheAnchorItsDeliveryNoteNames() throws Exception {
+        String cookie = signedInCookie();
+        post(withTheHomeToken("/api/tasks", TEXT), "{\"id\":\"cave-notes\",\"kind\":\"scout\",\"projects\":[\"harness\"],\"title\":\"Note the caves\"}");
+        String written = "# Evidence from [the _first_ run](https://ci.example.org/7)\n\n## The _quick_ build\n\n## Evidence ##\n\n## The `snake_case` lamp\n";
+        Files.writeString(Files.createDirectories(home.resolve("data/tasks/cave-notes")).resolve("report.md"), written);
+
+        HttpResponse<String> shown = send(withTheCookie("/api/tasks/cave-notes/pages/report", cookie).header("Accept", "text/html").GET());
+
+        List<String> anchors = List.of("evidence-from-the-first-run", "the-quick-build", "evidence", "the-snake_case-lamp");
+        assertThat(DeliveryNote.of(written).headingAnchors()).isEqualTo(anchors);
+        assertThat(Pattern.compile("<h[1-6] id=\"([^\"]*)\">").matcher(shown.body()).results().map(heading -> heading.group(1))).containsExactlyElementsOf(anchors);
     }
 
     @Test

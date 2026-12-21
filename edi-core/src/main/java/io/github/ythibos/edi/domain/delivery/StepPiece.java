@@ -9,7 +9,7 @@ public sealed interface StepPiece {
 
     record Code(String code) implements StepPiece {
 
-        private static final Pattern PATH_ON_THE_MACHINE = Pattern.compile("(?:/|~/)[^\\s/]+(?:/[^\\s/]*)+");
+        private static final Pattern PATH_ON_THE_MACHINE = Pattern.compile("~/[^\\s/]+(?:/[^\\s/]*)*|/[^\\s/]+(?:/[^\\s/]*)+");
 
         public boolean namesAPathOnTheMachine() {
             return PATH_ON_THE_MACHINE.matcher(code).matches();

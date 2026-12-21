@@ -391,6 +391,16 @@ class DeliveryNoteTest {
     }
 
     @Test
+    void namesTheAnchorOfAHeadingByItsTextWithoutItsInlineMarkup() {
+        DeliveryNote note = DeliveryNote.of("# Evidence from [the _first_ run](https://ci.example.org/7)\n\n## The _quick_ build\n\n## Evidence ##\n\n"
+                + "## The `snake_case` lamp\n\n## After the merge ##\n\n- Run `edi up`.\n");
+
+        assertThat(note.headingAnchors()).containsExactly("evidence-from-the-first-run", "the-quick-build", "evidence", "the-snake_case-lamp", "after-the-merge");
+        assertThat(note.anchorOfTheSteps()).isEqualTo("after-the-merge");
+        assertThat(note.hasTheSectionAfterLanding()).isTrue();
+    }
+
+    @Test
     void namesTheAnchorOfTheHeadingOfItsStepsAfterTheMerge() {
         DeliveryNote note = DeliveryNote.of("# Delivery note\n\n## Evidence\n\n## Steps that remain after the merge\n\n- Run `edi up`.\n");
 

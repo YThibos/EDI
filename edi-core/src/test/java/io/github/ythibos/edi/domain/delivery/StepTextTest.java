@@ -52,12 +52,12 @@ class StepTextTest {
 
     @Test
     void readsCodeSpansAndKnowsWhichNameAPathOnTheMachine() {
-        assertThat(StepText.piecesOf("Do: Run `edi up` and keep ``/srv/edi/a`b.txt`` and `~/notes/lamp.txt` and `config/lamp.yml`."))
+        assertThat(StepText.piecesOf("Do: Run `edi up` and keep ``/srv/edi/a`b.txt``, `~/notes/lamp.txt`, `~/lamp.log`, `/srv` and `config/lamp.yml`."))
                 .filteredOn(Code.class::isInstance)
                 .map(Code.class::cast)
                 .extracting(Code::code, Code::namesAPathOnTheMachine)
                 .containsExactly(tuple("edi up", false), tuple("/srv/edi/a`b.txt", true),
-                        tuple("~/notes/lamp.txt", true), tuple("config/lamp.yml", false));
+                        tuple("~/notes/lamp.txt", true), tuple("~/lamp.log", true), tuple("/srv", false), tuple("config/lamp.yml", false));
     }
 
     @Test

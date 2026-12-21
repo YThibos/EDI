@@ -6,7 +6,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.IntStream;
 
+import org.springframework.mock.env.MockEnvironment;
+
 import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.TaskFiles;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
@@ -87,8 +90,12 @@ public final class PresenterFixtures {
         return new SitrepConsolePresenter(presenceWords(), stepTextPresenter(home, ""));
     }
 
-    public static StepTextPresenter stepTextPresenter(EdiHome home, String wslDistribution) {
-        return new StepTextPresenter(new TaskFiles(home), new FileAddresses(wslDistribution, INVENTED_USER_HOME));
+    public static StepTextPresenter stepTextPresenter(EdiHome home, String systemsWslDistribution) {
+        return new StepTextPresenter(new TaskFiles(home), fileAddresses(home, systemsWslDistribution));
+    }
+
+    public static FileAddresses fileAddresses(EdiHome home, String systemsWslDistribution) {
+        return new FileAddresses(new MachineProfile(home), new MockEnvironment().withProperty("WSL_DISTRO_NAME", systemsWslDistribution), INVENTED_USER_HOME);
     }
 
     public static Task lantern() {

@@ -128,6 +128,10 @@ public class MachineProfile {
         return console == null || !Boolean.FALSE.equals(console.openSitrepAtSessionStart());
     }
 
+    public Optional<String> wslDistribution() {
+        return Optional.ofNullable(document().console()).map(ConsoleSection::wslDistribution).map(String::strip).filter(name -> !name.isEmpty());
+    }
+
     public boolean namesATracker() {
         return document().tracker() != null;
     }
@@ -342,7 +346,7 @@ public class MachineProfile {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record ConsoleSection(Boolean openSitrepAtSessionStart) {
+    record ConsoleSection(Boolean openSitrepAtSessionStart, String wslDistribution) {
     }
 
     private record ReadProfile(String content, ProfileDocument document) {

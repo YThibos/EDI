@@ -9,11 +9,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
+import org.commonmark.node.AbstractVisitor;
+import org.commonmark.node.Code;
 import org.commonmark.node.Heading;
+import org.commonmark.node.Text;
 import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.AttributeProvider;
 import org.commonmark.renderer.html.HtmlRenderer;
-import org.commonmark.renderer.text.TextContentRenderer;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -53,7 +55,6 @@ class TaskPagesController {
     private final TaskStore tasks;
     private final TaskFiles files;
     private final Parser markdown = Parser.builder().build();
-    private final TextContentRenderer headingText = TextContentRenderer.builder().build();
     private final HtmlRenderer renderer = HtmlRenderer.builder().escapeHtml(true).sanitizeUrls(true).attributeProviderFactory(_ -> anchored()).build();
 
     TaskPagesController(EdiHome home, TaskStore tasks, TaskFiles files) {
@@ -124,9 +125,26 @@ class TaskPagesController {
         HeadingAnchors anchors = new HeadingAnchors();
         return (node, _, attributes) -> {
             if (node instanceof Heading heading) {
-                attributes.put("id", anchors.anchorOfTheNext(headingText.render(heading)));
+                attributes.put("id", anchors.anchorOfTheNext(textOf(heading)));
             }
         };
+    }
+
+    private static String textOf(Heading heading) {
+        StringBuilder text = new StringBuilder();
+        heading.accept(new AbstractVisitor() {
+
+            @Override
+            public void visit(Text literal) {
+                text.append(literal.getLiteral());
+            }
+
+            @Override
+            public void visit(Code code) {
+                text.append(code.getLiteral());
+            }
+        });
+        return text.toString();
     }
 
     private static String extensionOf(Path file) {
