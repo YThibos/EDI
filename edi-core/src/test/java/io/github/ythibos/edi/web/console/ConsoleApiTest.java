@@ -493,14 +493,17 @@ class ConsoleApiTest {
     void givesEachHeadingOfAServedNoteTheAnchorItsDeliveryNoteNames() throws Exception {
         String cookie = signedInCookie();
         post(withTheHomeToken("/api/tasks", TEXT), "{\"id\":\"cave-notes\",\"kind\":\"scout\",\"projects\":[\"harness\"],\"title\":\"Note the caves\"}");
-        String written = "# Evidence from [the _first_ run](https://ci.example.org/7)\n\n## The _quick_ build\n\n## Evidence ##\n\n## The `snake_case` lamp\n";
+        String written = "# Evidence from [the _first_ run](https://ci.example.org/7)\n\n## The _quick_ build\n\n## Evidence ##\n\n## The `snake_case` lamp\n\n"
+                + "## Changes to _config.yml\n\n## \\_raw\\_\n\n## Press <kbd>Ctrl</kbd>\n\nEvidence\n--------\n\n## Evidence\n";
         Files.writeString(Files.createDirectories(home.resolve("data/tasks/cave-notes")).resolve("report.md"), written);
 
         HttpResponse<String> shown = send(withTheCookie("/api/tasks/cave-notes/pages/report", cookie).header("Accept", "text/html").GET());
 
-        List<String> anchors = List.of("evidence-from-the-first-run", "the-quick-build", "evidence", "the-snake_case-lamp");
+        List<String> anchors = List.of("evidence-from-the-first-run", "the-quick-build", "evidence", "the-snake_case-lamp", "changes-to-configyml", "raw",
+                "press-kbdctrlkbd", "evidence-1");
         assertThat(DeliveryNote.of(written).headingAnchors()).isEqualTo(anchors);
         assertThat(Pattern.compile("<h[1-6] id=\"([^\"]*)\">").matcher(shown.body()).results().map(heading -> heading.group(1))).containsExactlyElementsOf(anchors);
+        assertThat(shown.body()).contains("<h2>Evidence</h2>");
     }
 
     @Test

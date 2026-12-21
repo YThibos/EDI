@@ -5,14 +5,13 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-import org.commonmark.node.AbstractVisitor;
-import org.commonmark.node.Code;
 import org.commonmark.node.Heading;
-import org.commonmark.node.Text;
+import org.commonmark.parser.IncludeSourceSpans;
 import org.commonmark.parser.Parser;
 import org.commonmark.renderer.html.AttributeProvider;
 import org.commonmark.renderer.html.HtmlRenderer;
@@ -29,6 +28,7 @@ import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.fleet.TaskFiles;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.HeadingAnchors;
+import io.github.ythibos.edi.domain.delivery.HeadingLine;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.web.access.Caller;
 
@@ -54,8 +54,7 @@ class TaskPagesController {
     private final EdiHome home;
     private final TaskStore tasks;
     private final TaskFiles files;
-    private final Parser markdown = Parser.builder().build();
-    private final HtmlRenderer renderer = HtmlRenderer.builder().escapeHtml(true).sanitizeUrls(true).attributeProviderFactory(_ -> anchored()).build();
+    private final Parser markdown = Parser.builder().includeSourceSpans(IncludeSourceSpans.BLOCKS).build();
 
     TaskPagesController(EdiHome home, TaskStore tasks, TaskFiles files) {
         this.home = home;
@@ -118,33 +117,25 @@ class TaskPagesController {
     }
 
     private String rendered(String title, Path note) {
-        return document(title, renderer.render(markdown.parse(contentOf(note))));
+        String content = contentOf(note);
+        return document(title, rendererAnchoring(content.lines().toList()).render(markdown.parse(content)));
     }
 
-    private AttributeProvider anchored() {
+    private static HtmlRenderer rendererAnchoring(List<String> lines) {
+        return HtmlRenderer.builder().escapeHtml(true).sanitizeUrls(true).attributeProviderFactory(_ -> anchored(lines)).build();
+    }
+
+    private static AttributeProvider anchored(List<String> lines) {
         HeadingAnchors anchors = new HeadingAnchors();
         return (node, _, attributes) -> {
             if (node instanceof Heading heading) {
-                attributes.put("id", anchors.anchorOfTheNext(textOf(heading)));
+                headingLineOf(heading, lines).ifPresent(line -> attributes.put("id", anchors.anchorOfTheNext(line.title())));
             }
         };
     }
 
-    private static String textOf(Heading heading) {
-        StringBuilder text = new StringBuilder();
-        heading.accept(new AbstractVisitor() {
-
-            @Override
-            public void visit(Text literal) {
-                text.append(literal.getLiteral());
-            }
-
-            @Override
-            public void visit(Code code) {
-                text.append(code.getLiteral());
-            }
-        });
-        return text.toString();
+    private static Optional<HeadingLine> headingLineOf(Heading heading, List<String> lines) {
+        return heading.getSourceSpans().stream().findFirst().flatMap(span -> HeadingLine.read(lines.get(span.getLineIndex())));
     }
 
     private static String extensionOf(Path file) {

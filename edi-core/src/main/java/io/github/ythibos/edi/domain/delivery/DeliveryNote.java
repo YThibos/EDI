@@ -3,9 +3,9 @@ package io.github.ythibos.edi.domain.delivery;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
-import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
@@ -18,10 +18,6 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
     public static final String NO_STEPS_LINE = "Nothing.";
     public static final DeliveryNote BLANK = new DeliveryNote(List.of(), List.of(), null, false, List.of(), List.of(), null);
 
-    private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s(.*)$");
-    private static final Pattern CLOSING_HASHES = Pattern.compile("(?:^|\\s+)#+\\s*$");
-    private static final Pattern INLINE_MARKUP = Pattern.compile(
-            "(?<!`)(`+)(?!`)(.+?)(?<!`)\\1(?!`)|!?\\[([^\\]]*)\\]\\([^)]*\\)|(?<![\\p{L}\\p{N}])_+|_+(?![\\p{L}\\p{N}])");
     private static final Pattern LIST_ITEM = Pattern.compile("^\\s{0,3}(?:[-*+]|\\d{1,3}[.)])\\s(.*)$");
     private static final Pattern WORKED_LINE_START = Pattern.compile("^worked:\\s");
     private static final String WORKED_ARROW = "->";
@@ -56,30 +52,15 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
         Section current = null;
         CodeFence fence = new CodeFence();
         for (String line : lines) {
-            Matcher heading = HEADING.matcher(line);
-            if (fence.read(line) == CodeFence.Line.TEXT && heading.matches()) {
-                current = new Section(textOf(heading.group(2)).strip().toLowerCase(Locale.ROOT), heading.group(1).length(), new ArrayList<>());
+            Optional<HeadingLine> heading = fence.read(line) == CodeFence.Line.TEXT ? HeadingLine.read(line) : Optional.empty();
+            if (heading.isPresent()) {
+                current = new Section(heading.get().title().toLowerCase(Locale.ROOT), heading.get().level(), new ArrayList<>());
                 sections.add(current);
             } else if (current != null) {
                 current.body().add(line);
             }
         }
         return sections;
-    }
-
-    private static String textOf(String heading) {
-        return withoutInlineMarkup(CLOSING_HASHES.matcher(heading).replaceFirst(""));
-    }
-
-    private static String withoutInlineMarkup(String text) {
-        return INLINE_MARKUP.matcher(text).replaceAll(markup -> Matcher.quoteReplacement(textOfTheMarkup(markup)));
-    }
-
-    private static String textOfTheMarkup(MatchResult markup) {
-        if (markup.group(2) != null) {
-            return markup.group(2);
-        }
-        return markup.group(3) != null ? withoutInlineMarkup(markup.group(3)) : "";
     }
 
     private static List<String> sectionHeaded(List<Section> sections, Predicate<String> isTheTitle) {
