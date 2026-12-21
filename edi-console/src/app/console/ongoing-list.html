@@ -1,5 +1,8 @@
 <div class="sr-panel">
   <div class="sr-rows">
+    @for (plan of plans(); track plan.key) {
+      <app-plan-row [plan]="plan" [workerQuestions]="workerQuestions()" [generated]="generated()" />
+    }
     @for (ongoing of tasks(); track ongoing.task) {
       <div class="sr-row">
         <div class="sr-row__main">
@@ -27,7 +30,8 @@
         }
         <span class="sr-badge" [class]="'sr-badge--' + toneOf(ongoing.state)"><span class="sr-badge__dot"></span>{{ ongoing.state }}</span>
       </div>
-    } @empty {
+    }
+    @if (tasks().length === 0 && plans().length === 0) {
       <div class="sr-empty">Nothing is underway.</div>
     }
   </div>

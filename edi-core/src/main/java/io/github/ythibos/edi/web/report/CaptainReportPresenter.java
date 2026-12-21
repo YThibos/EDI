@@ -5,6 +5,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -18,7 +19,10 @@ import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.application.fleet.ParkedTask;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.decision.Decision;
+import io.github.ythibos.edi.domain.plan.PlanStandings;
+import io.github.ythibos.edi.domain.plan.SliceStanding;
 import io.github.ythibos.edi.domain.task.Task;
+import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.HeavyRuns;
 import io.github.ythibos.edi.web.presence.PresenceWords;
 import io.github.ythibos.edi.web.text.TextPresenter;
@@ -115,10 +119,30 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
     }
 
     private static List<ReportItem> ongoingItems(FleetSnapshot fleet) {
-        return fleet.ongoing().stream()
+        return Stream.concat(fleet.plans().stream().map(standings -> planItem(standings, fleet)), ongoingTaskItems(fleet)).toList();
+    }
+
+    private static ReportItem planItem(PlanStandings standings, FleetSnapshot fleet) {
+        return new ReportItem(new ProjectSet(List.of(standings.plan().heading().project().value())),
+                WaitingWords.plan(standings) + changingSlices(standings, fleet));
+    }
+
+    private static String changingSlices(PlanStandings standings, FleetSnapshot fleet) {
+        return standings.slices().stream()
+                .flatMap(standing -> changingSlice(standing, fleet).stream())
+                .map(words -> " - " + words)
+                .collect(Collectors.joining());
+    }
+
+    private static Optional<String> changingSlice(SliceStanding standing, FleetSnapshot fleet) {
+        TaskId task = standing.task().id();
+        return fleet.whyChanging(task).map(why -> "slice " + standing.slice().number() + " " + WaitingWords.changing(why, fleet.comingBackOf(task)));
+    }
+
+    private static Stream<ReportItem> ongoingTaskItems(FleetSnapshot fleet) {
+        return fleet.ongoingOutsideThePlans().stream()
                 .map(ongoing -> new ReportItem(ProjectSet.of(ongoing.task()),
-                        WaitingWords.ongoing(ongoing.task().intake().title(), ongoing) + comingBack(fleet, ongoing)))
-                .toList();
+                        WaitingWords.ongoing(ongoing.task().intake().title(), ongoing) + comingBack(fleet, ongoing)));
     }
 
     private static String comingBack(FleetSnapshot fleet, OngoingTask ongoing) {

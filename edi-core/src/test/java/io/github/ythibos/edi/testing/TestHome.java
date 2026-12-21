@@ -36,6 +36,7 @@ import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.runtime.ClaudeLoginFiles;
 import io.github.ythibos.edi.adapter.runtime.ClaudeSessions;
 import io.github.ythibos.edi.adapter.store.AdoptionStore;
+import io.github.ythibos.edi.adapter.store.PrimaryTaskStore;
 import io.github.ythibos.edi.adapter.store.BaseMoveSteerStore;
 import io.github.ythibos.edi.adapter.store.BoardStore;
 import io.github.ythibos.edi.adapter.store.CallTickStore;
@@ -139,6 +140,7 @@ import io.github.ythibos.edi.application.dispatch.ResearchFirstPilot;
 import io.github.ythibos.edi.application.dispatch.ResumeNotes;
 import io.github.ythibos.edi.application.dispatch.RewriteBrief;
 import io.github.ythibos.edi.application.dispatch.RoomForAWorker;
+import io.github.ythibos.edi.application.dispatch.TaskBranches;
 import io.github.ythibos.edi.application.dispatch.WorkerPlaces;
 import io.github.ythibos.edi.application.dispatch.WorktreeHooks;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
@@ -174,6 +176,7 @@ import io.github.ythibos.edi.application.presence.NoticeTheUnreadableCalendar;
 import io.github.ythibos.edi.application.presence.NotifyTheCaptain;
 import io.github.ythibos.edi.application.presence.PresenceQuery;
 import io.github.ythibos.edi.application.primary.CheckTheSessionAnchor;
+import io.github.ythibos.edi.application.primary.FinishTaskItself;
 import io.github.ythibos.edi.application.primary.OpenTheConsoleOnRequest;
 import io.github.ythibos.edi.application.primary.OpenTheSitrepAtSessionStart;
 import io.github.ythibos.edi.application.primary.PrepareThePrimary;
@@ -181,6 +184,7 @@ import io.github.ythibos.edi.application.primary.PrimaryHooks;
 import io.github.ythibos.edi.application.primary.PrimarySessions;
 import io.github.ythibos.edi.application.primary.PrimaryWaitQuery;
 import io.github.ythibos.edi.application.primary.SessionStartDigestQuery;
+import io.github.ythibos.edi.application.primary.TakeTaskItself;
 import io.github.ythibos.edi.application.publish.PublicationTargets;
 import io.github.ythibos.edi.application.publish.PublishCheck;
 import io.github.ythibos.edi.application.rule.FiredRules;
@@ -253,6 +257,7 @@ import io.github.ythibos.edi.application.worker.NoticeHeavyRunsAtOnce;
 import io.github.ythibos.edi.application.worker.NoticeMissedStops;
 import io.github.ythibos.edi.application.worker.NoticeMissedLaunches;
 import io.github.ythibos.edi.application.worker.NoticeOverdueSteers;
+import io.github.ythibos.edi.application.worker.PrimaryProjectChanges;
 import io.github.ythibos.edi.application.worker.RecordStatus;
 import io.github.ythibos.edi.application.worker.RelaunchWorker;
 import io.github.ythibos.edi.application.worker.SteerWorker;
@@ -325,6 +330,7 @@ public final class TestHome {
     private final SparkStore sparks;
     private final PresenceStore presence;
     private final AdoptionStore adoptions;
+    private final PrimaryTaskStore primaryTasks;
     private final ValidationStore validations;
     private final ReviewerStore reviewers;
     private PinnedWorktrees pinnedWorktrees;
@@ -376,6 +382,7 @@ public final class TestHome {
         this.sparks = new SparkStore(jdbc);
         this.presence = new PresenceStore(jdbc, _ -> { });
         this.adoptions = new AdoptionStore(jdbc);
+        this.primaryTasks = new PrimaryTaskStore(jdbc);
         this.validations = new ValidationStore(jdbc);
         this.reviewers = new ReviewerStore(jdbc);
     }
@@ -662,7 +669,7 @@ public final class TestHome {
     }
 
     public FleetSnapshotQuery fleetSnapshot() {
-        return new FleetSnapshotQuery(tasks, decisions, workers, runsOfRecord(), deliveries, inbox, boards, events, deliveryNotes(), stepsAfterLanding(), clock, transaction);
+        return new FleetSnapshotQuery(tasks, decisions, workers, runsOfRecord(), deliveries, inbox, boards, events, deliveryNotes(), stepsAfterLanding(), planQuery(), clock, transaction);
     }
 
     public ForkMigrationPlanner forkMigrationPlanner() {
@@ -812,7 +819,7 @@ public final class TestHome {
     }
 
     public WorkerPlaces workerPlaces() {
-        return new WorkerPlaces(workers, tasks, runsOfRecord(), runtime, processes);
+        return new WorkerPlaces(workers, tasks, primaryTasks, runsOfRecord(), runtime, processes);
     }
 
     public WorkerTokens workerTokens() {
@@ -825,7 +832,7 @@ public final class TestHome {
 
     public LaunchWorker launchWorkerOn(WorkerRuntime workerRuntime) {
         return new LaunchWorker(home, tasks, dispatches, workers, adoptions, boards, leaveTheOutageList(), events, registry, machineProfile(),
-                dispatchRulesFile(), isolatedCopies(), new WorkerPlaces(workers, tasks, runsOfRecord(), workerRuntime, processes), new WorkerBriefs(),
+                dispatchRulesFile(), isolatedCopies(), new WorkerPlaces(workers, tasks, primaryTasks, runsOfRecord(), workerRuntime, processes), new WorkerBriefs(),
                 writtenBriefs(), gatherBriefFacts(), resumeNotes(), new Handovers(git, resumeNotes(), runsOfRecord(), researchBeforeImplementation(), transaction),
                 workerTokens(), workerRuntime, pipeline, processes, machineBoot(), taskStages(), meters, clock, transaction);
     }
@@ -839,8 +846,8 @@ public final class TestHome {
     }
 
     public DispatchTask dispatchTask() {
-        return new DispatchTask(tasks, dispatches, adoptions, plans(), events, registry, machineProfile(), dispatchRulesFile(), workerPlaces(), launchWorker(),
-                cloneRefreshes(), researchBeforeImplementation(), awayLimit(), captainsWord(), clock, transaction);
+        return new DispatchTask(tasks, dispatches, taskBranches(), primaryTasks, plans(), events, registry, machineProfile(), dispatchRulesFile(), workerPlaces(),
+                launchWorker(), cloneRefreshes(), researchBeforeImplementation(), awayLimit(), captainsWord(), clock, transaction);
     }
 
     public LaunchDeferredDispatches launchDeferredDispatches() {
@@ -1156,8 +1163,8 @@ public final class TestHome {
     }
 
     public SteerWorker steerWorker() {
-        return new SteerWorker(tasks, workers, decisions, inbox, new BaseMoveSteerStore(jdbc), events, new InboxNotice(runtime), handoverStages(), clock,
-                transaction);
+        return new SteerWorker(tasks, workers, primaryTasks, decisions, inbox, new BaseMoveSteerStore(jdbc), events, new InboxNotice(runtime),
+                handoverStages(), clock, transaction);
     }
 
     public WorkerHooks workerHooks() {
@@ -1169,9 +1176,26 @@ public final class TestHome {
         return new ShowTheVisor(fleetSnapshot(), workers, new VisorFile(home), transaction);
     }
 
+    public TaskBranches taskBranches() {
+        return new TaskBranches(dispatches, adoptions);
+    }
+
     public GuardToolCall guardToolCall() {
-        return new GuardToolCall(home, workerContext(), validations, registry, dispatches, machineProfile(), captainsWord(), runtime, events,
-                firedRules(), clock, transaction);
+        return new GuardToolCall(home, workerContext(), validations, registry, dispatches, machineProfile(), captainsWord(), primaryProjectChanges(),
+                runtime, events, firedRules(), clock, transaction);
+    }
+
+    public PrimaryProjectChanges primaryProjectChanges() {
+        return new PrimaryProjectChanges(home, registry, tasks, primaryTasks, captainsWord(), transaction);
+    }
+
+    public TakeTaskItself takeTaskItself() {
+        return new TakeTaskItself(home, tasks, dispatches, primaryTasks, registry, machineProfile(), dispatchRulesFile(), taskBranches(), workerPlaces(),
+                cloneRefreshes(), isolatedCopies(), captainsWord(), taskStages(), clock, transaction);
+    }
+
+    public FinishTaskItself finishTaskItself() {
+        return new FinishTaskItself(tasks, primaryTasks, doneClaims(), taskStages(), deliveryRecords(), deliverAcceptedWork(), clock, transaction);
     }
 
     public NoticeOverdueSteers noticeOverdueSteers() {

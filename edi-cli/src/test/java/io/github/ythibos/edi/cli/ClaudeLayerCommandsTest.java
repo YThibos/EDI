@@ -100,6 +100,17 @@ class ClaudeLayerCommandsTest {
     }
 
     @Test
+    void recordsTheCaptainsWordToDoOneTaskWithoutAWorkerOnTheTaskOrOnNoTask() {
+        edi("", "captain", "said", "--task", "fit-lamp", "--for", "do-it-yourself", "--message", "3");
+        StubCore.Request forTheLamp = core.received();
+        edi("", "captain", "said", "--for", "do-it-yourself", "--message", "4");
+        StubCore.Request forNoTask = core.received();
+
+        assertThat(forTheLamp.body()).isEqualTo("{\"message\":3,\"task\":\"fit-lamp\",\"for\":\"do-it-yourself\"}");
+        assertThat(forNoTask.body()).isEqualTo("{\"message\":4,\"for\":\"do-it-yourself\"}");
+    }
+
+    @Test
     void recordsTheCaptainsWordOnAPlanForEffortAboveHighOnlyWithItsActAndNotWithATask() {
         int recorded = edi("", "captain", "said", "--plan", "EDI-52", "--for", "effort-above-high", "--text", "The plan runs at xhigh.");
         StubCore.Request forThePlan = core.received();
@@ -258,6 +269,21 @@ class ClaudeLayerCommandsTest {
         assertThat(asked).isZero();
         assertThat(answered).isEqualTo(2);
         assertThat(annotated).isEqualTo(2);
+    }
+
+    @Test
+    void letsThePrimaryWriteAFileWhileTheCoreIsDownSoItCanRepairWhatKeepsTheCoreDown() throws IOException {
+        core.stopAnswering();
+
+        List<Integer> written = List.of("Write", "Edit", "MultiEdit", "NotebookEdit").stream()
+                .map(tool -> edi("{\"tool_name\":\"" + tool + "\",\"tool_input\":{\"file_path\":\"" + home.resolve("config/machine.yaml") + "\"}}",
+                        "hook", "pre-tool-use"))
+                .toList();
+        int read = edi("{\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"" + home.resolve("config/machine.yaml") + "\"}}", "hook", "pre-tool-use");
+
+        assertThat(written).containsOnly(0);
+        assertThat(read).isEqualTo(2);
+        assertThat(Files.readString(home.resolve("state/rules-fired.jsonl"))).contains("a file write went ahead while");
     }
 
     @Test

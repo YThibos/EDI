@@ -1,0 +1,38 @@
+<div class="sr-row sr-plan">
+  <div class="sr-row__main">
+    <div class="sr-row__title">
+      <span class="sr-row__key">{{ plan().key }}</span>
+      plan
+      <button type="button" class="sr-plan__toggle" [attr.aria-expanded]="open()" (click)="toggle()">{{ plan().title }}</button>
+    </div>
+    <div class="sr-row__sub">{{ counts() }} · {{ plan().project }}</div>
+    <ol class="sr-plan__strip" role="img" [attr.aria-label]="'Slices of ' + plan().key + ': ' + counts()">
+      @for (slice of plan().slices; track slice.number) {
+        <li class="sr-plan__cell" [class]="'sr-plan__cell--' + slice.stage" [title]="'Slice ' + slice.number + ', ' + slice.title + ': ' + slice.stage"></li>
+      }
+    </ol>
+    @if (plan().next; as next) {
+      <div class="sr-row__sub">Next I take slice {{ next.number }}, {{ next.title }}: {{ next.waitsFor }}.</div>
+    }
+    @for (asked of questions(); track asked.slice.number) {
+      <div class="sr-row__sub sr-row__asked">{{ askedOfMe(asked) }}</div>
+    }
+    @if (open()) {
+      <ul class="sr-plan__slices">
+        @for (slice of plan().slices; track slice.number) {
+          <li class="sr-plan__slice">
+            <div class="sr-plan__line">
+              <span class="sr-plan__number">{{ slice.number }}</span>
+              <a class="sr-row__open" [routerLink]="['/task', slice.task]">{{ slice.title }}</a>
+              <span class="sr-badge" [class]="'sr-badge--' + toneOf(slice.stage)"><span class="sr-badge__dot"></span>{{ slice.stage }}</span>
+            </div>
+            @if (slice.comingBack; as why) {
+              <div class="sr-row__sub sr-row__back sr-plan__back">changing, back to you when it is ready: {{ why }}</div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </div>
+  <span class="sr-badge sr-badge--info">{{ landed() }} of {{ plan().total }} landed</span>
+</div>

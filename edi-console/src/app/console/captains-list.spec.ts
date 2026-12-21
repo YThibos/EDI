@@ -5,8 +5,12 @@ import { provideRouter } from '@angular/router';
 
 import { CaptainsList } from './captains-list';
 import { entriesOf } from './captains-list-entries';
-import { DecisionCard, MergedDelivery, Sitrep, TaskLinks } from './sitrep';
+import { DecisionCard, MergedDelivery, Sitrep, StepPiece, TaskLinks } from './sitrep';
 import { sitrepFixture } from './sitrep.fixture';
+
+function prose(text: string): StepPiece {
+  return { kind: 'text', text, href: null, anchor: null, address: null };
+}
 
 const LAMP = sitrepFixture().decisions[0];
 const STOPPER: DecisionCard = { ...LAMP, number: 'D60', task: 'fit-socket', title: 'Which socket?', stops: 'EDI-31 Fit the lamp', raisedAt: '2026-10-15T04:10:00Z' };
@@ -33,11 +37,20 @@ const LAMP_STEPS: MergedDelivery = {
   title: 'Fit the lamp',
   projects: ['harness'],
   steps: [
-    { call: 'step:fit-lamp:1', number: 1, text: 'Run edi up.', done: false },
-    { call: 'step:fit-lamp:2', number: 2, text: 'Restart the gateway.', done: false },
+    { call: 'step:fit-lamp:1', number: 1, text: 'Run edi up.', pieces: [prose('Run edi up.')], done: false },
+    { call: 'step:fit-lamp:2', number: 2, text: 'Restart the gateway.', pieces: [prose('Restart the gateway.')], done: false },
   ],
 };
-const LAMP_LINKS: TaskLinks = { key: 'EDI-31', tracker: null, request: null, branch: null, board: null, report: null, decisions: [] };
+const LAMP_LINKS: TaskLinks = {
+  key: 'EDI-31',
+  tracker: 'https://tracker.example.org/browse/EDI-31',
+  request: { url: 'https://github.com/example-owner/harness/pull/13', number: 13, state: 'merged', step: null },
+  branch: null,
+  board: 'http://127.0.0.1:4387/session/1a2b3c',
+  report: '/api/tasks/fit-lamp/pages/report',
+  decisions: [],
+  filesAsLanded: 'https://github.com/example-owner/harness/blob/3333/',
+};
 const REVIEW_WITHOUT_STEPS = {
   task: 'paint-buoy',
   title: 'Paint the buoy',
@@ -157,7 +170,7 @@ describe('CaptainsList', () => {
     expect(settled).toBe(1);
   });
 
-  it('unfolds a box to each step with its own tick, then the chips of its task, and ticks one step alone', async () => {
+  it('unfolds a box to each step with its own tick, then the ticket, request, board and report chips of its task, and ticks one step alone', async () => {
     fixture.componentRef.setInput('links', { 'fit-lamp': LAMP_LINKS });
     const list = await listed(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] }, mergedDeliveries: [LAMP_STEPS] }));
 
@@ -165,7 +178,7 @@ describe('CaptainsList', () => {
 
     expect(texts(list, '.sr-box__no')).toEqual(['1', '2']);
     expect(texts(list, '.sr-box__text')).toEqual(['Run edi up.', 'Restart the gateway.']);
-    expect(list.querySelector('.sr-entry__body > .sr-box + app-link-chips .sr-chip--key')?.textContent).toBe('EDI-31');
+    expect(texts(list, '.sr-entry__body > .sr-box + app-link-chips .sr-chip')).toEqual(['EDI-31', '#13 · merged', 'board', 'report']);
 
     list.querySelectorAll<HTMLInputElement>('.sr-box__tick')[1].click();
     await fixture.whenStable();

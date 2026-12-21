@@ -131,7 +131,7 @@
                       (change)="tickStep(step)"
                     />
                     <span class="sr-box__no">{{ step.number }}</span>
-                    <span class="sr-box__text">{{ step.text }}</span>
+                    <span class="sr-box__text"><app-step-text [pieces]="step.pieces" /></span>
                   </li>
                 }
               </ol>

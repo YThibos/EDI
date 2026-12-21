@@ -13,6 +13,7 @@ export interface Sitrep {
   workerQuestions: WorkerQuestion[];
   dealtWith: DealtWith;
   ongoing: OngoingTask[];
+  plans: OngoingPlan[];
   finishing: FinishingTask[];
   landed: LandedTask[];
   landedTotal: number;
@@ -29,6 +30,7 @@ export interface TaskLinks {
   board: string | null;
   report: string | null;
   decisions: string[];
+  filesAsLanded: string | null;
 }
 
 export interface PresenceShown {
@@ -103,7 +105,16 @@ export interface StepAfterLanding {
   call: string;
   number: number;
   text: string;
+  pieces: StepPiece[];
   done: boolean;
+}
+
+export interface StepPiece {
+  kind: 'text' | 'code' | 'link' | 'heading' | 'path';
+  text: string;
+  href: string | null;
+  anchor: string | null;
+  address: string | null;
 }
 
 export interface AfterLanding {
@@ -167,6 +178,36 @@ export interface OngoingTask {
   draft: string | null;
   comingBack: string | null;
   limitResetsAt: string | null;
+}
+
+export interface OngoingPlan {
+  key: string;
+  title: string;
+  project: string;
+  total: number;
+  stages: StageCount[];
+  slices: PlanSlice[];
+  next: NextSlice | null;
+}
+
+export interface StageCount {
+  stage: string;
+  count: number;
+}
+
+export interface PlanSlice {
+  number: number;
+  task: string;
+  title: string;
+  stage: string;
+  ongoing: boolean;
+  comingBack: string | null;
+}
+
+export interface NextSlice {
+  number: number;
+  title: string;
+  waitsFor: string;
 }
 
 export interface FinishingTask {

@@ -1,6 +1,5 @@
 package io.github.ythibos.edi.domain.guard;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
 
@@ -8,9 +7,6 @@ import io.github.ythibos.edi.domain.rule.Rule;
 
 public final class SettingsWrites {
 
-    private static final String WORKING_DIRECTORY = "$PWD";
-    private static final String WORKING_DIRECTORY_IN_BRACES = "${PWD}";
-    private static final String CURRENT_DIRECTORY = ".";
     private static final String EXPANSION = "$";
 
     private SettingsWrites() {
@@ -21,25 +17,9 @@ public final class SettingsWrites {
     }
 
     public static Optional<GuardRefusal> refusalFor(String script, Predicate<String> underTheSettings) {
-        try {
-            return ShellScript.commandsIn(script).stream().anyMatch(command -> writesTheSettings(command, underTheSettings)) ? refused() : Optional.empty();
-        } catch (UnreadableCommand unreadable) {
-            return Optional.empty();
-        }
-    }
-
-    private static boolean writesTheSettings(ShellCommand command, Predicate<String> underTheSettings) {
-        return FileWrites.targetsOf(command).stream().map(SettingsWrites::withTheWorkingDirectoryRead)
-                .anyMatch(target -> target.contains(EXPANSION) || underTheSettings.test(target));
-    }
-
-    private static String withTheWorkingDirectoryRead(String word) {
-        for (String form : List.of(WORKING_DIRECTORY_IN_BRACES, WORKING_DIRECTORY)) {
-            if (word.equals(form) || word.startsWith(form + "/")) {
-                return CURRENT_DIRECTORY + word.substring(form.length());
-            }
-        }
-        return word;
+        return WrittenPaths.writtenBy(script).stream().anyMatch(target -> target.contains(EXPANSION) || underTheSettings.test(target))
+                ? refused()
+                : Optional.empty();
     }
 
     private static Optional<GuardRefusal> refused() {

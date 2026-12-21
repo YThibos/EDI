@@ -28,6 +28,12 @@ class ForgeAddressesTest {
     }
 
     @Test
+    void buildsTheAddressOfTheRepositorysFilesAtACommit() {
+        assertThat(GITHUB.filesAtUrl("3333")).isEqualTo("https://github.com/example-owner/harness/blob/3333/");
+        assertThat(GITLAB.filesAtUrl("3333")).isEqualTo("https://forge.example.org/team/tools/harness/-/blob/3333/");
+    }
+
+    @Test
     void refusesARepositoryWithoutAHostOrAPath() {
         assertThatIllegalArgumentException().isThrownBy(() -> ForgeRepository.registered(ForgeKind.GITLAB, null, "team/harness"))
                 .withMessageContaining("names its host");

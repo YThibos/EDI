@@ -146,6 +146,14 @@ class MachineProfileTest {
     }
 
     @Test
+    void namesTheWslDistributionOnlyWhenTheConsoleSectionNamesOne() throws IOException {
+        assertThat(new MachineProfile(new EdiHome(home.resolve("bare"))).wslDistribution()).isEmpty();
+        assertThat(profileOf(ExampleHome.file("config/machine.yaml")).wslDistribution()).isEmpty();
+        assertThat(profileOf("console:\n  wslDistribution: \"  \"\n").wslDistribution()).isEmpty();
+        assertThat(profileOf("console:\n  wslDistribution: \" Lantern OS \"\n").wslDistribution()).hasValue("Lantern OS");
+    }
+
+    @Test
     void addsOnlyTheCarriedSettingsTheProfileLacks() throws IOException {
         CarriedMachineSettings carried = new CarriedMachineSettings(MachineProfile.workerRosterIn(ExampleHome.file("config/machine.yaml")), true, 18_000,
                 Duration.ofHours(4));

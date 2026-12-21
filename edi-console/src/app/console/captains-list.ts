@@ -10,12 +10,13 @@ import { LinkChips } from './link-chips';
 import { projectsOf } from './projects';
 import { AnsweredDecision, MergedDelivery, SettledBoard, StepAfterLanding, TaskLinks, WaitingBoard } from './sitrep';
 import { shipTime } from './stardate';
+import { StepText } from './step-text';
 import { waitedSince } from './waited';
 import { openStepsOf } from './waiting';
 
 @Component({
   selector: 'app-captains-list',
-  imports: [RouterLink, LinkChips, DecisionCardView],
+  imports: [RouterLink, LinkChips, DecisionCardView, StepText],
   templateUrl: './captains-list.html',
   styleUrl: './captains-list.css',
 })

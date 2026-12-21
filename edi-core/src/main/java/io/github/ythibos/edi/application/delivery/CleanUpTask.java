@@ -28,6 +28,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.ReviewCounted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCleanedUp;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCostRecorded;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
+import io.github.ythibos.edi.domain.landing.AfterTheMergedHead;
 import io.github.ythibos.edi.domain.landing.LandedWork;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.ReasonToRetire;
@@ -192,7 +193,7 @@ public class CleanUpTask {
     private record Landing(LandedWork work, String head) {
 
         RequestMerged asAMerge() {
-            return new RequestMerged(head, work.unlandedCommits());
+            return new RequestMerged(head, AfterTheMergedHead.lackedByTheBase(work.unlandedCommits()));
         }
 
         LandingObserved asObserved() {

@@ -186,6 +186,7 @@ public class LaunchWorker {
     }
 
     private Launched launchedNow(Dispatch dispatch, LaunchKind kind, OutageEntry answered, String because, Actor actor) {
+        transaction.executeWithoutResult(_ -> places.requireNobodyServes(dispatch.task()));
         Incarnation incarnation = transaction.execute(_ -> incarnationFor(dispatch, kind, answered));
         runtime.requireReady(incarnation.login());
         Optional<StageChange> start = transaction.execute(_ -> startOf(incarnation));
@@ -232,7 +233,6 @@ public class LaunchWorker {
         WorkerSettings settings = machine.workers();
         DispatchRules rules = rulesFile.validatedAgainst(settings.models());
         ChosenRoute route = rules.routeFor(task.intake().projects(), dispatch.category(), task.intake().size(), dispatch.captainsOverride());
-        places.requireNoLiveWorker(task.id());
         Worker earlier = workers.latestOf(task.id()).orElse(null);
         WorkerId worker = earlier == null ? WorkerId.first(task.id()) : earlier.id().next();
         SessionStart start = sessionStartFor(kind, task, earlier, project, answered);
