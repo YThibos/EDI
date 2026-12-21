@@ -118,8 +118,8 @@
         @if (page().refusal; as refusal) {
           <div class="sr-empty">{{ refusal }}</div>
         }
-        @if (page().value; as html) {
-          <div class="sr-task__page" [innerHTML]="html"></div>
+        @if (page().value; as note) {
+          <div class="sr-task__page" [innerHTML]="note.html" (click)="followWithinThePage($event)"></div>
         }
       }
     }

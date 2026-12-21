@@ -60,6 +60,7 @@ function mergedDelivery(task: string, title: string, project: string, steps: num
       call: `step:${task}:${index + 1}`,
       number: index + 1,
       text: `Check part ${index + 1} of ${task} on the test harbour.`,
+      pieces: [{ kind: 'text', text: `Check part ${index + 1} of ${task} on the test harbour.`, href: null, anchor: null, address: null }],
       done: false,
     })),
   };

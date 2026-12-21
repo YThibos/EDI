@@ -27,7 +27,9 @@ final class BriefSections {
             + StepKind.DO.marker() + "` when the captain acts, and stands on its own, since EDI refuses the done otherwise: four words or more outside code"
             + " spans and links; no pointer such as \"above\", \"below\", \"earlier\", \"previous\", \"the following\", \"that directory\" or"
             + " \"this directory\"; a document as a link that opens, never a bare `.md`, `.html`, `.pdf`, `.png`, `.txt` or `.json` path, and a folder or"
-            + " file the act works on as a code span; a link into the note only to a heading it has; and no step twice.\n"
+            + " file the act works on as a code span; a link into the note only to a heading it has; a file as a link that opens, a relative path for a"
+            + " file of the repository and an absolute path for a file of the task directory, while any other path on the machine stays a code span the"
+            + " captain copies as an address; and no step twice.\n"
             + "An indented list under a step is that step's checklist, and what the captain should know but not do goes as bullets under `## "
             + DeliveryNote.GOOD_TO_KNOW_HEADING + "`, which are never ticked.\n"
             + "For example, \"1. Do: Run `edi up` on the desktop so the core loads the new store.\" passes, and \"1. Run the steps above.\" is refused.";

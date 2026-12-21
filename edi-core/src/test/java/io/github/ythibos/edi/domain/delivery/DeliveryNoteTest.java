@@ -7,11 +7,13 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.ythibos.edi.testing.DeliveryNotes;
+
 class DeliveryNoteTest {
 
     @Test
     void readsTheNumberedStepsOfTheAfterTheMergeSectionJoiningTheirIndentedContinuations() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 # Delivery note
 
                 ## What changed
@@ -35,7 +37,7 @@ class DeliveryNoteTest {
 
     @Test
     void readsTheStepsOfItsSubsectionsTooAndStopsAtTheNextSectionOfItsLevel() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Run the migration.
@@ -61,7 +63,7 @@ class DeliveryNoteTest {
 
     @Test
     void readsAFencedBlockIndentedUnderAStepAsOneCodeSpanOfItsText() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Do: Run the migration on the test server:
@@ -84,7 +86,7 @@ class DeliveryNoteTest {
 
     @Test
     void readsAFencedBlockUnderAChecklistItemAsPartOfThatItem() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Do: Check the new routes on the test server:
@@ -99,7 +101,7 @@ class DeliveryNoteTest {
 
     @Test
     void endsAnUnclosedFenceUnderAStepAtTheNextStepSoNoStepIsDropped() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Do: Run the migration on the test server:
@@ -116,7 +118,7 @@ class DeliveryNoteTest {
 
     @Test
     void endsAnUnclosedFenceUnderAStepBeforeTheNextHeadingSoTheNoteKeepsItsSections() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Do: Run the migration on the test server:
@@ -139,7 +141,7 @@ class DeliveryNoteTest {
 
     @Test
     void keepsTheCodeOfAnUnclosedFenceThatRunsToTheEndOfTheSectionInItsStep() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Do: Run the migration on the test server:
@@ -153,7 +155,7 @@ class DeliveryNoteTest {
 
     @Test
     void closesTheCodeUnderAStepAtAClosingFenceLessIndentedThanItsOpeningOne() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Do: Run the migration on the test server:
@@ -175,7 +177,7 @@ class DeliveryNoteTest {
 
     @Test
     void addsNothingToAStepForAnEmptyFencedBlockUnderIt() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Do: Restart the gateway on the test server.
@@ -189,7 +191,7 @@ class DeliveryNoteTest {
 
     @Test
     void readsAFencedCommentAsALineOutsideTheStepsRatherThanAsAHeadingThatEndsTheSection() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Restart the core:
@@ -212,14 +214,14 @@ class DeliveryNoteTest {
 
     @Test
     void findsNothingInANoteWithoutEitherSection() {
-        DeliveryNote note = DeliveryNote.of("# Delivery note\n\n## What changed\n\n- The lamp is fitted.\n\nworked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m\n");
+        DeliveryNote note = DeliveryNotes.read("# Delivery note\n\n## What changed\n\n- The lamp is fitted.\n\nworked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m\n");
 
-        assertThat(note).isEqualTo(new DeliveryNote(List.of(), List.of(), null, false, List.of(), List.of("delivery-note", "what-changed")));
+        assertThat(note).isEqualTo(new DeliveryNote(List.of(), List.of(), null, false, List.of(), List.of("delivery-note", "what-changed"), null));
     }
 
     @Test
     void readsTheSingleLineNothingAsASectionWithoutSteps() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 Nothing.
@@ -233,7 +235,7 @@ class DeliveryNoteTest {
 
     @Test
     void statesTheStepsWhenTheSectionNumbersThem() {
-        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Run the script.\n2. Restart the gateway.\n");
+        DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Run the script.\n2. Restart the gateway.\n");
 
         assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly("Run the script.", "Restart the gateway.");
         assertThat(note.statesTheStepsAfterLanding()).isTrue();
@@ -241,14 +243,14 @@ class DeliveryNoteTest {
 
     @Test
     void doesNotStateTheStepsWhenTheSectionIsMissingOrEmpty() {
-        assertThat(DeliveryNote.of("## What changed\n\n- The lamp is fitted.\n").statesTheStepsAfterLanding()).isFalse();
-        assertThat(DeliveryNote.of("## After the merge\n\n## Evidence\n\n- Tests pass.\n").statesTheStepsAfterLanding()).isFalse();
+        assertThat(DeliveryNotes.read("## What changed\n\n- The lamp is fitted.\n").statesTheStepsAfterLanding()).isFalse();
+        assertThat(DeliveryNotes.read("## After the merge\n\n## Evidence\n\n- Tests pass.\n").statesTheStepsAfterLanding()).isFalse();
         assertThat(DeliveryNote.BLANK.statesTheStepsAfterLanding()).isFalse();
     }
 
     @Test
     void namesTheLinesOfTheSectionThatAreNeitherNumberedStepsNorTheNothingLine() {
-        DeliveryNote note = DeliveryNote.of("## After the merge\n\nThese follow the merge:\n\n1. Run the script.\n- Restart the gateway.\n");
+        DeliveryNote note = DeliveryNotes.read("## After the merge\n\nThese follow the merge:\n\n1. Run the script.\n- Restart the gateway.\n");
 
         assertThat(note.statesTheStepsAfterLanding()).isFalse();
         assertThat(note.linesOutsideTheStepsFormat()).containsExactly("These follow the merge:", "- Restart the gateway.");
@@ -257,14 +259,14 @@ class DeliveryNoteTest {
 
     @Test
     void refusesNoneAndNothingWithAStepAndAnyOtherSpellingOfTheNothingLine() {
-        assertThat(DeliveryNote.of("## After the merge\n\nNone.\n").linesOutsideTheStepsFormat()).containsExactly("None.");
-        assertThat(DeliveryNote.of("## After the merge\n\nNothing.\n1. Run the script.\n").linesOutsideTheStepsFormat()).containsExactly("Nothing.");
-        assertThat(DeliveryNote.of("## After the merge\n\nnothing.\n").statesTheStepsAfterLanding()).isFalse();
+        assertThat(DeliveryNotes.read("## After the merge\n\nNone.\n").linesOutsideTheStepsFormat()).containsExactly("None.");
+        assertThat(DeliveryNotes.read("## After the merge\n\nNothing.\n1. Run the script.\n").linesOutsideTheStepsFormat()).containsExactly("Nothing.");
+        assertThat(DeliveryNotes.read("## After the merge\n\nnothing.\n").statesTheStepsAfterLanding()).isFalse();
     }
 
     @Test
     void keepsAnIndentedLineAsTheContinuationOfTheStepAboveIt() {
-        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Run the script\n   on the test server.\n2. Restart.\n");
+        DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Run the script\n   on the test server.\n2. Restart.\n");
 
         assertThat(note.statesTheStepsAfterLanding()).isTrue();
         assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly("Run the script on the test server.", "Restart.");
@@ -272,7 +274,7 @@ class DeliveryNoteTest {
 
     @Test
     void readsAnIndentedLineAfterABlankLineAsTheContinuationOfTheStepAboveItInTheCheckAndInTheSteps() {
-        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Install the mapping on the test server:\n\n   ./install-mapping.sh\n\n2. Restart the gateway.\n");
+        DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Install the mapping on the test server:\n\n   ./install-mapping.sh\n\n2. Restart the gateway.\n");
 
         assertThat(note.statesTheStepsAfterLanding()).isTrue();
         assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly("Install the mapping on the test server: ./install-mapping.sh", "Restart the gateway.");
@@ -280,7 +282,7 @@ class DeliveryNoteTest {
 
     @Test
     void takesOnlyTheSectionTitledExactlyAfterTheMergeOrStepsThatRemainAfterTheMergeAndNotAHeadingThatMerelyContainsTheWords() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## Fixed after the merge request's first review
 
                 1. Renamed the port.
@@ -293,19 +295,19 @@ class DeliveryNoteTest {
 
         assertThat(note.stepsAfterLanding()).isEmpty();
         assertThat(note.statesTheStepsAfterLanding()).isTrue();
-        assertThat(DeliveryNote.of("## Fixed after the merge request's first review\n\n1. Renamed the port.\n").hasTheSectionAfterLanding()).isFalse();
+        assertThat(DeliveryNotes.read("## Fixed after the merge request's first review\n\n1. Renamed the port.\n").hasTheSectionAfterLanding()).isFalse();
     }
 
     @Test
     void readsTheOlderTitleAndTakesTheFirstOfTheTwoTitlesWhenBothExist() {
-        assertThat(DeliveryNote.of("## Steps that remain after the merge\n\n1. Run `edi up`.\n").stepsAfterLanding()).extracting(WrittenStep::text).containsExactly("Run `edi up`.");
-        assertThat(DeliveryNote.of("## Steps that remain after the merge\n\n1. First.\n\n## After the merge\n\n1. Second.\n").stepsAfterLanding())
+        assertThat(DeliveryNotes.read("## Steps that remain after the merge\n\n1. Run `edi up`.\n").stepsAfterLanding()).extracting(WrittenStep::text).containsExactly("Run `edi up`.");
+        assertThat(DeliveryNotes.read("## Steps that remain after the merge\n\n1. First.\n\n## After the merge\n\n1. Second.\n").stepsAfterLanding())
                 .extracting(WrittenStep::text).containsExactly("First.");
     }
 
     @Test
     void readsTheKindEachStepOpensWithAndKeepsAStepWithoutOneUnmarked() {
-        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Test: Open the sitrep page and check the new column.\n2. Do: Run `edi up` on the desktop.\n"
+        DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Test: Open the sitrep page and check the new column.\n2. Do: Run `edi up` on the desktop.\n"
                 + "3. Restart the gateway on the test server.\n");
 
         assertThat(note.stepsAfterLanding()).extracting(WrittenStep::kind, WrittenStep::text).containsExactly(
@@ -315,7 +317,7 @@ class DeliveryNoteTest {
 
     @Test
     void keepsAnIndentedListUnderAStepAsItsChecklistWhetherBulletedOrNumbered() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Test: Open each page and check that it follows the dark theme:
@@ -337,7 +339,7 @@ class DeliveryNoteTest {
 
     @Test
     void wordsAStepWithItsChecklistOnOneLineWithoutTheClosingPunctuationOfEachItem() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Test: Open each page and check that it follows the dark theme:
@@ -352,7 +354,7 @@ class DeliveryNoteTest {
 
     @Test
     void readsStepsThatAreAllIndentedAlikeAsStepsOfTheirOwnWithoutAChecklist() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                   1. Do: Restart the gateway on the test server.
@@ -366,7 +368,7 @@ class DeliveryNoteTest {
 
     @Test
     void readsTheBulletsOfTheGoodToKnowSectionAsNotesAndNeverAsSteps() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Do: Run `edi up` on the desktop so the core loads the new store.
@@ -385,8 +387,24 @@ class DeliveryNoteTest {
 
     @Test
     void namesTheAnchorOfEachHeadingAsTheForgeLinksIt() {
-        DeliveryNote note = DeliveryNote.of("# Delivery note\n\n## What's new: the `lamp`\n\n## Evidence\n\n## Evidence\n\n```\n# not a heading\n```\n");
+        DeliveryNote note = DeliveryNotes.read("# Delivery note\n\n## What's new: the `lamp`\n\n## Evidence\n\n## Evidence\n\n```\n# not a heading\n```\n");
 
         assertThat(note.headingAnchors()).containsExactly("delivery-note", "whats-new-the-lamp", "evidence", "evidence-1");
+    }
+
+    @Test
+    void takesItsAnchorsFromTheHeadingsItIsGivenAndFindsTheStepsByTheirText() {
+        DeliveryNote note = DeliveryNote.of("Evidence\n--------\n\n## After the merge\n\n- Run `edi up`.\n",
+                List.of(new NoteHeading("Evidence", "evidence"), new NoteHeading(" After the Merge ", "after-the-merge")));
+
+        assertThat(note.headingAnchors()).containsExactly("evidence", "after-the-merge");
+        assertThat(note.anchorOfTheSteps()).isEqualTo("after-the-merge");
+    }
+
+    @Test
+    void namesTheAnchorOfTheHeadingOfItsStepsAfterTheMerge() {
+        DeliveryNote note = DeliveryNotes.read("# Delivery note\n\n## Evidence\n\n## Steps that remain after the merge\n\n- Run `edi up`.\n");
+
+        assertThat(note.anchorOfTheSteps()).isEqualTo("steps-that-remain-after-the-merge");
     }
 }

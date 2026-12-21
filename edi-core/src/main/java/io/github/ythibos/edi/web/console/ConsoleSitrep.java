@@ -83,7 +83,20 @@ public record ConsoleSitrep(
         }
     }
 
-    public record Step(String call, int number, String text, boolean done) {
+    public record Step(String call, int number, String text, List<Piece> pieces, boolean done) {
+
+        public Step {
+            pieces = List.copyOf(pieces);
+        }
+    }
+
+    public record Piece(String kind, String text, String href, String anchor, String address) {
+
+        public static final String PROSE = "text";
+        public static final String CODE = "code";
+        public static final String LINK = "link";
+        public static final String HEADING = "heading";
+        public static final String PATH = "path";
     }
 
     public record AfterLanding(List<String> steps, String landingOrder) {

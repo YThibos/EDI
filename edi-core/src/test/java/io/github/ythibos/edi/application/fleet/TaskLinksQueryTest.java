@@ -73,6 +73,18 @@ class TaskLinksQueryTest {
         assertThat(links.tracker()).isEqualTo("https://jira.example.org/browse/SVC-7");
         assertThat(links.request()).isEqualTo(new TaskLinks.Request("https://forge.example.org/team/harness/-/merge_requests/13", 13, "open", "review"));
         assertThat(links.branch()).isEqualTo(new TaskLinks.Branch("feature/SVC-7", "https://forge.example.org/team/harness/-/tree/feature/SVC-7"));
+        assertThat(links.filesAsLanded()).isNull();
+    }
+
+    @Test
+    void linksTheRepositorysFilesAtTheCommitAMergedDeliveryLandedAs() {
+        Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "SVC-7");
+        WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
+        MergeRequestAddress request = new MergeRequestAddress(HARNESS, 13);
+        home.deliveries().save(Delivery.of(lamp.id(), new MergeRequestView(request, MergeRequestState.MERGED, false, "feature/SVC-7", "main", "2222",
+                HeadChecks.PASSED, Mergeability.MERGEABLE, "3333", TestHome.START), new BaseBranch("main"), TestHome.START));
+
+        assertThat(linksOf(lamp).filesAsLanded()).isEqualTo("https://forge.example.org/team/harness/-/blob/3333/");
     }
 
     @Test

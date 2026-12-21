@@ -86,9 +86,11 @@ public class SitrepConsolePresenter {
     private static final String AFTER_A_LEADING_KEY = "\\b[\\s:|-]*";
 
     private final PresenceWords presenceWords;
+    private final StepTextPresenter stepTexts;
 
-    public SitrepConsolePresenter(PresenceWords presenceWords) {
+    public SitrepConsolePresenter(PresenceWords presenceWords, StepTextPresenter stepTexts) {
         this.presenceWords = presenceWords;
+        this.stepTexts = stepTexts;
     }
 
     public ConsoleSitrep present(FleetSnapshot fleet, Instant generated, ZoneId zone, String machine, CaptainAddress address, Presence presence,
@@ -96,6 +98,7 @@ public class SitrepConsolePresenter {
         List<ChartedTask> chartedTasks = chartedTasksOf(fleet);
         List<Charted> charted = chartedTasks.stream().map(ChartedTask::row).toList();
         Map<TaskId, DeliveryNote> notes = notesOf.apply(reviewedTasks(fleet));
+        Map<TaskId, TaskLinks> links = linksOf.apply(tasksShown(fleet, chartedTasks));
         return new ConsoleSitrep(
                 ConsoleSitrep.EDI_SITREP_V1,
                 generated,
@@ -107,7 +110,7 @@ public class SitrepConsolePresenter {
                 fleet.waiting().decisions().stream().map(SitrepConsolePresenter::card).toList(),
                 fleet.waiting().boards().stream().map(SitrepConsolePresenter::board).toList(),
                 fleet.waiting().reviews().stream().map(ready -> review(ready, notes)).toList(),
-                fleet.waiting().mergedDeliveries().stream().map(SitrepConsolePresenter::mergedDelivery).toList(),
+                fleet.waiting().mergedDeliveries().stream().map(waiting -> mergedDelivery(waiting, links)).toList(),
                 fleet.waiting().workerQuestions().stream().map(SitrepConsolePresenter::workerQuestion).toList(),
                 dealtWithShown(fleet.dealtWith(), mergedDeliveryTasks(fleet), notes),
                 fleet.ongoing().stream().map(ongoing -> ongoing(ongoing, fleet)).toList(),
@@ -116,7 +119,7 @@ public class SitrepConsolePresenter {
                 fleet.landed().size(),
                 charted.stream().limit(CHARTED_SHOWN).toList(),
                 charted.size(),
-                linksShown(linksOf.apply(tasksShown(fleet, chartedTasks))));
+                linksShown(links));
     }
 
     private static List<TaskId> reviewedTasks(FleetSnapshot fleet) {
@@ -205,15 +208,15 @@ public class SitrepConsolePresenter {
                 afterLanding(task, notes));
     }
 
-    private static MergedDelivery mergedDelivery(MergedDeliveryWaiting waiting) {
+    private MergedDelivery mergedDelivery(MergedDeliveryWaiting waiting, Map<TaskId, TaskLinks> links) {
         Task task = waiting.task();
         StepsOfALanding steps = waiting.steps();
         return new MergedDelivery(steps.call().toString(), task.id().value(), task.intake().title(), projectsOf(task),
-                steps.steps().stream().map(step -> step(step, steps)).toList());
+                steps.steps().stream().map(step -> step(step, steps, links.get(task.id()))).toList());
     }
 
-    private static Step step(StepAfterLanding step, StepsOfALanding steps) {
-        return new Step(step.call().toString(), step.number(), step.wording(), steps.isClosed(step));
+    private Step step(StepAfterLanding step, StepsOfALanding steps, TaskLinks links) {
+        return new Step(step.call().toString(), step.number(), step.wording(), stepTexts.piecesOf(step.task(), step.wording(), links), steps.isClosed(step));
     }
 
     private static AfterLanding afterLanding(Task task, Map<TaskId, DeliveryNote> notes) {
