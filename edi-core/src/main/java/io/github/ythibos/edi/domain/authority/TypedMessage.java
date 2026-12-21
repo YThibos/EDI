@@ -30,6 +30,10 @@ public record TypedMessage(UUID session, int number, String text, Instant sentAt
 
     @Override
     public List<MessageLine> lines() {
+        return linesOf(text);
+    }
+
+    public static List<MessageLine> linesOf(String text) {
         List<MessageLine> lines = new ArrayList<>();
         Optional<String> openPaste = Optional.empty();
         for (String line : text.lines().toList()) {
