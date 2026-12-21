@@ -271,7 +271,7 @@ class DoItYourselfTest {
         CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
         saidToDoItself(session, LAMP, 1);
 
-        assertThatThrownBy(() -> taken(session, LAMP)).isInstanceOf(Refusal.class).hasMessageContaining("validated by EDI");
+        assertThatThrownBy(() -> taken(session, LAMP)).isInstanceOf(Refusal.class).hasMessageContaining("I validate its project");
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.QUEUED);
         assertThat(home.home().worktreeOf(HARNESS, LAMP)).doesNotExist();
     }
