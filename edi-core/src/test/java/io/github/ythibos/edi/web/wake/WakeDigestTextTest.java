@@ -238,7 +238,8 @@ class WakeDigestTextTest {
                 new PrimaryTaskChanging(LAMP, "its base moved: origin/main moved to c0ffee1"), Actor.CORE).orElseThrow())), 0, 1, 0, PRESENT, true);
 
         assertThat(digest.text(delivery)).contains("1. fit-lamp, the task you did yourself, is changing again because its base moved: origin/main moved to"
-                + " c0ffee1; bring its isolated copy up to date with commits on top, never by rewriting history, then run edi task finish fit-lamp again.\n");
+                + " c0ffee1; if the captain's do-it-yourself word on it is in this session, bring its isolated copy up to date with commits on top, never"
+                + " by rewriting history, then run edi task finish fit-lamp again; otherwise hand it to a worker with edi dispatch fit-lamp.\n");
     }
 
     @Test
