@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
@@ -42,6 +43,8 @@ import io.github.ythibos.edi.domain.dispatch.EffortLevel;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
+import io.github.ythibos.edi.domain.plan.PlanStandings;
+import io.github.ythibos.edi.domain.plan.SliceStanding;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
@@ -53,6 +56,8 @@ import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TaskStage;
+import io.github.ythibos.edi.domain.task.Wait;
 import io.github.ythibos.edi.domain.worker.BootId;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.LoginName;
@@ -63,6 +68,7 @@ import io.github.ythibos.edi.domain.worker.WorkerLaunch;
 import io.github.ythibos.edi.domain.worker.WorkerWindow;
 import io.github.ythibos.edi.testing.BoardRounds;
 import io.github.ythibos.edi.testing.ManualClock;
+import io.github.ythibos.edi.testing.PlanFixtures;
 import io.github.ythibos.edi.web.PresenterFixtures;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -79,7 +85,7 @@ class SitrepConsolePresenterTest {
     void presentsEachDecisionWithItsOptionsAndRecommendationAndEachAnsweredOneUntilItIsTicked() {
         DealtWith answered = new DealtWith(List.of(new DealtWith.Answered(PresenterFixtures.answeredDecision(), PresenterFixtures.captainItem())), List.of(),
                 List.of());
-        ConsoleSitrep sitrep = presented(new FleetSnapshot(theLampDecision(), answered, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(theLampDecision(), answered, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(sitrep.schema()).isEqualTo("edi-sitrep.v1");
         assertThat(sitrep.address()).isEqualTo("Commander");
@@ -112,7 +118,7 @@ class SitrepConsolePresenterTest {
         ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(
                 new OngoingTask(horn, reporting, null, delivery(horn), null),
                 new OngoingTask(bell, workerOn(bell), reviewing, null, null),
-                new OngoingTask(mast, null, null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of()));
+                new OngoingTask(mast, null, null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(sitrep.ongoing()).extracting(ConsoleSitrep.Ongoing::task, ConsoleSitrep.Ongoing::state, ConsoleSitrep.Ongoing::doing,
                 ConsoleSitrep.Ongoing::draft).containsExactly(
@@ -135,7 +141,7 @@ class SitrepConsolePresenterTest {
         ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(
                 new OngoingTask(horn, gated, null, null, null),
                 new OngoingTask(bell, blocked, null, null, null),
-                new OngoingTask(mast, settled, null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of()));
+                new OngoingTask(mast, settled, null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(sitrep.ongoing()).extracting(ConsoleSitrep.Ongoing::task, ConsoleSitrep.Ongoing::state, ConsoleSitrep.Ongoing::doing).containsExactly(
                 tuple("horn", "with me", "I am settling a question"),
@@ -154,7 +160,7 @@ class SitrepConsolePresenterTest {
                 new OngoingTask(horn, null, null, null, null),
                 new OngoingTask(bell, null, null, null, null),
                 new OngoingTask(buoy, null, null, null, null),
-                new OngoingTask(mast, null, null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of()));
+                new OngoingTask(mast, null, null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(sitrep.ongoing()).extracting(ConsoleSitrep.Ongoing::key, ConsoleSitrep.Ongoing::title).containsExactly(
                 tuple("EDI-31", "Tune the horn"),
@@ -171,7 +177,7 @@ class SitrepConsolePresenterTest {
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(new WaitingBoard(board, research, List.of())),
                 List.of(new ReadyForReview(lamp, delivery(lamp), 0)), List.of(), List.of());
 
-        ConsoleSitrep sitrep = presented(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(sitrep.boards()).containsExactly(new ConsoleSitrep.Board("board:3", "lamp-research", "Research the lamp", List.of("harness"), 2,
                 BoardRounds.LINK, List.of()));
@@ -185,7 +191,7 @@ class SitrepConsolePresenterTest {
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(new OpenDecision(PresenterFixtures.openDecision(), horn, true)), List.of(),
                 List.of(), List.of(), List.of());
 
-        ConsoleSitrep sitrep = presented(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(sitrep.decisions()).extracting(ConsoleSitrep.Card::stops).containsExactly("EDI-31 Tune the horn");
     }
@@ -200,7 +206,7 @@ class SitrepConsolePresenterTest {
         DeliveryNote note = new DeliveryNote(List.of(WrittenStep.unmarked("Run edi up.")), List.of(), "Merges after #329.", true, List.of(), List.of(), null);
         List<TaskId> asked = new ArrayList<>();
 
-        ConsoleSitrep sitrep = presenter.present(new FleetSnapshot(waiting, settled, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), NOW,
+        ConsoleSitrep sitrep = presenter.present(new FleetSnapshot(waiting, settled, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), NOW,
                 ManualClock.UTC, "laptop", CaptainAddress.DEFAULT, Presence.presentSince(NOW), _ -> Map.of(), tasks -> {
                     asked.addAll(tasks);
                     return Map.of(lamp.id(), note);
@@ -221,7 +227,7 @@ class SitrepConsolePresenterTest {
 
         ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, new DealtWith(List.of(),
                 List.of(new DealtWith.SettledBoard(listening, research), new DealtWith.SettledBoard(ended, research)), List.of()), List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of()));
+                List.of(), List.of(), List.of(), List.of()));
 
         assertThat(sitrep.dealtWith().boards()).containsExactly(
                 new ConsoleSitrep.SettledBoard("board:2", "lamp-research", "Research the lamp", List.of("harness"), BoardRounds.LINK, "round answered"),
@@ -237,7 +243,7 @@ class SitrepConsolePresenterTest {
 
         ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(
                 new OngoingTask(lamp, doneOn(lamp), running, delivery(lamp), null), new OngoingTask(horn, doneOn(horn), null, null, null)),
-                List.of(changing), List.of(), List.of(), List.of(), List.of()));
+                List.of(changing), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(sitrep.reviews()).isEmpty();
         assertThat(sitrep.ongoing()).extracting(ConsoleSitrep.Ongoing::task, ConsoleSitrep.Ongoing::state, ConsoleSitrep.Ongoing::comingBack)
@@ -254,9 +260,9 @@ class SitrepConsolePresenterTest {
         Worker alsoParked = workerOn(bell).promptSubmitted(NOW).parkedOn(new UsageLimit("session limit", firstReset.plus(Duration.ofHours(1))), NOW);
 
         ConsoleSitrep stopped = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(new OngoingTask(horn, parked, null, null, null),
-                new OngoingTask(bell, alsoParked, null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of()));
+                new OngoingTask(bell, alsoParked, null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
         ConsoleSitrep resumed = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(new OngoingTask(horn,
-                parked.promptSubmitted(firstReset), null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of()));
+                parked.promptSubmitted(firstReset), null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(stopped.usageLimit()).isEqualTo(new ConsoleSitrep.LimitStop(firstReset, List.of("horn", "bell")));
         assertThat(stopped.ongoing()).extracting(ConsoleSitrep.Ongoing::state, ConsoleSitrep.Ongoing::doing, ConsoleSitrep.Ongoing::limitResetsAt)
@@ -274,7 +280,7 @@ class SitrepConsolePresenterTest {
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(),
                 List.of(new WorkerQuestion(horn, gated, Duration.ofMinutes(20))), List.of());
 
-        ConsoleSitrep sitrep = presented(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(sitrep.workerQuestions()).containsExactly(new ConsoleSitrep.Question("horn", "Tune the horn", List.of("harness"), "Which pitch?", asked));
     }
@@ -285,12 +291,12 @@ class SitrepConsolePresenterTest {
                 .toList();
         ParkedTask parked = new ParkedTask(PresenterFixtures.heldHorn(), null, List.of());
 
-        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(parked), queued, List.of()));
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(parked), queued, List.of(), List.of()));
 
         assertThat(sitrep.chartedTotal()).isEqualTo(23);
         assertThat(sitrep.charted()).hasSize(SitrepConsolePresenter.CHARTED_SHOWN);
         assertThat(sitrep.charted()).extracting(ConsoleSitrep.Charted::task).startsWith("fog-horn", "work-1", "work-2").endsWith("work-19");
-        assertThat(presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(parked), List.of(), List.of())).charted())
+        assertThat(presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(parked), List.of(), List.of(), List.of())).charted())
                 .singleElement()
                 .extracting(ConsoleSitrep.Charted::title, ConsoleSitrep.Charted::waiting)
                 .containsExactly("Tune the horn", "deferred until 2026-11-01");
@@ -300,7 +306,7 @@ class SitrepConsolePresenterTest {
     void listsRecentlyLandedWorkWithItsDraftAndCountsItAll() {
         List<LandedTask> landed = IntStream.rangeClosed(1, 12).mapToObj(index -> landed("landed-" + index)).toList();
 
-        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), landed));
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), landed, List.of()));
 
         assertThat(sitrep.landedTotal()).isEqualTo(12);
         assertThat(sitrep.landed()).hasSize(SitrepConsolePresenter.LANDED_SHOWN);
@@ -314,7 +320,7 @@ class SitrepConsolePresenterTest {
         List<Task> asked = new ArrayList<>();
 
         ConsoleSitrep sitrep = presenter.present(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(new OngoingTask(horn, null, null, null, null)), List.of(), List.of(), List.of(), List.of(),
-                List.of()), NOW, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT, Presence.presentSince(NOW), tasks -> {
+                List.of(), List.of()), NOW, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT, Presence.presentSince(NOW), tasks -> {
                     asked.addAll(tasks);
                     return Map.of(horn.id(), hornLinks);
                 }, _ -> Map.of());
@@ -325,12 +331,95 @@ class SitrepConsolePresenterTest {
 
     @Test
     void writesTheDocumentTheConsoleReads() {
-        ConsoleSitrep sitrep = presented(new FleetSnapshot(theLampDecision(), DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(theLampDecision(), DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         String json = new JsonMapper().writeValueAsString(sitrep);
 
         assertThat(json).contains("\"schema\":\"edi-sitrep.v1\"", "\"generated\":\"2026-10-15T10:30:00Z\"", "\"zone\":\"UTC\"", "\"number\":\"D58\"",
                 "\"recommended\":{\"key\":\"A\",\"why\":\"it is enough\"}", "\"boards\":[]", "\"reviews\":[]", "\"workerQuestions\":[]", "\"landedTotal\":0", "\"chartedTotal\":0");
+    }
+
+    @Test
+    void showsAPlanUnderwayAsOneRowWithItsCountsItsStripAndItsNextSlice() {
+        PlanStandings plan = PlanFixtures.lightTheHarbour(6, Map.of(1, TaskStage.RETIRED, 2, TaskStage.LANDED, 3, TaskStage.WORKING));
+        List<OngoingTask> working = List.of(new OngoingTask(plan.slices().get(2).task(), null, null, null, null));
+
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, working, List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(plan)));
+
+        assertThat(sitrep.ongoing()).isEmpty();
+        assertThat(sitrep.plans()).singleElement().satisfies(row -> {
+            assertThat(row.key()).isEqualTo("HRN-40");
+            assertThat(row.title()).isEqualTo("Light the harbour");
+            assertThat(row.project()).isEqualTo("harness");
+            assertThat(row.total()).isEqualTo(6);
+            assertThat(row.stages()).extracting(ConsoleSitrep.StageCount::stage, ConsoleSitrep.StageCount::count)
+                    .containsExactly(tuple("queued", 3L), tuple("working", 1L), tuple("landed", 2L));
+            assertThat(row.slices()).extracting(ConsoleSitrep.PlanSlice::number, ConsoleSitrep.PlanSlice::stage)
+                    .containsExactly(tuple(1, "landed"), tuple(2, "landed"), tuple(3, "working"), tuple(4, "queued"), tuple(5, "queued"), tuple(6, "queued"));
+            assertThat(row.slices().get(2)).extracting(ConsoleSitrep.PlanSlice::task, ConsoleSitrep.PlanSlice::title, ConsoleSitrep.PlanSlice::comingBack)
+                    .containsExactly("slice-3", "Slice 3", null);
+            assertThat(row.next()).extracting(ConsoleSitrep.NextSlice::number, ConsoleSitrep.NextSlice::waitsFor).containsExactly(4, "after 3 merged");
+        });
+    }
+
+    @Test
+    void namesTheWaitOutsideThePlanThatStillHoldsTheNextSliceOnceItsWaitInThePlanIsMet() {
+        PlanStandings harbour = PlanFixtures.lightTheHarbour(5, Map.of(1, TaskStage.RETIRED, 2, TaskStage.RETIRED, 3, TaskStage.MERGED));
+        PlanStandings plan = withTheFourthSliceDispatchedResearchFirst(harbour);
+
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(plan)));
+
+        assertThat(sitrep.plans()).singleElement().extracting(ConsoleSitrep.OngoingPlan::next)
+                .isEqualTo(new ConsoleSitrep.NextSlice(4, "Slice 4", "waits for plan-work-on-slice-4 to land (working)"));
+    }
+
+    @Test
+    void saysWhyASliceOfAPlanIsChangingAndThatItComesBack() {
+        PlanStandings plan = PlanFixtures.lightTheHarbour(4, Map.of(1, TaskStage.RETIRED, 2, TaskStage.WORKING, 3, TaskStage.CHANGING));
+        List<OngoingTask> ongoing = List.of(new OngoingTask(plan.slices().get(1).task(), null, null, null, null),
+                new OngoingTask(plan.slices().get(2).task(), null, null, null, "the captain closed its request"));
+
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, ongoing, List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(plan)));
+
+        assertThat(sitrep.plans()).singleElement().satisfies(row -> assertThat(row.slices())
+                .extracting(ConsoleSitrep.PlanSlice::number, ConsoleSitrep.PlanSlice::comingBack)
+                .containsExactly(tuple(1, null), tuple(2, null), tuple(3, "the captain closed its request"), tuple(4, null)));
+    }
+
+    @Test
+    void marksTheSlicesItTookOutOfOngoingAndNotTheOnesStillFinishing() {
+        PlanStandings plan = PlanFixtures.lightTheHarbour(4, Map.of(1, TaskStage.WORKING, 2, TaskStage.DELIVERED, 3, TaskStage.READY));
+        List<OngoingTask> ongoing = List.of(new OngoingTask(plan.slices().get(0).task(), null, null, null, null),
+                new OngoingTask(plan.slices().get(1).task(), null, null, null, "its worker reported done"));
+
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, ongoing, List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(plan)));
+
+        assertThat(sitrep.plans()).singleElement().satisfies(row -> assertThat(row.slices())
+                .extracting(ConsoleSitrep.PlanSlice::number, ConsoleSitrep.PlanSlice::ongoing)
+                .containsExactly(tuple(1, true), tuple(2, true), tuple(3, false), tuple(4, false)));
+    }
+
+    @Test
+    void chartsNoQueuedSliceOfAPlanUnderway() {
+        PlanStandings plan = PlanFixtures.lightTheHarbour(3, Map.of(1, TaskStage.RETIRED));
+
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(),
+                Stream.concat(plan.slices().stream().map(SliceStanding::task).filter(task -> task.stage() == TaskStage.QUEUED), Stream.of(ship("lamp", "Light the lamp")))
+                        .toList(),
+                List.of(), List.of(plan)));
+
+        assertThat(sitrep.charted()).extracting(ConsoleSitrep.Charted::task).containsExactly("lamp");
+    }
+
+    private static PlanStandings withTheFourthSliceDispatchedResearchFirst(PlanStandings harbour) {
+        SliceStanding fourth = harbour.slices().get(3);
+        List<Wait> waits = Stream.concat(fourth.waits().stream(), Stream.of(Wait.afterLanded(new TaskId("plan-work-on-slice-4"), TaskStage.WORKING))).toList();
+        SliceStanding waitingOnItsResearch = new SliceStanding(fourth.slice(), fourth.task(), waits, true);
+        return new PlanStandings(harbour.plan(), harbour.slices().stream().map(standing -> standing == fourth ? waitingOnItsResearch : standing).toList());
     }
 
     private static WaitingOnTheCaptain theLampDecision() {
