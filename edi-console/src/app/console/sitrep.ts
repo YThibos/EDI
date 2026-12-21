@@ -190,6 +190,7 @@ export interface PlanSlice {
   task: string;
   title: string;
   stage: string;
+  ongoing: boolean;
   comingBack: string | null;
 }
 

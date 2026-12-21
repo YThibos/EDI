@@ -35,7 +35,11 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
     }
 
     public Optional<String> whyChanging(TaskId task) {
-        return ongoing.stream().filter(standing -> standing.task().id().equals(task)).findFirst().flatMap(standing -> whyChanging(standing));
+        return ongoingOf(task).flatMap(standing -> whyChanging(standing));
+    }
+
+    public boolean isOngoing(TaskId task) {
+        return ongoingOf(task).isPresent();
     }
 
     public List<OngoingTask> ongoingOutsideThePlans() {
@@ -46,6 +50,10 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
     public List<Task> queuedOutsideThePlans() {
         Set<TaskId> inThePlans = slicesOfThePlans();
         return queued.stream().filter(task -> !inThePlans.contains(task.id())).toList();
+    }
+
+    private Optional<OngoingTask> ongoingOf(TaskId task) {
+        return ongoing.stream().filter(standing -> standing.task().id().equals(task)).findFirst();
     }
 
     private Set<TaskId> slicesOfThePlans() {

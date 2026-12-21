@@ -15,12 +15,12 @@ const HARBOUR: OngoingPlan = {
     { stage: 'landed', count: 2 },
   ],
   slices: [
-    { number: 1, task: 'fit-lamp', title: 'Fit the lamp', stage: 'landed', comingBack: null },
-    { number: 2, task: 'paint-lamp', title: 'Paint the lamp', stage: 'landed', comingBack: null },
-    { number: 3, task: 'oil-gate', title: 'Oil the gate', stage: 'working', comingBack: null },
-    { number: 4, task: 'tune-horn', title: 'Tune the horn', stage: 'queued', comingBack: null },
-    { number: 5, task: 'scrub-deck', title: 'Scrub the deck', stage: 'queued', comingBack: null },
-    { number: 6, task: 'raise-flag', title: 'Raise the flag', stage: 'queued', comingBack: null },
+    { number: 1, task: 'fit-lamp', title: 'Fit the lamp', stage: 'landed', ongoing: false, comingBack: null },
+    { number: 2, task: 'paint-lamp', title: 'Paint the lamp', stage: 'landed', ongoing: false, comingBack: null },
+    { number: 3, task: 'oil-gate', title: 'Oil the gate', stage: 'working', ongoing: true, comingBack: null },
+    { number: 4, task: 'tune-horn', title: 'Tune the horn', stage: 'queued', ongoing: false, comingBack: null },
+    { number: 5, task: 'scrub-deck', title: 'Scrub the deck', stage: 'queued', ongoing: false, comingBack: null },
+    { number: 6, task: 'raise-flag', title: 'Raise the flag', stage: 'queued', ongoing: false, comingBack: null },
   ],
   next: { number: 4, title: 'Tune the horn', waitsFor: 'after 3 merged' },
 };
@@ -81,7 +81,7 @@ describe('PlanRow', () => {
   });
 
   it('says under a changing slice why it is changing and that it comes back when it is ready', async () => {
-    const changing = { ...HARBOUR.slices[2], stage: 'changing', comingBack: 'checks failing on its head' };
+    const changing = { ...HARBOUR.slices[2], stage: 'changing', ongoing: true, comingBack: 'checks failing on its head' };
     const row = await shown({ ...HARBOUR, slices: HARBOUR.slices.map((slice) => (slice.number === 3 ? changing : slice)) });
     click(row);
     await fixture.whenStable();
@@ -108,10 +108,21 @@ describe('PlanRow', () => {
       { task: 'paint-lamp', title: 'Paint the lamp', projects: ['harness'], question: 'Which tag?', askedAt: '2026-10-15T06:00:00Z' },
       { task: 'oil-gate', title: 'Oil the gate', projects: ['harness'], question: 'Which oil?', askedAt: '2026-10-15T06:00:00Z' },
     ]);
-    const handedOver = { ...HARBOUR.slices[1], stage: 'ready' };
+    const handedOver = { ...HARBOUR.slices[1], stage: 'ready', ongoing: false };
     const row = await shown({ ...HARBOUR, slices: HARBOUR.slices.map((slice) => (slice.number === 2 ? handedOver : slice)) });
 
     expect(texts(row, '.sr-row__asked')).toEqual(['Slice 3, Oil the gate, waiting on me for 20 minutes: Which oil?']);
+  });
+
+  it('keeps the question of a handed-over slice whose request is coming back, since no other row shows it', async () => {
+    fixture.componentRef.setInput('generated', '2026-10-15T06:20:00Z');
+    fixture.componentRef.setInput('workerQuestions', [
+      { task: 'paint-lamp', title: 'Paint the lamp', projects: ['harness'], question: 'Which tag?', askedAt: '2026-10-15T06:00:00Z' },
+    ]);
+    const comingBack = { ...HARBOUR.slices[1], stage: 'delivered', ongoing: true, comingBack: 'its pipeline is still at work in its review step' };
+    const row = await shown({ ...HARBOUR, slices: HARBOUR.slices.map((slice) => (slice.number === 2 ? comingBack : slice)) });
+
+    expect(texts(row, '.sr-row__asked')).toEqual(['Slice 2, Paint the lamp, waiting on me for 20 minutes: Which tag?']);
   });
 
   it('draws a dropped slice apart from one still queued', async () => {

@@ -289,7 +289,7 @@ public class SitrepConsolePresenter {
     private static PlanSlice planSlice(SliceStanding standing, FleetSnapshot fleet) {
         Task task = standing.task();
         return new PlanSlice(standing.slice().number(), task.id().value(), titleAfterItsKey(task.intake()), standing.stageWord(),
-                fleet.whyChanging(task.id()).orElse(null));
+                fleet.isOngoing(task.id()), fleet.whyChanging(task.id()).orElse(null));
     }
 
     private static NextSlice nextSlice(SliceStanding next, Plan plan) {

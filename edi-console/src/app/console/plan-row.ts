@@ -5,8 +5,6 @@ import { OngoingPlan, PlanSlice, WorkerQuestion } from './sitrep';
 import { toneOf } from './tone';
 import { askedOfMe, questionsByTask } from './worker-questions';
 
-const STAGES_IN_PLACE_OF_ONGOING = ['working', 'changing'];
-
 interface SliceQuestion {
   slice: PlanSlice;
   question: WorkerQuestion;
@@ -33,7 +31,7 @@ export class PlanRow {
   protected readonly landed = computed(() => this.plan().stages.find((stage) => stage.stage === 'landed')?.count ?? 0);
   protected readonly questions = computed(() => {
     const questionOf = questionsByTask(this.workerQuestions());
-    return this.plan().slices.filter(standsInForItsOngoingRow).flatMap((slice): SliceQuestion[] => {
+    return this.plan().slices.filter((slice) => slice.ongoing).flatMap((slice): SliceQuestion[] => {
       const question = questionOf.get(slice.task);
       return question ? [{ slice, question }] : [];
     });
@@ -46,8 +44,4 @@ export class PlanRow {
   protected toggle(): void {
     this.open.update((open) => !open);
   }
-}
-
-function standsInForItsOngoingRow(slice: PlanSlice): boolean {
-  return STAGES_IN_PLACE_OF_ONGOING.includes(slice.stage);
 }

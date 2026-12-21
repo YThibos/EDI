@@ -27,8 +27,8 @@ const PLAN: OngoingPlan = {
     { stage: 'landed', count: 1 },
   ],
   slices: [
-    { number: 1, task: 'fit-lamp', title: 'Fit the lamp', stage: 'landed', comingBack: null },
-    { number: 2, task: 'paint-lamp', title: 'Paint the lamp', stage: 'working', comingBack: null },
+    { number: 1, task: 'fit-lamp', title: 'Fit the lamp', stage: 'landed', ongoing: false, comingBack: null },
+    { number: 2, task: 'paint-lamp', title: 'Paint the lamp', stage: 'working', ongoing: true, comingBack: null },
   ],
   next: null,
 };

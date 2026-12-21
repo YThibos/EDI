@@ -390,6 +390,20 @@ class SitrepConsolePresenterTest {
     }
 
     @Test
+    void marksTheSlicesItTookOutOfOngoingAndNotTheOnesStillFinishing() {
+        PlanStandings plan = PlanFixtures.lightTheHarbour(4, Map.of(1, TaskStage.WORKING, 2, TaskStage.DELIVERED, 3, TaskStage.READY));
+        List<OngoingTask> ongoing = List.of(new OngoingTask(plan.slices().get(0).task(), null, null, null, null),
+                new OngoingTask(plan.slices().get(1).task(), null, null, null, "its worker reported done"));
+
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, ongoing, List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(plan)));
+
+        assertThat(sitrep.plans()).singleElement().satisfies(row -> assertThat(row.slices())
+                .extracting(ConsoleSitrep.PlanSlice::number, ConsoleSitrep.PlanSlice::ongoing)
+                .containsExactly(tuple(1, true), tuple(2, true), tuple(3, false), tuple(4, false)));
+    }
+
+    @Test
     void chartsNoQueuedSliceOfAPlanUnderway() {
         PlanStandings plan = PlanFixtures.lightTheHarbour(3, Map.of(1, TaskStage.RETIRED));
 

@@ -132,7 +132,7 @@ public record ConsoleSitrep(
     public record StageCount(String stage, long count) {
     }
 
-    public record PlanSlice(int number, String task, String title, String stage, String comingBack) {
+    public record PlanSlice(int number, String task, String title, String stage, boolean ongoing, String comingBack) {
     }
 
     public record NextSlice(int number, String title, String waitsFor) {
