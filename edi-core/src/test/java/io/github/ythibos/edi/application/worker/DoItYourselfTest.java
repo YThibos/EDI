@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,14 +31,18 @@ import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.authority.Citation;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.delivery.HeadChecks;
+import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.MergeRequestState;
+import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.project.ProjectName;
-import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.status.StatusState;
-import io.github.ythibos.edi.domain.task.BaseBranch;
+import io.github.ythibos.edi.domain.task.ChangeCause;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.wake.Wake;
@@ -169,32 +174,51 @@ class DoItYourselfTest {
     }
 
     @Test
-    void wakesThePrimaryOnceForEachMoveOfTheBaseUnderATaskItFinished() throws IOException {
+    void wakesThePrimaryOnceForEachMergeThatMovesTheBaseUnderATaskItFinished() throws IOException {
+        CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
+        saidToDoItself(session, LAMP, 1);
+        finished(taken(session, LAMP));
+        MergeRequestView hull = anotherRequestMergedIntoMainBeside(LAMP, 90, "c0ffee1");
+
+        assertThat(baseMovedByTheMergeOf(hull)).isEmpty();
+        assertThat(baseMovedByTheMergeOf(hull)).isEmpty();
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(primaryTaskChangingWakes()).extracting(Wake::detail).singleElement().asString()
+                .startsWith("its base moved: ").contains(hull.address().toString(), "was merged into main");
+
+        home.finishTaskItself().finish(TaskReference.parse(LAMP.value()), Actor.PRIMARY);
+        MergeRequestView mast = anotherRequestMergedIntoMainBeside(LAMP, 91, "decade2");
+        baseMovedByTheMergeOf(mast);
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(primaryTaskChangingWakes()).extracting(Wake::detail).satisfiesExactly(
+                first -> assertThat(first).contains(hull.address().toString()),
+                second -> assertThat(second).contains(mast.address().toString(), "was merged into main"));
+    }
+
+    @Test
+    void wakesThePrimaryOnceWhenTheRequestOfATaskItFinishedChangesWithoutAWorker() throws IOException {
         CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
         saidToDoItself(session, LAMP, 1);
         finished(taken(session, LAMP));
 
-        assertThat(baseMovedPast(LAMP, "c0ffee1")).isEmpty();
-        assertThat(baseMovedPast(LAMP, "c0ffee1")).isEmpty();
+        assertThat(changedWithoutAWorker(LAMP, ChangeCause.REQUEST_HEAD_MOVED)).isEmpty();
+        assertThat(changedWithoutAWorker(LAMP, ChangeCause.REQUEST_HEAD_MOVED)).isEmpty();
 
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
-        assertThat(primaryTaskChangingWakes()).extracting(Wake::detail).containsExactly("its base moved: origin/main moved to c0ffee1");
-
-        home.finishTaskItself().finish(TaskReference.parse(LAMP.value()), Actor.PRIMARY);
-        baseMovedPast(LAMP, "decade2");
-
-        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
-        assertThat(primaryTaskChangingWakes()).extracting(Wake::detail)
-                .containsExactly("its base moved: origin/main moved to c0ffee1", "its base moved: origin/main moved to decade2");
+        assertThat(primaryTaskChangingWakes()).extracting(Wake::detail).containsExactly("its request's head moved");
     }
 
     @Test
-    void steersTheWorkerOfAWorkersTaskWhoseBaseMovesAndWakesNoPrimaryForIt() throws IOException {
+    void steersTheWorkerOfAWorkersTaskWhoseBaseAMergeMovesAndWakesNoPrimaryForIt() throws IOException {
         Worker worker = dispatched(DOOR).launched().worker();
         WorkerFixtures.opensTheDraftOf(home, worker);
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "The door is fitted.");
+        MergeRequestView hull = anotherRequestMergedIntoMainBeside(DOOR, 90, "c0ffee1");
 
-        assertThat(baseMovedPast(DOOR, "c0ffee1")).hasValueSatisfying(steer -> assertThat(steer.message().body()).contains("origin/main moved to c0ffee1"));
+        assertThat(baseMovedByTheMergeOf(hull)).singleElement()
+                .satisfies(steer -> assertThat(steer.message().body()).contains(hull.address().toString(), "was merged into main"));
         assertThat(home.tasks().get(DOOR).stage()).isEqualTo(TaskStage.CHANGING);
         assertThat(primaryTaskChangingWakes()).isEmpty();
     }
@@ -383,9 +407,22 @@ class DoItYourselfTest {
         home.forge(forge.repository().kind()).opensADraft(forge, taken.branch(), project.requireBase(), FixtureRepository.at(taken.copy()).head());
     }
 
-    private Optional<StoredSteer> baseMovedPast(TaskId task, String targetCommit) {
-        WorkKey key = home.dispatches().of(task).orElseThrow().branch().workKey();
-        return home.steerWorker().baseMovedPast(task, key, new BaseBranch("main"), targetCommit, Actor.CORE, home.clock().now());
+    private MergeRequestView anotherRequestMergedIntoMainBeside(TaskId task, int number, String landed) {
+        MergeRequestAddress address = new MergeRequestAddress(home.deliveries().of(task).orElseThrow().address().repository(), number);
+        return new MergeRequestView(address, MergeRequestState.MERGED, false, "feature/HRN-" + number, "main", landed, HeadChecks.UNDECIDED,
+                Mergeability.UNDECIDED, landed, home.clock().now());
+    }
+
+    private List<StoredSteer> baseMovedByTheMergeOf(MergeRequestView merged) {
+        List<StoredSteer> steered = new ArrayList<>();
+        home.inOneTransaction(() -> steered.addAll(home.baseMoves().afterTheMergeOf(merged, Actor.CORE, home.clock().now())));
+        return steered;
+    }
+
+    private Optional<StoredSteer> changedWithoutAWorker(TaskId task, ChangeCause cause) {
+        List<StoredSteer> steered = new ArrayList<>();
+        home.inOneTransaction(() -> home.steerWorker().changedWithoutItsWorker(task, cause, Actor.CORE, home.clock().now()).ifPresent(steered::add));
+        return steered.stream().findFirst();
     }
 
     private List<Wake> primaryTaskChangingWakes() {
