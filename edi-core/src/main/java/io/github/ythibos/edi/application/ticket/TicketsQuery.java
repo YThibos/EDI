@@ -25,6 +25,7 @@ import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.ticket.SliceCompletion;
+import io.github.ythibos.edi.domain.ticket.SliceMoments;
 import io.github.ythibos.edi.domain.ticket.Ticket;
 import io.github.ythibos.edi.domain.ticket.Tickets;
 
@@ -50,7 +51,8 @@ public class TicketsQuery {
             Gathering gathering = new Gathering();
             seeds.forEach(gathering::around);
             Map<TaskId, StepsOfALanding> landings = landingOfEachTask();
-            return Tickets.gather(gathering.tasks.values(), gathering.plans.values(), ship -> completionOf(ship, landings), machine.tracker().evergreen());
+            SliceMoments moments = new SliceMoments(events.latestKeyingOfEachTask(), ship -> completionOf(ship, landings));
+            return Tickets.gather(gathering.tasks.values(), gathering.plans.values(), moments, machine.tracker().evergreen());
         });
     }
 

@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.domain.plan.Plan;
@@ -23,17 +22,16 @@ public final class Tickets {
 
     private final Map<TaskId, WorkKey> planOfEachSlice;
     private final Map<WorkKey, WorkKey> planOfEachSliceKey;
-    private final Function<Task, Optional<Instant>> completionOf;
+    private final SliceMoments moments;
 
-    private Tickets(Collection<Task> tasks, Collection<Plan> plans, Function<Task, Optional<Instant>> completionOf) {
+    private Tickets(Collection<Task> tasks, Collection<Plan> plans, SliceMoments moments) {
         planOfEachSlice = planOfEachSlice(plans);
         planOfEachSliceKey = planOfEachSliceKey(tasks, planOfEachSlice);
-        this.completionOf = completionOf;
+        this.moments = moments;
     }
 
-    public static List<Ticket> gather(Collection<Task> tasks, Collection<Plan> plans, Function<Task, Optional<Instant>> completionOf,
-            Set<WorkKey> evergreen) {
-        Tickets tickets = new Tickets(tasks, plans, completionOf);
+    public static List<Ticket> gather(Collection<Task> tasks, Collection<Plan> plans, SliceMoments moments, Set<WorkKey> evergreen) {
+        Tickets tickets = new Tickets(tasks, plans, moments);
         return tickets.shipsOfEachTicket(tasks).entrySet().stream()
                 .filter(ships -> !evergreen.contains(ships.getKey()))
                 .map(ships -> new Ticket(ships.getKey(), tickets.slicesOfTheCurrentRound(ships.getValue())))
@@ -43,7 +41,7 @@ public final class Tickets {
 
     private Map<WorkKey, List<Task>> shipsOfEachTicket(Collection<Task> tasks) {
         return tasks.stream().filter(Tickets::isAShip).distinct()
-                .sorted(Comparator.comparing(Task::created).thenComparing(task -> task.id().value()))
+                .sorted(Comparator.comparing(moments::joinedItsKey).thenComparing(task -> task.id().value()))
                 .flatMap(task -> ticketKeyOf(task).map(key -> Map.entry(key, task)).stream())
                 .collect(Collectors.groupingBy(Map.Entry::getKey, LinkedHashMap::new, Collectors.mapping(Map.Entry::getValue, Collectors.toList())));
     }
@@ -68,10 +66,10 @@ public final class Tickets {
         Optional<Instant> everyEarlierShipCompleteAt = Optional.of(Instant.MIN);
         for (int index = 0; index < ships.size(); index++) {
             Task ship = ships.get(index);
-            if (everyEarlierShipCompleteAt.filter(ship.created()::isAfter).isPresent()) {
+            if (everyEarlierShipCompleteAt.filter(moments.joinedItsKey(ship)::isAfter).isPresent()) {
                 start = index;
             }
-            everyEarlierShipCompleteAt = everyEarlierShipCompleteAt.flatMap(moment -> completionOf.apply(ship).map(completed -> later(moment, completed)));
+            everyEarlierShipCompleteAt = everyEarlierShipCompleteAt.flatMap(moment -> moments.completed(ship).map(completed -> later(moment, completed)));
         }
         return start;
     }

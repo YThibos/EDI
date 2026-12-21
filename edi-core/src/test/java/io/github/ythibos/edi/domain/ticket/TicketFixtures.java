@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
@@ -24,7 +24,7 @@ import io.github.ythibos.edi.domain.task.TaskStage;
 final class TicketFixtures {
 
     static final Instant MORNING = Instant.parse("2026-12-08T08:00:00Z");
-    static final Function<Task, Optional<Instant>> NOTHING_COMPLETE = _ -> Optional.empty();
+    static final SliceMoments NOTHING_COMPLETE = new SliceMoments(Map.of(), _ -> Optional.empty());
     static final Set<WorkKey> NO_EVERGREEN = Set.of();
 
     private TicketFixtures() {
@@ -34,8 +34,14 @@ final class TicketFixtures {
         return MORNING.plusSeconds(60L * minute);
     }
 
-    static Function<Task, Optional<Instant>> completedAtMinutes(Map<String, Integer> minuteOfEachShip) {
-        return ship -> Optional.ofNullable(minuteOfEachShip.get(ship.id().value())).map(TicketFixtures::atMinute);
+    static SliceMoments completedAtMinutes(Map<String, Integer> minuteOfEachShip) {
+        return keyedAndCompletedAtMinutes(Map.of(), minuteOfEachShip);
+    }
+
+    static SliceMoments keyedAndCompletedAtMinutes(Map<String, Integer> minuteEachShipJoinedItsKey, Map<String, Integer> minuteEachShipCompleted) {
+        Map<TaskId, Instant> keyings = minuteEachShipJoinedItsKey.entrySet().stream()
+                .collect(Collectors.toMap(keying -> new TaskId(keying.getKey()), keying -> atMinute(keying.getValue())));
+        return new SliceMoments(keyings, ship -> Optional.ofNullable(minuteEachShipCompleted.get(ship.id().value())).map(TicketFixtures::atMinute));
     }
 
     static Task merged(String id, String key, String project, int minute) {

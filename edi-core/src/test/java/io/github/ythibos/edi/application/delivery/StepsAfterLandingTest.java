@@ -33,6 +33,7 @@ import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
+import io.github.ythibos.edi.domain.event.DomainEvent.TaskKeyed;
 import io.github.ythibos.edi.domain.plan.Plan;
 import io.github.ythibos.edi.domain.plan.PlanGo;
 import io.github.ythibos.edi.domain.plan.PlanHeading;
@@ -444,6 +445,26 @@ class StepsAfterLandingTest {
         assertThat(console.mergedDeliveries()).extracting(ConsoleSitrep.MergedDelivery::call).containsExactly("steps:paint-lamp");
         assertThat(console.tickets()).isEmpty();
         assertThat(console.quietTickets()).isEmpty();
+    }
+
+    @Test
+    void startsTheNextRoundWithAnOlderTaskKeyedOntoAKeyWhoseSlicesAreAllMergedAndTicked() throws IOException {
+        home.storing(List.of(Stages.retired(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3"), TestHome.START)));
+        writeTheDeliveryNote(STEPS_NOTE);
+        theCaptainMerges();
+        home.tickACall().tick(CallKey.parse("steps:fit-lamp"), Actor.CAPTAIN, "");
+        home.clock().advance(Duration.ofDays(30));
+        Task filedEarlier = WorkerFixtures.queuedShip("paint-lamp", "harness", "HRN-3");
+        home.storing(List.of(Task.queued(filedEarlier.id(), filedEarlier.intake(), filedEarlier.notes(), TestHome.START.minus(Duration.ofDays(1)))));
+        home.events().record(new TaskKeyed(filedEarlier.id(), WorkKey.parse("HRN-3")), Actor.PRIMARY, home.clock().now());
+
+        assertThat(consoleSitrep().quietTickets()).isEmpty();
+
+        home.markDone(filedEarlier.id());
+        listed("paint-lamp", "Look at the paint on the lamp from the quay.");
+
+        assertThat(consoleSitrep().mergedDeliveries()).extracting(ConsoleSitrep.MergedDelivery::call).containsExactly("steps:paint-lamp");
+        assertThat(consoleSitrep().tickets()).isEmpty();
     }
 
     @Test

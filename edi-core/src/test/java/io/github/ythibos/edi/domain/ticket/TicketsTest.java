@@ -3,6 +3,7 @@ package io.github.ythibos.edi.domain.ticket;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.NOTHING_COMPLETE;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.NO_EVERGREEN;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.completedAtMinutes;
+import static io.github.ythibos.edi.domain.ticket.TicketFixtures.keyedAndCompletedAtMinutes;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.merged;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.task;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.working;
@@ -105,6 +106,18 @@ class TicketsTest {
 
         assertThat(tickets).singleElement().extracting(ticket -> ticket.slices().stream().map(slice -> slice.id().value()).toList())
                 .isEqualTo(List.of("fit-lamp", "paint-buoy"));
+    }
+
+    @Test
+    void ordersTheShipsOfAKeyByTheMomentEachJoinedItSoAnOlderTaskKeyedOntoAFinishedKeyStartsTheNextRoundAlone() {
+        List<Task> tasks = List.of(working("chart-quay", "HRB-36", "harbour", 0), merged("fit-lamp", "HRB-36", "harbour", 1),
+                merged("hang-bell", "HRB-36", "harbour", 2));
+
+        List<Ticket> tickets = Tickets.gather(tasks, List.of(), keyedAndCompletedAtMinutes(Map.of("chart-quay", 30), Map.of("fit-lamp", 10, "hang-bell", 12)),
+                NO_EVERGREEN);
+
+        assertThat(tickets).singleElement().extracting(ticket -> ticket.slices().stream().map(slice -> slice.id().value()).toList())
+                .isEqualTo(List.of("chart-quay"));
     }
 
     @Test

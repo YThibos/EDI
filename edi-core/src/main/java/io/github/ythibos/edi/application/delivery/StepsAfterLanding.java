@@ -27,6 +27,8 @@ import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.ticket.StepsOfATicket;
 import io.github.ythibos.edi.domain.ticket.Ticket;
 
@@ -84,9 +86,27 @@ public class StepsAfterLanding {
 
     public List<StepAfterLanding> openBeside(TaskId task) {
         return transaction.execute(_ -> {
-            Set<TaskId> beside = otherSlicesOfTheTicketOf(tasks.get(task));
+            Set<TaskId> beside = tasksBeside(tasks.get(task));
             return open().stream().filter(step -> beside.contains(step.task())).toList();
         });
+    }
+
+    private Set<TaskId> tasksBeside(Task task) {
+        return isOnAnEvergreenKey(task) ? otherShipsOnTheKeyOf(task) : otherSlicesOfTheTicketOf(task);
+    }
+
+    private boolean isOnAnEvergreenKey(Task task) {
+        return Optional.ofNullable(task.intake().workKey()).filter(tickets::isEvergreen).isPresent();
+    }
+
+    private Set<TaskId> otherShipsOnTheKeyOf(Task task) {
+        return tasks.keyedOn(task.intake().workKey()).stream().filter(StepsAfterLanding::isAShipStillCounted).map(Task::id)
+                .filter(other -> !other.equals(task.id()))
+                .collect(Collectors.toSet());
+    }
+
+    private static boolean isAShipStillCounted(Task task) {
+        return task.intake().kind() == TaskKind.SHIP && task.stage() != TaskStage.DROPPED;
     }
 
     private Set<TaskId> otherSlicesOfTheTicketOf(Task task) {

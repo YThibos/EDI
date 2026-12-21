@@ -3,6 +3,7 @@ package io.github.ythibos.edi.domain.ticket;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.NOTHING_COMPLETE;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.NO_EVERGREEN;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.completedAtMinutes;
+import static io.github.ythibos.edi.domain.ticket.TicketFixtures.keyedAndCompletedAtMinutes;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.landing;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.merged;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.task;
@@ -124,6 +125,27 @@ class BoxesOfStepsTest {
         assertThat(boxes.deliveries()).extracting(StepsOfALanding::task).extracting(Object::toString).containsExactly("paint-buoy");
         assertThat(boxes.tickets()).isEmpty();
         assertThat(boxes.quietTickets()).isEmpty();
+    }
+
+    @Test
+    void showsNoQuietLineForAnOlderTaskKeyedOntoAFinishedKeyAndADeliveryBoxOnceItMergesWithSteps() {
+        List<StepsOfALanding> ticked = List.of(landing("fit-lamp", Set.of(1), test("Look at the lamp from the quay.")),
+                landing("hang-bell", Set.of(1), todo("Tell the crew the bell is hung.")));
+        SliceMoments moments = keyedAndCompletedAtMinutes(Map.of("chart-quay", 30), Map.of("fit-lamp", 10, "hang-bell", 12));
+        List<Task> atWork = List.of(working("chart-quay", "HRB-46", "harbour", 0), merged("fit-lamp", "HRB-46", "harbour", 1),
+                merged("hang-bell", "HRB-46", "harbour", 2));
+        List<Task> allMerged = List.of(merged("chart-quay", "HRB-46", "harbour", 0), merged("fit-lamp", "HRB-46", "harbour", 1),
+                merged("hang-bell", "HRB-46", "harbour", 2));
+        List<StepsOfALanding> withItsMerge = new ArrayList<>(ticked);
+        withItsMerge.add(landing("chart-quay", Set.of(), test("Read the new chart of the quay.")));
+
+        BoxesOfSteps quiet = BoxesOfSteps.of(ticked, Tickets.gather(atWork, List.of(), moments, NO_EVERGREEN));
+        BoxesOfSteps afterItsMerge = BoxesOfSteps.of(withItsMerge, Tickets.gather(allMerged, List.of(), moments, NO_EVERGREEN));
+
+        assertThat(quiet.quietTickets()).isEmpty();
+        assertThat(quiet.tickets()).isEmpty();
+        assertThat(afterItsMerge.deliveries()).extracting(StepsOfALanding::task).extracting(Object::toString).containsExactly("chart-quay");
+        assertThat(afterItsMerge.tickets()).isEmpty();
     }
 
     @Test
