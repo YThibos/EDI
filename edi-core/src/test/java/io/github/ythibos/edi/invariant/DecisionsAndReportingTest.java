@@ -50,6 +50,7 @@ import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
+import io.github.ythibos.edi.domain.landing.AfterTheMergedHead;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.primary.SessionSource;
@@ -466,7 +467,7 @@ class DecisionsAndReportingTest {
             reportDone(home, survey);
             Worker mast = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("paint-mast", "harness", "HRN-5"), CategoryId.IMPLEMENTATION);
             home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(mast.id().task()),
-                    new RequestMerged("def456", List.of(new BranchCommit("b30e15a9f1c2d3e4", "Varnish the mast", false)), 0), Actor.CORE, TestHome.START));
+                    new RequestMerged("def456", AfterTheMergedHead.lackedByTheBase(List.of(new BranchCommit("b30e15a9f1c2d3e4", "Varnish the mast", false)))), Actor.CORE, TestHome.START));
             String refusal = "commit b30e15a9f1c2 the worker's words: \"Varnish the mast\" is not in origin/main";
             home.events().record(new CleanupRefused(mast.id().task(), List.of(refusal)), Actor.CORE, TestHome.START);
 

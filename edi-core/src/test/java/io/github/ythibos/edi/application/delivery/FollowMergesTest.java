@@ -263,15 +263,39 @@ class FollowMergesTest {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         DeliveryFixtures.deliveredAsADraft(home, dispatched);
-        String landed = squashedOntoMain(copy);
+        String mergedHead = headFetchedFrom(copy);
+        upstream.write("bell.txt", "bronze\n").commit("Hang the bell");
         takesTheBaseIn(copy);
+        String landed = mergedOntoMain(mergedHead);
         home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), landed);
         assertThat(copy.run("rev-parse", "HEAD^{tree}")).isEqualTo(upstream.run("rev-parse", "HEAD^{tree}"));
 
         home.followMerges().watchTheOpenDrafts();
 
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.RETIRED);
+        assertThat(home.eventTypesOf(LAMP)).doesNotContain("DecisionRaised", "FollowUpHeldBack");
         assertThat(home.decisions().everyOneOfTask(LAMP)).isEmpty();
+        assertThat(copy.root()).doesNotExist();
+    }
+
+    @Test
+    void keepsTheDecisionForAMergeOfTheBaseThatAddsContentTheBaseLacks() throws IOException {
+        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        DeliveryFixtures.deliveredAsADraft(home, dispatched);
+        String mergedHead = headFetchedFrom(copy);
+        upstream.write("bell.txt", "bronze\n").commit("Hang the bell");
+        String merge = takesTheBaseInWith(copy, "chain.txt", "iron\n");
+        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), mergedOntoMain(mergedHead));
+
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.MERGED);
+        assertThat(home.events().stagesOf(LAMP)).last().extracting(StageReached::reason).asString().endsWith("1 commit not landed: " + merge.substring(0, 12));
+        assertThat(home.decisions().everyOneOfTask(LAMP)).singleElement().satisfies(decision -> assertThat(decision.card().context().lines().toList())
+                .contains("- " + merge.substring(0, 12) + " \"HRN-3 Merge origin/main into the branch\"")
+                .noneMatch(line -> line.contains("Hang the bell")));
+        assertThat(copy.root()).isDirectory();
     }
 
     @Test
@@ -1015,6 +1039,22 @@ class FollowMergesTest {
     private void takesTheBaseIn(FixtureRepository copy) throws IOException {
         copy.run("fetch", "--quiet", "origin");
         copy.run("merge", "--quiet", "--no-ff", "-m", "HRN-3 Merge origin/main into the branch", "origin/main");
+    }
+
+    private String takesTheBaseInWith(FixtureRepository copy, String path, String content) throws IOException {
+        copy.run("fetch", "--quiet", "origin");
+        copy.run("merge", "--quiet", "--no-ff", "--no-commit", "origin/main");
+        return copy.write(path, content).commit("HRN-3 Merge origin/main into the branch").head();
+    }
+
+    private String headFetchedFrom(FixtureRepository copy) throws IOException {
+        upstream.run("fetch", "--quiet", copy.root().toString(), "HEAD");
+        return upstream.run("rev-parse", "FETCH_HEAD").strip();
+    }
+
+    private String mergedOntoMain(String head) throws IOException {
+        upstream.run("merge", "--quiet", "--no-ff", "-m", "Merge the lamp", head);
+        return upstream.head();
     }
 
     private String squashedOntoMain(FixtureRepository copy) throws IOException {

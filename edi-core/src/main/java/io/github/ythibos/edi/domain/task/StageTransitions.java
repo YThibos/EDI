@@ -19,6 +19,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.landing.AfterTheMergedHead;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.StageTrigger.CaptainItemAnswered;
@@ -184,15 +185,16 @@ public record StageTransitions(TaskId task, TaskKind kind) {
 
     private StageChange merged(TaskStage stage, RequestMerged merge) {
         requireFrom(stage, MERGEABLE, MERGED);
-        return new StageChange(task, stage, MERGED, mergedReasonOf(merge), merge.commitsAfterTheMergedHead());
+        return new StageChange(task, stage, MERGED, mergedReasonOf(merge), merge.after().notLanded());
     }
 
     private static String mergedReasonOf(RequestMerged merge) {
         String mergedAt = "merged at " + merge.mergedHead();
-        if (!merge.commitsAfterTheMergedHead().isEmpty()) {
-            return mergedAt + "; " + notLandedOf(merge.commitsAfterTheMergedHead());
+        AfterTheMergedHead after = merge.after();
+        if (!after.notLanded().isEmpty()) {
+            return mergedAt + "; " + notLandedOf(after.notLanded());
         }
-        return merge.commitsTheBaseHolds() == 0 ? mergedAt : mergedAt + "; " + heldByTheBaseOf(merge.commitsTheBaseHolds());
+        return after.heldByTheBase() == 0 ? mergedAt : mergedAt + "; " + heldByTheBaseOf(after.heldByTheBase());
     }
 
     private static String notLandedOf(List<BranchCommit> commits) {

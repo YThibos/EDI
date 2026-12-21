@@ -12,4 +12,12 @@ public record AfterTheMergedHead(List<BranchCommit> notLanded, int heldByTheBase
             throw new IllegalArgumentException("Commits the base holds are counted only when none of the work after the merged head is lacking from it.");
         }
     }
+
+    public static AfterTheMergedHead lackedByTheBase(List<BranchCommit> commits) {
+        return new AfterTheMergedHead(commits, 0);
+    }
+
+    public static AfterTheMergedHead holdingNothingTheBaseLacks(int commits) {
+        return new AfterTheMergedHead(List.of(), commits);
+    }
 }

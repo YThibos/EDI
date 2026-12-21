@@ -70,8 +70,10 @@ public class LandedWorkCheck {
 
     private AfterTheMergedHead afterTheMergedHead(Path repository, String base, String mergedHead, String head) {
         Set<String> madeAfter = commitsMadeAfter(repository, base, mergedHead, head);
-        List<BranchCommit> notLanded = git.holdsTheContentOf(repository, base, head) ? List.of() : notLandedAmong(repository, madeAfter, mergedHead, head);
-        return new AfterTheMergedHead(notLanded, notLanded.isEmpty() ? madeAfter.size() : 0);
+        if (git.holdsTheContentOf(repository, base, head)) {
+            return AfterTheMergedHead.holdingNothingTheBaseLacks(madeAfter.size());
+        }
+        return AfterTheMergedHead.lackedByTheBase(notLandedAmong(repository, madeAfter, mergedHead, head));
     }
 
     private Set<String> commitsMadeAfter(Path repository, String base, String mergedHead, String head) {
@@ -81,10 +83,19 @@ public class LandedWorkCheck {
     }
 
     private List<BranchCommit> notLandedAmong(Path repository, Set<String> madeAfter, String mergedHead, String head) {
+        List<BranchCommit> changesTheBaseLacks = changesTheBaseLacksAmong(repository, madeAfter, mergedHead, head);
+        return changesTheBaseLacks.isEmpty() ? mergesAmong(repository, madeAfter, mergedHead, head) : changesTheBaseLacks;
+    }
+
+    private List<BranchCommit> changesTheBaseLacksAmong(Path repository, Set<String> madeAfter, String mergedHead, String head) {
         return git.commitsBeyond(repository, mergedHead, head).stream()
                 .filter(commit -> !commit.sameChangeInTheBase())
                 .filter(commit -> madeAfter.contains(commit.id()))
                 .toList();
+    }
+
+    private List<BranchCommit> mergesAmong(Path repository, Set<String> madeAfter, String mergedHead, String head) {
+        return git.mergesOnlyIn(repository, head, mergedHead).stream().filter(commit -> madeAfter.contains(commit.id())).toList();
     }
 
     private static Path repositoryOf(Workplace workplace) {

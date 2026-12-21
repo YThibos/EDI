@@ -35,6 +35,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
+import io.github.ythibos.edi.domain.landing.AfterTheMergedHead;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
@@ -500,7 +501,7 @@ class FleetSnapshotQueryTest {
     void namesTheCommitsAMergeLeftUnlandedUntilARefusedCleanupNamesWhatItFound() {
         Task lamp = handedOverWithAnOpenRequest();
         BranchCommit late = new BranchCommit("b30e15a9f1c2d3e4", "Amend the lamp's record", false);
-        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of(late), 0), Actor.CORE,
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", AfterTheMergedHead.lackedByTheBase(List.of(late))), Actor.CORE,
                 TestHome.START));
 
         FleetSnapshot merged = home.fleetSnapshot().snapshot();
@@ -521,7 +522,7 @@ class FleetSnapshotQueryTest {
     @Test
     void keepsAMergedTaskWhoseWorkerAsksAQuestionFinishingWithItsQuestionBeforeEdi() {
         Task lamp = handedOverWithAnOpenRequest();
-        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of(), 0), Actor.CORE,
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", AfterTheMergedHead.NOTHING), Actor.CORE,
                 TestHome.START));
         home.recordStatus().report(home.workers().latestOf(lamp.id()).orElseThrow().id(), StatusState.NEEDS_DECISION, SOCKET, null,
                 "Which commit lands the record?");
@@ -540,7 +541,7 @@ class FleetSnapshotQueryTest {
     void forgetsTheCommitsAMergeLeftUnlandedOnceTheTaskHasLanded() {
         Task lamp = handedOverWithAnOpenRequest();
         BranchCommit late = new BranchCommit("b30e15a9f1c2d3e4", "Amend the lamp's record", false);
-        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of(late), 0), Actor.CORE,
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", AfterTheMergedHead.lackedByTheBase(List.of(late))), Actor.CORE,
                 TestHome.START));
         home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new LandingObserved(true, List.of()), Actor.CORE,
                 TestHome.START));
@@ -556,7 +557,7 @@ class FleetSnapshotQueryTest {
     @Test
     void listsAMergedTaskWhoseWorkLandedAsMergedWithNothingInRed() {
         Task lamp = handedOverWithAnOpenRequest();
-        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of(), 0), Actor.CORE,
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", AfterTheMergedHead.NOTHING), Actor.CORE,
                 TestHome.START));
 
         FleetSnapshot fleet = home.fleetSnapshot().snapshot();

@@ -38,7 +38,6 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftMerged;
 import io.github.ythibos.edi.domain.event.DomainEvent.FollowUpHeldBack;
-import io.github.ythibos.edi.domain.landing.AfterTheMergedHead;
 import io.github.ythibos.edi.domain.landing.WorkAfterTheMergedHead;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.ChangeCause;
@@ -246,8 +245,7 @@ public class FollowMerges {
 
     private RequestMerged followedMergeOf(TaskId task, MergeRequestView view) {
         Workplace workplace = transaction.execute(_ -> context.of(task));
-        AfterTheMergedHead after = landedWork.commitsAfter(workplace, view.headCommit());
-        return new RequestMerged(view.headCommit(), after.notLanded(), after.heldByTheBase());
+        return new RequestMerged(view.headCommit(), landedWork.commitsAfter(workplace, view.headCommit()));
     }
 
     private Delivery recordedAsMerged(Delivery delivery, MergeRequestView view, RequestMerged merge, Actor actor) {

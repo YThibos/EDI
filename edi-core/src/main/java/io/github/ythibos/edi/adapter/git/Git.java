@@ -193,7 +193,15 @@ public class Git {
     }
 
     public List<BranchCommit> commitsOnlyIn(Path repository, String head, String excluded) {
-        return git(repository, "log", "--format=%H%x00%s", head, "^" + excluded, "--").lines()
+        return commitsLogged(repository, "log", "--format=%H%x00%s", head, "^" + excluded, "--");
+    }
+
+    public List<BranchCommit> mergesOnlyIn(Path repository, String head, String excluded) {
+        return commitsLogged(repository, "log", "--merges", "--format=%H%x00%s", head, "^" + excluded, "--");
+    }
+
+    private List<BranchCommit> commitsLogged(Path repository, String... log) {
+        return git(repository, log).lines()
                 .map(line -> line.split(NUL, 2))
                 .map(commit -> new BranchCommit(commit[0], commit.length > 1 ? commit[1] : "", false))
                 .toList();
