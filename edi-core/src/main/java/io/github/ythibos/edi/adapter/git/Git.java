@@ -193,7 +193,15 @@ public class Git {
     }
 
     public List<BranchCommit> commitsOnlyIn(Path repository, String head, String excluded) {
-        return git(repository, "log", "--format=%H%x00%s", head, "^" + excluded, "--").lines()
+        return commitsLogged(repository, "log", "--format=%H%x00%s", head, "^" + excluded, "--");
+    }
+
+    public List<BranchCommit> mergesOnlyIn(Path repository, String head, String excluded) {
+        return commitsLogged(repository, "log", "--merges", "--format=%H%x00%s", head, "^" + excluded, "--");
+    }
+
+    private List<BranchCommit> commitsLogged(Path repository, String... log) {
+        return git(repository, log).lines()
                 .map(line -> line.split(NUL, 2))
                 .map(commit -> new BranchCommit(commit[0], commit.length > 1 ? commit[1] : "", false))
                 .toList();
@@ -270,8 +278,26 @@ public class Git {
     }
 
     public boolean holdsTheContentOf(Path repository, String base, String head) {
-        ProgramRun merged = run(repository, "merge-tree", "--write-tree", base, head);
+        return keepsItsTree(repository, base, run(repository, "merge-tree", "--write-tree", base, head));
+    }
+
+    public boolean holdsTheContentAfter(Path repository, String base, String mergedHead, String head) {
+        return mergedHeadWithTheBaseTakenIn(repository, base, mergedHead, head)
+                .map(mergeBase -> keepsItsTree(repository, base, run(repository, "merge-tree", "--write-tree", "--merge-base=" + mergeBase, base, head)))
+                .orElse(false);
+    }
+
+    private boolean keepsItsTree(Path repository, String base, ProgramRun merged) {
         return merged.succeeded() && merged.output().lines().findFirst().orElse("").equals(git(repository, "rev-parse", base + "^{tree}").strip());
+    }
+
+    private Optional<String> mergedHeadWithTheBaseTakenIn(Path repository, String base, String mergedHead, String head) {
+        return commonAncestor(repository, base, head).flatMap(takenIn -> cleanMergeOf(repository, mergedHead, takenIn));
+    }
+
+    private Optional<String> cleanMergeOf(Path repository, String ours, String theirs) {
+        ProgramRun merged = run(repository, "merge-tree", "--write-tree", ours, theirs);
+        return merged.succeeded() ? merged.output().lines().findFirst().map(String::strip) : Optional.empty();
     }
 
     public LocalChange changeSince(Path worktree, String base) {

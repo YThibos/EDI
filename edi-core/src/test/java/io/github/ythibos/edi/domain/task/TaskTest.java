@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.landing.AfterTheMergedHead;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.project.ProjectName;
 
@@ -155,7 +156,7 @@ class TaskTest {
 
     @Test
     void retiresOnceItsLandedWorkIsCleanedUp() {
-        Task merged = moved(moved(moved(ship(), dispatch()), DONE), new StageTrigger.RequestMerged("7e23dd8", List.of()));
+        Task merged = moved(moved(moved(ship(), dispatch()), DONE), new StageTrigger.RequestMerged("7e23dd8", AfterTheMergedHead.NOTHING));
         Task landed = moved(merged, new StageTrigger.LandingObserved(true, List.of()));
 
         Task cleaned = moved(landed, new StageTrigger.CleanUp(Set.of(), false, StageTrigger.CleanUp.BY_HAND));

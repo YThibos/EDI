@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import io.github.ythibos.edi.domain.landing.AfterTheMergedHead;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 
 public sealed interface StageTrigger {
@@ -61,13 +62,13 @@ public sealed interface StageTrigger {
         }
     }
 
-    record RequestMerged(String mergedHead, List<BranchCommit> commitsAfterTheMergedHead) implements StageTrigger {
+    record RequestMerged(String mergedHead, AfterTheMergedHead after) implements StageTrigger {
 
         public RequestMerged {
             if (mergedHead == null || mergedHead.isBlank()) {
                 throw new IllegalArgumentException("A followed merge records the head the forge merged.");
             }
-            commitsAfterTheMergedHead = List.copyOf(commitsAfterTheMergedHead);
+            Objects.requireNonNull(after, "A followed merge knows what the task made after its merged head.");
         }
     }
 
