@@ -279,6 +279,24 @@ class FollowMergesTest {
     }
 
     @Test
+    void keepsTheCopyOfATaskWhoseOnlyCommitAfterTheMergedHeadTookTheBaseInWhileItHoldsAnUntrackedFile() throws IOException {
+        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        DeliveryFixtures.deliveredAsADraft(home, dispatched);
+        String landed = squashedOntoMain(copy);
+        upstream.write("bell.txt", "bronze\n").commit("Hang the bell");
+        takesTheBaseIn(copy);
+        copy.write("notes.txt", "polish the brass\n");
+        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), landed);
+
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.MERGED);
+        assertThat(home.eventTypesOf(LAMP)).contains("CleanupRefused").doesNotContain("TaskCleanedUp");
+        assertThat(copy.root().resolve("notes.txt")).hasContent("polish the brass");
+    }
+
+    @Test
     void cleansUpATaskWhoseCopyTookTheBaseInBeforeTheBaseChangedTheSameLinesAgain() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
