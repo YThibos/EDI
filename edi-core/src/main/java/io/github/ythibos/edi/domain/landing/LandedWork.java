@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import io.github.ythibos.edi.domain.status.WorkerWords;
 
@@ -12,6 +13,7 @@ public record LandedWork(
         List<String> uncommittedPaths,
         List<String> nestedRepositories,
         List<BranchCommit> commitsBeyondTheBase,
+        List<BranchCommit> mergesBeyondTheBase,
         Set<String> commitsUpToTheMergedHead,
         boolean contentInTheBase,
         CaptainsCopy captainsCopy) {
@@ -21,6 +23,7 @@ public record LandedWork(
         uncommittedPaths = List.copyOf(uncommittedPaths);
         nestedRepositories = List.copyOf(nestedRepositories);
         commitsBeyondTheBase = List.copyOf(commitsBeyondTheBase);
+        mergesBeyondTheBase = List.copyOf(mergesBeyondTheBase);
         commitsUpToTheMergedHead = Set.copyOf(commitsUpToTheMergedHead);
         Objects.requireNonNull(captainsCopy, "Landed work knows whether the captain's checkout must hold the branch.");
     }
@@ -36,7 +39,14 @@ public record LandedWork(
         if (contentInTheBase) {
             return List.of();
         }
-        return commitsBeyondTheBase.stream().filter(commit -> !isInTheBase(commit)).toList();
+        List<BranchCommit> changesTheBaseLacks = notInTheBase(commitsBeyondTheBase);
+        return changesTheBaseLacks.isEmpty() ? notInTheBase(mergesBeyondTheBase) : changesTheBaseLacks;
+    }
+
+    public List<BranchCommit> commitsAfterTheMergedHead() {
+        return Stream.concat(commitsBeyondTheBase.stream(), mergesBeyondTheBase.stream())
+                .filter(commit -> !commitsUpToTheMergedHead.contains(commit.id()))
+                .toList();
     }
 
     public List<String> findings() {
@@ -48,6 +58,10 @@ public record LandedWork(
             findings.add("the captain's checkout does not hold the branch's head");
         }
         return List.copyOf(findings);
+    }
+
+    private List<BranchCommit> notInTheBase(List<BranchCommit> commits) {
+        return commits.stream().filter(commit -> !isInTheBase(commit)).toList();
     }
 
     private boolean isInTheBase(BranchCommit commit) {

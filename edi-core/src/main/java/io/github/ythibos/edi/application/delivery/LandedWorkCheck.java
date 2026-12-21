@@ -65,37 +65,18 @@ public class LandedWorkCheck {
         if (head.isEmpty() || git.commitAt(repository, mergedHead).isEmpty()) {
             return AfterTheMergedHead.NOTHING;
         }
-        return afterTheMergedHead(repository, workplace.baseRef(), mergedHead, head.get());
+        return afterTheMergedHead(committedWorkUpTo(repository, workplace.baseRef(), mergedHead, head.get()));
     }
 
-    private AfterTheMergedHead afterTheMergedHead(Path repository, String base, String mergedHead, String head) {
-        Set<String> madeAfter = commitsMadeAfter(repository, base, mergedHead, head);
-        if (git.holdsTheContentOf(repository, base, head)) {
-            return AfterTheMergedHead.holdingNothingTheBaseLacks(madeAfter.size());
-        }
-        return AfterTheMergedHead.lackedByTheBase(notLandedAmong(repository, madeAfter, mergedHead, head));
+    private LandedWork committedWorkUpTo(Path repository, String base, String mergedHead, String head) {
+        return new LandedWork(base, List.of(), List.of(), git.commitsBeyond(repository, base, head), git.mergesOnlyIn(repository, head, base),
+                commitsUpTo(repository, base, mergedHead, head), git.holdsTheContentOf(repository, base, head), CaptainsCopy.NOT_DELIVERED_THERE);
     }
 
-    private Set<String> commitsMadeAfter(Path repository, String base, String mergedHead, String head) {
-        Set<String> madeAfter = new HashSet<>(git.commitIdsBeyond(repository, mergedHead, head));
-        madeAfter.retainAll(git.commitIdsBeyond(repository, base, head));
-        return madeAfter;
-    }
-
-    private List<BranchCommit> notLandedAmong(Path repository, Set<String> madeAfter, String mergedHead, String head) {
-        List<BranchCommit> changesTheBaseLacks = changesTheBaseLacksAmong(repository, madeAfter, mergedHead, head);
-        return changesTheBaseLacks.isEmpty() ? mergesAmong(repository, madeAfter, mergedHead, head) : changesTheBaseLacks;
-    }
-
-    private List<BranchCommit> changesTheBaseLacksAmong(Path repository, Set<String> madeAfter, String mergedHead, String head) {
-        return git.commitsBeyond(repository, mergedHead, head).stream()
-                .filter(commit -> !commit.sameChangeInTheBase())
-                .filter(commit -> madeAfter.contains(commit.id()))
-                .toList();
-    }
-
-    private List<BranchCommit> mergesAmong(Path repository, Set<String> madeAfter, String mergedHead, String head) {
-        return git.mergesOnlyIn(repository, head, mergedHead).stream().filter(commit -> madeAfter.contains(commit.id())).toList();
+    private static AfterTheMergedHead afterTheMergedHead(LandedWork work) {
+        return work.contentInTheBase()
+                ? AfterTheMergedHead.holdingNothingTheBaseLacks(work.commitsAfterTheMergedHead().size())
+                : AfterTheMergedHead.lackedByTheBase(work.unlandedCommits());
     }
 
     private static Path repositoryOf(Workplace workplace) {
@@ -106,7 +87,8 @@ public class LandedWorkCheck {
         Path copy = workplace.worktree();
         String base = workplace.baseRef();
         return new LandedWork(base, git.uncommittedPaths(copy), git.nestedRepositories(copy), git.commitsBeyond(copy, base, "HEAD"),
-                commitsUpToTheMergedHead(workplace, copy, "HEAD"), git.holdsTheContentOf(copy, base, "HEAD"), captainsCopyOf(workplace, git.head(copy)));
+                git.mergesOnlyIn(copy, "HEAD", base), commitsUpToTheMergedHead(workplace, copy, "HEAD"), git.holdsTheContentOf(copy, base, "HEAD"),
+                captainsCopyOf(workplace, git.head(copy)));
     }
 
     private Set<String> commitsUpToTheMergedHead(Workplace workplace, Path repository, String head) {
@@ -132,10 +114,10 @@ public class LandedWorkCheck {
         String base = workplace.baseRef();
         Optional<String> head = git.commitAt(clone, BRANCHES + workplace.dispatch().branch());
         if (head.isEmpty()) {
-            return new LandedWork(base, List.of(), List.of(), List.of(), Set.of(), true, CaptainsCopy.NOT_DELIVERED_THERE);
+            return new LandedWork(base, List.of(), List.of(), List.of(), List.of(), Set.of(), true, CaptainsCopy.NOT_DELIVERED_THERE);
         }
-        return new LandedWork(base, List.of(), List.of(), git.commitsBeyond(clone, base, head.get()), commitsUpToTheMergedHead(workplace, clone, head.get()),
-                git.holdsTheContentOf(clone, base, head.get()), captainsCopyOf(workplace, head.get()));
+        return new LandedWork(base, List.of(), List.of(), git.commitsBeyond(clone, base, head.get()), git.mergesOnlyIn(clone, head.get(), base),
+                commitsUpToTheMergedHead(workplace, clone, head.get()), git.holdsTheContentOf(clone, base, head.get()), captainsCopyOf(workplace, head.get()));
     }
 
     private CaptainsCopy captainsCopyOf(Workplace workplace, String head) {
