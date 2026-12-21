@@ -19,7 +19,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash|Monitor|Read|AskUserQuestion",
+        "matcher": "Bash|Monitor|Read|Write|Edit|MultiEdit|NotebookEdit|AskUserQuestion",
         "hooks": [{ "type": "command", "command": "edi hook pre-tool-use" }]
       }
     ],

@@ -28,6 +28,7 @@ import io.github.ythibos.edi.application.authority.CaptainsWordEvidence;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.application.rule.FiredRules;
+import io.github.ythibos.edi.application.worker.PrimaryProjectChanges.ProjectChange;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
@@ -67,6 +68,7 @@ public class GuardToolCall {
     private final DispatchStore dispatches;
     private final MachineProfile machine;
     private final CaptainsWordEvidence captainsWord;
+    private final PrimaryProjectChanges projectChanges;
     private final WorkerRuntime runtime;
     private final EventLog events;
     private final FiredRules firedRules;
@@ -74,8 +76,8 @@ public class GuardToolCall {
     private final TransactionTemplate transaction;
 
     public GuardToolCall(EdiHome home, WorkerContext context, ValidationStore validations, ProjectRegistry registry, DispatchStore dispatches,
-            MachineProfile machine, CaptainsWordEvidence captainsWord, WorkerRuntime runtime, EventLog events, FiredRules firedRules, Clock clock,
-            TransactionTemplate transaction) {
+            MachineProfile machine, CaptainsWordEvidence captainsWord, PrimaryProjectChanges projectChanges, WorkerRuntime runtime, EventLog events,
+            FiredRules firedRules, Clock clock, TransactionTemplate transaction) {
         this.home = home;
         this.context = context;
         this.validations = validations;
@@ -83,6 +85,7 @@ public class GuardToolCall {
         this.dispatches = dispatches;
         this.machine = machine;
         this.captainsWord = captainsWord;
+        this.projectChanges = projectChanges;
         this.runtime = runtime;
         this.events = events;
         this.firedRules = firedRules;
@@ -103,7 +106,8 @@ public class GuardToolCall {
     }
 
     public HookAnswer checkForPrimary(ToolCall call, CallingSession calling) {
-        return refusalForPrimary(call).map(refusal -> answerToThePrimary(refusal, calling)).orElse(HookAnswer.PROCEED);
+        HookAnswer answer = refusalForPrimary(call).map(refusal -> answerToThePrimary(refusal, calling)).orElse(HookAnswer.PROCEED);
+        return answer.equals(HookAnswer.PROCEED) ? answerToAProjectChange(call, calling) : answer;
     }
 
     private Optional<GuardRefusal> refusalForWorker(WorkerId worker, ToolCall call) {
@@ -154,15 +158,25 @@ public class GuardToolCall {
         if (call.asksTheCaptainWithItsAnswersGiven()) {
             return Optional.of(DIALOG_ANSWERED_AHEAD);
         }
-        return call.readsAFile()
-                ? secretRead(call.file(), secretsKeptFromThePrimary())
-                : shellRefusal(call, everyRegisteredBase(), secretsKeptFromThePrimary(), false);
+        if (call.readsAFile()) {
+            return secretRead(call.file(), secretsKeptFromThePrimary());
+        }
+        return call.runsAShellCommand() ? shellRefusal(call, everyRegisteredBase(), secretsKeptFromThePrimary(), false) : Optional.empty();
     }
 
     private HookAnswer answerToThePrimary(GuardRefusal refusal, CallingSession calling) {
         boolean allowed = allowedOnTheCaptainsWord(refusal, calling);
         firedRules.record(firingForThePrimary(refusal, allowed, calling));
         return allowed ? HookAnswer.PROCEED : denialToThePrimary(refusal);
+    }
+
+    private HookAnswer answerToAProjectChange(ToolCall call, CallingSession calling) {
+        return projectChanges.of(call, calling).map(change -> answerTo(change, calling)).orElse(HookAnswer.PROCEED);
+    }
+
+    private HookAnswer answerTo(ProjectChange change, CallingSession calling) {
+        firedRules.record(firingForThePrimary(change.refusal(), change.isAllowed(), calling).onTask(change.doneItself().orElse(null)));
+        return change.isAllowed() ? HookAnswer.PROCEED : denial(change.refusal());
     }
 
     private static Optional<GuardRefusal> secretRead(Path file, Secrets secrets) {
@@ -199,7 +213,7 @@ public class GuardToolCall {
     }
 
     private ShellWordPaths pathsFrom(ToolCall call) {
-        return new ShellWordPaths(call.workingDirectory(), Path.of(System.getProperty("user.home")), System.getProperty("user.name"), home.root());
+        return ShellWordPaths.of(call, home.root());
     }
 
     private List<Path> secretFiles() {
@@ -291,23 +305,13 @@ public class GuardToolCall {
     private static Predicate<String> underTheSettingsOf(Workplace workplace, ToolCall call) {
         Path settings = RealPaths.of(workplace.worktree()).resolve(CLAUDE_DIRECTORY);
         Path written = workplace.worktree().toAbsolutePath().normalize().resolve(CLAUDE_DIRECTORY);
-        return word -> {
-            Path path = pathOf(word, call.workingDirectory());
-            return path != null && (path.toAbsolutePath().normalize().startsWith(written) || RealPaths.of(path).startsWith(settings));
-        };
+        return word -> call.pathOf(word)
+                .filter(path -> path.toAbsolutePath().normalize().startsWith(written) || RealPaths.of(path).startsWith(settings))
+                .isPresent();
     }
 
     private static Optional<GuardRefusal> settingsWrittenByTheShell(ToolCall call, Workplace workplace) {
         return call.runsAShellCommand() ? SettingsWrites.refusalFor(call.command(), underTheSettingsOf(workplace, call)) : Optional.empty();
-    }
-
-    private static Path pathOf(String word, Path workingDirectory) {
-        try {
-            Path path = Path.of(word);
-            return path.isAbsolute() || workingDirectory == null ? path : workingDirectory.resolve(path);
-        } catch (InvalidPathException unreadable) {
-            return null;
-        }
     }
 
     private static String realisedFrom(Path workingDirectory, String written) {

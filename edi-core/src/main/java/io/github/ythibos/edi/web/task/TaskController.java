@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 import io.github.ythibos.edi.application.delivery.DropTask;
 import io.github.ythibos.edi.application.delivery.RecountTaskCosts;
 import io.github.ythibos.edi.application.migration.AdoptForkTask;
+import io.github.ythibos.edi.application.primary.FinishTaskItself;
+import io.github.ythibos.edi.application.primary.TakeTaskItself;
 import io.github.ythibos.edi.application.task.AddTask;
 import io.github.ythibos.edi.application.task.NoteTask;
 import io.github.ythibos.edi.application.task.PromoteScout;
@@ -42,9 +44,11 @@ class TaskController {
     private final KeyTask keyTask;
     private final AdoptForkTask adoptForkTask;
     private final RecountTaskCosts recountTaskCosts;
+    private final TakeTaskItself takeTaskItself;
+    private final FinishTaskItself finishTaskItself;
 
     TaskController(TaskListQuery list, TaskDetailQuery detail, AddTask addTask, NoteTask noteTask, RetitleTask retitleTask, PromoteScout promoteScout, DropTask dropTask,
-            KeyTask keyTask, AdoptForkTask adoptForkTask, RecountTaskCosts recountTaskCosts) {
+            KeyTask keyTask, AdoptForkTask adoptForkTask, RecountTaskCosts recountTaskCosts, TakeTaskItself takeTaskItself, FinishTaskItself finishTaskItself) {
         this.list = list;
         this.detail = detail;
         this.addTask = addTask;
@@ -55,6 +59,8 @@ class TaskController {
         this.keyTask = keyTask;
         this.adoptForkTask = adoptForkTask;
         this.recountTaskCosts = recountTaskCosts;
+        this.takeTaskItself = takeTaskItself;
+        this.finishTaskItself = finishTaskItself;
     }
 
     @GetMapping
@@ -99,6 +105,18 @@ class TaskController {
         caller.requirePrimary("edi task drop");
         return new Confirmation.Dropped(dropTask.drop(TaskReference.parse(reference), request.discardingWork(), caller.callingSession(),
                 caller.actor()));
+    }
+
+    @PostMapping("/{reference}/take")
+    Confirmation take(@PathVariable String reference, @RequestBody TakeRequest request, Caller caller) {
+        caller.requirePrimary("edi task take");
+        return new Confirmation.Taken(takeTaskItself.take(TaskReference.parse(reference), request.categoryId(), caller.callingSession(), caller.actor()));
+    }
+
+    @PostMapping("/{reference}/finish")
+    Confirmation finish(@PathVariable String reference, Caller caller) {
+        caller.requirePrimary("edi task finish");
+        return new Confirmation.Finished(finishTaskItself.finish(TaskReference.parse(reference), caller.actor()));
     }
 
     @PostMapping("/{reference}/key")

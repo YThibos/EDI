@@ -94,11 +94,12 @@ final class HookCommand implements Callable<Integer> {
     }
 
     private boolean thePrimaryMayGoOnWithoutTheCore(String payload) {
-        return event.equals(GUARD) && !edi.runsForAWorker() && (PlainEdiCall.isIn(payload) || UnansweredDialog.isIn(payload));
+        return event.equals(GUARD) && !edi.runsForAWorker() && (PlainEdiCall.isIn(payload) || UnansweredDialog.isIn(payload)
+                || FileWritingTool.isIn(payload));
     }
 
     private int allowedWithoutTheCore(String reason, RuleFirings spooled) {
-        spooled.fired(CORE_UNREACHABLE, RuleFirings.ALLOWED, "A plain edi call or an unanswered dialog went ahead while " + reason);
+        spooled.fired(CORE_UNREACHABLE, RuleFirings.ALLOWED, "A plain edi call, an unanswered dialog or a file write went ahead while " + reason);
         return ANSWERED;
     }
 }

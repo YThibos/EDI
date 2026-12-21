@@ -45,6 +45,10 @@ final class ShellWordPaths implements PathLookup {
         }
     }
 
+    static ShellWordPaths of(ToolCall call, Path ediHome) {
+        return new ShellWordPaths(call.workingDirectory(), Path.of(System.getProperty("user.home")), System.getProperty("user.name"), ediHome);
+    }
+
     @Override
     public List<String> pathsOf(String pattern) {
         return BraceExpansion.of(pattern, MOST_PATHS).stream()

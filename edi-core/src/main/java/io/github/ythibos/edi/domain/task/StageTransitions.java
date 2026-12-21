@@ -27,9 +27,11 @@ import io.github.ythibos.edi.domain.task.StageTrigger.CleanUp;
 import io.github.ythibos.edi.domain.task.StageTrigger.Dispatch;
 import io.github.ythibos.edi.domain.task.StageTrigger.DoneReported;
 import io.github.ythibos.edi.domain.task.StageTrigger.Drop;
+import io.github.ythibos.edi.domain.task.StageTrigger.FinishedByThePrimary;
 import io.github.ythibos.edi.domain.task.StageTrigger.ForgeObserved;
 import io.github.ythibos.edi.domain.task.StageTrigger.LandingObserved;
 import io.github.ythibos.edi.domain.task.StageTrigger.RequestMerged;
+import io.github.ythibos.edi.domain.task.StageTrigger.TakenByThePrimary;
 
 public record StageTransitions(TaskId task, TaskKind kind) {
 
@@ -42,7 +44,9 @@ public record StageTransitions(TaskId task, TaskKind kind) {
     public StageChange move(TaskStage stage, StageTrigger trigger) {
         return switch (trigger) {
             case Dispatch dispatch -> dispatched(stage, dispatch);
+            case TakenByThePrimary taken -> takenByThePrimary(stage, taken);
             case DoneReported done -> delivered(stage, done);
+            case FinishedByThePrimary finished -> finishedByThePrimary(stage, finished);
             case ForgeObserved view -> observedOnTheForge(stage, view);
             case Change change -> changing(stage, change);
             case RequestMerged merge -> merged(stage, merge);
@@ -136,6 +140,27 @@ public record StageTransitions(TaskId task, TaskKind kind) {
         return gaps;
     }
 
+    private StageChange takenByThePrimary(TaskStage stage, TakenByThePrimary taken) {
+        requireFrom(stage, EnumSet.of(QUEUED), WORKING);
+        refuseAnyOf(stage, takeGapsOf(taken));
+        return change(stage, WORKING, "the primary took it to do itself on the captain's word");
+    }
+
+    private List<String> takeGapsOf(TakenByThePrimary taken) {
+        List<String> gaps = new ArrayList<>();
+        if (kind != TaskKind.SHIP) {
+            gaps.add("the primary does only a ship itself");
+        }
+        gaps.addAll(taken.holds().reasons());
+        if (!taken.unmetWaits().isEmpty()) {
+            gaps.add("it waits for " + listed(taken.unmetWaits().stream().map(TaskId::toString).toList(), "and"));
+        }
+        if (taken.validatedByEdi()) {
+            gaps.add("I validate its project, and only a worker runs edi validate, without which the primary could never finish it");
+        }
+        return gaps;
+    }
+
     private StageChange change(TaskStage from, TaskStage to, String reason) {
         return new StageChange(task, from, to, reason, List.of());
     }
@@ -144,6 +169,12 @@ public record StageTransitions(TaskId task, TaskKind kind) {
         requireFrom(stage, ONGOING, DELIVERED);
         refuseAnyOf(stage, deliveryGapsOf(done));
         return change(stage, DELIVERED, "its worker reported done");
+    }
+
+    private StageChange finishedByThePrimary(TaskStage stage, FinishedByThePrimary finished) {
+        requireFrom(stage, ONGOING, DELIVERED);
+        refuseAnyOf(stage, deliveryGapsOf(finished.done()));
+        return change(stage, DELIVERED, "the primary finished it itself");
     }
 
     private static String unacknowledgedGapOf(List<Integer> messages) {

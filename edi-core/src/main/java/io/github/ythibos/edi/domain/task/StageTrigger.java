@@ -16,6 +16,13 @@ public sealed interface StageTrigger {
         }
     }
 
+    record TakenByThePrimary(Holds holds, List<TaskId> unmetWaits, boolean validatedByEdi) implements StageTrigger {
+
+        public TakenByThePrimary {
+            unmetWaits = List.copyOf(unmetWaits);
+        }
+    }
+
     record DoneReported(
             List<String> uncommittedPaths,
             List<String> snapshotVersions,
@@ -33,6 +40,13 @@ public sealed interface StageTrigger {
 
         public DoneReported withMessagesWaiting(List<Integer> waiting) {
             return new DoneReported(uncommittedPaths, snapshotVersions, waiting, heldByItsRun, handOverGaps, reportFiled);
+        }
+    }
+
+    record FinishedByThePrimary(DoneReported done) implements StageTrigger {
+
+        public FinishedByThePrimary {
+            Objects.requireNonNull(done, "The primary's finish carries what its done claims.");
         }
     }
 

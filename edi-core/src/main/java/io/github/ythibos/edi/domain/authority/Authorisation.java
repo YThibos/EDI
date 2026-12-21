@@ -18,8 +18,11 @@ public record Authorisation(UUID session, TaskId task, WorkKey plan, CaptainWord
         if (task != null && plan != null) {
             throw new IllegalArgumentException("The captain's word is on one task or on one plan, never both.");
         }
-        if (act != null && task == null && plan == null) {
+        if (act != null && !act.mayBeSaidOnNoTask() && task == null && plan == null) {
             throw new IllegalArgumentException("The captain's word for " + act.word() + " is on one task or on one plan.");
+        }
+        if (act != null && act.mayBeSaidOnNoTask() && plan != null) {
+            throw new IllegalArgumentException("The captain's word for " + act.word() + " is on one task or on none, never on a plan.");
         }
         if (plan != null && act == null) {
             throw new IllegalArgumentException("The captain's word on the plan " + plan + " is for one act.");
