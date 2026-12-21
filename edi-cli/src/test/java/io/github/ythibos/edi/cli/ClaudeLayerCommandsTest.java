@@ -272,6 +272,21 @@ class ClaudeLayerCommandsTest {
     }
 
     @Test
+    void letsThePrimaryWriteAFileWhileTheCoreIsDownSoItCanRepairWhatKeepsTheCoreDown() throws IOException {
+        core.stopAnswering();
+
+        List<Integer> written = List.of("Write", "Edit", "MultiEdit", "NotebookEdit").stream()
+                .map(tool -> edi("{\"tool_name\":\"" + tool + "\",\"tool_input\":{\"file_path\":\"" + home.resolve("config/machine.yaml") + "\"}}",
+                        "hook", "pre-tool-use"))
+                .toList();
+        int read = edi("{\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"" + home.resolve("config/machine.yaml") + "\"}}", "hook", "pre-tool-use");
+
+        assertThat(written).containsOnly(0);
+        assertThat(read).isEqualTo(2);
+        assertThat(Files.readString(home.resolve("state/rules-fired.jsonl"))).contains("a file write went ahead while");
+    }
+
+    @Test
     void refusesTheWakeStreamFromBashWhileTheCoreIsDownAndLetsOneWaitAloneThrough() throws IOException {
         core.stopAnswering();
 

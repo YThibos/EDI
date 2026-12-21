@@ -16,3 +16,8 @@ drop table captain_word;
 alter table captain_word_for_do_it_yourself rename to captain_word;
 
 create index captain_word_by_session on captain_word (session_id);
+
+create table primary_task (
+    task_id  text not null primary key references task (id),
+    taken_at text not null
+) strict;

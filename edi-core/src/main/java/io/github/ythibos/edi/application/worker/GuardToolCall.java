@@ -28,20 +28,19 @@ import io.github.ythibos.edi.application.authority.CaptainsWordEvidence;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.application.rule.FiredRules;
+import io.github.ythibos.edi.application.worker.PrimaryProjectChanges.ProjectChange;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ToolCallRefused;
 import io.github.ythibos.edi.domain.guard.GuardRefusal;
-import io.github.ythibos.edi.domain.guard.ProjectChanges;
 import io.github.ythibos.edi.domain.guard.ReadingPrograms;
 import io.github.ythibos.edi.domain.guard.SecretReads;
 import io.github.ythibos.edi.domain.guard.Secrets;
 import io.github.ythibos.edi.domain.guard.SettingsWrites;
 import io.github.ythibos.edi.domain.guard.ShellGuard;
 import io.github.ythibos.edi.domain.guard.StatusReports;
-import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.rule.RuleFired;
 import io.github.ythibos.edi.domain.rule.RuleOutcome;
@@ -69,7 +68,7 @@ public class GuardToolCall {
     private final DispatchStore dispatches;
     private final MachineProfile machine;
     private final CaptainsWordEvidence captainsWord;
-    private final ChangedProjects changedProjects;
+    private final PrimaryProjectChanges projectChanges;
     private final WorkerRuntime runtime;
     private final EventLog events;
     private final FiredRules firedRules;
@@ -77,7 +76,7 @@ public class GuardToolCall {
     private final TransactionTemplate transaction;
 
     public GuardToolCall(EdiHome home, WorkerContext context, ValidationStore validations, ProjectRegistry registry, DispatchStore dispatches,
-            MachineProfile machine, CaptainsWordEvidence captainsWord, ChangedProjects changedProjects, WorkerRuntime runtime, EventLog events,
+            MachineProfile machine, CaptainsWordEvidence captainsWord, PrimaryProjectChanges projectChanges, WorkerRuntime runtime, EventLog events,
             FiredRules firedRules, Clock clock, TransactionTemplate transaction) {
         this.home = home;
         this.context = context;
@@ -86,7 +85,7 @@ public class GuardToolCall {
         this.dispatches = dispatches;
         this.machine = machine;
         this.captainsWord = captainsWord;
-        this.changedProjects = changedProjects;
+        this.projectChanges = projectChanges;
         this.runtime = runtime;
         this.events = events;
         this.firedRules = firedRules;
@@ -171,14 +170,12 @@ public class GuardToolCall {
     }
 
     private HookAnswer answerToAProjectChange(ToolCall call, CallingSession calling) {
-        Set<ProjectName> changed = changedProjects.changedBy(call);
-        if (changed.isEmpty()) {
-            return HookAnswer.PROCEED;
-        }
-        GuardRefusal refusal = ProjectChanges.refusalFor(changed);
-        Optional<TaskId> doneItself = captainsWord.taskThePrimaryDoesItself(calling, changed);
-        firedRules.record(firingForThePrimary(refusal, doneItself.isPresent(), calling).onTask(doneItself.orElse(null)));
-        return doneItself.isPresent() ? HookAnswer.PROCEED : denial(refusal);
+        return projectChanges.of(call, calling).map(change -> answerTo(change, calling)).orElse(HookAnswer.PROCEED);
+    }
+
+    private HookAnswer answerTo(ProjectChange change, CallingSession calling) {
+        firedRules.record(firingForThePrimary(change.refusal(), change.isAllowed(), calling).onTask(change.doneItself().orElse(null)));
+        return change.isAllowed() ? HookAnswer.PROCEED : denial(change.refusal());
     }
 
     private static Optional<GuardRefusal> secretRead(Path file, Secrets secrets) {
@@ -215,7 +212,7 @@ public class GuardToolCall {
     }
 
     private ShellWordPaths pathsFrom(ToolCall call) {
-        return new ShellWordPaths(call.workingDirectory(), Path.of(System.getProperty("user.home")), System.getProperty("user.name"), home.root());
+        return ShellWordPaths.of(call, home.root());
     }
 
     private List<Path> secretFiles() {

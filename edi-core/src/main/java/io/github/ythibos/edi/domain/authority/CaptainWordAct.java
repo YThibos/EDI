@@ -43,7 +43,7 @@ public enum CaptainWordAct {
                         + ", not " + word + "."));
     }
 
-    public boolean isSaidOnNoTask() {
+    public boolean mayBeSaidOnNoTask() {
         return this == DO_IT_YOURSELF;
     }
 

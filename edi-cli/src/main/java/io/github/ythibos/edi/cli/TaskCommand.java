@@ -7,6 +7,7 @@ import picocli.CommandLine.Command;
         description = "Adds, shows, lists, notes, retitles, keys, promotes, drops and adopts tasks, and recounts their costs.",
         synopsisSubcommandLabel = "COMMAND",
         subcommands = {TaskAddCommand.class, TaskShowCommand.class, TaskListCommand.class, TaskNoteCommand.class, TaskTitleCommand.class, TaskKeyCommand.class,
-            TaskPromoteCommand.class, TaskDropCommand.class, TaskAdoptCommand.class, TaskRecountCostsCommand.class})
+            TaskPromoteCommand.class, TaskDropCommand.class, TaskTakeCommand.class, TaskFinishCommand.class, TaskAdoptCommand.class,
+            TaskRecountCostsCommand.class})
 final class TaskCommand extends CommandGroup {
 }

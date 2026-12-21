@@ -112,6 +112,14 @@ class CommandsTest {
         assertThat(core.received().target()).isEqualTo("/api/tasks/D87/key");
         assertThat(core.received().body()).isEqualTo("{\"key\":\"SVC-40\",\"message\":8}");
 
+        edi("", "task", "take", "fit-lamp", "--category", "implementation");
+        assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/take");
+        assertThat(core.received().body()).isEqualTo("{\"category\":\"implementation\"}");
+
+        edi("", "task", "finish", "fit-lamp");
+        assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/finish");
+        assertThat(core.received().body()).isEqualTo("{}");
+
         edi("", "hold", "fit-lamp", "--kind", "deferral", "--reason", "after the storm", "--until", "2026-11-01");
         assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/hold");
         assertThat(core.received().body()).isEqualTo("{\"kind\":\"deferral\",\"reason\":\"after the storm\",\"until\":\"2026-11-01\"}");

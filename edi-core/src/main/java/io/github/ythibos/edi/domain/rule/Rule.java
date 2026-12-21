@@ -27,7 +27,7 @@ public enum Rule {
     EDI_WAIT_NOT_ALONE(RuleArea.GUARD, "edi wait runs alone, never piped, redirected or sent to the background."),
     WAKE_STREAM_OUTSIDE_MONITOR(RuleArea.GUARD, "The primary's wake stream runs only under the Monitor tool, where its lines are read."),
     UNREADABLE_COMMAND(RuleArea.GUARD, "A shell command the guard cannot read is refused rather than let through."),
-    CORE_UNREACHABLE(RuleArea.GUARD, "A tool call the guard cannot check is refused, except the plain edi calls and dialogs that bring the core back."),
+    CORE_UNREACHABLE(RuleArea.GUARD, "A tool call the guard cannot check is refused, except the plain edi calls, dialogs and file writes that bring the core back."),
     STOP_WITH_UNREAD_INBOX(RuleArea.HOOK, "A worker does not stop while a message in its inbox is unread."),
     TURN_END_WITH_WORK_PENDING(RuleArea.HOOK, "The primary's turn does not end while a wake or its own work is pending."),
     HOOK_NOT_TAKEN(RuleArea.HOOK, "A hook the core cannot take is reported to Claude Code, never dropped in silence."),

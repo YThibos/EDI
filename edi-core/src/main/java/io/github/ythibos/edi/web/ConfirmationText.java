@@ -10,6 +10,7 @@ import io.github.ythibos.edi.application.delivery.DroppedTask;
 import io.github.ythibos.edi.application.delivery.RecountedCosts;
 import io.github.ythibos.edi.application.delivery.RecountedCosts.Recount;
 import io.github.ythibos.edi.application.migration.AdoptedTask;
+import io.github.ythibos.edi.application.primary.TakeTaskItself.TakenTask;
 import io.github.ythibos.edi.application.task.AddedTask;
 import io.github.ythibos.edi.application.tracker.KeyedTask;
 import io.github.ythibos.edi.application.worker.SteerWorker;
@@ -43,6 +44,7 @@ import io.github.ythibos.edi.web.Confirmation.Dispatched;
 import io.github.ythibos.edi.web.Confirmation.DraftDelivered;
 import io.github.ythibos.edi.web.Confirmation.Dropped;
 import io.github.ythibos.edi.web.Confirmation.FindingsAnswered;
+import io.github.ythibos.edi.web.Confirmation.Finished;
 import io.github.ythibos.edi.web.Confirmation.Held;
 import io.github.ythibos.edi.web.Confirmation.KeptOpen;
 import io.github.ythibos.edi.web.Confirmation.Keyed;
@@ -61,6 +63,7 @@ import io.github.ythibos.edi.web.Confirmation.ReviewReported;
 import io.github.ythibos.edi.web.Confirmation.StatusRecorded;
 import io.github.ythibos.edi.web.Confirmation.Steered;
 import io.github.ythibos.edi.web.Confirmation.StopRequested;
+import io.github.ythibos.edi.web.Confirmation.Taken;
 import io.github.ythibos.edi.web.Confirmation.Looked;
 import io.github.ythibos.edi.web.Confirmation.Ticked;
 import io.github.ythibos.edi.web.Confirmation.Validating;
@@ -116,6 +119,9 @@ class ConfirmationText implements TextPresenter<Confirmation> {
             case Promoted promoted -> "Promoted the scout " + promoted.promoted().scout() + " to the ship " + promoted.promoted().ship().id()
                     + ", queued on the captain's word.";
             case Dropped dropped -> dropped(dropped.dropped());
+            case Taken taken -> taken(taken.taken());
+            case Finished finished -> "Finished " + finished.finished().id() + ", now " + finished.finished().stage().word()
+                    + "; the primary changes its isolated copy no more.";
             case Keyed keyed -> keyed(keyed.keyed());
             case Adopted adopted -> adopted(adopted.adopted());
             case CostsRecounted recounted -> costsRecounted(recounted.recounted());
@@ -150,6 +156,12 @@ class ConfirmationText implements TextPresenter<Confirmation> {
     private static String dropped(DroppedTask dropped) {
         String closed = dropped.closedItsTicketDecision() ? "; the drop answers " + dropped.closedDecision() + ", its ticket decision" : "";
         return "Dropped " + dropped.task().id() + " on the captain's word" + closed + discardedOf(dropped.discarded());
+    }
+
+    private static String taken(TakenTask taken) {
+        return "Took " + taken.task() + " for the primary to do itself on the captain's word, in the isolated copy " + taken.copy() + " on "
+                + taken.branch() + "; its delivery note goes in " + taken.taskDirectory().resolve("report.md") + ", and edi task finish " + taken.task()
+                + " hands it over.";
     }
 
     private static String keyed(KeyedTask keyed) {

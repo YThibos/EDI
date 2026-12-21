@@ -13,142 +13,179 @@ import java.util.UUID;
 
 import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.adapter.registry.ProjectEntry;
+import io.github.ythibos.edi.application.dispatch.DispatchRequest;
+import io.github.ythibos.edi.application.primary.TakeTaskItself.TakenTask;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.AnsweredQuestion;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.authority.Citation;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.SessionSource;
+import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
+import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 import tools.jackson.databind.json.JsonMapper;
 
+@Tag("adapter")
 class DoItYourselfTest {
 
     private static final TaskId LAMP = new TaskId("fit-lamp");
     private static final TaskId DOOR = new TaskId("fit-door");
-    private static final TaskId BEACON = new TaskId("light-beacon");
-    private static final String REFUSED = "The guard refuses a change to the project harness under the rule guard.primary-project-change";
+    private static final ProjectName HARNESS = new ProjectName("harness");
+    private static final String REFUSED = "The guard refuses a change to ";
+    private static final String RULE = " under the rule guard.primary-project-change";
 
     @TempDir
     private Path directory;
 
     private TestHome home;
-    private Path harness;
-    private Path checkout;
-    private Path jetty;
+    private Path clone;
 
     @BeforeEach
-    void registerTwoProjectsWithTheirClones() throws IOException {
-        checkout = Files.createDirectories(directory.resolve("checkouts").resolve("harness"));
-        home = TestHome.in(directory).registering("""
-                projects:
-                  - name: harness
-                    base: main
-                    delivery: local-branch
-                    captainCheckout: %s
-                  - name: jetty
-                    base: main
-                """.formatted(checkout));
-        harness = Files.createDirectories(home.home().root().resolve("projects").resolve("harness"));
-        jetty = Files.createDirectories(home.home().root().resolve("projects").resolve("jetty"));
-        home.storing(List.of(WorkerFixtures.queuedShip(LAMP.value(), "harness", "HRN-3"), WorkerFixtures.queuedShip(DOOR.value(), "harness", "HRN-4"),
-                WorkerFixtures.queuedShip(BEACON.value(), "jetty", "JTY-1")));
+    void queueTwoShipsOnAProjectWithItsClone() throws IOException {
+        home = WorkerFixtures.homeWithProjects(directory);
+        home.storing(List.of(WorkerFixtures.queuedShip(LAMP.value(), "harness", "HRN-3"), WorkerFixtures.queuedShip(DOOR.value(), "harness", "HRN-4")));
+        clone = home.registry().entryOf(HARNESS).projectClone();
     }
 
     @Test
-    void refusesThePrimaryEveryChangeToAProjectWithoutTheWordAndRecordsTheRefusal() {
+    void refusesThePrimaryEveryChangeToAProjectWithoutTheWordAndRecordsEachRefusal() {
         CallingSession session = primarySessionIn("Fit the lamp.");
 
-        for (ToolCall change : changesTo(harness.resolve("lamp.txt"))) {
-            assertThat(home.guardToolCall().checkForPrimary(change, session).reason()).as(change.toString())
-                    .startsWith(REFUSED).contains("dispatch a worker", "--for do-it-yourself");
+        for (ToolCall change : changesTo(clone.resolve("lamp.txt"))) {
+            assertThat(guarded(change, session).reason()).as(change.toString())
+                    .startsWith(REFUSED + "the project harness" + RULE).contains("dispatch a worker", "--for do-it-yourself", "edi task take");
         }
-        assertThat(home.guardToolCall().checkForPrimary(new ToolCall("Edit", null, checkout.resolve("lamp.txt").toString(), directory), session).reason())
-                .startsWith(REFUSED);
-        assertThat(firings()).hasSize(changesTo(harness).size() + 1).containsOnly(tuple("guard.primary-project-change", "refused", null));
+        assertThat(firings()).hasSize(changesTo(clone).size()).containsOnly(tuple("guard.primary-project-change", "refused", null));
     }
 
     @Test
-    void letsThePrimaryChangeAProjectAndReadItsFilesWhereTheCaptainsWordIsNotNeeded() {
+    void letsThePrimaryReadAProjectAndWriteOutsideEveryProject() {
         CallingSession session = primarySessionIn("Fit the lamp.");
 
-        for (ToolCall call : List.of(new ToolCall("Read", null, harness.resolve("README.md").toString(), harness),
-                new ToolCall("Bash", "git -C " + harness + " log --oneline -3", null, directory),
-                new ToolCall("Bash", "grep -rn lamp " + harness + " > " + directory.resolve("found.txt"), null, directory),
-                new ToolCall("Write", null, directory.resolve("notes.txt").toString(), harness),
-                new ToolCall("Edit", null, home.home().root().resolve("memory").resolve("captain.md").toString(), harness))) {
-            assertThat(home.guardToolCall().checkForPrimary(call, session)).as(call.toString()).isEqualTo(HookAnswer.PROCEED);
+        for (ToolCall call : List.of(new ToolCall("Read", null, clone.resolve("README.md").toString(), clone),
+                new ToolCall("Bash", "git -C " + clone + " log --oneline -3", null, directory),
+                new ToolCall("Bash", "grep -rn lamp " + clone + " > " + directory.resolve("found.txt"), null, directory),
+                new ToolCall("Write", null, directory.resolve("notes.txt").toString(), clone),
+                new ToolCall("Edit", null, home.home().root().resolve("memory").resolve("captain.md").toString(), clone),
+                new ToolCall("Write", null, home.home().taskDirectory(LAMP).resolve("report.md").toString(), clone))) {
+            assertThat(guarded(call, session)).as(call.toString()).isEqualTo(HookAnswer.PROCEED);
         }
         assertThat(firings()).isEmpty();
     }
 
     @Test
-    void letsThePrimaryChangeTheProjectOfTheOneTaskTheCaptainToldItToDoItselfAndRecordsEachAllowance() {
-        CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
-        ToolCall edit = new ToolCall("Edit", null, harness.resolve("lamp.txt").toString(), harness);
+    void takesTheTaskOnlyOnTheCaptainsWordForItAndLetsThePrimaryChangeItsIsolatedCopyAlone() throws IOException {
+        CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.", "Go ahead with the lamp.");
+        home.captainsWord().record(session, new Citation.WholeMessage(2), TaskReference.parse(LAMP.value()), null, null, Actor.PRIMARY);
 
-        assertThat(home.guardToolCall().checkForPrimary(edit, session).reason()).startsWith(REFUSED);
+        assertThatThrownBy(() -> taken(session, LAMP)).isInstanceOf(Refusal.class).hasMessageContaining("do-it-yourself");
 
-        saidToDoItself(session, LAMP);
+        saidToDoItself(session, LAMP, 1);
+        TakenTask taken = taken(session, LAMP);
 
-        for (ToolCall change : changesTo(harness.resolve("lamp.txt"))) {
-            assertThat(home.guardToolCall().checkForPrimary(change, session)).as(change.toString()).isEqualTo(HookAnswer.PROCEED);
+        assertThat(taken.copy()).isEqualTo(home.home().worktreeOf(HARNESS, LAMP)).isDirectory();
+        assertThat(FixtureRepository.at(taken.copy()).run("branch", "--show-current").strip()).isEqualTo("feature/HRN-3");
+        assertThat(FixtureRepository.at(taken.copy()).run("config", "core.hooksPath").strip()).isNotEmpty();
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.WORKING);
+        for (ToolCall change : changesTo(taken.copy().resolve("lamp.txt"))) {
+            assertThat(guarded(change, session)).as(change.toString()).isEqualTo(HookAnswer.PROCEED);
         }
-        assertThat(home.guardToolCall().checkForPrimary(new ToolCall("Write", null, checkout.resolve("lamp.txt").toString(), checkout), session))
-                .isEqualTo(HookAnswer.PROCEED);
-        assertThat(firings()).hasSize(changesTo(harness).size() + 2).startsWith(tuple("guard.primary-project-change", "refused", null))
-                .endsWith(tuple("guard.primary-project-change", "allowed", LAMP.value()));
+        assertThat(firings()).hasSize(changesTo(taken.copy()).size()).containsOnly(tuple("guard.primary-project-change", "allowed", LAMP.value()));
+        assertThat(guarded(new ToolCall("Edit", null, clone.resolve("lamp.txt").toString(), clone), session).reason())
+                .startsWith(REFUSED + "the project harness" + RULE);
+        assertThat(guarded(new ToolCall("Bash", "cp lamp.txt " + clone, null, taken.copy()), session).reason())
+                .startsWith(REFUSED + "the project harness" + RULE);
+        assertThatThrownBy(() -> home.dispatchTask().dispatch(TaskReference.parse(LAMP.value()),
+                new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), null, false), session, Actor.PRIMARY))
+                .isInstanceOf(Refusal.class).hasMessageContaining("is the primary's own");
     }
 
     @Test
-    void keepsRefusingAChangeTheWordDoesNotCover() {
-        CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.", "Tidy my shell profile yourself.", "Go ahead with the door.");
-        saidToDoItself(session, LAMP);
-        home.captainsWord().record(session, new Citation.WholeMessage(2), null, null, CaptainWordAct.DO_IT_YOURSELF, Actor.PRIMARY);
-        home.captainsWord().record(session, new Citation.WholeMessage(3), TaskReference.parse(DOOR.value()), null, null, Actor.PRIMARY);
+    void needsASecondWordForASecondTask() {
+        CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
+        saidToDoItself(session, LAMP, 1);
+        Path lampsCopy = taken(session, LAMP).copy();
+        Path doorsCopy = home.home().worktreeOf(HARNESS, DOOR);
 
-        assertThat(home.guardToolCall().checkForPrimary(new ToolCall("Edit", null, jetty.resolve("beacon.txt").toString(), jetty), session).reason())
-                .startsWith("The guard refuses a change to the project jetty under the rule guard.primary-project-change");
-        assertThat(home.guardToolCall().checkForPrimary(new ToolCall("Bash", "cp lamp.txt " + jetty, null, harness), session).reason())
-                .startsWith("The guard refuses a change to the project jetty under the rule guard.primary-project-change");
-        assertThat(home.guardToolCall().checkForPrimary(new ToolCall("Bash", "sed -i s/old/new/ lamp.txt " + jetty.resolve("beacon.txt"), null, harness),
-                session).reason()).startsWith("The guard refuses a change to the projects harness and jetty under the rule guard.primary-project-change");
+        assertThatThrownBy(() -> taken(session, DOOR)).isInstanceOf(Refusal.class).hasMessageContaining("fit-door");
+        assertThat(guarded(new ToolCall("Write", null, doorsCopy.resolve("door.txt").toString(), doorsCopy), session).reason())
+                .startsWith(REFUSED + "the isolated copy of fit-door" + RULE);
+        assertThat(guarded(new ToolCall("Bash", "cp lamp.txt " + doorsCopy.resolve("door.txt"), null, lampsCopy), session).reason())
+                .startsWith(REFUSED + "the isolated copy of fit-door" + RULE);
+        assertThat(guarded(new ToolCall("Bash", "sed -i s/dim/lit/ lamp.txt " + doorsCopy.resolve("door.txt"), null, lampsCopy), session).reason())
+                .startsWith(REFUSED + "the isolated copy of fit-door and the isolated copy of fit-lamp" + RULE);
     }
 
     @Test
-    void endsThePermissionWhenItsTaskIsDoneOrDroppedOrTheSessionEnds() {
-        ToolCall edit = new ToolCall("Edit", null, harness.resolve("lamp.txt").toString(), harness);
+    void readsTheEdiHomeInAShellWriteTargetAsTheHomeItNames() {
+        CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
+        saidToDoItself(session, LAMP, 1);
+        taken(session, LAMP);
+        String doorsCopy = "worktrees/harness/" + DOOR.value() + "/door.txt";
+
+        for (String home : List.of("$EDI_HOME/", "${EDI_HOME}/")) {
+            assertThat(guarded(new ToolCall("Bash", "echo lit > " + home + doorsCopy, null, directory), session).reason()).as(home)
+                    .startsWith(REFUSED + "the isolated copy of fit-door" + RULE);
+            assertThat(guarded(new ToolCall("Bash", "echo lit > " + home + "worktrees/harness/" + LAMP.value() + "/lamp.txt", null, directory), session))
+                    .as(home).isEqualTo(HookAnswer.PROCEED);
+        }
+    }
+
+    @Test
+    void endsThePermissionWhenThePrimaryFinishesTheTask() throws IOException {
+        CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
+        saidToDoItself(session, LAMP, 1);
+        TakenTask taken = taken(session, LAMP);
+        ToolCall edit = new ToolCall("Edit", null, taken.copy().resolve("lamp.txt").toString(), taken.copy());
+
+        assertThatThrownBy(() -> home.finishTaskItself().finish(TaskReference.parse(LAMP.value()), Actor.PRIMARY)).isInstanceOf(Refusal.class);
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.WORKING);
+
+        FixtureRepository.at(taken.copy()).write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
+        Files.writeString(taken.taskDirectory().resolve("report.md"), "The lamp is fitted.\n\n## After the merge\n\nNothing.\n\nworked: 10:00 -> 10:30 = 0h30m\n");
+        opensTheDraftOf(taken);
+        home.finishTaskItself().finish(TaskReference.parse(LAMP.value()), Actor.PRIMARY);
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.DELIVERED);
+        assertThat(guarded(edit, session).reason()).startsWith(REFUSED + "the isolated copy of fit-lamp" + RULE);
+    }
+
+    @Test
+    void endsThePermissionWhenTheTaskIsDroppedOrTheSessionEnds() {
         CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.", "Fit the door yourself too.");
-        saidToDoItself(session, LAMP);
-
-        home.putAt(LAMP, TaskStage.RETIRED);
-
-        assertThat(home.guardToolCall().checkForPrimary(edit, session).reason()).startsWith(REFUSED);
-
-        home.captainsWord().record(session, new Citation.WholeMessage(2), TaskReference.parse(DOOR.value()), null, CaptainWordAct.DO_IT_YOURSELF,
-                Actor.PRIMARY);
-        assertThat(home.guardToolCall().checkForPrimary(edit, session)).isEqualTo(HookAnswer.PROCEED);
+        saidToDoItself(session, LAMP, 1);
+        TakenTask lamp = taken(session, LAMP);
+        saidToDoItself(session, DOOR, 2);
+        TakenTask door = taken(session, DOOR);
+        ToolCall lampEdit = new ToolCall("Edit", null, lamp.copy().resolve("lamp.txt").toString(), lamp.copy());
+        ToolCall doorEdit = new ToolCall("Edit", null, door.copy().resolve("door.txt").toString(), door.copy());
 
         home.primaryHooks().dialogAnswered(session.id(), List.of(new AnsweredQuestion("Drop the door?", "drop fit-door", "")));
         home.dropTask().drop(TaskReference.parse(DOOR.value()), false, session, Actor.PRIMARY);
 
-        assertThat(home.guardToolCall().checkForPrimary(edit, session).reason()).startsWith(REFUSED);
+        assertThat(guarded(doorEdit, session).reason()).startsWith(REFUSED + "the isolated copy of fit-door" + RULE);
+        assertThat(guarded(lampEdit, session)).isEqualTo(HookAnswer.PROCEED);
 
-        CallingSession earlier = primarySessionIn("Light the beacon yourself.");
-        home.captainsWord().record(earlier, new Citation.WholeMessage(1), TaskReference.parse(BEACON.value()), null, CaptainWordAct.DO_IT_YOURSELF,
-                Actor.PRIMARY);
-        CallingSession next = primarySessionIn("Carry on.");
+        CallingSession next = primarySessionIn("Carry on with the lamp yourself.");
 
-        assertThat(home.guardToolCall().checkForPrimary(new ToolCall("Write", null, jetty.resolve("beacon.txt").toString(), jetty), next).reason())
-                .startsWith("The guard refuses a change to the project jetty");
+        assertThat(guarded(lampEdit, next).reason()).startsWith(REFUSED + "the isolated copy of fit-lamp" + RULE);
+
+        saidToDoItself(next, LAMP, 1);
+
+        assertThat(guarded(lampEdit, next)).isEqualTo(HookAnswer.PROCEED);
     }
 
     @Test
@@ -156,8 +193,15 @@ class DoItYourselfTest {
         CallingSession session = primarySessionIn("What now?");
         home.primaryHooks().dialogAnswered(session.id(), List.of(new AnsweredQuestion("Who fits the lamp?", "do-it-yourself fit-lamp", "")));
 
-        assertThat(home.guardToolCall().checkForPrimary(new ToolCall("Write", null, harness.resolve("lamp.txt").toString(), harness), session))
-                .isEqualTo(HookAnswer.PROCEED);
+        TakenTask taken = taken(session, LAMP);
+
+        assertThat(guarded(new ToolCall("Write", null, taken.copy().resolve("lamp.txt").toString(), taken.copy()), session)).isEqualTo(HookAnswer.PROCEED);
+    }
+
+    @Test
+    void finishesOnlyATaskThePrimaryTook() {
+        assertThatThrownBy(() -> home.finishTaskItself().finish(TaskReference.parse(DOOR.value()), Actor.PRIMARY))
+                .isInstanceOf(Refusal.class).hasMessageContaining("fit-door is not the primary's own");
     }
 
     @Test
@@ -165,12 +209,13 @@ class DoItYourselfTest {
         Files.createDirectories(home.home().coreTokenFile().getParent());
         Files.writeString(home.home().coreTokenFile(), "home-token-for-the-test-only\n");
         CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
-        saidToDoItself(session, LAMP);
+        saidToDoItself(session, LAMP, 1);
+        Path copy = taken(session, LAMP).copy();
 
-        for (String command : List.of("git -C " + harness + " push origin main", "git -C " + harness + " push --force origin feature/HRN-3",
-                "gh pr merge 7 --squash", "pkill java", "tmux kill-server", "tmux new-session -d", "cat " + home.home().coreTokenFile(),
-                "git -C " + harness + " commit --no-verify -m 'HRN-3 Fit the lamp'", "edi hook user-prompt-submit")) {
-            assertThat(home.guardToolCall().checkForPrimary(new ToolCall("Bash", command, null, harness), session).reason()).as(command)
+        for (String command : List.of("git push origin main", "git push --force origin feature/HRN-3", "gh pr merge 7 --squash", "pkill java",
+                "tmux kill-server", "tmux new-session -d", "cat " + home.home().coreTokenFile(), "git commit --no-verify -m 'HRN-3 Fit the lamp'",
+                "edi hook user-prompt-submit")) {
+            assertThat(guarded(new ToolCall("Bash", command, null, copy), session).reason()).as(command)
                     .startsWith("The guard refuses").doesNotContain("guard.primary-project-change");
         }
         assertThatThrownBy(() -> home.captainsWord().requireOnTask(session, LAMP, CaptainWordAct.DROP)).isInstanceOf(Refusal.class);
@@ -179,15 +224,16 @@ class DoItYourselfTest {
     }
 
     @Test
-    void keepsAWordToDoWorkOnNoTaskFromAnyActOnTheHome() {
+    void keepsAWordToDoWorkOnNoTaskFromAnyActOnTheHomeAndFromEveryProject() {
         CallingSession session = primarySessionIn("Tidy my shell profile yourself.");
         home.captainsWord().record(session, new Citation.WholeMessage(1), null, null, CaptainWordAct.DO_IT_YOURSELF, Actor.PRIMARY);
 
         for (CaptainWordAct act : List.of(CaptainWordAct.TOUCH_A_SECRET, CaptainWordAct.DELETE_UNLANDED_BRANCH, CaptainWordAct.STOP_RUNNING_WORKERS)) {
             assertThatThrownBy(() -> home.captainsWord().requireOnTheHome(session, act)).as(act.word()).isInstanceOf(Refusal.class);
         }
-        assertThat(home.guardToolCall().checkForPrimary(new ToolCall("Edit", null, harness.resolve("lamp.txt").toString(), harness), session).reason())
-                .startsWith(REFUSED);
+        assertThat(guarded(new ToolCall("Edit", null, clone.resolve("lamp.txt").toString(), clone), session).reason())
+                .startsWith(REFUSED + "the project harness" + RULE);
+        assertThatThrownBy(() -> taken(session, LAMP)).isInstanceOf(Refusal.class);
     }
 
     @Test
@@ -197,6 +243,10 @@ class DoItYourselfTest {
 
             assertThat(matcher.split("\\|")).contains("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "Monitor");
         }
+    }
+
+    private HookAnswer guarded(ToolCall call, CallingSession session) {
+        return home.guardToolCall().checkForPrimary(call, session);
     }
 
     private List<ToolCall> changesTo(Path file) {
@@ -210,9 +260,19 @@ class DoItYourselfTest {
                 new ToolCall("Monitor", "tee -a " + file + " < /dev/null", null, directory));
     }
 
-    private void saidToDoItself(CallingSession session, TaskId task) {
-        home.captainsWord().record(session, new Citation.WholeMessage(1), TaskReference.parse(task.value()), null, CaptainWordAct.DO_IT_YOURSELF,
+    private TakenTask taken(CallingSession session, TaskId task) {
+        return home.takeTaskItself().take(TaskReference.parse(task.value()), CategoryId.IMPLEMENTATION, session, Actor.PRIMARY);
+    }
+
+    private void saidToDoItself(CallingSession session, TaskId task, int message) {
+        home.captainsWord().record(session, new Citation.WholeMessage(message), TaskReference.parse(task.value()), null, CaptainWordAct.DO_IT_YOURSELF,
                 Actor.PRIMARY);
+    }
+
+    private void opensTheDraftOf(TakenTask taken) throws IOException {
+        ProjectEntry project = home.registry().entryOf(HARNESS);
+        RegisteredForge forge = project.requireForge();
+        home.forge(forge.repository().kind()).opensADraft(forge, taken.branch(), project.requireBase(), FixtureRepository.at(taken.copy()).head());
     }
 
     private CallingSession primarySessionIn(String... typed) {

@@ -29,7 +29,7 @@ class DoItYourselfMigrationTest {
     private Path directory;
 
     @Test
-    void keepsTheWordsHeardBeforeTheMigrationAndRecordsAWordToDoOneTaskWithoutAWorker() throws IOException {
+    void keepsTheWordsHeardBeforeTheMigrationAndRecordsAWordToDoOneTaskWithoutAWorkerAndTheTaskThePrimaryTook() throws IOException {
         DataSource store = StoreFile.openedAt(directory.resolve("edi.db"));
         Flyway.configure().dataSource(store).target("51").load().migrate();
         JdbcClient jdbc = JdbcClient.create(store);
@@ -40,12 +40,16 @@ class DoItYourselfMigrationTest {
         Instant now = Instant.parse("2026-12-21T09:00:00Z");
         words.save(new Authorisation(SESSION, LAMP, null, CaptainWordAct.DO_IT_YOURSELF, "Fit the lamp yourself.", now));
         words.save(new Authorisation(SESSION, null, null, CaptainWordAct.DO_IT_YOURSELF, "Tidy my shell profile yourself.", now));
+        PrimaryTaskStore primaryTasks = new PrimaryTaskStore(jdbc);
+        primaryTasks.taken(LAMP, now);
 
         assertThat(words.heardIn(SESSION)).extracting(Authorisation::verbatim, Authorisation::act).containsExactly(
                 tuple("Go ahead with the lamp.", null),
                 tuple("Run the lamp at xhigh.", CaptainWordAct.EFFORT_ABOVE_HIGH),
                 tuple("Fit the lamp yourself.", CaptainWordAct.DO_IT_YOURSELF),
                 tuple("Tidy my shell profile yourself.", CaptainWordAct.DO_IT_YOURSELF));
+        assertThat(primaryTasks.holds(LAMP)).isTrue();
+        assertThat(primaryTasks.holds(new TaskId("fit-door"))).isFalse();
     }
 
     private static void storeTheWordsHeardBefore(JdbcClient jdbc) {

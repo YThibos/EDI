@@ -58,6 +58,7 @@ import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.domain.worker.WorkerLaunch;
 import io.github.ythibos.edi.domain.worker.WorkerWindow;
+import io.github.ythibos.edi.testing.ExampleHome;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.InstalledPrograms;
 import io.github.ythibos.edi.testing.Intakes;
@@ -97,7 +98,9 @@ class ApiTest {
     static void prepareTheHome() throws IOException {
         Files.createDirectories(home.resolve("config"));
         Files.writeString(home.resolve("config/projects.yaml"), Intakes.REGISTRY);
-        Files.writeString(home.resolve("config/machine.yaml"), "claude:\n  logins:\n    second: { configDirectory: " + home.resolve("logins/second") + " }\n");
+        Files.writeString(home.resolve("config/dispatch-rules.json"), ExampleHome.file("config/dispatch-rules.json"));
+        Files.writeString(home.resolve("config/machine.yaml"), "workers:\n  models:\n    - id: claude-opus-5-5\n    - id: claude-sonnet-5-5\n"
+                + "    - id: claude-haiku-5-5\n      ignoresEffort: true\nclaude:\n  logins:\n    second: { configDirectory: " + home.resolve("logins/second") + " }\n");
         for (Path login : List.of(home.resolve("claude-home/.claude"), home.resolve("logins/second"))) {
             Files.createDirectories(login);
             Files.writeString(login.resolve(CREDENTIALS), "{\"stand-in\":\"for the test only\"}\n");
@@ -515,26 +518,42 @@ class ApiTest {
     }
 
     @Test
-    void refusesThePrimaryAChangeToAProjectUntilTheCaptainTellsItToDoThatTaskItself() throws Exception {
-        post("/api/tasks", "{\"id\":\"api-latch\",\"kind\":\"ship\",\"projects\":[\"harness\"],\"title\":\"Fit the latch\",\"key\":\"HRN-12\"}", TEXT);
-        Path clone = Files.createDirectories(home.resolve("projects/harness"));
-        String edit = "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"" + clone.resolve("latch.txt") + "\"},\"cwd\":\"" + clone + "\"}";
+    void letsThePrimaryChangeTheIsolatedCopyOfATaskItTookOnTheCaptainsWordUntilTheSessionEnds() throws Exception {
+        FixtureRepository.initialise(Files.createDirectories(home.resolve("upstream/garden"))).write("README.md", "Garden.\n").commit("Start the garden")
+                .clonedInto(home.resolve("projects/garden"));
+        post("/api/tasks", "{\"id\":\"api-latch\",\"kind\":\"ship\",\"projects\":[\"garden\"],\"title\":\"Fit the latch\",\"key\":\"EDI-12\",\"base\":\"main\"}",
+                TEXT);
+        Path copy = home.resolve("worktrees/garden/api-latch");
+        String edit = "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"" + copy.resolve("latch.txt") + "\"},\"cwd\":\"" + copy + "\"}";
+        String cloneEdit = "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"" + home.resolve("projects/garden/latch.txt") + "\"},\"cwd\":\"/tmp\"}";
         UUID primary = UUID.randomUUID();
         primaryHook(primary, "session-start", "{}");
         primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Fit the latch yourself, EDI.\"}");
 
-        HttpResponse<String> withoutTheWord = primaryHook(primary, "pre-tool-use", edit);
+        HttpResponse<String> takenWithoutTheWord = takeInSession(primary, "api-latch");
         captainSaidInSession(primary, "{\"message\":1,\"task\":\"api-latch\",\"for\":\"do-it-yourself\"}");
+        HttpResponse<String> beforeTheTaking = primaryHook(primary, "pre-tool-use", edit);
+        HttpResponse<String> taken = takeInSession(primary, "api-latch");
         HttpResponse<String> onTheWord = primaryHook(primary, "pre-tool-use", edit);
+        HttpResponse<String> inTheClone = primaryHook(primary, "pre-tool-use", cloneEdit);
+        HttpResponse<String> finishedEarly = send(inSession(primary, "/api/tasks/api-latch/finish", TEXT).POST(BodyPublishers.noBody()));
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
         UUID next = UUID.randomUUID();
         primaryHook(next, "session-start", "{}");
         HttpResponse<String> inTheNextSession = primaryHook(next, "pre-tool-use", edit);
         primaryHook(next, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+        putAt(new TaskId("api-latch"), TaskStage.DROPPED);
 
-        assertThat(withoutTheWord.body()).contains("\"permissionDecision\":\"deny\"",
-                "The guard refuses a change to the project harness under the rule guard.primary-project-change");
+        assertThat(takenWithoutTheWord.statusCode()).isEqualTo(409);
+        assertThat(takenWithoutTheWord.body()).contains("do-it-yourself");
+        assertThat(beforeTheTaking.body()).contains("\"permissionDecision\":\"deny\"",
+                "The guard refuses a change to the isolated copy of api-latch under the rule guard.primary-project-change", "edi task take");
+        assertThat(taken.statusCode()).isEqualTo(200);
+        assertThat(taken.body()).startsWith("Took api-latch for the primary to do itself on the captain's word, in the isolated copy " + copy
+                + " on feature/EDI-12;").contains("edi task finish api-latch");
         assertThat(onTheWord.statusCode()).isEqualTo(204);
+        assertThat(inTheClone.body()).contains("\"permissionDecision\":\"deny\"", "a change to the project garden");
+        assertThat(finishedEarly.statusCode()).isEqualTo(409);
         assertThat(inTheNextSession.body()).contains("\"permissionDecision\":\"deny\"", "guard.primary-project-change");
     }
 
@@ -1123,6 +1142,11 @@ class ApiTest {
 
     private static HttpResponse<String> captainSaidInSession(UUID session, String said) throws Exception {
         return send(inSession(session, "/api/captain/said", TEXT).header("Content-Type", JSON).POST(BodyPublishers.ofString(said)));
+    }
+
+    private static HttpResponse<String> takeInSession(UUID session, String task) throws Exception {
+        return send(inSession(session, "/api/tasks/" + task + "/take", TEXT).header("Content-Type", JSON)
+                .POST(BodyPublishers.ofString("{\"category\":\"implementation\"}")));
     }
 
     private static HttpResponse<String> dispatchInSession(UUID session, String task, String effort, String reason) throws Exception {
