@@ -773,6 +773,30 @@ class FollowMergesTest {
     }
 
     @Test
+    void keepsACommitUndoingTheSquashMergedChangeFromTheDecisionAndTheCleanUpOnceTheHoldIsGone() throws IOException {
+        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        DeliveryFixtures.deliveredAsADraft(home, dispatched);
+        String landed = squashedOntoMain(copy);
+        String undone = copy.remove("lamp.txt").commit("HRN-3 Take the lamp off again").head();
+        DecisionNumber open = home.raiseDecision().raise(new TaskReference.ById(LAMP), new DecisionCard("Brass or chrome for the cap?", "",
+                List.of(new DecisionOption(new OptionKey('A'), "Brass"), new DecisionOption(new OptionKey('B'), "Chrome")),
+                new Recommendation(new OptionKey('A'), "it matches the lamp")), Actor.CORE);
+        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), landed);
+        home.followMerges().watchTheOpenDrafts();
+        home.answerDecision().answer(new TaskReference.ById(LAMP), new GivenAnswer(open + " A", new OptionKey('A'), "", AnswerChannel.CHAT), Actor.PRIMARY);
+
+        home.followMerges().finishEarlierMerges();
+        home.followMerges().raiseTheFollowUpsHeldBack();
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.MERGED);
+        assertThat(home.eventTypesOf(LAMP)).contains("FollowUpHeldBack", "CleanupRefused").doesNotContain("TaskCleanedUp");
+        assertThat(home.decisions().everyOneOfTask(LAMP)).hasSize(2).last().satisfies(followUp -> assertThat(followUp.card().context())
+                .contains("- " + undone.substring(0, 12) + " \"HRN-3 Take the lamp off again\""));
+        assertThat(copy.root()).isDirectory();
+    }
+
+    @Test
     void namesOnlyTheCommitsAfterTheMergedHeadWhoseChangeTheBaseLacks() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");

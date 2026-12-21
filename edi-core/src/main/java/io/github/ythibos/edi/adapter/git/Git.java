@@ -278,7 +278,14 @@ public class Git {
     }
 
     public boolean holdsTheContentOf(Path repository, String base, String head) {
-        ProgramRun merged = run(repository, "merge-tree", "--write-tree", base, head);
+        return keepsItsTree(repository, base, run(repository, "merge-tree", "--write-tree", base, head));
+    }
+
+    public boolean holdsTheContentAfter(Path repository, String base, String mergedHead, String head) {
+        return keepsItsTree(repository, base, run(repository, "merge-tree", "--write-tree", "--merge-base=" + mergedHead, base, head));
+    }
+
+    private boolean keepsItsTree(Path repository, String base, ProgramRun merged) {
         return merged.succeeded() && merged.output().lines().findFirst().orElse("").equals(git(repository, "rev-parse", base + "^{tree}").strip());
     }
 
