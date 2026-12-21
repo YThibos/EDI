@@ -55,11 +55,19 @@ class LandedWorkTest {
     }
 
     @Test
-    void leavesAMergeUnnamedWhileAnotherCommitCarriesTheContentTheBaseLacks() {
+    void namesAMergeBesideAnotherCommitWhoseChangeTheBaseLacks() {
         LandedWork both = new LandedWork("origin/main", List.of(), List.of(), List.of(UNLANDED), List.of(MERGE), Set.of(), false,
                 CaptainsCopy.NOT_DELIVERED_THERE);
 
-        assertThat(both.unlandedCommits()).containsExactly(UNLANDED);
+        assertThat(both.unlandedCommits()).containsExactly(UNLANDED, MERGE);
+    }
+
+    @Test
+    void landsAMergeUpToTheMergedHeadWhileTheBaseLacksTheContent() {
+        LandedWork merged = new LandedWork("origin/main", List.of(), List.of(), List.of(UNLANDED), List.of(MERGE), Set.of(MERGE.id()), false,
+                CaptainsCopy.NOT_DELIVERED_THERE);
+
+        assertThat(merged.unlandedCommits()).containsExactly(UNLANDED);
     }
 
     @Test

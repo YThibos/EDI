@@ -55,7 +55,7 @@ public class LandedWorkCheck {
         if (head.isEmpty() || git.commitAt(repository, ref).isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new FollowUpBranch(ref, git.commitsBeyond(repository, ref, head.get()), git.mergesOnlyIn(repository, head.get(), ref),
+        return Optional.of(new FollowUpBranch(ref, git.commitsBeyond(repository, ref, head.get()), git.mergesOnlyIn(repository, head.get(), workplace.baseRef()),
                 git.holdsTheContentOf(repository, ref, head.get())));
     }
 

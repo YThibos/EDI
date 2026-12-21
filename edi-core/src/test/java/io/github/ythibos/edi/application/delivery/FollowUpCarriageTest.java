@@ -137,21 +137,30 @@ class FollowUpCarriageTest {
         assertThat(copy.root()).doesNotExist();
     }
 
-    private FixtureRepository mergedAfterTakingTheBaseInWithContentOfItsOwn() throws IOException {
-        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
-        FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
-        DeliveryFixtures.deliveredAsADraft(home, dispatched);
-        upstream.run("fetch", "--quiet", copy.root().toString(), "HEAD");
-        String mergedHead = upstream.run("rev-parse", "FETCH_HEAD").strip();
-        upstream.write("bell.txt", "bronze\n").commit("Hang the bell");
-        copy.run("fetch", "--quiet", "origin");
-        copy.run("merge", "--quiet", "--no-ff", "--no-commit", "origin/main");
-        copy.write("chain.txt", "iron\n").commit("HRN-3 Merge origin/main into the branch");
-        upstream.run("merge", "--quiet", "--no-ff", "-m", "Merge the lamp", mergedHead);
-        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), upstream.head());
-        home.followMerges().watchTheOpenDrafts();
-        home.runtime().closeEveryWindow();
-        return copy;
+    @Test
+    void keepsAMergeOfTheBaseAddingContentBesideALateCommitUntilAFollowUpTasksBranchHoldsTheCopysContent() throws IOException {
+        FixtureRepository copy = deliveredAsADraft();
+        String mergedHead = headFetchedFrom(copy);
+        String merge = takesTheBaseInWithContentOfItsOwn(copy);
+        String late = copy.write("cap.txt", "brass\n").commit("HRN-3 Fit the cap").head();
+        mergedAt(mergedHead);
+        assertThat(home.decisions().ofTask(LAMP).orElseThrow().card().context()).contains(merge.substring(0, 12), late.substring(0, 12));
+        CallingSession session = theCaptainChose(new OptionKey('A'));
+        home.clock().advance(Duration.ofMinutes(5));
+        FixtureRepository followUp = FixtureRepository.at(
+                DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("carry-cap", "harness", "HRN-4")).launched().worktree());
+        followUp.run("cherry-pick", late);
+        upstream.run("fetch", "--quiet", followUp.root().toString(), "feature/HRN-4:feature/HRN-4");
+
+        assertThatThrownBy(() -> home.discardWork().discard(new TaskReference.ById(LAMP), session, Actor.PRIMARY)).isInstanceOf(Refusal.class)
+                .hasMessageContaining("neither origin/feature/HRN-4 holds them");
+        assertThat(copy.root()).isDirectory();
+
+        followUp.write("chain.txt", "iron\n").commit("HRN-4 Hang the chain");
+        upstream.run("fetch", "--quiet", followUp.root().toString(), "feature/HRN-4:feature/HRN-4");
+        home.discardWork().discard(new TaskReference.ById(LAMP), session, Actor.PRIMARY);
+
+        assertThat(copy.root()).doesNotExist();
     }
 
     private FixtureRepository mergedWithALateCommit() throws IOException {
@@ -176,5 +185,39 @@ class FollowUpCarriageTest {
         home.primaryHooks().promptSubmitted(session, verbatim);
         home.answerDecision().answer(new TaskReference.ById(LAMP), new GivenAnswer(verbatim, option, "", AnswerChannel.CHAT), Actor.PRIMARY);
         return new CallingSession(session);
+    }
+
+    private FixtureRepository mergedAfterTakingTheBaseInWithContentOfItsOwn() throws IOException {
+        FixtureRepository copy = deliveredAsADraft();
+        String mergedHead = headFetchedFrom(copy);
+        takesTheBaseInWithContentOfItsOwn(copy);
+        mergedAt(mergedHead);
+        return copy;
+    }
+
+    private FixtureRepository deliveredAsADraft() throws IOException {
+        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        DeliveryFixtures.deliveredAsADraft(home, dispatched);
+        return copy;
+    }
+
+    private String headFetchedFrom(FixtureRepository copy) throws IOException {
+        upstream.run("fetch", "--quiet", copy.root().toString(), "HEAD");
+        return upstream.run("rev-parse", "FETCH_HEAD").strip();
+    }
+
+    private String takesTheBaseInWithContentOfItsOwn(FixtureRepository copy) throws IOException {
+        upstream.write("bell.txt", "bronze\n").commit("Hang the bell");
+        copy.run("fetch", "--quiet", "origin");
+        copy.run("merge", "--quiet", "--no-ff", "--no-commit", "origin/main");
+        return copy.write("chain.txt", "iron\n").commit("HRN-3 Merge origin/main into the branch").head();
+    }
+
+    private void mergedAt(String mergedHead) throws IOException {
+        upstream.run("merge", "--quiet", "--no-ff", "-m", "Merge the lamp", mergedHead);
+        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), upstream.head());
+        home.followMerges().watchTheOpenDrafts();
+        home.runtime().closeEveryWindow();
     }
 }

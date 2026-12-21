@@ -39,14 +39,11 @@ public record LandedWork(
         if (contentInTheBase) {
             return List.of();
         }
-        List<BranchCommit> changesTheBaseLacks = notInTheBase(commitsBeyondTheBase);
-        return changesTheBaseLacks.isEmpty() ? notInTheBase(mergesBeyondTheBase) : changesTheBaseLacks;
+        return everyCommitBeyondTheBase().filter(commit -> !isInTheBase(commit)).toList();
     }
 
     public List<BranchCommit> commitsAfterTheMergedHead() {
-        return Stream.concat(commitsBeyondTheBase.stream(), mergesBeyondTheBase.stream())
-                .filter(commit -> !commitsUpToTheMergedHead.contains(commit.id()))
-                .toList();
+        return everyCommitBeyondTheBase().filter(commit -> !commitsUpToTheMergedHead.contains(commit.id())).toList();
     }
 
     public List<String> findings() {
@@ -60,8 +57,8 @@ public record LandedWork(
         return List.copyOf(findings);
     }
 
-    private List<BranchCommit> notInTheBase(List<BranchCommit> commits) {
-        return commits.stream().filter(commit -> !isInTheBase(commit)).toList();
+    private Stream<BranchCommit> everyCommitBeyondTheBase() {
+        return Stream.concat(commitsBeyondTheBase.stream(), mergesBeyondTheBase.stream());
     }
 
     private boolean isInTheBase(BranchCommit commit) {
