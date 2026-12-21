@@ -1,0 +1,54 @@
+:host {
+  display: inline;
+}
+
+.sr-step-text__code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  color: var(--text);
+  background: var(--panel-sunk);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+  padding: 0 4px;
+}
+
+.sr-step-text__link {
+  color: var(--ion);
+  text-decoration: underline;
+  text-decoration-color: var(--ion-line);
+  text-underline-offset: 2px;
+}
+
+.sr-step-text__link:hover,
+.sr-step-text__link:focus-visible {
+  background: var(--ion-soft);
+  outline: none;
+}
+
+.sr-step-text__copy {
+  margin-left: 4px;
+  vertical-align: baseline;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.04em;
+  line-height: 1.6;
+  color: var(--ion);
+  background: transparent;
+  border: 1px solid var(--ion-line);
+  border-radius: var(--radius-xs);
+  padding: 0 6px;
+  cursor: pointer;
+}
+
+.sr-step-text__copy:hover,
+.sr-step-text__copy:focus-visible {
+  background: var(--ion-soft);
+  outline: none;
+}
+
+.sr-step-text__uncopied {
+  margin-left: 4px;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  user-select: all;
+}
