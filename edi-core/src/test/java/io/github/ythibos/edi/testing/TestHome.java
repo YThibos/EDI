@@ -668,7 +668,8 @@ public final class TestHome {
     }
 
     public FleetSnapshotQuery fleetSnapshot() {
-        return new FleetSnapshotQuery(tasks, decisions, workers, runsOfRecord(), deliveries, inbox, boards, events, deliveryNotes(), stepsAfterLanding(), ticketsQuery(), clock, transaction);
+        return new FleetSnapshotQuery(tasks, decisions, workers, runsOfRecord(), deliveries, inbox, boards, events, deliveryNotes(), stepsAfterLanding(), planQuery(),
+                ticketsQuery(), clock, transaction);
     }
 
     public ForkMigrationPlanner forkMigrationPlanner() {

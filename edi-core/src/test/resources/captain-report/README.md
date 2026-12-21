@@ -24,3 +24,4 @@ Since the captain asked for more whitespace in the zone ([captain-report](../../
 | `two-megabyte-backlog` | the 2 MB backlog of AT-42, 512 queued tasks with 4 KB of notes each |
 | `wrapping` | added for EDI: every kind of line wraps, at 72 columns |
 | `unreadable-calendar` | added for EDI: the calendar line, in the first person, while the calendar cannot be read |
+| `plan-underway` | added for EDI: a plan underway as one ONGOING item, its slices landed, working, changing and queued |

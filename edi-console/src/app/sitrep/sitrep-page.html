@@ -25,7 +25,7 @@
       </div>
     }
     <div class="sr-glance">
-      <app-hud-strip [needYou]="reading.waiting()" [ongoing]="sitrep.ongoing.length" [landed]="sitrep.landedTotal" [charted]="sitrep.chartedTotal" />
+      <app-hud-strip [needYou]="reading.waiting()" [ongoing]="sitrep.ongoing.length + sitrep.plans.length" [landed]="sitrep.landedTotal" [charted]="sitrep.chartedTotal" />
       <div #cols class="sr-cols" [style.--needs-track]="needsTrack()" [style.--charted-track]="chartedTrack()">
         <section class="sr-section sr-needs" [class.sr-section--strip]="nothingListed()">
           @if (nothingListed()) {
@@ -57,6 +57,7 @@
           </div>
           <app-ongoing-list
             [tasks]="sitrep.ongoing"
+            [plans]="sitrep.plans"
             [workerQuestions]="sitrep.workerQuestions"
             [zone]="sitrep.zone"
             [generated]="sitrep.generated"

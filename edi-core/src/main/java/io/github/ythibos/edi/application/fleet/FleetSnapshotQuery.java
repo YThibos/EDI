@@ -22,6 +22,7 @@ import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.delivery.RunsOfRecord;
 import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
+import io.github.ythibos.edi.application.plan.PlanQuery;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.ticket.TicketsQuery;
 import io.github.ythibos.edi.domain.board.Board;
@@ -58,13 +59,14 @@ public class FleetSnapshotQuery {
     private final EventLog events;
     private final DeliveryNotesQuery notes;
     private final StepsAfterLanding stepsAfterLanding;
+    private final PlanQuery plans;
     private final TicketsQuery tickets;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public FleetSnapshotQuery(TaskStore tasks, DecisionStore decisions, WorkerStore workers, RunsOfRecord runsOfRecord, DeliveryStore deliveries,
-            InboxStore inbox, BoardStore boards, EventLog events, DeliveryNotesQuery notes, StepsAfterLanding stepsAfterLanding, TicketsQuery tickets,
-            Clock clock, TransactionTemplate transaction) {
+            InboxStore inbox, BoardStore boards, EventLog events, DeliveryNotesQuery notes, StepsAfterLanding stepsAfterLanding, PlanQuery plans,
+            TicketsQuery tickets, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.decisions = decisions;
         this.workers = workers;
@@ -75,6 +77,7 @@ public class FleetSnapshotQuery {
         this.events = events;
         this.notes = notes;
         this.stepsAfterLanding = stepsAfterLanding;
+        this.plans = plans;
         this.tickets = tickets;
         this.clock = clock;
         this.transaction = transaction;
@@ -92,7 +95,7 @@ public class FleetSnapshotQuery {
             List<Task> unheldInFlight = unheld(inFlight);
             return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, openWork, reviews, now), dealtWith(),
                     ongoingAmong(unheldInFlight, changing), changing, finishingAmong(unheldInFlight), parkedAmong(openWork, openDecisions), unheld(queued),
-                    landedSince(now.minus(LANDED_RECENTLY)));
+                    landedSince(now.minus(LANDED_RECENTLY)), plans.underway());
         });
     }
 

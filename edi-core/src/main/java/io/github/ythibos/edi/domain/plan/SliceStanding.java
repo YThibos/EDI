@@ -22,6 +22,27 @@ public record SliceStanding(Slice slice, Task task, List<Wait> waits, boolean di
         return task.stage().isOngoing() || dispatched && task.stage() == TaskStage.QUEUED && !isEligible();
     }
 
+    public String stageWord() {
+        return hasLanded() ? TaskStage.LANDED.word() : task.stage().word();
+    }
+
+    public boolean isWorking() {
+        return task.stage() == TaskStage.WORKING;
+    }
+
+    public boolean isWaitingToStart() {
+        return task.stage() == TaskStage.QUEUED;
+    }
+
+    public boolean hasLanded() {
+        return task.stage().hasLanded();
+    }
+
+    public boolean stillWaitsInThePlan(Plan plan) {
+        Optional<TaskId> awaitedInThePlan = plan.taskAwaitedBy(slice);
+        return Wait.unmet(waits).stream().anyMatch(wait -> isOn(awaitedInThePlan, wait));
+    }
+
     public List<Wait> unmetWaitsOutside(Plan plan) {
         Optional<TaskId> awaitedInThePlan = plan.taskAwaitedBy(slice);
         return Wait.unmet(waits).stream().filter(wait -> !isOn(awaitedInThePlan, wait)).toList();
