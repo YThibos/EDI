@@ -77,6 +77,7 @@ import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.adapter.tracker.EdiNativeTracker;
 import io.github.ythibos.edi.adapter.tracker.GitHubIssuesTracker;
 import io.github.ythibos.edi.adapter.tracker.NoTracker;
+import io.github.ythibos.edi.adapter.visor.VisorFile;
 import io.github.ythibos.edi.adapter.windows.OutlookCalendar;
 import io.github.ythibos.edi.adapter.windows.WindowsToasts;
 import io.github.ythibos.edi.application.access.ConsoleAccess;
@@ -249,6 +250,7 @@ import io.github.ythibos.edi.application.worker.RemindOfUnansweredQuestions;
 import io.github.ythibos.edi.application.worker.CheckMechanicalChange;
 import io.github.ythibos.edi.application.worker.CountRecoveryCost;
 import io.github.ythibos.edi.application.worker.GuardToolCall;
+import io.github.ythibos.edi.application.visor.ShowTheVisor;
 import io.github.ythibos.edi.application.worker.HandoverStages;
 import io.github.ythibos.edi.application.worker.InboxNotice;
 import io.github.ythibos.edi.application.worker.NoticeFullContexts;
@@ -1174,6 +1176,10 @@ public final class TestHome {
     public WorkerHooks workerHooks() {
         return new WorkerHooks(workers, inbox, events, runtime, countRecoveryCost(), stopWorker(), machineProfile(), firedRules(), clock,
                 transaction);
+    }
+
+    public ShowTheVisor showTheVisor() {
+        return new ShowTheVisor(fleetSnapshot(), workers, new VisorFile(home), transaction);
     }
 
     public TaskBranches taskBranches() {
