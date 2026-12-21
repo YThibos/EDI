@@ -2,6 +2,7 @@ package io.github.ythibos.edi.application.visor;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,7 +51,7 @@ public class ShowTheVisor implements AutoCloseable {
         runs.submit(this::show);
     }
 
-    @Scheduled(fixedDelayString = "${edi.visor.round:PT10S}", initialDelayString = "${edi.visor.round:PT10S}")
+    @Scheduled(fixedDelay = 10, initialDelay = 10, timeUnit = TimeUnit.SECONDS)
     public void show() {
         tryToShow(this::showWhatTheFleetCalls);
     }

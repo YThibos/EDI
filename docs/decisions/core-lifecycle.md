@@ -26,7 +26,7 @@ On success it stops the running core without stopping a worker, waits for it to 
 `helloedi`, from `ops/helloedi`, is the captain's way in: it checks that tmux, the checkout and `edi` are there, fetches the checkout, runs `edi update` from inside it when the recorded build does not yet contain `origin/main`, and ends in `edi up`; a failed fetch or update is reported and the installed EDI starts, and Ctrl-C stops it.
 It updates EDI only, never the machine's own tools.
 The core keeps `state/visor` in the EDI home, one word and a newline, naming the visor the captain's terminal shows behind the primary's session: `question` when anything waits on the captain, counted exactly as the sitrep counts it (`WaitingOnTheCaptain.count`), otherwise `working` when a serving worker is busy, otherwise `idle` (`Visor.showing`).
-`ShowTheVisor` decides the word when the core has started, after each recorded event and every `edi.visor.round` (PT10S by default), because a worker that turns busy on a prompt records no event, and writes `idle` when the core stops, after which nothing writes it again.
+`ShowTheVisor` decides the word when the core has started, after each recorded event and every ten seconds, because a worker that turns busy on a prompt records no event, and writes `idle` when the core stops, after which nothing writes it again.
 `VisorFile` replaces the file atomically, through a temporary file in the same folder, and only when the word changes, so a reader never sees an empty or half-written file and the terminal's update handler reads the word without a configuration reload.
 `ops/edi-core.service` is an optional systemd user unit that restarts the core on failure.
 
