@@ -1,10 +1,8 @@
 package io.github.ythibos.edi.domain.delivery;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
@@ -21,7 +19,6 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
     private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s(.*)$");
     private static final Pattern LIST_ITEM = Pattern.compile("^\\s{0,3}(?:[-*+]|\\d{1,3}[.)])\\s(.*)$");
     private static final Pattern WORKED_LINE_START = Pattern.compile("^worked:\\s");
-    private static final Pattern OUTSIDE_AN_ANCHOR = Pattern.compile("[^\\p{L}\\p{N} _-]");
     private static final String WORKED_ARROW = "->";
     private static final Set<String> STEPS_HEADINGS = Set.of(AFTER_THE_MERGE_HEADING.toLowerCase(Locale.ROOT), "steps that remain after the merge");
     private static final String GOOD_TO_KNOW_TITLE = GOOD_TO_KNOW_HEADING.toLowerCase(Locale.ROOT);
@@ -123,18 +120,8 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
     }
 
     private static List<String> anchorsOf(List<Section> sections) {
-        Map<String, Integer> timesSeen = new HashMap<>();
-        List<String> anchors = new ArrayList<>();
-        for (Section section : sections) {
-            String anchor = anchorOf(section.title());
-            int seen = timesSeen.merge(anchor, 1, Integer::sum);
-            anchors.add(seen == 1 ? anchor : anchor + "-" + (seen - 1));
-        }
-        return anchors;
-    }
-
-    private static String anchorOf(String title) {
-        return OUTSIDE_AN_ANCHOR.matcher(title).replaceAll("").replace(' ', '-');
+        HeadingAnchors anchors = new HeadingAnchors();
+        return sections.stream().map(section -> anchors.anchorOfTheNext(section.title())).toList();
     }
 
     private record Section(String title, int level, List<String> body) {

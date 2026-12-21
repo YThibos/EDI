@@ -6,8 +6,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import org.commonmark.node.Heading;
 import org.commonmark.parser.Parser;
+import org.commonmark.renderer.html.AttributeProvider;
 import org.commonmark.renderer.html.HtmlRenderer;
+import org.commonmark.renderer.text.TextContentRenderer;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.delivery.HeadingAnchors;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.web.access.Caller;
 
@@ -32,7 +36,8 @@ class TaskPagesController {
     private final EdiHome home;
     private final TaskStore tasks;
     private final Parser markdown = Parser.builder().build();
-    private final HtmlRenderer renderer = HtmlRenderer.builder().escapeHtml(true).sanitizeUrls(true).build();
+    private final TextContentRenderer headingText = TextContentRenderer.builder().build();
+    private final HtmlRenderer renderer = HtmlRenderer.builder().escapeHtml(true).sanitizeUrls(true).attributeProviderFactory(_ -> anchored()).build();
 
     TaskPagesController(EdiHome home, TaskStore tasks) {
         this.home = home;
@@ -60,6 +65,15 @@ class TaskPagesController {
         }
         return ResponseEntity.ok().contentType(HTML).cacheControl(CacheControl.noStore()).header("Content-Security-Policy", READ_ONLY_PAGE)
                 .body(document(task + " " + what, renderer.render(markdown.parse(contentOf(page)))));
+    }
+
+    private AttributeProvider anchored() {
+        HeadingAnchors anchors = new HeadingAnchors();
+        return (node, _, attributes) -> {
+            if (node instanceof Heading heading) {
+                attributes.put("id", anchors.anchorOfTheNext(headingText.render(heading)));
+            }
+        };
     }
 
     private static String contentOf(Path page) {

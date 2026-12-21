@@ -468,7 +468,7 @@ class ConsoleApiTest {
         String cookie = signedInCookie();
         String worker = workerTokenFor("cave-map");
         Path report = Files.createDirectories(home.resolve("data/tasks/cave-map")).resolve("report.md");
-        Files.writeString(report, "# The caves\n\nThree *dry* chambers.\n\n<script>alert(1)</script>\n");
+        Files.writeString(report, "# The caves\n\nThree *dry* chambers.\n\n<script>alert(1)</script>\n\n## After the `merge`\n\n## After the `merge`\n");
 
         HttpResponse<String> shown = send(withTheCookie("/api/tasks/cave-map/pages/report", cookie).header("Accept", "text/html").GET());
         HttpResponse<String> toThePrimary = send(withTheHomeToken("/api/tasks/cave-map/pages/report", "text/html").GET());
@@ -478,7 +478,8 @@ class ConsoleApiTest {
         assertThat(shown.statusCode()).isEqualTo(200);
         assertThat(shown.headers().firstValue("Content-Type")).hasValueSatisfying(type -> assertThat(type).startsWith("text/html"));
         assertThat(shown.headers().firstValue("Content-Security-Policy")).hasValueSatisfying(policy -> assertThat(policy).startsWith("default-src 'none'"));
-        assertThat(shown.body()).contains("<title>cave-map report · EDI</title>", "<h1>The caves</h1>", "<p>Three <em>dry</em> chambers.</p>",
+        assertThat(shown.body()).contains("<title>cave-map report · EDI</title>", "<h1 id=\"the-caves\">The caves</h1>",
+                "<h2 id=\"after-the-merge\">", "<h2 id=\"after-the-merge-1\">", "<p>Three <em>dry</em> chambers.</p>",
                 "&lt;script&gt;alert(1)&lt;/script&gt;").doesNotContain("<script>");
         assertThat(toThePrimary.statusCode()).isEqualTo(200);
         assertThat(noBrief.statusCode()).isEqualTo(404);
