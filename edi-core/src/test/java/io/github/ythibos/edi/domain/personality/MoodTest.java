@@ -43,6 +43,8 @@ class MoodTest {
                 Arguments.of("that went well :)) and the lamp too", Mood.LAUGHING),
                 Arguments.of("the kettle is sentient now xD", Mood.LAUGHING),
                 Arguments.of("thanks ^^", Mood.PLEASED),
+                Arguments.of("thanks :o)", Mood.PLEASED),
+                Arguments.of("(wait what :o)", Mood.PLEASED),
                 Arguments.of("you wish :P", Mood.CHEEKY),
                 Arguments.of("the new dial <3", Mood.AFFECTIONATE),
                 Arguments.of("the release failed again :(", Mood.LET_DOWN),

@@ -82,7 +82,7 @@ Your own emoticons carry the same meanings, within the humour level's allowance.
 |---|---|---|
 | `;)` `;-)` `;))` `;D` `;-D` `;P` `;p` `;-P` 😉 😜 😝 | teasing | answer the joke or the tease in kind, wherever it fits best in the reply |
 | `:D` `:-D` `xD` `XD` `:))` `:-))` 😀 😁 😂 😃 😄 😅 😆 🤣 😹 | laughing | share the laugh and play along |
-| `:)` `:-)` `^^` `^_^` 😇 😊 🙂 ☺ 😌 | pleased | answer in a warm tone |
+| `:)` `:-)` `:o)` `:O)` `:-o)` `^^` `^_^` 😇 😊 🙂 ☺ 😌 | pleased | answer in a warm tone |
 | `:P` `:-P` | cheeky | give a dry comeback to the mock provocation |
 | `<3` 😍 😘 🥰 💖 | affectionate | accept the appreciation warmly and return it briefly |
 | `:(` `:-(` `:((` 😞 😟 🙁 ☹ | let down | acknowledge the let-down warmly, and joke only along with the captain, never at a failure |

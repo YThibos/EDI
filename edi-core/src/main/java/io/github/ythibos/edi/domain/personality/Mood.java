@@ -14,7 +14,7 @@ public enum Mood {
     LAUGHING("laughing", "share the laugh and play along",
             emoticons(":D", ":-D", "xD", "XD", ":))", ":-))").andFaces("😀😁😂😃😄😅😆🤣😹")),
     PLEASED("pleased", "answer in a warm tone",
-            emoticons(":)", ":-)", "^^", "^_^").andFaces("😇😊🙂☺😌")),
+            emoticons(":)", ":-)", ":o)", ":O)", ":-o)", "^^", "^_^").andFaces("😇😊🙂☺😌")),
     CHEEKY("cheeky", "give a dry comeback to the mock provocation",
             emoticons(":P", ":-P")),
     AFFECTIONATE("affectionate", "accept the appreciation warmly and return it briefly",
