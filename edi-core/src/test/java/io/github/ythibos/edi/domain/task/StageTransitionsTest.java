@@ -218,7 +218,7 @@ class StageTransitionsTest {
         @ParameterizedTest
         @EnumSource(names = {"WORKING", "DELIVERED", "CHANGING", "READY"})
         void recordsTheMergedHead(TaskStage stage) {
-            StageChange change = SHIP.move(stage, new RequestMerged(OLD_HEAD, List.of()));
+            StageChange change = SHIP.move(stage, new RequestMerged(OLD_HEAD, List.of(), 0));
 
             assertThat(change.to()).isEqualTo(TaskStage.MERGED);
             assertThat(change.reason()).isEqualTo("merged at 7e23dd8");
@@ -227,21 +227,41 @@ class StageTransitionsTest {
 
         @Test
         void raisesAFollowUpDecisionForACommitAfterTheHeadMergedWhileWorking() {
-            StageChange change = SHIP.move(TaskStage.WORKING, new RequestMerged(OLD_HEAD, List.of(THE_STEERS_COMMIT)));
+            StageChange change = SHIP.move(TaskStage.WORKING, new RequestMerged(OLD_HEAD, List.of(THE_STEERS_COMMIT), 0));
 
             assertThat(change.notLanded()).containsExactly(THE_STEERS_COMMIT);
             assertThat(change.raisesAFollowUpDecision()).isTrue();
         }
 
         @Test
+        void saysWhyNoDecisionIsRaisedWhenTheBaseHoldsEverythingAfterTheMergedHead() {
+            StageChange change = SHIP.move(TaskStage.DELIVERED, new RequestMerged(OLD_HEAD, List.of(), 1));
+
+            assertThat(change.reason()).isEqualTo("merged at 7e23dd8; the 1 commit after it holds nothing the base lacks, so no decision is raised");
+            assertThat(change.raisesAFollowUpDecision()).isFalse();
+        }
+
+        @Test
+        void countsSeveralCommitsTheBaseHoldsInThePlural() {
+            StageChange change = SHIP.move(TaskStage.DELIVERED, new RequestMerged(OLD_HEAD, List.of(), 3));
+
+            assertThat(change.reason()).isEqualTo("merged at 7e23dd8; the 3 commits after it hold nothing the base lacks, so no decision is raised");
+        }
+
+        @Test
+        void refusesAFewerThanNoneCountOfCommitsTheBaseHolds() {
+            assertThatIllegalArgumentException().isThrownBy(() -> new RequestMerged(OLD_HEAD, List.of(), -1));
+        }
+
+        @Test
         void refusesAMergeWithoutItsHead() {
-            assertThatIllegalArgumentException().isThrownBy(() -> new RequestMerged(" ", List.of()));
+            assertThatIllegalArgumentException().isThrownBy(() -> new RequestMerged(" ", List.of(), 0));
         }
 
         @ParameterizedTest
         @EnumSource(names = {"QUEUED", "MERGED", "LANDED", "RETIRED", "DROPPED"})
         void refusesATaskWithNoRequestToMerge(TaskStage stage) {
-            assertThatThrownBy(() -> SHIP.move(stage, new RequestMerged(OLD_HEAD, List.of()))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SHIP.move(stage, new RequestMerged(OLD_HEAD, List.of(), 0))).isInstanceOf(Refusal.class)
                     .hasMessageEndingWith("a task becomes merged only from working, delivered, changing or ready.");
         }
     }
@@ -384,7 +404,7 @@ class StageTransitionsTest {
                     .hasMessageContaining("message 2 waits unacknowledged");
             assertThat(SHIP.move(steered.to(), aCleanDone()).to()).isEqualTo(TaskStage.DELIVERED);
 
-            StageChange mergedWhileChanging = SHIP.move(steered.to(), new RequestMerged(OLD_HEAD, List.of(THE_STEERS_COMMIT)));
+            StageChange mergedWhileChanging = SHIP.move(steered.to(), new RequestMerged(OLD_HEAD, List.of(THE_STEERS_COMMIT), 0));
 
             assertThat(mergedWhileChanging.to()).isEqualTo(TaskStage.MERGED);
             assertThat(mergedWhileChanging.reason()).isEqualTo("merged at 7e23dd8; 1 commit not landed: b30e15a");
@@ -405,7 +425,7 @@ class StageTransitionsTest {
 
         @Test
         void landsAMergeByItsMergedHeadAndKeepsALaterCommitUnlanded() {
-            StageChange merged = SHIP.move(TaskStage.READY, new RequestMerged(OLD_HEAD, List.of()));
+            StageChange merged = SHIP.move(TaskStage.READY, new RequestMerged(OLD_HEAD, List.of(), 0));
 
             assertThat(SHIP.move(merged.to(), new LandingObserved(true, List.of())).to()).isEqualTo(TaskStage.LANDED);
             assertThatThrownBy(() -> SHIP.move(merged.to(), new LandingObserved(true, List.of(THE_STEERS_COMMIT))))

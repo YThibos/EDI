@@ -155,7 +155,7 @@ class TaskTest {
 
     @Test
     void retiresOnceItsLandedWorkIsCleanedUp() {
-        Task merged = moved(moved(moved(ship(), dispatch()), DONE), new StageTrigger.RequestMerged("7e23dd8", List.of()));
+        Task merged = moved(moved(moved(ship(), dispatch()), DONE), new StageTrigger.RequestMerged("7e23dd8", List.of(), 0));
         Task landed = moved(merged, new StageTrigger.LandingObserved(true, List.of()));
 
         Task cleaned = moved(landed, new StageTrigger.CleanUp(Set.of(), false, StageTrigger.CleanUp.BY_HAND));

@@ -500,7 +500,7 @@ class FleetSnapshotQueryTest {
     void namesTheCommitsAMergeLeftUnlandedUntilARefusedCleanupNamesWhatItFound() {
         Task lamp = handedOverWithAnOpenRequest();
         BranchCommit late = new BranchCommit("b30e15a9f1c2d3e4", "Amend the lamp's record", false);
-        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of(late)), Actor.CORE,
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of(late), 0), Actor.CORE,
                 TestHome.START));
 
         FleetSnapshot merged = home.fleetSnapshot().snapshot();
@@ -521,7 +521,7 @@ class FleetSnapshotQueryTest {
     @Test
     void keepsAMergedTaskWhoseWorkerAsksAQuestionFinishingWithItsQuestionBeforeEdi() {
         Task lamp = handedOverWithAnOpenRequest();
-        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of()), Actor.CORE,
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of(), 0), Actor.CORE,
                 TestHome.START));
         home.recordStatus().report(home.workers().latestOf(lamp.id()).orElseThrow().id(), StatusState.NEEDS_DECISION, SOCKET, null,
                 "Which commit lands the record?");
@@ -540,7 +540,7 @@ class FleetSnapshotQueryTest {
     void forgetsTheCommitsAMergeLeftUnlandedOnceTheTaskHasLanded() {
         Task lamp = handedOverWithAnOpenRequest();
         BranchCommit late = new BranchCommit("b30e15a9f1c2d3e4", "Amend the lamp's record", false);
-        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of(late)), Actor.CORE,
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of(late), 0), Actor.CORE,
                 TestHome.START));
         home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new LandingObserved(true, List.of()), Actor.CORE,
                 TestHome.START));
@@ -556,7 +556,7 @@ class FleetSnapshotQueryTest {
     @Test
     void listsAMergedTaskWhoseWorkLandedAsMergedWithNothingInRed() {
         Task lamp = handedOverWithAnOpenRequest();
-        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of()), Actor.CORE,
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of(), 0), Actor.CORE,
                 TestHome.START));
 
         FleetSnapshot fleet = home.fleetSnapshot().snapshot();

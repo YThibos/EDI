@@ -15,6 +15,7 @@ import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.landing.AfterTheMergedHead;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.landing.CaptainsCopy;
 import io.github.ythibos.edi.domain.landing.FollowUpBranch;
@@ -57,14 +58,33 @@ public class LandedWorkCheck {
         return Optional.of(new FollowUpBranch(ref, git.commitsBeyond(repository, ref, head.get()), git.holdsTheContentOf(repository, ref, head.get())));
     }
 
-    public List<BranchCommit> commitsAfter(Workplace workplace, String mergedHead) {
+    public AfterTheMergedHead commitsAfter(Workplace workplace, String mergedHead) {
         git.fetchOrigin(workplace.project().projectClone());
         Path repository = repositoryOf(workplace);
         Optional<String> head = headOf(workplace);
         if (head.isEmpty() || git.commitAt(repository, mergedHead).isEmpty()) {
-            return List.of();
+            return AfterTheMergedHead.NOTHING;
         }
-        return git.commitsBeyond(repository, mergedHead, head.get()).stream().filter(commit -> !commit.sameChangeInTheBase()).toList();
+        return afterTheMergedHead(repository, workplace.baseRef(), mergedHead, head.get());
+    }
+
+    private AfterTheMergedHead afterTheMergedHead(Path repository, String base, String mergedHead, String head) {
+        Set<String> madeAfter = commitsMadeAfter(repository, base, mergedHead, head);
+        List<BranchCommit> notLanded = git.holdsTheContentOf(repository, base, head) ? List.of() : notLandedAmong(repository, madeAfter, mergedHead, head);
+        return new AfterTheMergedHead(notLanded, notLanded.isEmpty() ? madeAfter.size() : 0);
+    }
+
+    private Set<String> commitsMadeAfter(Path repository, String base, String mergedHead, String head) {
+        Set<String> madeAfter = new HashSet<>(git.commitIdsBeyond(repository, mergedHead, head));
+        madeAfter.retainAll(git.commitIdsBeyond(repository, base, head));
+        return madeAfter;
+    }
+
+    private List<BranchCommit> notLandedAmong(Path repository, Set<String> madeAfter, String mergedHead, String head) {
+        return git.commitsBeyond(repository, mergedHead, head).stream()
+                .filter(commit -> !commit.sameChangeInTheBase())
+                .filter(commit -> madeAfter.contains(commit.id()))
+                .toList();
     }
 
     private static Path repositoryOf(Workplace workplace) {

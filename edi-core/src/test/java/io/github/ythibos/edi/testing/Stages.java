@@ -27,7 +27,7 @@ public final class Stages {
     }
 
     public static Task retired(Task queued, Instant at) {
-        Task merged = moved(delivered(working(queued), at), new StageTrigger.RequestMerged("7e23dd8036558de2", List.of()), at);
+        Task merged = moved(delivered(working(queued), at), new StageTrigger.RequestMerged("7e23dd8036558de2", List.of(), 0), at);
         Task landed = moved(merged, new StageTrigger.LandingObserved(true, List.of()), at);
         return moved(landed, new StageTrigger.CleanUp(Set.of(), true, StageTrigger.CleanUp.BY_HAND), at);
     }

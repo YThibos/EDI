@@ -47,13 +47,16 @@ public sealed interface StageTrigger {
         }
     }
 
-    record RequestMerged(String mergedHead, List<BranchCommit> commitsAfterTheMergedHead) implements StageTrigger {
+    record RequestMerged(String mergedHead, List<BranchCommit> commitsAfterTheMergedHead, int commitsTheBaseHolds) implements StageTrigger {
 
         public RequestMerged {
             if (mergedHead == null || mergedHead.isBlank()) {
                 throw new IllegalArgumentException("A followed merge records the head the forge merged.");
             }
             commitsAfterTheMergedHead = List.copyOf(commitsAfterTheMergedHead);
+            if (commitsTheBaseHolds < 0) {
+                throw new IllegalArgumentException("A followed merge counts the commits after its head that the base holds, never fewer than none.");
+            }
         }
     }
 

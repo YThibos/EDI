@@ -192,7 +192,7 @@ public class CleanUpTask {
     private record Landing(LandedWork work, String head) {
 
         RequestMerged asAMerge() {
-            return new RequestMerged(head, work.unlandedCommits());
+            return new RequestMerged(head, work.unlandedCommits(), 0);
         }
 
         LandingObserved asObserved() {

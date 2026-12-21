@@ -189,12 +189,22 @@ public record StageTransitions(TaskId task, TaskKind kind) {
 
     private static String mergedReasonOf(RequestMerged merge) {
         String mergedAt = "merged at " + merge.mergedHead();
-        return merge.commitsAfterTheMergedHead().isEmpty() ? mergedAt : mergedAt + "; " + notLandedOf(merge.commitsAfterTheMergedHead());
+        if (!merge.commitsAfterTheMergedHead().isEmpty()) {
+            return mergedAt + "; " + notLandedOf(merge.commitsAfterTheMergedHead());
+        }
+        return merge.commitsTheBaseHolds() == 0 ? mergedAt : mergedAt + "; " + heldByTheBaseOf(merge.commitsTheBaseHolds());
     }
 
     private static String notLandedOf(List<BranchCommit> commits) {
-        String count = commits.size() == 1 ? "1 commit" : commits.size() + " commits";
-        return count + " not landed: " + String.join(", ", commits.stream().map(BranchCommit::shortId).toList());
+        return countOf(commits.size()) + " not landed: " + String.join(", ", commits.stream().map(BranchCommit::shortId).toList());
+    }
+
+    private static String heldByTheBaseOf(int commits) {
+        return "the " + countOf(commits) + " after it " + (commits == 1 ? "holds" : "hold") + " nothing the base lacks, so no decision is raised";
+    }
+
+    private static String countOf(int commits) {
+        return commits == 1 ? "1 commit" : commits + " commits";
     }
 
     private StageChange landed(TaskStage stage, LandingObserved landing) {
