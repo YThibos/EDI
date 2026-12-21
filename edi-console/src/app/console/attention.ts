@@ -2,14 +2,15 @@ import { Injectable, inject } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { Router, TitleStrategy } from '@angular/router';
 
-import { Sitrep, Ticket } from './sitrep';
+import { Sitrep } from './sitrep';
 import { BoxOfSteps, openStepsOf } from './waiting';
 
 const ASKED = 'edi.console.notifications-asked';
 
 interface News {
-  id: string;
+  tag: string;
   text: string;
+  tells: string[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -42,9 +43,9 @@ export class Attention {
     const news = newsIn(sitrep);
     const seen = this.seen;
     if (seen) {
-      news.filter((item) => !seen.has(item.id)).forEach(announce);
+      news.filter((item) => item.tells.some((told) => !seen.has(told))).forEach(announce);
     }
-    this.seen = new Set(news.map((item) => item.id));
+    this.seen = new Set(news.flatMap((item) => item.tells));
   }
 }
 
@@ -54,15 +55,19 @@ function countedOnto(view: string, waiting: number): string {
 
 function newsIn(sitrep: Sitrep): News[] {
   return [
-    ...sitrep.decisions.map((card) => ({ id: `decision:${card.number}`, text: `I need your decision on ${card.number}: ${card.title}` })),
-    ...sitrep.reviews.map((review) => ({ id: `review:${review.url}`, text: `I have ${review.title} ready for your review.` })),
-    ...sitrep.mergedDeliveries.map((delivery) => ({ id: delivery.call, text: `Yours after the merge of ${delivery.title}: ${stepsWaiting(delivery)}.` })),
-    ...sitrep.tickets.map((ticket) => ({ id: newsOfTicket(ticket), text: `Yours after the merges of ${ticket.key}: ${stepsWaiting(ticket)}.` })),
+    ...sitrep.decisions.map((card) => newsOfOne(`decision:${card.number}`, `I need your decision on ${card.number}: ${card.title}`)),
+    ...sitrep.reviews.map((review) => newsOfOne(`review:${review.url}`, `I have ${review.title} ready for your review.`)),
+    ...sitrep.mergedDeliveries.map((delivery) => newsOfABox(delivery, `Yours after the merge of ${delivery.title}: ${stepsWaiting(delivery)}.`)),
+    ...sitrep.tickets.map((ticket) => newsOfABox(ticket, `Yours after the merges of ${ticket.key}: ${stepsWaiting(ticket)}.`)),
   ];
 }
 
-function newsOfTicket(ticket: Ticket): string {
-  return `${ticket.call}:${ticket.steps.length}`;
+function newsOfOne(id: string, text: string): News {
+  return { tag: id, text, tells: [id] };
+}
+
+function newsOfABox(box: BoxOfSteps, text: string): News {
+  return { tag: box.call, text, tells: openStepsOf(box).map((step) => step.call) };
 }
 
 function stepsWaiting(box: BoxOfSteps): string {
@@ -75,7 +80,7 @@ function announce(item: News): void {
     return;
   }
   try {
-    new Notification('EDI', { body: item.text, tag: item.id });
+    new Notification('EDI', { body: item.text, tag: item.tag });
   } catch {
     return;
   }

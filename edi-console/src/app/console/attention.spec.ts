@@ -4,7 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 
 import { Attention } from './attention';
 import { listMeasuredOnTheEighthOfDecember, quietTicket, ticketOfSevenSlicesInTwoProjects, withStepDone } from './merged-deliveries.fixture';
-import { DecisionCard, Sitrep } from './sitrep';
+import { DecisionCard, Sitrep, Ticket } from './sitrep';
 import { sitrepFixture } from './sitrep.fixture';
 
 const BULB: DecisionCard = {
@@ -119,6 +119,27 @@ describe('Attention', () => {
       { title: 'EDI', body: 'Yours after the merges of HRB-36: 22 steps wait on you.' },
       { title: 'EDI', body: 'Yours after the merges of HRB-36: 23 steps wait on you.' },
     ]);
+  });
+
+  it('does not announce a delivery box again when a slice queued on its key turns it into a ticket box, nor when it turns back', () => {
+    const opened = sitrepFixture();
+    const fitLamp = listMeasuredOnTheEighthOfDecember().mergedDeliveries[1];
+    const asATicket: Ticket = {
+      call: 'ticket:HRB-14',
+      key: 'HRB-14',
+      projects: fitLamp.projects,
+      slices: [
+        { task: fitLamp.task, name: 'Fit the lamp on the north pier', stillToBeMerged: false, notes: [] },
+        { task: 'hang-lamp', name: 'Hang the lamp on the north pier', stillToBeMerged: true, notes: [] },
+      ],
+      steps: fitLamp.steps,
+    };
+    attention.follow(opened, 1);
+    attention.follow({ ...opened, mergedDeliveries: [fitLamp] }, 2);
+    attention.follow({ ...opened, tickets: [asATicket] }, 2);
+    attention.follow({ ...opened, mergedDeliveries: [fitLamp] }, 2);
+
+    expect(StubNotification.shown).toEqual([{ title: 'EDI', body: 'Yours after the merge of HRB-14 Fit the lamp on the north pier: 11 steps wait on you.' }]);
   });
 
   it('shows nothing without the browser\'s permission and asks for it only once', () => {

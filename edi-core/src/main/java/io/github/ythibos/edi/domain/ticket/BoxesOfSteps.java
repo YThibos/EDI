@@ -13,14 +13,14 @@ public record BoxesOfSteps(List<StepsOfALanding> deliveries, List<StepsOfATicket
     }
 
     public static BoxesOfSteps of(List<StepsOfALanding> landings, List<Ticket> tickets) {
-        List<StepsOfATicket> gathered = ticketsOfSeveralDeliveries(landings, tickets);
+        List<StepsOfATicket> gathered = ticketsOfSeveralSlices(landings, tickets);
         return new BoxesOfSteps(deliveriesOutside(gathered, landings),
                 gathered.stream().filter(StepsOfATicket::waitsOnTheCaptain).toList(),
                 gathered.stream().filter(StepsOfATicket::waitsOnASlice).toList());
     }
 
-    private static List<StepsOfATicket> ticketsOfSeveralDeliveries(List<StepsOfALanding> landings, List<Ticket> tickets) {
-        return tickets.stream().filter(Ticket::gathersSeveralDeliveries).map(ticket -> new StepsOfATicket(ticket, landings))
+    private static List<StepsOfATicket> ticketsOfSeveralSlices(List<StepsOfALanding> landings, List<Ticket> tickets) {
+        return tickets.stream().filter(Ticket::gathersSeveralSlices).map(ticket -> new StepsOfATicket(ticket, landings))
                 .filter(StepsOfATicket::listsAnyStep)
                 .toList();
     }

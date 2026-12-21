@@ -35,8 +35,8 @@ class TicketsTest {
 
         assertThat(tickets).extracting(ticket -> ticket.key().toString(), ticket -> ticket.slices().stream().map(slice -> slice.id().value()).toList())
                 .containsExactly(tuple("HRB-36", List.of("fit-lamp", "light-pier")), tuple("HRB-37", List.of("paint-buoy")));
-        assertThat(tickets.getFirst().gathersSeveralDeliveries()).isTrue();
-        assertThat(tickets.getLast().gathersSeveralDeliveries()).isFalse();
+        assertThat(tickets.getFirst().gathersSeveralSlices()).isTrue();
+        assertThat(tickets.getLast().gathersSeveralSlices()).isFalse();
     }
 
     @Test
@@ -61,7 +61,7 @@ class TicketsTest {
         assertThat(ticket.stillToBeMerged()).extracting(slice -> slice.id().value()).containsExactly("light-pier", "tune-horn");
         assertThat(Ticket.nameOf(ticket.slices().getFirst())).isEqualTo("fit-lamp");
         assertThat(withADroppedSlice.slices()).extracting(slice -> slice.id().value()).containsExactly("fit-lamp");
-        assertThat(withADroppedSlice.gathersSeveralDeliveries()).isFalse();
+        assertThat(withADroppedSlice.gathersSeveralSlices()).isFalse();
     }
 
     @Test

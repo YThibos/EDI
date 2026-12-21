@@ -21,7 +21,7 @@ public record Ticket(WorkKey key, List<Task> slices) {
         return slices.stream().filter(slice -> slice.stage().isStillToBeMerged()).toList();
     }
 
-    public boolean gathersSeveralDeliveries() {
+    public boolean gathersSeveralSlices() {
         return slices.size() > 1;
     }
 
