@@ -291,7 +291,7 @@ class CaptainReportPresenterTest {
     }
 
     @Test
-    void countsATaskWhoseWorkerStoppedOnAnErrorAsAFailureAndNotAsRunningWork() {
+    void countsATaskWhoseWorkerStoppedOnAnErrorAsAFailureThatStandsStillAndNotAsRunningWork() {
         Task lamp = filed("fit-lamp", 0);
         Task horn = filed("tune-horn", 0);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
@@ -300,8 +300,9 @@ class CaptainReportPresenterTest {
         String report = rendered(snapshot(waiting, DealtWith.NOTHING, List.of(new OngoingTask(lamp, stoppedOnAnError(lamp), null, null, null),
                 new OngoingTask(horn, workerOn(horn), null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
-        assertThat(report).contains("Failed, needs EDI: Stow the fit-lamp - its worker stopped on an error", "Stow the tune-horn")
-                .containsOnlyOnce("Stow the fit-lamp");
+        assertThat(report).contains("Failed, needs EDI: Stow the fit-lamp - its worker stopped on an error")
+                .contains("AT WORK  (1)\n────────────\n  harness           • Stow the tune-horn\n")
+                .contains("STANDING STILL  (1)\n───────────────────\n  harness           • Stow the fit-lamp - waits on nobody");
     }
 
     @Test

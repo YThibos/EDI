@@ -187,8 +187,7 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
     private static List<String> standingStillSection(FleetSnapshot fleet, int width) {
         List<ReportItem> items = Stream.of(
                         fleet.plansStandingStill().stream().map(standings -> standingStill(planItem(standings, fleet), fleet.waitsOn(standings), fleet)),
-                        fleet.ongoingStandingStill().stream().filter(ongoing -> !fleet.isStoppedOnAnError(ongoing.task().id()))
-                                .map(ongoing -> standingStillItem(ongoing, fleet)),
+                        fleet.ongoingStandingStill().stream().map(ongoing -> standingStillItem(ongoing, fleet)),
                         fleet.finishingStandingStill().stream().map(finishing -> standingStillItem(finishing, fleet)))
                 .flatMap(Function.identity())
                 .toList();

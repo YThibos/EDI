@@ -67,6 +67,7 @@ import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskState;
 import io.github.ythibos.edi.domain.voice.CaptainVoice;
 import io.github.ythibos.edi.domain.wake.WakeKind;
+import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.BoardRounds;
 import io.github.ythibos.edi.testing.Handovers;
@@ -532,6 +533,31 @@ class DecisionsAndReportingTest {
                     ConsoleSitrep.StandingStill::comingBack).containsExactly(tuple("fit-lamp", "changing", why));
             assertThat(digest).contains("Waiting on the captain (0)\n").contains("At work (0)\n")
                     .contains("Standing still (1)\n  changing  fit-lamp  " + REQUEST + "  " + why + "  waits on nobody for under an hour\n");
+        }
+
+        @Test
+        @DisplayName("AT-19 a task whose worker stopped on an error and one whose worker paused stand still on every surface, and the report names the failure")
+        void aFailedAndAPausedWorkerStandStillOnEverySurface() throws IOException {
+            TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
+            Worker lamp = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
+            Worker horn = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("tune-horn", "harness", "HRN-4"), CategoryId.IMPLEMENTATION);
+            home.workers().update(home.workers().latestOf(lamp.id().task()).orElseThrow().stoppedOnAnError(new ErrorStop(home.clock().now(), "overloaded")));
+            home.recordStatus().report(horn.id(), StatusState.PAUSED, null, home.clock().now().plus(Duration.ofDays(3)), "Waiting for the pipeline run.");
+            home.clock().advance(Duration.ofDays(2));
+
+            String report = captainReport(home).replaceAll("\n[║ ]*", " ");
+            ConsoleSitrep onTheConsole = consoleSitrep(home);
+            String digest = digestOf(home);
+
+            assertThat(between(report, "", "AT WORK")).contains("Failed, needs EDI: Work on fit-lamp - its worker stopped on an error");
+            assertThat(between(report, "AT WORK", "STANDING STILL")).doesNotContain("fit-lamp").doesNotContain("tune-horn");
+            assertThat(from(report, "STANDING STILL")).contains("STANDING STILL  (2)").contains("Work on fit-lamp - waits on nobody")
+                    .contains("Work on tune-horn - waits on nobody");
+            assertThat(onTheConsole.atWork()).isEmpty();
+            assertThat(onTheConsole.standingStill()).extracting(ConsoleSitrep.StandingStill::task).containsExactlyInAnyOrder("fit-lamp", "tune-horn");
+            assertThat(digest).contains("At work (0)\n").contains("Standing still (2)\n");
+            assertThat(digest.substring(digest.indexOf("Standing still (2)"))).contains("  working  fit-lamp  waits on nobody")
+                    .contains("  working  tune-horn  waits on nobody");
         }
 
         private static MergeRequestView anotherRequestMergedIntoMain() {
