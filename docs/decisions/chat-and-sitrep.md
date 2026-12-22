@@ -14,7 +14,7 @@ Of the return brief he said: "I am \"away\" quite often. And I'm not changing th
 
 ## Decision
 
-The Stop hook prints nothing at the end of a turn, in any presence, whatever the turn raised; it still holds the stop for an answer that has not reached its worker, while work is in flight without a live wake stream ([wakes-and-turn-end](wakes-and-turn-end.md)), and once for a reply to three numbered asks or more without its headings ([reply-layout](reply-layout.md)).
+The Stop hook prints nothing at the end of a turn, in any presence, whatever the turn raised; it still holds the stop for an answer that has not reached its worker, while work is in flight without a live wake stream ([wakes-and-turn-end](wakes-and-turn-end.md)), and once for a reply to three asks or more numbered in rising order without its headings ([reply-layout](reply-layout.md)).
 The captain's typed message after quiet or away returns the presence to present and carries no brief and no instruction to show one (`ChangePresence.captainTypedAt`).
 The primary says in its own words, in the reply, what the turn changed for the captain and what it needs from him (I-21), and says a failure or blocker in the reply of the turn that meets it; nothing makes it list every open entry.
 Every open decision stays before the captain until it is answered on the sitrep page and in `edi sitrep` (I-19).

@@ -33,4 +33,6 @@ Open items never gather in one list at the end of the reply: the captain answers
 ## What your core checks
 
 The stop hook counts the asks the captain numbered in the message that opened the turn, leaving pasted text out.
-When there are three or more and your last message holds no rendered heading, it holds the stop once and names `edi heading`.
+Numbers that open a line count while they rise, and numbers within a line count only as the run 1, 2, 3 and on.
+When three or more count and your last message holds no rendered heading, it holds the stop once and names `edi heading`.
+Asks numbered in another order still get their headings from you, although the hook does not ask for them.

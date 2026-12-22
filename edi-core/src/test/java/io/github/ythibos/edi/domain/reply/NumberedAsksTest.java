@@ -41,6 +41,11 @@ class NumberedAsksTest {
     }
 
     @Test
+    void needsNoHeadingsForThreeAsksNumberedOutOfOrder() {
+        assertThat(asksIn("3. Ring the bell.\n1. How is the lamp?\n2. Paint the wall.").needHeadings()).isFalse();
+    }
+
+    @Test
     void leavesOutTheNumbersOfPastedText() {
         assertThat(asksIn("""
                 Is this list right?

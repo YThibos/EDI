@@ -33,7 +33,7 @@ A wait registers with `WakeSignal` before it looks for wakes, so a wake committe
 Whenever the stream ends, by a refusal, a minute without the core or the session leaving the primary role, it says why on its standard output, so the Monitor's notification carries the reason; a stream that cannot print exits at once.
 While the captain keeps the chat quiet, `WaitForWakes` delivers at once the wakes the primary settles without the captain, a worker's `needs-decision`, `blocked` or `done`, pipeline gates included (`WakeKind.isSettledByThePrimary`), and holds every other wake until the oldest of them has waited `presence.quietBatch`, then delivers all that wait in one batch; `WakeDigestText` tells the primary to end each such turn without text.
 Each prompt starts a turn, with no stop held yet.
-`TurnEnd.of` holds the primary's stop, at the turn's first stop only, for a reply to three numbered asks or more that lacks its headings ([reply-layout](reply-layout.md)).
+`TurnEnd.of` holds the primary's stop, at the turn's first stop only, for a reply to three asks or more numbered in rising order that lacks its headings ([reply-layout](reply-layout.md)).
 It holds the stop, next, while an answered decision leaves the question its task's worker asked no later than the decision was raised without a steer that resolves its key, and the hook names `edi steer <task> --resolves <key>` for each (`UndeliveredAnswersQuery`).
 It holds the stop, last, when a task is in flight and the core knows no live wake stream of the session, naming the Monitor tool and `edi wait --follow`.
 It holds the stop for nothing else, and the hook adds nothing to a turn it lets end ([chat-and-sitrep](chat-and-sitrep.md)).
@@ -92,4 +92,4 @@ When Claude Code's Monitor tool changes how it delivers lines or drops its timeo
 - 13/11/2026: the stop began holding a turn while an answered decision leaves the question it was raised for unresolved, a question the worker asked no later than the decision was raised, the hard rule behind the answer that now reaches the worker by itself (EDI-241).
 - 16/11/2026: the stop stopped being held for the turn report, which the hook now shows as its own message once and leaves out when the reply names every item, and only an event that reaches the captain, not any event, makes a turn report-worthy (EDI-292).
 - 14/12/2026: the Stop hook stopped showing the turn report, so a turn no longer keeps an event mark or report moments, and the stop is held only for an undelivered answer and a missing wake stream (EDI-385).
-- 23/12/2026: the stop began being held once, before the other reasons, for a reply to three numbered asks or more without its headings (EDI-266).
+- 23/12/2026: the stop began being held once, before the other reasons, for a reply to three asks or more numbered in rising order without its headings (EDI-266).

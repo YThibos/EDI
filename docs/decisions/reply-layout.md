@@ -16,7 +16,7 @@ Claude Code hands the Stop hook the turn's last message as `last_assistant_messa
 The core renders them from `POST /api/headings` (`HeadingController`, `TopicHeadingsPresenter`): double-line characters, the title in capitals, and 62 columns inside the frame (`HeadingFrame`), the size of the headings the captain liked.
 A title too long for its row wraps under its own first word, a word longer than a row is split, and a character that could be wider than one column is replaced as in the captain report ([captain-report](captain-report.md)), so the frame always closes.
 The `edi-reply` skill owns the layout: one heading per topic in the captain's order and with his numbers, each in a fenced block of its own, its answer directly under it and the items open with him at the bottom of the topic they belong to, each with its full link, for three topics or more or for asks he numbered.
-`TurnEnd.of` holds the primary's stop with `LAYS_OUT_THE_REPLY` when the captain typed the message that opened the turn, that message numbers three asks or more, and the turn's last message holds no heading as `HeadingFrame` draws it ([wakes-and-turn-end](wakes-and-turn-end.md)).
+`TurnEnd.of` holds the primary's stop with `LAYS_OUT_THE_REPLY` when the captain typed the message that opened the turn, that message numbers three asks or more in rising order, and the turn's last message holds no heading as `HeadingFrame` draws it ([wakes-and-turn-end](wakes-and-turn-end.md)).
 `NumberedAsks` reads the numbers followed by a full stop or a closing bracket, and leaves pasted text out.
 Numbers that open a line, indented or not, count when each is higher than the last one counted, whatever they start from, so "2. / 3. / 5." is three asks.
 Numbers anywhere, within a line included, count only as the run 1, 2, 3 and on, so a number in prose does not hold a reply by mistake.
@@ -28,6 +28,7 @@ Each hold fires `hook.reply-without-headings` ([rule-firings](rule-firings.md)).
 
 A heading the core renders is the same every time, and a hook that reads the reply keeps the layout when the primary forgets the skill.
 Numbered asks are the one sign of several topics that code can read without guessing, so the hook judges those and leaves the other cases to the skill.
+Asks numbered out of order are rare, while a reply held by mistake costs the captain a turn, so the count errs towards letting a reply through.
 Judging the first stop alone keeps a primary that disagrees from being held in a loop, and a later stop of the same turn often ends on a message about the wake stream, not on the reply.
 The captain answers topic by topic, so an open item stands where he reads about it.
 
@@ -37,12 +38,14 @@ The captain answers topic by topic, so an open item stands where he reads about 
 - The line in the captain's memory alone - the primary left the headings out again the day after it was written.
 - A hook that recognises any box - a hand-drawn box would pass, and its width and spacing are what varied.
 - Counting topics the captain did not number - nothing but a model could tell, and a wrong hold makes the primary repeat a reply.
+- Counting the distinct numbers that open a line, in any order - one ask numbered 5 with sub-items 1 and 2 would count as three and hold a reply by mistake.
 - Sizing the heading to the pane - a heading is found by its shape, so it looks the same in every reply.
 - Reading the whole turn from the transcript - Claude Code may write the last message there only after the hook ran, and the hook already carries it.
 
 ## Consequences
 
-- Good: every heading has the same width, capitals and spacing, and a reply to three numbered asks cannot leave them out in silence.
+- Good: every heading has the same width, capitals and spacing, and a reply to three asks whose numbers open a line and rise cannot leave them out in silence.
+- Bad: a reply to asks numbered out of order can leave its headings out without being held, so there only the skill asks for them.
 - Bad: a reply given before the turn's last tool call is not seen, so a turn that ends on a short closing message is held once although its headings were shown.
 - Bad: a pane narrower than 66 columns breaks the frame.
 
