@@ -30,7 +30,7 @@ class InstallTest {
 
     private static final Path REPOSITORY = Path.of(System.getProperty("edi.repository.root", "..")).toAbsolutePath().normalize();
     private static final String MISE_TRUSTED_CONFIG_PATHS = "MISE_TRUSTED_CONFIG_PATHS";
-    private static final List<String> ROOT_STEP_VARIABLES = List.of("EDI_CONFIRM_ROOT_STEPS", "EDI_AS_ROOT", "EDI_SYSTEMD_UNITS", "EDI_SYSTEM_TMUX");
+    private static final List<String> ROOT_STEP_VARIABLES = List.of("EDI_CONFIRM_ROOT_STEPS", "EDI_AS_ROOT", "EDI_SYSTEMD_UNITS");
     private static final String MAVEN_NOTING_ITS_JAVA = """
             #!/bin/sh
             echo "$JAVA_HOME" > java-home-of-the-build
@@ -98,7 +98,14 @@ class InstallTest {
             echo "root: $1 $2" >> "$EDI_TEST_MACHINE/calls"
             exec "$@"
             """;
-    private static final String TMUX_OF_THE_STAND_IN_MACHINE = "#!/bin/sh\nexit 0\n";
+    private static final String ROOT_KILLING_THE_INSTALL = """
+            #!/bin/sh
+            kill -TERM "$PPID"
+            """;
+    private static final String TMUX_ANSWERING_ITS_VERSION = """
+            #!/bin/sh
+            [ "$*" = -V ] && echo '%s'
+            """;
     private static final String NODE_MISSING = "node  0.0.1  mise.toml  0.0.1\n";
     private static final String NODE_AND_GITLEAKS_MISSING = NODE_MISSING + "aqua:gitleaks/gitleaks  0.0.2  mise.toml  0.0.2\n";
 
@@ -219,7 +226,7 @@ class InstallTest {
                 systemctl enable edi-workers.service
                 systemctl restart edi-workers.service
                 """);
-        assertThat(machine.units().resolve("edi-workers.service")).hasSameTextualContentAs(REPOSITORY.resolve("ops/edi-workers.service"));
+        assertThat(machine.units().resolve("edi-workers.service")).hasSameTextualContentAs(checkout.resolve("ops/edi-workers.service"));
         assertThat(second.exitCode()).as(second.output()).isZero();
         assertThat(second.output()).contains("The worker user edi-worker, its group edi-work and the workers' service are in place.")
                 .doesNotContain("Setting up the worker user needs root");
@@ -259,7 +266,7 @@ class InstallTest {
                 systemctl enable edi-workers.service
                 systemctl restart edi-workers.service
                 """);
-        assertThat(machine.units().resolve("edi-workers.service")).hasSameTextualContentAs(REPOSITORY.resolve("ops/edi-workers.service"));
+        assertThat(machine.units().resolve("edi-workers.service")).hasSameTextualContentAs(checkout.resolve("ops/edi-workers.service"));
     }
 
     @Test
@@ -303,7 +310,7 @@ class InstallTest {
 
         assertThat(install.exitCode()).as(install.output()).isZero();
         assertThat(install.output()).contains("The root steps are done.");
-        assertThat(machine.units().resolve("edi-workers.service")).hasSameTextualContentAs(REPOSITORY.resolve("ops/edi-workers.service"));
+        assertThat(machine.units().resolve("edi-workers.service")).hasSameTextualContentAs(checkout.resolve("ops/edi-workers.service"));
     }
 
     @Test
@@ -333,20 +340,20 @@ class InstallTest {
     void leavesTheWorkersServiceOutUntilTmuxIsInstalledSystemWideWhateverThePersonsOwnPathHolds() throws IOException, InterruptedException {
         Path checkout = checkoutPinning(PINNED_TOOLCHAIN);
         StandInMachine machine = standInMachine();
-        Files.delete(machine.systemTmux());
-        StandInScripts.installed(machine.directory().resolve("programs/tmux"), TMUX_OF_THE_STAND_IN_MACHINE);
+        Files.delete(systemTmux());
+        StandInScripts.installed(machine.directory().resolve("programs/tmux"), TMUX_ANSWERING_ITS_VERSION.formatted("tmux 3.4"));
 
         InstallRun first = install(checkout, machine.searchPath(), machine.environmentConfirming());
         InstallRun second = install(checkout, machine.searchPath(), machine.environmentConfirming());
         String withoutTmux = machine.calls();
-        StandInScripts.installed(machine.systemTmux(), TMUX_OF_THE_STAND_IN_MACHINE);
+        installSystemTmux("tmux 3.4");
         Files.writeString(machine.callsFile(), "");
         InstallRun withTmux = install(checkout, machine.searchPath(), machine.environmentConfirming());
 
         assertThat(first.exitCode()).as(first.output()).isZero();
-        assertThat(first.output()).contains("needs tmux installed system-wide as " + machine.systemTmux()).doesNotContain("install the workers' service unit");
+        assertThat(first.output()).contains("needs tmux 3.2 or later installed system-wide as " + systemTmux()).doesNotContain("install the workers' service unit");
         assertThat(second.exitCode()).as(second.output()).isZero();
-        assertThat(second.output()).contains("needs tmux installed system-wide as " + machine.systemTmux(),
+        assertThat(second.output()).contains("needs tmux 3.2 or later installed system-wide as " + systemTmux(),
                 "The worker user edi-worker and its group edi-work are in place.").doesNotContain("Setting up the worker user needs root");
         assertThat(withoutTmux).isEqualTo("""
                 root: bash -c
@@ -363,6 +370,47 @@ class InstallTest {
                 """);
     }
 
+    @Test
+    void installsTheWorkersServiceOnlyForATmuxThatRunsInTheForeground() throws IOException, InterruptedException {
+        Path checkout = checkoutPinning(PINNED_TOOLCHAIN);
+        StandInMachine machine = standInMachine();
+        Path unit = machine.units().resolve("edi-workers.service");
+
+        for (String tooOld : List.of("tmux 2.9", "tmux 3.0a", "tmux 3.1c")) {
+            installSystemTmux(tooOld);
+            InstallRun install = install(checkout, machine.searchPath(), machine.environmentConfirming());
+            assertThat(install.output()).as(tooOld).contains("needs tmux 3.2 or later installed system-wide as " + systemTmux());
+            assertThat(unit).as(tooOld).doesNotExist();
+        }
+        for (String recentEnough : List.of("tmux 3.2", "tmux 3.3a", "tmux 3.10", "tmux 4.0")) {
+            installSystemTmux(recentEnough);
+            InstallRun install = install(checkout, machine.searchPath(), machine.environmentConfirming());
+            assertThat(install.output()).as(recentEnough).doesNotContain("needs tmux");
+            assertThat(unit).as(recentEnough).exists();
+            Files.delete(unit);
+        }
+    }
+
+    @Test
+    void recordsTheBuildOnlyOnceTheRootStepIsBehindItSoAnInterruptedInstallIsRepeated() throws IOException, InterruptedException {
+        Path checkout = checkoutPinning(PINNED_TOOLCHAIN);
+        StandInMachine machine = standInMachine();
+        Path record = directory.resolve("home/state/installed-build");
+        install(checkout, machine.searchPath(), machine.environment());
+        String installedBefore = FixtureRepository.at(checkout).head();
+        FixtureRepository.at(checkout).write("README.md", "A newer build\n").commit("Move on");
+        Map<String, String> interrupting = machine.environmentConfirming();
+        interrupting.put("EDI_AS_ROOT", StandInScripts.installed(machine.directory().resolve("programs/interrupting-root"), ROOT_KILLING_THE_INSTALL).toString());
+
+        InstallRun interrupted = install(checkout, machine.searchPath(), interrupting);
+
+        assertThat(interrupted.exitCode()).as(interrupted.output()).isNotZero();
+        assertThat(record).hasContent(installedBefore);
+        InstallRun declined = install(checkout, machine.searchPath(), machine.environment());
+        assertThat(declined.exitCode()).as(declined.output()).isZero();
+        assertThat(record).hasContent(FixtureRepository.at(checkout).head());
+    }
+
     private StandInMachine standInMachine() throws IOException {
         Path machine = Files.createDirectories(directory.resolve("stand-in-machine"));
         for (String database : List.of("group", "passwd", "members", "calls")) {
@@ -377,22 +425,34 @@ class InstallTest {
             StandInScripts.installed(programs.resolve(script.getKey()), script.getValue());
         }
         String searchPath = programs + File.pathSeparator + withMise("", 0);
-        StandInMachine standIn = new StandInMachine(machine, Files.createDirectories(directory.resolve("systemd-units")), searchPath);
-        StandInScripts.installed(standIn.systemTmux(), TMUX_OF_THE_STAND_IN_MACHINE);
-        return standIn;
+        installSystemTmux("tmux 3.2");
+        return new StandInMachine(machine, Files.createDirectories(directory.resolve("systemd-units")), searchPath);
+    }
+
+    private void installSystemTmux(String version) throws IOException {
+        StandInScripts.installed(systemTmux(), TMUX_ANSWERING_ITS_VERSION.formatted(version));
+    }
+
+    private Path systemTmux() {
+        return directory.resolve("system-wide/tmux");
     }
 
     private Path checkoutPinning(String toolchain) throws IOException {
         return checkoutPinning(toolchain, directory.resolve("EDI"));
     }
 
-    private static Path checkoutPinning(String toolchain, Path checkout) throws IOException {
-        for (String script : List.of("ops/install.sh", "ops/helloedi", "ops/edi-workers.service")) {
+    private Path checkoutPinning(String toolchain, Path checkout) throws IOException {
+        for (String script : List.of("ops/install.sh", "ops/helloedi")) {
             StandInScripts.installed(checkout.resolve(script), Files.readString(REPOSITORY.resolve(script)));
         }
+        Files.writeString(checkout.resolve("ops/edi-workers.service"), workersUnitStarting(systemTmux()));
         StandInScripts.installed(checkout.resolve("mvnw"), MAVEN_NOTING_ITS_JAVA);
         FixtureRepository.initialise(checkout).write("mise.toml", toolchain).commit("Pin the toolchain");
         return checkout;
+    }
+
+    private static String workersUnitStarting(Path tmux) throws IOException {
+        return Files.readString(REPOSITORY.resolve("ops/edi-workers.service")).replace("/usr/bin/tmux", tmux.toString());
     }
 
     private static boolean everyPinnedToolIsInstalled(Path checkout) throws InterruptedException {
@@ -473,18 +533,13 @@ class InstallTest {
         }
 
         Map<String, String> environment() {
-            return Map.of("EDI_TEST_MACHINE", directory.toString(), "EDI_SYSTEMD_UNITS", units.toString(), "EDI_SYSTEM_TMUX", systemTmux().toString(),
-                    "EDI_AS_ROOT", directory.resolve("programs/root").toString());
+            return Map.of("EDI_TEST_MACHINE", directory.toString(), "EDI_SYSTEMD_UNITS", units.toString(), "EDI_AS_ROOT", directory.resolve("programs/root").toString());
         }
 
         Map<String, String> environmentConfirming() {
             Map<String, String> confirming = new HashMap<>(environment());
             confirming.put("EDI_CONFIRM_ROOT_STEPS", "yes");
             return confirming;
-        }
-
-        Path systemTmux() {
-            return directory.resolve("system-wide/tmux");
         }
 
         String calls() throws IOException {

@@ -12,7 +12,6 @@ worker_group="edi-work"
 workers_unit="edi-workers.service"
 workers_unit_source="${checkout}/ops/${workers_unit}"
 systemd_units="${EDI_SYSTEMD_UNITS:-/etc/systemd/system}"
-system_tmux="${EDI_SYSTEM_TMUX:-/usr/bin/tmux}"
 root_runner="${EDI_AS_ROOT:-sudo}"
 root_step_descriptions=()
 root_step_commands=()
@@ -87,13 +86,9 @@ link_the_skills() {
   done
 }
 
-record_the_installed_build() {
-  mkdir -p "$(dirname "${installed_build_record}")"
-  git -C "${checkout}" rev-parse HEAD > "${installed_build_record}"
-}
-
 set_up_the_worker_user() {
   owner="$(id -un)"
+  system_tmux="$(tmux_the_workers_unit_starts)"
   plan_the_root_steps
   if (( ${#root_step_commands[@]} == 0 )); then
     say_what_is_in_place
@@ -107,8 +102,12 @@ set_up_the_worker_user() {
   fi
 }
 
+tmux_the_workers_unit_starts() {
+  sed -n 's/^ExecStart=\([^ ]*\).*/\1/p' "${workers_unit_source}"
+}
+
 say_what_is_in_place() {
-  if systemd_is_running && system_tmux_is_installed; then
+  if systemd_is_running && system_tmux_can_run_the_service; then
     echo "The worker user ${worker_user}, its group ${worker_group} and the workers' service are in place."
   else
     echo "The worker user ${worker_user} and its group ${worker_group} are in place."
@@ -135,8 +134,8 @@ plan_the_workers_service() {
     echo "systemd is not running here, so the workers' service ${workers_unit} is not installed."
     return
   fi
-  if ! system_tmux_is_installed; then
-    echo "The workers' service ${workers_unit} needs tmux installed system-wide as ${system_tmux}, for example from the tmux package, so it is not installed; install tmux there and run ops/install.sh again."
+  if ! system_tmux_can_run_the_service; then
+    echo "The workers' service ${workers_unit} needs tmux 3.2 or later installed system-wide as ${system_tmux}, for example from the tmux package, so it is not installed; install that tmux and run ops/install.sh again."
     return
   fi
   if workers_unit_differs; then
@@ -165,8 +164,9 @@ systemd_is_running() {
   command -v systemctl >/dev/null && [[ "$(systemctl is-system-running 2>/dev/null || true)" != "offline" ]]
 }
 
-system_tmux_is_installed() {
-  [[ -x "${system_tmux}" ]]
+system_tmux_can_run_the_service() {
+  [[ "$("${system_tmux}" -V 2>/dev/null)" =~ ([0-9]+)\.([0-9]+) ]] &&
+    (( BASH_REMATCH[1] > 3 || (BASH_REMATCH[1] == 3 && BASH_REMATCH[2] >= 2) ))
 }
 
 workers_unit_differs() {
@@ -244,11 +244,16 @@ name_what_is_still_missing() {
   echo "EDI keeps launching workers as ${owner}; run ops/install.sh in a terminal and confirm, or set EDI_CONFIRM_ROOT_STEPS=yes."
 }
 
+record_the_installed_build() {
+  mkdir -p "$(dirname "${installed_build_record}")"
+  git -C "${checkout}" rev-parse HEAD > "${installed_build_record}"
+}
+
 require_the_pinned_toolchain
 build
 install_the_executables
 keep_the_home_for_its_owner_alone
 link_the_skills
-record_the_installed_build
 set_up_the_worker_user
+record_the_installed_build
 echo "EDI is installed: ${bin}/edi, ${bin}/edi-core and ${bin}/helloedi, built from $(<"${installed_build_record}"), with the skills linked into ${skills}."

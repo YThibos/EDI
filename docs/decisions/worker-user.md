@@ -30,11 +30,12 @@ A machine whose profile names one gets a report of the user, the group with the 
 `ops/install.sh` creates, in one root step the person confirms, the group `edi-work`, the user `edi-worker` in that group with a home of its own, the person's membership of the group, and the workers' service unit `ops/edi-workers.service` in `/etc/systemd/system`, enabled and started.
 The unit runs a tmux server as the worker user on `/run/edi-workers/tmux.sock`, in a runtime directory the group may write.
 It starts `/usr/bin/tmux`, because the worker user cannot reach a tmux that lives in the person's own directories, so the service needs tmux installed system-wide, version 3.2 or later for `-D`.
-Where systemd is not running or `/usr/bin/tmux` is missing, the install says so and leaves the service out.
+The install asks the tmux the unit names for its version, and where systemd is not running or that tmux is missing or older, it says so and leaves the service out.
 systemd makes `/run/edi-workers` when the service starts and removes it when it stops, so its existence says whether the service runs, also to a core that does not hold the group yet and cannot look inside.
 The install names every root step, with its commands, before it runs any, plans only the steps a check of the machine shows missing, and so runs nothing the second time.
 It runs the confirmed steps in one `sudo` step, never prompts without a terminal, and takes `EDI_CONFIRM_ROOT_STEPS=yes` as the person's confirmation where there is none.
 A declined or failed root step leaves the installed build as it is and the profile unchanged, so workers keep launching as before.
+The install records the commit it built only after the root step, so an install interrupted at the prompt leaves the build unrecorded and the next `helloedi` or `edi update` repeats it.
 The install keeps no record of a declined step, so each update names the steps and asks again.
 What it says afterwards follows the steps it planned: a step that was not run is named as still to be done, and a new login is asked for only by the run that put the person in the group.
 It does not edit the machine profile, which is the person's file; it prints the entry to add.

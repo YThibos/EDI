@@ -71,7 +71,7 @@ workers:
 
 `workers.user` is an account name: a lower-case letter or an underscore, then lower-case letters, digits, underscores and dashes, at most 32 characters.
 `ops/install.sh` creates the user `edi-worker`, the group `edi-work` with the person in it and the workers' service `ops/edi-workers.service`, in one root step it names before it runs and the person confirms; it repeats nothing on a second run.
-The service needs systemd and a tmux installed system-wide as `/usr/bin/tmux`, version 3.2 or later; where either is missing, the install says so and sets up the user and the group alone.
+The service needs systemd and a tmux installed system-wide as `/usr/bin/tmux`, version 3.2 or later; where systemd does not run or that tmux is missing or older, the install says so and sets up the user and the group alone.
 It runs the step through `sudo` after a `y` at its prompt, or without a prompt when `EDI_CONFIRM_ROOT_STEPS=yes` is set, and it never asks without a terminal.
 It keeps no record of a declined step, so every `edi update` asks again until the step is done.
 It does not write the profile; add the entry it prints.
