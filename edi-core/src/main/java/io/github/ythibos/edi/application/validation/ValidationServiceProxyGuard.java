@@ -11,7 +11,6 @@ import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.Task;
-import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.validation.ServiceProxyCheck;
 import io.github.ythibos.edi.domain.validation.ServiceProxyCheck.Agreeing;
 import io.github.ythibos.edi.domain.validation.ServiceProxyCheck.Differing;
@@ -30,7 +29,7 @@ public class ValidationServiceProxyGuard {
     }
 
     public void requireAgreementFor(Task task, ProjectEntry project) {
-        if (isAShipValidatedThroughTheService(task, project) && check() instanceof Differing differing) {
+        if (project.deliversThroughNoMistakes(task.intake()) && check() instanceof Differing differing) {
             throw new Refusal(Rule.VALIDATION_SERVICE_PROXY, "No worker starts: " + differing.sentence());
         }
     }
@@ -41,10 +40,6 @@ public class ValidationServiceProxyGuard {
             case Differing differing -> List.of(differing.sentence());
             case Unmade unmade -> saidOnce(unmade);
         };
-    }
-
-    private static boolean isAShipValidatedThroughTheService(Task task, ProjectEntry project) {
-        return task.intake().kind() == TaskKind.SHIP && project.validatesThroughNoMistakes();
     }
 
     private ServiceProxyCheck check() {

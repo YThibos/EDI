@@ -159,7 +159,7 @@ public class MachineProfile {
         try {
             return ConfigurationFile.contentOf(file).map(this::documentOf).orElse(EMPTY);
         } catch (JacksonException unreadable) {
-            throw new InvalidConfiguration(file, unreadable.getOriginalMessage());
+            throw new InvalidConfiguration(file, UnreadableProfileReason.of(unreadable));
         }
     }
 
@@ -222,7 +222,7 @@ public class MachineProfile {
             }
             return (ObjectNode) profile;
         } catch (JacksonException unreadable) {
-            throw new InvalidConfiguration(file, unreadable.getOriginalMessage());
+            throw new InvalidConfiguration(file, UnreadableProfileReason.of(unreadable));
         }
     }
 

@@ -1,12 +1,9 @@
 package io.github.ythibos.edi.domain.validation;
 
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 public record ProxyDifference(String variable, String serviceValue, String machineValue) {
 
-    private static final Pattern CREDENTIALS = Pattern.compile("^([A-Za-z][A-Za-z0-9+.-]*://)?.*@");
-    private static final String MASK = "***";
     private static final String NOT_SET = "not set";
 
     public ProxyDifference {
@@ -31,7 +28,7 @@ public record ProxyDifference(String variable, String serviceValue, String machi
     }
 
     private static String withoutCredentials(String value) {
-        return value == null ? null : CREDENTIALS.matcher(value).replaceFirst("$1" + MASK + "@");
+        return value == null ? null : ProxyCredentials.maskedIn(value);
     }
 
     private static String shown(String value) {

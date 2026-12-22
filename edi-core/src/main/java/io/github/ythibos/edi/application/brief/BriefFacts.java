@@ -59,7 +59,7 @@ public record BriefFacts(
     }
 
     public boolean deliversThroughNoMistakes() {
-        return deliversThroughThePipeline() && !project.validation().isEdisOfRecord();
+        return project.deliversThroughNoMistakes(task.intake());
     }
 
     public boolean followsAPlan() {

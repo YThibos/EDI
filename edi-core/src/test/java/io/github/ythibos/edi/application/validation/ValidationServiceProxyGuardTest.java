@@ -14,6 +14,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.dispatch.DispatchRequest;
@@ -22,6 +24,7 @@ import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.status.StatusState;
@@ -137,6 +140,26 @@ class ValidationServiceProxyGuardTest {
 
         assertThat(dispatch("fit-lamp").wasDeferred()).isFalse();
         assertThat(home.validationServiceProxyGuard().notice()).isNotEmpty();
+    }
+
+    @Test
+    void refusesAShipDeliveredForDraftReviewOnAProjectThatDeliversOnALocalBranch() throws IOException {
+        WorkerFixtures.harnessWith(home, "delivery: local-branch");
+        home.storing(List.of(WorkerFixtures.queuedShip("fit-horn", "harness", "HRN-4", DeliveryMode.DRAFT_REVIEW)));
+        home.installingTheValidationService(PROXIED);
+
+        assertThatThrownBy(() -> dispatch("fit-horn"))
+                .isInstanceOfSatisfying(Refusal.class, refusal -> assertThat(refusal.rule()).isEqualTo(Rule.VALIDATION_SERVICE_PROXY));
+        assertThat(dispatch("fit-lamp").wasDeferred()).isFalse();
+    }
+
+    @ParameterizedTest
+    @EnumSource(names = "DRAFT_REVIEW", mode = EnumSource.Mode.EXCLUDE)
+    void dispatchesAShipDeliveredWithoutADraftForReviewOnAProjectNoMistakesValidates(DeliveryMode delivery) throws IOException {
+        home.storing(List.of(WorkerFixtures.queuedShip("fit-horn", "harness", "HRN-4", delivery)));
+        home.installingTheValidationService(PROXIED);
+
+        assertThat(dispatch("fit-horn").wasDeferred()).isFalse();
     }
 
     @Test
