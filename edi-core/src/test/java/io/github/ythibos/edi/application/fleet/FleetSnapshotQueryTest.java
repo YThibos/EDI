@@ -975,6 +975,45 @@ class FleetSnapshotQueryTest {
         });
     }
 
+    @Test
+    void labelsAPlanStandingStillWithTheCaptainWhileTheSliceItsNextSliceAwaitsIsReadyForHisReview() {
+        assertThat(waitsOnOfAPlanWhoseFirstSliceIsReady(requestIn(MergeRequestState.OPEN))).isEqualTo(WaitsOn.theCaptain(TestHome.START));
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithTheCaptainWhileTheSliceItsNextSliceAwaitsIsReadyToMerge() {
+        assertThat(waitsOnOfAPlanWhoseFirstSliceIsReady(withChecks(HeadChecks.PASSED))).isEqualTo(WaitsOn.theCaptain(TestHome.START));
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithTheCaptainWhileTheSliceItsNextSliceAwaitsHoldsAnOpenDecision() {
+        home.addPlan().add(harbourPlan(), Actor.PRIMARY);
+        home.putInFlight(new TaskId("fit-the-lamp"));
+        raise("fit-the-lamp");
+        home.clock().advance(Duration.ofDays(3));
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.plansStandingStill()).singleElement().satisfies(standings -> {
+            assertThat(fleet.waitsOn(standings).party()).isEqualTo(WaitsOn.Party.CAPTAIN);
+            assertThat(fleet.isStale(fleet.waitsOn(standings))).isFalse();
+        });
+    }
+
+    private WaitsOn waitsOnOfAPlanWhoseFirstSliceIsReady(MergeRequestView request) {
+        home.addPlan().add(harbourPlan(), Actor.PRIMARY);
+        home.putAt(new TaskId("fit-the-lamp"), TaskStage.READY);
+        home.deliveries().save(Delivery.of(new TaskId("fit-the-lamp"), request, new BaseBranch("main"), TestHome.START));
+        home.clock().advance(Duration.ofDays(3));
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(new TaskId("fit-the-lamp"));
+        assertThat(fleet.plansStandingStill()).singleElement()
+                .satisfies(standings -> assertThat(fleet.isStale(fleet.waitsOn(standings))).isFalse());
+        return fleet.waitsOn(fleet.plansStandingStill().getFirst());
+    }
+
     private FleetSnapshot harbourPlanStandingStill() {
         return harbourPlanStandingStill(harbourPlan());
     }

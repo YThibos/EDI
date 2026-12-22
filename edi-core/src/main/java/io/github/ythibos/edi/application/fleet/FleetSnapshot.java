@@ -167,13 +167,18 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
         if (standings.canStart(next)) {
             return Optional.of(waitsOnAsQueued(next.task()));
         }
-        return waitsOnWhileHeld(next.task().holds());
+        return waitsOnWhileHeld(next.task().holds()).or(() -> standings.awaitedBy(next).flatMap(this::waitsOnTheCaptainFor));
     }
 
     private static Optional<WaitsOn> waitsOnWhileHeld(Holds holds) {
         return holds.outsideWait()
                 .map(outside -> WaitsOn.someoneOutside(outside.party(), outside.since()))
                 .or(() -> holds.onTheCaptainSince().map(WaitsOn::theCaptain));
+    }
+
+    private Optional<WaitsOn> waitsOnTheCaptainFor(SliceStanding awaited) {
+        Task task = awaited.task();
+        return waiting.isBeforeTheCaptain(task.id()) ? Optional.of(WaitsOn.theCaptain(lastMoveOf(task))) : Optional.empty();
     }
 
     private Set<TaskId> slicesOfThePlans() {

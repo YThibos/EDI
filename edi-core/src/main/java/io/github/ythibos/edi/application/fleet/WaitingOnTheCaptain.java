@@ -29,6 +29,10 @@ public record WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoar
         return decisions.stream().anyMatch(open -> open.task().id().equals(task)) || boards.stream().anyMatch(board -> board.task().id().equals(task));
     }
 
+    public boolean isBeforeTheCaptain(TaskId task) {
+        return holdsSomethingOpenOf(task) || reviews.stream().anyMatch(review -> review.task().id().equals(task));
+    }
+
     public int count() {
         return decisions.size() + boards.size() + reviews.size() + stepsAfterLanding().size();
     }
