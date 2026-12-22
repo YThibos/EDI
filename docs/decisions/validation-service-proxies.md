@@ -4,7 +4,7 @@
 
 ## Context
 
-The validation tool runs a background service whose definition, a systemd user unit, holds a copy of the proxy variables of the shell that installed it ([pipeline-steps](pipeline-steps.md)).
+The validation tool runs a background service whose definition, a systemd user unit, holds a copy of the proxy variables of the shell that installed it ([verification](../verification/no-mistakes.md#background-service)).
 Nothing compared that copy with the machine afterwards.
 On 22 December 2026 a machine stopped using its proxy while the definition still named it, every validation run failed at its first step, a read of the remote, after 126 seconds, and git from a worker's own shell reached the remote at once.
 Three workers finished their change and could not validate it, two reported blocked, and the cause was found by hand.
