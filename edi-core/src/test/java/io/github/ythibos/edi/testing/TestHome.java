@@ -300,6 +300,7 @@ public final class TestHome {
     private final CoreMeters meters = new CoreMeters(new SimpleMeterRegistry());
     private final DispatchStore dispatches;
     private final WorkerStore workers;
+    private final WorkerTokens workerTokens;
     private final InboxStore inbox;
     private final FakeWorkerRuntime runtime;
     private final ManualClock clock;
@@ -365,6 +366,7 @@ public final class TestHome {
         this.registry = new ProjectRegistry(home, machineProfile);
         this.dispatches = new DispatchStore(jdbc);
         this.workers = new WorkerStore(jdbc);
+        this.workerTokens = new WorkerTokens(workers, transaction);
         this.inbox = new InboxStore(jdbc);
         this.primarySessions = new PrimarySessionStore(jdbc);
         this.notices = new NoticeStore(jdbc);
@@ -828,7 +830,7 @@ public final class TestHome {
     }
 
     public WorkerTokens workerTokens() {
-        return new WorkerTokens(workers, transaction);
+        return workerTokens;
     }
 
     public LaunchWorker launchWorker() {

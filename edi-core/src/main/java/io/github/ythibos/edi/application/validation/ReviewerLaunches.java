@@ -134,11 +134,12 @@ public class ReviewerLaunches {
         Path brief = writtenBrief(validation, new ReviewBrief(validation, reviewScopes.pathsIn(worktree, validation), rules,
                 answersToJudgeBefore(validation)));
         Path stateDirectory = home.reviewerState(validation.id());
-        IssuedToken token = tokens.issueInto(stateDirectory);
         UUID session = UUID.randomUUID();
-        WorkerWindow window = runtime.launch(launchOf(validation, session, login, worktree, project, brief, stateDirectory, token));
-        return transaction.execute(_ -> recorded(validation, Reviewer.launched(validation, session, login.name(), window, clock.now(), boot.current(),
-                rules), token));
+        return tokens.launchedWithATokenIn(stateDirectory, token -> {
+            WorkerWindow window = runtime.launch(launchOf(validation, session, login, worktree, project, brief, stateDirectory, token));
+            return transaction.execute(_ -> recorded(validation, Reviewer.launched(validation, session, login.name(), window, clock.now(), boot.current(),
+                    rules), token));
+        });
     }
 
     private ReviewRules rulesAtTheHeadOf(Path clone, Validation validation) {
