@@ -1,26 +1,34 @@
 package io.github.ythibos.edi.web.statusline;
 
+import java.nio.file.Path;
+
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.ythibos.edi.application.statusline.DrawStatusLine;
 import io.github.ythibos.edi.application.statusline.StatusLine;
-import io.github.ythibos.edi.application.statusline.StatusLineQuery;
+import io.github.ythibos.edi.domain.statusline.ClaudeSessionStatus;
+import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.web.access.Caller;
 import tools.jackson.databind.JsonNode;
 
 @RestController
 class StatusLineController {
 
-    private final StatusLineQuery statusLines;
+    private final DrawStatusLine statusLines;
 
-    StatusLineController(StatusLineQuery statusLines) {
+    StatusLineController(DrawStatusLine statusLines) {
         this.statusLines = statusLines;
     }
 
     @PostMapping("/api/statusline")
     StatusLine line(@RequestBody JsonNode payload, Caller caller) {
-        caller.requireTheHomeToken("edi statusline");
-        return statusLines.lineFor(StatusLinePayload.sessionIn(payload), StatusLinePayload.workingDirectoryIn(payload));
+        caller.requireThePrimaryOrAWorker("A session's status line");
+        ClaudeSessionStatus session = StatusLinePayload.sessionIn(payload);
+        Path workingDirectory = StatusLinePayload.workingDirectoryIn(payload);
+        return caller instanceof Caller.WorkerCaller(WorkerId worker)
+                ? statusLines.forAWorker(worker, session, workingDirectory)
+                : statusLines.forThePrimary(session, workingDirectory);
     }
 }

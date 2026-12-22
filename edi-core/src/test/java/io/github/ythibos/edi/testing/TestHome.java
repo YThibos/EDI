@@ -145,6 +145,7 @@ import io.github.ythibos.edi.application.dispatch.WorkerPlaces;
 import io.github.ythibos.edi.application.dispatch.WorktreeHooks;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.fleet.FleetSnapshotQuery;
+import io.github.ythibos.edi.application.fleet.FleetViewQuery;
 import io.github.ythibos.edi.application.fleet.TaskLinksQuery;
 import io.github.ythibos.edi.application.follow.EventFollowers;
 import io.github.ythibos.edi.application.ledger.EmitFleetLedger;
@@ -194,6 +195,8 @@ import io.github.ythibos.edi.application.rule.RuleReportQuery;
 import io.github.ythibos.edi.application.rule.TakeInSpooledFirings;
 import io.github.ythibos.edi.application.spark.CatchSpark;
 import io.github.ythibos.edi.application.spark.SortSpark;
+import io.github.ythibos.edi.application.statusline.DrawStatusLine;
+import io.github.ythibos.edi.application.statusline.StatusLineReadings;
 import io.github.ythibos.edi.application.supervision.CurrentRoutes;
 import io.github.ythibos.edi.application.supervision.DropFromOutage;
 import io.github.ythibos.edi.application.supervision.JudgeWorkers;
@@ -256,6 +259,7 @@ import io.github.ythibos.edi.application.worker.GuardToolCall;
 import io.github.ythibos.edi.application.visor.ShowTheVisor;
 import io.github.ythibos.edi.application.worker.HandoverStages;
 import io.github.ythibos.edi.application.worker.InboxNotice;
+import io.github.ythibos.edi.application.worker.MirrorWorker;
 import io.github.ythibos.edi.application.worker.NoticeFullContexts;
 import io.github.ythibos.edi.application.worker.NoticeHeavyRunsAtOnce;
 import io.github.ythibos.edi.application.worker.NoticeMissedStops;
@@ -304,6 +308,7 @@ public final class TestHome {
     private final InboxStore inbox;
     private final FakeWorkerRuntime runtime;
     private final ManualClock clock;
+    private final StatusLineReadings statusLineReadings;
     private final ConsoleHandOffs consoleHandOffs;
     private final ExternalPrograms programs = new ExternalPrograms();
     private final Git git = new Git(programs);
@@ -352,6 +357,7 @@ public final class TestHome {
         this.home = home;
         this.runtime = runtime;
         this.clock = clock;
+        this.statusLineReadings = new StatusLineReadings(clock);
         this.consoleHandOffs = new ConsoleHandOffs(clock);
         this.forge = new FakeForge(ForgeKind.GITHUB, clock);
         this.gitLabForge = new FakeForge(ForgeKind.GITLAB, clock);
@@ -1280,6 +1286,15 @@ public final class TestHome {
 
     public WorkerListQuery workerList() {
         return new WorkerListQuery(workers, runtime, machineBoot(), machineProfile(), clock, transaction);
+    }
+
+    public FleetViewQuery fleetView() {
+        return new FleetViewQuery(workerList(), tasks, new MirrorWorker(tasks, workers, runtime, transaction), statusLineReadings, primaryWaits(), clock,
+                transaction);
+    }
+
+    public DrawStatusLine drawStatusLine() {
+        return new DrawStatusLine(statusLineReadings, git, primaryWaits());
     }
 
     public SessionStartDigestQuery sessionStartDigest() {
