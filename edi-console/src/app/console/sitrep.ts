@@ -9,10 +9,13 @@ export interface Sitrep {
   decisions: DecisionCard[];
   boards: WaitingBoard[];
   reviews: ReadyForReview[];
-  steps: StepAfterLanding[];
+  mergedDeliveries: MergedDelivery[];
+  tickets: Ticket[];
+  quietTickets: Ticket[];
   workerQuestions: WorkerQuestion[];
   dealtWith: DealtWith;
   ongoing: OngoingTask[];
+  plans: OngoingPlan[];
   finishing: FinishingTask[];
   landed: LandedTask[];
   landedTotal: number;
@@ -29,6 +32,7 @@ export interface TaskLinks {
   board: string | null;
   report: string | null;
   decisions: string[];
+  filesAsLanded: string | null;
 }
 
 export interface PresenceShown {
@@ -91,13 +95,49 @@ export interface ReadyForReview {
   afterLanding: AfterLanding;
 }
 
-export interface StepAfterLanding {
+export interface MergedDelivery {
   call: string;
   task: string;
   title: string;
   projects: string[];
+  steps: StepAfterLanding[];
+  notes: string[];
+}
+
+export interface Ticket {
+  call: string;
+  key: string;
+  projects: string[];
+  slices: TicketSlice[];
+  steps: StepAfterLanding[];
+}
+
+export interface TicketSlice {
+  task: string;
+  name: string;
+  stillToBeMerged: boolean;
+  notes: string[];
+}
+
+export type StepKind = 'test' | 'do' | 'unmarked';
+
+export interface StepAfterLanding {
+  call: string;
+  task: string;
   number: number;
+  kind: StepKind;
   text: string;
+  checklist: string[];
+  pieces: StepPiece[];
+  done: boolean;
+}
+
+export interface StepPiece {
+  kind: 'text' | 'code' | 'link' | 'heading' | 'path';
+  text: string;
+  href: string | null;
+  anchor: string | null;
+  address: string | null;
 }
 
 export interface AfterLanding {
@@ -162,6 +202,36 @@ export interface OngoingTask {
   comingBack: string | null;
   limitResetsAt: string | null;
   stoppedOnAnErrorAt: string | null;
+}
+
+export interface OngoingPlan {
+  key: string;
+  title: string;
+  project: string;
+  total: number;
+  stages: StageCount[];
+  slices: PlanSlice[];
+  next: NextSlice | null;
+}
+
+export interface StageCount {
+  stage: string;
+  count: number;
+}
+
+export interface PlanSlice {
+  number: number;
+  task: string;
+  title: string;
+  stage: string;
+  ongoing: boolean;
+  comingBack: string | null;
+}
+
+export interface NextSlice {
+  number: number;
+  title: string;
+  waitsFor: string;
 }
 
 export interface FinishingTask {

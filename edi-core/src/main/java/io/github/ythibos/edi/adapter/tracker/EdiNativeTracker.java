@@ -7,16 +7,18 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.adapter.store.WorkKeySequenceStore;
 import io.github.ythibos.edi.application.port.Tracker;
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.project.ProjectKey;
 import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.tracker.ProjectTicket;
 import io.github.ythibos.edi.domain.tracker.SprintPlacement;
 import io.github.ythibos.edi.domain.tracker.Ticket;
 import io.github.ythibos.edi.domain.tracker.TicketContext;
 import io.github.ythibos.edi.domain.tracker.TicketDraft;
-import io.github.ythibos.edi.domain.tracker.TicketMove;
 import io.github.ythibos.edi.domain.tracker.TicketWalk;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
+import io.github.ythibos.edi.domain.tracker.Worklog;
 
 @Component
 public class EdiNativeTracker implements Tracker {
@@ -68,11 +70,6 @@ public class EdiNativeTracker implements Tracker {
     }
 
     @Override
-    public TicketMove transition(WorkKey key, String target) {
-        return new TicketMove.Untracked();
-    }
-
-    @Override
     public TicketWalk walk(WorkKey key, String target) {
         throw NoWorkflow.refusedFor(kind());
     }
@@ -90,5 +87,10 @@ public class EdiNativeTracker implements Tracker {
     @Override
     @SuppressWarnings("java:S1186") // the task records its draft's address, and an EDI-native key has nowhere else to hold it
     public void link(WorkKey key, String title, String url) {
+    }
+
+    @Override
+    public void book(WorkKey key, Worklog worklog) {
+        throw new Refusal(Rule.TRACKER_CONFIGURED, key + " is an EDI-native key, which holds no worklog; its time books on the machine's tooling ticket.");
     }
 }

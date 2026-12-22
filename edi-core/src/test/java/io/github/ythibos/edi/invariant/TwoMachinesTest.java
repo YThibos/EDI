@@ -72,6 +72,8 @@ class TwoMachinesTest {
     private static final String REGISTERED = "https://github.com/example-owner/harness.git";
     private static final String DENIED_HOST = "acme-corp.example";
     private static final String CANARY_ADDRESS = "Quillon";
+    private static final String CANARY_LINE = "The harbour lamp hums sea shanties ;)";
+    private static final String CANARY_FIT = "Only on Tuesdays, and only the cheerful ones.";
     private static final String CAPTAINS_VOICE = """
             identity:
               address: Quillon
@@ -85,6 +87,11 @@ class TwoMachinesTest {
               depth: 4
               enthusiasm: 4
               flavour: 4
+              examples:
+                - said: The harbour lamp hums sea shanties ;)
+                  fit: "Only on Tuesdays, and only the cheerful ones."
+                  traits: [humour]
+                  added: 2026-12-18
             """;
     private static final String TOKEN = SyntheticSecrets.githubToken();
     private static final String EMPLOYERS_PROJECT_AND_EDI = """
@@ -265,7 +272,7 @@ class TwoMachinesTest {
         }
 
         @Test
-        @DisplayName("AT-38 the captain's personality reaches no brief, steer, status, board or decision card, only the primary's own words")
+        @DisplayName("AT-38 the captain's personality and own exchanges reach no brief, steer, status, board or decision card, only the primary's own words")
         @Tag("adapter")
         void thePersonalityStaysBetweenTheCaptainAndThePrimary() throws IOException {
             TestHome home = WorkerFixtures.homeWithProjects(directory).writing("config/personal.yaml", CAPTAINS_VOICE);
@@ -288,8 +295,10 @@ class TwoMachinesTest {
                     Stream.of(captainReportOf(home))).flatMap(texts -> texts).toList();
 
             assertThat(primarysOwnWords).contains(CANARY_ADDRESS);
+            assertThat(home.exampleQuery().examples().inOrderKept()).singleElement()
+                    .satisfies(example -> assertThat(example.said()).isEqualTo(CANARY_LINE));
             assertThat(everythingAWorkerOrTheOutsideReads).isNotEmpty().allSatisfy(text -> assertThat(text)
-                    .doesNotContain(CANARY_ADDRESS)
+                    .doesNotContain(CANARY_ADDRESS, CANARY_LINE, CANARY_FIT)
                     .doesNotContain(Stream.of(Scale.values()).flatMap(TwoMachinesTest::eachLevelInWords).toArray(String[]::new)));
         }
     }

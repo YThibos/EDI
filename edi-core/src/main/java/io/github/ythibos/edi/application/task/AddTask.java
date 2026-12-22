@@ -23,6 +23,7 @@ import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TitleVocabulary;
 import io.github.ythibos.edi.domain.tracker.Ticket;
 import io.github.ythibos.edi.domain.tracker.TicketProposal;
 import io.github.ythibos.edi.domain.tracker.WorkKeying;
@@ -56,6 +57,7 @@ public class AddTask {
 
     public CheckedTask checked(NewTask newTask) {
         NewTask sized = newTask.sizedByItsBacklogItem();
+        TitleVocabulary.requirePlain(sized.intake().title());
         requireItsProject(sized.intake());
         requireRegistered(sized.intake().projects());
         return new CheckedTask(sized, keys.keyingFor(sized.intake(), sized.notes(), sized.ticket()));
@@ -69,6 +71,7 @@ public class AddTask {
         events.record(new TaskAdded(task.id(), task.intake()), actor, task.created());
         return new AddedTask(task.id(), ticketOf(checked.keying(), task), ticketDecisionFor(task, checked.keying(), actor));
     }
+
 
     private static void requireItsProject(Intake intake) {
         if (!intake.namesTheProjectItWorksOn()) {

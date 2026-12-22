@@ -64,6 +64,10 @@ public final class EdiHome {
         return root.resolve(".claude").resolve("output-styles").resolve(PrimaryOutputStyle.FILE_NAME);
     }
 
+    public Path visorState() {
+        return root.resolve("state").resolve("visor");
+    }
+
     public Path fleetLedger() {
         return root.resolve("state").resolve("fleet-ledger.jsonl");
     }

@@ -33,6 +33,7 @@ import io.github.ythibos.edi.domain.publish.AddedLine;
 import io.github.ythibos.edi.domain.publish.TextVerdict;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.StageTrigger.DoneReported;
+import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
@@ -83,7 +84,11 @@ public class DoneClaims {
     }
 
     public ClaimedDone claimsOf(WorkerId worker) {
-        return claimedIn(transaction.execute(_ -> context.of(worker.task())));
+        return claimsOn(worker.task());
+    }
+
+    public ClaimedDone claimsOn(TaskId task) {
+        return claimedIn(transaction.execute(_ -> context.of(task)));
     }
 
     private ClaimedDone claimedIn(Workplace workplace) {
@@ -158,7 +163,7 @@ public class DoneClaims {
     }
 
     private List<String> gapsOfTheRequest(Workplace workplace, MergeRequestView request) {
-        List<String> gaps = new ArrayList<>(request.gapsAsTheDeliveryOf(workplace.dispatch().branch(), workplace.base(), git.head(workplace.worktree())));
+        List<String> gaps = new ArrayList<>(request.gapsAsTheHandOverOf(workplace.dispatch().branch(), workplace.base(), git.head(workplace.worktree())));
         textGapOf(workplace, request).ifPresent(gaps::add);
         return gaps;
     }

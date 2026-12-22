@@ -22,6 +22,7 @@ const TONES: Record<string, Tone> = {
   landed: 'online',
   retired: 'online',
   dropped: 'neutral',
+  queued: 'neutral',
 };
 
 export function toneOf(state: string): Tone {

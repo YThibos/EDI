@@ -17,10 +17,13 @@ public record ConsoleSitrep(
         List<Card> decisions,
         List<Board> boards,
         List<Review> reviews,
-        List<Step> steps,
+        List<MergedDelivery> mergedDeliveries,
+        List<Ticket> tickets,
+        List<Ticket> quietTickets,
         List<Question> workerQuestions,
         DealtWithShown dealtWith,
         List<Ongoing> ongoing,
+        List<OngoingPlan> plans,
         List<Finishing> finishing,
         List<Landed> landed,
         int landedTotal,
@@ -34,9 +37,12 @@ public record ConsoleSitrep(
         decisions = List.copyOf(decisions);
         boards = List.copyOf(boards);
         reviews = List.copyOf(reviews);
-        steps = List.copyOf(steps);
+        mergedDeliveries = List.copyOf(mergedDeliveries);
+        tickets = List.copyOf(tickets);
+        quietTickets = List.copyOf(quietTickets);
         workerQuestions = List.copyOf(workerQuestions);
         ongoing = List.copyOf(ongoing);
+        plans = List.copyOf(plans);
         finishing = List.copyOf(finishing);
         landed = List.copyOf(landed);
         charted = List.copyOf(charted);
@@ -76,7 +82,45 @@ public record ConsoleSitrep(
     public record Review(String task, String title, List<String> projects, String url, String stackedOn, AfterLanding afterLanding) {
     }
 
-    public record Step(String call, String task, String title, List<String> projects, int number, String text) {
+    public record MergedDelivery(String call, String task, String title, List<String> projects, List<Step> steps, List<String> notes) {
+
+        public MergedDelivery {
+            steps = List.copyOf(steps);
+            notes = List.copyOf(notes);
+        }
+    }
+
+    public record Ticket(String call, String key, List<String> projects, List<Slice> slices, List<Step> steps) {
+
+        public Ticket {
+            projects = List.copyOf(projects);
+            slices = List.copyOf(slices);
+            steps = List.copyOf(steps);
+        }
+    }
+
+    public record Slice(String task, String name, boolean stillToBeMerged, List<String> notes) {
+
+        public Slice {
+            notes = List.copyOf(notes);
+        }
+    }
+
+    public record Step(String call, String task, int number, String kind, String text, List<Piece> pieces, List<String> checklist, boolean done) {
+
+        public Step {
+            pieces = List.copyOf(pieces);
+            checklist = List.copyOf(checklist);
+        }
+    }
+
+    public record Piece(String kind, String text, String href, String anchor, String address) {
+
+        public static final String PROSE = "text";
+        public static final String CODE = "code";
+        public static final String LINK = "link";
+        public static final String HEADING = "heading";
+        public static final String PATH = "path";
     }
 
     public record AfterLanding(List<String> steps, String landingOrder) {
@@ -110,6 +154,23 @@ public record ConsoleSitrep(
 
     public record Ongoing(String task, String key, String title, String kind, List<String> projects, String state, String doing, String draft,
             String comingBack, Instant limitResetsAt, Instant stoppedOnAnErrorAt) {
+    }
+
+    public record OngoingPlan(String key, String title, String project, int total, List<StageCount> stages, List<PlanSlice> slices, NextSlice next) {
+
+        public OngoingPlan {
+            stages = List.copyOf(stages);
+            slices = List.copyOf(slices);
+        }
+    }
+
+    public record StageCount(String stage, long count) {
+    }
+
+    public record PlanSlice(int number, String task, String title, String stage, boolean ongoing, String comingBack) {
+    }
+
+    public record NextSlice(int number, String title, String waitsFor) {
     }
 
     public record Finishing(String task, String key, String title, String kind, List<String> projects, String state, String note, String notLanded,

@@ -87,6 +87,25 @@ public record MergeRequestView(
         return List.copyOf(gaps);
     }
 
+    public List<String> gapsAsTheHandOverOf(BranchName branch, BaseBranch base, String head) {
+        List<String> gaps = new ArrayList<>(gapsAsTheDeliveryOf(branch, base, head));
+        if (state == MergeRequestState.OPEN) {
+            gaps.addAll(gapsWhileOpen());
+        }
+        return List.copyOf(gaps);
+    }
+
+    private List<String> gapsWhileOpen() {
+        List<String> gaps = new ArrayList<>();
+        if (mergeability == Mergeability.CONFLICTING) {
+            gaps.add(address + " conflicts with " + targetBranch + "; merge " + targetBranch + " into " + sourceBranch + " with a merge commit");
+        }
+        if (checks == HeadChecks.FAILED) {
+            gaps.add("the checks on " + address + " fail on its head " + abbreviated(headCommit) + "; make them pass");
+        }
+        return gaps;
+    }
+
     private static String abbreviated(String commit) {
         return commit == null ? "none" : commit.substring(0, Math.min(commit.length(), SHORT_COMMIT));
     }

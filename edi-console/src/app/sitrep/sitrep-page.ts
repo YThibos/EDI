@@ -11,9 +11,10 @@ import { FinishingList } from '../console/finishing-list';
 import { OngoingList } from '../console/ongoing-list';
 import { PageLook } from '../console/page-look';
 import { PersonalityDesk } from '../console/personality-desk';
-import { LimitStop } from '../console/sitrep';
+import { LimitStop, Sitrep } from '../console/sitrep';
 import { SitrepReading } from '../console/sitrep-reading';
 import { shipMoment, shipTime } from '../console/stardate';
+import { stepsOpenIn } from '../console/waiting';
 import { ColumnBorderHandle } from './column-border';
 import { ColumnLayout } from './column-layout';
 
@@ -36,7 +37,9 @@ export class SitrepPage {
     return sitrep ? entriesOf(sitrep) : [];
   });
   protected readonly nothingListed = computed(() => this.entries().length === 0);
-  protected readonly listCount = computed(() => `${this.reading.waiting()} waiting · ${this.entries().filter((entry) => entry.dealtWith).length} dealt with`);
+  protected readonly listCount = computed(() =>
+    [`${this.reading.waiting()} waiting`, ...stepsOpenOn(this.reading.sitrep()), `${this.entries().filter((entry) => entry.dealtWith).length} dealt with`].join(' · '),
+  );
   protected readonly needsTrack = computed(() => (this.nothingListed() ? STRIP : shareOfTheRow(this.columns.needsShare())));
   protected readonly chartedTrack = computed(() => (this.columns.chartedFolded() ? STRIP : shareOfTheRow(this.columns.chartedShare())));
   protected readonly chartedShown = computed(() => {
@@ -51,6 +54,14 @@ export class SitrepPage {
   constructor() {
     inject(PageLook);
   }
+}
+
+function stepsOpenOn(sitrep: Sitrep | null): string[] {
+  const open = stepsOpenIn(sitrep);
+  if (open === 0) {
+    return [];
+  }
+  return [open === 1 ? '1 step open' : `${open} steps open`];
 }
 
 function shareOfTheRow(share: number): string {

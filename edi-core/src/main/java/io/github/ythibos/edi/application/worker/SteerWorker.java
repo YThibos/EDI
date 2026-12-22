@@ -10,6 +10,7 @@ import io.github.ythibos.edi.adapter.store.BaseMoveSteerStore;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.InboxStore;
+import io.github.ythibos.edi.adapter.store.PrimaryTaskStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.port.Clock;
@@ -19,6 +20,7 @@ import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.event.DomainEvent.PrimaryTaskChanging;
 import io.github.ythibos.edi.domain.event.DomainEvent.StatusReported;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerSent;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
@@ -36,6 +38,7 @@ public class SteerWorker {
 
     private final TaskStore tasks;
     private final WorkerStore workers;
+    private final PrimaryTaskStore primaryTasks;
     private final DecisionStore decisions;
     private final InboxStore inbox;
     private final BaseMoveSteerStore baseMoves;
@@ -45,10 +48,11 @@ public class SteerWorker {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public SteerWorker(TaskStore tasks, WorkerStore workers, DecisionStore decisions, InboxStore inbox, BaseMoveSteerStore baseMoves, EventLog events,
-            InboxNotice notice, HandoverStages handovers, Clock clock, TransactionTemplate transaction) {
+    public SteerWorker(TaskStore tasks, WorkerStore workers, PrimaryTaskStore primaryTasks, DecisionStore decisions, InboxStore inbox,
+            BaseMoveSteerStore baseMoves, EventLog events, InboxNotice notice, HandoverStages handovers, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.workers = workers;
+        this.primaryTasks = primaryTasks;
         this.decisions = decisions;
         this.inbox = inbox;
         this.baseMoves = baseMoves;
@@ -76,7 +80,7 @@ public class SteerWorker {
     }
 
     public Optional<StoredSteer> changedWithoutItsWorker(TaskId task, ChangeCause cause, Actor actor, Instant at) {
-        return handedBack(task, cause, doneAgainAfter(cause), actor, at);
+        return handedBack(task, cause, actor, at);
     }
 
     public Optional<StoredSteer> baseMovedUnder(TaskId task, WorkKey key, MergeRequestView merged, Actor actor, Instant at) {
@@ -85,7 +89,8 @@ public class SteerWorker {
             return Optional.empty();
         }
         handovers.changed(task, ChangeCause.BASE_MOVED, actor, at);
-        return storedForItsWorker(task, catchUpWithTheBaseAfter(merged, key), actor);
+        String why = mergedInto(merged);
+        return storedForItsWorker(task, why, catchUpWithTheBaseAfter(why, merged, key), actor);
     }
 
     public Optional<StoredSteer> baseMovedPast(TaskId task, WorkKey key, BaseBranch target, String targetCommit, Actor actor, Instant at) {
@@ -93,11 +98,13 @@ public class SteerWorker {
             return Optional.empty();
         }
         handovers.changed(task, ChangeCause.BASE_MOVED, actor, at);
-        return storedForItsWorker(task, catchUpWithTheTarget(target, targetCommit, key), actor);
+        String why = movedTo(target, targetCommit);
+        return storedForItsWorker(task, why, catchUpWithTheTarget(why, target, key), actor);
     }
 
     public Optional<StoredSteer> checksFailOn(TaskId task, MergeRequestAddress request, String head, Actor actor) {
-        return storedForItsWorker(task, fixTheChecksOf(request, head), actor).map(stored -> changing(stored, actor));
+        String why = checksFailingOn(request, head);
+        return storedForItsWorker(task, why, fixTheChecksAfter(why), actor).map(stored -> changing(stored, actor));
     }
 
     public Steered announced(StoredSteer stored) {
@@ -112,15 +119,23 @@ public class SteerWorker {
         return true;
     }
 
-    private Optional<StoredSteer> handedBack(TaskId task, ChangeCause cause, String body, Actor actor, Instant at) {
+    private Optional<StoredSteer> handedBack(TaskId task, ChangeCause cause, Actor actor, Instant at) {
         if (!handovers.changed(task, cause, actor, at)) {
             return Optional.empty();
         }
-        return storedForItsWorker(task, body, actor);
+        return storedForItsWorker(task, cause.sentence(), doneAgainAfter(cause), actor);
     }
 
-    private Optional<StoredSteer> storedForItsWorker(TaskId task, String body, Actor actor) {
-        return workers.latestOf(task).filter(worker -> !worker.isRetired()).map(worker -> stored(worker, body, null, actor));
+    private Optional<StoredSteer> storedForItsWorker(TaskId task, String why, String body, Actor actor) {
+        Optional<StoredSteer> stored = workers.latestOf(task).filter(worker -> !worker.isRetired()).map(worker -> stored(worker, body, null, actor));
+        if (stored.isEmpty() && primaryTasks.holds(task)) {
+            toldThePrimary(task, why);
+        }
+        return stored;
+    }
+
+    private void toldThePrimary(TaskId task, String why) {
+        events.record(new PrimaryTaskChanging(task, why), Actor.CORE, clock.now());
     }
 
     private StoredSteer changing(StoredSteer stored, Actor actor) {
@@ -158,22 +173,31 @@ public class SteerWorker {
                 + " edi status done.";
     }
 
-    private static String catchUpWithTheBaseAfter(MergeRequestView merged, WorkKey key) {
-        return "Your task is changing again because " + ChangeCause.BASE_MOVED.sentence() + ": " + merged.address() + " was merged into "
-                + merged.targetBranch() + ". " + catchingUpWithTheBase(merged.targetBranch(), key) + " re-run your pipeline, and once your request"
-                + " holds, report done again with edi status done.";
+    private static String mergedInto(MergeRequestView merged) {
+        return ChangeCause.BASE_MOVED.sentence() + ": " + merged.address() + " was merged into " + merged.targetBranch();
     }
 
-    private static String catchUpWithTheTarget(BaseBranch target, String targetCommit, WorkKey key) {
-        return "Your task is changing again because " + ChangeCause.BASE_MOVED.sentence() + ": origin/" + target + " moved to " + targetCommit
-                + ", which the head you validated does not hold. " + catchingUpWithTheBase("origin/" + target, key) + " validate again with edi"
-                + " validate, and once your request holds, report done again with edi status done.";
+    private static String catchUpWithTheBaseAfter(String why, MergeRequestView merged, WorkKey key) {
+        return "Your task is changing again because " + why + ". " + catchingUpWithTheBase(merged.targetBranch(), key) + " re-run your pipeline, and once"
+                + " your request holds, report done again with edi status done.";
     }
 
-    private static String fixTheChecksOf(MergeRequestAddress request, String head) {
-        return "Your task is changing again because the checks of " + request + " fail at " + head + ", the head you validated. Read them on the"
-                + " forge and fix them with a commit on top, never by rewriting history, then validate again with edi validate, and once your request"
-                + " holds, report done again with edi status done.";
+    private static String movedTo(BaseBranch target, String targetCommit) {
+        return ChangeCause.BASE_MOVED.sentence() + ": origin/" + target + " moved to " + targetCommit;
+    }
+
+    private static String catchUpWithTheTarget(String why, BaseBranch target, WorkKey key) {
+        return "Your task is changing again because " + why + ", which the head you validated does not hold. " + catchingUpWithTheBase("origin/" + target, key)
+                + " validate again with edi validate, and once your request holds, report done again with edi status done.";
+    }
+
+    private static String checksFailingOn(MergeRequestAddress request, String head) {
+        return "the checks of " + request + " fail at " + head;
+    }
+
+    private static String fixTheChecksAfter(String why) {
+        return "Your task is changing again because " + why + ", the head you validated. Read them on the forge and fix them with a commit on top, never"
+                + " by rewriting history, then validate again with edi validate, and once your request holds, report done again with edi status done.";
     }
 
     private static String catchingUpWithTheBase(String target, WorkKey key) {

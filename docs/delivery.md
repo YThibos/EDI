@@ -18,7 +18,7 @@ Accepted work reaches the captain by its delivery mode ([delivery](decisions/del
 A ship's brief names the exact validation pipeline call with the intent EDI wrote, craft rules included ([worker-brief](decisions/worker-brief.md)), and the steps the run skips: always the rebase, since the worker merges the base in with a merge commit instead, and the CI wait on a project whose CI does not run ([pipeline-steps](decisions/pipeline-steps.md)).
 EDI observes the pipeline ([supervision](decisions/supervision.md)) and, beyond those skipped steps, sets nothing in it but its agent's model and effort ([pipeline-agent](decisions/pipeline-agent.md)) and the work key in front of its own commit subjects and pull request titles ([pipeline-commit-keys](decisions/pipeline-commit-keys.md)).
 The intent carries the task's notes and the brief's spec, so the pipeline's review judges the change against what the worker was asked for, and EDI rewrites it, with the brief, whenever the task is noted ([worker-brief](decisions/worker-brief.md)).
-Its done counts only once its merge request is open, as a draft or ready for review, or merged, at the copy's head, and its branch adds no SNAPSHOT version ([delivery](decisions/delivery.md)).
+Its done counts only once its merge request is at the copy's head and either merged, or open, as a draft or ready for review, without a conflict with its target or a check failing on its head, and its branch adds no SNAPSHOT version ([delivery](decisions/delivery.md)).
 `gh` and `glab` must be logged in, and the validation pipeline must be installed for draft reviews (see [Tools EDI drives](tooling.md)).
 
 ## EDI's own validation, in shadow and of record
@@ -54,7 +54,8 @@ edi review report --findings -                      # a reviewer: report its fin
 
 EDI records a task's merge request as soon as a pipeline run or a worker's status finds it on the forge, whether it is a draft, ready for review or already merged ([merge-following](decisions/merge-following.md)).
 EDI watches every open merge request, draft or ready for review, follows a merge into the base branch the forge reports by refreshing the clone before any follow-up work, and cleans up the task once its work is landed ([merge-following](decisions/merge-following.md), [cleanup](decisions/cleanup.md)).
-A merged task's steps after the merge come from its delivery note, show in the sitrep and in the outcome of `edi merged`, and stay until the captain says he did each one, which `edi tick step:<task>:<number>` records on his cited word ([merge-following](decisions/merge-following.md)).
+A merged task's steps after the merge come from its delivery note, show in the sitrep and in the outcome of `edi merged`, and stay until the captain says he did each one, which `edi tick step:<task>:<number>` records on his cited word, all of a delivery's at once with `edi tick steps:<task>`, or all of a ticket's merged slices with `edi tick ticket:<key>` ([merge-following](decisions/merge-following.md)).
+A link in a step opens from the captain's browser: `#<heading>` opens that section of the note on the console, a relative path the repository's file on the forge at the merged commit, and an absolute path inside the task's directory that file from the console, while any other path on the machine shows as code with a button that copies its `file:` address ([captains-list](decisions/captains-list.md)).
 A request that targets another branch, such as a slice branch, is named with its target on every surface, and its merge does not land the work, so the task stays in flight ([merge-following](decisions/merge-following.md)).
 
 ```sh

@@ -16,7 +16,7 @@ Everything that differs between machines or people lives in the EDI home, never 
 | `projects/<name>` | a project's clone, unless its registry entry names another |
 | `worktrees/<project>/<task-id>` | a task's isolated copy |
 | `data/tasks/<task-id>/` | a task's brief and report |
-| `state/` | the core's port, token, lock, logs and activity ledger, and the commit the installed build was built from |
+| `state/` | the core's port, token, lock, logs and activity ledger, the visor the captain's terminal shows ([core-lifecycle](decisions/core-lifecycle.md)), and the commit the installed build was built from |
 | `.claude/skills/` | the skills `ops/install.sh` links in |
 
 The session-start digest lists any of the machine profile, the personal configuration, the registry, the dispatch rules, the craftsmanship rules and the three startup memory files that the home still lacks.
@@ -33,6 +33,7 @@ The session-start digest lists any of the machine profile, the personal configur
 - `notify.windowsToast: true` raises Windows notifications while the captain is quiet or away.
 - `presence.calendar: outlook` turns presence quiet during a meeting in the classic Outlook calendar (see [Memory and presence](memory-and-presence.md)).
 - `console.openSitrepAtSessionStart` opens the console's sitrep page in the browser at every new primary session, on by default; `false` switches it off, and `edi up --no-board` switches it off for one start, whatever the profile says (see [The console and research boards](console-and-boards.md)).
+- `console.wslDistribution` names the WSL distribution the core runs in, for the `file://wsl.localhost/<distribution>/<path>` address a step's "copy as address" button copies; without it the console takes WSL's `WSL_DISTRO_NAME`, and with neither it copies the plain Linux `file://<path>` address.
 
 ## The project registry
 
@@ -117,12 +118,16 @@ An effort in the file is `low`, `medium` or `high`; only the captain's word reco
 Its `edi-personality:` section holds the personality EDI speaks with: humour, formality, verbosity, warmth, directness, initiative, depth, enthusiasm and flavour, each from 1 to 5 with 3 the middle, and under `demo:` the levels a demo overrides ([personality](decisions/personality.md)).
 A scale the section leaves out takes its Balanced level, and a demo override left out is formality 4, humour 3, verbosity 3 and flavour 4.
 Without the section EDI speaks Balanced and offers the presets in the next session.
+Its `examples:` list keeps the captain's own exchanges that landed well, each with `said`, the captain's line, `fit`, the reply that fit it, `traits`, the scales it shows, `mood`, a mood of `edi-personality`'s catalogue or none, and `added`, the day it was kept; the primary adds one when the captain praises a reply, at most 20 per trait, and the hook shows one now and then.
 `edi personality` shows the personality, and `/personality` changes it in the primary session, as the console's personality desk does ([console-and-boards](console-and-boards.md)); the core rewrites only the section and keeps the rest of the file as written.
 
 ```sh
 edi personality                           # the levels in sentences and a table, the address word and how bad news is worded
 edi personality humour 2 formality 5      # changes two scales and keeps the change
 edi personality plain                     # chooses a preset: balanced, plain or demo
+edi personality example add --said 'Bet the lamp blew because of me ;)' --fit 'Only if you wired it. The fuse log names a power spike.' --trait humour
+edi personality example list              # the examples in the order kept, with the count per trait
+edi personality example forget 3          # forgets the third
 ```
 
 ## The memory files

@@ -46,6 +46,21 @@
   box-shadow: 0 0 8px var(--amber-line);
 }
 
+.sr-entry--quiet .sr-entry__title {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.sr-list__quiet-head {
+  padding: 8px 14px 4px;
+  border-top: 1px dashed var(--line-bright);
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
 .sr-entry--open {
   background: rgba(86, 200, 255, 0.025);
 }
@@ -64,57 +79,16 @@
 }
 
 .sr-entry__tick {
-  appearance: none;
-  flex: none;
-  width: 16px;
-  height: 16px;
-  margin: 2px 0 0;
-  display: grid;
-  place-items: center;
-  border: 1.5px solid var(--line-bright);
-  border-radius: 4px;
-  background: var(--panel-sunk);
-  cursor: pointer;
-  transition: border-color 120ms, background 120ms, box-shadow 120ms;
+  margin-top: 2px;
 }
 
-.sr-entry__tick::after {
-  content: "";
-  width: 8px;
-  height: 4px;
-  margin-top: -2px;
-  border-left: 2px solid var(--void);
-  border-bottom: 2px solid var(--void);
-  transform: rotate(-45deg) scale(0);
-  transition: transform 120ms;
-}
-
-.sr-entry--tickable .sr-entry__tick {
+.sr-entry--tickable .sr-tick {
   border-color: rgba(62, 224, 161, 0.7);
   box-shadow: 0 0 8px rgba(62, 224, 161, 0.25);
 }
 
-.sr-entry__tick:checked {
-  background: var(--green);
-  border-color: var(--green);
-}
-
-.sr-entry__tick:checked::after {
-  transform: rotate(-45deg) scale(1);
-}
-
-.sr-entry__tick:disabled {
-  cursor: default;
-  opacity: 0.45;
-}
-
-.sr-entry--tickable .sr-entry__tick:disabled {
+.sr-entry--tickable .sr-tick:disabled {
   opacity: 0.8;
-}
-
-.sr-entry__tick:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
 }
 
 .sr-entry__main {
@@ -275,6 +249,26 @@
 
 .sr-entry__steps {
   padding-left: 1.4em;
+}
+
+.sr-marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0 0.3ch;
+  vertical-align: middle;
+}
+
+.sr-marks__mark {
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--amber-line);
+  border-radius: 1px;
+}
+
+.sr-marks__mark--done {
+  background: var(--green);
+  border-color: var(--green);
 }
 
 @media (max-width: 560px) {

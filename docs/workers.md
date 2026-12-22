@@ -2,6 +2,7 @@
 
 A worker is a Claude Code session that does one task in its own isolated copy of the project.
 EDI dispatches it, steers it, supervises it and recovers it; the worker reports back through the `edi` command and never addresses the captain.
+Every project change is a worker's: the guard refuses the primary a write in a project's clone or an isolated copy, except in the copy of the one task the captain told it in so many words to do itself, recorded with `edi captain said --task <task> --for do-it-yourself`, taken with `edi task take` and handed over with `edi task finish` ([do-it-yourself](decisions/do-it-yourself.md)).
 
 ## Dispatch
 

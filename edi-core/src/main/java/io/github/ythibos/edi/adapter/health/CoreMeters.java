@@ -1,5 +1,7 @@
 package io.github.ythibos.edi.adapter.health;
 
+import java.lang.management.ManagementFactory;
+import java.lang.management.MemoryMXBean;
 import java.time.Duration;
 import java.util.function.Supplier;
 
@@ -23,7 +25,7 @@ public class CoreMeters {
 
     public CoreMeters(MeterRegistry registry) {
         this.registry = registry;
-        Gauge.builder(MEMORY_USED, Runtime.getRuntime(), CoreMeters::memoryInUse)
+        Gauge.builder(MEMORY_USED, ManagementFactory.getMemoryMXBean(), CoreMeters::memoryInUse)
                 .description("The memory the core holds in use, in bytes")
                 .baseUnit("bytes")
                 .register(registry);
@@ -57,7 +59,7 @@ public class CoreMeters {
         return Timer.builder(name).description(description).register(registry);
     }
 
-    private static double memoryInUse(Runtime runtime) {
-        return runtime.totalMemory() - runtime.freeMemory();
+    private static double memoryInUse(MemoryMXBean memory) {
+        return memory.getHeapMemoryUsage().getUsed();
     }
 }

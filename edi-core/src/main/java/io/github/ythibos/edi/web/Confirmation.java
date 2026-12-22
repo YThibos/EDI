@@ -10,6 +10,7 @@ import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
 import io.github.ythibos.edi.application.delivery.RecountedCosts;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.migration.AdoptedTask;
+import io.github.ythibos.edi.application.primary.TakeTaskItself.TakenTask;
 import io.github.ythibos.edi.application.task.AddedTask;
 import io.github.ythibos.edi.application.task.PromotedScout;
 import io.github.ythibos.edi.application.tracker.KeyedTask;
@@ -38,6 +39,9 @@ public sealed interface Confirmation {
     }
 
     record Noted(TaskId task) implements Confirmation {
+    }
+
+    record Retitled(Task task) implements Confirmation {
     }
 
     record Held(Task task, HoldKind kind) implements Confirmation {
@@ -113,6 +117,12 @@ public sealed interface Confirmation {
     }
 
     record Dropped(DroppedTask dropped) implements Confirmation {
+    }
+
+    record Taken(TakenTask taken) implements Confirmation {
+    }
+
+    record Finished(Task finished) implements Confirmation {
     }
 
     record Keyed(KeyedTask keyed) implements Confirmation {

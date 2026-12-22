@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -20,10 +21,12 @@ import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.task.Wait;
+import io.github.ythibos.edi.testing.PlanFixtures;
 
 class PlanStandingsTest {
 
     private static final Instant AT = Instant.parse("2026-11-24T18:00:00Z");
+    private static final Map<Integer, TaskStage> HALFWAY = Map.of(1, TaskStage.RETIRED, 2, TaskStage.LANDED, 3, TaskStage.WORKING, 4, TaskStage.CHANGING);
 
     @Test
     void leavesAPlaceForEachSliceTheCapacityAllowsBeyondThoseAtWork() {
@@ -64,6 +67,36 @@ class PlanStandingsTest {
                 List.of(new Wait(new TaskId("slice-1"), AwaitedStage.MERGED, TaskStage.QUEUED)), false);
 
         assertThat(numbers(planOf(3, held, waiting, queued(3), at(4, TaskStage.WORKING), queued(5)).eligible())).containsExactly(3, 5);
+    }
+
+    @Test
+    void countsTheSlicesThatLandedAndNamesTheOnesWorkingButNotTheOnesChanging() {
+        PlanStandings halfway = PlanFixtures.lightTheHarbour(6, HALFWAY);
+
+        assertThat(halfway.landed()).isEqualTo(2);
+        assertThat(halfway.workingSlices()).containsExactly(3);
+    }
+
+    @Test
+    void namesTheFirstSliceStillQueuedAsTheNextOne() {
+        PlanStandings halfway = PlanFixtures.lightTheHarbour(6, HALFWAY);
+
+        assertThat(halfway.nextSlice()).hasValueSatisfying(next -> assertThat(next.slice().number()).isEqualTo(5));
+    }
+
+    @Test
+    void hasNoNextSliceWhenNoneIsQueued() {
+        PlanStandings nothingQueued = PlanFixtures.lightTheHarbour(2, Map.of(1, TaskStage.RETIRED, 2, TaskStage.WORKING));
+
+        assertThat(nothingQueued.nextSlice()).isEmpty();
+    }
+
+    @Test
+    void countsSlicesByStageWithLandedAndRetiredTogether() {
+        PlanStandings halfway = PlanFixtures.lightTheHarbour(6, HALFWAY);
+
+        assertThat(halfway.slicesByStage()).containsExactly(Map.entry("queued", 2L), Map.entry("working", 1L), Map.entry("changing", 1L),
+                Map.entry("landed", 2L));
     }
 
     private static PlanStandings planOf(int capacity, SliceStanding... slices) {

@@ -125,6 +125,10 @@ public final class WorkEvents {
         return stageChanged(TaskStage.DELIVERED, TaskStage.READY, "its request is ready for review");
     }
 
+    public WorkEvents noLongerReady() {
+        return stageChanged(TaskStage.READY, TaskStage.DELIVERED, "its request is no longer ready: its checks fail on its head");
+    }
+
     public WorkEvents changing(String reason) {
         return stageChanged(TaskStage.READY, TaskStage.CHANGING, reason);
     }

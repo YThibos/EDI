@@ -100,6 +100,10 @@ class CommandsTest {
         assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/notes");
         assertThat(core.received().body()).isEqualTo("{\"note\":\"The ladder is ready.\\n\"}");
 
+        edi("", "task", "title", "fit-lamp", "Fit the brass lamp");
+        assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/title");
+        assertThat(core.received().body()).isEqualTo("{\"title\":\"Fit the brass lamp\"}");
+
         edi("", "task", "key", "fit-lamp", "SVC-40");
         assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/key");
         assertThat(core.received().body()).isEqualTo("{\"key\":\"SVC-40\"}");
@@ -107,6 +111,14 @@ class CommandsTest {
         edi("", "task", "key", "D87", "SVC-40", "--message", "8");
         assertThat(core.received().target()).isEqualTo("/api/tasks/D87/key");
         assertThat(core.received().body()).isEqualTo("{\"key\":\"SVC-40\",\"message\":8}");
+
+        edi("", "task", "take", "fit-lamp", "--category", "implementation");
+        assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/take");
+        assertThat(core.received().body()).isEqualTo("{\"category\":\"implementation\"}");
+
+        edi("", "task", "finish", "fit-lamp");
+        assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/finish");
+        assertThat(core.received().body()).isEqualTo("{}");
 
         edi("", "hold", "fit-lamp", "--kind", "deferral", "--reason", "after the storm", "--until", "2026-11-01");
         assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/hold");

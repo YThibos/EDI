@@ -23,6 +23,7 @@ import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
+import io.github.ythibos.edi.testing.MachineFixture;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.TrackerFixtures;
 import io.github.ythibos.edi.testing.WorkEvents;
@@ -85,6 +86,22 @@ class WeekOfWorkTest {
     }
 
     @Test
+    void showsNoTicketWhereTheCoreBooksNothing() throws IOException {
+        workedForTwentyMinutes("fix-lamps", "SVC-40");
+        workedForTwentyMinutes("fit-lamp", "HRN-3");
+        home.writing("config/machine.yaml", MachineFixture.LAPTOP.profile().replace("    tooling: SVC-2\n", ""));
+
+        WorkedWeek withoutAToolingTicket = home.weekOfWork().from(MONDAY);
+        home.on(MachineFixture.DESKTOP);
+        WorkedWeek withoutATracker = home.weekOfWork().from(MONDAY);
+
+        assertThat(withoutAToolingTicket.tasks()).extracting(WorkedWeek.WorkedTask::task, WorkedWeek.WorkedTask::bookedOn).containsExactlyInAnyOrder(
+                tuple(new TaskId("fix-lamps"), WorkKey.parse("SVC-40")),
+                tuple(new TaskId("fit-lamp"), null));
+        assertThat(withoutATracker.tasks()).extracting(WorkedWeek.WorkedTask::bookedOn).containsOnlyNulls();
+    }
+
+    @Test
     void startsThisWeekOnTheMondayOfTheMachinesDayAndNamesItOnEveryWeek() {
         WorkedWeek thisWeek = home.weekOfWork().thisWeek();
         WorkedWeek weekBefore = home.weekOfWork().from(MONDAY.minusWeeks(1));
@@ -133,6 +150,10 @@ class WeekOfWorkTest {
         assertThat(week.efforts()).extracting(WorkedWeek.YieldAtAnEffort::effort, WorkedWeek.YieldAtAnEffort::tasks,
                 WorkedWeek.YieldAtAnEffort::weightedWorkerTokens, WorkedWeek.YieldAtAnEffort::weightedWorkerTokensPerTask)
                 .containsExactly(tuple("high", 1, 2_375_000L, 2_375_000L));
+    }
+
+    private void workedForTwentyMinutes(String task, String key) {
+        WorkEvents.of(home, task).dispatchedTo(1, "feature/" + key).reported(StatusState.WORKING, null, key + " started").after(Duration.ofMinutes(20));
     }
 
     private void countedInTheWeek(String task, Route route, TokenUsage workers, TokenUsage pipeline, PipelineReview review) {

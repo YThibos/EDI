@@ -24,7 +24,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 public final class StubJiraServer implements AutoCloseable {
 
-    private static final Pattern ISSUE = Pattern.compile("/rest/api/2/issue/([A-Z][A-Z0-9]*-\\d+)(/transitions|/remotelink)?");
+    private static final Pattern ISSUE = Pattern.compile("/rest/api/2/issue/([A-Z][A-Z0-9]*-\\d+)(/transitions|/remotelink|/worklog)?");
     private static final Pattern AGILE_ISSUE = Pattern.compile("/rest/agile/1.0/issue/([A-Z][A-Z0-9]*-\\d+)");
     private static final Pattern SPRINT_ISSUES = Pattern.compile("/rest/agile/1.0/sprint/(\\d+)/issue");
     private static final Pattern PROJECT_CLAUSE = Pattern.compile("project = \"([A-Z0-9]+)\"");
@@ -39,7 +39,10 @@ public final class StubJiraServer implements AutoCloseable {
     private final Map<Long, String> activeSprints = new LinkedHashMap<>();
     private final Map<String, List<String>> transitionGraph = new LinkedHashMap<>();
     private final List<String> refusedTransitionTargets = new ArrayList<>();
+    private final Map<String, List<JsonNode>> worklogs = new LinkedHashMap<>();
+    private final Map<String, Answer> failingTransitions = new LinkedHashMap<>();
     private Answer forced;
+    private Answer afterStoringTheNextWorklog;
     private int lastNumber = 100;
 
     private StubJiraServer(String token) throws IOException {
@@ -86,6 +89,18 @@ public final class StubJiraServer implements AutoCloseable {
 
     public synchronized void answersNextWith(int status, String body) {
         forced = new Answer(status, body);
+    }
+
+    public synchronized void failsTheNextTransitionTo(String target, int status, String body) {
+        failingTransitions.put(target, new Answer(status, body));
+    }
+
+    public synchronized void storesTheNextWorklogButAnswersWith(int status, String body) {
+        afterStoringTheNextWorklog = new Answer(status, body);
+    }
+
+    public synchronized List<JsonNode> worklogsOf(String key) {
+        return List.copyOf(worklogs.getOrDefault(key, List.of()));
     }
 
     public synchronized List<Exchange> exchanges() {
@@ -217,10 +232,27 @@ public final class StubJiraServer implements AutoCloseable {
         if (part == null) {
             return received.method().equals("GET") ? ok(issueNode(issue)) : new Answer(204, "");
         }
+        if (part.equals("/worklog")) {
+            return received.method().equals("GET") ? worklogsOn(key) : worklogStored(key, json.readTree(received.body()));
+        }
         if (part.equals("/remotelink")) {
             return new Answer(201, "{\"id\":1}");
         }
         return received.method().equals("GET") ? transitionsOf(issue) : transitioned(issue, json.readTree(received.body()));
+    }
+
+    private Answer worklogsOn(String key) {
+        List<JsonNode> booked = worklogs.getOrDefault(key, List.of());
+        ObjectNode page = json.createObjectNode().put("startAt", 0).put("maxResults", booked.size()).put("total", booked.size());
+        page.set("worklogs", json.createArrayNode().addAll(booked));
+        return ok(page);
+    }
+
+    private Answer worklogStored(String key, JsonNode worklog) {
+        worklogs.computeIfAbsent(key, _ -> new ArrayList<>()).add(worklog);
+        Answer stored = afterStoringTheNextWorklog == null ? new Answer(201, "{\"id\":1}") : afterStoringTheNextWorklog;
+        afterStoringTheNextWorklog = null;
+        return stored;
     }
 
     private Answer transitionsOf(StubIssue issue) {
@@ -252,6 +284,9 @@ public final class StubJiraServer implements AutoCloseable {
         String id = body.path("transition").path("id").asString();
         if (refusedTransitionTargets.contains(id)) {
             return new Answer(400, "{\"errorMessages\":[\"Transition " + id + " is not valid for this issue\"]}");
+        }
+        if (failingTransitions.containsKey(id)) {
+            return failingTransitions.remove(id);
         }
         String next = transitionGraph.isEmpty() ? WORKFLOW.get(Integer.parseInt(id)) : id;
         issues.put(issue.key(), new StubIssue(issue.key(), issue.summary(), next, issue.sprint(), issue.issueType()));

@@ -26,6 +26,7 @@ import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
@@ -82,6 +83,24 @@ class DeliveredChangingReadyTest {
                 tuple(TaskStage.DELIVERED, "its worker reported done"),
                 tuple(TaskStage.READY, "its request is ready for review"));
         assertThat(home.fleetSnapshot().snapshot().waiting().reviews()).extracting(ready -> ready.delivery().headCommit()).containsExactly(cap);
+    }
+
+    @Test
+    void aDoneIsRefusedWhileItsRequestConflictsOrItsChecksFailAndADraftIsDeliveredOnceTheyHold() throws IOException {
+        Request lamp = draftRequest();
+        runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), true), lamp);
+        home.forge().showsTheChecksOf(lamp.address(), HeadChecks.FAILED);
+        home.forge().showsTheMergeabilityOf(lamp.address(), Mergeability.CONFLICTING);
+
+        assertThatThrownBy(() -> done(lamp)).isInstanceOf(Refusal.class)
+                .hasMessageContaining(lamp.address() + " conflicts with main; merge main into feature/HRN-3 with a merge commit")
+                .hasMessageContaining("the checks on " + lamp.address() + " fail on its head");
+        assertThat(stage()).isEqualTo(TaskStage.WORKING);
+
+        home.forge().showsTheChecksOf(lamp.address(), HeadChecks.UNDECIDED);
+        home.forge().showsTheMergeabilityOf(lamp.address(), Mergeability.MERGEABLE);
+        done(lamp);
+        assertThat(stage()).isEqualTo(TaskStage.DELIVERED);
     }
 
     @Test

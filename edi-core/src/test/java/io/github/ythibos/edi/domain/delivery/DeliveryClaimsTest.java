@@ -53,6 +53,32 @@ class DeliveryClaimsTest {
     }
 
     @Test
+    void handsOverADraftOrAReadyRequestWhoseChecksAreGreenOrPendingAndThatMerges() {
+        assertThat(handedOver(true, HeadChecks.UNDECIDED, Mergeability.UNDECIDED).gapsAsTheHandOverOf(BRANCH, MAIN, HEAD)).isEmpty();
+        assertThat(handedOver(false, HeadChecks.PASSED, Mergeability.MERGEABLE).gapsAsTheHandOverOf(BRANCH, MAIN, HEAD)).isEmpty();
+    }
+
+    @Test
+    void refusesToHandOverARequestThatConflictsOrWhoseChecksFailOnItsHead() {
+        assertThat(handedOver(false, HeadChecks.FAILED, Mergeability.CONFLICTING).gapsAsTheHandOverOf(BRANCH, MAIN, HEAD)).containsExactly(
+                ADDRESS + " conflicts with main; merge main into feature/HRN-3 with a merge commit",
+                "the checks on " + ADDRESS + " fail on its head 111111111111; make them pass");
+    }
+
+    @Test
+    void handsOverAMergedRequestWhoseChecksFailedOrThatTheForgeStillShowsConflictingSinceNoNewCommitCouldMendIt() {
+        MergeRequestView merged = new MergeRequestView(ADDRESS, MergeRequestState.MERGED, false, "feature/HRN-3", "main", HEAD, HeadChecks.FAILED,
+                Mergeability.CONFLICTING, "3333", MERGED_AT);
+
+        assertThat(merged.gapsAsTheHandOverOf(BRANCH, MAIN, HEAD)).isEmpty();
+    }
+
+    @Test
+    void recordsADeliveryWhoseChecksFailOrThatConflictsSinceOnlyTheHandOverWaitsForThem() {
+        assertThat(handedOver(true, HeadChecks.FAILED, Mergeability.CONFLICTING).gapsAsTheDeliveryOf(BRANCH, MAIN, HEAD)).isEmpty();
+    }
+
+    @Test
     void takesTheOpenRequestOfABranchAsItsDeliveryAndOtherwiseItsLatestMerge() {
         MergeRequestView closed = new MergeRequestView(new MergeRequestAddress(REPOSITORY, 9), MergeRequestState.CLOSED, true, "feature/HRN-3",
                 "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
@@ -332,5 +358,9 @@ class DeliveryClaimsTest {
 
     private static OutgoingCommit commitAdding(String id, AddedLine... lines) {
         return new OutgoingCommit(id, "A <a@example.org>", "A <a@example.org>", "HRN-3 Bump the lamp", List.of("pom.xml"), List.of(lines));
+    }
+
+    private static MergeRequestView handedOver(boolean draft, HeadChecks checks, Mergeability mergeability) {
+        return new MergeRequestView(ADDRESS, MergeRequestState.OPEN, draft, "feature/HRN-3", "main", HEAD, checks, mergeability, null, null);
     }
 }

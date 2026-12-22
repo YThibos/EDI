@@ -13,6 +13,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
@@ -129,6 +131,19 @@ class JiraWalkTest {
             assertThat(stopped.because()).isEqualTo("JIRA refused the transition of SVC-41 to Merged (HTTP 400): Transition Merged is not valid for this issue");
         });
         assertThat(jira.statusOf("SVC-41")).isEqualTo("Peer Review");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"502, Bad gateway", "504, Gateway timeout"})
+    void raisesAnOutageInTheMiddleOfAWalkSoItsFollowerWalksOnFromWhereItStoppedInItsNextRound(int status, String answer) {
+        jira.failsTheNextTransitionTo("Merged", status, "{\"errorMessages\":[\"" + answer + "\"]}");
+
+        assertThatThrownBy(() -> tracker.walk(BELL, "Ready For Prd")).isInstanceOf(TrackerUnavailable.class)
+                .hasMessage("JIRA could not answer for the transition of SVC-41 to Merged (HTTP " + status + "): " + answer + ".");
+        assertThat(jira.statusOf("SVC-41")).isEqualTo("Peer Review");
+
+        assertThat(tracker.walk(BELL, "Ready For Prd"))
+                .isEqualTo(new TicketWalk.Arrived("Peer Review", List.of("Merged", "On Test", "Verified", "Ready For Prd")));
     }
 
     @Test

@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 
 public record TypedMessage(UUID session, int number, String text, Instant sentAt) implements CaptainMessage {
 
-    private static final Pattern PASTE_MARK = Pattern.compile("<(/?)pasted_content(\\s[^>]*)?>");
+    private static final Pattern PASTE_MARK = Pattern.compile("<(/?)pasted_content(\\s[^<>]*)?>");
     private static final Pattern PASTE_ID = Pattern.compile("\\sid=\"([^\"]+)\"");
     private static final String CLOSING = "/";
 
@@ -30,6 +30,10 @@ public record TypedMessage(UUID session, int number, String text, Instant sentAt
 
     @Override
     public List<MessageLine> lines() {
+        return linesOf(text);
+    }
+
+    public static List<MessageLine> linesOf(String text) {
         List<MessageLine> lines = new ArrayList<>();
         Optional<String> openPaste = Optional.empty();
         for (String line : text.lines().toList()) {

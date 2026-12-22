@@ -109,6 +109,9 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
             case RETIRED_OWING_ITS_PROMOTION -> wake.task() + " was retired on its own, " + wake.detail() + ", before its promotion was run;"
                     + " promote it with edi task promote " + wake.task() + ", one ship per slice of its plan, unless you have done so since,"
                     + " and only then tell the captain once, in your reply.";
+            case PRIMARY_TASK_CHANGING -> wake.task() + ", the task you did yourself, is changing again because " + wake.detail() + "; if the captain's"
+                    + " do-it-yourself word on it is in this session, bring its isolated copy up to date with commits on top, never by rewriting history,"
+                    + " then run edi task finish " + wake.task() + " again; otherwise hand it to a worker with edi dispatch " + wake.task() + ".";
             case FOLLOW_UP_HELD_BACK -> wake.task() + " was merged before these commits: " + wake.detail()
                     + "; I raise the decision to deliver them through a follow-up task or discard them once nothing holds it.";
             case DECISION_RAISED -> wake.task() + ": you raised " + wake.detail() + "; put it before the captain.";

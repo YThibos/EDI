@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.application.task.AddedTask;
+import io.github.ythibos.edi.application.task.NewTask;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionOption;
@@ -49,8 +50,9 @@ class WorkKeysAtIntakeTest {
     }
 
     @Test
-    void keysUnkeyedWorkOnAnEdiNativeTrackerWhateverItsTitleSays() {
-        AddedTask added = home.addTask().add(TrackerFixtures.ship("fit-lamp", "harness", "Fit the lamp the captain saw, as D103 settled", null),
+    void keysUnkeyedWorkOnAnEdiNativeTrackerWhateverItsNotesSay() {
+        NewTask lamp = TrackerFixtures.ship("fit-lamp", "harness", "Fit the lamp", null);
+        AddedTask added = home.addTask().add(new NewTask(lamp.chosenId(), lamp.intake(), "Fit the lamp the captain saw, as D103 settled.", lamp.ticket()),
                 Actor.PRIMARY);
 
         assertThat(added.ticket()).isEqualTo(Ticket.keyedOnly(WorkKey.parse("HRN-1")));

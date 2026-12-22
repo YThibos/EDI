@@ -1,8 +1,11 @@
 package io.github.ythibos.edi.domain.authority;
 
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 public enum CaptainWordAct {
     PROMOTE("promote a scout to a ship", true),
@@ -11,7 +14,10 @@ public enum CaptainWordAct {
     EFFORT_ABOVE_HIGH("run one task above high, the effort ceiling", false),
     TOUCH_A_SECRET("touch a secret", false),
     DELETE_UNLANDED_BRANCH("delete a branch that has not landed", false),
-    STOP_RUNNING_WORKERS("stop the workers that are running", false);
+    STOP_RUNNING_WORKERS("stop the workers that are running", false),
+    DO_IT_YOURSELF("do one task itself, without a worker", false);
+
+    private static final Set<CaptainWordAct> RECORDED_FOR_THEMSELVES = EnumSet.of(EFFORT_ABOVE_HIGH, DO_IT_YOURSELF);
 
     private final String sentence;
     private final boolean byAnOption;
@@ -30,10 +36,15 @@ public enum CaptainWordAct {
     }
 
     public static CaptainWordAct recordableForAWord(String word) {
-        if (!EFFORT_ABOVE_HIGH.word().equals(word)) {
-            throw new IllegalArgumentException("The captain's word is recorded for " + EFFORT_ABOVE_HIGH.word() + " alone, not " + word + ".");
-        }
-        return EFFORT_ABOVE_HIGH;
+        return RECORDED_FOR_THEMSELVES.stream()
+                .filter(act -> act.word().equals(word))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("The captain's word is recorded for " + wordsOf(RECORDED_FOR_THEMSELVES.stream(), " or ")
+                        + ", not " + word + "."));
+    }
+
+    public boolean mayBeSaidOnNoTask() {
+        return this == DO_IT_YOURSELF;
     }
 
     public String sentence() {
@@ -45,6 +56,10 @@ public enum CaptainWordAct {
     }
 
     private static String wordsOfTheActsAnOptionAuthorises() {
-        return Arrays.stream(values()).filter(act -> act.byAnOption).map(CaptainWordAct::word).collect(Collectors.joining(", "));
+        return wordsOf(Arrays.stream(values()).filter(act -> act.byAnOption), ", ");
+    }
+
+    private static String wordsOf(Stream<CaptainWordAct> acts, String between) {
+        return acts.map(CaptainWordAct::word).collect(Collectors.joining(between));
     }
 }

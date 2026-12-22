@@ -86,6 +86,7 @@ In the primary session the captain also types these commands, each a skill of th
 /demo [off]                hold present through automatic and calendar quiet for a demo; off ends it
 /stow                      curate the captain's memory within its startup budget
 /personality [settings]    show the personality EDI speaks with, or change it to a preset or new levels
+/personality keep          keep an exchange of the captain's as an example; examples lists them, forget <n> drops one
 /update                    update EDI itself
 ```
 

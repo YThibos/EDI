@@ -28,7 +28,9 @@ export function sitrepFixture(changes: Partial<Sitrep> = {}): Sitrep {
     ],
     boards: [],
     reviews: [],
-    steps: [],
+    mergedDeliveries: [],
+    tickets: [],
+    quietTickets: [],
     workerQuestions: [],
     dealtWith: {
       decisions: [
@@ -50,6 +52,7 @@ export function sitrepFixture(changes: Partial<Sitrep> = {}): Sitrep {
     ongoing: [
       { task: 'fit-lamp', key: 'EDI-31', title: 'Fit the lamp', kind: 'ship', projects: ['harness', 'garden'], state: 'working', doing: 'pipeline review', draft: null, comingBack: null, limitResetsAt: null, stoppedOnAnErrorAt: null },
     ],
+    plans: [],
     finishing: [],
     landed: [
       {

@@ -68,15 +68,17 @@ public class TaskLinksQuery {
     private TaskLinks linksOf(Task task) {
         Optional<ProjectEntry> project = task.intake().projects().stream().findFirst().flatMap(this::registered);
         Optional<RunOfRecord> run = runsOfRecord.latestOf(task.id());
+        Optional<Delivery> delivery = deliveries.of(task.id());
         return new TaskLinks(
                 task.intake().workKey() == null ? null : task.intake().workKey().toString(),
                 project.flatMap(entry -> task.intake().workKey() == null ? Optional.empty() : trackers.browseAddressOf(entry, task.intake().workKey()))
                         .orElse(null),
-                deliveries.of(task.id()).map(delivery -> requestOf(delivery, run)).orElse(null),
+                delivery.map(delivered -> requestOf(delivered, run)).orElse(null),
                 dispatches.of(task.id()).map(dispatch -> branchOf(dispatch, project)).orElse(null),
                 boards.latestOf(task.id()).map(Board::link).orElse(null),
                 pageOf(task, REPORT, "report"),
-                decisions.everyOneOfTask(task.id()).stream().map(decision -> decision.number().toString()).toList());
+                decisions.everyOneOfTask(task.id()).stream().map(decision -> decision.number().toString()).toList(),
+                delivery.flatMap(delivered -> filesAsLandedOf(delivered, project)).orElse(null));
     }
 
     private Optional<ProjectEntry> registered(ProjectName project) {
@@ -95,6 +97,10 @@ public class TaskLinksQuery {
     private static TaskLinks.Branch branchOf(Dispatch dispatch, Optional<ProjectEntry> project) {
         String branch = dispatch.branch().toString();
         return new TaskLinks.Branch(branch, project.map(ProjectEntry::forge).map(forge -> forge.repository().branchUrl(branch)).orElse(null));
+    }
+
+    private static Optional<String> filesAsLandedOf(Delivery delivery, Optional<ProjectEntry> project) {
+        return Optional.ofNullable(delivery.landedCommit()).flatMap(commit -> project.map(entry -> entry.forge().repository().filesAtUrl(commit)));
     }
 
     private String pageOf(Task task, String file, String page) {

@@ -11,6 +11,7 @@ const LAMP: TaskLinks = {
   board: 'http://127.0.0.1:4387/session/1a2b3c',
   report: '/api/tasks/fit-lamp/pages/report',
   decisions: ['D58'],
+  filesAsLanded: null,
 };
 
 describe('LinkChips', () => {
@@ -35,7 +36,7 @@ describe('LinkChips', () => {
 
   it('shows a key the tracker cannot link as plain text and leaves out every link it lacks', async () => {
     const chips = await shown({ key: 'GRD-2', tracker: null, request: null, branch: { name: 'feature/GRD-2', url: null }, board: null, report: null,
-      decisions: [] });
+      decisions: [], filesAsLanded: null });
 
     expect(Array.from(chips.querySelectorAll('.sr-chip')).map((chip) => [chip.tagName.toLowerCase(), chip.textContent?.trim()])).toEqual([
       ['span', 'GRD-2'],

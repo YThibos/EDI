@@ -101,6 +101,14 @@ public record Task(TaskId id, Intake intake, TaskStage stage, String notes, Hold
         return new Task(id, intake.keyedOn(key), stage, notes, holds, created, closed);
     }
 
+    public Task retitled(String title) {
+        refuseWhenClosed();
+        if (stage != TaskStage.QUEUED) {
+            throw new Refusal(Rule.TASK_STAGE, id + " is " + stage.word() + ", and only a task not yet dispatched takes a new title.");
+        }
+        return new Task(id, intake.retitled(title), stage, notes, holds, created, closed);
+    }
+
     public Task waitingFor(TaskId blocker) {
         refuseWhenClosed();
         if (stage != TaskStage.QUEUED) {

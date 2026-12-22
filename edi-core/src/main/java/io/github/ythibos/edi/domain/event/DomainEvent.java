@@ -56,6 +56,9 @@ public sealed interface DomainEvent {
     record TaskNoted(TaskId task, String note) implements DomainEvent {
     }
 
+    record TaskRetitled(TaskId task, String title) implements DomainEvent {
+    }
+
     record TaskHeld(TaskId task, Hold hold) implements DomainEvent {
     }
 
@@ -282,6 +285,9 @@ public sealed interface DomainEvent {
     record TaskRetiredOnItsOwn(TaskId task, String reason, boolean promotionOwed) implements DomainEvent {
     }
 
+    record PrimaryTaskChanging(TaskId task, String because) implements DomainEvent {
+    }
+
     record TaskCostRecorded(TaskId task, TaskCost cost) implements DomainEvent {
     }
 
@@ -389,6 +395,9 @@ public sealed interface DomainEvent {
     }
 
     record TicketUpdateRefused(TaskId task, WorkKey key, String update, String because) implements DomainEvent {
+    }
+
+    record WorkBooked(TaskId task, WorkKey key, long minutes, Instant from, Instant workedUntil) implements DomainEvent {
     }
 
     record StoryPushed(TaskId task, WorkKey key, String file) implements DomainEvent {

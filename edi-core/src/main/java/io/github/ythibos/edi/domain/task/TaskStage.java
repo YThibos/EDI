@@ -37,6 +37,14 @@ public enum TaskStage {
         return isOngoing() || isHandedOver();
     }
 
+    public boolean isStillToBeMerged() {
+        return this == QUEUED || isMergeable();
+    }
+
+    public boolean hasMerged() {
+        return this == MERGED || hasLanded();
+    }
+
     public boolean hasLanded() {
         return this == LANDED || this == RETIRED;
     }

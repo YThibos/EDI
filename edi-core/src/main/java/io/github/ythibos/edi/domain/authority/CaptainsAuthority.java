@@ -38,7 +38,7 @@ public final class CaptainsAuthority {
 
     public static Optional<CaptainsWord> onTheHome(CaptainWordAct act, Exchange exchange, Heard heard) {
         return latest(Stream.concat(
-                heard.words().stream().filter(Authorisation::concernsTheHome).filter(exchange::holds).map(CaptainsAuthority::said),
+                heard.words().stream().filter(Authorisation::concernsTheHome).filter(Authorisation::isGeneral).filter(exchange::holds).map(CaptainsAuthority::said),
                 chosenInADialog(exchange, heard.answers(), answer -> answer.authorisesOnTheHome(act))));
     }
 

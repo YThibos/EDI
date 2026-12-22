@@ -58,6 +58,7 @@ import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.domain.worker.WorkerLaunch;
 import io.github.ythibos.edi.domain.worker.WorkerWindow;
+import io.github.ythibos.edi.testing.ExampleHome;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.InstalledPrograms;
 import io.github.ythibos.edi.testing.Intakes;
@@ -97,7 +98,9 @@ class ApiTest {
     static void prepareTheHome() throws IOException {
         Files.createDirectories(home.resolve("config"));
         Files.writeString(home.resolve("config/projects.yaml"), Intakes.REGISTRY);
-        Files.writeString(home.resolve("config/machine.yaml"), "claude:\n  logins:\n    second: { configDirectory: " + home.resolve("logins/second") + " }\n");
+        Files.writeString(home.resolve("config/dispatch-rules.json"), ExampleHome.file("config/dispatch-rules.json"));
+        Files.writeString(home.resolve("config/machine.yaml"), "workers:\n  models:\n    - id: claude-opus-5-5\n    - id: claude-sonnet-5-5\n"
+                + "    - id: claude-haiku-5-5\n      ignoresEffort: true\nclaude:\n  logins:\n    second: { configDirectory: " + home.resolve("logins/second") + " }\n");
         for (Path login : List.of(home.resolve("claude-home/.claude"), home.resolve("logins/second"))) {
             Files.createDirectories(login);
             Files.writeString(login.resolve(CREDENTIALS), "{\"stand-in\":\"for the test only\"}\n");
@@ -515,6 +518,46 @@ class ApiTest {
     }
 
     @Test
+    void letsThePrimaryChangeTheIsolatedCopyOfATaskItTookOnTheCaptainsWordUntilTheSessionEnds() throws Exception {
+        FixtureRepository.initialise(Files.createDirectories(home.resolve("upstream/garden"))).write("README.md", "Garden.\n").commit("Start the garden")
+                .clonedInto(home.resolve("projects/garden"));
+        post("/api/tasks", "{\"id\":\"api-latch\",\"kind\":\"ship\",\"projects\":[\"garden\"],\"title\":\"Fit the latch\",\"key\":\"EDI-12\",\"base\":\"main\"}",
+                TEXT);
+        Path copy = home.resolve("worktrees/garden/api-latch");
+        String edit = "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"" + copy.resolve("latch.txt") + "\"},\"cwd\":\"" + copy + "\"}";
+        String cloneEdit = "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"" + home.resolve("projects/garden/latch.txt") + "\"},\"cwd\":\"/tmp\"}";
+        UUID primary = UUID.randomUUID();
+        primaryHook(primary, "session-start", "{}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Fit the latch yourself, EDI.\"}");
+
+        HttpResponse<String> takenWithoutTheWord = takeInSession(primary, "api-latch");
+        captainSaidInSession(primary, "{\"message\":1,\"task\":\"api-latch\",\"for\":\"do-it-yourself\"}");
+        HttpResponse<String> beforeTheTaking = primaryHook(primary, "pre-tool-use", edit);
+        HttpResponse<String> taken = takeInSession(primary, "api-latch");
+        HttpResponse<String> onTheWord = primaryHook(primary, "pre-tool-use", edit);
+        HttpResponse<String> inTheClone = primaryHook(primary, "pre-tool-use", cloneEdit);
+        HttpResponse<String> finishedEarly = send(inSession(primary, "/api/tasks/api-latch/finish", TEXT).POST(BodyPublishers.noBody()));
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+        UUID next = UUID.randomUUID();
+        primaryHook(next, "session-start", "{}");
+        HttpResponse<String> inTheNextSession = primaryHook(next, "pre-tool-use", edit);
+        primaryHook(next, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+        putAt(new TaskId("api-latch"), TaskStage.DROPPED);
+
+        assertThat(takenWithoutTheWord.statusCode()).isEqualTo(409);
+        assertThat(takenWithoutTheWord.body()).contains("do-it-yourself");
+        assertThat(beforeTheTaking.body()).contains("\"permissionDecision\":\"deny\"",
+                "The guard refuses a change to the isolated copy of api-latch under the rule guard.primary-project-change", "edi task take");
+        assertThat(taken.statusCode()).isEqualTo(200);
+        assertThat(taken.body()).startsWith("Took api-latch for the primary to do itself on the captain's word, in the isolated copy " + copy
+                + " on feature/EDI-12;").contains("edi task finish api-latch");
+        assertThat(onTheWord.statusCode()).isEqualTo(204);
+        assertThat(inTheClone.body()).contains("\"permissionDecision\":\"deny\"", "a change to the project garden");
+        assertThat(finishedEarly.statusCode()).isEqualTo(409);
+        assertThat(inTheNextSession.body()).contains("\"permissionDecision\":\"deny\"", "guard.primary-project-change");
+    }
+
+    @Test
     void refusesAWorkerAndThePrimaryTheCredentialsOfEveryClaudeLogin() throws Exception {
         String worker = workerTokenFor("api-credentials");
         UUID primary = UUID.randomUUID();
@@ -681,7 +724,7 @@ class ApiTest {
 
         assertThat(heard.statusCode()).isEqualTo(200);
         assertThat(digestIn(heard)).startsWith("The captain's message is a spark: ").contains("\nYour voice cannot be read, so tell the captain")
-                .endsWith("write a level from 1 to 5 there, or remove the edi-personality section to start from Balanced.");
+                .endsWith("write a level from 1 to 5 there, or remove the levels from the edi-personality section, keeping its examples, to start from Balanced.");
     }
 
     @Test
@@ -853,6 +896,39 @@ class ApiTest {
         assertRefusal(unknown, 400, "for is not a personality scale; the scales are humour, formality, verbosity, warmth, directness, initiative, depth,"
                 + " enthusiasm, flavour.");
         assertThat(byAWorker.statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void keepsTheCaptainsExamplesThroughALevelChangeShowsOneOnAMessageInItsMoodAndTellsEachChange() throws Exception {
+        String worker = workerTokenFor("api-examples");
+        UUID primary = UUID.randomUUID();
+        String lamp = "{\"said\":\"Bet the lamp blew because of me ;)\",\"fit\":\"Only if you wired it. The fuse log names a spike.\","
+                + "\"traits\":[\"humour\",\"warmth\"]}";
+        primaryHook(primary, "session-start", "{}");
+
+        HttpResponse<String> kept = post("/api/personality/examples", lamp, TEXT);
+        HttpResponse<String> keptAgain = post("/api/personality/examples", lamp, TEXT);
+        post("/api/personality", "{\"change\":[\"humour\",\"2\",\"formality\",\"5\"]}", TEXT);
+        HttpResponse<String> listed = get("/api/personality/examples", TEXT);
+        HttpResponse<String> shown = primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Did the kettle trip the fuse too? ;)\"}");
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+        HttpResponse<String> byAWorker = send(as(worker, "/api/personality/examples", TEXT).GET());
+        HttpResponse<String> unknown = post("/api/personality/examples", "{\"said\":\"Lamp?\",\"fit\":\"Lamp.\",\"traits\":[\"wit\"]}", TEXT);
+        HttpResponse<String> forgotten = post("/api/personality/examples/1/forget", "{}", TEXT);
+        HttpResponse<String> forgottenAgain = post("/api/personality/examples/1/forget", "{}", TEXT);
+
+        assertThat(kept.body()).isEqualTo("Kept as a humour and warmth example: humour 1 of 20, warmth 1 of 20.\n");
+        assertRefusal(keptAgain, 400, "This exchange is kept already, as example 1.");
+        assertThat(listed.body()).startsWith("The captain's examples (1)\n1. humour and warmth, teasing, kept on ")
+                .contains("\n   said: \"Bet the lamp blew because of me ;)\"\n");
+        assertThat(shown.body()).contains("One of the captain's own exchanges in this mood, a register to match and never a line to repeat:");
+        assertThat(byAWorker.statusCode()).isEqualTo(403);
+        assertRefusal(unknown, 400, "wit is not a personality scale; the scales are humour, formality, verbosity, warmth, directness, initiative, depth,"
+                + " enthusiasm, flavour.");
+        assertThat(forgotten.body()).isEqualTo("Forgot example 1, \"Bet the lamp blew because of me ;)\": humour 0 of 20, warmth 0 of 20.\n");
+        assertRefusal(forgottenAgain, 400, "No example of the captain's is kept, so there is no example 1 to forget.");
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).contains("edi-personality:\n  humour: 2\n  formality: 5\n")
+                .doesNotContain("examples:");
     }
 
     @Test
@@ -1046,11 +1122,34 @@ class ApiTest {
         assertRefusal(withoutTheWordForIt, 409, "To run one task above high, the effort ceiling, you need the captain's word on api-beacon in this session"
                 + " recorded for it: record it with edi captain said --task api-beacon --for effort-above-high --message <n>,"
                 + " or have the captain choose a dialog option that opens with effort-above-high and names api-beacon and no other task.");
-        assertRefusal(forAnotherAct, 400, "The captain's word is recorded for effort-above-high alone, not drop.");
+        assertRefusal(forAnotherAct, 400, "The captain's word is recorded for effort-above-high or do-it-yourself, not drop.");
         assertRefusal(forTheHome, 400, "The captain's word for effort-above-high is on one task or on one plan.");
         assertRefusal(withoutAReason, 400, "An override of the dispatch rules records the captain's reason for it.");
         assertRefusal(beyondTheHarness, 400, "Effort is low, medium or high, and high is the ceiling, so not ultra;"
                 + " only the captain's word for one task lifts that task to xhigh or max.");
+    }
+
+    @Test
+    void recordsTheCaptainsWordToDoOneTaskWithoutAWorkerOnTheTaskOrOnNoTaskButNeverOnAPlan() throws Exception {
+        post("/api/tasks", "{\"id\":\"api-hinge\",\"kind\":\"ship\",\"projects\":[\"harness\"],\"title\":\"Oil the hinge\",\"key\":\"HRN-9\"}", TEXT);
+        post("/api/plans", """
+                {"key":"HRN-70","title":"Light the quay","project":"harness","report":"docs/research/HRN-70-plan.md","decision":"D45",
+                 "capacity":1,"slices":[{"number":1,"title":"Fit the quay lamp","category":"implementation","key":"HRN-71"}]}""", TEXT);
+        UUID primary = UUID.randomUUID();
+        primaryHook(primary, "session-start", "{}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Oil the hinge yourself, EDI.\"}");
+
+        HttpResponse<String> onTheTask = captainSaidInSession(primary, "{\"message\":1,\"task\":\"api-hinge\",\"for\":\"do-it-yourself\"}");
+        HttpResponse<String> onNoTask = captainSaidInSession(primary, "{\"message\":1,\"for\":\"do-it-yourself\"}");
+        HttpResponse<String> onAPlan = captainSaidInSession(primary, "{\"message\":1,\"plan\":\"HRN-70\",\"for\":\"do-it-yourself\"}");
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(onTheTask.statusCode()).isEqualTo(200);
+        assertThat(onTheTask.body()).isEqualTo("Recorded the captain's word to do api-hinge without a worker, until it is done or dropped or this session ends:"
+                + " \"Oil the hinge yourself, EDI.\"\n");
+        assertThat(onNoTask.body()).isEqualTo("Recorded the captain's word to do the work it names without a worker, for this session:"
+                + " \"Oil the hinge yourself, EDI.\"\n");
+        assertRefusal(onAPlan, 400, "The captain's word for do-it-yourself is on one task or on none, never on a plan.");
     }
 
     @Test
@@ -1096,6 +1195,11 @@ class ApiTest {
 
     private static HttpResponse<String> captainSaidInSession(UUID session, String said) throws Exception {
         return send(inSession(session, "/api/captain/said", TEXT).header("Content-Type", JSON).POST(BodyPublishers.ofString(said)));
+    }
+
+    private static HttpResponse<String> takeInSession(UUID session, String task) throws Exception {
+        return send(inSession(session, "/api/tasks/" + task + "/take", TEXT).header("Content-Type", JSON)
+                .POST(BodyPublishers.ofString("{\"category\":\"implementation\"}")));
     }
 
     private static HttpResponse<String> dispatchInSession(UUID session, String task, String effort, String reason) throws Exception {

@@ -164,6 +164,40 @@ describe('TaskPanel', () => {
     expect(panel.querySelector('.sr-task__body .sr-empty')?.textContent).toBe('fit-lamp has no report yet.');
   });
 
+  it('names the tab it shows in its address, so the address opens the task on that tab', async () => {
+    const page = await opened('/task/fit-lamp');
+    const panel = page.querySelector('app-task-panel') as HTMLElement;
+
+    tab(panel, 'Brief').click();
+    await settled();
+    http.expectOne('/api/tasks/fit-lamp/pages/brief').flush('<html><body><h1>Fit the lamp</h1></body></html>');
+    await settled();
+
+    expect(TestBed.inject(Location).path()).toBe('/task/fit-lamp/brief');
+    expect(tab(panel, 'Brief').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('opens a task on its note at the heading its address names, and keeps a link within the note on the panel', async () => {
+    const shownHeadings: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      shownHeadings.push(this.id);
+    };
+    const page = await opened('/task/fit-lamp/report#the-lamps');
+    http.expectOne('/api/tasks/fit-lamp/pages/report').flush('<html><body><h1 id="delivery-note">Delivery note</h1><p><a href="#delivery-note">top</a></p>'
+      + '<h2 id="the-lamps">The lamps</h2></body></html>');
+    await settled();
+    const panel = page.querySelector('app-task-panel') as HTMLElement;
+
+    (panel.querySelector('.sr-task__page a') as HTMLAnchorElement).click();
+    await settled();
+
+    expect(tab(panel, 'Report').getAttribute('aria-pressed')).toBe('true');
+    expect(panel.querySelector('.sr-task__page h2')?.id).toBe('the-lamps');
+    expect(shownHeadings).toEqual(['the-lamps', 'delivery-note']);
+    expect(TestBed.inject(Location).path(true)).toBe('/task/fit-lamp/report#delivery-note');
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
   it('lists the answered board rounds from the read-only board endpoint', async () => {
     const page = await opened('/task/fit-lamp');
     const panel = page.querySelector('app-task-panel') as HTMLElement;

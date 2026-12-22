@@ -21,6 +21,8 @@ import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.Worker;
+import io.github.ythibos.edi.testing.MachineFixture;
+import io.github.ythibos.edi.testing.Stages;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
@@ -117,7 +119,7 @@ class DoneNeedsItsDeliveryNoteTest {
                 "step 4 after the merge names `docs/notes/the-store.md` outside a link, so link to the document with a link that opens",
                 "step 5 after the merge links to `#checks`, which no heading of this note has, so link to one of the note's headings, `#after-the-merge`",
                 "step 6 after the merge repeats step 1, so drop it",
-                "step 7 after the merge repeats the open step `step:hang-lamp:1` of another task on the same work key or in the same plan, so drop it")
+                "step 7 after the merge repeats the open step `step:hang-lamp:1` of another slice of its ticket, or on an evergreen key another task on that key, so drop it")
                 .message().doesNotContain("step 8");
         assertThat(home.eventTypesOf(LAMP)).endsWith("DeliveryRefused");
     }
@@ -140,6 +142,18 @@ class DoneNeedsItsDeliveryNoteTest {
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");
 
         assertThat(home.deliveries().of(LAMP)).isPresent();
+    }
+
+    @Test
+    void refusesADoneRepeatingAnOpenStepOfAnotherTaskOnItsEvergreenKey() throws IOException {
+        home.writing("config/machine.yaml", MachineFixture.LAPTOP.profile().replace("tooling: SVC-2", "tooling: HRN-3"));
+        home.storing(List.of(Stages.retired(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3"), TestHome.START)));
+        home.events().record(new StepsAfterLandingListed(new TaskId("hang-lamp"), List.of(WrittenStep.unmarked("Restart the gateway on the test server.")),
+                List.of()), Actor.CORE, home.clock().now());
+        writeTheNote("## After the merge\n\n1. Do: restart the gateway on the test   server.\n");
+
+        assertThat(report()).isInstanceOf(Refusal.class).hasMessageContaining(
+                "step 1 after the merge repeats the open step `step:hang-lamp:1` of another slice of its ticket, or on an evergreen key another task on that key");
     }
 
     private Throwable report() {

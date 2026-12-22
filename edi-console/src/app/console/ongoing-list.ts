@@ -2,8 +2,9 @@ import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { projectsOf } from './projects';
-import { OngoingTask, TaskLinks, WorkerQuestion } from './sitrep';
+import { OngoingPlan, OngoingTask, TaskLinks, WorkerQuestion } from './sitrep';
 import { LinkChips } from './link-chips';
+import { PlanRow } from './plan-row';
 import { shipTime } from './stardate';
 import { toneOf } from './tone';
 import { askedOfMe, questionsByTask } from './worker-questions';
@@ -12,11 +13,12 @@ const STOPPED_ON_AN_ERROR = 'stopped on an error';
 
 @Component({
   selector: 'app-ongoing-list',
-  imports: [RouterLink, LinkChips],
+  imports: [RouterLink, LinkChips, PlanRow],
   templateUrl: './ongoing-list.html',
 })
 export class OngoingList {
   readonly tasks = input.required<OngoingTask[]>();
+  readonly plans = input<OngoingPlan[]>([]);
   readonly links = input<Record<string, TaskLinks>>({});
   readonly workerQuestions = input<WorkerQuestion[]>([]);
   readonly zone = input('');
