@@ -1,5 +1,8 @@
 package io.github.ythibos.edi.application.visor;
 
+import static java.util.function.Predicate.not;
+
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -16,9 +19,12 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.store.EventRecorded;
-import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.adapter.visor.VisorFile;
+import io.github.ythibos.edi.application.delivery.ObservePipelines;
+import io.github.ythibos.edi.application.delivery.RunsOfRecord;
 import io.github.ythibos.edi.application.fleet.FleetSnapshotQuery;
+import io.github.ythibos.edi.application.worker.WorkerList;
+import io.github.ythibos.edi.application.worker.WorkerListQuery;
 import io.github.ythibos.edi.domain.visor.Visor;
 import io.github.ythibos.edi.domain.worker.Worker;
 
@@ -28,15 +34,20 @@ public class ShowTheVisor implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(ShowTheVisor.class);
 
     private final FleetSnapshotQuery fleet;
-    private final WorkerStore workers;
+    private final WorkerListQuery workers;
+    private final RunsOfRecord runsOfRecord;
+    private final ObservePipelines pipelines;
     private final VisorFile file;
     private final TransactionTemplate transaction;
     private final ExecutorService runs = Executors.newVirtualThreadPerTaskExecutor();
     private boolean coreStopped;
 
-    public ShowTheVisor(FleetSnapshotQuery fleet, WorkerStore workers, VisorFile file, TransactionTemplate transaction) {
+    public ShowTheVisor(FleetSnapshotQuery fleet, WorkerListQuery workers, RunsOfRecord runsOfRecord, ObservePipelines pipelines, VisorFile file,
+            TransactionTemplate transaction) {
         this.fleet = fleet;
         this.workers = workers;
+        this.runsOfRecord = runsOfRecord;
+        this.pipelines = pipelines;
         this.file = file;
         this.transaction = transaction;
     }
@@ -52,14 +63,19 @@ public class ShowTheVisor implements AutoCloseable {
     }
 
     @Scheduled(fixedDelay = 10, initialDelay = 10, timeUnit = TimeUnit.SECONDS)
+    public void followTheFleet() {
+        attempt("read the pipelines of its idle workers", this::readThePipelinesOfTheIdleWorkers);
+        show();
+    }
+
     public void show() {
-        tryToShow(this::showWhatTheFleetCalls);
+        attempt("be shown", this::showWhatTheFleetCalls);
     }
 
     @EventListener(ContextClosedEvent.class)
     public synchronized void coreStopping() {
         coreStopped = true;
-        tryToShow(() -> file.show(Visor.IDLE));
+        attempt("be shown", () -> file.show(Visor.IDLE));
     }
 
     @Override
@@ -67,12 +83,25 @@ public class ShowTheVisor implements AutoCloseable {
         runs.close();
     }
 
-    private void tryToShow(Runnable showing) {
+    private static void attempt(String part, Runnable work) {
         try {
-            showing.run();
-        } catch (RuntimeException unwritten) {
-            LOG.warn("The visor could not be shown: {}", unwritten.getMessage());
+            work.run();
+        } catch (RuntimeException failed) {
+            LOG.warn("The visor could not {}: {}", part, failed.getMessage());
         }
+    }
+
+    private void readThePipelinesOfTheIdleWorkers() {
+        workersStillServing().stream()
+                .filter(not(Worker::isBusy))
+                .forEach(idle -> pipelines.observeAfreshThePipelineOf(idle.id().task()));
+    }
+
+    private List<Worker> workersStillServing() {
+        return workers.serving().entries().stream()
+                .filter(serving -> serving.health().stillServes())
+                .map(WorkerList.Entry::worker)
+                .toList();
     }
 
     private synchronized void showWhatTheFleetCalls() {
@@ -83,10 +112,18 @@ public class ShowTheVisor implements AutoCloseable {
 
     private Visor visorOfTheFleet() {
         int waitingOnTheCaptain = fleet.snapshot().waiting().count();
-        return Visor.showing(waitingOnTheCaptain, busyWorkers());
+        return Visor.showing(waitingOnTheCaptain, workersAtWork());
     }
 
-    private int busyWorkers() {
-        return (int) transaction.execute(_ -> workers.serving()).stream().filter(Worker::isBusy).count();
+    private int workersAtWork() {
+        return (int) workersStillServing().stream().filter(this::isAtWork).count();
+    }
+
+    private boolean isAtWork(Worker worker) {
+        return worker.isBusy() || hasAValidationAtWork(worker);
+    }
+
+    private boolean hasAValidationAtWork(Worker worker) {
+        return Boolean.TRUE.equals(transaction.execute(_ -> runsOfRecord.isAtWorkFor(worker.id().task())));
     }
 }

@@ -138,6 +138,11 @@ public record Validation(
     }
 
     @Override
+    public boolean isAtWork() {
+        return isRunning();
+    }
+
+    @Override
     public boolean stillChanges(Delivery request) {
         return !passedAt(request.headCommit());
     }

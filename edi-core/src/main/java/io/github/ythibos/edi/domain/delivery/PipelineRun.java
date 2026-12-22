@@ -31,6 +31,11 @@ public record PipelineRun(String id, String status, String step, boolean stopped
     }
 
     @Override
+    public boolean isAtWork() {
+        return isRunning() && !onlyWatchesPassedChecks();
+    }
+
+    @Override
     public boolean stillChanges(Delivery request) {
         return isRunning() ? isAtWork() : failedInAStepOfItsOwn() && !request.checksPassed();
     }
@@ -87,10 +92,6 @@ public record PipelineRun(String id, String status, String step, boolean stopped
     public String inTheWorkerDetail() {
         String atItsStep = step == null ? "" : " at its " + step + " step";
         return "Pipeline: run " + id + atItsStep + ", " + status + ".";
-    }
-
-    private boolean isAtWork() {
-        return isRunning() && !onlyWatchesPassedChecks();
     }
 
     private boolean onlyWatchesPassedChecks() {

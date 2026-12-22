@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.Delivery;
@@ -202,6 +204,17 @@ class ValidationTest {
         return Delivery.of(new TaskId("fit-lamp"), view, new BaseBranch("main"), START);
     }
 
+    @ParameterizedTest
+    @CsvSource({ "RUNNING, true", "AWAITING_THE_WORKER, false", "AWAITING_THE_CAPTAIN, false", "PASSED, false", "FAILED, false", "SUPERSEDED, false" })
+    void isAtWorkOnlyWhileItRuns(ValidationOutcome outcome, boolean atWork) {
+        assertThat(validationIn(outcome).isAtWork()).isEqualTo(atWork);
+    }
+
+    @Test
+    void noValidationYetIsNeverAtWork() {
+        assertThat(new NoValidationYet(new TaskId("fit-lamp")).isAtWork()).isFalse();
+    }
+
     private static Validation validationWith(ValidationStage verify) {
         return validationWith(verify, true);
     }
@@ -209,5 +222,11 @@ class ValidationTest {
     private static Validation validationWith(ValidationStage verify, boolean publishes) {
         return new Validation(new ValidationId(7), new TaskId("fit-lamp"), "2222", new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."),
                 ValidationRole.SHADOW, publishes, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(verify), ValidationOutcome.RUNNING, START);
+    }
+
+    private static Validation validationIn(ValidationOutcome outcome) {
+        return new Validation(new ValidationId(7), new TaskId("fit-lamp"), "2222", new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."),
+                ValidationRole.RECORD, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of())), outcome,
+                START);
     }
 }

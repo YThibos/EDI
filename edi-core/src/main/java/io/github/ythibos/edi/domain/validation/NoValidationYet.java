@@ -19,6 +19,11 @@ public record NoValidationYet(TaskId task) implements RunOfRecord {
     }
 
     @Override
+    public boolean isAtWork() {
+        return false;
+    }
+
+    @Override
     public boolean stillChanges(Delivery request) {
         return true;
     }

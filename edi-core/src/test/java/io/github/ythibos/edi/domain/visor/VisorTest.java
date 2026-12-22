@@ -15,8 +15,8 @@ class VisorTest {
             "1, 0, QUESTION",
             "1, 1, QUESTION",
             "4, 2, QUESTION" })
-    void showsTheQuestionOverTheWorkAndTheWorkOverTheIdle(int waitingOnTheCaptain, int busyWorkers, Visor shown) {
-        assertThat(Visor.showing(waitingOnTheCaptain, busyWorkers)).isEqualTo(shown);
+    void showsTheQuestionOverTheWorkAndTheWorkOverTheIdle(int waitingOnTheCaptain, int workersAtWork, Visor shown) {
+        assertThat(Visor.showing(waitingOnTheCaptain, workersAtWork)).isEqualTo(shown);
     }
 
     @ParameterizedTest

@@ -69,6 +69,10 @@ public class ObservePipelines {
         }
     }
 
+    public void observeAfreshThePipelineOf(TaskId task) {
+        observeAfresh(transaction.execute(_ -> context.of(task)));
+    }
+
     private List<Workplace> workplacesWithAPipeline() {
         return transaction.execute(_ -> workers.serving().stream()
                 .map(worker -> context.of(worker.id().task()))
