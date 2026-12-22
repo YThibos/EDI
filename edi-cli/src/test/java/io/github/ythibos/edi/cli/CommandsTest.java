@@ -124,6 +124,10 @@ class CommandsTest {
         assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/hold");
         assertThat(core.received().body()).isEqualTo("{\"kind\":\"deferral\",\"reason\":\"after the storm\",\"until\":\"2026-11-01\"}");
 
+        edi("", "hold", "order-lens", "--kind", "outside", "--on", "the harbour board", "--reason", "the permit for the new lens");
+        assertThat(core.received().target()).isEqualTo("/api/tasks/order-lens/hold");
+        assertThat(core.received().body()).isEqualTo("{\"kind\":\"outside\",\"on\":\"the harbour board\",\"reason\":\"the permit for the new lens\"}");
+
         edi("", "release", "fit-lamp");
         assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/release");
         assertThat(core.received().body()).isEqualTo("{}");
