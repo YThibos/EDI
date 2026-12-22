@@ -10,8 +10,10 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,7 +40,9 @@ class PrimaryTerminalTitleTest {
     private static final String SESSION = "edi-261222-2100";
     private static final String OTHER_SESSION = "scratch";
     private static final String REPLACEMENT = "claude";
+    private static final String SENTINEL = "sentinel";
     private static final String TITLE_CHANGED = "titled";
+    private static final String TITLES_CARRIED = "@titles";
     private static final String SESSION_START_PAYLOAD = "{\"hook_event_name\":\"SessionStart\",\"source\":\"startup\"}";
 
     @RegisterExtension
@@ -64,7 +68,8 @@ class PrimaryTerminalTitleTest {
         started = true;
         assertThat(run(inTheTerminal("new-session", "-d", "-s", "terminal", "-x", "100", "-y", "30", "sleep", "600")).exitCode()).isZero();
         assertThat(run(inTheTerminal("set-option", "-g", "remain-on-exit", "on")).exitCode()).isZero();
-        assertThat(run(inTheTerminal("set-hook", "-g", "pane-title-changed", "wait-for -S " + TITLE_CHANGED)).exitCode()).isZero();
+        assertThat(run(inTheTerminal("set-hook", "-g", "pane-title-changed",
+                "set-option -gaF " + TITLES_CARRIED + " ' #{pane_title}' ; wait-for -S " + TITLE_CHANGED)).exitCode()).isZero();
     }
 
     @AfterEach
@@ -126,8 +131,9 @@ class PrimaryTerminalTitleTest {
         replaceTheTerminalTitle();
 
         assertThat(hook(Map.of("EDI_HOME", home.toString()), "session-start", SESSION_START_PAYLOAD)).isZero();
+        sendTheSentinelTitleThroughThePrimaryPane();
 
-        assertThat(theTerminalTitle()).isEqualTo(REPLACEMENT);
+        assertThat(theTitlesTheTerminalCarried()).endsWith(REPLACEMENT, SENTINEL);
     }
 
     @Test
@@ -141,8 +147,9 @@ class PrimaryTerminalTitleTest {
         worker.put("EDI_TOKEN_FILE", home.resolve("state/core.token").toString());
 
         assertThat(hook(worker, "session-start", SESSION_START_PAYLOAD)).isZero();
+        sendTheSentinelTitleThroughThePrimaryPane();
 
-        assertThat(theTerminalTitle()).isEqualTo(REPLACEMENT);
+        assertThat(theTitlesTheTerminalCarried()).endsWith(REPLACEMENT, SENTINEL);
     }
 
     private PrimaryLaunch launch() {
@@ -192,6 +199,17 @@ class PrimaryTerminalTitleTest {
         if (!waiting.waitFor(Math.max(1, giveUp - System.nanoTime()), TimeUnit.NANOSECONDS)) {
             waiting.destroyForcibly();
         }
+    }
+
+    private void sendTheSentinelTitleThroughThePrimaryPane() throws Exception {
+        assertThat(run(inThePrimaryServer("set-option", "-p", "-t", SESSION, "allow-passthrough", "on")).exitCode()).isZero();
+        String tty = run(inThePrimaryServer("display-message", "-p", "-t", SESSION, "#{pane_tty}")).output().strip();
+        Files.writeString(Path.of(tty), "\u001bPtmux;\u001b\u001b]0;" + SENTINEL + "\u0007\u001b\\", StandardOpenOption.WRITE);
+        awaitTheTerminalTitle(SENTINEL);
+    }
+
+    private List<String> theTitlesTheTerminalCarried() throws Exception {
+        return Arrays.asList(run(inTheTerminal("show-options", "-gv", TITLES_CARRIED)).output().strip().split(" "));
     }
 
     private Map<String, String> inThePrimaryPane() throws Exception {

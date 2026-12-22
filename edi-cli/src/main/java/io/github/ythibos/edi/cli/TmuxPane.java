@@ -41,8 +41,8 @@ record TmuxPane(String socket, String pane) {
         return answerTo("display-message", "-p", "-t", pane, WIDTH_FORMAT).map(TmuxPane::columnsIn).orElse(OptionalInt.empty());
     }
 
-    boolean carrySessionNameAsTerminalTitle() {
-        return answerTo("display-message", "-p", "-t", pane, TTY_AND_SESSION_FORMAT).flatMap(TmuxPane::ttyAndSessionIn).map(this::titledTerminalOf).orElse(false);
+    void carrySessionNameAsTerminalTitle() {
+        answerTo("display-message", "-p", "-t", pane, TTY_AND_SESSION_FORMAT).flatMap(TmuxPane::ttyAndSessionIn).ifPresent(this::titleTheTerminal);
     }
 
     private static boolean isBlank(String value) {
@@ -94,17 +94,16 @@ record TmuxPane(String socket, String pane) {
         return usable ? Optional.of(new TtyAndSession(answer.substring(0, separator), session)) : Optional.empty();
     }
 
-    private boolean titledTerminalOf(TtyAndSession titled) {
-        return answerTo("set-option", "-p", "-t", pane, "allow-passthrough", "on").isPresent()
-                && written(titled.tty(), passedThroughToTheOuterTerminal(titled.session()));
+    private void titleTheTerminal(TtyAndSession titled) {
+        if (answerTo("set-option", "-p", "-t", pane, "allow-passthrough", "on").isPresent()) {
+            write(titled.tty(), passedThroughToTheOuterTerminal(titled.session()));
+        }
     }
 
-    private static boolean written(String tty, String text) {
+    private static void write(String tty, String text) {
         try (OutputStream terminal = Files.newOutputStream(Path.of(tty), StandardOpenOption.WRITE)) {
             terminal.write(text.getBytes(StandardCharsets.UTF_8));
-            return true;
-        } catch (IOException unwritable) {
-            return false;
+        } catch (IOException _) {
         }
     }
 
