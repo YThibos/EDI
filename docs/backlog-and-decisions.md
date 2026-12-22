@@ -71,7 +71,7 @@ A running ship's decision waits in the console and reaches the captain in a roun
 
 ## Reports
 
-One fleet snapshot sorts the open work into what waits on the captain, ongoing, finishing, parked and queued work, and `edi sitrep` prints it as the boxed captain report ([captain-report](decisions/captain-report.md)).
+One fleet snapshot sorts the open work into what waits on the captain, what is at work, what waits on others, what stands still, research done and what is charted next, and `edi sitrep` prints it as the boxed captain report ([captain-report](decisions/captain-report.md)).
 The chat carries no report: the primary's reply says what the turn changed for the captain and what it needs, and the sitrep page is where the captain reads every open entry ([chat-and-sitrep](decisions/chat-and-sitrep.md)).
 What waits on the captain is every open decision, whatever holds or blocks its task, every research board with questions or bound decisions he has not answered, and every request ready for his review; the report and the sitrep page both show them under "Needs your decision" ([fleet-snapshot](decisions/fleet-snapshot.md)).
 A task that is dropped or finished no longer blocks any other task ([task-intake](decisions/task-intake.md)).

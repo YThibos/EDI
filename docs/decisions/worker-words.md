@@ -18,7 +18,7 @@ Every model-visible output that carries worker-authored text builds it through `
 
 - `WakeRule` for the status, pause and unanswered-question wakes, and for each commit subject of the held-back follow-up wake, so the wake digest (`WakeDigestText`) prints the key, then the quoted words;
 - `WaitingWords.workerAsks` for the question row of the `Waiting on EDI` entry in the sitrep, which quotes the question's first twelve words;
-- `FinishingTask` and `LandedWork.findings` for each commit subject that has not landed, which the `edi cleanup` refusal, the stored cleanup refusal, the sitrep and the session-start digest show, and which the console's finishing list therefore shows marked too;
+- `FinishingTask` and `LandedWork.findings` for each commit subject that has not landed, which the `edi cleanup` refusal, the stored cleanup refusal, the sitrep and the session-start digest show, and which the console's standing still list therefore shows marked too;
 - the introspect skill's timeline, and the gardening skill's slip evidence drawn from it, for each status a worker reported, which repeats the same marking in its own `workerWords` because it is a Node script that cannot call the Java class;
 - `WorkerListText.lastStatusOf` for `edi worker list`, the session-start digest and the outage list, `edi worker show` (`WorkerDetailText`) for the whole last status, and `OpenWorkerQuestionsText` for `edi health`.
 

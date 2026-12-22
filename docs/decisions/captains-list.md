@@ -43,9 +43,9 @@ Whichever tick closes a delivery's last open step also ticks its merged request 
 The captain ticks on the page through `POST /api/calls/{call}/tick`; the primary ticks with `edi tick <call>` only with the captain's words cited, as an answer in the chat is.
 V35 ticks everything already dealt with when it runs, so only what is dealt with afterwards waits for a tick.
 `DealtWith` reads the store with each snapshot, so the page, `edi sitrep` and every browser agree; the boxed captain report lists the entries under `DEALT WITH, WAITING FOR YOUR TICK` by their call ([captain-report](captain-report.md)).
-When nothing waits and nothing is left to tick, the block shrinks to a strip that says everything is ticked off, and ongoing takes the room ([console-look](console-look.md)).
-A changing request is ongoing work marked as coming back to the captain when it is ready, and a worker's question to EDI shows under its task's row in Ongoing or Finishing ([fleet-snapshot](fleet-snapshot.md)); neither is an entry.
-While workers stand still on a usage limit (`Worker.limitPark`), the document carries `usageLimit` with the earliest reset and the tasks that wait for it, the page names the moment in the machine's zone above the glance, each stopped task reads `usage limit` under ongoing with its reset, and the notice goes once a prompt reaches the worker again.
+When nothing waits and nothing is left to tick, the block shrinks to a strip that says everything is ticked off, and at work takes the room ([console-look](console-look.md)).
+A changing request is ongoing work marked as coming back to the captain when it is ready, and a worker's question to EDI shows under its task's row in At work or Standing still ([fleet-snapshot](fleet-snapshot.md)); neither is an entry.
+While workers stand still on a usage limit (`Worker.limitPark`), the document carries `usageLimit` with the earliest reset and the tasks that wait for it, the page names the moment in the machine's zone above the glance, each stopped task reads `usage limit` under standing still with its reset, and the notice goes once a prompt reaches the worker again.
 
 ## Why
 
