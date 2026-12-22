@@ -324,7 +324,7 @@ class DecisionsAndReportingTest {
 
             assertThat(report).contains("NEEDS YOUR DECISION ══ 1 open", "║  Ready for your review: Work on fit-lamp - " + REQUEST + "\n");
             assertThat(onTheConsole).containsExactly(new ConsoleSitrep.Review("fit-lamp", "Work on fit-lamp", List.of("harness"), REQUEST, null,
-                    new ConsoleSitrep.AfterLanding(List.of(), null)));
+                    new ConsoleSitrep.AfterLanding(List.of(), null), null));
             assertThat(merged).contains("nothing open").doesNotContain("Ready for your review");
         }
 

@@ -14,6 +14,7 @@ const MERGED_LAMP: FinishingTask = {
   note: null,
   notLanded: '1 commit not landed: commit b30e15a9f1c2 "Amend the lamp\'s record"',
   draft: null,
+  stoppedOnAnErrorAt: null,
 };
 
 const LANDED_HORN: FinishingTask = { ...MERGED_LAMP, task: 'tune-horn', key: null, title: 'Tune the horn', state: 'landed', notLanded: null };
@@ -35,6 +36,14 @@ describe('FinishingList', () => {
 
     const rows = Array.from(list.querySelectorAll('.sr-row'));
     expect(rows.map((row) => texts(row, '.sr-row__asked'))).toEqual([['waiting on me for 20 minutes: Which commit lands the record?'], []]);
+  });
+
+  it('says a finishing task whose worker stopped on an error is stopped since the local time of its stop', async () => {
+    fixture.componentRef.setInput('zone', 'Europe/Brussels');
+    const list = await listed([{ ...LANDED_HORN, state: 'delivered', stoppedOnAnErrorAt: '2026-12-03T18:35:00Z' }, MERGED_LAMP]);
+
+    const rows = Array.from(list.querySelectorAll('.sr-row'));
+    expect(rows.map((row) => texts(row, '.sr-row__error'))).toEqual([['stopped on an error since 19:35 CET'], []]);
   });
 
   async function listed(tasks: FinishingTask[]): Promise<HTMLElement> {

@@ -128,7 +128,8 @@ public class FleetSnapshotQuery {
         List<WaitingBoard> waitingBoards = waitingBoards(open);
         BoxesOfSteps boxes = boxesOfSteps(openWork);
         return new WaitingOnTheCaptain(boundToNoWaitingBoard(open, waitingBoards), waitingBoards, reviews, questionsOfWorkersAmong(inFlight, now),
-                mergedDeliveriesIn(boxes), boxes.tickets().stream().map(TicketWaiting::new).toList(), boxes.quietTickets().stream().map(TicketWaiting::new).toList());
+                mergedDeliveriesIn(boxes), boxes.tickets().stream().map(TicketWaiting::new).toList(), boxes.quietTickets().stream().map(TicketWaiting::new).toList(),
+                errorStoppedAmong(inFlight, now));
     }
 
     private BoxesOfSteps boxesOfSteps(List<Task> openWork) {
@@ -143,6 +144,18 @@ public class FleetSnapshotQuery {
     private List<Task> seedsOfTickets(List<StepsOfALanding> landings, List<Task> openWork) {
         return Stream.concat(landings.stream().filter(StepsOfALanding::waitsOnTheCaptain).map(landing -> tasks.get(landing.task())),
                 openWork.stream().filter(task -> task.stage().isStillToBeMerged())).toList();
+    }
+
+    private List<ErrorStoppedWorker> errorStoppedAmong(List<Task> inFlight, Instant now) {
+        return inFlight.stream()
+                .flatMap(task -> workers.latestOf(task.id()).filter(Worker::isStoppedOnAnError)
+                        .map(worker -> errorStopped(task, worker, now)).stream())
+                .toList();
+    }
+
+    private static ErrorStoppedWorker errorStopped(Task task, Worker worker, Instant now) {
+        Instant stoppedAt = worker.errorStop().endedAt();
+        return new ErrorStoppedWorker(task, stoppedAt, Duration.between(stoppedAt, now));
     }
 
     private DealtWith dealtWith() {

@@ -20,6 +20,7 @@ import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.BootId;
+import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -34,7 +35,7 @@ class WorkerDetailTextTest {
     private static final Instant AT = PresenterFixtures.AT;
     private static final StatusKey COLOUR = new StatusKey("lamp-colour");
 
-    private final WorkerDetailText text = new WorkerDetailText(PresenterFixtures.moments());
+    private final WorkerDetailText text = new WorkerDetailText(PresenterFixtures.healthWords(), PresenterFixtures.moments());
 
     @Test
     void showsAWorkingWorkersWholeLastStatusAndItsPipeline() {
@@ -105,6 +106,27 @@ class WorkerDetailTextTest {
                 Steers (0)
                 Pipeline: run run-8, passed.
                 """);
+    }
+
+    @Test
+    void showsAWorkerWhoseTurnEndedOnAnErrorAsStoppedOnItWithTheActThatPutsItRight() {
+        Worker stopped = launched().promptSubmitted(AT.plusSeconds(60)).stoppedOnAnError(new ErrorStop(AT.plusSeconds(120), "overloaded"));
+
+        assertThat(text.text(new WorkerDetail(stopped, List.of(), null))).isEqualTo("""
+                fit-lamp#1, implementation, on claude-opus-5-5 at high
+                State: stopped on an error since 2026-10-15 09:32 UTC (overloaded).
+                Last status: none yet.
+                Steers (0)
+                Pipeline: no run yet.
+                """);
+    }
+
+    @Test
+    void showsAWorkerStoppedOnAnErrorThatReportedSinceByItsActivityAgain() {
+        Worker reporting = launched().promptSubmitted(AT.plusSeconds(60)).stoppedOnAnError(new ErrorStop(AT.plusSeconds(120), "overloaded"))
+                .reported(new StatusReport(StatusState.WORKING, null, null, "Back at the lamp."), AT.plusSeconds(180));
+
+        assertThat(text.text(new WorkerDetail(reporting, List.of(), null))).contains("State: idle since 2026-10-15 09:32 UTC.").doesNotContain("error");
     }
 
     private static Worker launched() {

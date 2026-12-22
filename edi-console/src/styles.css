@@ -405,7 +405,8 @@ a {
 }
 
 .sr-row__back,
-.sr-row__unlanded {
+.sr-row__unlanded,
+.sr-row__error {
   color: var(--red);
 }
 

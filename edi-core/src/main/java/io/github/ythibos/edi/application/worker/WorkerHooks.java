@@ -30,6 +30,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.WorkerTurnEnded;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.rule.RuleFired;
+import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.LimitStop;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.UsageLimit;
@@ -122,8 +123,9 @@ public class WorkerHooks {
                 workers.update(worker.parkedOn(limit.get(), now));
                 events.record(new UsageLimitReached(id.task(), id, limit.get()), Actor.worker(id), now);
             } else {
-                workers.update(worker.turnEnded(now));
-                events.record(new WorkerStoppedOnAnError(id.task(), id, Objects.requireNonNullElse(error, "unknown")), Actor.worker(id), now);
+                ErrorStop stop = new ErrorStop(now, Objects.requireNonNullElse(error, "unknown"));
+                workers.update(worker.stoppedOnAnError(stop));
+                events.record(new WorkerStoppedOnAnError(id.task(), id, stop), Actor.worker(id), now);
             }
         });
         return HookAnswer.PROCEED;

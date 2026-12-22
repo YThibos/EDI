@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.application.fleet;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -42,6 +43,18 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
         return ongoingOf(task).isPresent();
     }
 
+    public Optional<OngoingTask> ongoingOf(TaskId task) {
+        return ongoing.stream().filter(standing -> standing.task().id().equals(task)).findFirst();
+    }
+
+    public boolean isStoppedOnAnError(TaskId task) {
+        return errorStopOf(task).isPresent();
+    }
+
+    public Optional<Instant> errorStopOf(TaskId task) {
+        return waiting.errorStopped().stream().filter(stopped -> stopped.task().id().equals(task)).map(ErrorStoppedWorker::stoppedAt).findFirst();
+    }
+
     public List<OngoingTask> ongoingOutsideThePlans() {
         Set<TaskId> inThePlans = slicesOfThePlans();
         return ongoing.stream().filter(standing -> !inThePlans.contains(standing.task().id())).toList();
@@ -52,8 +65,8 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
         return queued.stream().filter(task -> !inThePlans.contains(task.id())).toList();
     }
 
-    private Optional<OngoingTask> ongoingOf(TaskId task) {
-        return ongoing.stream().filter(standing -> standing.task().id().equals(task)).findFirst();
+    public List<OngoingTask> runningOutsideThePlans() {
+        return ongoingOutsideThePlans().stream().filter(standing -> !isStoppedOnAnError(standing.task().id())).toList();
     }
 
     private Set<TaskId> slicesOfThePlans() {

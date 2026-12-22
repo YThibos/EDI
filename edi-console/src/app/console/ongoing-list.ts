@@ -5,6 +5,7 @@ import { projectsOf } from './projects';
 import { OngoingPlan, OngoingTask, TaskLinks, WorkerQuestion } from './sitrep';
 import { LinkChips } from './link-chips';
 import { PlanRow } from './plan-row';
+import { STOPPED_ON_AN_ERROR, stoppedOnAnErrorSince } from './error-stop';
 import { shipTime } from './stardate';
 import { toneOf } from './tone';
 import { askedOfMe, questionsByTask } from './worker-questions';
@@ -27,7 +28,14 @@ export class OngoingList {
   protected readonly questionOf = computed(() => questionsByTask(this.workerQuestions()));
 
   protected doing(ongoing: OngoingTask): string {
-    return ongoing.limitResetsAt ? `${ongoing.doing} until ${shipTime(ongoing.limitResetsAt, this.zone())}` : ongoing.doing;
+    if (ongoing.limitResetsAt) {
+      return `${ongoing.doing} until ${shipTime(ongoing.limitResetsAt, this.zone())}`;
+    }
+    if (ongoing.stoppedOnAnErrorAt) {
+      const note = ongoing.doing.slice(STOPPED_ON_AN_ERROR.length);
+      return `${stoppedOnAnErrorSince(ongoing.stoppedOnAnErrorAt, this.zone())}${note}`;
+    }
+    return ongoing.doing;
   }
 
   protected askedOfMe(question: WorkerQuestion): string {

@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { projectsOf } from './projects';
 import { FinishingTask, TaskLinks, WorkerQuestion } from './sitrep';
 import { LinkChips } from './link-chips';
+import { stoppedOnAnErrorSince } from './error-stop';
 import { toneOf } from './tone';
 import { askedOfMe, questionsByTask } from './worker-questions';
 
@@ -17,6 +18,7 @@ export class FinishingList {
   readonly links = input<Record<string, TaskLinks>>({});
   readonly workerQuestions = input<WorkerQuestion[]>([]);
   readonly generated = input<string | null>(null);
+  readonly zone = input('');
 
   protected readonly projectsOf = projectsOf;
   protected readonly toneOf = toneOf;
@@ -24,5 +26,9 @@ export class FinishingList {
 
   protected askedOfMe(question: WorkerQuestion): string {
     return askedOfMe(question, this.generated());
+  }
+
+  protected stoppedSince(stoppedAt: string): string {
+    return stoppedOnAnErrorSince(stoppedAt, this.zone());
   }
 }

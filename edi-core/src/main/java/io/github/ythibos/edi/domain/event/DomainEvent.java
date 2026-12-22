@@ -36,6 +36,7 @@ import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.worker.DeathCause;
+import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.HeavyRun;
 import io.github.ythibos.edi.domain.worker.HeavyRuns.WorkerRun;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
@@ -147,7 +148,13 @@ public sealed interface DomainEvent {
     record WorkerTurnEnded(TaskId task, WorkerId worker) implements DomainEvent {
     }
 
-    record WorkerStoppedOnAnError(TaskId task, WorkerId worker, String error) implements DomainEvent {
+    record WorkerStoppedOnAnError(TaskId task, WorkerId worker, ErrorStop stop) implements DomainEvent {
+    }
+
+    record WorkerStillStoppedOnAnError(TaskId task, WorkerId worker, ErrorStop stop) implements DomainEvent {
+    }
+
+    record WorkerSilentSinceLaunch(TaskId task, WorkerId worker, Instant launchedAt) implements DomainEvent {
     }
 
     record WorkerRanOnAnotherLogin(TaskId task, WorkerId worker, LoginName login, String ranIn, String shouldHaveRunIn) implements DomainEvent {

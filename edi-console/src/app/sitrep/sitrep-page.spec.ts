@@ -80,7 +80,7 @@ describe('SitrepPage', () => {
               decisions: [{ number: 'D59', title: 'Which bulb?' }],
             },
           ],
-          reviews: [{ task: 'fit-lamp', title: 'Fit the lamp', projects: ['harness'], url: 'https://github.com/example-owner/harness/pull/13', afterLanding: NO_STEPS }],
+          reviews: [{ task: 'fit-lamp', title: 'Fit the lamp', projects: ['harness'], url: 'https://github.com/example-owner/harness/pull/13', afterLanding: NO_STEPS, stoppedOnAnErrorAt: null }],
         }),
       )
     ).nativeElement as HTMLElement;
@@ -171,8 +171,8 @@ describe('SitrepPage', () => {
       await rendered(
         sitrepFixture({
           finishing: [
-            { task: 'survey-lamps', key: 'EDI-40', title: 'Survey the lamps', kind: 'scout', projects: ['harness'], state: 'report ready', note: null, notLanded: null, draft: null },
-            { task: 'paint-mast', key: null, title: 'Paint the mast', kind: 'ship', projects: ['harness'], state: 'not landed', note: null, notLanded, draft: null },
+            { task: 'survey-lamps', key: 'EDI-40', title: 'Survey the lamps', kind: 'scout', projects: ['harness'], state: 'report ready', note: null, notLanded: null, draft: null, stoppedOnAnErrorAt: null },
+            { task: 'paint-mast', key: null, title: 'Paint the mast', kind: 'ship', projects: ['harness'], state: 'not landed', note: null, notLanded, draft: null, stoppedOnAnErrorAt: null },
           ],
         }),
       )
@@ -194,7 +194,7 @@ describe('SitrepPage', () => {
       await rendered(
         sitrepFixture({
           finishing: [
-            { task: 'fit-lamp', key: 'EDI-31', title: 'Fit the lamp', kind: 'ship', projects: ['harness'], state: 'delivered', note, notLanded: null, draft: null },
+            { task: 'fit-lamp', key: 'EDI-31', title: 'Fit the lamp', kind: 'ship', projects: ['harness'], state: 'delivered', note, notLanded: null, draft: null, stoppedOnAnErrorAt: null },
           ],
         }),
       )

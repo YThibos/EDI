@@ -1,7 +1,7 @@
 <div class="sr-panel">
   <div class="sr-rows">
     @for (plan of plans(); track plan.key) {
-      <app-plan-row [plan]="plan" [workerQuestions]="workerQuestions()" [generated]="generated()" />
+      <app-plan-row [plan]="plan" [workerQuestions]="workerQuestions()" [generated]="generated()" [zone]="zone()" />
     }
     @for (ongoing of tasks(); track ongoing.task) {
       <div class="sr-row">

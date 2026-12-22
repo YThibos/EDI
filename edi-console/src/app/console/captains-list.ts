@@ -7,6 +7,7 @@ import { refusalOf } from './answer-sentence';
 import { ListEntry, callOf, canBeTicked, isQuiet, opensFurther, stopsAWorker } from './captains-list-entries';
 import { ConsoleApi } from './console-api';
 import { DecisionCardView } from './decision-card';
+import { stoppedOnAnErrorSince } from './error-stop';
 import { LinkChips } from './link-chips';
 import { projectsOf } from './projects';
 import { AnsweredDecision, SettledBoard, StepAfterLanding, TaskLinks, WaitingBoard } from './sitrep';
@@ -95,6 +96,10 @@ export class CaptainsList {
 
   protected targetOf(stackedOn: string | null | undefined): string {
     return stackedOn ? ` · targets ${stackedOn}, not the base: merging it does not land the work` : '';
+  }
+
+  protected stoppedSince(stoppedAt: string): string {
+    return stoppedOnAnErrorSince(stoppedAt, this.zone());
   }
 
   protected given(answer: AnsweredDecision): string {

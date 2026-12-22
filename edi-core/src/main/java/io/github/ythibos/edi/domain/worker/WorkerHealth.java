@@ -26,6 +26,9 @@ public sealed interface WorkerHealth {
     record ContextFull(Instant since) implements WorkerHealth {
     }
 
+    record StoppedOnAnError(ErrorStop stop) implements WorkerHealth {
+    }
+
     record Stopped(Instant at) implements WorkerHealth {
     }
 

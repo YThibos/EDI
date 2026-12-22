@@ -31,6 +31,7 @@ const REVIEW_WITH_STEPS = {
   projects: ['harness'],
   url: 'https://github.com/example-owner/harness/pull/13',
   afterLanding: { steps: ['Run edi up.', 'Restart the desktop core.'], landingOrder: 'Merges after #12.' },
+  stoppedOnAnErrorAt: null,
 };
 const LAMP_STEPS: MergedDelivery = {
   call: 'steps:fit-lamp',
@@ -68,6 +69,7 @@ const REVIEW_WITHOUT_STEPS = {
   projects: ['harness'],
   url: 'https://github.com/example-owner/harness/pull/14',
   afterLanding: { steps: [], landingOrder: null },
+  stoppedOnAnErrorAt: null,
 };
 
 describe('CaptainsList', () => {
@@ -146,6 +148,18 @@ describe('CaptainsList', () => {
     const list = await listed(sitrepFixture({ decisions: [], reviews: [{ ...REVIEW_WITHOUT_STEPS, stackedOn: 'slice/buoys' }] }));
 
     expect(texts(list, '.sr-entry__sub')[0]).toBe('ready for your review · harness · targets slice/buoys, not the base: merging it does not land the work');
+  });
+
+  it('says a review whose worker stopped on an error is stopped since the local time of its stop', async () => {
+    const list = await listed(sitrepFixture({ decisions: [], reviews: [{ ...REVIEW_WITHOUT_STEPS, stoppedOnAnErrorAt: '2026-12-03T18:35:00Z' }] }));
+
+    expect(texts(list, '.sr-row__error')).toEqual(['stopped on an error since 19:35 CET']);
+  });
+
+  it('says nothing of an error stop on a review whose worker is at work', async () => {
+    const list = await listed(sitrepFixture({ decisions: [], reviews: [REVIEW_WITHOUT_STEPS] }));
+
+    expect(list.querySelector('.sr-row__error')).toBeNull();
   });
 
   it('lets the captain tick only what is dealt with, and tells the page once the tick is stored', async () => {

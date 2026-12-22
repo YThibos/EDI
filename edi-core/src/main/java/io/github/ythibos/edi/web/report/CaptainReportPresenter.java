@@ -1,5 +1,7 @@
 package io.github.ythibos.edi.web.report;
 
+import static java.util.function.Predicate.not;
+
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -124,7 +126,23 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
 
     private static ReportItem planItem(PlanStandings standings, FleetSnapshot fleet) {
         return new ReportItem(new ProjectSet(List.of(standings.plan().heading().project().value())),
-                WaitingWords.plan(standings) + changingSlices(standings, fleet));
+                WaitingWords.plan(standings, runningSlices(standings, fleet)) + errorStopsOf(standings, fleet) + changingSlices(standings, fleet));
+    }
+
+    private static List<Integer> runningSlices(PlanStandings standings, FleetSnapshot fleet) {
+        List<Integer> errorStopped = errorStoppedSlices(standings, fleet);
+        return standings.workingSlices().stream().filter(not(errorStopped::contains)).toList();
+    }
+
+    private static List<Integer> errorStoppedSlices(PlanStandings standings, FleetSnapshot fleet) {
+        return standings.slices().stream()
+                .filter(standing -> fleet.isStoppedOnAnError(standing.task().id()))
+                .map(standing -> standing.slice().number())
+                .toList();
+    }
+
+    private static String errorStopsOf(PlanStandings standings, FleetSnapshot fleet) {
+        return errorStoppedSlices(standings, fleet).stream().map(slice -> " - " + WaitingWords.sliceStoppedOnAnError(slice)).collect(Collectors.joining());
     }
 
     private static String changingSlices(PlanStandings standings, FleetSnapshot fleet) {
@@ -140,7 +158,7 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
     }
 
     private static Stream<ReportItem> ongoingTaskItems(FleetSnapshot fleet) {
-        return fleet.ongoingOutsideThePlans().stream()
+        return fleet.runningOutsideThePlans().stream()
                 .map(ongoing -> new ReportItem(ProjectSet.of(ongoing.task()),
                         WaitingWords.ongoing(ongoing.task().intake().title(), ongoing) + comingBack(fleet, ongoing)));
     }

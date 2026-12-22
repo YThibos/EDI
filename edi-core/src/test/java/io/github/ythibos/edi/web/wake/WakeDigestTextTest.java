@@ -124,6 +124,25 @@ class WakeDigestTextTest {
     }
 
     @Test
+    void tellsThePrimaryThatAWorkerStoppedOnAnErrorDoesNothingAndNamesTheStopAndTheRelaunch() {
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.STOPPED_ON_AN_ERROR, LAMP, WorkerId.first(LAMP),
+                "overloaded", RAISED))), 0, 1, 0, PRESENT, true);
+
+        assertThat(digest.text(delivery)).contains("1. fit-lamp#1's turn ended on an error at 2026-10-16 09:00 UTC (overloaded), so it does nothing and"
+                + " cannot report; edi worker stop fit-lamp, then edi worker relaunch fit-lamp puts it right, or I raise it again.\n");
+    }
+
+    @Test
+    void tellsThePrimaryHowLongAWorkerHasBeenSilentSinceItsLaunch() {
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.SILENT_SINCE_LAUNCH, LAMP, WorkerId.first(LAMP),
+                "", RAISED))), 0, 1, 0, PRESENT, true);
+
+        assertThat(digest.text(delivery)).contains("1. fit-lamp#1 has reported no status and ended no turn in the 25 minutes since its launch at"
+                + " 2026-10-16 09:00 UTC, so it may never have started its work; edi worker stop fit-lamp, then edi worker relaunch fit-lamp puts it right,"
+                + " or I raise it again.\n");
+    }
+
+    @Test
     void tellsThePrimaryToWarnTheCaptainOfHeavyRunsAtOnce() {
         WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.HEAVY_RUNS_AT_ONCE, LAMP, WorkerId.first(LAMP),
                 "a native build while tune-horn#1 runs a test run", null))), 0, 2, 0, PRESENT, true);

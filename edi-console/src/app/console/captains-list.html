@@ -55,6 +55,9 @@
             } @else if (entry.kind === 'review') {
               <div class="sr-entry__title"><a class="sr-row__open" [routerLink]="['/task', entry.review.task]">{{ entry.review.title }}</a></div>
               <div class="sr-entry__sub">ready for your review · {{ projectsOf(entry.review.projects, entry.review.task) }}{{ targetOf(entry.review.stackedOn) }}</div>
+              @if (entry.review.stoppedOnAnErrorAt; as stoppedAt) {
+                <div class="sr-entry__sub sr-row__error">{{ stoppedSince(stoppedAt) }}</div>
+              }
               <a class="sr-entry__link" [href]="entry.review.url" target="_blank" rel="noopener">{{ entry.review.url }}</a>
               <app-link-chips [links]="links()[entry.review.task]" />
             } @else if (entry.kind === 'delivery') {

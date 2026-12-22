@@ -75,10 +75,13 @@ public final class WaitingWords {
         return offTheBase(ongoing).map(note -> title + ": " + note).orElse(title);
     }
 
-    public static String plan(PlanStandings standings) {
+    public static String plan(PlanStandings standings, List<Integer> working) {
         String landed = standings.plan().key() + " plan " + standings.landed() + " of " + standings.slices().size() + " landed";
-        List<Integer> working = standings.workingSlices();
         return working.isEmpty() ? landed : landed + ", " + SliceNumbers.slices(working) + " working";
+    }
+
+    public static String sliceStoppedOnAnError(int slice) {
+        return "slice " + slice + " stopped on an error";
     }
 
     public static String doing(String activity, OngoingTask ongoing) {
@@ -116,6 +119,10 @@ public final class WaitingWords {
 
     public static String workerWaited(Duration waited) {
         return "Waiting " + forHowLong(waited);
+    }
+
+    public static String errorStopped(String task, Duration stoppedFor) {
+        return "Failed, needs EDI: " + task + " - its worker stopped on an error and does nothing - stopped " + forHowLong(stoppedFor) + " ago";
     }
 
     private static String waiting(int questions) {

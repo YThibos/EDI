@@ -248,6 +248,7 @@ import io.github.ythibos.edi.application.validation.VerifyStage;
 import io.github.ythibos.edi.application.wake.WaitForWakes;
 import io.github.ythibos.edi.application.wake.WakeStreams;
 import io.github.ythibos.edi.application.worker.OpenWorkerQuestionsQuery;
+import io.github.ythibos.edi.application.worker.RaiseWorkersAtAStandstill;
 import io.github.ythibos.edi.application.worker.RemindOfUnansweredQuestions;
 import io.github.ythibos.edi.application.worker.CheckMechanicalChange;
 import io.github.ythibos.edi.application.worker.CountRecoveryCost;
@@ -1334,6 +1335,10 @@ public final class TestHome {
 
     public NoticeMissedStops noticeMissedStops() {
         return new NoticeMissedStops(workerList(), workers, runtime, steerWorker(), events, clock, transaction);
+    }
+
+    public RaiseWorkersAtAStandstill raiseWorkersAtAStandstill() {
+        return new RaiseWorkersAtAStandstill(workerList(), events, machineProfile(), clock, transaction);
     }
 
     public RemindOfUnansweredQuestions remindOfUnansweredQuestions() {

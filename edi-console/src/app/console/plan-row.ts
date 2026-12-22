@@ -2,6 +2,7 @@ import { Component, computed, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { OngoingPlan, PlanSlice, WorkerQuestion } from './sitrep';
+import { stoppedOnAnErrorSince } from './error-stop';
 import { toneOf } from './tone';
 import { askedOfMe, questionsByTask } from './worker-questions';
 
@@ -20,6 +21,7 @@ export class PlanRow {
   readonly plan = input.required<OngoingPlan>();
   readonly workerQuestions = input<WorkerQuestion[]>([]);
   readonly generated = input<string | null>(null);
+  readonly zone = input('');
 
   protected readonly open = signal(false);
   protected readonly toneOf = toneOf;
@@ -29,6 +31,11 @@ export class PlanRow {
       .join(' · '),
   );
   protected readonly landed = computed(() => this.plan().stages.find((stage) => stage.stage === 'landed')?.count ?? 0);
+  protected readonly errorStops = computed(() =>
+    this.plan().slices.flatMap((slice) =>
+      slice.stoppedOnAnErrorAt ? [`Slice ${slice.number}, ${slice.title}, ${stoppedOnAnErrorSince(slice.stoppedOnAnErrorAt, this.zone())}`] : [],
+    ),
+  );
   protected readonly questions = computed(() => {
     const questionOf = questionsByTask(this.workerQuestions());
     return this.plan().slices.filter((slice) => slice.ongoing).flatMap((slice): SliceQuestion[] => {

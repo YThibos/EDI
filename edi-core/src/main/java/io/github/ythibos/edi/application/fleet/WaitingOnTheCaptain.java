@@ -4,7 +4,8 @@ import java.util.List;
 import java.util.stream.Stream;
 
 public record WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoard> boards, List<ReadyForReview> reviews,
-        List<WorkerQuestion> workerQuestions, List<MergedDeliveryWaiting> mergedDeliveries, List<TicketWaiting> tickets, List<TicketWaiting> quietTickets) {
+        List<WorkerQuestion> workerQuestions, List<MergedDeliveryWaiting> mergedDeliveries, List<TicketWaiting> tickets, List<TicketWaiting> quietTickets,
+        List<ErrorStoppedWorker> errorStopped) {
 
     public WaitingOnTheCaptain {
         decisions = List.copyOf(decisions);
@@ -14,6 +15,7 @@ public record WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoar
         mergedDeliveries = List.copyOf(mergedDeliveries);
         tickets = List.copyOf(tickets);
         quietTickets = List.copyOf(quietTickets);
+        errorStopped = List.copyOf(errorStopped);
     }
 
     public List<StepAfterLandingWaiting> stepsAfterLanding() {

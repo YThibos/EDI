@@ -15,12 +15,12 @@ const HARBOUR: OngoingPlan = {
     { stage: 'landed', count: 2 },
   ],
   slices: [
-    { number: 1, task: 'fit-lamp', title: 'Fit the lamp', stage: 'landed', ongoing: false, comingBack: null },
-    { number: 2, task: 'paint-lamp', title: 'Paint the lamp', stage: 'landed', ongoing: false, comingBack: null },
-    { number: 3, task: 'oil-gate', title: 'Oil the gate', stage: 'working', ongoing: true, comingBack: null },
-    { number: 4, task: 'tune-horn', title: 'Tune the horn', stage: 'queued', ongoing: false, comingBack: null },
-    { number: 5, task: 'scrub-deck', title: 'Scrub the deck', stage: 'queued', ongoing: false, comingBack: null },
-    { number: 6, task: 'raise-flag', title: 'Raise the flag', stage: 'queued', ongoing: false, comingBack: null },
+    { number: 1, task: 'fit-lamp', title: 'Fit the lamp', stage: 'landed', ongoing: false, comingBack: null, stoppedOnAnErrorAt: null },
+    { number: 2, task: 'paint-lamp', title: 'Paint the lamp', stage: 'landed', ongoing: false, comingBack: null, stoppedOnAnErrorAt: null },
+    { number: 3, task: 'oil-gate', title: 'Oil the gate', stage: 'working', ongoing: true, comingBack: null, stoppedOnAnErrorAt: null },
+    { number: 4, task: 'tune-horn', title: 'Tune the horn', stage: 'queued', ongoing: false, comingBack: null, stoppedOnAnErrorAt: null },
+    { number: 5, task: 'scrub-deck', title: 'Scrub the deck', stage: 'queued', ongoing: false, comingBack: null, stoppedOnAnErrorAt: null },
+    { number: 6, task: 'raise-flag', title: 'Raise the flag', stage: 'queued', ongoing: false, comingBack: null, stoppedOnAnErrorAt: null },
   ],
   next: { number: 4, title: 'Tune the horn', waitsFor: 'after 3 merged' },
 };
@@ -123,6 +123,21 @@ describe('PlanRow', () => {
     const row = await shown({ ...HARBOUR, slices: HARBOUR.slices.map((slice) => (slice.number === 2 ? comingBack : slice)) });
 
     expect(texts(row, '.sr-row__asked')).toEqual(['Slice 2, Paint the lamp, waiting on me for 20 minutes: Which tag?']);
+  });
+
+  it('shows a slice whose worker is stopped on an error while the slices are closed, since its stop at the local time', async () => {
+    fixture.componentRef.setInput('zone', 'Europe/Brussels');
+    const stopped = { ...HARBOUR.slices[2], stoppedOnAnErrorAt: '2026-12-03T18:35:00Z' };
+    const row = await shown({ ...HARBOUR, slices: HARBOUR.slices.map((slice) => (slice.number === 3 ? stopped : slice)) });
+
+    expect(row.querySelector('.sr-plan__slices')).toBeNull();
+    expect(texts(row, '.sr-plan__error')).toEqual(['Slice 3, Oil the gate, stopped on an error since 19:35 CET']);
+  });
+
+  it('marks no slice as stopped on an error while every worker of the plan is at work', async () => {
+    const row = await shown(HARBOUR);
+
+    expect(row.querySelector('.sr-plan__error')).toBeNull();
   });
 
   it('draws a dropped slice apart from one still queued', async () => {

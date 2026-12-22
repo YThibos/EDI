@@ -45,7 +45,7 @@ class UsageLimitsTest {
         home.workerHooks().stopFailed(lamp.id(), "rate_limit", "/transcripts/lamp.jsonl");
 
         assertThat(healthOf(lamp)).isEqualTo(new WorkerHealth.LimitParked(new UsageLimit("session limit", reset)));
-        assertThat(healthOf(horn)).isInstanceOf(WorkerHealth.Idle.class);
+        assertThat(healthOf(horn)).isInstanceOf(WorkerHealth.StoppedOnAnError.class);
         assertThat(home.eventTypesOf(new TaskId("fit-lamp"))).contains("UsageLimitReached");
         assertThat(home.eventTypesOf(new TaskId("tune-horn"))).contains("WorkerStoppedOnAnError").doesNotContain("UsageLimitReached");
     }

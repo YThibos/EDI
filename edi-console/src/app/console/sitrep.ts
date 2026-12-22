@@ -93,6 +93,7 @@ export interface ReadyForReview {
   url: string;
   stackedOn?: string | null;
   afterLanding: AfterLanding;
+  stoppedOnAnErrorAt: string | null;
 }
 
 export interface MergedDelivery {
@@ -201,6 +202,7 @@ export interface OngoingTask {
   draft: string | null;
   comingBack: string | null;
   limitResetsAt: string | null;
+  stoppedOnAnErrorAt: string | null;
 }
 
 export interface OngoingPlan {
@@ -225,6 +227,7 @@ export interface PlanSlice {
   stage: string;
   ongoing: boolean;
   comingBack: string | null;
+  stoppedOnAnErrorAt: string | null;
 }
 
 export interface NextSlice {
@@ -243,6 +246,7 @@ export interface FinishingTask {
   note: string | null;
   notLanded: string | null;
   draft: string | null;
+  stoppedOnAnErrorAt: string | null;
 }
 
 export interface LandedTask {

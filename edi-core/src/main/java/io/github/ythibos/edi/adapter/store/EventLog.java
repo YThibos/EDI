@@ -130,6 +130,8 @@ import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStale;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStarted;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopMissed;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopRequested;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerSilentSinceLaunch;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStillStoppedOnAnError;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStoppedOnAnError;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerQuestionUnanswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerTurnEnded;
@@ -146,6 +148,7 @@ import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.wake.Wake;
 import io.github.ythibos.edi.domain.wake.WakeRule;
+import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 import tools.jackson.databind.JsonNode;
@@ -381,7 +384,9 @@ public class EventLog {
             case WorkerNotified notified -> payload.put("worker", notified.worker().toString()).put("kind", notified.kind());
             case WorkerSessionEnded ended -> payload.put("worker", ended.worker().toString()).put("reason", ended.reason());
             case WorkerTurnEnded ended -> payload.put("worker", ended.worker().toString());
-            case WorkerStoppedOnAnError stopped -> payload.put("worker", stopped.worker().toString()).put("error", stopped.error());
+            case WorkerStoppedOnAnError stopped -> withErrorStop(payload.put("worker", stopped.worker().toString()), stopped.stop());
+            case WorkerStillStoppedOnAnError stopped -> withErrorStop(payload.put("worker", stopped.worker().toString()), stopped.stop());
+            case WorkerSilentSinceLaunch silent -> payload.put("worker", silent.worker().toString()).put("launchedAt", Columns.text(silent.launchedAt()));
             case WorkerRanOnAnotherLogin ran -> payload.put("worker", ran.worker().toString())
                     .put("login", ran.login().value())
                     .put("ranIn", ran.ranIn())
@@ -618,6 +623,10 @@ public class EventLog {
                 .put("key", Columns.textOf(report.key()))
                 .put("until", Columns.text(report.until()))
                 .put("text", report.text());
+    }
+
+    private static ObjectNode withErrorStop(ObjectNode payload, ErrorStop stop) {
+        return payload.put("error", stop.error()).put("stoppedAt", Columns.text(stop.endedAt()));
     }
 
     private static ObjectNode withIntake(ObjectNode payload, Intake intake) {

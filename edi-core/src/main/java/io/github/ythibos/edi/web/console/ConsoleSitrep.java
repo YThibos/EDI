@@ -79,7 +79,8 @@ public record ConsoleSitrep(
     public record BoardDecision(String number, String title) {
     }
 
-    public record Review(String task, String title, List<String> projects, String url, String stackedOn, AfterLanding afterLanding) {
+    public record Review(String task, String title, List<String> projects, String url, String stackedOn, AfterLanding afterLanding,
+            Instant stoppedOnAnErrorAt) {
     }
 
     public record MergedDelivery(String call, String task, String title, List<String> projects, List<Step> steps, List<String> notes) {
@@ -153,7 +154,7 @@ public record ConsoleSitrep(
     }
 
     public record Ongoing(String task, String key, String title, String kind, List<String> projects, String state, String doing, String draft,
-            String comingBack, Instant limitResetsAt) {
+            String comingBack, Instant limitResetsAt, Instant stoppedOnAnErrorAt) {
     }
 
     public record OngoingPlan(String key, String title, String project, int total, List<StageCount> stages, List<PlanSlice> slices, NextSlice next) {
@@ -167,14 +168,14 @@ public record ConsoleSitrep(
     public record StageCount(String stage, long count) {
     }
 
-    public record PlanSlice(int number, String task, String title, String stage, boolean ongoing, String comingBack) {
+    public record PlanSlice(int number, String task, String title, String stage, boolean ongoing, String comingBack, Instant stoppedOnAnErrorAt) {
     }
 
     public record NextSlice(int number, String title, String waitsFor) {
     }
 
     public record Finishing(String task, String key, String title, String kind, List<String> projects, String state, String note, String notLanded,
-            String draft) {
+            String draft, Instant stoppedOnAnErrorAt) {
     }
 
     public record Landed(String task, String title, String kind, List<String> projects, Instant landedAt, String draft) {

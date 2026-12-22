@@ -21,9 +21,11 @@ public class WorkerDetailText implements TextPresenter<WorkerDetail> {
     private static final String INDENT = "  ";
     private static final String BODY_INDENT = "     ";
 
+    private final HealthWords healthWords;
     private final Moments moments;
 
-    public WorkerDetailText(Moments moments) {
+    public WorkerDetailText(HealthWords healthWords, Moments moments) {
+        this.healthWords = healthWords;
         this.moments = moments;
     }
 
@@ -63,6 +65,9 @@ public class WorkerDetailText implements TextPresenter<WorkerDetail> {
         }
         if (worker.contextFullSince() != null) {
             return "its context is full since " + moments.minute(worker.contextFullSince());
+        }
+        if (worker.isStoppedOnAnError()) {
+            return healthWords.stoppedOnAnError(worker.errorStop()) + " (" + worker.errorStop().error() + ")";
         }
         return worker.activity().word() + " since " + moments.minute(worker.activitySince());
     }

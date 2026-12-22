@@ -15,6 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.ythibos.edi.application.fleet.DealtWith;
+import io.github.ythibos.edi.application.fleet.ErrorStoppedWorker;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
@@ -56,6 +57,7 @@ import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.worker.BootId;
+import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.HeavyRun;
 import io.github.ythibos.edi.domain.worker.HeavyRuns;
 import io.github.ythibos.edi.domain.worker.HeavyRuns.WorkerRun;
@@ -71,7 +73,7 @@ import io.github.ythibos.edi.web.PresenterFixtures;
 
 class CaptainReportPresenterTest {
 
-    private static final WaitingOnTheCaptain NOTHING_WAITING = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+    private static final WaitingOnTheCaptain NOTHING_WAITING = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     private static final Instant FIRST_DAY = Instant.parse("2026-10-13T08:00:00Z");
 
     private final CaptainReportPresenter presenter = PresenterFixtures.captainReportPresenter();
@@ -183,7 +185,7 @@ class CaptainReportPresenterTest {
         Board board = new Board(new BoardId(3), research.id(), "/tmp/board.html", BoardRounds.LINK, List.of(), 0, 1, FIRST_DAY, null, null);
         MergeRequestAddress request = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 14);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(new WaitingBoard(board, research, List.of())),
-                List.of(new ReadyForReview(lamp, new Delivery(lamp.id(), request, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null, null, null, FIRST_DAY, FIRST_DAY, null, false), 0)), List.of(), List.of(), List.of(), List.of());
+                List.of(new ReadyForReview(lamp, new Delivery(lamp.id(), request, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null, null, null, FIRST_DAY, FIRST_DAY, null, false), 0)), List.of(), List.of(), List.of(), List.of(), List.of());
 
         String report = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
@@ -198,7 +200,7 @@ class CaptainReportPresenterTest {
     @ParameterizedTest
     @ValueSource(ints = {0, 1, 2})
     void countsAWaitingBoardAsOneWithEveryDecisionItBinds(int bound) {
-        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(PresenterFixtures.boardBinding("lamp", 59, bound)), List.of(), List.of(), List.of(), List.of(), List.of());
+        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(PresenterFixtures.boardBinding("lamp", 59, bound)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 
         String report = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
@@ -208,9 +210,9 @@ class CaptainReportPresenterTest {
     @Test
     void countsTwoBoardsWithOneBoundDecisionEachAsTwoAndADecisionBoundToNoBoardAsItsOwn() {
         WaitingOnTheCaptain boardsOnly = new WaitingOnTheCaptain(List.of(),
-                List.of(PresenterFixtures.boardBinding("lamp", 59, 1), PresenterFixtures.boardBinding("horn", 60, 1)), List.of(), List.of(), List.of(), List.of(), List.of());
+                List.of(PresenterFixtures.boardBinding("lamp", 59, 1), PresenterFixtures.boardBinding("horn", 60, 1)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         WaitingOnTheCaptain besideADecision = new WaitingOnTheCaptain(List.of(new OpenDecision(PresenterFixtures.openDecision(), PresenterFixtures.captainItem(), false)),
-                boardsOnly.boards(), List.of(), List.of(), List.of(), List.of(), List.of());
+                boardsOnly.boards(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 
         String boards = rendered(new FleetSnapshot(boardsOnly, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
         String beside = rendered(new FleetSnapshot(besideADecision, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
@@ -227,7 +229,7 @@ class CaptainReportPresenterTest {
                         new WorkerLaunch(LaunchKind.DISPATCH, FIRST_DAY, new BootId("boot"), LoginName.DEFAULT))
                 .reported(new StatusReport(StatusState.BLOCKED, new StatusKey("socket"), null, "The socket is missing."), FIRST_DAY);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(),
-                List.of(new WorkerQuestion(lamp, asking, Duration.ofMinutes(5))), List.of(), List.of(), List.of());
+                List.of(new WorkerQuestion(lamp, asking, Duration.ofMinutes(5))), List.of(), List.of(), List.of(), List.of());
 
         String questioned = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
         String quiet = rendered(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
@@ -248,7 +250,7 @@ class CaptainReportPresenterTest {
         Board board = new Board(new BoardId(3), research.id(), "/tmp/board.html", "http://127.0.0.1:4387/s/1", List.of(BoardBinding.byNumber(
                 decision.number())), 0, 4, FIRST_DAY, null, null);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(new WaitingBoard(board, research, List.of(new OpenDecision(decision,
-                research, false)))), List.of(), List.of(), List.of(), List.of(), List.of());
+                research, false)))), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 
         String report = presenter.text(new CaptainReport(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
                 ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, null));
@@ -273,7 +275,7 @@ class CaptainReportPresenterTest {
                 new WorkerRun(WorkerId.first(new TaskId("tune-horn")), HeavyRun.TEST_RUN),
                 new WorkerRun(WorkerId.first(new TaskId("mend-sail")), HeavyRun.NATIVE_BUILD)));
 
-        String report = presenter.text(new CaptainReport(new FleetSnapshot(new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
+        String report = presenter.text(new CaptainReport(new FleetSnapshot(new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
                 ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, atOnce));
 
         assertThat(report).startsWith("""
@@ -282,6 +284,38 @@ class CaptainReportPresenterTest {
                   each is slower until they finish.
 
                 """);
+    }
+
+    @Test
+    void countsATaskWhoseWorkerStoppedOnAnErrorAsAFailureAndNotAsRunningWork() {
+        Task lamp = filed("fit-lamp", 0);
+        Task horn = filed("tune-horn", 0);
+        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(new ErrorStoppedWorker(lamp, FIRST_DAY, Duration.ofMinutes(15))));
+
+        String report = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(new OngoingTask(lamp, stoppedOnAnError(lamp), null, null, null),
+                new OngoingTask(horn, workerOn(horn), null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+
+        assertThat(report).contains("Failed, needs EDI: Stow the fit-lamp - its worker stopped on an error", "Stow the tune-horn")
+                .containsOnlyOnce("Stow the fit-lamp");
+    }
+
+    @Test
+    void leavesASliceWhoseWorkerStoppedOnAnErrorOutOfItsPlansWorkingSlicesAndNamesItAsAFailure() {
+        PlanStandings plan = PlanFixtures.lightTheHarbour(24, Map.of(1, TaskStage.RETIRED, 2, TaskStage.LANDED, 3, TaskStage.RETIRED, 4, TaskStage.WORKING,
+                5, TaskStage.WORKING, 6, TaskStage.WORKING));
+        Task fifth = plan.slices().get(4).task();
+        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(new ErrorStoppedWorker(fifth, FIRST_DAY, Duration.ofMinutes(15))));
+        List<OngoingTask> ongoing = workingSlicesOf(plan).map(slice -> slice.task() == fifth ? new OngoingTask(fifth, stoppedOnAnError(fifth), null, null, null) : slice)
+                .toList();
+
+        String report = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, ongoing, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(plan)));
+
+        assertThat(report.replaceAll("\\s+", " "))
+                .contains("Failed, needs EDI: HRN-45 Slice 5 - its worker stopped on an error and does nothing - stopped 15 minutes ago")
+                .contains("• HRN-40 plan 3 of 24 landed, slices 4 and 6 working - slice 5 stopped on an error")
+                .doesNotContain("4 to 6");
     }
 
     @Test
@@ -338,12 +372,21 @@ class CaptainReportPresenterTest {
     }
 
     private static WaitingOnTheCaptain waitingFor(Decision decision) {
-        return new WaitingOnTheCaptain(List.of(new OpenDecision(decision, PresenterFixtures.captainItem(), false)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        return new WaitingOnTheCaptain(List.of(new OpenDecision(decision, PresenterFixtures.captainItem(), false)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
 
     private String rendered(FleetSnapshot fleet) {
         return presenter.text(new CaptainReport(fleet, ReportWidth.standard(), Presence.presentSince(TestHome.START),
                 null, null));
+    }
+
+    private static Worker stoppedOnAnError(Task task) {
+        return workerOn(task).promptSubmitted(FIRST_DAY).stoppedOnAnError(new ErrorStop(FIRST_DAY, "overloaded"));
+    }
+
+    private static Worker workerOn(Task task) {
+        return Worker.launched(WorkerId.first(task.id()), UUID.randomUUID(), CategoryId.IMPLEMENTATION, new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH),
+                new WorkerWindow("edi", 1L, FIRST_DAY, "@1", 2L), new WorkerLaunch(LaunchKind.DISPATCH, FIRST_DAY, new BootId("boot"), LoginName.DEFAULT));
     }
 
     private static Task filed(String item, int daysLater) {

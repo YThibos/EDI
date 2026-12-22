@@ -27,7 +27,7 @@ The session-start digest lists any of the machine profile, the personal configur
 
 - `workers` lists the models workers may run, strongest first, the tools they never get and their permission mode.
 - `claude.logins` names each Claude login a project's workers may run on, with its configuration directory (see [Claude logins](#claude-logins)).
-- `supervision.staleAfter` and `supervision.pauseResurface` tune the supervision round, PT20M and PT4H by default, and `supervision.questionReminder` sets how often a worker's unanswered question is raised to the primary again, PT10M by default (see [Workers](workers.md)).
+- `supervision.staleAfter` and `supervision.pauseResurface` tune the supervision round, PT20M and PT4H by default, and `supervision.questionReminder` sets how often a worker's unanswered question, its stop on an error or its silence since its launch is raised to the primary again, PT10M by default (see [Workers](workers.md)).
 - `tracker` says whether this machine reaches a JIRA instance or none, and `time` switches the activity ledger and the brief's `worked:` line (see [Trackers and time](trackers-and-time.md)).
 - `memory.startupBudgetTokens` caps the startup memory, 18,000 by default.
 - `notify.windowsToast: true` raises Windows notifications while the captain is quiet or away.

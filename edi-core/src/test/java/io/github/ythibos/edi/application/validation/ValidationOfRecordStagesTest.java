@@ -280,7 +280,7 @@ class ValidationOfRecordStagesTest {
     }
 
     private String workerShown() {
-        return new WorkerDetailText(PresenterFixtures.moments()).text(home.workerDetail().detail(TASK));
+        return new WorkerDetailText(PresenterFixtures.healthWords(), PresenterFixtures.moments()).text(home.workerDetail().detail(TASK));
     }
 
     private String handedOver() throws IOException {

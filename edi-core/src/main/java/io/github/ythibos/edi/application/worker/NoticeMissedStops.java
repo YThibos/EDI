@@ -65,7 +65,7 @@ public class NoticeMissedStops {
         }
         Optional<ErrorStop> errorStop = errorStopPastTheHookGraceOf(worker);
         if (errorStop.isPresent()) {
-            return recordedInTheTurnRead(worker, current -> stoppedOnAnError(current, errorStop.get())).map(this::woken);
+            return recordedInTheTurnRead(worker, current -> stoppedOnAnError(current, errorStop.get()));
         }
         return missedStopOf(worker).flatMap(at -> recordedInTheTurnRead(worker, current -> idle(current, at))).map(this::woken);
     }
@@ -97,9 +97,9 @@ public class NoticeMissedStops {
     }
 
     private Worker stoppedOnAnError(Worker worker, ErrorStop stop) {
-        Worker idle = worker.turnEnded(stop.endedAt());
+        Worker idle = worker.stoppedOnAnError(stop);
         workers.update(idle);
-        events.record(new WorkerStoppedOnAnError(idle.id().task(), idle.id(), stop.error()), Actor.CORE, stop.endedAt());
+        events.record(new WorkerStoppedOnAnError(idle.id().task(), idle.id(), stop), Actor.CORE, clock.now());
         return idle;
     }
 

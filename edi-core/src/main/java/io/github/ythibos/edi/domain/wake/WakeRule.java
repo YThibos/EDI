@@ -112,12 +112,15 @@ import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStale;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStarted;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopMissed;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopRequested;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerSilentSinceLaunch;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStillStoppedOnAnError;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStoppedOnAnError;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerQuestionUnanswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerTurnEnded;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.WorkerWords;
+import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
 public final class WakeRule {
@@ -140,6 +143,10 @@ public final class WakeRule {
                     String.valueOf(missed.message()), missed.stoppedAt()));
             case LimitResumeHeldBack heldBack -> wake(WakeKind.LIMIT_RESUME_HELD_BACK, heldBack, heldBack.worker(), heldBack.pane().word());
             case WorkerDied died -> wake(WakeKind.WORKER_DIED, died, died.worker(), died.cause().sentence());
+            case WorkerStoppedOnAnError stopped -> errorStopWake(stopped, stopped.worker(), stopped.stop());
+            case WorkerStillStoppedOnAnError stopped -> errorStopWake(stopped, stopped.worker(), stopped.stop());
+            case WorkerSilentSinceLaunch silent -> Optional.of(new Wake(WakeKind.SILENT_SINCE_LAUNCH, silent.task(), silent.worker(), "",
+                    silent.launchedAt()));
             case WorkerRanOnAnotherLogin ran -> wake(WakeKind.ON_ANOTHER_LOGIN, ran, ran.worker(),
                     ran.ranIn() + " instead of the Claude login " + ran.login() + "'s " + ran.shouldHaveRunIn());
             case LostInOutage lost -> wake(WakeKind.LOST_IN_OUTAGE, lost, lost.worker(), lost.number() + ": " + lost.cause().sentence());
@@ -178,7 +185,7 @@ public final class WakeRule {
             case TaskAdded _, TaskNoted _, TaskRetitled _, TaskHeld _, TaskReleased _, CallTicked _, TaskDone _, StageChanged _, DispatchDeferred _,
                     TaskDispatched _, WorkerStarted _, WorkerRetired _, SteerSent _, SteerReceived _, SteerAcknowledged _, SteerNotReceived _,
                     ToolCallRefused _, MechanicalChangeAccepted _, MechanicalChangeRefused _, BranchDeliveredToCaptain _, WorkerRelaunched _,
-                    WorkerNotified _, WorkerSessionEnded _, WorkerTurnEnded _, WorkerStoppedOnAnError _, LimitResumeTyped _, RecoveryChosen _, RecoveryFailed _,
+                    WorkerNotified _, WorkerSessionEnded _, WorkerTurnEnded _, LimitResumeTyped _, RecoveryChosen _, RecoveryFailed _,
                     WorkerStopRequested _, RecoveryCostRecorded _, DeliveryRefused _, DraftRecorded _, DraftOpened _, RequestTextRefused _, CloneRefreshed _,
                     ChangeAppliedToCaptain _, TaskCleanedUp _, TaskCostRecorded _, TaskCostRecounted _, PipelineRunSeen _, PipelineRunFinished _,
                     ValidationStarted _, StageFinished _, FindingsRaised _, FindingsAnswered _, ValidationPassed _, ValidationFailed _,
@@ -188,6 +195,10 @@ public final class WakeRule {
                     ReviewCounted _, BoardArmed _, BoardRoundPosted _, BoardClosed _, BoardRetired _, CaptainSaid _, ScoutPromoted _, SlicePlanned _, TaskDropped _,
                     WorkDiscarded _, TaskImported _, TaskAdopted _, StepsAfterLandingListed _, StepAfterLandingClosed _, DecisionKeptOpen _ -> Optional.empty();
         };
+    }
+
+    private static Optional<Wake> errorStopWake(DomainEvent event, WorkerId worker, ErrorStop stop) {
+        return Optional.of(new Wake(WakeKind.STOPPED_ON_AN_ERROR, event.task(), worker, stop.error(), stop.endedAt()));
     }
 
     private static WakeKind stopMissedKindOf(WorkerStopMissed missed) {
