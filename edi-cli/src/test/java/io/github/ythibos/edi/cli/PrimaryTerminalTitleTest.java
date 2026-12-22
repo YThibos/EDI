@@ -76,8 +76,8 @@ class PrimaryTerminalTitleTest {
     void stopTheStubCoreAndBothTmuxServers() throws Exception {
         core.close();
         if (started) {
-            run(inTheTerminal("kill-server"));
-            run(inThePrimaryServer("kill-server"));
+            stopAndRemoveTheSocketOf(terminal);
+            stopAndRemoveTheSocketOf(primary);
         }
     }
 
@@ -159,6 +159,12 @@ class PrimaryTerminalTitleTest {
     private void installAClaudeThatWaits() throws IOException {
         Path claude = Files.writeString(tools.resolve("claude"), "#!/bin/sh\nexec sleep 600\n");
         Files.setPosixFilePermissions(claude, PosixFilePermissions.fromString("rwx------"));
+    }
+
+    private void stopAndRemoveTheSocketOf(String server) throws Exception {
+        run(tmux(server, "kill-server"));
+        Files.deleteIfExists(Path.of(System.getenv().getOrDefault("TMUX_TMPDIR", "/tmp"),
+                "tmux-" + Files.getAttribute(Path.of("/proc/self"), "unix:uid"), server));
     }
 
     private void startThePrimary(PrimaryLaunch launch) throws Exception {
