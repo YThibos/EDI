@@ -10,6 +10,8 @@ Since the report stopped showing the last turn ([chat-and-sitrep](../../../../..
 
 Since the captain asked for more whitespace in the zone ([captain-report](../../../../../docs/decisions/captain-report.md)), every file with a full card also has a blank line after the title and a dotted rule between options, which the old renderer did not draw.
 
+Since the board follows the flow of the work ([fleet-snapshot](../../../../../docs/decisions/fleet-snapshot.md)), every file names the ongoing section `AT WORK` and lists there only work a worker or a pipeline runs, so `busy`, `quiet-ongoing`, `unreadable-calendar`, `wrapping` and `plan-underway` give their running tasks a live worker; `PARKED` and `BACKLOG` are one `CHARTED NEXT` section, which counts every queued task and lists the newest five only while the snapshot is quiet; `plan-underway` lists its landed task under `STANDING STILL`, where `FINISHING` was.
+
 | File | Old test case |
 |---|---|
 | `busy` | the busy report renders the chosen layout, at 80 columns |

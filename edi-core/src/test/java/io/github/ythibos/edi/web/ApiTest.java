@@ -367,7 +367,7 @@ class ApiTest {
 
         assertThat(sitrep.statusCode()).isEqualTo(200);
         assertThat(sitrep.body().lines().findFirst().orElseThrow()).startsWith("╔══ NEEDS YOUR DECISION ══ ").hasSize(88);
-        assertThat(sitrep.body()).contains("║  %-6sWhich buoy colour?\n".formatted(number), "\nONGOING  (").doesNotContain("THIS TURN", "\nNEXT\n");
+        assertThat(sitrep.body()).contains("║  %-6sWhich buoy colour?\n".formatted(number), "\nAT WORK  (").doesNotContain("THIS TURN", "\nNEXT\n");
         assertThat(asJson.body()).contains("\"fleet\":{", "\"width\":{\"columns\":120}").doesNotContain("\"turn\"");
     }
 

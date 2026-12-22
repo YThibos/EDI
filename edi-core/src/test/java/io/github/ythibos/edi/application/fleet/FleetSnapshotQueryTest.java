@@ -790,6 +790,91 @@ class FleetSnapshotQueryTest {
         return new PipelineRun("01RUN", "running", "ci", false, "2222", REQUEST.url(), passed);
     }
 
+    @Test
+    void neverShowsAFinishedScoutAsAtWorkAndShowsItAsResearchDoneOnceNothingOnItsBoardIsOpen() {
+        Task survey = WorkerFixtures.queued("survey-lamps", TaskKind.SCOUT, "harness", "HRN-4");
+        WorkerFixtures.servingWorkerOn(home, survey, CategoryId.RESEARCH);
+        Board armed = home.boards().arm(survey.id(), directory.resolve("board.html").toString(), BoardRounds.asking(2), TestHome.START);
+        reportDone(survey);
+
+        FleetSnapshot asking = home.fleetSnapshot().snapshot();
+        home.boards().update(armed.answeredOnceMore());
+        FleetSnapshot answered = home.fleetSnapshot().snapshot();
+
+        assertThat(asking.atWork()).isEmpty();
+        assertThat(asking.researchDone()).isEmpty();
+        assertThat(asking.waiting().boards()).extracting(waiting -> waiting.task().id()).containsExactly(survey.id());
+        assertThat(answered.atWork()).isEmpty();
+        assertThat(answered.researchDone()).extracting(scout -> scout.task().id()).containsExactly(survey.id());
+        assertThat(answered.waitsOn(answered.researchDone().getFirst()).party()).isEqualTo(WaitsOn.Party.CAPTAIN);
+    }
+
+    @Test
+    void keepsAScoutWithAnOpenDecisionOutOfTheResearchThatIsDone() {
+        Task survey = WorkerFixtures.queued("survey-lamps", TaskKind.SCOUT, "harness", "HRN-4");
+        WorkerFixtures.servingWorkerOn(home, survey, CategoryId.RESEARCH);
+        reportDone(survey);
+        raise("survey-lamps");
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.researchDone()).isEmpty();
+        assertThat(fleet.waiting().decisions()).extracting(open -> open.task().id()).containsExactly(survey.id());
+    }
+
+    @Test
+    void listsWorkThatWaitsOnSomeoneOutsideWithTheNameItsHoldStoresAndSinceWhen() {
+        add(ship("lantern", "Rework the lantern"));
+        add(ship("mast", "Paint the mast"));
+        home.holdTask().holdOnSomeoneOutside(new TaskReference.ById(new TaskId("lantern")), "the harbour board", "the permit for the new lens",
+                Actor.PRIMARY);
+        hold("mast", HoldUntil.captainsWord());
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.waitingOnOthers()).singleElement().satisfies(parked -> {
+            assertThat(parked.task().id()).isEqualTo(new TaskId("lantern"));
+            assertThat(fleet.waitsOn(parked)).isEqualTo(WaitsOn.someoneOutside("the harbour board", TestHome.START));
+            assertThat(parked.outsideWait().orElseThrow().why()).isEqualTo("the permit for the new lens");
+        });
+        assertThat(fleet.heldOnOurSide()).extracting(parked -> parked.task().id()).containsExactly(new TaskId("mast"));
+    }
+
+    @Test
+    void marksInFlightWorkThatWaitsOnNobodyAsStaleOnceADayHasPassed() {
+        add(ship("horn", "Tune the horn"));
+        home.putInFlight(new TaskId("horn"));
+
+        FleetSnapshot fresh = home.fleetSnapshot().snapshot();
+        home.clock().advance(Duration.ofHours(24));
+        FleetSnapshot aDayOn = home.fleetSnapshot().snapshot();
+        home.clock().advance(Duration.ofMinutes(1));
+        FleetSnapshot pastADay = home.fleetSnapshot().snapshot();
+
+        assertThat(fresh.atWork()).isEmpty();
+        assertThat(fresh.ongoingStandingStill()).singleElement().satisfies(horn -> {
+            assertThat(fresh.waitsOn(horn)).isEqualTo(WaitsOn.nobody(TestHome.START));
+            assertThat(fresh.isStale(fresh.waitsOn(horn))).isFalse();
+        });
+        assertThat(aDayOn.isStale(aDayOn.waitsOn(aDayOn.ongoingStandingStill().getFirst()))).isFalse();
+        assertThat(pastADay.isStale(pastADay.waitsOn(pastADay.ongoingStandingStill().getFirst()))).isTrue();
+    }
+
+    @Test
+    void putsWorkWhoseWorkerRunsAtWorkAndNeverMarksItStale() {
+        Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
+        WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
+        home.clock().advance(Duration.ofDays(3));
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.atWork()).singleElement().satisfies(atWork -> {
+            assertThat(fleet.waitsOn(atWork).party()).isEqualTo(WaitsOn.Party.WORKER);
+            assertThat(fleet.isStale(fleet.waitsOn(atWork))).isFalse();
+        });
+        assertThat(fleet.ongoingStandingStill()).isEmpty();
+    }
+
     private Task handedOverWithAnOpenRequest() {
         Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
         WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);

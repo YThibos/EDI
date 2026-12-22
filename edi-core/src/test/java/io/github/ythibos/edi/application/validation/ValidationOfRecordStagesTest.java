@@ -172,7 +172,7 @@ class ValidationOfRecordStagesTest {
         Validation running = home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
         long number = running.id().value();
 
-        assertThat(sitrep().ongoing()).extracting(ConsoleSitrep.Ongoing::doing).containsExactly("validation Review and Verify");
+        assertThat(sitrep().atWork()).extracting(ConsoleSitrep.Ongoing::doing).containsExactly("validation Review and Verify");
         assertThat(taskShown()).isEqualTo("Validation " + number + " is still at work in its Review and Verify stages");
         assertThat(workerShown()).endsWith("\nValidation " + number + " is still at work in its Review and Verify stages.\n");
         assertThat(handedOver()).contains("## The validation\n\nThe latest validation, " + number + ", is still at work in its Review and Verify stages.\n");

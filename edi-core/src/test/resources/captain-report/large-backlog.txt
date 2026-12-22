@@ -2,12 +2,12 @@
 ║  Nothing waiting on you
 ╚═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-ONGOING  (0)
+AT WORK  (0)
 ────────────
   Nothing running
 
-BACKLOG  (60)
-─────────────
+CHARTED NEXT  (60)
+──────────────────
   sample            • Queued work item 1
                     • Queued work item 2
                     • Queued work item 3

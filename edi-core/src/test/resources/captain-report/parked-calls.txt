@@ -24,11 +24,12 @@
 ║
 ╚═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-ONGOING  (0)
+AT WORK  (0)
 ────────────
   Nothing running
 
-PARKED  (2)
-───────────
+CHARTED NEXT  (3)
+─────────────────
   Gatehouse         • A deferred call - deferred until 2026-10-20
                     • D2 A blocked call - blocked by Prerequisite work
+  (+1 queued)

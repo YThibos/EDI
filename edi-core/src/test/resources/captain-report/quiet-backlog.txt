@@ -2,20 +2,17 @@
 ║  Nothing waiting on you
 ╚═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-ONGOING  (0)
+AT WORK  (0)
 ────────────
   Nothing running
 
-PARKED  (2)
-───────────
-  Gatehouse         • Paused work - on hold
-  HarbourMaster     • Questions for the next demo - deferred until 2026-10-20
-
-BACKLOG  (7)
-────────────
+CHARTED NEXT  (9)
+─────────────────
   deckhand          • Queued work 1
                     • Queued work 2
                     • Queued work 3
                     • Queued work 4
                     • Queued work 5
+  Gatehouse         • Paused work - on hold
+  HarbourMaster     • Questions for the next demo - deferred until 2026-10-20
   (+2 more queued)

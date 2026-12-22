@@ -7,13 +7,14 @@ public enum HoldKind {
     DECISION,
     DEFERRAL,
     APPROVAL,
+    OUTSIDE,
     OUTAGE;
 
     public static HoldKind named(String word) {
         return Arrays.stream(values())
                 .filter(kind -> kind.word().equals(word))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("A hold is a decision, deferral, approval or outage, not " + word + "."));
+                .orElseThrow(() -> new IllegalArgumentException("A hold is a decision, deferral, approval, outside or outage, not " + word + "."));
     }
 
     public String word() {

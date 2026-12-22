@@ -1,5 +1,7 @@
 package io.github.ythibos.edi.web.primary;
 
+import static java.util.function.Predicate.not;
+
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +32,7 @@ import io.github.ythibos.edi.domain.primary.PrimarySession;
 import io.github.ythibos.edi.domain.primary.Standing;
 import io.github.ythibos.edi.web.personality.PersonalityText;
 import io.github.ythibos.edi.web.presence.PresenceWords;
+import io.github.ythibos.edi.web.text.BoardWords;
 import io.github.ythibos.edi.web.text.Moments;
 import io.github.ythibos.edi.web.text.TextPresenter;
 import io.github.ythibos.edi.web.text.WaitingWords;
@@ -72,11 +75,12 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         lines.addAll(setupOf(digest.missingFromTheHome()));
         lines.addAll(limitStop(digest.previousLimitStop()));
         lines.addAll(waitingOnTheCaptain(digest.fleet()));
-        lines.addAll(ongoing(digest.fleet()));
-        lines.addAll(finishing(digest.fleet()));
+        lines.addAll(atWork(digest.fleet()));
+        lines.addAll(waitingOnOthers(digest.fleet()));
+        lines.addAll(standingStill(digest.fleet()));
+        lines.addAll(researchDone(digest.fleet()));
         lines.add(workers.text(digest.workers()).stripTrailing());
-        lines.addAll(parked(digest.fleet()));
-        lines.add("Queued: " + digest.fleet().queued().size() + ".");
+        lines.addAll(chartedNext(digest.fleet()));
         lines.addAll(outage(digest));
         lines.add("Wakes not yet handled: " + digest.wakesWaiting() + "; the wake stream prints those this session has not seen.");
         lines.addAll(gardeningOf(digest));
@@ -219,9 +223,10 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         return "step  " + waiting.step().call() + "  " + waiting.step().wording();
     }
 
-    private static List<String> ongoing(FleetSnapshot fleet) {
-        List<String> lines = new ArrayList<>(List.of(Words.counted("Ongoing", fleet.ongoing().size())));
-        fleet.ongoing().forEach(ongoing -> lines.add("  " + ongoingLine(ongoing, fleet)));
+    private static List<String> atWork(FleetSnapshot fleet) {
+        List<OngoingTask> atWork = fleet.ongoing().stream().filter(OngoingTask::isAtWork).toList();
+        List<String> lines = new ArrayList<>(List.of(Words.counted(BoardWords.AT_WORK, atWork.size())));
+        atWork.forEach(ongoing -> lines.add("  " + ongoingLine(ongoing, fleet)));
         return lines;
     }
 
@@ -239,13 +244,29 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         return delivery.isStacked() ? "  " + WaitingWords.target(delivery.stackedOn()) : "";
     }
 
-    private static List<String> finishing(FleetSnapshot fleet) {
-        if (fleet.finishing().isEmpty()) {
+    private static List<String> waitingOnOthers(FleetSnapshot fleet) {
+        return listedUnlessEmpty(BoardWords.WAITING_ON_OTHERS, fleet.waitingOnOthers().stream().map(parked -> outsideWaitLine(parked, fleet)).toList());
+    }
+
+    private static String outsideWaitLine(ParkedTask parked, FleetSnapshot fleet) {
+        return parked.task().id() + "  " + BoardWords.waitsOn(fleet.waitsOn(parked), fleet.takenAt()) + "  " + parked.outsideWait().orElseThrow().why();
+    }
+
+    private static List<String> listedUnlessEmpty(String group, List<String> listed) {
+        if (listed.isEmpty()) {
             return List.of();
         }
-        List<String> lines = new ArrayList<>(List.of(Words.counted("Finishing", fleet.finishing().size())));
-        fleet.finishing().forEach(finishing -> lines.add("  " + finishingLine(finishing)));
+        List<String> lines = new ArrayList<>(List.of(Words.counted(group, listed.size())));
+        listed.forEach(line -> lines.add("  " + line));
         return lines;
+    }
+
+    private static List<String> standingStill(FleetSnapshot fleet) {
+        Stream<String> ongoing = fleet.ongoing().stream().filter(not(OngoingTask::isAtWork))
+                .map(standing -> ongoingLine(standing, fleet) + "  " + BoardWords.waitsOn(fleet.waitsOn(standing), fleet.takenAt()));
+        Stream<String> finishing = fleet.finishingStandingStill().stream()
+                .map(standing -> finishingLine(standing) + "  " + BoardWords.waitsOn(fleet.waitsOn(standing), fleet.takenAt()));
+        return listedUnlessEmpty(BoardWords.STANDING_STILL, Stream.concat(ongoing, finishing).toList());
     }
 
     private static String finishingLine(FinishingTask finishing) {
@@ -253,9 +274,16 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
                 .collect(Collectors.joining("  "));
     }
 
-    private static List<String> parked(FleetSnapshot fleet) {
-        List<String> lines = new ArrayList<>(List.of(Words.counted("Parked", fleet.parked().size())));
-        fleet.parked().forEach(parked -> lines.add("  " + parkedLine(parked)));
+    private static List<String> researchDone(FleetSnapshot fleet) {
+        return listedUnlessEmpty(BoardWords.RESEARCH_DONE,
+                fleet.researchDone().stream().map(scout -> scout.task().id() + "  " + BoardWords.RESEARCH_NEXT_STEP).toList());
+    }
+
+    private static List<String> chartedNext(FleetSnapshot fleet) {
+        List<ParkedTask> held = fleet.heldOnOurSide();
+        List<String> lines = new ArrayList<>(List.of(Words.counted(BoardWords.CHARTED_NEXT, held.size() + fleet.queuedOutsideThePlans().size())));
+        held.forEach(parked -> lines.add("  " + parkedLine(parked)));
+        lines.add("  queued: " + fleet.queuedOutsideThePlans().size());
         return lines;
     }
 

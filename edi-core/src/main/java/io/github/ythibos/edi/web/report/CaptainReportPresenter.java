@@ -7,6 +7,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -19,6 +20,7 @@ import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.application.fleet.ParkedTask;
+import io.github.ythibos.edi.application.fleet.WaitsOn;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.plan.PlanStandings;
@@ -27,13 +29,14 @@ import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.HeavyRuns;
 import io.github.ythibos.edi.web.presence.PresenceWords;
+import io.github.ythibos.edi.web.text.BoardWords;
 import io.github.ythibos.edi.web.text.TextPresenter;
 import io.github.ythibos.edi.web.text.WaitingWords;
 
 @Component
 public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
 
-    private static final int BACKLOG_SHOWN = 5;
+    private static final int QUEUED_SHOWN = 5;
     private static final Comparator<Task> NEWEST_FILED_FIRST = Comparator.comparing(CaptainReportPresenter::filedOn).reversed();
 
     private final PresenceWords presenceWords;
@@ -54,10 +57,11 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
         List<String> lines = new ArrayList<>(presenceOf(report, width));
         lines.addAll(DecisionZone.lines(WaitingEntries.of(fleet.waiting()), width));
         lines.addAll(dealtWithSection(fleet.dealtWith(), width));
-        lines.addAll(countedSection("ONGOING", ongoingItems(fleet), "Nothing running", width));
-        lines.addAll(finishingSection(fleet, width));
-        lines.addAll(parkedSection(fleet, width));
-        lines.addAll(backlogSection(fleet, width));
+        lines.addAll(countedSection(heading(BoardWords.AT_WORK), atWorkItems(fleet), "Nothing running", width));
+        lines.addAll(waitingOnOthersSection(fleet, width));
+        lines.addAll(standingStillSection(fleet, width));
+        lines.addAll(researchDoneSection(fleet, width));
+        lines.addAll(chartedNextSection(fleet, width));
         return lines.stream().map(ReportLines::withoutTrailingSpaces).collect(Collectors.joining("\n", "", "\n"));
     }
 
@@ -120,8 +124,12 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
                 + " - " + settled.delivery().state().word() + " " + settled.delivery().address().url());
     }
 
-    private static List<ReportItem> ongoingItems(FleetSnapshot fleet) {
-        return Stream.concat(fleet.plans().stream().map(standings -> planItem(standings, fleet)), ongoingTaskItems(fleet)).toList();
+    private static String heading(String group) {
+        return group.toUpperCase(Locale.ROOT);
+    }
+
+    private static List<ReportItem> atWorkItems(FleetSnapshot fleet) {
+        return Stream.concat(fleet.plansAtWork().stream().map(standings -> planItem(standings, fleet)), atWorkTaskItems(fleet)).toList();
     }
 
     private static ReportItem planItem(PlanStandings standings, FleetSnapshot fleet) {
@@ -131,7 +139,11 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
 
     private static List<Integer> runningSlices(PlanStandings standings, FleetSnapshot fleet) {
         List<Integer> errorStopped = errorStoppedSlices(standings, fleet);
-        return standings.workingSlices().stream().filter(not(errorStopped::contains)).toList();
+        return standings.slices().stream()
+                .filter(standing -> fleet.isAtWork(standing.task().id()))
+                .map(standing -> standing.slice().number())
+                .filter(not(errorStopped::contains))
+                .toList();
     }
 
     private static List<Integer> errorStoppedSlices(PlanStandings standings, FleetSnapshot fleet) {
@@ -157,45 +169,89 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
         return fleet.whyChanging(task).map(why -> "slice " + standing.slice().number() + " " + WaitingWords.changing(why, fleet.comingBackOf(task)));
     }
 
-    private static Stream<ReportItem> ongoingTaskItems(FleetSnapshot fleet) {
-        return fleet.runningOutsideThePlans().stream()
-                .map(ongoing -> new ReportItem(ProjectSet.of(ongoing.task()),
-                        WaitingWords.ongoing(ongoing.task().intake().title(), ongoing) + comingBack(fleet, ongoing)));
+    private static Stream<ReportItem> atWorkTaskItems(FleetSnapshot fleet) {
+        return fleet.atWork().stream().map(ongoing -> new ReportItem(ProjectSet.of(ongoing.task()), ongoingWords(ongoing, fleet)));
+    }
+
+    private static String ongoingWords(OngoingTask ongoing, FleetSnapshot fleet) {
+        return WaitingWords.ongoing(ongoing.task().intake().title(), ongoing) + comingBack(fleet, ongoing);
     }
 
     private static String comingBack(FleetSnapshot fleet, OngoingTask ongoing) {
         return fleet.whyChanging(ongoing).map(why -> " - " + WaitingWords.changing(why, fleet.comingBackOf(ongoing.task().id()))).orElse("");
     }
 
-    private static List<String> finishingSection(FleetSnapshot fleet, int width) {
-        if (fleet.finishing().isEmpty()) {
-            return List.of();
-        }
-        return countedSection("FINISHING", fleet.finishing().stream().map(CaptainReportPresenter::finishingItem).toList(), "", width);
+    private static List<String> waitingOnOthersSection(FleetSnapshot fleet, int width) {
+        return sectionUnlessEmpty(BoardWords.WAITING_ON_OTHERS, fleet.waitingOnOthers().stream().map(parked -> outsideWaitItem(parked, fleet)).toList(), width);
     }
 
-    private static ReportItem finishingItem(FinishingTask finishing) {
-        return new ReportItem(ProjectSet.of(finishing.task()), WaitingWords.finishing(finishing.task().intake().title(), finishing));
+    private static ReportItem outsideWaitItem(ParkedTask parked, FleetSnapshot fleet) {
+        String title = fleet.sliceOf(parked.task().id()).map(slice -> slice + " " + parked.task().intake().title()).orElse(parked.task().intake().title());
+        return new ReportItem(ProjectSet.of(parked.task()),
+                title + " - " + waitsOn(fleet.waitsOn(parked), fleet) + ": " + parked.outsideWait().orElseThrow().why());
     }
 
-    private static List<String> parkedSection(FleetSnapshot fleet, int width) {
-        if (fleet.parked().isEmpty()) {
-            return List.of();
-        }
-        return countedSection("PARKED", fleet.parked().stream().map(CaptainReportPresenter::parkedItem).toList(), "", width);
+    private static String waitsOn(WaitsOn waitsOn, FleetSnapshot fleet) {
+        return BoardWords.waitsOn(waitsOn, fleet.takenAt());
     }
 
-    private static List<String> backlogSection(FleetSnapshot fleet, int width) {
-        if (!fleet.isQuiet() || fleet.queued().isEmpty()) {
+    private static List<String> standingStillSection(FleetSnapshot fleet, int width) {
+        List<ReportItem> items = Stream.of(
+                        fleet.plansStandingStill().stream().map(standings -> standingStill(planItem(standings, fleet), fleet.waitsOn(standings), fleet)),
+                        fleet.ongoingStandingStill().stream().filter(ongoing -> !fleet.isStoppedOnAnError(ongoing.task().id()))
+                                .map(ongoing -> standingStillItem(ongoing, fleet)),
+                        fleet.finishingStandingStill().stream().map(finishing -> standingStillItem(finishing, fleet)))
+                .flatMap(Function.identity())
+                .toList();
+        return sectionUnlessEmpty(BoardWords.STANDING_STILL, items, width);
+    }
+
+    private static ReportItem standingStillItem(OngoingTask ongoing, FleetSnapshot fleet) {
+        return standingStill(new ReportItem(ProjectSet.of(ongoing.task()), ongoingWords(ongoing, fleet)), fleet.waitsOn(ongoing), fleet);
+    }
+
+    private static ReportItem standingStillItem(FinishingTask finishing, FleetSnapshot fleet) {
+        ReportItem item = new ReportItem(ProjectSet.of(finishing.task()), WaitingWords.finishing(finishing.task().intake().title(), finishing));
+        return standingStill(item, fleet.waitsOn(finishing), fleet);
+    }
+
+    private static ReportItem standingStill(ReportItem item, WaitsOn waitsOn, FleetSnapshot fleet) {
+        return new ReportItem(item.projects(), item.text() + " - " + waitsOn(waitsOn, fleet));
+    }
+
+    private static List<String> researchDoneSection(FleetSnapshot fleet, int width) {
+        return sectionUnlessEmpty(BoardWords.RESEARCH_DONE, fleet.researchDone().stream().map(CaptainReportPresenter::researchDoneItem).toList(), width);
+    }
+
+    private static ReportItem researchDoneItem(FinishingTask scout) {
+        return new ReportItem(ProjectSet.of(scout.task()), scout.task().intake().title() + " - " + BoardWords.RESEARCH_NEXT_STEP);
+    }
+
+    private static List<String> sectionUnlessEmpty(String group, List<ReportItem> items, int width) {
+        return items.isEmpty() ? List.of() : countedSection(heading(group), items, "", width);
+    }
+
+    private static List<String> chartedNextSection(FleetSnapshot fleet, int width) {
+        List<ReportItem> held = fleet.heldOnOurSide().stream().map(CaptainReportPresenter::heldItem).toList();
+        List<Task> queued = fleet.queuedOutsideThePlans().stream().sorted(NEWEST_FILED_FIRST).toList();
+        if (held.isEmpty() && queued.isEmpty()) {
             return List.of();
         }
-        List<Task> newestFirst = fleet.queued().stream().sorted(NEWEST_FILED_FIRST).toList();
-        List<ReportItem> shown = newestFirst.stream().limit(BACKLOG_SHOWN).map(CaptainReportPresenter::queuedItem).toList();
-        List<String> body = new ArrayList<>(ProjectColumn.lines(shown, "", width));
-        if (newestFirst.size() > shown.size()) {
-            body.add(ProjectColumn.unlabelled("(+" + (newestFirst.size() - shown.size()) + " more queued)"));
+        List<ReportItem> queuedShown = fleet.isQuiet() ? queued.stream().limit(QUEUED_SHOWN).map(CaptainReportPresenter::queuedItem).toList() : List.of();
+        List<String> body = new ArrayList<>(chartedLines(Stream.concat(held.stream(), queuedShown.stream()).toList(), width));
+        body.addAll(queuedLeftOut(queued.size() - queuedShown.size(), queuedShown.isEmpty()));
+        return section(ReportLines.counted(heading(BoardWords.CHARTED_NEXT), held.size() + queued.size()), body);
+    }
+
+    private static List<String> chartedLines(List<ReportItem> shown, int width) {
+        return shown.isEmpty() ? List.of() : ProjectColumn.lines(shown, "", width);
+    }
+
+    private static List<String> queuedLeftOut(int leftOut, boolean noneShown) {
+        if (leftOut == 0) {
+            return List.of();
         }
-        return section(ReportLines.counted("BACKLOG", newestFirst.size()), body);
+        return List.of(ProjectColumn.unlabelled("(+" + leftOut + (noneShown ? " queued)" : " more queued)")));
     }
 
     private static List<String> section(String heading, List<String> body) {
@@ -208,7 +264,7 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
         return lines;
     }
 
-    private static ReportItem parkedItem(ParkedTask parked) {
+    private static ReportItem heldItem(ParkedTask parked) {
         return new ReportItem(ProjectSet.of(parked.task()), parkedTitleOf(parked) + " - " + parked.whyParked());
     }
 

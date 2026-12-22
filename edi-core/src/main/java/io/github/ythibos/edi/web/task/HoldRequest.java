@@ -9,10 +9,22 @@ import java.time.format.DateTimeParseException;
 import io.github.ythibos.edi.domain.task.HoldKind;
 import io.github.ythibos.edi.domain.task.HoldUntil;
 
-record HoldRequest(String kind, String reason, String until) {
+record HoldRequest(String kind, String on, String reason, String until) {
 
     HoldKind holdKind() {
         return HoldKind.named(required(kind, "kind"));
+    }
+
+    String party() {
+        return required(on, "on");
+    }
+
+    boolean namesAParty() {
+        return on != null;
+    }
+
+    boolean namesADay() {
+        return until != null;
     }
 
     String why() {
