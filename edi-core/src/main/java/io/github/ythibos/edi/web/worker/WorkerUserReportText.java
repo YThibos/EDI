@@ -13,7 +13,7 @@ import io.github.ythibos.edi.web.text.TextPresenter;
 class WorkerUserReportText implements TextPresenter<WorkerUserReport> {
 
     private static final String WHAT_THE_INSTALL_SETS_UP = "ops/install.sh sets up the user edi-worker, the group " + WorkerAccount.GROUP
-            + " with you in it and, where systemd runs, the workers' service.\n";
+            + " with you in it and, where systemd runs and /usr/bin/tmux is installed, the workers' service.\n";
 
     @Override
     public Class<WorkerUserReport> presents() {

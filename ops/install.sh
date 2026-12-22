@@ -12,6 +12,7 @@ worker_group="edi-work"
 workers_unit="edi-workers.service"
 workers_unit_source="${checkout}/ops/${workers_unit}"
 systemd_units="${EDI_SYSTEMD_UNITS:-/etc/systemd/system}"
+system_tmux="${EDI_SYSTEM_TMUX:-/usr/bin/tmux}"
 root_runner="${EDI_AS_ROOT:-sudo}"
 root_step_descriptions=()
 root_step_commands=()
@@ -107,7 +108,7 @@ set_up_the_worker_user() {
 }
 
 say_what_is_in_place() {
-  if systemd_is_running; then
+  if systemd_is_running && system_tmux_is_installed; then
     echo "The worker user ${worker_user}, its group ${worker_group} and the workers' service are in place."
   else
     echo "The worker user ${worker_user} and its group ${worker_group} are in place."
@@ -134,6 +135,10 @@ plan_the_workers_service() {
     echo "systemd is not running here, so the workers' service ${workers_unit} is not installed."
     return
   fi
+  if ! system_tmux_is_installed; then
+    echo "The workers' service ${workers_unit} needs tmux installed system-wide as ${system_tmux}, for example from the tmux package, so it is not installed; install tmux there and run ops/install.sh again."
+    return
+  fi
   if workers_unit_differs; then
     add_root_step "install the workers' service unit ${systemd_units}/${workers_unit} and have systemd read it" \
       "install -m 644 $(quoted "${workers_unit_source}") $(quoted "${systemd_units}/${workers_unit}")"$'\n'"systemctl daemon-reload"
@@ -158,6 +163,10 @@ owner_is_outside_the_worker_group() {
 
 systemd_is_running() {
   command -v systemctl >/dev/null && [[ "$(systemctl is-system-running 2>/dev/null || true)" != "offline" ]]
+}
+
+system_tmux_is_installed() {
+  [[ -x "${system_tmux}" ]]
 }
 
 workers_unit_differs() {

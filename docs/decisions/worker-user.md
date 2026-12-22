@@ -29,6 +29,8 @@ A machine whose profile names one gets a report of the user, the group with the 
 
 `ops/install.sh` creates, in one root step the person confirms, the group `edi-work`, the user `edi-worker` in that group with a home of its own, the person's membership of the group, and the workers' service unit `ops/edi-workers.service` in `/etc/systemd/system`, enabled and started.
 The unit runs a tmux server as the worker user on `/run/edi-workers/tmux.sock`, in a runtime directory the group may write.
+It starts `/usr/bin/tmux`, because the worker user cannot reach a tmux that lives in the person's own directories, so the service needs tmux installed system-wide, version 3.2 or later for `-D`.
+Where systemd is not running or `/usr/bin/tmux` is missing, the install says so and leaves the service out.
 systemd makes `/run/edi-workers` when the service starts and removes it when it stops, so its existence says whether the service runs, also to a core that does not hold the group yet and cannot look inside.
 The install names every root step, with its commands, before it runs any, plans only the steps a check of the machine shows missing, and so runs nothing the second time.
 It runs the confirmed steps in one `sudo` step, never prompts without a terminal, and takes `EDI_CONFIRM_ROOT_STEPS=yes` as the person's confirmation where there is none.
@@ -65,6 +67,7 @@ One confirmed root step names its commands before it runs them, so the person se
 - Keeping the guard as the boundary - a denylist over commands that three rounds of hardening each left gaps in.
 - Creating the user without a confirmation, or asking for root once per step - the person would not see what runs as root, or would be asked repeatedly.
 - A worker group named in the machine profile - the install and the service unit fix `edi-work`, so another name would be one nothing sets up.
+- Starting whichever tmux the service's `PATH` finds - a tmux on the person's own `PATH` alone would leave a service that is installed, never runs and has the install ask for the same root step at every update.
 - Remembering a declined step - it would add state to keep and a way to take the refusal back, for one question per update.
 - Editing the machine profile from the install - the profile is the person's file, and parsing and rewriting it from a shell script risks changing it wrongly.
 - Reading the machine profile from the install to decide whether to create the user - the install would parse YAML in shell, and a machine that wants the user would have to edit the profile before the install can make it.

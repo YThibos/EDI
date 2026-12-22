@@ -9,7 +9,7 @@ Group=edi-work
 UMask=0007
 RuntimeDirectory=edi-workers
 RuntimeDirectoryMode=0770
-ExecStart=/usr/bin/env tmux -D -S /run/edi-workers/tmux.sock
+ExecStart=/usr/bin/tmux -D -S /run/edi-workers/tmux.sock
 Restart=on-failure
 RestartSec=5
 

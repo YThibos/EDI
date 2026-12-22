@@ -36,6 +36,7 @@ EDI runs on Linux and is developed on WSL2 Ubuntu.
   EDI also starts the workers of a project whose clone mise trusts through mise, on the toolchain their copy pins, so mise must be on the core's `PATH`.
 - A C compiler and the zlib headers, which GraalVM Native Image needs to build the native executables (`build-essential` and `zlib1g-dev` on Ubuntu).
 - `git` and `tmux`.
+  The optional workers' service starts `/usr/bin/tmux`, so it needs tmux installed system-wide, for example from the `tmux` package, version 3.2 or later.
 - [Claude Code](https://github.com/anthropics/claude-code), signed in.
 - The GitHub command `gh`, or the GitLab command `glab`, logged in to each account a project's forge names.
 - [no-mistakes](https://github.com/kunchenguid/no-mistakes), the validation pipeline that opens a ship's draft.

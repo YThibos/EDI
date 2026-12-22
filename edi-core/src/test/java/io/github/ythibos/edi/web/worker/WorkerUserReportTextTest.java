@@ -36,7 +36,7 @@ class WorkerUserReportTextTest {
                 Worker user edi-worker: missing.
                 Worker group edi-work: missing.
                 Workers' service edi-workers.service: not installed.
-                ops/install.sh sets up the user edi-worker, the group edi-work with you in it and, where systemd runs, the workers' service.
+                ops/install.sh sets up the user edi-worker, the group edi-work with you in it and, where systemd runs and /usr/bin/tmux is installed, the workers' service.
                 Workers still launch as the same user as the core, alice.
                 """);
     }
@@ -47,7 +47,7 @@ class WorkerUserReportTextTest {
                 Worker user edi-worker: present.
                 Worker group edi-work: present, but alice is not in it.
                 Workers' service edi-workers.service: installed, not running.
-                ops/install.sh sets up the user edi-worker, the group edi-work with you in it and, where systemd runs, the workers' service.
+                ops/install.sh sets up the user edi-worker, the group edi-work with you in it and, where systemd runs and /usr/bin/tmux is installed, the workers' service.
                 Workers still launch as the same user as the core, alice.
                 """);
     }

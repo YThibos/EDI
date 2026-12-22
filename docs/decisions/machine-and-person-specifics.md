@@ -55,3 +55,4 @@ When native images can evaluate conditions at runtime, or a third machine profil
 - 23/10/2026: a test that followed the log for every finished ship spent part of its time parsing the unchanged machine profile, so `MachineProfile` parses again only when the content changed (EDI-45).
 - 30/10/2026: the store and the state files were created readable by every user, so the home is kept for its owner alone, repaired at each start (EDI-129).
 - 10/11/2026: a project can run on a second Claude login, whose directory is a machine fact in the machine profile, and the laptop fixture profile carries one (EDI-253).
+- 23/12/2026: a machine can have a worker user, which is a machine fact named in the machine profile (EDI-316).
