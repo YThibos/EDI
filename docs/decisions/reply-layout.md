@@ -15,7 +15,7 @@ Claude Code hands the Stop hook the turn's last message as `last_assistant_messa
 `edi heading "<title>"` prints one boxed heading and `edi heading --list -` one per line of its standard input, numbered from 1 with an empty line between the boxes; `--number` gives a single heading the captain's own number.
 The core renders them from `POST /api/headings` (`HeadingController`, `TopicHeadingsPresenter`): double-line characters, the title in capitals, and 62 columns inside the frame (`HeadingFrame`), the size of the headings the captain liked.
 A title too long for its row wraps under its own first word, a word longer than a row is split, and a character that could be wider than one column is replaced as in the captain report ([captain-report](captain-report.md)), so the frame always closes.
-The `edi-reply` skill owns the layout: one heading per topic in the captain's order and with his numbers, each in a fenced block of its own, its answer directly under it, for three topics or more or for asks he numbered.
+The `edi-reply` skill owns the layout: one heading per topic in the captain's order and with his numbers, each in a fenced block of its own, its answer directly under it and the items open with him at the bottom of the topic they belong to, each with its full link, for three topics or more or for asks he numbered.
 `TurnEnd.of` holds the primary's stop with `LAYS_OUT_THE_REPLY` when the captain typed the message that opened the turn, that message numbers three asks or more, and the turn's last message holds no heading as `HeadingFrame` draws it ([wakes-and-turn-end](wakes-and-turn-end.md)).
 `NumberedAsks` counts the numbers 1, 2, 3 and on, each followed by a full stop or a closing bracket, at the start of a line or within one, and leaves pasted text out.
 Only the turn's first stop is judged on its headings, before the other reasons to hold it, so the stop is held for them once and needs nothing stored.
@@ -26,9 +26,11 @@ Each hold fires `hook.reply-without-headings` ([rule-firings](rule-firings.md)).
 A heading the core renders is the same every time, and a hook that reads the reply keeps the layout when the primary forgets the skill.
 Numbered asks are the one sign of several topics that code can read without guessing, so the hook judges those and leaves the other cases to the skill.
 Judging the first stop alone keeps a primary that disagrees from being held in a loop, and a later stop of the same turn often ends on a message about the wake stream, not on the reply.
+The captain answers topic by topic, so an open item stands where he reads about it.
 
 ## Alternatives rejected
 
+- A closing "OPEN WITH YOU" heading over every open item, with an option of `edi heading` to render it - the backlog item asked for it, and the captain later wanted each item at the bottom of its own topic.
 - The line in the captain's memory alone - the primary left the headings out again the day after it was written.
 - A hook that recognises any box - a hand-drawn box would pass, and its width and spacing are what varied.
 - Counting topics the captain did not number - nothing but a model could tell, and a wrong hold makes the primary repeat a reply.
@@ -48,4 +50,5 @@ When `hook.reply-without-headings` fires on replies that had their headings, or 
 ## How we got here
 
 - 12/11/2026: the captain asked for big headings between topics, liked the boxed ones, and had them put on the backlog instead of kept as a remembered rule (EDI-266).
+- 16/11/2026: the captain moved the open items from the end of the reply to their topics: "put the OPEN WITH YOU items close to the topic they belong, at the bottom of it" (EDI-266).
 - 23/12/2026: `edi heading`, the `edi-reply` skill and the stop hook's check were built; the turn report the backlog item had closing the reply was gone since [chat-and-sitrep](chat-and-sitrep.md) (EDI-266).

@@ -20,7 +20,10 @@ The captain scrolls back through a long session to find a topic again, so each t
 
 1. Give one heading per topic, each pasted unchanged into a fenced block of its own, with an empty line above and below the block.
 2. Put the answer to that topic directly under its heading: the outcome first.
-3. Inside a topic, tables, lists and bold stay ordinary Markdown.
+3. End the topic with what is open with the captain on it, when anything is: a line **Open with you**, then one line per item with its full link.
+4. Inside a topic, tables, lists and bold stay ordinary Markdown.
+
+Open items never gather in one list at the end of the reply: the captain answers topic by topic.
 
 ## What stays plain
 
