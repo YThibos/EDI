@@ -44,6 +44,7 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
     private PaneState pane = PaneState.IDLE_PROMPT;
     private List<String> mirrored = List.of("\u001b[1m❯\u001b[0m");
     private int mirrors;
+    private WorkerWindow closingDuringItsCapture;
     private boolean paneFails;
     private boolean serverRunning = true;
     private long serverPid = 4242;
@@ -114,10 +115,17 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
     @Override
     public synchronized List<String> mirror(WorkerWindow window) {
         mirrors++;
+        if (window.equals(closingDuringItsCapture)) {
+            close(window);
+        }
         if (!openWindows.contains(window.windowId())) {
             throw new Refusal(Rule.PANE_TYPING, "The worker's tmux window " + window.windowId() + " is no longer on the " + window.socket() + " server.");
         }
         return mirrored;
+    }
+
+    public synchronized void closesDuringItsCapture(WorkerWindow window) {
+        closingDuringItsCapture = window;
     }
 
     public synchronized int mirrors() {

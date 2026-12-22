@@ -53,6 +53,6 @@ public record ConsoleFleet(Instant generated, String zone, List<Tile> workers, P
     public record UsageShown(Instant readAt, boolean outdated, Meter fiveHour, Meter weekly) {
     }
 
-    public record Meter(int usedPercentage, Instant resetsAt) {
+    public record Meter(int usedPercentage, Instant resetsAt, boolean ended) {
     }
 }

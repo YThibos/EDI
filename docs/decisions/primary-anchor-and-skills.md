@@ -24,6 +24,7 @@ Its store reading, timeline and soft-failure detectors live in `evidence.mjs` be
 `claude/worker/settings.json` runs the same command in every worker, whose line never carries the wait.
 The core keeps in memory what the lines bring (`StatusLineReadings`): the two usage limits with their resets and the time of the reading from the primary's line, and the context used from each worker's, for the console's Fleet view ([console](console.md)).
 A line without limits leaves the last usage reading standing, and a worker's line without a context, as before its first answer, forgets that worker's.
+A standby session gets its line drawn and its usage is not kept; the core knows it by the payload's `session_id`, since Claude Code documents no session variable for a status line command.
 
 ## Why
 
@@ -31,7 +32,7 @@ A small anchor stays read and obeyed, procedures load only when their trigger co
 A command that is a skill's name runs its procedure directly, and a test catches a command the anchor names that no skill answers.
 The status line is presentation like every other report, so it lives with the presenters and their tests, and a status line grants nothing, so it may sit beside the hooks.
 Claude Code's own percentage of the context is the figure its compaction goes by, and only the status line carries it and the usage limits.
-The usage comes from the primary alone, since a worker may run on another Claude login ([claude-logins](claude-logins.md)).
+The usage comes from the primary alone, since a worker may run on another Claude login ([claude-logins](claude-logins.md)) and an idle standby session repeats the limits of its own last answer.
 
 ## Alternatives rejected
 

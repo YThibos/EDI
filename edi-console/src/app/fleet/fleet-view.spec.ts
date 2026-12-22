@@ -110,6 +110,41 @@ describe('FleetView', () => {
     expect(page.querySelector('app-health-strip')).not.toBeNull();
   });
 
+  it('says that it could not read the fleet while the sitrep still answers, until the next read succeeds', () => {
+    signIn();
+    reads(fleetFixture());
+
+    vi.advanceTimersByTime(5_000);
+    http.expectOne('/api/fleet').flush('tmux failed', { status: 500, statusText: 'Internal Server Error' });
+    http.expectOne('/api/sitrep').flush(sitrepFixture());
+    fixture.detectChanges();
+
+    expect(page.querySelector('.sr-notice__title')?.textContent).toBe('I could not read my fleet');
+    expect(page.querySelector('app-health-strip')).toBeNull();
+
+    vi.advanceTimersByTime(5_000);
+    reads(fleetFixture());
+
+    expect(page.querySelector('.sr-notice')).toBeNull();
+    expect(page.querySelector('app-health-strip')).not.toBeNull();
+  });
+
+  it('shows no fleet from before the core went away until it has read the fleet again', () => {
+    signIn();
+    reads(fleetFixture());
+
+    window.dispatchEvent(new Event('focus'));
+    http.expectOne('/api/sitrep').error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    StubEventSource.latest.onopen?.();
+    signIn();
+
+    expect(page.querySelector('app-health-strip')).toBeNull();
+    expect(page.querySelector('.sr-notice')).toBeNull();
+    reads(fleetFixture());
+    expect(page.querySelector('app-health-strip')).not.toBeNull();
+  });
+
   it('has no control that reaches a worker', () => {
     signIn();
     reads(fleetFixture());

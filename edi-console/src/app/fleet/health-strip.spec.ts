@@ -56,6 +56,30 @@ describe('HealthStrip', () => {
     expect(strip.querySelector('.sr-health__read')?.textContent).toBe('read at 08:17 CEST, over ten minutes ago');
   });
 
+  it('turns only the meter whose reset has passed grey and says that it was reset', async () => {
+    const usage = { ...HEALTHY.usage!, fiveHour: { usedPercentage: 85, resetsAt: '2026-10-15T06:10:00Z', ended: true } };
+    const strip = await shown({ ...HEALTHY, usage });
+
+    expect(Array.from(strip.querySelectorAll('.sr-meter')).map((meter) => meter.classList.contains('sr-meter--outdated'))).toEqual([true, false]);
+    expect(meters(strip)).toEqual([
+      ['Five hours', '85%', 'reset at 08:10 CEST'],
+      ['Week', '72%', 'resets at 2026-10-19 10:00 CEST'],
+    ]);
+    expect(strip.querySelector('.sr-health__read')?.textContent).toBe('read at 08:17 CEST');
+  });
+
+  it('dates a wait, a reading and a reset of an earlier day', async () => {
+    const strip = await shown({
+      ...HEALTHY,
+      primary: { ...HEALTHY.primary, waitingSince: '2026-10-14T05:30:00Z' },
+      usage: { ...HEALTHY.usage!, readAt: '2026-10-14T06:17:00Z', outdated: true, fiveHour: { usedPercentage: 28, resetsAt: '2026-10-14T09:10:00Z', ended: true } },
+    });
+
+    expect(facts(strip)[1]).toBe('My edi wait runs since 2026-10-14 07:30 CEST');
+    expect(strip.querySelector('.sr-health__read')?.textContent).toBe('read at 2026-10-14 08:17 CEST, over ten minutes ago');
+    expect(meters(strip)[0]).toEqual(['Five hours', '28%', 'reset at 2026-10-14 11:10 CEST']);
+  });
+
   it('says that a limit is not named and that there is no reading yet', async () => {
     const withoutTheWeek = await shown({ ...HEALTHY, usage: { ...HEALTHY.usage!, weekly: null } });
     const week = meters(withoutTheWeek)[1];
@@ -69,6 +93,7 @@ describe('HealthStrip', () => {
   async function shown(fleet: Fleet): Promise<HTMLElement> {
     fixture.componentRef.setInput('primary', fleet.primary);
     fixture.componentRef.setInput('usage', fleet.usage);
+    fixture.componentRef.setInput('generated', fleet.generated);
     fixture.componentRef.setInput('zone', fleet.zone);
     await fixture.whenStable();
     return fixture.nativeElement;

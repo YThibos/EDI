@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.UUID;
 
 import io.github.ythibos.edi.domain.statusline.ClaudeSessionStatus;
 import io.github.ythibos.edi.domain.statusline.SessionTokens;
@@ -25,6 +26,10 @@ final class StatusLinePayload {
                 tokensIn(context),
                 limitIn(limits.path("five_hour")),
                 limitIn(limits.path("seven_day")));
+    }
+
+    static Optional<UUID> claudeSessionIn(JsonNode payload) {
+        return textIn(payload.path("session_id")).map(UUID::fromString);
     }
 
     static Path workingDirectoryIn(JsonNode payload) {

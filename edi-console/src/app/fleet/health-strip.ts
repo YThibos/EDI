@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 
-import { shipTime } from '../console/stardate';
+import { shipMomentSeenFrom } from '../console/stardate';
 import { PrimaryHealth, UsageReading } from './fleet';
 import { UsageMeter } from './usage-meter';
 
@@ -13,20 +13,21 @@ import { UsageMeter } from './usage-meter';
 export class HealthStrip {
   readonly primary = input.required<PrimaryHealth>();
   readonly usage = input.required<UsageReading | null>();
+  readonly generated = input.required<string>();
   readonly zone = input.required<string>();
 
-  protected readonly wait = computed(() => waitSentence(this.primary(), this.zone()));
+  protected readonly wait = computed(() => waitSentence(this.primary(), this.generated(), this.zone()));
   protected readonly readAt = computed(() => {
     const usage = this.usage();
-    return usage ? `read at ${shipTime(usage.readAt, this.zone())}${usage.outdated ? ', over ten minutes ago' : ''}` : 'no reading yet';
+    return usage ? `read at ${shipMomentSeenFrom(usage.readAt, this.generated(), this.zone())}${usage.outdated ? ', over ten minutes ago' : ''}` : 'no reading yet';
   });
 }
 
-function waitSentence(primary: PrimaryHealth, zone: string): string {
+function waitSentence(primary: PrimaryHealth, generated: string, zone: string): string {
   if (primary.ediWait === 'none') {
     return `No edi wait runs ${primary.waitMissing ? `while ${tasksInFlight(primary.tasksInFlight)}` : 'and no task is in flight'}`;
   }
-  const since = primary.waitingSince ? ` since ${shipTime(primary.waitingSince, zone)}` : '';
+  const since = primary.waitingSince ? ` since ${shipMomentSeenFrom(primary.waitingSince, generated, zone)}` : '';
   return `My edi wait runs${since}${primary.ediWait === 'once' ? ' and ends at the next wake' : ''}`;
 }
 

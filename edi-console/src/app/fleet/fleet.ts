@@ -48,4 +48,5 @@ export interface UsageReading {
 export interface UsageLimit {
   usedPercentage: number;
   resetsAt: string | null;
+  ended: boolean;
 }

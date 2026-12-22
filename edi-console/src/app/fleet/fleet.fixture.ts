@@ -24,8 +24,8 @@ export function fleetFixture(changes: Partial<Fleet> = {}): Fleet {
     usage: {
       readAt: '2026-10-15T06:17:00Z',
       outdated: false,
-      fiveHour: { usedPercentage: 28, resetsAt: '2026-10-15T09:10:00Z' },
-      weekly: { usedPercentage: 72, resetsAt: '2026-10-19T08:00:00Z' },
+      fiveHour: { usedPercentage: 28, resetsAt: '2026-10-15T09:10:00Z', ended: false },
+      weekly: { usedPercentage: 72, resetsAt: '2026-10-19T08:00:00Z', ended: false },
     },
     ...changes,
   };

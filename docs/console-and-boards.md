@@ -19,7 +19,7 @@ Every time the page shows is in the machine's own time zone, which the core name
 The Fleet view shows how EDI and its workers fare, read again every five seconds, and changes nothing ([console](decisions/console.md)):
 
 - whether the primary session is live and its `edi wait` runs, in red when none runs while a task is in flight;
-- the five-hour and weekly use with their resets and the time of the reading, in grey when that is more than ten minutes ago;
+- the five-hour and weekly use with their resets and the time of the reading, in grey when that is more than ten minutes ago, and a limit whose reset has passed in grey by itself;
 - a tile per worker with its state, model, effort, context, in amber above 80%, and the last lines of its pane; the title opens the task's Live tab.
 
 The header clock reads as a stardate, such as "SD 2026.295 · 11:14 CEST", and on a screen 350 CSS pixels wide or narrower it keeps only the time.

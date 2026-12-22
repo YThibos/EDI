@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.application.fleet;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -86,6 +87,17 @@ class FleetViewQueryTest {
 
         assertThat(onlyWorkerInView().health()).isEqualTo(new WorkerHealth.Stopped(TestHome.START));
         assertThat(onlyWorkerInView().lastLines()).isEmpty();
+    }
+
+    @Test
+    void keepsTheOtherTilesWhenOneWindowClosesDuringItsCapture() {
+        Worker lamp = serving("fit-lamp", "HRN-3");
+        Worker horn = serving("tune-horn", "HRN-4");
+        home.runtime().showsInThePane(List.of("All is well"));
+        home.runtime().closesDuringItsCapture(lamp.window());
+
+        assertThat(home.fleetView().view().workers()).extracting(WorkerInView::worker, WorkerInView::lastLines)
+                .containsExactlyInAnyOrder(tuple(lamp, List.of()), tuple(horn, List.of("All is well")));
     }
 
     @Test

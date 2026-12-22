@@ -26,6 +26,14 @@ describe('WorkerTile', () => {
     expect(tile.querySelector('.sr-tile__high')).toBeNull();
   });
 
+  it('dates a state that began or ends on another day', async () => {
+    const idle = textOf(await shown(workerFixture({ state: { word: 'idle', relation: 'since', at: '2026-10-14T06:02:00Z', why: null } })), '.sr-tile__sub');
+    const parked = textOf(await shown(workerFixture({ state: { word: 'usage limit', relation: 'until', at: '2026-10-19T08:00:00Z', why: null } })), '.sr-tile__sub');
+
+    expect(idle).toBe('fit-lamp#1 · since 2026-10-14 08:02 CEST');
+    expect(parked).toBe('fit-lamp#1 · until 2026-10-19 10:00 CEST');
+  });
+
   it('shows a high context in amber and says that it is high', async () => {
     const tile = await shown(workerFixture({ context: { percentage: 84, high: true } }));
 
@@ -48,6 +56,7 @@ describe('WorkerTile', () => {
 
   async function shown(worker: WorkerInView): Promise<HTMLElement> {
     fixture.componentRef.setInput('worker', worker);
+    fixture.componentRef.setInput('generated', '2026-10-15T06:17:35Z');
     fixture.componentRef.setInput('zone', 'Europe/Brussels');
     await fixture.whenStable();
     return fixture.nativeElement;

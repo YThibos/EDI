@@ -2,6 +2,7 @@ package io.github.ythibos.edi.web.console;
 
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
@@ -82,11 +83,10 @@ public class FleetConsolePresenter {
     }
 
     private static UsageShown usage(UsageReading reading, Instant now) {
-        return new UsageShown(reading.readAt(), reading.isOutdatedAt(now), meter(reading.fiveHourLimit().orElse(null)),
-                meter(reading.weeklyLimit().orElse(null)));
+        return new UsageShown(reading.readAt(), reading.isOutdatedAt(now), meter(reading.fiveHourLimit(), now), meter(reading.weeklyLimit(), now));
     }
 
-    private static Meter meter(UsageLimit limit) {
-        return limit == null ? null : new Meter(limit.usedPercentage(), limit.resetsAt().orElse(null));
+    private static Meter meter(Optional<UsageLimit> named, Instant now) {
+        return named.map(limit -> new Meter(limit.usedPercentage(), limit.resetsAt().orElse(null), limit.hasEndedAt(now))).orElse(null);
     }
 }

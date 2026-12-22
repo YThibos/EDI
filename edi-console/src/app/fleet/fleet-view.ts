@@ -21,6 +21,7 @@ const READ_EVERY = 5_000;
 export class FleetView {
   protected readonly reading = inject(SitrepReading);
   protected readonly fleet = signal<Fleet | null>(null);
+  protected readonly unread = signal(false);
   private readonly api = inject(ConsoleApi);
   private readonly signedIn = computed(() => this.reading.access() === 'signed-in');
 
@@ -39,13 +40,22 @@ export class FleetView {
         exhaustMap(() => this.api.fleet().pipe(catchError(() => of(null)))),
       )
       .subscribe((fleet) => this.show(fleet));
-    return () => reads.unsubscribe();
+    return () => {
+      reads.unsubscribe();
+      this.forget();
+    };
   }
 
   private show(fleet: Fleet | null): void {
     this.fleet.set(fleet);
+    this.unread.set(!fleet);
     if (!fleet) {
       this.reading.refresh();
     }
+  }
+
+  private forget(): void {
+    this.fleet.set(null);
+    this.unread.set(false);
   }
 }

@@ -25,11 +25,19 @@ public class DrawStatusLine {
 
     public StatusLine forThePrimary(ClaudeSessionStatus session, Path workingDirectory) {
         readings.keepTheUsageIn(session);
-        return new StatusLine(session, git.checkedOutBranchAt(workingDirectory), Optional.of(waits.current()));
+        return withThePrimarysWait(session, workingDirectory);
+    }
+
+    public StatusLine forAStandbySession(ClaudeSessionStatus session, Path workingDirectory) {
+        return withThePrimarysWait(session, workingDirectory);
     }
 
     public StatusLine forAWorker(WorkerId worker, ClaudeSessionStatus session, Path workingDirectory) {
         readings.keepTheContextOf(worker, session);
         return new StatusLine(session, git.checkedOutBranchAt(workingDirectory), Optional.empty());
+    }
+
+    private StatusLine withThePrimarysWait(ClaudeSessionStatus session, Path workingDirectory) {
+        return new StatusLine(session, git.checkedOutBranchAt(workingDirectory), Optional.of(waits.current()));
     }
 }

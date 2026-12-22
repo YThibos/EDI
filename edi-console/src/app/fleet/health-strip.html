@@ -11,8 +11,8 @@
     </div>
     @if (usage(); as usage) {
       <div class="sr-health__meters">
-        <app-usage-meter name="Five hours" [limit]="usage.fiveHour" [outdated]="usage.outdated" [readAt]="usage.readAt" [zone]="zone()" />
-        <app-usage-meter name="Week" [limit]="usage.weekly" [outdated]="usage.outdated" [readAt]="usage.readAt" [zone]="zone()" />
+        <app-usage-meter name="Five hours" [limit]="usage.fiveHour" [outdated]="usage.outdated" [generated]="generated()" [zone]="zone()" />
+        <app-usage-meter name="Week" [limit]="usage.weekly" [outdated]="usage.outdated" [generated]="generated()" [zone]="zone()" />
       </div>
     } @else {
       <p class="sr-health__fact">My session's status line brings the first reading.</p>

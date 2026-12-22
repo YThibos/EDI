@@ -1,4 +1,4 @@
-<div class="sr-meter" [class.sr-meter--outdated]="outdated()">
+<div class="sr-meter" [class.sr-meter--outdated]="grey()">
   <div class="sr-meter__head">
     <span class="sr-meter__name">{{ name() }}</span>
     <span class="sr-meter__used">{{ limit() ? limit()?.usedPercentage + '%' : 'not named' }}</span>

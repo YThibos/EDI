@@ -109,9 +109,24 @@ class FleetConsolePresenterTest {
         UsageShown atTenMinutes = usageAt(clock.now(), Optional.of(reading));
         clock.advance(Duration.ofSeconds(1));
 
-        assertThat(atTenMinutes).isEqualTo(new UsageShown(SEEN_AT, false, new Meter(28, reset), new Meter(72, null)));
+        assertThat(atTenMinutes).isEqualTo(new UsageShown(SEEN_AT, false, new Meter(28, reset, false), new Meter(72, null, false)));
         assertThat(usageAt(clock.now(), Optional.of(reading)).outdated()).isTrue();
         assertThat(usageAt(clock.now(), Optional.empty())).isNull();
+    }
+
+    @Test
+    void marksALimitEndedOnceItsOwnResetHasPassedWhileTheReadingIsStillFresh() {
+        ManualClock clock = new ManualClock(SEEN_AT);
+        Instant fiveHourReset = SEEN_AT.plus(Duration.ofMinutes(5));
+        Instant weeklyReset = SEEN_AT.plus(Duration.ofDays(3));
+        UsageReading reading = new UsageReading(Optional.of(limit(85, fiveHourReset)), Optional.of(limit(72, weeklyReset)), SEEN_AT);
+        clock.advance(Duration.ofMinutes(5).minusSeconds(1));
+        UsageShown beforeTheReset = usageAt(clock.now(), Optional.of(reading));
+        clock.advance(Duration.ofSeconds(1));
+
+        assertThat(beforeTheReset).isEqualTo(new UsageShown(SEEN_AT, false, new Meter(85, fiveHourReset, false), new Meter(72, weeklyReset, false)));
+        assertThat(usageAt(clock.now(), Optional.of(reading)))
+                .isEqualTo(new UsageShown(SEEN_AT, false, new Meter(85, fiveHourReset, true), new Meter(72, weeklyReset, false)));
     }
 
     private Tile tileOf(Route route, WorkerHealth health, Optional<ContextUse> context) {

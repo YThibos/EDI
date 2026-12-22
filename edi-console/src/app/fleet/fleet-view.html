@@ -13,7 +13,7 @@
 <main class="sr-main">
   <app-access-notice [access]="reading.access()">
     @if (fleet(); as fleet) {
-      <app-health-strip [primary]="fleet.primary" [usage]="fleet.usage" [zone]="fleet.zone" />
+      <app-health-strip [primary]="fleet.primary" [usage]="fleet.usage" [generated]="fleet.generated" [zone]="fleet.zone" />
       <section class="sr-section">
         <div class="sr-section__head">
           <h2 class="sr-sign">Workers <span class="sr-sign__no">{{ fleet.workers.length }}</span></h2>
@@ -21,13 +21,20 @@
         @if (fleet.workers.length) {
           <div class="sr-tiles">
             @for (worker of fleet.workers; track worker.worker) {
-              <app-worker-tile [worker]="worker" [zone]="fleet.zone" />
+              <app-worker-tile [worker]="worker" [generated]="fleet.generated" [zone]="fleet.zone" />
             }
           </div>
         } @else {
           <div class="sr-panel"><div class="sr-empty">No worker serves a task now.</div></div>
         }
       </section>
+    } @else if (unread()) {
+      <div class="sr-panel sr-notice">
+        <div class="sr-notice__pad">
+          <h2 class="sr-notice__title">I could not read my fleet</h2>
+          <p class="sr-notice__detail">I try again every five seconds, and show my workers and my usage as soon as a read succeeds.</p>
+        </div>
+      </div>
     }
   </app-access-notice>
 </main>

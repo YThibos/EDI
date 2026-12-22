@@ -1063,6 +1063,26 @@ class ApiTest {
     }
 
     @Test
+    void drawsAStandbySessionsLineAndLeavesThePrimarysUsageStanding() throws Exception {
+        UUID standby = UUID.randomUUID();
+        UUID primary = UUID.randomUUID();
+        primaryHook(standby, "session-start", "{}");
+        primaryHook(primary, "session-start", "{}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Carry on with the lamp.\"}");
+
+        HttpResponse<String> primarysLine = post("/api/statusline", lineOf(primary, 28), TEXT);
+        HttpResponse<String> standbysLine = post("/api/statusline", lineOf(standby, 91), TEXT);
+        HttpResponse<String> fleet = get("/api/fleet", JSON);
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+        primaryHook(standby, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(primarysLine.statusCode()).isEqualTo(200);
+        assertThat(standbysLine.statusCode()).isEqualTo(200);
+        assertThat(standbysLine.body().replaceAll("\u001b\\[[0-9;]*m", "")).contains("5-hour: 91%");
+        assertThat(new JsonMapper().readTree(fleet.body()).path("usage").path("fiveHour").path("usedPercentage").asInt()).isEqualTo(28);
+    }
+
+    @Test
     void showsTheOpenWorkerQuestionsUnderTheHomesOwnTokenAndToNoWorker() throws Exception {
         HttpResponse<String> questions = get("/api/workers/questions", TEXT);
         HttpResponse<String> toAWorker = send(as(workerTokenFor("api-questions"), "/api/workers/questions", TEXT).GET());
@@ -1265,6 +1285,10 @@ class ApiTest {
 
     private static Path dumpedRecordingIn(String said) {
         return Path.of(said.substring(said.indexOf(" to ") + " to ".length(), said.indexOf("; open")));
+    }
+
+    private static String lineOf(UUID session, int fiveHoursUsed) {
+        return "{\"session_id\":\"" + session + "\",\"cwd\":\"/nonexistent\",\"rate_limits\":{\"five_hour\":{\"used_percentage\":" + fiveHoursUsed + "}}}";
     }
 
     private static String statusLinePayload() throws IOException {
