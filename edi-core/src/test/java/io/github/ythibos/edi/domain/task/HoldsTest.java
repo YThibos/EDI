@@ -15,6 +15,7 @@ import io.github.ythibos.edi.domain.task.Hold.Approval;
 import io.github.ythibos.edi.domain.task.Hold.Deferral;
 import io.github.ythibos.edi.domain.task.Hold.OpenDecision;
 import io.github.ythibos.edi.domain.task.Hold.Outage;
+import io.github.ythibos.edi.domain.task.Hold.OutsideWait;
 
 class HoldsTest {
 
@@ -127,6 +128,19 @@ class HoldsTest {
                 .hasMessage("A decision holds its task when it is raised with its card.");
         assertThatThrownBy(() -> Hold.setByTheCaptain(HoldKind.OUTAGE, "lost", HoldUntil.captainsWord(), AT)).isInstanceOf(Refusal.class)
                 .hasMessage("An outage entry holds its task when its worker is lost in an outage.");
+        assertThatThrownBy(() -> Hold.setByTheCaptain(HoldKind.OUTSIDE, "the permit", HoldUntil.captainsWord(), AT)).isInstanceOf(Refusal.class)
+                .hasMessage("A wait outside names the person or team it waits on.");
+    }
+
+    @Test
+    void waitsOnSomeoneOutsideByTheirNameUntilTheCaptainsWord() {
+        Hold outside = Hold.outside("the harbour board", "the permit for the new lens", AT);
+
+        assertThat(outside).isEqualTo(new OutsideWait("the harbour board", "the permit for the new lens", AT));
+        assertThat(outside.kind()).isEqualTo(HoldKind.OUTSIDE);
+        assertThat(outside.reason()).isEqualTo("waits on the harbour board: the permit for the new lens");
+        assertThat(outside.until()).isEqualTo(HoldUntil.captainsWord());
+        assertThat(Holds.none().with(outside).with(AFTER_THE_SEASON).releasable()).containsExactly(outside, AFTER_THE_SEASON);
     }
 
     @Test
@@ -135,6 +149,8 @@ class HoldsTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new Approval("", HoldUntil.captainsWord(), AT));
         assertThatIllegalArgumentException().isThrownBy(() -> new Outage(0, "lost when the machine restarted", AT));
         assertThatIllegalArgumentException().isThrownBy(() -> new Outage(3, " ", AT));
+        assertThatIllegalArgumentException().isThrownBy(() -> new OutsideWait(" ", "the permit", AT));
+        assertThatIllegalArgumentException().isThrownBy(() -> new OutsideWait("the harbour board", "", AT));
     }
 
     private static OpenDecision waitingOn(DecisionNumber number) {

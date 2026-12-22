@@ -455,8 +455,9 @@ class DecisionsAndReportingTest {
 
         @Test
         @Tag("adapter")
-        @DisplayName("AT-19 the console, edi sitrep and the digest list the same tasks in the same zones, read from each task's stage:"
-                + " work underway as ongoing, a ready request for review, a delivered scout's report ready and a merge that did not land in red")
+        @DisplayName("AT-19 the console, edi sitrep and the digest list the same tasks in the same groups, read from each task's stage:"
+                + " running work at work, a ready request for review, a delivered scout's report as research done, a merge that did not land"
+                + " standing still in red, and a wait on someone outside with whom it waits on")
         void everySurfaceListsTheSameTasksInTheSameZones() throws IOException {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
             WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("tune-horn", "harness", "HRN-2"), CategoryId.IMPLEMENTATION);
@@ -471,6 +472,9 @@ class DecisionsAndReportingTest {
                     new RequestMerged("def456", AfterTheMergedHead.lackedByTheBase(List.of(new BranchCommit("b30e15a9f1c2d3e4", "Varnish the mast", false)))), Actor.CORE, TestHome.START));
             String refusal = "commit b30e15a9f1c2 the worker's words: \"Varnish the mast\" is not in origin/main";
             home.events().record(new CleanupRefused(mast.id().task(), List.of(refusal)), Actor.CORE, TestHome.START);
+            home.storing(List.of(WorkerFixtures.queuedShip("order-lens", "harness", "HRN-6")));
+            home.holdTask().holdOnSomeoneOutside(new TaskReference.ById(new TaskId("order-lens")), "the harbour board", "the permit for the new lens",
+                    Actor.PRIMARY);
 
             String report = captainReport(home).replaceAll("\n[║ ]*", " ");
             ConsoleSitrep onTheConsole = consoleSitrep(home);
@@ -481,6 +485,8 @@ class DecisionsAndReportingTest {
                     .doesNotContain("tune-horn").doesNotContain("survey-lamps").doesNotContain("paint-mast");
             assertThat(between(report, "AT WORK", "STANDING STILL")).contains("Work on tune-horn")
                     .doesNotContain("fit-lamp").doesNotContain("survey-lamps").doesNotContain("paint-mast");
+            assertThat(between(report, "WAITING ON OTHERS", "STANDING STILL"))
+                    .contains("Work on order-lens - waits on the harbour board for under an hour: the permit for the new lens");
             assertThat(between(report, "STANDING STILL", "RESEARCH DONE")).contains("Work on paint-mast - not landed: " + notLanded + " - waits on nobody")
                     .doesNotContain("fit-lamp").doesNotContain("tune-horn").doesNotContain("survey-lamps");
             assertThat(from(report, "RESEARCH DONE")).contains("Work on survey-lamps - promote its plan, or retire it")
@@ -489,12 +495,18 @@ class DecisionsAndReportingTest {
             assertThat(onTheConsole.atWork()).extracting(ConsoleSitrep.Ongoing::task).containsExactly("tune-horn");
             assertThat(onTheConsole.standingStill()).extracting(ConsoleSitrep.StandingStill::task, ConsoleSitrep.StandingStill::state,
                     ConsoleSitrep.StandingStill::notLanded).containsExactly(tuple("paint-mast", "not landed", notLanded));
+            assertThat(onTheConsole.waitingOnOthers()).singleElement().satisfies(lens -> {
+                assertThat(lens.task()).isEqualTo("order-lens");
+                assertThat(lens.waitsOn()).isEqualTo(new ConsoleSitrep.WaitsOnShown("outside", "the harbour board", TestHome.START, false));
+            });
+            assertThat(onTheConsole.charted()).extracting(ConsoleSitrep.Charted::task).doesNotContain("order-lens");
             assertThat(onTheConsole.researchDone()).extracting(ConsoleSitrep.ResearchDone::task, ConsoleSitrep.ResearchDone::nextStep)
                     .containsExactly(tuple("survey-lamps", "promote its plan, or retire it"));
             assertThat(digest).contains("Waiting on the captain (1)\n  review  fit-lamp  " + REQUEST + "\n")
                     .contains("At work (1)\n  working  tune-horn\n")
                     .contains("Standing still (1)\n  not landed  paint-mast  " + notLanded + "  waits on nobody for under an hour\n")
-                    .contains("Research done (1)\n  survey-lamps  promote its plan, or retire it\n");
+                    .contains("Research done (1)\n  survey-lamps  promote its plan, or retire it\n")
+                    .contains("Waiting on others (1)\n  order-lens  waits on the harbour board for under an hour  the permit for the new lens\n");
         }
 
         @Test

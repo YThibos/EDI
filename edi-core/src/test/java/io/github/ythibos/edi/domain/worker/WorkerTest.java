@@ -36,6 +36,22 @@ class WorkerTest {
     }
 
     @Test
+    void isAtWorkOnlyWhileItLivesAndNothingHoldsItUpAndItHasNotReportedDone() {
+        Worker working = launched(CategoryId.IMPLEMENTATION).promptSubmitted(LAUNCHED.plusSeconds(3));
+        Instant later = LAUNCHED.plus(Duration.ofMinutes(5));
+
+        assertThat(working.isAtWork()).isTrue();
+        assertThat(working.turnEnded(later).isAtWork()).isTrue();
+        assertThat(working.reported(new StatusReport(StatusState.DONE, null, null, "Fitted."), later).isAtWork()).isFalse();
+        assertThat(working.stoppedOnAnError(new ErrorStop(later, "overloaded")).isAtWork()).isFalse();
+        assertThat(working.parkedOn(new UsageLimit("session limit", later.plus(Duration.ofHours(1))), later).isAtWork()).isFalse();
+        assertThat(working.contextFilled(later).isAtWork()).isFalse();
+        assertThat(working.sessionEnded(later).isAtWork()).isFalse();
+        assertThat(working.stopRequested(later).isAtWork()).isFalse();
+        assertThat(working.retired(later).isAtWork()).isFalse();
+    }
+
+    @Test
     void acceptsADoneAtOnceUnlessItIsMechanical() {
         StatusReport done = new StatusReport(StatusState.DONE, null, null, "Fitted.");
 

@@ -340,8 +340,26 @@ class ApiTest {
         assertRefusal(get("/api/tasks?state=flying", TEXT), 400, "A task state is queued, in-flight, done or dropped, not flying.");
         assertRefusal(post("/api/tasks/api-horn/hold", "{\"kind\":\"deferral\",\"reason\":\"later\",\"until\":\"soon\"}", TEXT),
                 400, "A hold lasts until a date such as 2026-11-01, not soon.");
+        assertRefusal(post("/api/tasks/api-horn/hold", "{\"kind\":\"outside\",\"reason\":\"the permit\"}", TEXT), 400, "The call needs its on.");
+        assertRefusal(post("/api/tasks/api-horn/hold", "{\"kind\":\"outside\",\"on\":\"the harbour board\",\"reason\":\"the permit\",\"until\":\"2026-11-01\"}", TEXT),
+                400, "A wait outside lasts until the captain's word; --until goes with a deferral or an approval.");
+        assertRefusal(post("/api/tasks/api-horn/hold", "{\"kind\":\"deferral\",\"on\":\"the harbour board\",\"reason\":\"later\"}", TEXT),
+                400, "Only a wait outside names who it waits on; --on goes with --kind outside.");
         assertRefusal(post("/api/tasks/recount-costs", "{\"since\":\"lately\"}", TEXT), 400, "A recount starts on a day such as 2026-11-02, not lately.");
         assertRefusal(get("/api/migrations/firstofficer/plan?from=relative", TEXT), 400, "Name the old home by its absolute path, not relative.");
+    }
+
+    @Test
+    void holdsATaskOnSomeoneOutsideAndShowsItWaitingOnThemInTheSitrep() throws Exception {
+        post("/api/tasks", "{\"id\":\"api-lens\",\"kind\":\"ship\",\"projects\":[\"harness\"],\"title\":\"Order the lens\"}", TEXT);
+
+        HttpResponse<String> held = post("/api/tasks/api-lens/hold",
+                "{\"kind\":\"outside\",\"on\":\"the harbour board\",\"reason\":\"the permit for the new lens\"}", TEXT);
+        String sitrep = get("/api/sitrep", JSON).body();
+
+        assertThat(held.statusCode()).isEqualTo(200);
+        assertThat(held.body()).startsWith("Held api-lens (waits on the harbour board, ").endsWith("): the permit for the new lens\n");
+        assertThat(sitrep).contains("\"waitingOnOthers\":[{\"task\":\"api-lens\"", "\"party\":\"outside\",\"name\":\"the harbour board\"");
     }
 
     @Test
