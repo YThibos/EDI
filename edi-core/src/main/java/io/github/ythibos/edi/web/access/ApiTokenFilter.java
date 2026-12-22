@@ -96,6 +96,7 @@ final class ApiTokenFilter extends OncePerRequestFilter {
         if (token.admits(presented)) {
             return Optional.of(homeTokenHolder(request));
         }
+        workerTokens.awaitTheLaunchIssuing(presented);
         return workerTokens.workerHolding(presented).<Caller>map(worker -> new Caller.WorkerCaller(worker.id()))
                 .or(() -> reviews.reviewingWithToken(presented).map(reviewer -> new Caller.ReviewerCaller(reviewer.validation())));
     }
