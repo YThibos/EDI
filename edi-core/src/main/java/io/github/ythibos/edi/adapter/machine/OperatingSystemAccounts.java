@@ -19,7 +19,7 @@ import io.github.ythibos.edi.domain.worker.WorkerAccountState;
 public class OperatingSystemAccounts {
 
     public static final String WORKERS_SERVICE = "edi-workers.service";
-    public static final String WORKERS_SERVER_SOCKET = "edi-workers/tmux.sock";
+    public static final String WORKERS_RUNTIME_DIRECTORY = "edi-workers";
 
     private static final int NAME = 0;
     private static final int PASSWD_GID = 3;
@@ -43,10 +43,10 @@ public class OperatingSystemAccounts {
     }
 
     public WorkerAccountState stateOf(WorkerAccount account) {
-        Optional<List<String>> group = entryNamed(account.group(), "group", GROUP_FIELDS);
+        Optional<List<String>> group = entryNamed(WorkerAccount.GROUP, "group", GROUP_FIELDS);
         return new WorkerAccountState(entryNamed(account.user(), "passwd", PASSWD_FIELDS).isPresent(), group.isPresent(),
                 group.filter(this::holdsTheOwner).isPresent(), Files.exists(etc.resolve("systemd/system").resolve(WORKERS_SERVICE)),
-                Files.exists(run.resolve(WORKERS_SERVER_SOCKET)));
+                Files.isDirectory(run.resolve(WORKERS_RUNTIME_DIRECTORY)));
     }
 
     private boolean holdsTheOwner(List<String> group) {

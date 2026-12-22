@@ -5,11 +5,15 @@ import org.springframework.stereotype.Component;
 import io.github.ythibos.edi.adapter.machine.OperatingSystemAccounts;
 import io.github.ythibos.edi.application.worker.WorkerUserReport;
 import io.github.ythibos.edi.application.worker.WorkerUserReport.NamedAccount;
+import io.github.ythibos.edi.domain.worker.WorkerAccount;
 import io.github.ythibos.edi.domain.worker.WorkerAccountState;
 import io.github.ythibos.edi.web.text.TextPresenter;
 
 @Component
 class WorkerUserReportText implements TextPresenter<WorkerUserReport> {
+
+    private static final String WHAT_THE_INSTALL_SETS_UP = "ops/install.sh sets up the user edi-worker, the group " + WorkerAccount.GROUP
+            + " with you in it and, where systemd runs, the workers' service.\n";
 
     @Override
     public Class<WorkerUserReport> presents() {
@@ -28,9 +32,9 @@ class WorkerUserReportText implements TextPresenter<WorkerUserReport> {
     private static String accountOf(String owner, NamedAccount named) {
         WorkerAccountState state = named.state();
         return "Worker user " + named.account().user() + ": " + (state.userExists() ? "present" : "missing") + ".\n"
-                + "Worker group " + named.account().group() + ": " + groupOf(owner, state) + ".\n"
+                + "Worker group " + WorkerAccount.GROUP + ": " + groupOf(owner, state) + ".\n"
                 + "Workers' service " + OperatingSystemAccounts.WORKERS_SERVICE + ": " + serviceOf(state) + ".\n"
-                + (state.isComplete() ? "" : "ops/install.sh sets up what is missing.\n");
+                + (state.isComplete() ? "" : WHAT_THE_INSTALL_SETS_UP);
     }
 
     private static String groupOf(String owner, WorkerAccountState state) {
@@ -44,7 +48,7 @@ class WorkerUserReportText implements TextPresenter<WorkerUserReport> {
         if (!state.serviceInstalled()) {
             return "not installed";
         }
-        return state.serverRunning() ? "installed, its tmux server running" : "installed, its tmux server not running";
+        return state.serviceRunning() ? "installed, running" : "installed, not running";
     }
 
     private static String launchOf(String owner) {

@@ -12,6 +12,7 @@ worker_group="edi-work"
 workers_unit="edi-workers.service"
 workers_unit_source="${checkout}/ops/${workers_unit}"
 systemd_units="${EDI_SYSTEMD_UNITS:-/etc/systemd/system}"
+root_runner="${EDI_AS_ROOT:-sudo}"
 root_step_descriptions=()
 root_step_commands=()
 
@@ -93,7 +94,7 @@ set_up_the_worker_user() {
   owner="$(id -un)"
   plan_the_root_steps
   if (( ${#root_step_commands[@]} == 0 )); then
-    echo "The worker user ${worker_user}, its group ${worker_group} and the workers' service are in place."
+    say_what_is_in_place
     return
   fi
   name_the_root_steps
@@ -101,6 +102,14 @@ set_up_the_worker_user() {
     run_the_root_steps
   else
     echo "The worker user is not set up, and EDI keeps launching workers as ${owner}; run ops/install.sh in a terminal and confirm, or set EDI_CONFIRM_ROOT_STEPS=yes."
+  fi
+}
+
+say_what_is_in_place() {
+  if systemd_is_running; then
+    echo "The worker user ${worker_user}, its group ${worker_group} and the workers' service are in place."
+  else
+    echo "The worker user ${worker_user} and its group ${worker_group} are in place."
   fi
 }
 
@@ -113,7 +122,7 @@ plan_the_root_steps() {
       "useradd --system --create-home --shell /bin/bash --gid ${worker_group} ${worker_user}"
   fi
   if owner_is_outside_the_worker_group; then
-    add_root_step "put ${owner} in the group ${worker_group}" "usermod --append --groups ${worker_group} ${owner}"
+    add_root_step "put ${owner} in the group ${worker_group}" "usermod --append --groups ${worker_group} $(quoted "${owner}")"
   fi
   plan_the_workers_service
 }
@@ -125,7 +134,7 @@ plan_the_workers_service() {
   fi
   if workers_unit_differs; then
     add_root_step "install the workers' service unit ${systemd_units}/${workers_unit} and have systemd read it" \
-      "install -m 644 ${workers_unit_source} ${systemd_units}/${workers_unit}"$'\n'"systemctl daemon-reload"
+      "install -m 644 $(quoted "${workers_unit_source}") $(quoted "${systemd_units}/${workers_unit}")"$'\n'"systemctl daemon-reload"
   fi
   if workers_unit_differs || workers_service_is_not_running; then
     add_root_step "enable the workers' service ${workers_unit} and start it" \
@@ -162,8 +171,12 @@ add_root_step() {
   root_step_commands+=("$2")
 }
 
+quoted() {
+  printf '%q' "$1"
+}
+
 name_the_root_steps() {
-  echo "Setting up the worker user needs root, in one step run with ${root_runner[*]:-no wrapper, as you are root}, which does in this order:"
+  echo "Setting up the worker user needs root, in one step run with ${root_runner}, which does in this order:"
   local number
   for number in "${!root_step_commands[@]}"; do
     echo "  $((number + 1)). ${root_step_descriptions[number]}"
@@ -184,33 +197,22 @@ person_confirms() {
 }
 
 run_the_root_steps() {
-  local script
-  script="$(mktemp)"
-  { echo "set -euo pipefail"; printf '%s\n' "${root_step_commands[@]}"; } > "${script}"
-  if "${root_runner[@]}" bash "${script}"; then
-    rm -f "${script}"
+  if "${root_runner}" bash -c "$(root_script)"; then
     name_the_profile_entry
   else
-    rm -f "${script}"
     echo "The root steps failed, so the worker user may be half set up; run ops/install.sh again, which repeats only what is still missing." >&2
   fi
 }
 
-name_the_profile_entry() {
-  echo "The worker user is set up. Log in again so that ${owner} holds the group ${worker_group}, and name the user in ${home}/config/machine.yaml so edi health reports it:"
-  echo "  workers:"
-  echo "    user: ${worker_user}"
-  echo "    group: ${worker_group}"
+root_script() {
+  echo "set -euo pipefail"
+  printf '%s\n' "${root_step_commands[@]}"
 }
 
-choose_the_root_runner() {
-  root_runner=(sudo)
-  if (( EUID == 0 )); then
-    root_runner=()
-  fi
-  if [[ -n "${EDI_AS_ROOT:-}" ]]; then
-    root_runner=("${EDI_AS_ROOT}")
-  fi
+name_the_profile_entry() {
+  echo "The worker user is set up. Log in again and then restart the core with edi down and edi up, so that ${owner} and the core hold the group ${worker_group}, and name the user in ${home}/config/machine.yaml so edi health reports it:"
+  echo "  workers:"
+  echo "    user: ${worker_user}"
 }
 
 require_the_pinned_toolchain
@@ -219,6 +221,5 @@ install_the_executables
 keep_the_home_for_its_owner_alone
 link_the_skills
 record_the_installed_build
-choose_the_root_runner
 set_up_the_worker_user
 echo "EDI is installed: ${bin}/edi, ${bin}/edi-core and ${bin}/helloedi, built from $(<"${installed_build_record}"), with the skills linked into ${skills}."

@@ -59,19 +59,16 @@ class MachineProfileTest {
     }
 
     @Test
-    void namesTheWorkerAccountWithTheDefaultGroupUnlessTheProfileNamesOne() throws IOException {
-        assertThat(profileOf("workers:\n  user: edi-worker\n").workerAccount()).contains(new WorkerAccount("edi-worker", "edi-work"));
-        assertThat(profileOf("workers:\n  user: robot\n  group: robots\n").workerAccount()).contains(new WorkerAccount("robot", "robots"));
-        assertThat(profileOf(ExampleHome.file("config/machine.yaml")).workerAccount()).contains(new WorkerAccount("edi-worker", "edi-work"));
+    void namesTheWorkerAccountOfTheUserUnderWorkers() throws IOException {
+        assertThat(profileOf("workers:\n  user: robot\n").workerAccount()).contains(new WorkerAccount("robot"));
+        assertThat(profileOf(ExampleHome.file("config/machine.yaml")).workerAccount()).contains(new WorkerAccount("edi-worker"));
     }
 
     @Test
-    void refusesAWorkerAccountThatIsNoAccountNameOrAGroupWithoutAUser() throws IOException {
-        for (String malformed : List.of("workers:\n  user: Edi Worker\n", "workers:\n  user: \"\"\n", "workers:\n  user: edi-worker\n  group: 1group\n")) {
+    void refusesAWorkerUserThatIsNoAccountName() throws IOException {
+        for (String malformed : List.of("workers:\n  user: Edi Worker\n", "workers:\n  user: \"\"\n", "workers:\n  user: 1worker\n")) {
             assertThatThrownBy(profileOf(malformed)::workerAccount).isInstanceOf(InvalidConfiguration.class).hasMessageContaining("is not an account name");
         }
-        assertThatThrownBy(profileOf("workers:\n  group: edi-work\n")::workerAccount).isInstanceOf(InvalidConfiguration.class)
-                .hasMessageContaining("workers.group names the worker group, and workers.user");
     }
 
     @Test

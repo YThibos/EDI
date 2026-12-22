@@ -15,7 +15,7 @@ Everything about a person, an employer or a machine lives in the EDI home (`$EDI
 The EDI home is private, never a git repository and never shared between machines.
 It is open to its owner alone: `ops/install.sh` makes it mode 0700, `edi up` and the systemd unit start the core under umask 077, and at every start, before the store opens, `PrivateHome` creates a missing home with mode 0700, takes every group and other permission off the home itself and off everything under `config`, `data`, `memory` and `state`, and logs one line naming how many it closed, only when it closed any.
 Forge, tracker, ticket keys, worklog emission, secrets, paths and Claude logins are chosen from the machine profile and the registry at the moment of use, through hand-written selection such as `Forges`, `Trackers` and `ClaudeLogins`.
-The worker user and its group are machine facts too, named under `workers.user` and `workers.group` ([worker-user](worker-user.md)).
+The worker user is a machine fact too, named under `workers.user` ([worker-user](worker-user.md)).
 A Claude login's configuration directory is a machine fact, named under `claude.logins` in the machine profile, and a registry entry names only the login its project runs on ([claude-logins](claude-logins.md)).
 `MachineProfile` reads `config/machine.yaml` at every call and parses it again only when its content differs from the content it parsed last, so an edit applies at the next call and a malformed profile is refused at every call.
 No class or bean method uses `@Profile` or `@ConditionalOnProperty`, which `ArchitectureRulesTest` enforces.

@@ -30,6 +30,7 @@ class InstallTest {
 
     private static final Path REPOSITORY = Path.of(System.getProperty("edi.repository.root", "..")).toAbsolutePath().normalize();
     private static final String MISE_TRUSTED_CONFIG_PATHS = "MISE_TRUSTED_CONFIG_PATHS";
+    private static final List<String> ROOT_STEP_VARIABLES = List.of("EDI_CONFIRM_ROOT_STEPS", "EDI_AS_ROOT", "EDI_SYSTEMD_UNITS");
     private static final String MAVEN_NOTING_ITS_JAVA = """
             #!/bin/sh
             echo "$JAVA_HOME" > java-home-of-the-build
@@ -94,7 +95,7 @@ class InstallTest {
             """;
     private static final String ROOT_OF_THE_STAND_IN_MACHINE = """
             #!/bin/sh
-            echo "root: $1 the-script" >> "$EDI_TEST_MACHINE/calls"
+            echo "root: $1 $2" >> "$EDI_TEST_MACHINE/calls"
             exec "$@"
             """;
     private static final String NODE_MISSING = "node  0.0.1  mise.toml  0.0.1\n";
@@ -207,9 +208,9 @@ class InstallTest {
                 "     useradd --system --create-home --shell /bin/bash --gid edi-work edi-worker", "  3. put alice in the group edi-work",
                 "     usermod --append --groups edi-work alice", "  4. install the workers' service unit " + machine.units().resolve("edi-workers.service"),
                 "  5. enable the workers' service edi-workers.service and start it", "     systemctl enable edi-workers.service; systemctl restart edi-workers.service",
-                "    user: edi-worker", "    group: edi-work");
+                "Log in again and then restart the core", "    user: edi-worker");
         assertThat(afterTheFirst).isEqualTo("""
-                root: bash the-script
+                root: bash -c
                 groupadd --system edi-work
                 useradd --system --create-home --shell /bin/bash --gid edi-work edi-worker
                 usermod --append --groups edi-work alice
@@ -250,11 +251,23 @@ class InstallTest {
         assertThat(install.exitCode()).as(install.output()).isZero();
         assertThat(install.output()).contains("  1. install the workers' service unit", "  2. enable the workers' service").doesNotContain("create the");
         assertThat(machine.calls()).isEqualTo("""
-                root: bash the-script
+                root: bash -c
                 systemctl daemon-reload
                 systemctl enable edi-workers.service
                 systemctl restart edi-workers.service
                 """);
+        assertThat(machine.units().resolve("edi-workers.service")).hasSameTextualContentAs(REPOSITORY.resolve("ops/edi-workers.service"));
+    }
+
+    @Test
+    void installsTheServiceUnitOfACheckoutWhosePathTheShellWouldSplitOrInterpret() throws IOException, InterruptedException {
+        Path checkout = checkoutPinning(PINNED_TOOLCHAIN, directory.resolve("My Projects (work)/EDI"));
+        StandInMachine machine = standInMachine();
+
+        InstallRun install = install(checkout, machine.searchPath(), machine.environmentConfirming());
+
+        assertThat(install.exitCode()).as(install.output()).isZero();
+        assertThat(install.output()).contains("The worker user is set up.");
         assertThat(machine.units().resolve("edi-workers.service")).hasSameTextualContentAs(REPOSITORY.resolve("ops/edi-workers.service"));
     }
 
@@ -264,12 +277,16 @@ class InstallTest {
         StandInMachine machine = standInMachine();
         Files.writeString(machine.directory().resolve("systemd"), "offline\n");
 
-        InstallRun install = install(checkout, machine.searchPath(), machine.environmentConfirming());
+        InstallRun first = install(checkout, machine.searchPath(), machine.environmentConfirming());
+        InstallRun second = install(checkout, machine.searchPath(), machine.environmentConfirming());
 
-        assertThat(install.exitCode()).as(install.output()).isZero();
-        assertThat(install.output()).contains("systemd is not running here, so the workers' service edi-workers.service is not installed.");
+        assertThat(first.exitCode()).as(first.output()).isZero();
+        assertThat(first.output()).contains("systemd is not running here, so the workers' service edi-workers.service is not installed.");
+        assertThat(second.exitCode()).as(second.output()).isZero();
+        assertThat(second.output()).contains("systemd is not running here, so the workers' service edi-workers.service is not installed.",
+                "The worker user edi-worker and its group edi-work are in place.").doesNotContain("Setting up the worker user needs root");
         assertThat(machine.calls()).isEqualTo("""
-                root: bash the-script
+                root: bash -c
                 groupadd --system edi-work
                 useradd --system --create-home --shell /bin/bash --gid edi-work edi-worker
                 usermod --append --groups edi-work alice
@@ -295,7 +312,10 @@ class InstallTest {
     }
 
     private Path checkoutPinning(String toolchain) throws IOException {
-        Path checkout = directory.resolve("EDI");
+        return checkoutPinning(toolchain, directory.resolve("EDI"));
+    }
+
+    private static Path checkoutPinning(String toolchain, Path checkout) throws IOException {
         for (String script : List.of("ops/install.sh", "ops/helloedi", "ops/edi-workers.service")) {
             StandInScripts.installed(checkout.resolve(script), Files.readString(REPOSITORY.resolve(script)));
         }
@@ -332,6 +352,7 @@ class InstallTest {
         launch.environment().put("GIT_CONFIG_GLOBAL", "/dev/null");
         launch.environment().put("GIT_CONFIG_NOSYSTEM", "1");
         launch.environment().put(MISE_TRUSTED_CONFIG_PATHS, checkout.toString());
+        launch.environment().keySet().removeAll(ROOT_STEP_VARIABLES);
         launch.environment().putAll(environment);
         Process install = processes.register(launch.start());
         install.getOutputStream().close();

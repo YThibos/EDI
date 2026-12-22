@@ -10,7 +10,7 @@ import io.github.ythibos.edi.domain.worker.WorkerAccountState;
 
 class WorkerUserReportTextTest {
 
-    private static final WorkerAccount ACCOUNT = new WorkerAccount("edi-worker", "edi-work");
+    private static final WorkerAccount ACCOUNT = new WorkerAccount("edi-worker");
 
     private final WorkerUserReportText text = new WorkerUserReportText();
 
@@ -25,29 +25,29 @@ class WorkerUserReportTextTest {
         assertThat(text.text(WorkerUserReport.named("alice", ACCOUNT, new WorkerAccountState(true, true, true, true, true)))).isEqualTo("""
                 Worker user edi-worker: present.
                 Worker group edi-work: present, and alice is in it.
-                Workers' service edi-workers.service: installed, its tmux server running.
+                Workers' service edi-workers.service: installed, running.
                 Workers still launch as the same user as the core, alice.
                 """);
     }
 
     @Test
-    void reportsEachMissingPartAndNamesTheInstallThatSetsItUp() {
+    void reportsEachMissingPartAndNamesWhatTheInstallSetsUp() {
         assertThat(text.text(WorkerUserReport.named("alice", ACCOUNT, new WorkerAccountState(false, false, false, false, false)))).isEqualTo("""
                 Worker user edi-worker: missing.
                 Worker group edi-work: missing.
                 Workers' service edi-workers.service: not installed.
-                ops/install.sh sets up what is missing.
+                ops/install.sh sets up the user edi-worker, the group edi-work with you in it and, where systemd runs, the workers' service.
                 Workers still launch as the same user as the core, alice.
                 """);
     }
 
     @Test
-    void reportsAnOwnerOutsideTheGroupAndAServerThatIsNotRunning() {
+    void reportsAnOwnerOutsideTheGroupAndAServiceThatIsNotRunning() {
         assertThat(text.text(WorkerUserReport.named("alice", ACCOUNT, new WorkerAccountState(true, true, false, true, false)))).isEqualTo("""
                 Worker user edi-worker: present.
                 Worker group edi-work: present, but alice is not in it.
-                Workers' service edi-workers.service: installed, its tmux server not running.
-                ops/install.sh sets up what is missing.
+                Workers' service edi-workers.service: installed, not running.
+                ops/install.sh sets up the user edi-worker, the group edi-work with you in it and, where systemd runs, the workers' service.
                 Workers still launch as the same user as the core, alice.
                 """);
     }

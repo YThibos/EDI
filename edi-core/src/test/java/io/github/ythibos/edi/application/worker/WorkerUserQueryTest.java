@@ -33,7 +33,7 @@ class WorkerUserQueryTest {
         Files.writeString(directory.resolve("etc/passwd"), "edi-worker:x:998:997::/home/edi-worker:/bin/bash\n");
         Files.writeString(directory.resolve("etc/group"), "edi-work:x:997:alice\n");
 
-        assertThat(query("workers:\n  user: edi-worker\n").current()).isEqualTo(WorkerUserReport.named("alice", new WorkerAccount("edi-worker", "edi-work"),
+        assertThat(query("workers:\n  user: edi-worker\n").current()).isEqualTo(WorkerUserReport.named("alice", new WorkerAccount("edi-worker"),
                 new WorkerAccountState(true, true, true, false, false)));
     }
 

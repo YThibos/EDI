@@ -21,15 +21,18 @@ A worker keeps no forge access, and `edi` serves the issue and pull request read
 A worker gets nothing for a project's own tracker tooling, and tooling that needs the keys runs through the core or not at all.
 A worker runs on the worker user's own Claude configuration directory, signed in once by the person the workers work for ([claude-logins](claude-logins.md)).
 
-The machine profile names the worker user under `workers.user`, and its group under `workers.group`, `edi-work` when the profile names none (`MachineProfile.workerAccount`, `WorkerAccount`).
+The machine profile names the worker user under `workers.user` (`MachineProfile.workerAccount`, `WorkerAccount`), and the worker group is `edi-work` on every machine.
+Naming the user only prepares and reports the account until workers launch as it; it changes nothing about the launch.
 A machine whose profile names none keeps launching workers as the person's own user, and `edi health` says so (`WorkerUserReport`, `GET /api/workers/user`).
-A machine whose profile names one gets a report of the user, the group with the person in it, the workers' service unit and its running tmux server (`OperatingSystemAccounts`, which reads the account files and the unit and socket paths without starting a program), and the report says that workers still launch as the person's user while it is the install that is built.
+A machine whose profile names one gets a report of the user, the group with the person in it, and the workers' service, installed and running or not (`OperatingSystemAccounts`, which reads the account files and looks for the unit file and the service's runtime directory without starting a program), and the report says that workers still launch as the person's user while it is the install that is built.
 
 `ops/install.sh` creates, in one root step the person confirms, the group `edi-work`, the user `edi-worker` in that group with a home of its own, the person's membership of the group, and the workers' service unit `ops/edi-workers.service` in `/etc/systemd/system`, enabled and started.
 The unit runs a tmux server as the worker user on `/run/edi-workers/tmux.sock`, in a runtime directory the group may write.
+systemd makes `/run/edi-workers` when the service starts and removes it when it stops, so its existence says whether the service runs, also to a core that does not hold the group yet and cannot look inside.
 The install names every root step, with its commands, before it runs any, plans only the steps a check of the machine shows missing, and so runs nothing the second time.
-It runs the confirmed steps as one script through `sudo`, never prompts without a terminal, and takes `EDI_CONFIRM_ROOT_STEPS=yes` as the person's confirmation where there is none.
+It runs the confirmed steps in one `sudo` step, never prompts without a terminal, and takes `EDI_CONFIRM_ROOT_STEPS=yes` as the person's confirmation where there is none.
 A declined or failed root step leaves the installed build as it is and the profile unchanged, so workers keep launching as before.
+The install keeps no record of a declined step, so each update names the steps and asks again.
 It does not edit the machine profile, which is the person's file; it prints the entry to add.
 
 What the boundary leaves within a worker's reach:
@@ -58,6 +61,8 @@ One confirmed root step names its commands before it runs them, so the person se
 - Claude Code's own sandbox as the same user - no permission boundary against that user's files.
 - Keeping the guard as the boundary - a denylist over commands that three rounds of hardening each left gaps in.
 - Creating the user without a confirmation, or asking for root once per step - the person would not see what runs as root, or would be asked repeatedly.
+- A worker group named in the machine profile - the install and the service unit fix `edi-work`, so another name would be one nothing sets up.
+- Remembering a declined step - it would add state to keep and a way to take the refusal back, for one question per update.
 - Editing the machine profile from the install - the profile is the person's file, and parsing and rewriting it from a shell script risks changing it wrongly.
 - Reading the machine profile from the install to decide whether to create the user - the install would parse YAML in shell, and a machine that wants the user would have to edit the profile before the install can make it.
 
@@ -66,7 +71,8 @@ One confirmed root step names its commands before it runs them, so the person se
 - Good: a machine can be prepared for the worker user before any launch changes, and `edi health` shows what is still missing.
 - Good: the install repeats nothing, so `edi update` costs a person nothing on a machine that is set up.
 - Bad: a machine without a terminal cannot confirm, so its update skips the step until `EDI_CONFIRM_ROOT_STEPS=yes` is set or the install runs in a terminal.
-- Bad: the group membership applies at the person's next login, so a person who has just run the install logs in again before the core can reach the worker user's files.
+- Bad: a person who declines the step is asked again at each update.
+- Bad: the group membership applies at the person's next login, and a running core keeps its old groups, so a person who has just run the install logs in again and restarts the core before the core can reach the worker user's files.
 - Bad: while the launch is unchanged the worker user protects nothing, and the report says so.
 
 ## When to revisit

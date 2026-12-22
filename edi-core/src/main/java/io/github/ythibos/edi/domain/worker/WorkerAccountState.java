@@ -1,8 +1,8 @@
 package io.github.ythibos.edi.domain.worker;
 
-public record WorkerAccountState(boolean userExists, boolean groupExists, boolean ownerInGroup, boolean serviceInstalled, boolean serverRunning) {
+public record WorkerAccountState(boolean userExists, boolean groupExists, boolean ownerInGroup, boolean serviceInstalled, boolean serviceRunning) {
 
     public boolean isComplete() {
-        return userExists && groupExists && ownerInGroup && serviceInstalled && serverRunning;
+        return userExists && groupExists && ownerInGroup && serviceInstalled && serviceRunning;
     }
 }

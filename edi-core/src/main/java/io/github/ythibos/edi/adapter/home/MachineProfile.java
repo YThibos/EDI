@@ -72,11 +72,8 @@ public class MachineProfile {
 
     public Optional<WorkerAccount> workerAccount() {
         WorkersSection workers = Objects.requireNonNullElse(document().workers(), WorkersSection.NONE);
-        if (workers.user() == null) {
-            return requireNoGroupWithoutAUser(workers);
-        }
         try {
-            return Optional.of(WorkerAccount.named(workers.user().strip(), workers.group() == null ? null : workers.group().strip()));
+            return Optional.ofNullable(workers.user()).map(String::strip).map(WorkerAccount::new);
         } catch (IllegalArgumentException invalid) {
             throw new InvalidConfiguration(file, invalid.getMessage());
         }
@@ -185,13 +182,6 @@ public class MachineProfile {
                 .toList());
     }
 
-    private Optional<WorkerAccount> requireNoGroupWithoutAUser(WorkersSection workers) {
-        if (workers.group() != null) {
-            throw new InvalidConfiguration(file, "workers.group names the worker group, and workers.user, the worker user it belongs to, is missing.");
-        }
-        return Optional.empty();
-    }
-
     private static List<String> disallowedTools(WorkersSection workers) {
         List<String> tools = Objects.requireNonNullElse(workers.disallowedTools(), List.of());
         tools.stream().filter(tool -> !ToolName.isWellFormed(tool)).findFirst().ifPresent(malformed -> {
@@ -283,9 +273,9 @@ public class MachineProfile {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record WorkersSection(List<ModelEntry> models, List<String> disallowedTools, String permissionMode, String user, String group) {
+    record WorkersSection(List<ModelEntry> models, List<String> disallowedTools, String permissionMode, String user) {
 
-        static final WorkersSection NONE = new WorkersSection(null, null, null, null, null);
+        static final WorkersSection NONE = new WorkersSection(null, null, null, null);
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

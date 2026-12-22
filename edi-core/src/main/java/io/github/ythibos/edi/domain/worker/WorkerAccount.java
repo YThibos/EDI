@@ -2,26 +2,17 @@ package io.github.ythibos.edi.domain.worker;
 
 import io.github.ythibos.edi.domain.AsciiCharacters;
 
-public record WorkerAccount(String user, String group) {
+public record WorkerAccount(String user) {
 
-    public static final String DEFAULT_GROUP = "edi-work";
+    public static final String GROUP = "edi-work";
 
     private static final int LONGEST_NAME = 32;
     private static final char UNDERSCORE = '_';
     private static final char SEPARATOR = '-';
 
     public WorkerAccount {
-        requireAccountName("user", user);
-        requireAccountName("group", group);
-    }
-
-    public static WorkerAccount named(String user, String group) {
-        return new WorkerAccount(user, group == null ? DEFAULT_GROUP : group);
-    }
-
-    private static void requireAccountName(String what, String name) {
-        if (!isAccountName(name)) {
-            throw new IllegalArgumentException("The worker " + what + " \"" + name + "\" is not an account name: it starts with a lower-case letter or an underscore"
+        if (!isAccountName(user)) {
+            throw new IllegalArgumentException("The worker user \"" + user + "\" is not an account name: it starts with a lower-case letter or an underscore"
                     + " and holds only lower-case letters, digits, underscores and dashes, at most " + LONGEST_NAME + " of them.");
         }
     }

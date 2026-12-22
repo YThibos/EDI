@@ -25,7 +25,7 @@ The session-start digest lists any of the machine profile, the personal configur
 
 `config/machine.yaml` describes this machine:
 
-- `workers` lists the models workers may run, strongest first, the tools they never get and their permission mode, and names the worker user and its group under `workers.user` and `workers.group` (see [The worker user](#the-worker-user)).
+- `workers` lists the models workers may run, strongest first, the tools they never get and their permission mode, and names the worker user under `workers.user` (see [The worker user](#the-worker-user)).
 - `claude.logins` names each Claude login a project's workers may run on, with its configuration directory (see [Claude logins](#claude-logins)).
 - `supervision.staleAfter` and `supervision.pauseResurface` tune the supervision round, PT20M and PT4H by default, and `supervision.questionReminder` sets how often a worker's unanswered question, its stop on an error or its silence since its launch is raised to the primary again, PT10M by default (see [Workers](workers.md)).
 - `tracker` says whether this machine reaches a JIRA instance or none, and `time` switches the activity ledger and the brief's `worked:` line (see [Trackers and time](trackers-and-time.md)).
@@ -60,24 +60,24 @@ A registry whose entry names a login the machine profile does not name is refuse
 
 ## The worker user
 
-Workers run as the same operating-system user as the person they work for, unless the machine profile names a worker user ([worker-user](decisions/worker-user.md)):
+Workers run as the same operating-system user as the person they work for, whether or not the machine profile names a worker user ([worker-user](decisions/worker-user.md)).
+Naming one only prepares the account and has `edi health` report it, until workers launch as it; it does not yet keep a worker from the home token, the keys or the Claude logins.
 
 ```yaml
 # config/machine.yaml
 workers:
   user: edi-worker
-  group: edi-work
 ```
 
-`workers.group` is `edi-work` when the profile names none, and it needs `workers.user`.
-Both are account names: a lower-case letter or an underscore, then lower-case letters, digits, underscores and dashes, at most 32 characters.
-`ops/install.sh` creates the user, the group with the person in it and the workers' service `ops/edi-workers.service`, in one root step it names before it runs and the person confirms; it repeats nothing on a second run.
+`workers.user` is an account name: a lower-case letter or an underscore, then lower-case letters, digits, underscores and dashes, at most 32 characters.
+`ops/install.sh` creates the user `edi-worker`, the group `edi-work` with the person in it and the workers' service `ops/edi-workers.service`, in one root step it names before it runs and the person confirms; it repeats nothing on a second run.
 It runs the step through `sudo` after a `y` at its prompt, or without a prompt when `EDI_CONFIRM_ROOT_STEPS=yes` is set, and it never asks without a terminal.
-It does not write the profile; add the entry it prints, and log in again so the person holds the group.
+It keeps no record of a declined step, so every `edi update` asks again until the step is done.
+It does not write the profile; add the entry it prints, then log in again and restart the core with `edi down` and `edi up`, so that the person and the core hold the group.
 
 `edi health` says which user the workers launch as.
 Without the entry it says they launch as the same user as the core.
-With it, it reports the user, the group with the person in it, the unit and its running tmux server, and says what `ops/install.sh` still has to set up.
+With it, it reports the user, the group with the person in it and whether the workers' service is installed and running, names what `ops/install.sh` sets up when a part is missing, and says that workers still launch as the core's user.
 
 ## Claude logins
 

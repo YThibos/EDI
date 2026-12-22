@@ -14,7 +14,7 @@ import io.github.ythibos.edi.domain.worker.WorkerAccountState;
 
 class OperatingSystemAccountsTest {
 
-    private static final WorkerAccount ACCOUNT = new WorkerAccount("edi-worker", "edi-work");
+    private static final WorkerAccount ACCOUNT = new WorkerAccount("edi-worker");
     private static final String PASSWD = "root:x:0:0:root:/root:/bin/bash\nalice:x:1000:1000:Alice:/home/alice:/bin/bash\nedi-worker:x:998:997::/home/edi-worker:/bin/bash\n";
 
     @TempDir
@@ -49,14 +49,13 @@ class OperatingSystemAccountsTest {
     }
 
     @Test
-    void findsTheInstalledUnitAndItsRunningServer() throws IOException {
+    void findsTheInstalledServiceRunningWhileItsRuntimeDirectoryExists() throws IOException {
         writeAccounts(PASSWD, "edi-work:x:997:alice\n");
         Files.createDirectories(machine.resolve("etc/systemd/system"));
         Files.writeString(machine.resolve("etc/systemd/system/edi-workers.service"), "[Unit]\n");
         assertThat(accounts().stateOf(ACCOUNT)).isEqualTo(new WorkerAccountState(true, true, true, true, false));
 
         Files.createDirectories(machine.resolve("run/edi-workers"));
-        Files.writeString(machine.resolve("run/edi-workers/tmux.sock"), "");
 
         assertThat(accounts().stateOf(ACCOUNT)).isEqualTo(new WorkerAccountState(true, true, true, true, true));
         assertThat(accounts().stateOf(ACCOUNT).isComplete()).isTrue();
