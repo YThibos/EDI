@@ -73,6 +73,10 @@ public record ProjectEntry(
         return forge;
     }
 
+    public boolean validatesThroughNoMistakes() {
+        return delivery == DeliveryMode.DRAFT_REVIEW && !validation.isEdisOfRecord();
+    }
+
     public boolean buildsANativeImage() {
         return nativeBuild != null;
     }

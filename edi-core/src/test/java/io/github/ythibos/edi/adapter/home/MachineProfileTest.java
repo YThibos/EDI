@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,7 @@ import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
+import io.github.ythibos.edi.domain.validation.ProxySettings;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.PermissionMode;
 import io.github.ythibos.edi.testing.ExampleHome;
@@ -49,6 +51,24 @@ class MachineProfileTest {
         assertThat(profileOf("workers:\n  disallowedTools: [WebFetch, \"Bash(git push:*)\", mcp__forge__merge]\n  permissionMode: auto\n").workers())
                 .extracting(WorkerSettings::permissionMode).isEqualTo(PermissionMode.AUTO);
         assertThatThrownBy(() -> profileOf("workers:\n  permissionMode: yolo\n").workers()).hasMessageContaining("bypass, auto or prompt");
+    }
+
+    @Test
+    void namesAProxyOnlyWhenTheProfileHoldsOne() throws IOException {
+        assertThat(profileOf("machine: example\n").proxy()).isEmpty();
+        assertThat(profileOf("proxy:\n  http: \" \"\n").proxy()).isEmpty();
+        assertThat(profileOf("proxy:\n  https: http://proxy.example.org:3128\n  noProxy: localhost\n").proxy())
+                .contains(new ProxySettings(Map.of("HTTPS_PROXY", "http://proxy.example.org:3128", "NO_PROXY", "localhost")));
+    }
+
+    @Test
+    void takesTheMachinesProxyFromTheProfileWhereItNamesOneAndFromTheEnvironmentOtherwise() throws IOException {
+        Map<String, String> environment = Map.of("HTTP_PROXY", "http://environment.example.org:3128", "HOME", "/home/someone");
+
+        assertThat(new MachineProxies(profileOf("machine: example\n"), environment).current())
+                .isEqualTo(new ProxySettings(Map.of("HTTP_PROXY", "http://environment.example.org:3128")));
+        assertThat(new MachineProxies(profileOf("proxy:\n  http: http://profile.example.org:3128\n"), environment).current())
+                .isEqualTo(new ProxySettings(Map.of("HTTP_PROXY", "http://profile.example.org:3128")));
     }
 
     @Test

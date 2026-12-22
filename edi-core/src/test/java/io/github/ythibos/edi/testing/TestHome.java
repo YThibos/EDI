@@ -6,7 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import javax.sql.DataSource;
@@ -25,6 +27,8 @@ import io.github.ythibos.edi.adapter.health.CoreMeters;
 import io.github.ythibos.edi.adapter.home.DispatchRulesFile;
 import io.github.ythibos.edi.adapter.home.HomeSetup;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
+import io.github.ythibos.edi.adapter.home.MachineProxies;
+import io.github.ythibos.edi.adapter.pipeline.ValidationServiceDefinition;
 import io.github.ythibos.edi.adapter.home.MemoryFiles;
 import io.github.ythibos.edi.adapter.home.PersonalConfiguration;
 import io.github.ythibos.edi.adapter.home.PersonalLayer;
@@ -138,6 +142,7 @@ import io.github.ythibos.edi.application.dispatch.LaunchWorker;
 import io.github.ythibos.edi.application.dispatch.ResearchBeforeImplementation;
 import io.github.ythibos.edi.application.dispatch.ResearchFirstPilot;
 import io.github.ythibos.edi.application.dispatch.ResumeNotes;
+import io.github.ythibos.edi.application.validation.ValidationServiceProxyGuard;
 import io.github.ythibos.edi.application.dispatch.RewriteBrief;
 import io.github.ythibos.edi.application.dispatch.RoomForAWorker;
 import io.github.ythibos.edi.application.dispatch.TaskBranches;
@@ -347,6 +352,7 @@ public final class TestHome {
     private MeetingCalendar meetingCalendar;
     private BoardListeners boardListeners;
     private NoticeHeavyRunsAtOnce heavyRunsAtOnce;
+    private final Map<String, String> machineEnvironment = new HashMap<>();
 
     private TestHome(EdiHome home, DataSource store, FakeWorkerRuntime runtime, ManualClock clock) {
         this.home = home;
@@ -415,7 +421,12 @@ public final class TestHome {
         if (!Files.exists(bootIdFile(directory))) {
             Files.writeString(bootIdFile(directory), UUID.randomUUID().toString());
         }
+        Files.createDirectories(systemdRuntimeIn(directory));
         return new TestHome(new EdiHome(directory), store, runtime, clock);
+    }
+
+    private static Path systemdRuntimeIn(Path directory) {
+        return directory.resolve("run-systemd");
     }
 
     private static Path bootIdFile(Path directory) {
@@ -746,6 +757,49 @@ public final class TestHome {
         return machineProfile;
     }
 
+    public Path validationServiceDirectory() {
+        return home.root().resolve("systemd-user");
+    }
+
+    public Path pipelineHome() {
+        return home.root().resolve("no-mistakes");
+    }
+
+    public Map<String, String> machineEnvironment() {
+        return machineEnvironment;
+    }
+
+    public ValidationServiceDefinition validationServiceDefinition() {
+        return new ValidationServiceDefinition(validationServiceDirectory(), systemdRuntimeIn(home.root()), pipelineHome());
+    }
+
+    public ValidationServiceDefinition validationServiceOnAMachineWithoutSystemd() {
+        return new ValidationServiceDefinition(validationServiceDirectory(), systemdRuntimeIn(home.root()).resolve("absent"), pipelineHome());
+    }
+
+    public ValidationServiceProxyGuard validationServiceProxyGuard() {
+        return validationServiceProxyGuard(validationServiceDefinition());
+    }
+
+    public ValidationServiceProxyGuard validationServiceProxyGuard(ValidationServiceDefinition definition) {
+        return new ValidationServiceProxyGuard(definition, new MachineProxies(machineProfile(), machineEnvironment), registry);
+    }
+
+    public TestHome installingTheValidationService(String environmentLines) throws IOException {
+        Files.createDirectories(validationServiceDirectory());
+        Files.writeString(validationServiceDirectory().resolve("no-mistakes-daemon-0a1b2c3d.service"), """
+                [Unit]
+                Description=no-mistakes background daemon
+
+                [Service]
+                Type=simple
+                ExecStart=/opt/tools/no-mistakes daemon run --root %s
+                %s
+                Restart=always
+                """.formatted(pipelineHome(), environmentLines));
+        return this;
+    }
+
     public PrepareThePrimary prepareThePrimary(Path checkout) {
         return new PrepareThePrimary(home, new MemoryFiles(home), new PersonalLayer(checkout), clock);
     }
@@ -854,7 +908,7 @@ public final class TestHome {
 
     public DispatchTask dispatchTask() {
         return new DispatchTask(tasks, dispatches, taskBranches(), primaryTasks, plans(), events, registry, machineProfile(), dispatchRulesFile(), workerPlaces(),
-                launchWorker(), cloneRefreshes(), researchBeforeImplementation(), awayLimit(), captainsWord(), clock, transaction);
+                launchWorker(), cloneRefreshes(), researchBeforeImplementation(), awayLimit(), validationServiceProxyGuard(), captainsWord(), clock, transaction);
     }
 
     public LaunchDeferredDispatches launchDeferredDispatches() {
@@ -1284,7 +1338,7 @@ public final class TestHome {
 
     public SessionStartDigestQuery sessionStartDigest() {
         return new SessionStartDigestQuery(new CheckTheSessionAnchor(home, home.root().resolve("checkout")), primarySessions(), primarySessions, fleetSnapshot(), workerList(), outages,
-                wakes, presenceQuery(), memory(), new HomeSetup(home), personalityQuery(), clock, transaction);
+                wakes, presenceQuery(), memory(), new HomeSetup(home), personalityQuery(), validationServiceProxyGuard(), clock, transaction);
     }
 
     public PersonalityQuery personalityQuery() {

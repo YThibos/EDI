@@ -37,6 +37,7 @@ final class UpCommand implements Callable<Integer> {
     public Integer call() {
         try {
             startTheCoreUnlessItRuns();
+            sayWhatTheValidationServiceNeeds();
             return coreOnly ? 0 : primaryWindow().open(launchOfThePrimary());
         } catch (CommandFailure | CoreUnavailable failed) {
             spec.commandLine().getErr().println(failed.getMessage());
@@ -53,6 +54,13 @@ final class UpCommand implements Callable<Integer> {
             core.start();
             out.println("EDI core is up.");
         }
+        out.flush();
+    }
+
+    private void sayWhatTheValidationServiceNeeds() {
+        CoreReply reply = new CoreClient().get(edi.core(), "/api/core/validation-service", TEXT);
+        PrintWriter out = spec.commandLine().getOut();
+        out.print(reply.succeeded() ? reply.body() : "The core could not say whether the validation service agrees with this machine: " + reply.body().strip() + "\n");
         out.flush();
     }
 
