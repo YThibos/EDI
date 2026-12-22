@@ -782,7 +782,7 @@ public final class TestHome {
     }
 
     public ValidationServiceProxyGuard validationServiceProxyGuard(ValidationServiceDefinition definition) {
-        return new ValidationServiceProxyGuard(definition, new MachineProxies(machineProfile(), machineEnvironment), registry);
+        return new ValidationServiceProxyGuard(definition, new MachineProxies(machineProfile(), machineEnvironment));
     }
 
     public TestHome installingTheValidationService(String environmentLines) throws IOException {
@@ -912,7 +912,8 @@ public final class TestHome {
     }
 
     public LaunchDeferredDispatches launchDeferredDispatches() {
-        return new LaunchDeferredDispatches(dispatches, tasks, roomForAWorker(), launchWorker(), events, clock, transaction);
+        return new LaunchDeferredDispatches(dispatches, tasks, registry, roomForAWorker(), validationServiceProxyGuard(), launchWorker(), events, clock,
+                transaction);
     }
 
     public RoomForAWorker roomForAWorker() {

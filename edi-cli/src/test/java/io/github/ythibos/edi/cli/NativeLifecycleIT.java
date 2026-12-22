@@ -31,6 +31,12 @@ class NativeLifecycleIT {
     @TempDir
     private static Path home;
 
+    @TempDir
+    private static Path systemdRuntime;
+
+    @TempDir
+    private static Path serviceDirectory;
+
     @AfterAll
     static void stopACoreATestLeftRunning() throws Exception {
         Path pidFile = home.resolve("state/core.pid");
@@ -75,6 +81,8 @@ class NativeLifecycleIT {
         launch.environment().put("EDI_HOME", home.toString());
         launch.environment().put("EDI_CORE", binary("edi.core.binary").toString());
         launch.environment().put("SERVER_PORT", "0");
+        launch.environment().put("EDI_PIPELINE_SYSTEMD_RUNTIME", systemdRuntime.toString());
+        launch.environment().put("EDI_PIPELINE_SERVICE_DIRECTORY", serviceDirectory.toString());
         Process command = processes.register(launch.start());
         try (OutputStream standardInput = command.getOutputStream()) {
             standardInput.write(new byte[0]);

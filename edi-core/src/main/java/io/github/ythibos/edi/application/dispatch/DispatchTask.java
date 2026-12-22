@@ -141,12 +141,8 @@ public class DispatchTask {
                 .map(redone -> redispatch(redone, project, category, request, captainsOverride))
                 .orElseGet(() -> firstDispatch(task, project, category, request, captainsOverride));
         places.requireNoLiveWorker(task.id());
-        return new Dispatching(dispatch, places.roomOn(project), researchFirstFor(task, earlier.isPresent(), rules, category, request),
-                liftByItsPlan.map(PlanLift::plan), isValidatedByNoMistakes(task, project));
-    }
-
-    private static boolean isValidatedByNoMistakes(Task task, ProjectEntry project) {
-        return task.intake().kind() == TaskKind.SHIP && project.validatesThroughNoMistakes();
+        return new Dispatching(task, project, dispatch, places.roomOn(project), researchFirstFor(task, earlier.isPresent(), rules, category, request),
+                liftByItsPlan.map(PlanLift::plan));
     }
 
     private void requireUnblocked(Task task) {
@@ -245,7 +241,7 @@ public class DispatchTask {
     }
 
     private DispatchOutcome carriedOut(Dispatching dispatching, Actor actor) {
-        requireTheValidationServiceToAgreeWithTheMachine(dispatching);
+        serviceProxies.requireAgreementFor(dispatching.task(), dispatching.project());
         launcher.requireABriefWithinItsLength(dispatching.dispatch());
         launcher.requireAReadyLoginFor(dispatching.room().project());
         refreshes.requireFresh(dispatching.room().project());
@@ -261,12 +257,6 @@ public class DispatchTask {
         transaction.executeWithoutResult(_ -> awayLimit.requireRoomForAnotherWorker());
         reserveTheBranchOf(dispatching.dispatch());
         return DispatchOutcome.of(launcher.launch(dispatching.dispatch(), null, actor));
-    }
-
-    private void requireTheValidationServiceToAgreeWithTheMachine(Dispatching dispatching) {
-        if (dispatching.validatedByNoMistakes()) {
-            serviceProxies.requireAgreement();
-        }
     }
 
     private DispatchOutcome researchFirst(Dispatch shipDispatch, Actor actor) {
@@ -301,8 +291,8 @@ public class DispatchTask {
         });
     }
 
-    private record Dispatching(Dispatch dispatch, ProjectRoom room, ResearchFirst researchFirst, Optional<WorkKey> liftingPlan,
-            boolean validatedByNoMistakes) {
+    private record Dispatching(Task task, ProjectEntry project, Dispatch dispatch, ProjectRoom room, ResearchFirst researchFirst,
+            Optional<WorkKey> liftingPlan) {
     }
 
     private record PlanLift(WorkKey plan, CaptainOverride override) {

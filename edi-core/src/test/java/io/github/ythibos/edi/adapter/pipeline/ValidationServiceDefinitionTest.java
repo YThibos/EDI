@@ -11,6 +11,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.core.env.MapPropertySource;
 
 import io.github.ythibos.edi.domain.validation.ProxySettings;
 import io.github.ythibos.edi.domain.validation.ValidationServiceReading;
@@ -68,6 +70,45 @@ class ValidationServiceDefinitionTest {
 
         assertThat(definition().read()).isEqualTo(new Installed(SERVICE, new ProxySettings(Map.of("HTTPS_PROXY", "http://proxy.example.org:3128",
                 "no_proxy", "localhost,127.0.0.1", "HTTP_PROXY", "http://proxy.example.org:3128"))));
+    }
+
+    @Test
+    void readsTheQuotesTheEscapesAndTheDoubledPercentSignsOfAnAssignmentAsSystemdDoes() throws IOException {
+        Files.writeString(units.resolve(SERVICE), unit(pipelineHome, """
+                Environment="HTTPS_PROXY=http://user:p%%40s\\"s@proxy.example.org:3128" 'NO_PROXY=localhost, 127.0.0.1'
+                """));
+
+        assertThat(definition().read()).isEqualTo(new Installed(SERVICE, new ProxySettings(Map.of(
+                "HTTPS_PROXY", "http://user:p%40s\"s@proxy.example.org:3128", "NO_PROXY", "localhost, 127.0.0.1"))));
+    }
+
+    @Test
+    void findsTheServiceOfAPipelineHomeWhosePathIsQuotedForItsSpace() throws IOException {
+        pipelineHome = directory.resolve("no mistakes");
+        Files.writeString(units.resolve(SERVICE), """
+                [Service]
+                ExecStart="/opt/my tools/no-mistakes" daemon run --root "%s"
+                Environment="NO_PROXY=localhost"
+                """.formatted(pipelineHome));
+
+        assertThat(definition().read()).isEqualTo(new Installed(SERVICE, new ProxySettings(Map.of("NO_PROXY", "localhost"))));
+    }
+
+    @Test
+    void looksForTheServiceInTheUnitDirectoryUnderTheUsersHomeWhereverXdgConfigHomePoints() throws IOException {
+        Path underTheHome = Files.createDirectories(directory.resolve(".config/systemd/user"));
+        Files.writeString(underTheHome.resolve(SERVICE), unit(pipelineHome, "Environment=\"NO_PROXY=localhost\""));
+
+        try (var context = new AnnotationConfigApplicationContext()) {
+            context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("machine", Map.of("user.home", directory.toString(),
+                    "XDG_CONFIG_HOME", directory.resolve("elsewhere").toString(), "edi.pipeline.systemd-runtime", systemd.toString(),
+                    "edi.pipeline.home", pipelineHome.toString())));
+            context.register(ValidationServiceDefinition.class);
+            context.refresh();
+
+            assertThat(context.getBean(ValidationServiceDefinition.class).read())
+                    .isEqualTo(new Installed(SERVICE, new ProxySettings(Map.of("NO_PROXY", "localhost"))));
+        }
     }
 
     @Test

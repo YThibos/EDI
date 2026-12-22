@@ -65,12 +65,12 @@ class UpCommandTest {
 
     @Test
     void saysTheCoreCouldNotAnswerAboutTheValidationServiceAndStillStartsTheCore() {
-        core.thenAnswering(200, "ok\n").thenAnswering(500, "the registry is unreadable\n");
+        core.thenAnswering(200, "ok\n").thenAnswering(500, "the machine profile is unreadable\n");
 
         int exitCode = commandLine().execute("up", "--core-only");
 
         assertThat(exitCode).isZero();
-        assertThat(out.toString()).isEqualTo("EDI core is already up.\nThe core could not say whether the validation service agrees with this machine: the registry is unreadable\n");
+        assertThat(out.toString()).isEqualTo("EDI core is already up.\nThe core could not say whether the validation service agrees with this machine: the machine profile is unreadable\n");
     }
 
     @Test

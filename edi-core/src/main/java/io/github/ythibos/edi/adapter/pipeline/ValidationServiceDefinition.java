@@ -4,7 +4,6 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -32,7 +31,7 @@ public class ValidationServiceDefinition {
     private final Path systemdRuntime;
     private final String pipelineHome;
 
-    public ValidationServiceDefinition(@Value("${edi.pipeline.service-directory:${XDG_CONFIG_HOME:${user.home}/.config}/systemd/user}") Path unitDirectory,
+    public ValidationServiceDefinition(@Value("${edi.pipeline.service-directory:${user.home}/.config/systemd/user}") Path unitDirectory,
             @Value("${edi.pipeline.systemd-runtime:/run/systemd/system}") Path systemdRuntime,
             @Value("${edi.pipeline.home:${user.home}/.no-mistakes}") Path pipelineHome) {
         this.unitDirectory = unitDirectory;
@@ -82,7 +81,7 @@ public class ValidationServiceDefinition {
     }
 
     private boolean namesThePipelineHome(String startCommand) {
-        List<String> words = Arrays.asList(startCommand.split("\\s+"));
+        List<String> words = UnitWordReader.wordsOf(startCommand);
         int option = words.indexOf(ROOT_OPTION);
         return option >= 0 && option + 1 < words.size() && words.get(option + 1).equals(pipelineHome);
     }

@@ -12,17 +12,21 @@ A refusal in code is the captain's standing answer to a failure that stays silen
 
 ## Decision
 
-`ValidationServiceDefinition` reads, without a process or a network call, the proxy variables the service runs with: the `Environment=` lines of the `[Service]` section of the unit named `no-mistakes-daemon-*.service` in the user's systemd unit directory whose `ExecStart` runs on the pipeline home EDI reads, then the `*.conf` drop-ins of its `.d` directory in name order, an empty `Environment=` resetting what came before.
+`ValidationServiceDefinition` reads, without a process or a network call, the proxy variables the service runs with: the `Environment=` lines of the `[Service]` section of the unit named `no-mistakes-daemon-*.service` in `~/.config/systemd/user`, where the tool always writes it, whose `ExecStart` runs on the pipeline home EDI reads, then the `*.conf` drop-ins of its `.d` directory in name order, an empty `Environment=` resetting what came before.
+`UnitWordReader` reads the words of both lines as systemd does: quotes and escapes removed, and a doubled `%` read as one.
 It answers a `ValidationServiceReading`: not installed, installed with its `ProxySettings`, or unreadable with the reason, which includes a machine that does not run systemd.
 `MachineProxies` gives the machine's own settings: the machine profile's `proxy` section (`http`, `https`, `noProxy`) where it names one, else the environment the core runs in.
-`ProxySettings` keeps `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` in either case, and compares each of the three as one variable whichever case wrote it, so a service that wrote `https_proxy` agrees with a machine that wrote `HTTPS_PROXY`.
+`ProxySettings` keeps `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` in either case, and compares each spelling the service holds with the machine's value of the same spelling, or of the other spelling where the machine sets only that one.
+A service that wrote only `https_proxy` agrees with a machine that wrote only `HTTPS_PROXY`, and a stale `https_proxy` beside a correct `HTTPS_PROXY` is named.
+A variable the service holds in neither spelling is compared under each spelling the machine sets.
 `ServiceProxyCheck` is the answer: agreeing, differing with each `ProxyDifference` and both values, or unmade with its reason.
-`ProxyDifference` masks everything before the last `@` of a value, so the user and the password of a proxy address are never held, printed or logged.
-`ValidationServiceProxyGuard.requireAgreement` runs first in `DispatchTask.carriedOut` for a ship of a project that `validatesThroughNoMistakes` (draft-review delivery, and `no-mistakes` or `shadow` validation), and refuses under `dispatch.validation-service-proxy` with the service, each differing variable with both values and the repair in one sentence, before a login, a branch, a copy or a window exists.
+`ProxyDifference` masks everything before the last `@` of a value, so the user and the password of a proxy address are never held, printed or logged; two addresses that differ only there are said to differ in their credentials only.
+`ValidationServiceProxyGuard.requireAgreementFor` runs first in `DispatchTask.carriedOut`, and again in `LaunchDeferredDispatches` before a deferred dispatch launches, for a ship of a project that `validatesThroughNoMistakes` (draft-review delivery, and `no-mistakes` or `shadow` validation), and refuses under `dispatch.validation-service-proxy` with the service, each differing variable with both values and the repair in one sentence, before a login, a branch, a copy or a window exists.
+A deferred dispatch it refuses is withdrawn as any deferred launch that fails is, with the message in its `DeferredLaunchFailed` event.
 `ValidationServiceProxyGuard.notice` gives the same sentence to the session-start digest (`SessionStartDigest.validationService`) and, through `GET /api/core/validation-service`, to `edi up`, which prints it after the core is up, with `--core-only` too, so it is seen before the first dispatch.
-It is empty when the settings agree, when no service is installed and when no registered project validates through no-mistakes.
+It depends on the comparison alone, whatever the registered projects validate with, and is empty when the settings agree and when no service is installed.
 A service that cannot be read, or a machine without systemd, never refuses a dispatch: the notice says once per core run that the comparison could not be made and why, at the first of the digest and `edi up` that asks.
-EDI never writes the service definition and never restarts the service; the message says the repair, correcting or removing the proxy `Environment` lines and `systemctl --user restart`, and leaves it to the captain.
+EDI never writes the service definition and never restarts the service; the message says the repair, correcting or removing the proxy `Environment` lines, then `systemctl --user daemon-reload` and `systemctl --user restart`, and leaves it to the captain.
 
 ## Why
 
@@ -44,7 +48,9 @@ A guard that fails open when it cannot read keeps a broken check from blocking a
 - Good: the failure is a refusal at the dispatch, naming the variable, both values and the repair, and a difference is seen at `edi up` and at session start before the first dispatch.
 - Good: a credential in a proxy address never leaves the check.
 - Bad: only `Environment=` lines of the unit and its drop-ins are read; a proxy set through `EnvironmentFile=` is not seen.
-- Bad: a dispatch already deferred for lack of room starts later without the check, since the check ran when the dispatch was accepted.
+- Bad: `ALL_PROXY` and `all_proxy` are not compared.
+- Bad: a deferred dispatch refused at its launch is withdrawn, so it is dispatched again by hand after the repair.
+- Bad: a relaunch, the recovery after an outage and the hand-over of a mechanical task to an implementation worker are not checked, so a crashed worker stays resumable while the settings differ.
 
 ## When to revisit
 

@@ -48,6 +48,37 @@ class ServiceProxyCheckTest {
     }
 
     @Test
+    void namesASpellingTheServiceHoldsWithAnotherValueBesideOneThatAgrees() {
+        ValidationServiceReading reading = new Installed("tool.service", settings("HTTPS_PROXY", PROXY, "https_proxy", "http://old.example.org:80"));
+
+        assertThat(differencesOf(ServiceProxyCheck.of(reading, settings("HTTPS_PROXY", PROXY))))
+                .containsExactly(new ProxyDifference("https_proxy", "http://old.example.org:80", PROXY));
+    }
+
+    @Test
+    void namesBothSpellingsTheServiceHoldsWhenNeitherAgrees() {
+        ValidationServiceReading reading = new Installed("tool.service", settings("HTTPS_PROXY", PROXY, "https_proxy", PROXY));
+
+        assertThat(differencesOf(ServiceProxyCheck.of(reading, ProxySettings.none())))
+                .containsExactly(new ProxyDifference("HTTPS_PROXY", PROXY, null), new ProxyDifference("https_proxy", PROXY, null));
+    }
+
+    @Test
+    void comparesEachSpellingWithTheSameSpellingOfTheMachine() {
+        ProxySettings machine = settings("HTTPS_PROXY", PROXY, "https_proxy", "http://other.example.org:80");
+
+        assertThat(ServiceProxyCheck.of(new Installed("tool.service", machine), machine)).isEqualTo(new Agreeing());
+        assertThat(differencesOf(ServiceProxyCheck.of(new Installed("tool.service", settings("https_proxy", PROXY)), machine)))
+                .containsExactly(new ProxyDifference("https_proxy", PROXY, "http://other.example.org:80"));
+    }
+
+    @Test
+    void namesAVariableOnlyTheMachineSets() {
+        assertThat(differencesOf(ServiceProxyCheck.of(new Installed("tool.service", ProxySettings.none()), settings("https_proxy", PROXY))))
+                .containsExactly(new ProxyDifference("https_proxy", null, PROXY));
+    }
+
+    @Test
     void namesEachVariableThatDiffersWithTheValueOfBothSides() {
         ValidationServiceReading reading = new Installed("tool.service", settings("HTTP_PROXY", PROXY, "https_proxy", PROXY, "NO_PROXY", "localhost"));
 
@@ -63,7 +94,8 @@ class ServiceProxyCheckTest {
 
         assertThat(differing.sentence()).isEqualTo("The validation service tool.service runs with proxy settings other than this machine's:"
                 + " HTTPS_PROXY is " + PROXY + " in the service and not set on this machine."
-                + " Correct or remove the proxy Environment lines of the service definition and restart it with systemctl --user restart tool.service;"
+                + " Correct or remove the proxy Environment lines of the service definition, then run systemctl --user daemon-reload"
+                + " and systemctl --user restart tool.service;"
                 + " the repair is the captain's.");
     }
 
@@ -77,10 +109,23 @@ class ServiceProxyCheckTest {
     }
 
     @Test
+    void saysThatTwoAddressesDifferInTheirCredentialsOnlyWithoutPrintingThem() {
+        ProxyDifference difference = new ProxyDifference("HTTPS_PROXY", "http://jdoe:before@proxy.example.org:3128", "http://jdoe:after@proxy.example.org:3128");
+
+        assertThat(difference.sentence()).isEqualTo("HTTPS_PROXY is http://***@proxy.example.org:3128 in the service and on this machine,"
+                + " and the two addresses differ in their credentials only");
+    }
+
+    @Test
     void passesOnWhyTheServiceCouldNotBeRead() {
         assertThat(ServiceProxyCheck.of(new Unreadable("no systemd."), ProxySettings.none()).toString()).contains("no systemd.");
         assertThat(new Unmade("no systemd.").sentence()).isEqualTo("The proxy settings of the validation service could not be compared with this machine's:"
                 + " no systemd.");
+    }
+
+    private static List<ProxyDifference> differencesOf(ServiceProxyCheck check) {
+        assertThat(check).isInstanceOf(Differing.class);
+        return ((Differing) check).differences();
     }
 
     private static ProxySettings settings(String... namesAndValues) {

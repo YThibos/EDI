@@ -34,8 +34,8 @@ public sealed interface ServiceProxyCheck {
         public String sentence() {
             return "The validation service " + service + " runs with proxy settings other than this machine's: "
                     + differences.stream().map(ProxyDifference::sentence).collect(Collectors.joining("; "))
-                    + ". Correct or remove the proxy Environment lines of the service definition and restart it with systemctl --user restart "
-                    + service + "; the repair is the captain's.";
+                    + ". Correct or remove the proxy Environment lines of the service definition, then run systemctl --user daemon-reload"
+                    + " and systemctl --user restart " + service + "; the repair is the captain's.";
         }
     }
 

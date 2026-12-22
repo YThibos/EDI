@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.domain.validation;
 
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 public record ProxyDifference(String variable, String serviceValue, String machineValue) {
@@ -14,6 +15,18 @@ public record ProxyDifference(String variable, String serviceValue, String machi
     }
 
     public String sentence() {
+        return differsInCredentialsOnly() ? credentialsSentence() : valuesSentence();
+    }
+
+    private boolean differsInCredentialsOnly() {
+        return Objects.equals(serviceValue, machineValue);
+    }
+
+    private String credentialsSentence() {
+        return variable + " is " + serviceValue + " in the service and on this machine, and the two addresses differ in their credentials only";
+    }
+
+    private String valuesSentence() {
         return variable + " is " + shown(serviceValue) + " in the service and " + shown(machineValue) + " on this machine";
     }
 

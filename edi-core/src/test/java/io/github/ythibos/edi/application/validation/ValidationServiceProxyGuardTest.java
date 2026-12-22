@@ -22,9 +22,12 @@ import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.rule.Rule;
+import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskState;
+import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 import io.github.ythibos.edi.web.PresenterFixtures;
@@ -54,8 +57,8 @@ class ValidationServiceProxyGuardTest {
                 .isInstanceOfSatisfying(Refusal.class, refusal -> assertThat(refusal.rule()).isEqualTo(Rule.VALIDATION_SERVICE_PROXY))
                 .hasMessage("No worker starts: The validation service " + SERVICE + " runs with proxy settings other than this machine's:"
                         + " HTTPS_PROXY is http://proxy.example.org:3128 in the service and not set on this machine."
-                        + " Correct or remove the proxy Environment lines of the service definition and restart it with systemctl --user restart "
-                        + SERVICE + "; the repair is the captain's.");
+                        + " Correct or remove the proxy Environment lines of the service definition, then run systemctl --user daemon-reload"
+                        + " and systemctl --user restart " + SERVICE + "; the repair is the captain's.");
 
         assertThat(home.runtime().launches()).isEmpty();
         assertThat(home.dispatches().of(new TaskId("fit-lamp"))).isEmpty();
@@ -84,6 +87,42 @@ class ValidationServiceProxyGuardTest {
     }
 
     @Test
+    void dispatchesAndSaysNothingWhenTheServiceWritesThePercentSignOfTheMachinesPasswordTwice() throws IOException {
+        home.installingTheValidationService("Environment=\"HTTPS_PROXY=http://jdoe:s3cr%%40t@proxy.example.org:3128\"");
+        home.machineEnvironment().put("HTTPS_PROXY", "http://jdoe:s3cr%40t@proxy.example.org:3128");
+
+        assertThat(dispatch("fit-lamp").wasDeferred()).isFalse();
+        assertThat(home.validationServiceProxyGuard().notice()).isEmpty();
+    }
+
+    @Test
+    void withdrawsADeferredDispatchInsteadOfLaunchingItWhileTheSettingsDiffer() throws IOException {
+        home.registering("""
+                projects:
+                  - name: harness
+                    tracker: { kind: edi, projectKey: HRN }
+                    forge: { kind: github, path: example-owner/harness, account: example-owner }
+                    base: main
+                    capacity: 1
+                """);
+        home.storing(List.of(WorkerFixtures.queuedShip("fit-horn", "harness", "HRN-4")));
+        Worker lamp = dispatch("fit-lamp").launched().worker();
+        assertThat(dispatch("fit-horn").wasDeferred()).isTrue();
+        WorkerFixtures.opensTheDraftOf(home, lamp);
+        home.recordStatus().report(lamp.id(), StatusState.DONE, null, null, "The lamp is fitted.");
+        home.installingTheValidationService(PROXIED);
+
+        assertThat(home.launchDeferredDispatches().launchWhereThereIsRoom()).isEmpty();
+
+        TaskId horn = new TaskId("fit-horn");
+        assertThat(home.workers().latestOf(horn)).isEmpty();
+        assertThat(home.dispatches().deferred()).isEmpty();
+        assertThat(home.tasks().get(horn).state()).isEqualTo(TaskState.QUEUED);
+        assertThat(home.eventTypesOf(horn)).containsExactly("DispatchDeferred", "DeferredLaunchFailed");
+        assertThat(home.wakes().unacknowledged()).extracting(Object::toString).anyMatch(wake -> wake.contains("No worker starts: The validation service " + SERVICE));
+    }
+
+    @Test
     void dispatchesAndSaysNothingWhenNoServiceIsInstalled() {
         DispatchOutcome outcome = dispatch("fit-lamp");
 
@@ -97,11 +136,12 @@ class ValidationServiceProxyGuardTest {
         home.installingTheValidationService(PROXIED);
 
         assertThat(dispatch("fit-lamp").wasDeferred()).isFalse();
+        assertThat(home.validationServiceProxyGuard().notice()).isNotEmpty();
     }
 
     @Test
     void hidesTheUserAndThePasswordOfAProxyAddressInTheRefusalAndTheNotice() throws IOException {
-        home.installingTheValidationService("Environment=\"HTTPS_PROXY=http://jdoe:s3cr%40t@proxy.example.org:3128\"");
+        home.installingTheValidationService("Environment=\"HTTPS_PROXY=http://jdoe:s3cr%%40t@proxy.example.org:3128\"");
         home.machineEnvironment().put("HTTPS_PROXY", "http://other:hunter2@elsewhere.example.org:3128");
 
         assertThatThrownBy(() -> dispatch("fit-lamp")).isInstanceOf(Refusal.class)
@@ -122,6 +162,14 @@ class ValidationServiceProxyGuardTest {
     }
 
     @Test
+    void showsTheDifferenceEvenWhenTheProjectRegistryCannotBeRead() throws IOException {
+        home.registering("projects: [");
+        home.installingTheValidationService(PROXIED);
+
+        assertThat(home.validationServiceProxyGuard().notice()).singleElement().asString().contains("HTTPS_PROXY is http://proxy.example.org:3128 in the service");
+    }
+
+    @Test
     void comparesTheServiceWithTheProfilesProxyInsteadOfTheEnvironmentWhenTheProfileNamesOne() throws IOException {
         home.installingTheValidationService(PROXIED);
         home.machineEnvironment().put("HTTPS_PROXY", "http://proxy.example.org:3128");
@@ -135,7 +183,7 @@ class ValidationServiceProxyGuardTest {
     void neverBlocksADispatchOnAMachineWithoutSystemdAndSaysOnceThatItCouldNotCompare() {
         var guard = home.validationServiceProxyGuard(home.validationServiceOnAMachineWithoutSystemd());
 
-        guard.requireAgreement();
+        guard.requireAgreementFor(home.tasks().get(new TaskId("fit-lamp")), home.registry().entryOf(new ProjectName("harness")));
         List<String> first = guard.notice();
         List<String> second = guard.notice();
 
