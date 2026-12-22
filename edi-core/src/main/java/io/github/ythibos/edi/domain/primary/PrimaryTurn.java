@@ -16,6 +16,10 @@ public record PrimaryTurn(Instant startedAt, int stopsBlocked) {
         return new PrimaryTurn(at, 0);
     }
 
+    public boolean isAtItsFirstStop() {
+        return stopsBlocked == 0;
+    }
+
     public PrimaryTurn stopBlocked() {
         return new PrimaryTurn(startedAt, stopsBlocked + 1);
     }

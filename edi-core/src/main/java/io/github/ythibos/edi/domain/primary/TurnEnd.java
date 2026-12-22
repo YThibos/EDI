@@ -4,6 +4,8 @@ import java.util.Optional;
 
 public enum TurnEnd {
     ENDS(""),
+    LAYS_OUT_THE_REPLY("The captain numbered three asks or more and the reply holds no rendered heading: render one per topic with edi heading,"
+            + " answer each topic under its own as the edi-reply skill says, then stop."),
     CARRIES_THE_ANSWERS("An answered decision has not reached the worker waiting on its question: carry each answer below, then stop."),
     STARTS_THE_WAIT("Work is in flight and no wake stream is live: start edi wait --follow alone with the Monitor tool, then stop.");
 
@@ -33,6 +35,9 @@ public enum TurnEnd {
     private static Optional<TurnEnd> heldBy(PrimaryTurn turn, TurnCircumstances circumstances) {
         if (turn.stopsBlocked() >= MOST_BLOCKED_STOPS) {
             return Optional.empty();
+        }
+        if (turn.isAtItsFirstStop() && circumstances.headingsMissing()) {
+            return Optional.of(LAYS_OUT_THE_REPLY);
         }
         if (circumstances.answerUndelivered()) {
             return Optional.of(CARRIES_THE_ANSWERS);

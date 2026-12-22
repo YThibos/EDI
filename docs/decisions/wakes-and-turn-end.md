@@ -33,8 +33,9 @@ A wait registers with `WakeSignal` before it looks for wakes, so a wake committe
 Whenever the stream ends, by a refusal, a minute without the core or the session leaving the primary role, it says why on its standard output, so the Monitor's notification carries the reason; a stream that cannot print exits at once.
 While the captain keeps the chat quiet, `WaitForWakes` delivers at once the wakes the primary settles without the captain, a worker's `needs-decision`, `blocked` or `done`, pipeline gates included (`WakeKind.isSettledByThePrimary`), and holds every other wake until the oldest of them has waited `presence.quietBatch`, then delivers all that wait in one batch; `WakeDigestText` tells the primary to end each such turn without text.
 Each prompt starts a turn, with no stop held yet.
-`TurnEnd.of` holds the primary's stop, first, while an answered decision leaves the question its task's worker asked no later than the decision was raised without a steer that resolves its key, and the hook names `edi steer <task> --resolves <key>` for each (`UndeliveredAnswersQuery`).
-It holds the stop, next, when a task is in flight and the core knows no live wake stream of the session, naming the Monitor tool and `edi wait --follow`.
+`TurnEnd.of` holds the primary's stop, at the turn's first stop only, for a reply to three numbered asks or more that lacks its headings ([reply-layout](reply-layout.md)).
+It holds the stop, next, while an answered decision leaves the question its task's worker asked no later than the decision was raised without a steer that resolves its key, and the hook names `edi steer <task> --resolves <key>` for each (`UndeliveredAnswersQuery`).
+It holds the stop, last, when a task is in flight and the core knows no live wake stream of the session, naming the Monitor tool and `edi wait --follow`.
 It holds the stop for nothing else, and the hook adds nothing to a turn it lets end ([chat-and-sitrep](chat-and-sitrep.md)).
 A turn's stop is held at most three times, and a standby session's stop is never held.
 `PrimaryWait` reads the role holder's live stream at the moment it is asked: following, waiting for one wake, missing, or missing because no session holds the role.
@@ -47,7 +48,7 @@ Counting a wake delivered only once its stream printed it, and acknowledged only
 A session that ends cleanly had every wake it printed in front of it, so its end settles them, and a wake that only informs is not replayed to every later session.
 One stream per session turns the wake loop's three tool calls per wake into one notification per wake and a restart when the monitor's timeout ends it.
 Liveness read from the stream's own process, rather than from what a turn's last stop saw, holds between turns and is the same answer for the stop hook, `edi health` and the status line.
-The turn-end rules read only the store, the presence and the process table, so they hold whatever the primary remembers, and an unanswerable block cannot burn the captain's usage.
+The turn-end rules read only the store, the presence, the process table and the reply Claude Code hands the hook, so they hold whatever the primary remembers, and an unanswerable block cannot burn the captain's usage.
 
 ## Alternatives rejected
 
@@ -91,3 +92,4 @@ When Claude Code's Monitor tool changes how it delivers lines or drops its timeo
 - 13/11/2026: the stop began holding a turn while an answered decision leaves the question it was raised for unresolved, a question the worker asked no later than the decision was raised, the hard rule behind the answer that now reaches the worker by itself (EDI-241).
 - 16/11/2026: the stop stopped being held for the turn report, which the hook now shows as its own message once and leaves out when the reply names every item, and only an event that reaches the captain, not any event, makes a turn report-worthy (EDI-292).
 - 14/12/2026: the Stop hook stopped showing the turn report, so a turn no longer keeps an event mark or report moments, and the stop is held only for an undelivered answer and a missing wake stream (EDI-385).
+- 23/12/2026: the stop began being held once, before the other reasons, for a reply to three numbered asks or more without its headings (EDI-266).

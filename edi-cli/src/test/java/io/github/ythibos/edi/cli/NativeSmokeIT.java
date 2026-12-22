@@ -413,6 +413,19 @@ class NativeSmokeIT {
     }
 
     @Test
+    void theCommandPrintsTheHeadingsOfAReplyInAnyLocale() throws Exception {
+        CommandRun one = ediInTheCLocale("", "heading", "The café lamp", "--number", "4");
+        CommandRun listed = ediInTheCLocale("The lamp\nThe bell\n", "heading", "--list", "-");
+
+        assertThat(one.output()).isEqualTo("""
+                ╔══════════════════════════════════════════════════════════════╗
+                ║  4. THE CAFÉ LAMP                                            ║
+                ╚══════════════════════════════════════════════════════════════╝
+                """);
+        assertThat(listed.output()).contains("║  1. THE LAMP ", "║  2. THE BELL ");
+    }
+
+    @Test
     void theCommandWritesTheStatusLineInAnyLocale() throws Exception {
         Path project = Files.createDirectories(home.resolve("statusline-project"));
         git(project, "init", "--quiet", "--initial-branch=main");

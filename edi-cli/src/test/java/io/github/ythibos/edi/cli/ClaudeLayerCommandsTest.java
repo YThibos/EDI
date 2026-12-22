@@ -77,6 +77,30 @@ class ClaudeLayerCommandsTest {
     }
 
     @Test
+    void asksTheCoreForOneHeadingOrForTheHeadingsOfAList() {
+        core.answering(200, "the box\n");
+
+        assertThat(edi("", "heading", "The harbour lamp", "--number", "4")).isZero();
+        assertThat(core.received()).extracting(StubCore.Request::target, StubCore.Request::body)
+                .containsExactly("/api/headings", "{\"title\":\"The harbour lamp\",\"number\":4}");
+        assertThat(edi("The lamp\nThe bell\n", "heading", "--list", "-")).isZero();
+        assertThat(core.received().body()).isEqualTo("{\"titlesByLine\":\"The lamp\\nThe bell\\n\"}");
+        assertThat(out.toString()).isEqualTo("the box\nthe box\n");
+    }
+
+    @Test
+    void refusesAHeadingWithNoTitleWithTwoSourcesOrWithANumberOnAList() {
+        int nothing = edi("", "heading");
+        int both = edi("The bell\n", "heading", "The lamp", "--list", "-");
+        int numberedList = edi("The bell\n", "heading", "--list", "-", "--number", "2");
+
+        assertThat(List.of(nothing, both, numberedList)).containsOnly(2);
+        assertThat(err.toString()).contains("Give one title, or a list of titles with --list -, one of the two.",
+                "--number goes with one title; --list numbers its titles from 1.");
+        assertThat(core.requests()).isEmpty();
+    }
+
+    @Test
     void listsTheCaptainsMessagesOfThisSession() {
         core.answering(200, "The captain's messages in this session (0)\n");
 

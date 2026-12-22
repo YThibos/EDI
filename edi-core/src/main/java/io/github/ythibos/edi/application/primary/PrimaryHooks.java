@@ -32,6 +32,8 @@ import io.github.ythibos.edi.domain.primary.SessionStart;
 import io.github.ythibos.edi.domain.primary.Standing;
 import io.github.ythibos.edi.domain.primary.TurnCircumstances;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
+import io.github.ythibos.edi.domain.reply.NumberedAsks;
+import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.rule.RuleFired;
 import io.github.ythibos.edi.domain.rule.RuleOutcome;
@@ -106,11 +108,10 @@ public class PrimaryHooks {
         return HookAnswer.PROCEED;
     }
 
-    public TurnEnd stopping(UUID id) {
-        TurnEnd end = transaction.execute(_ -> sessions.get(id).map(this::answeredStop).orElse(TurnEnd.ENDS));
+    public TurnEnd stopping(UUID id, Reply reply) {
+        TurnEnd end = transaction.execute(_ -> sessions.get(id).map(session -> answeredStop(session, reply)).orElse(TurnEnd.ENDS));
         if (end.holdsTheStop()) {
-            firedRules.record(new RuleFired(Rule.TURN_END_WITH_WORK_PENDING, RuleOutcome.REFUSED, Actor.PRIMARY, null, id,
-                    RuleReason.of(end.instruction())));
+            firedRules.record(new RuleFired(ruleHolding(end), RuleOutcome.REFUSED, Actor.PRIMARY, null, id, RuleReason.of(end.instruction())));
         }
         return end;
     }
@@ -173,16 +174,25 @@ public class PrimaryHooks {
         presence.captainTypedAt(at);
     }
 
-    private TurnEnd answeredStop(PrimarySession session) {
+    private TurnEnd answeredStop(PrimarySession session, Reply reply) {
         boolean supervises = roles.role().standingOf(session.id()) == Standing.PRIMARY;
-        TurnEnd end = supervises ? endOf(session) : TurnEnd.ENDS;
+        TurnEnd end = supervises ? endOf(session, reply) : TurnEnd.ENDS;
         sessions.save(end.holdsTheStop() ? session.stopBlocked() : session.turnEnded());
         return end;
     }
 
-    private TurnEnd endOf(PrimarySession session) {
+    private TurnEnd endOf(PrimarySession session, Reply reply) {
         return TurnEnd.of(session.turn(), new TurnCircumstances(!tasks.inState(TaskState.IN_FLIGHT).isEmpty(), streams.liveOf(session.id()).isPresent(),
-                !undeliveredAnswers.waiting().isEmpty()));
+                !undeliveredAnswers.waiting().isEmpty(), lacksItsHeadings(session, reply)));
+    }
+
+    private boolean lacksItsHeadings(PrimarySession session, Reply reply) {
+        return session.isInATurnTheCaptainTyped() && !reply.holdsARenderedHeading()
+                && captainMessages.sentIn(session.id()).lastTyped().map(NumberedAsks::in).filter(NumberedAsks::needHeadings).isPresent();
+    }
+
+    private static Rule ruleHolding(TurnEnd end) {
+        return end == TurnEnd.LAYS_OUT_THE_REPLY ? Rule.REPLY_WITHOUT_HEADINGS : Rule.TURN_END_WITH_WORK_PENDING;
     }
 
     private void ended(PrimarySession session) {

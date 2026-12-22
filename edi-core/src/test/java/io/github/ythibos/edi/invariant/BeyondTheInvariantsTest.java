@@ -74,6 +74,7 @@ import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.project.ProjectKey;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.task.HoldKind;
 import io.github.ythibos.edi.domain.task.HoldUntil;
 import io.github.ythibos.edi.domain.task.Task;
@@ -336,7 +337,7 @@ class BeyondTheInvariantsTest {
         home.primaryHooks().promptSubmitted(session, "<task-notification><status>completed</status></task-notification>");
         home.raiseDecision().raise(TaskReference.parse("fit-lamp"), Cards.card("Which lamp?"), Actor.PRIMARY);
         home.waitForWakes().heard(session, new StreamPoll(UUID.randomUUID(), home.processes().ownId(), true, List.of(), false));
-        TurnEnd quietStop = home.primaryHooks().stopping(session);
+        TurnEnd quietStop = home.primaryHooks().stopping(session, new Reply("The lamp burns."));
         home.eventFollowers().followTheLog();
         home.eventFollowers().followTheLog();
         Presence afterAMonth = followedAfter(home, Duration.ofDays(30));

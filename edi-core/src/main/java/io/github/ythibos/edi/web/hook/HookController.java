@@ -30,6 +30,7 @@ import io.github.ythibos.edi.domain.primary.LaunchOrigin;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.SessionStart;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
+import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.web.access.Caller;
@@ -130,7 +131,7 @@ class HookController {
             case USER_PROMPT_SUBMIT -> promptSubmitted(sessionIn(payload), payload.path("prompt").asString(""));
             case PRE_TOOL_USE -> rendered(guard.checkForPrimary(toolCallIn(payload), callingSessionIn(payload)));
             case POST_TOOL_USE -> rendered(toolUsed(sessionIn(payload), payload));
-            case STOP -> rendered(turnEnded(sessionIn(payload)));
+            case STOP -> rendered(turnEnded(sessionIn(payload), new Reply(textIn(payload, "last_assistant_message"))));
             case STOP_FAILURE -> rendered(primaryHooks.stopFailed(sessionIn(payload), textIn(payload, "transcript_path")));
             case NOTIFICATION -> rendered(primaryHooks.notified(sessionIn(payload), textIn(payload, "notification_type")));
             case SESSION_END -> rendered(primaryHooks.sessionEnded(sessionIn(payload)));
@@ -152,12 +153,12 @@ class HookController {
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
-    private HookAnswer turnEnded(UUID session) {
-        TurnEnd end = primaryHooks.stopping(session);
+    private HookAnswer turnEnded(UUID session, Reply reply) {
+        TurnEnd end = primaryHooks.stopping(session, reply);
         return switch (end) {
             case ENDS -> HookAnswer.PROCEED;
             case CARRIES_THE_ANSWERS -> HookAnswer.blockTheStop(end.instruction() + "\n" + UndeliveredAnswerText.lines(undeliveredAnswers.waiting()));
-            case STARTS_THE_WAIT -> HookAnswer.blockTheStop(end.instruction());
+            case LAYS_OUT_THE_REPLY, STARTS_THE_WAIT -> HookAnswer.blockTheStop(end.instruction());
         };
     }
 

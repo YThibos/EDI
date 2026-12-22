@@ -33,6 +33,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `guard.core-unreachable` | `HookCommand` | A tool call the guard cannot check is refused, except the plain edi calls, dialogs and file writes that bring the core back. |
 | `hook.stop-with-unread-inbox` | `WorkerHooks` | A worker does not stop while a message in its inbox is unread. |
 | `hook.turn-end-with-work-pending` | `PrimaryHooks` | The primary's turn does not end while a wake or its own work is pending. |
+| `hook.reply-without-headings` | `PrimaryHooks` | A reply to three numbered asks or more stands under rendered headings, one per topic. |
 | `hook.not-taken` | `HookCommand` | A hook the core cannot take is reported to Claude Code, never dropped in silence. |
 | `access.api-token` | `ApiTokenFilter` | Only the home token, a live worker's token, a reviewing reviewer's token or a console session reaches the core's API. |
 | `access.reviewer-reach` | `ApiTokenFilter` | A reviewer's token reaches only its own hooks and its review report. |

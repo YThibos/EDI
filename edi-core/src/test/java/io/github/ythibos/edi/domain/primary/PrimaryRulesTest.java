@@ -75,24 +75,34 @@ class PrimaryRulesTest {
     void asksForAWaitWhileWorkIsInFlightAndNoWakeStreamIsLive() {
         PrimaryTurn turn = PrimaryTurn.startedAt(START);
 
-        assertThat(TurnEnd.of(turn, new TurnCircumstances(false, false, false))).isEqualTo(TurnEnd.ENDS);
-        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, false))).isEqualTo(TurnEnd.STARTS_THE_WAIT);
-        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, true, false))).isEqualTo(TurnEnd.ENDS);
-        assertThat(TurnEnd.of(turn.stopBlocked().stopBlocked().stopBlocked(), new TurnCircumstances(true, false, false))).isEqualTo(TurnEnd.ENDS);
-        assertThat(TurnEnd.of(null, new TurnCircumstances(true, false, false))).isEqualTo(TurnEnd.ENDS);
+        assertThat(TurnEnd.of(turn, new TurnCircumstances(false, false, false, false))).isEqualTo(TurnEnd.ENDS);
+        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, false, false))).isEqualTo(TurnEnd.STARTS_THE_WAIT);
+        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, true, false, false))).isEqualTo(TurnEnd.ENDS);
+        assertThat(TurnEnd.of(turn.stopBlocked().stopBlocked().stopBlocked(), new TurnCircumstances(true, false, false, false))).isEqualTo(TurnEnd.ENDS);
+        assertThat(TurnEnd.of(null, new TurnCircumstances(true, false, false, false))).isEqualTo(TurnEnd.ENDS);
     }
 
     @Test
-    void holdsATurnFirstForAnAnsweredDecisionWhoseWorkerStillWaitsOnItsQuestion() {
+    void holdsATurnForAnAnsweredDecisionWhoseWorkerStillWaitsOnItsQuestion() {
         PrimaryTurn turn = PrimaryTurn.startedAt(START);
 
-        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, true))).isEqualTo(TurnEnd.CARRIES_THE_ANSWERS);
-        assertThat(TurnEnd.of(turn.stopBlocked().stopBlocked().stopBlocked(), new TurnCircumstances(false, false, true))).isEqualTo(TurnEnd.ENDS);
+        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, true, false))).isEqualTo(TurnEnd.CARRIES_THE_ANSWERS);
+        assertThat(TurnEnd.of(turn.stopBlocked().stopBlocked().stopBlocked(), new TurnCircumstances(false, false, true, false))).isEqualTo(TurnEnd.ENDS);
     }
 
     @Test
-    void holdsTheStopOnlyToCarryAnAnswerOrAskForAWait() {
+    void asksForTheReplysHeadingsAtItsFirstStopOnlyAndBeforeAnythingElse() {
+        PrimaryTurn turn = PrimaryTurn.startedAt(START);
+
+        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, true, true))).isEqualTo(TurnEnd.LAYS_OUT_THE_REPLY);
+        assertThat(TurnEnd.of(turn.stopBlocked(), new TurnCircumstances(true, false, true, true))).isEqualTo(TurnEnd.CARRIES_THE_ANSWERS);
+        assertThat(TurnEnd.of(turn.stopBlocked(), new TurnCircumstances(false, false, false, true))).isEqualTo(TurnEnd.ENDS);
+    }
+
+    @Test
+    void holdsTheStopForHeadingsAnUndeliveredAnswerOrAMissingWait() {
         assertThat(TurnEnd.ENDS.holdsTheStop()).isFalse();
+        assertThat(TurnEnd.LAYS_OUT_THE_REPLY.holdsTheStop()).isTrue();
         assertThat(TurnEnd.CARRIES_THE_ANSWERS.holdsTheStop()).isTrue();
         assertThat(TurnEnd.STARTS_THE_WAIT.holdsTheStop()).isTrue();
     }
