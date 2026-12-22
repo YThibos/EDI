@@ -71,3 +71,4 @@ When the captain asks for a change to the report's layout, or the report is read
 - 21/12/2026: ONGOING groups the slices of a plan underway into one item with how many have landed and which are working (EDI-93).
 - 22/12/2026: a plan's slice whose worker is stopped on an error does nothing, so ONGOING names it as stopped on an error and leaves it out of the plan's working slices (EDI-370).
 - 22/12/2026: the steps after a merge were one line per step, 50 lines on 8 December, so the zone draws one line per box with its count of open steps and its call, as the sitrep page folds them (EDI-399).
+- 22/12/2026: the report listed a delivery's merged request under DEALT WITH while its box was open, which the page never does, so both draw it only once its box is ticked (EDI-399).

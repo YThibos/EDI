@@ -12,7 +12,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
@@ -129,7 +128,7 @@ public class SitrepConsolePresenter {
                 fleet.waiting().tickets().stream().map(waiting -> ticket(waiting, links)).toList(),
                 fleet.waiting().quietTickets().stream().map(waiting -> ticket(waiting, links)).toList(),
                 fleet.waiting().workerQuestions().stream().map(SitrepConsolePresenter::workerQuestion).toList(),
-                dealtWithShown(fleet.dealtWith(), tasksInABox(fleet), notes),
+                dealtWithShown(fleet.dealtWith(), fleet.waiting().tasksInBoxesOfSteps(), notes),
                 fleet.ongoingOutsideThePlans().stream().map(ongoing -> ongoing(ongoing, fleet)).toList(),
                 fleet.plans().stream().map(standings -> ongoingPlan(standings, fleet)).toList(),
                 fleet.finishing().stream().map(finishing -> finishing(finishing, fleet)).toList(),
@@ -270,12 +269,6 @@ public class SitrepConsolePresenter {
     private static Question workerQuestion(WorkerQuestion waiting) {
         Task task = waiting.task();
         return new Question(task.id().value(), task.intake().title(), projectsOf(task), waiting.question(), waiting.worker().lastStatus().at());
-    }
-
-    private static Set<TaskId> tasksInABox(FleetSnapshot fleet) {
-        return Stream.concat(fleet.waiting().mergedDeliveries().stream().map(waiting -> waiting.task().id()),
-                        fleet.waiting().tickets().stream().flatMap(waiting -> waiting.steps().landings().stream().map(StepsOfALanding::task)))
-                .collect(Collectors.toSet());
     }
 
     private static DealtWithShown dealtWithShown(DealtWith dealtWith, Set<TaskId> tasksInABox, Map<TaskId, DeliveryNote> notes) {

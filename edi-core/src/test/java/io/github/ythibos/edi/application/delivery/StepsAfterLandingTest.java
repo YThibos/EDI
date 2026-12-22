@@ -389,7 +389,7 @@ class StepsAfterLandingTest {
         String digest = digestText();
 
         assertThat(boxed).contains("NEEDS YOUR DECISION ══ 1 open", "Yours after the merge: HRN-3 - 2 steps open (ticket:HRN-3)\n")
-                .doesNotContain("step:fit-lamp");
+                .doesNotContain("step:fit-lamp", "review:fit-lamp", "DEALT WITH");
         assertThat(digest).contains("Waiting on the captain (1)\n  steps  HRN-3  2 steps open  ticket:HRN-3\n").doesNotContain("step:fit-lamp");
         assertThat(home.fleetSnapshot().snapshot().waiting().count()).isEqualTo(1);
     }
