@@ -1,4 +1,7 @@
-import { Sitrep } from './sitrep';
+import { Sitrep, WaitsOn } from './sitrep';
+
+export const ON_A_WORKER: WaitsOn = { party: 'worker', name: null, since: '2026-10-15T05:00:00Z', stale: false };
+export const ON_YOU: WaitsOn = { party: 'captain', name: null, since: '2026-10-14T09:00:00Z', stale: false };
 
 export function sitrepFixture(changes: Partial<Sitrep> = {}): Sitrep {
   return {
@@ -49,11 +52,27 @@ export function sitrepFixture(changes: Partial<Sitrep> = {}): Sitrep {
       boards: [],
       reviews: [],
     },
-    ongoing: [
-      { task: 'fit-lamp', key: 'EDI-31', title: 'Fit the lamp', kind: 'ship', projects: ['harness', 'garden'], state: 'working', doing: 'pipeline review', draft: null, comingBack: null, limitResetsAt: null, stoppedOnAnErrorAt: null },
+    atWork: [
+      {
+        task: 'fit-lamp',
+        key: 'EDI-31',
+        title: 'Fit the lamp',
+        kind: 'ship',
+        projects: ['harness', 'garden'],
+        state: 'working',
+        doing: 'pipeline review',
+        draft: null,
+        comingBack: null,
+        limitResetsAt: null,
+        stoppedOnAnErrorAt: null,
+        waitsOn: ON_A_WORKER,
+      },
     ],
-    plans: [],
-    finishing: [],
+    plansAtWork: [],
+    waitingOnOthers: [],
+    standingStill: [],
+    plansStandingStill: [],
+    researchDone: [],
     landed: [
       {
         task: 'paint-buoy',
@@ -62,12 +81,13 @@ export function sitrepFixture(changes: Partial<Sitrep> = {}): Sitrep {
         projects: ['harness'],
         landedAt: '2026-10-14T16:02:00Z',
         draft: 'https://github.com/example-owner/harness/pull/12',
+        outcome: 'landed',
       },
     ],
     landedTotal: 1,
     charted: [
-      { task: 'tune-horn', title: 'Tune the horn', kind: 'ship', projects: ['harness'], waiting: 'deferred until 2026-11-01' },
-      { task: 'scrub-deck', title: 'Scrub the deck', kind: 'ship', projects: ['harness'], waiting: null },
+      { task: 'tune-horn', title: 'Tune the horn', kind: 'ship', projects: ['harness'], waiting: 'deferred until 2026-11-01', waitsOn: ON_YOU },
+      { task: 'scrub-deck', title: 'Scrub the deck', kind: 'ship', projects: ['harness'], waiting: null, waitsOn: { party: 'worker', name: null, since: '2026-10-12T08:00:00Z', stale: false } },
     ],
     chartedTotal: 23,
     ...changes,

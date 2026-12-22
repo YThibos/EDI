@@ -6,7 +6,8 @@ import { provideRouter } from '@angular/router';
 import { EVENT_SOURCES } from '../console/fleet-stream';
 import { listMeasuredOnTheEighthOfDecember, quietTicket, ticketOfSevenSlicesInTwoProjects, withStepDone, withoutDelivery } from '../console/merged-deliveries.fixture';
 import { personalityFixture } from '../console/personality.fixture';
-import { sitrepFixture } from '../console/sitrep.fixture';
+import { StandingStill } from '../console/sitrep';
+import { ON_YOU, sitrepFixture } from '../console/sitrep.fixture';
 import { SitrepPage } from './sitrep-page';
 
 class FakeEventSource {
@@ -111,7 +112,7 @@ describe('SitrepPage', () => {
       )
     ).nativeElement as HTMLElement;
 
-    expect(texts(page, '.sr-entry__title')).toEqual(['D58 Which lamp?', 'Board for Research the bulb', 'D57 Which horn?']);
+    expect(texts(page, '.sr-entry__title')).toEqual(['D58 Which lamp?', 'Research the bulb', 'D57 Which horn?']);
     expect(texts(page, '.sr-entry__decision .sr-row__key')).toEqual(['D59']);
     expect(text(page, '.sr-needs .sr-sub')).toBe('2 waiting · 1 dealt with');
   });
@@ -149,13 +150,13 @@ describe('SitrepPage', () => {
     expect(page.querySelector('.sr-needs')?.classList).toContain('sr-section--strip');
   });
 
-  it('lists a request still changing under Ongoing as coming back to the captain, never under what needs a decision', async () => {
+  it('lists a request still changing under At work as coming back to the captain, never under what needs a decision', async () => {
     const page = (
       await rendered(
         sitrepFixture({
           decisions: [],
           dealtWith: { decisions: [], boards: [], reviews: [] },
-          ongoing: [{ ...sitrepFixture().ongoing[0], comingBack: 'pipeline review' }],
+          atWork: [{ ...sitrepFixture().atWork[0], comingBack: 'pipeline review' }],
         }),
       )
     ).nativeElement as HTMLElement;
@@ -165,51 +166,117 @@ describe('SitrepPage', () => {
     expect(text(page, '.sr-ongoing .sr-row__back')).toBe('changing, back to you when it is ready: pipeline review');
   });
 
-  it('lists a scout whose report is ready and a merge that did not land under Finishing, apart from what is ongoing', async () => {
+  it('lists a finished scout under Research done with its next step, and a merge that did not land as standing still, never at work', async () => {
     const notLanded = 'its cleanup found work that has not landed: commit b30e15a9f1c2 "Varnish the mast" is not in origin/main';
     const page = (
       await rendered(
         sitrepFixture({
-          finishing: [
-            { task: 'survey-lamps', key: 'EDI-40', title: 'Survey the lamps', kind: 'scout', projects: ['harness'], state: 'report ready', note: null, notLanded: null, draft: null, stoppedOnAnErrorAt: null },
-            { task: 'paint-mast', key: null, title: 'Paint the mast', kind: 'ship', projects: ['harness'], state: 'not landed', note: null, notLanded, draft: null, stoppedOnAnErrorAt: null },
-          ],
+          researchDone: [{ task: 'survey-lamps', key: 'EDI-40', title: 'Survey the lamps', projects: ['harness'], nextStep: 'promote its plan, or retire it', waitsOn: ON_YOU }],
+          standingStill: [standingStill({ task: 'paint-mast', title: 'Paint the mast', state: 'not landed', notLanded })],
         }),
       )
     ).nativeElement as HTMLElement;
 
-    expect(texts(page, '.sr-ongoing .sr-sign')).toEqual(['02Ongoing', 'Finishing']);
+    expect(texts(page, '.sr-ongoing .sr-sign')).toEqual(['02At work']);
     expect(texts(page, 'app-ongoing-list .sr-row__title')).toEqual(['EDI-31 Fit the lamp']);
-    expect(texts(page, 'app-finishing-list .sr-row__title')).toEqual(['EDI-40 Survey the lamps', 'Paint the mast']);
-    expect(texts(page, 'app-finishing-list .sr-badge')).toEqual(['report ready', 'not landed']);
-    expect(page.querySelectorAll('app-finishing-list .sr-badge')[1]?.classList).toContain('sr-badge--danger');
-    expect(text(page, 'app-finishing-list .sr-row__unlanded')).toBe(notLanded);
+    expect(texts(page, '.sr-charted .sr-sign')).toEqual(['03Charted next', 'Research done']);
+    expect(texts(page, 'app-research-done-list .sr-row__title')).toEqual(['EDI-40 Survey the lamps']);
+    expect(texts(page, 'app-research-done-list .sr-row__sub')).toEqual(['promote its plan, or retire it · harness']);
+    expect(texts(page, 'app-research-done-list .sr-waits')).toEqual(['on you']);
+    expect(texts(page, 'app-standing-still-list .sr-row__title')).toEqual(['Paint the mast']);
+    expect(texts(page, 'app-standing-still-list .sr-badge')).toEqual(['not landed']);
+    expect(page.querySelectorAll('app-standing-still-list .sr-badge')[0]?.classList).toContain('sr-badge--danger');
+    expect(text(page, 'app-standing-still-list .sr-row__unlanded')).toBe(notLanded);
     expect(texts(page, '.sr-stat__num')[1]).toBe('1');
   });
 
-  it('lists a delivered ship whose request merged into another branch under Finishing with its note, not in red', async () => {
+  it('lists a delivered ship whose request merged into another branch as standing still with its note, not in red', async () => {
     const note = 'its request merged into slice/lamps, so the work did not land through its own request;'
       + ' once slice/lamps lands on the base and its worker is stopped, edi cleanup fit-lamp retires it';
+    const page = (await rendered(sitrepFixture({ standingStill: [standingStill({ state: 'delivered', note })] }))).nativeElement as HTMLElement;
+
+    expect(texts(page, 'app-standing-still-list .sr-badge')).toEqual(['delivered']);
+    expect(texts(page, 'app-standing-still-list .sr-row__sub')).toEqual(['ship · harness', note]);
+    expect(page.querySelector('app-standing-still-list .sr-row__unlanded')).toBeNull();
+  });
+
+  it('lists every task waiting on someone outside with whom it waits on, apart from the columns', async () => {
     const page = (
       await rendered(
         sitrepFixture({
-          finishing: [
-            { task: 'fit-lamp', key: 'EDI-31', title: 'Fit the lamp', kind: 'ship', projects: ['harness'], state: 'delivered', note, notLanded: null, draft: null, stoppedOnAnErrorAt: null },
+          waitingOnOthers: [
+            {
+              task: 'order-lens',
+              key: 'EDI-52',
+              title: 'Order the lens',
+              kind: 'ship',
+              projects: ['harness'],
+              slice: 'EDI-50 slice 2',
+              why: 'waits on the harbour board: the permit for the new lens',
+              waitsOn: { party: 'outside', name: 'the harbour board', since: '2026-10-13T09:00:00Z', stale: false },
+            },
           ],
         }),
       )
     ).nativeElement as HTMLElement;
 
-    expect(texts(page, 'app-finishing-list .sr-badge')).toEqual(['delivered']);
-    expect(texts(page, 'app-finishing-list .sr-row__sub')).toEqual(['ship · harness', note]);
-    expect(page.querySelector('app-finishing-list .sr-row__unlanded')).toBeNull();
+    expect(texts(page, '.sr-band .sr-sign')).toEqual(['Waiting on others']);
+    expect(text(page, '.sr-waiting-on-others .sr-sub')).toBe('1');
+    expect(texts(page, 'app-waiting-on-others-list .sr-row__title')).toEqual(['EDI-52 Order the lens']);
+    expect(text(page, 'app-waiting-on-others-list .sr-row__sub')).toBe('EDI-50 slice 2 · waits on the harbour board: the permit for the new lens · harness');
+    expect(text(page, 'app-waiting-on-others-list .sr-waits')).toBe('on the harbour board');
+    expect(page.querySelector('app-waiting-on-others-list .sr-waits')?.getAttribute('title')).toBe('Waits on the harbour board since SD 2026.286 · 11:00 CEST');
+    expect(page.querySelector('app-waiting-on-others-list .sr-waits')?.classList).toContain('sr-waits--outside');
   });
 
-  it('shows no Finishing block while nothing is finishing', async () => {
+  it('marks a card that has waited on nobody for longer than a day as stale', async () => {
+    const page = (
+      await rendered(
+        sitrepFixture({
+          standingStill: [
+            standingStill({ task: 'paint-mast', title: 'Paint the mast', waitsOn: { party: 'nobody', name: null, since: '2026-10-13T06:00:00Z', stale: true } }),
+            standingStill({ task: 'tune-horn', title: 'Tune the horn', waitsOn: { party: 'nobody', name: null, since: '2026-10-15T05:00:00Z', stale: false } }),
+          ],
+        }),
+      )
+    ).nativeElement as HTMLElement;
+
+    const rows = Array.from(page.querySelectorAll('app-standing-still-list .sr-row'));
+    expect(rows.map((row) => texts(row as HTMLElement, '.sr-waits'))).toEqual([['on nobody', 'stale'], ['on nobody']]);
+    expect(rows[0].querySelector('.sr-waits--stale')).not.toBeNull();
+  });
+
+  it('labels every card with who it waits on: the captain, a worker, someone outside or nobody', async () => {
+    const page = (await rendered(sitrepFixture({ standingStill: [standingStill({})] }))).nativeElement as HTMLElement;
+
+    expect(texts(page, '.sr-needs .sr-waits')).toEqual(['on you', 'on you']);
+    expect(texts(page, 'app-ongoing-list .sr-waits')).toEqual(['on a worker']);
+    expect(texts(page, 'app-charted-list .sr-waits')).toEqual(['on you', 'on a worker']);
+    expect(texts(page, 'app-standing-still-list .sr-waits')).toEqual(['on nobody']);
+    expect(page.querySelectorAll('.sr-row').length + page.querySelectorAll('.sr-entry').length).toBe(page.querySelectorAll('app-waits-on').length);
+  });
+
+  it('counts in each heading exactly the cards listed under it', async () => {
+    const page = (
+      await rendered(
+        sitrepFixture({
+          atWork: [sitrepFixture().atWork[0], { ...sitrepFixture().atWork[0], task: 'oil-gate', key: null, title: 'Oil the gate' }],
+          standingStill: [standingStill({}), standingStill({ task: 'tune-horn', title: 'Tune the horn' })],
+        }),
+      )
+    ).nativeElement as HTMLElement;
+
+    expect(text(page, '.sr-ongoing .sr-sub')).toBe(String(page.querySelectorAll('app-ongoing-list .sr-row').length));
+    expect(texts(page, '.sr-stat__num')[1]).toBe('2');
+    expect(text(page, '.sr-standing-still .sr-sub')).toBe(String(page.querySelectorAll('app-standing-still-list .sr-row').length));
+    expect(text(page, '.sr-standing-still .sr-sub')).toBe('2');
+  });
+
+  it('shows no band while nothing waits on others or stands still', async () => {
     const page = (await rendered()).nativeElement as HTMLElement;
 
-    expect(texts(page, '.sr-ongoing .sr-sign')).toEqual(['02Ongoing']);
-    expect(page.querySelector('app-finishing-list')).toBeNull();
+    expect(texts(page, '.sr-ongoing .sr-sign')).toEqual(['02At work']);
+    expect(page.querySelector('.sr-band')).toBeNull();
   });
 
   it('shows a worker question under its ongoing task as EDI\'s, in the calm tone, never as waiting on the captain', async () => {
@@ -218,7 +285,7 @@ describe('SitrepPage', () => {
         sitrepFixture({
           decisions: [],
           dealtWith: { decisions: [], boards: [], reviews: [] },
-          ongoing: [{ ...sitrepFixture().ongoing[0], state: 'with me', doing: 'I am settling a question' }],
+          atWork: [{ ...sitrepFixture().atWork[0], state: 'with me', doing: 'I am settling a question' }],
           workerQuestions: [
             { task: 'fit-lamp', title: 'Fit the lamp', projects: ['harness'], question: 'Which socket does the lamp take?', askedAt: '2026-10-15T06:00:00Z' },
           ],
@@ -236,14 +303,25 @@ describe('SitrepPage', () => {
     const fixture = await rendered(
       sitrepFixture({
         usageLimit: { resetsAt: '2026-10-15T16:00:00Z', tasks: ['fit-lamp'] },
-        ongoing: [{ ...sitrepFixture().ongoing[0], state: 'usage limit', doing: 'stopped on the session limit', limitResetsAt: '2026-10-15T16:00:00Z' }],
+        atWork: [],
+        standingStill: [
+          standingStill({
+            task: 'fit-lamp',
+            key: 'EDI-31',
+            title: 'Fit the lamp',
+            projects: ['harness', 'garden'],
+            state: 'usage limit',
+            doing: 'stopped on the session limit',
+            limitResetsAt: '2026-10-15T16:00:00Z',
+          }),
+        ],
       }),
     );
     const page = fixture.nativeElement as HTMLElement;
 
     expect(text(page, '.sr-limit-stop')).toBe('The fleet stands still on the usage limit until 18:00 CEST: 1 worker waits for the reset, and I resume it then.');
     expect(page.querySelector('.sr-limit-stop + .sr-glance')).not.toBeNull();
-    expect(text(page, '.sr-ongoing .sr-row__sub')).toBe('stopped on the session limit until 18:00 CEST · ship · harness + garden');
+    expect(text(page, '.sr-standing-still .sr-row__sub')).toBe('stopped on the session limit until 18:00 CEST · ship · harness + garden');
 
     source.listeners.get('fleet')?.();
     http.expectOne('/api/sitrep').flush(sitrepFixture());
@@ -255,7 +333,7 @@ describe('SitrepPage', () => {
   it('puts what needs a decision, what is ongoing and what is charted next side by side, in that order, with a border between each two', async () => {
     const page = (await rendered()).nativeElement as HTMLElement;
 
-    expect(texts(page, '.sr-cols > .sr-section .sr-sign')).toEqual(['01Needs your decision', '02Ongoing', '03Charted next']);
+    expect(texts(page, '.sr-cols > .sr-section .sr-sign')).toEqual(['01Needs your decision', '02At work', '03Charted next']);
     expect(Array.from(page.querySelectorAll('.sr-cols > *')).map((child) => child.tagName.toLowerCase())).toEqual([
       'section',
       'app-column-border',
@@ -628,4 +706,24 @@ function boxTick(box: HTMLElement): HTMLInputElement {
 
 function stepTick(page: HTMLElement, call: string): HTMLInputElement {
   return page.querySelector<HTMLInputElement>(`.sr-box__tick[aria-label*="${call} "]`)!;
+}
+
+function standingStill(changes: Partial<StandingStill>): StandingStill {
+  return {
+    task: 'fit-lamp',
+    key: null,
+    title: 'Fit the lamp',
+    kind: 'ship',
+    projects: ['harness'],
+    state: 'delivered',
+    doing: null,
+    comingBack: null,
+    note: null,
+    notLanded: null,
+    draft: null,
+    limitResetsAt: null,
+    stoppedOnAnErrorAt: null,
+    waitsOn: { party: 'nobody', name: null, since: '2026-10-15T05:00:00Z', stale: false },
+    ...changes,
+  };
 }

@@ -7,7 +7,7 @@
         </span>
         <div class="sr-row__main">
           <div class="sr-row__title"><a class="sr-row__open" [routerLink]="['/task', landed.task]">{{ landed.title }}</a></div>
-          <div class="sr-row__sub">{{ projectsOf(landed.projects, landed.task) }} · {{ landed.kind }} · {{ stardate(landed.landedAt, zone()) }}</div>
+          <div class="sr-row__sub">{{ projectsOf(landed.projects, landed.task) }} · {{ landed.kind }} · {{ landed.outcome }} · {{ stardate(landed.landedAt, zone()) }}</div>
           <app-link-chips [links]="links()[landed.task]" />
         </div>
         @if (!links()[landed.task]?.request && landed.draft; as draft) {

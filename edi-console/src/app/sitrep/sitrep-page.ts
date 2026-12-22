@@ -7,14 +7,16 @@ import { entriesOf } from '../console/captains-list-entries';
 import { ChartedList } from '../console/charted-list';
 import { ConsoleHeader } from '../console/console-header';
 import { HudStrip } from '../console/hud-strip';
-import { FinishingList } from '../console/finishing-list';
 import { OngoingList } from '../console/ongoing-list';
 import { PageLook } from '../console/page-look';
 import { PersonalityDesk } from '../console/personality-desk';
+import { ResearchDoneList } from '../console/research-done-list';
 import { LimitStop, Sitrep } from '../console/sitrep';
 import { SitrepReading } from '../console/sitrep-reading';
 import { shipMoment, shipTime } from '../console/stardate';
+import { StandingStillList } from '../console/standing-still-list';
 import { stepsOpenIn } from '../console/waiting';
+import { WaitingOnOthersList } from '../console/waiting-on-others-list';
 import { ColumnBorderHandle } from './column-border';
 import { ColumnLayout } from './column-layout';
 
@@ -22,7 +24,7 @@ const STRIP = '52px';
 
 @Component({
   selector: 'app-sitrep-page',
-  imports: [RouterOutlet, AccessNotice, ConsoleHeader, PersonalityDesk, HudStrip, CaptainsList, OngoingList, FinishingList, ChartedList, ColumnBorderHandle],
+  imports: [RouterOutlet, AccessNotice, ConsoleHeader, PersonalityDesk, HudStrip, CaptainsList, OngoingList, ChartedList, ResearchDoneList, WaitingOnOthersList, StandingStillList, ColumnBorderHandle],
   templateUrl: './sitrep-page.html',
   styleUrl: './sitrep-page.css',
   providers: [SitrepReading, PageLook],
@@ -45,6 +47,14 @@ export class SitrepPage {
   protected readonly chartedShown = computed(() => {
     const sitrep = this.reading.sitrep();
     return sitrep && sitrep.chartedTotal > sitrep.charted.length ? `showing ${sitrep.charted.length} of ${sitrep.chartedTotal}` : '';
+  });
+  protected readonly atWorkCount = computed(() => {
+    const sitrep = this.reading.sitrep();
+    return sitrep ? sitrep.atWork.length + sitrep.plansAtWork.length : 0;
+  });
+  protected readonly standingStillCount = computed(() => {
+    const sitrep = this.reading.sitrep();
+    return sitrep ? sitrep.standingStill.length + sitrep.plansStandingStill.length : 0;
   });
   protected readonly limitNotice = computed(() => {
     const sitrep = this.reading.sitrep();

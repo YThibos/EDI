@@ -12,6 +12,7 @@ edi backlog --ready                                 # the queue, or only what no
 edi task show fit-the-lamp                          # a task id, or the D number of its decision
 edi task title fit-the-lamp "Fit the brass lamp"    # a new title, before the task is first dispatched
 edi hold fit-the-lamp --kind deferral --reason "after the reports" --until 2026-11-01
+edi hold order-the-lens --kind outside --on "the harbour board" --reason "the permit for the new lens"   # waits on someone outside, named on the board
 edi release fit-the-lamp                            # every hold but its open decisions, which only their answers release
 edi task add --kind ship --project EDI --title "Paint the lamp" --key EDI-15 --blocked-by fit-the-lamp   # waits until that work lands
 edi task add --kind ship --project EDI --title "Oil the hinge" --key EDI-16 --size XS   # XS, S, M or L, or the Size row of a backlog item in --body
