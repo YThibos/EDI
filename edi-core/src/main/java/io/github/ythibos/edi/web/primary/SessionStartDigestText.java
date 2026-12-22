@@ -1,11 +1,10 @@
 package io.github.ythibos.edi.web.primary;
 
-import static java.util.function.Predicate.not;
-
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -22,11 +21,13 @@ import io.github.ythibos.edi.application.fleet.ReadyForReview;
 import io.github.ythibos.edi.application.fleet.StepAfterLandingWaiting;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.application.fleet.WaitingOnTheCaptain;
+import io.github.ythibos.edi.application.fleet.WaitsOn;
 import io.github.ythibos.edi.application.memory.MemoryCheck;
 import io.github.ythibos.edi.application.primary.SessionAnchor;
 import io.github.ythibos.edi.application.primary.SessionStartDigest;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.memory.WorkaroundCount;
+import io.github.ythibos.edi.domain.plan.PlanStandings;
 import io.github.ythibos.edi.domain.primary.PrimaryOutputStyle;
 import io.github.ythibos.edi.domain.primary.PrimarySession;
 import io.github.ythibos.edi.domain.primary.Standing;
@@ -224,10 +225,20 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
     }
 
     private static List<String> atWork(FleetSnapshot fleet) {
-        List<OngoingTask> atWork = fleet.ongoing().stream().filter(OngoingTask::isAtWork).toList();
-        List<String> lines = new ArrayList<>(List.of(Words.counted(BoardWords.AT_WORK, atWork.size())));
-        atWork.forEach(ongoing -> lines.add("  " + ongoingLine(ongoing, fleet)));
-        return lines;
+        Stream<List<String>> plans = fleet.plansAtWork().stream().map(standings -> planCard(planLine(standings, fleet), standings, fleet));
+        Stream<List<String>> tasks = fleet.atWork().stream().map(ongoing -> List.of(ongoingLine(ongoing, fleet)));
+        return listed(BoardWords.AT_WORK, Stream.concat(plans, tasks).toList());
+    }
+
+    private static List<String> planCard(String planLine, PlanStandings standings, FleetSnapshot fleet) {
+        Stream<String> slices = standings.plan().tasks().stream()
+                .flatMap(task -> fleet.ongoingOf(task).stream())
+                .map(slice -> "  " + ongoingLine(slice, fleet));
+        return Stream.concat(Stream.of(planLine), slices).toList();
+    }
+
+    private static String planLine(PlanStandings standings, FleetSnapshot fleet) {
+        return WaitingWords.plan(standings, fleet.runningSlicesOf(standings));
     }
 
     private static String ongoingLine(OngoingTask ongoing, FleetSnapshot fleet) {
@@ -244,29 +255,36 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         return delivery.isStacked() ? "  " + WaitingWords.target(delivery.stackedOn()) : "";
     }
 
-    private static List<String> waitingOnOthers(FleetSnapshot fleet) {
-        return listedUnlessEmpty(BoardWords.WAITING_ON_OTHERS, fleet.waitingOnOthers().stream().map(parked -> outsideWaitLine(parked, fleet)).toList());
-    }
-
-    private static String outsideWaitLine(ParkedTask parked, FleetSnapshot fleet) {
-        return parked.task().id() + "  " + BoardWords.waitsOn(fleet.waitsOn(parked), fleet.takenAt()) + "  " + parked.outsideWait().orElseThrow().why();
-    }
-
-    private static List<String> listedUnlessEmpty(String group, List<String> listed) {
-        if (listed.isEmpty()) {
-            return List.of();
-        }
-        List<String> lines = new ArrayList<>(List.of(Words.counted(group, listed.size())));
-        listed.forEach(line -> lines.add("  " + line));
+    private static List<String> listed(String group, List<List<String>> cards) {
+        List<String> lines = new ArrayList<>(List.of(Words.counted(group, cards.size())));
+        cards.forEach(card -> card.forEach(line -> lines.add("  " + line)));
         return lines;
     }
 
+    private static List<String> waitingOnOthers(FleetSnapshot fleet) {
+        return listedUnlessEmpty(BoardWords.WAITING_ON_OTHERS, fleet.waitingOnOthers().stream().map(parked -> List.of(outsideWaitLine(parked, fleet))).toList());
+    }
+
+    private static String outsideWaitLine(ParkedTask parked, FleetSnapshot fleet) {
+        return parked.task().id() + "  " + waitsOn(fleet.waitsOn(parked), fleet) + "  " + parked.outsideWait().orElseThrow().why();
+    }
+
+    private static List<String> listedUnlessEmpty(String group, List<List<String>> cards) {
+        return cards.isEmpty() ? List.of() : listed(group, cards);
+    }
+
     private static List<String> standingStill(FleetSnapshot fleet) {
-        Stream<String> ongoing = fleet.ongoing().stream().filter(not(OngoingTask::isAtWork))
-                .map(standing -> ongoingLine(standing, fleet) + "  " + BoardWords.waitsOn(fleet.waitsOn(standing), fleet.takenAt()));
-        Stream<String> finishing = fleet.finishingStandingStill().stream()
-                .map(standing -> finishingLine(standing) + "  " + BoardWords.waitsOn(fleet.waitsOn(standing), fleet.takenAt()));
-        return listedUnlessEmpty(BoardWords.STANDING_STILL, Stream.concat(ongoing, finishing).toList());
+        Stream<List<String>> plans = fleet.plansStandingStill().stream()
+                .map(standings -> planCard(planLine(standings, fleet) + "  " + waitsOn(fleet.waitsOn(standings), fleet), standings, fleet));
+        Stream<List<String>> ongoing = fleet.ongoingStandingStill().stream()
+                .map(standing -> List.of(ongoingLine(standing, fleet) + "  " + waitsOn(fleet.waitsOn(standing), fleet)));
+        Stream<List<String>> finishing = fleet.finishingStandingStill().stream()
+                .map(standing -> List.of(finishingLine(standing) + "  " + waitsOn(fleet.waitsOn(standing), fleet)));
+        return listedUnlessEmpty(BoardWords.STANDING_STILL, Stream.of(plans, ongoing, finishing).flatMap(Function.identity()).toList());
+    }
+
+    private static String waitsOn(WaitsOn waitsOn, FleetSnapshot fleet) {
+        return BoardWords.waitsOn(waitsOn, fleet.takenAt());
     }
 
     private static String finishingLine(FinishingTask finishing) {
@@ -276,7 +294,7 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
 
     private static List<String> researchDone(FleetSnapshot fleet) {
         return listedUnlessEmpty(BoardWords.RESEARCH_DONE,
-                fleet.researchDone().stream().map(scout -> scout.task().id() + "  " + BoardWords.RESEARCH_NEXT_STEP).toList());
+                fleet.researchDone().stream().map(scout -> List.of(scout.task().id() + "  " + BoardWords.RESEARCH_NEXT_STEP)).toList());
     }
 
     private static List<String> chartedNext(FleetSnapshot fleet) {

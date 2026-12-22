@@ -13,8 +13,27 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.delivery.ForgeKind;
+import io.github.ythibos.edi.domain.delivery.ForgeRepository;
+import io.github.ythibos.edi.domain.delivery.HeadChecks;
+import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.MergeRequestState;
+import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.Mergeability;
+import io.github.ythibos.edi.domain.dispatch.CategoryId;
+import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.plan.PlanDraft;
+import io.github.ythibos.edi.domain.plan.PlanGo;
+import io.github.ythibos.edi.domain.plan.PlanHeading;
+import io.github.ythibos.edi.domain.plan.SliceDraft;
 import io.github.ythibos.edi.domain.primary.SessionSource;
+import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskStage;
+import io.github.ythibos.edi.testing.Intakes;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 import io.github.ythibos.edi.web.PresenterFixtures;
@@ -150,6 +169,48 @@ class SessionStartDigestTextTest {
         home.clock().advance(Duration.ofMinutes(1));
         assertThat(digestOf(home)).contains("\nIt is Monday after the weekly usage reset: offer the captain the weekly gardening round,"
                 + " the upkeep check included (gardening).\n");
+    }
+
+    @Test
+    void showsAPlanWhoseSliceIsReadyForReviewAsOneCardStandingStillOnTheCaptain() throws IOException {
+        TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
+        home.addPlan().add(harbourPlan(1), Actor.PRIMARY);
+        home.putAt(new TaskId("fit-the-lamp"), TaskStage.READY);
+        home.deliveries().save(Delivery.of(new TaskId("fit-the-lamp"), openRequest(), new BaseBranch("main"), TestHome.START));
+        home.clock().advance(Duration.ofDays(3));
+
+        String digest = digestOf(home);
+
+        assertThat(digest).contains("\n  review  fit-the-lamp  " + openRequest().address().url() + "\n")
+                .contains("\nAt work (0)\n")
+                .contains("\nStanding still (1)\n  HRN-40 plan 0 of 3 landed  waits on you for 3 days\n");
+    }
+
+    @Test
+    void showsAPlanThatWaitsOnNobodyAsOneCardStandingStillWithItsOngoingSlicesAndMarksItStaleAfterADay() throws IOException {
+        TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
+        home.addPlan().add(harbourPlan(2), Actor.PRIMARY);
+        home.markDone(new TaskId("fit-the-lamp"));
+        home.putInFlight(new TaskId("paint-the-lamp"));
+        home.clock().advance(Duration.ofHours(25));
+
+        assertThat(digestOf(home)).contains("\nAt work (0)\n")
+                .contains("\nStanding still (1)\n  HRN-40 plan 1 of 3 landed  waits on nobody for 25 hours, stale\n    working  paint-the-lamp\n");
+    }
+
+    private static PlanDraft harbourPlan(int capacity) {
+        PlanHeading heading = new PlanHeading(WorkKey.parse("HRN-40"), "Light the harbour", new ProjectName("harness"), "docs/research/HRN-40-plan.md",
+                PlanGo.named("D44"), capacity, null);
+        return new PlanDraft(heading, List.of(
+                new SliceDraft(1, "Fit the lamp", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-41"), "", null),
+                new SliceDraft(2, "Paint the lamp", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-42"), "", null),
+                new SliceDraft(3, "Oil the gate", CategoryId.MECHANICAL, WorkKey.parse("HRN-43"), "", null)));
+    }
+
+    private static MergeRequestView openRequest() {
+        MergeRequestAddress address = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITLAB, "forge.example.org", "team/harness"), 5);
+        return new MergeRequestView(address, MergeRequestState.OPEN, false, "feature/HRN-41", "main", "2222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED,
+                null, null);
     }
 
     private static String memoryLineOf(TestHome home) {

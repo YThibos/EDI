@@ -115,6 +115,15 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
         return ongoingOf(task).filter(OngoingTask::isAtWork).isPresent();
     }
 
+    public List<Integer> runningSlicesOf(PlanStandings standings) {
+        return standings.slices().stream()
+                .filter(SliceStanding::isWorking)
+                .filter(standing -> isAtWork(standing.task().id()))
+                .filter(standing -> !isStoppedOnAnError(standing.task().id()))
+                .map(standing -> standing.slice().number())
+                .toList();
+    }
+
     public WaitsOn waitsOn(OngoingTask standing) {
         Instant since = lastMoveOf(standing.task());
         return standing.isAtWork() ? WaitsOn.aWorker(since) : WaitsOn.nobody(since);

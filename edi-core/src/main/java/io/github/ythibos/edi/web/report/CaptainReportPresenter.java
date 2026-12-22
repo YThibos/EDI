@@ -1,7 +1,5 @@
 package io.github.ythibos.edi.web.report;
 
-import static java.util.function.Predicate.not;
-
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -134,17 +132,7 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
 
     private static ReportItem planItem(PlanStandings standings, FleetSnapshot fleet) {
         return new ReportItem(new ProjectSet(List.of(standings.plan().heading().project().value())),
-                WaitingWords.plan(standings, runningSlices(standings, fleet)) + errorStopsOf(standings, fleet) + changingSlices(standings, fleet));
-    }
-
-    private static List<Integer> runningSlices(PlanStandings standings, FleetSnapshot fleet) {
-        List<Integer> errorStopped = errorStoppedSlices(standings, fleet);
-        return standings.slices().stream()
-                .filter(SliceStanding::isWorking)
-                .filter(standing -> fleet.isAtWork(standing.task().id()))
-                .map(standing -> standing.slice().number())
-                .filter(not(errorStopped::contains))
-                .toList();
+                WaitingWords.plan(standings, fleet.runningSlicesOf(standings)) + errorStopsOf(standings, fleet) + changingSlices(standings, fleet));
     }
 
     private static List<Integer> errorStoppedSlices(PlanStandings standings, FleetSnapshot fleet) {
