@@ -24,7 +24,7 @@ record TmuxPane(String socket, String pane) {
     private static final int MOST_DIGITS = 5;
     private static final String ESCAPE = "\u001b";
     private static final String PASSTHROUGH_START = ESCAPE + "Ptmux;";
-    private static final String OSC_SET_TITLE = "]0;";
+    private static final String OSC_SET_TITLE = "]2;";
     private static final String BELL = "\u0007";
     private static final String STRING_TERMINATOR = "\\";
 
