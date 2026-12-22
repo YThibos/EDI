@@ -89,9 +89,7 @@ record TmuxPane(String socket, String pane) {
 
     private static Optional<TtyAndSession> ttyAndSessionIn(String answer) {
         int separator = answer.indexOf(' ');
-        String session = answer.substring(separator + 1);
-        boolean usable = separator > 0 && !session.isEmpty() && session.chars().noneMatch(Character::isISOControl);
-        return usable ? Optional.of(new TtyAndSession(answer.substring(0, separator), session)) : Optional.empty();
+        return separator > 0 ? Optional.of(new TtyAndSession(answer.substring(0, separator), answer.substring(separator + 1))) : Optional.empty();
     }
 
     private void titleTheTerminal(TtyAndSession titled) {
