@@ -13,6 +13,7 @@ import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.plan.PlanStandings;
 import io.github.ythibos.edi.domain.status.WorkerWords;
 
 public final class WaitingWords {
@@ -74,6 +75,12 @@ public final class WaitingWords {
         return offTheBase(ongoing).map(note -> title + ": " + note).orElse(title);
     }
 
+    public static String plan(PlanStandings standings) {
+        String landed = standings.plan().key() + " plan " + standings.landed() + " of " + standings.slices().size() + " landed";
+        List<Integer> working = standings.workingSlices();
+        return working.isEmpty() ? landed : landed + ", " + SliceNumbers.slices(working) + " working";
+    }
+
     public static String doing(String activity, OngoingTask ongoing) {
         return offTheBase(ongoing).map(note -> activity + " - " + note).orElse(activity);
     }
@@ -99,16 +106,16 @@ public final class WaitingWords {
                 + " once " + stackedRequest.stackedOn() + " lands on the base and its worker is stopped, edi cleanup " + stackedRequest.task() + " retires it";
     }
 
-    public static String changingAgain(String task, String address, String why, String stackedOn) {
-        return "Hold the merge, changing again: " + task + " (" + why + ") - " + address + targeting(stackedOn);
+    public static String waitingOnEdi(String task) {
+        return "Waiting on EDI: " + task;
     }
 
-    public static String inTheRound(String closesAt) {
-        return "waits in the console for your round at " + closesAt;
+    public static String workerAsks(String question) {
+        return "Asks, in " + WorkerWords.quoted(inAFewWords(question));
     }
 
-    public static String workerQuestion(String task, String question, Duration waited) {
-        return "Waiting on EDI: " + task + " - " + WorkerWords.quoted(inAFewWords(question)) + " - waiting " + forHowLong(waited);
+    public static String workerWaited(Duration waited) {
+        return "Waiting " + forHowLong(waited);
     }
 
     private static String waiting(int questions) {

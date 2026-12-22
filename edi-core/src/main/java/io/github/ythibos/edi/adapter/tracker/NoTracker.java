@@ -15,9 +15,9 @@ import io.github.ythibos.edi.domain.tracker.SprintPlacement;
 import io.github.ythibos.edi.domain.tracker.Ticket;
 import io.github.ythibos.edi.domain.tracker.TicketContext;
 import io.github.ythibos.edi.domain.tracker.TicketDraft;
-import io.github.ythibos.edi.domain.tracker.TicketMove;
 import io.github.ythibos.edi.domain.tracker.TicketWalk;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
+import io.github.ythibos.edi.domain.tracker.Worklog;
 
 @Component
 public class NoTracker implements Tracker {
@@ -43,6 +43,11 @@ public class NoTracker implements Tracker {
     }
 
     @Override
+    @SuppressWarnings("java:S1186") // a project without a tracker has no ticket to describe
+    public void describe(WorkKey key, String description) {
+    }
+
+    @Override
     public Ticket verified(WorkKey key) {
         return Ticket.keyedOnly(key);
     }
@@ -55,11 +60,6 @@ public class NoTracker implements Tracker {
     @Override
     public Optional<Ticket> found(WorkKey key) {
         return Optional.of(verified(key));
-    }
-
-    @Override
-    public TicketMove transition(WorkKey key, String target) {
-        return new TicketMove.Untracked();
     }
 
     @Override
@@ -80,5 +80,10 @@ public class NoTracker implements Tracker {
     @Override
     @SuppressWarnings("java:S1186") // a project without a tracker has no ticket to link the draft to
     public void link(WorkKey key, String title, String url) {
+    }
+
+    @Override
+    @SuppressWarnings("java:S1186") // a machine without a tracker books no time
+    public void book(WorkKey key, Worklog worklog) {
     }
 }

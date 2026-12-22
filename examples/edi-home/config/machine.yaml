@@ -22,6 +22,8 @@ tracker:
     coordination: EXAMPLE-1
     tooling: EXAMPLE-2
   workflow: [To Do, In Progress, In Review, In Test, Done]
+  workingStatus: In Progress
+  readyForReviewStatus: In Review
   mergedStatus: In Test
   issueType: Story
   epicLinkField: customfield_10008

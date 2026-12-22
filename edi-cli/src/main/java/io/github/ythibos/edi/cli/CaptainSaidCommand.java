@@ -13,6 +13,8 @@ import picocli.CommandLine.Spec;
         + " that concern no single task, such as touching a secret.")
 final class CaptainSaidCommand implements Callable<Integer> {
 
+    private static final String DO_IT_YOURSELF = "do-it-yourself";
+
     @Mixin
     private CoreExchange core;
 
@@ -30,7 +32,8 @@ final class CaptainSaidCommand implements Callable<Integer> {
     private String plan;
 
     @Option(names = "--for", paramLabel = "ACT", description = "The one act this word is for: effort-above-high, which lets edi dispatch run this task,"
-            + " or every slice of this plan at its effort, above high; a word without it never lifts effort.")
+            + " or every slice of this plan at its effort, above high; or do-it-yourself, on one task or on none, which lets the primary do that one task"
+            + " without a worker until it is done or dropped or the session ends. A word without it never lifts effort and never lets the primary do a task.")
     private String act;
 
     @Override
@@ -43,7 +46,7 @@ final class CaptainSaidCommand implements Callable<Integer> {
         if (task != null && plan != null) {
             throw new ParameterException(spec.commandLine(), "A word is on one task or on one plan, so --task and --plan do not go together.");
         }
-        if (act != null && task == null && plan == null) {
+        if (act != null && !DO_IT_YOURSELF.equals(act) && task == null && plan == null) {
             throw new ParameterException(spec.commandLine(), "A word for one act is on one task or on one plan, so --for takes --task or --plan.");
         }
         if (plan != null && act == null) {

@@ -48,6 +48,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeAccepted;
 import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.PipelineRunFinished;
 import io.github.ythibos.edi.domain.event.DomainEvent.PipelineRunSeen;
+import io.github.ythibos.edi.domain.event.DomainEvent.PrimaryTaskChanging;
 import io.github.ythibos.edi.domain.event.DomainEvent.RecheckAsked;
 import io.github.ythibos.edi.domain.event.DomainEvent.RecoveryChosen;
 import io.github.ythibos.edi.domain.event.DomainEvent.RecoveryCostRecorded;
@@ -69,6 +70,8 @@ import io.github.ythibos.edi.domain.event.DomainEvent.SteerAcknowledged;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerNotReceived;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerReceived;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerSent;
+import io.github.ythibos.edi.domain.event.DomainEvent.StoryNotPushed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StoryPushed;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskAdded;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskAdopted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCleanedUp;
@@ -83,6 +86,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.TaskImported;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskKeyed;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskNoted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskReleased;
+import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetitled;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketAddedToSprint;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketChoiceRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketCreated;
@@ -94,6 +98,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.UsageLimitReached;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationPassed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkBooked;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkDiscarded;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerBusyTooLong;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerDied;
@@ -152,6 +157,7 @@ public final class WakeRule {
             case ChangeNotApplied notApplied -> wake(WakeKind.DELIVERY_FAILED, notApplied, null, notApplied.because());
             case CleanupRefused refused -> wake(WakeKind.CLEANUP_REFUSED, refused, null, String.join("; ", refused.findings()));
             case TaskRetiredOnItsOwn retired -> wake(retiredKindOf(retired), retired, null, retired.reason());
+            case PrimaryTaskChanging changing -> wake(WakeKind.PRIMARY_TASK_CHANGING, changing, null, changing.because());
             case FollowUpHeldBack heldBack -> wake(WakeKind.FOLLOW_UP_HELD_BACK, heldBack, null, heldBackOf(heldBack));
             case DecisionRaised raised -> wake(WakeKind.DECISION_RAISED, raised, null, raised.number() + " " + raised.card().title());
             case DecisionRoundClosed closed -> wake(WakeKind.DECISION_ROUND, closed, null, closed.number() + " " + closed.title());
@@ -169,7 +175,7 @@ public final class WakeRule {
                     sliceOf(dispatched.number(), dispatched.plan()));
             case SliceNotDispatched refused -> wake(WakeKind.SLICE_NOT_DISPATCHED, refused, null,
                     sliceOf(refused.number(), refused.plan()) + ": " + refused.because());
-            case TaskAdded _, TaskNoted _, TaskHeld _, TaskReleased _, CallTicked _, TaskDone _, StageChanged _, DispatchDeferred _,
+            case TaskAdded _, TaskNoted _, TaskRetitled _, TaskHeld _, TaskReleased _, CallTicked _, TaskDone _, StageChanged _, DispatchDeferred _,
                     TaskDispatched _, WorkerStarted _, WorkerRetired _, SteerSent _, SteerReceived _, SteerAcknowledged _, SteerNotReceived _,
                     ToolCallRefused _, MechanicalChangeAccepted _, MechanicalChangeRefused _, BranchDeliveredToCaptain _, WorkerRelaunched _,
                     WorkerNotified _, WorkerSessionEnded _, WorkerTurnEnded _, WorkerStoppedOnAnError _, LimitResumeTyped _, RecoveryChosen _, RecoveryFailed _,
@@ -177,7 +183,8 @@ public final class WakeRule {
                     ChangeAppliedToCaptain _, TaskCleanedUp _, TaskCostRecorded _, TaskCostRecounted _, PipelineRunSeen _, PipelineRunFinished _,
                     ValidationStarted _, StageFinished _, FindingsRaised _, FindingsAnswered _, ValidationPassed _, ValidationFailed _,
                     ReviewerLaunched _, ReviewerParked _, ReviewerResumed _,
-                    TicketCreated _, TicketChoiceRefused _, TicketAddedToSprint _, TicketLinked _, TicketTransitioned _, ResearchQueuedFirst _,
+                    TicketCreated _, TicketChoiceRefused _, TicketAddedToSprint _, TicketLinked _, TicketTransitioned _, WorkBooked _,
+                    StoryPushed _, StoryNotPushed _, ResearchQueuedFirst _,
                     ReviewCounted _, BoardArmed _, BoardRoundPosted _, BoardClosed _, BoardRetired _, CaptainSaid _, ScoutPromoted _, SlicePlanned _, TaskDropped _,
                     WorkDiscarded _, TaskImported _, TaskAdopted _, StepsAfterLandingListed _, StepAfterLandingClosed _, DecisionKeptOpen _ -> Optional.empty();
         };

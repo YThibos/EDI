@@ -10,6 +10,7 @@ edi project list                                    # the registry in $EDI_HOME/
 edi task add --kind ship --project EDI --title "Fit the lamp" --key EDI-14   # EDI keys its work by its issue numbers
 edi backlog --ready                                 # the queue, or only what nothing holds or blocks
 edi task show fit-the-lamp                          # a task id, or the D number of its decision
+edi task title fit-the-lamp "Fit the brass lamp"    # a new title, before the task is first dispatched
 edi hold fit-the-lamp --kind deferral --reason "after the reports" --until 2026-11-01
 edi release fit-the-lamp                            # every hold but its open decisions, which only their answers release
 edi task add --kind ship --project EDI --title "Paint the lamp" --key EDI-15 --blocked-by fit-the-lamp   # waits until that work lands
@@ -70,20 +71,14 @@ A running ship's decision waits in the console and reaches the captain in a roun
 ## Reports
 
 One fleet snapshot sorts the open work into what waits on the captain, ongoing, finishing, parked and queued work, and `edi sitrep` prints it as the boxed captain report ([captain-report](decisions/captain-report.md)).
-The turn report ends a turn that changed something for the captain, and the primary's stop hook renders and shows it once, leaving it out when the reply names every item: only what needs the captain, with a decision card in full in the turn it is raised and one line after that, and a running ship's decision that is not urgent always on one line ([turn-report](decisions/turn-report.md)).
-What waits on the captain is every open decision, whatever holds or blocks its task, every research board with questions or bound decisions he has not answered, and every request ready for his review; the report, the sitrep page and the return brief all show them under "Needs your decision" ([fleet-snapshot](decisions/fleet-snapshot.md)).
+The chat carries no report: the primary's reply says what the turn changed for the captain and what it needs, and the sitrep page is where the captain reads every open entry ([chat-and-sitrep](decisions/chat-and-sitrep.md)).
+What waits on the captain is every open decision, whatever holds or blocks its task, every research board with questions or bound decisions he has not answered, and every request ready for his review; the report and the sitrep page both show them under "Needs your decision" ([fleet-snapshot](decisions/fleet-snapshot.md)).
 A task that is dropped or finished no longer blocks any other task ([task-intake](decisions/task-intake.md)).
 
 ```sh
-edi turn done --project harness Fitted the lamp      # records one of the turn's items for its report
-edi turn next Test the lamp                         # records what comes next
-edi turn record - < turn.json                       # records several of the turn's items at once
-edi report                                          # the turn report: only what needs the captain
-edi sitrep                                          # the boxed overview, read-only, with the turn's recorded items
+edi sitrep        # the boxed overview, read-only
 ```
 
-A turn is `{"done": [{"projects", "text"}], "next": [{"projects", "text"}], "tasks": {"<task>": {"text", "state", "projects"}}}`, every part optional.
-The items a turn records are forgotten when the next turn starts.
 Inside tmux the report fits the pane it runs in ([captain-report](decisions/captain-report.md)).
 Every captain-facing card and report is linted for internal labels ([captain-facing-voice](decisions/captain-facing-voice.md)).
 Every time a report, a decision list or a presence line shows is in the machine's own time zone, such as "Answered 2026-10-22 11:14 CEST", while the store, the event log and every API keep UTC instants ([time-zones](decisions/time-zones.md)).
@@ -101,6 +96,8 @@ edi captain said --message 6 --line 2                                          #
 edi decision answer D58 --option A --message 7                                 # a decision answered with a stored message or dialog answer
 edi task promote survey-the-lamps --title "Fit the lamps"                      # a scout's ship, queued on the captain's word
 edi task drop fit-the-lamp --discard-work                                      # on the captain's word; unlanded work only with --discard-work
+edi task take fit-the-lamp --category implementation                           # the primary does it itself, on a do-it-yourself word
+edi task finish fit-the-lamp                                                   # hands over a task the primary took, as a worker's done
 edi task key fit-the-lamp SVC-40 --message 8                                   # a key after intake, answering an open ticket decision with message 8
 edi worktree discard fit-the-lamp                                              # the copy and branch, on the captain's word; the task stays
 ```

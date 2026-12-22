@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -22,6 +23,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.ythibos.edi.adapter.home.TimeSettings;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
+import io.github.ythibos.edi.application.brief.WorkerBriefs;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.dispatch.DispatchRequest;
 import io.github.ythibos.edi.application.dispatch.WorktreeHooks;
@@ -31,16 +33,23 @@ import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.personality.Scale;
+import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.publish.PublishVerdict;
 import io.github.ythibos.edi.domain.publish.RevisionRange;
+import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
 import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.Worker;
+import io.github.ythibos.edi.testing.BoardRounds;
+import io.github.ythibos.edi.testing.BriefFixtures;
+import io.github.ythibos.edi.testing.Cards;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.InstalledPrograms;
 import io.github.ythibos.edi.testing.MachineFixture;
@@ -52,12 +61,38 @@ import io.github.ythibos.edi.testing.SyntheticSecrets;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.TestProcesses;
 import io.github.ythibos.edi.testing.WorkerFixtures;
+import io.github.ythibos.edi.web.PresenterFixtures;
+import io.github.ythibos.edi.web.personality.PersonalityText;
+import io.github.ythibos.edi.web.report.CaptainReport;
+import io.github.ythibos.edi.web.report.ReportWidth;
 
 @DisplayName("4.8 Two machines")
 class TwoMachinesTest {
 
     private static final String REGISTERED = "https://github.com/example-owner/harness.git";
     private static final String DENIED_HOST = "acme-corp.example";
+    private static final String CANARY_ADDRESS = "Quillon";
+    private static final String CANARY_LINE = "The harbour lamp hums sea shanties ;)";
+    private static final String CANARY_FIT = "Only on Tuesdays, and only the cheerful ones.";
+    private static final String CAPTAINS_VOICE = """
+            identity:
+              address: Quillon
+            edi-personality:
+              humour: 4
+              formality: 5
+              verbosity: 4
+              warmth: 4
+              directness: 4
+              initiative: 4
+              depth: 4
+              enthusiasm: 4
+              flavour: 4
+              examples:
+                - said: The harbour lamp hums sea shanties ;)
+                  fit: "Only on Tuesdays, and only the cheerful ones."
+                  traits: [humour]
+                  added: 2026-12-18
+            """;
     private static final String TOKEN = SyntheticSecrets.githubToken();
     private static final String EMPLOYERS_PROJECT_AND_EDI = """
             projects:
@@ -235,6 +270,37 @@ class TwoMachinesTest {
             assertThat(push.refused()).isTrue();
             assertThat(push.output()).contains("docs/notes.md:1 in commit").doesNotContain("deny-list entry").doesNotContain(token);
         }
+
+        @Test
+        @DisplayName("AT-38 the captain's personality and own exchanges reach no brief, steer, status, board or decision card, only the primary's own words")
+        @Tag("adapter")
+        void thePersonalityStaysBetweenTheCaptainAndThePrimary() throws IOException {
+            TestHome home = WorkerFixtures.homeWithProjects(directory).writing("config/personal.yaml", CAPTAINS_VOICE);
+            Worker lamp = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
+            Worker scout = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queued("survey-lamps", TaskKind.SCOUT, "harness", "HRN-4"), CategoryId.RESEARCH);
+            WorkerBriefs briefs = new WorkerBriefs();
+            String primarysOwnWords = new PersonalityText().text(home.personalityQuery().current());
+
+            home.steerWorker().steer(TaskReference.parse("fit-lamp"), "Use the brass screws.", null, Actor.PRIMARY);
+            home.recordStatus().report(lamp.id(), StatusState.WORKING, null, null, "Fitting the brass lamp.");
+            home.storing(List.of(WorkerFixtures.queued("choose-lamp", TaskKind.CAPTAIN, "harness", null)));
+            home.raiseDecision().raise(new TaskReference.ById(new TaskId("choose-lamp")), Cards.card("Which lamp?"), Actor.PRIMARY);
+            Path board = Files.writeString(Files.createDirectories(home.home().taskDirectory(scout.id().task())).resolve("board.html"), "<!doctype html>\n");
+            home.boardHost().holdsTheNextPollOpen();
+            home.armBoard().arm(scout.id(), TaskReference.parse("survey-lamps"), board, BoardRounds.asking(2));
+            List<String> everythingAWorkerOrTheOutsideReads = Stream.of(
+                    BriefFixtures.everyKindOfBrief().map(briefs::briefFor),
+                    BriefFixtures.everyKindOfBrief().map(facts -> briefs.pipelineIntentFor(facts).text()),
+                    home.inbox().allOf(lamp.id().task()).stream().flatMap(message -> Stream.of(message.body(), message.notice())),
+                    Stream.of(captainReportOf(home))).flatMap(texts -> texts).toList();
+
+            assertThat(primarysOwnWords).contains(CANARY_ADDRESS);
+            assertThat(home.exampleQuery().examples().inOrderKept()).singleElement()
+                    .satisfies(example -> assertThat(example.said()).isEqualTo(CANARY_LINE));
+            assertThat(everythingAWorkerOrTheOutsideReads).isNotEmpty().allSatisfy(text -> assertThat(text)
+                    .doesNotContain(CANARY_ADDRESS, CANARY_LINE, CANARY_FIT)
+                    .doesNotContain(Stream.of(Scale.values()).flatMap(TwoMachinesTest::eachLevelInWords).toArray(String[]::new)));
+        }
     }
 
     @Nested
@@ -295,6 +361,15 @@ class TwoMachinesTest {
             assertThat(home.forge().openedDrafts()).isEmpty();
             assertThat(home.deliveries().of(new TaskId("fit-lamp"))).isEmpty();
         }
+    }
+
+    private static Stream<String> eachLevelInWords(Scale scale) {
+        return scale.description().levels().stream().map(level -> scale.word() + " - " + level.words());
+    }
+
+    private static String captainReportOf(TestHome home) {
+        return PresenterFixtures.captainReportPresenter().text(new CaptainReport(home.fleetSnapshot().snapshot(), ReportWidth.standard(),
+                Presence.presentSince(TestHome.START), null, null));
     }
 
     private static TestHome homeWithTheDenyList(Path directory) throws IOException {

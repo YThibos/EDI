@@ -131,6 +131,11 @@ public class CaptainsWordEvidence {
         return currentExchange(calling).flatMap(exchange -> onTheHome(exchange, act));
     }
 
+    public Optional<CaptainsWord> saidToDoItself(CallingSession calling, TaskId task) {
+        return currentExchange(calling)
+                .flatMap(exchange -> transaction.execute(_ -> CaptainsAuthority.saidForActOnTask(task, CaptainWordAct.DO_IT_YOURSELF, exchange, heardIn(exchange))));
+    }
+
     private Exchange exchangeOf(CallingSession calling) {
         return currentExchange(calling).orElseThrow(() -> new Refusal(Rule.TYPED_WORDS, calling.namesItself()
                 ? "Session " + calling.id() + " is not a known primary session, so the captain's word cannot be heard there."

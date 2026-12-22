@@ -128,6 +128,10 @@ public class MachineProfile {
         return console == null || !Boolean.FALSE.equals(console.openSitrepAtSessionStart());
     }
 
+    public Optional<String> wslDistribution() {
+        return Optional.ofNullable(document().console()).map(ConsoleSection::wslDistribution).map(String::strip).filter(name -> !name.isEmpty());
+    }
+
     public boolean namesATracker() {
         return document().tracker() != null;
     }
@@ -291,6 +295,8 @@ public class MachineProfile {
             CredentialsSection credentials,
             Map<String, String> evergreen,
             List<String> workflow,
+            String workingStatus,
+            String readyForReviewStatus,
             String mergedStatus,
             String issueType,
             String epicLinkField,
@@ -305,7 +311,7 @@ public class MachineProfile {
             }
             return new TrackerSettings(trackerKind, baseUrl == null ? null : URI.create(baseUrl.strip()),
                     credentials == null ? null : credentials.asCredentials(), evergreenTickets(), workflow == null ? null : new Workflow(workflow),
-                    mergedStatus, issueType, epicLinkField, Objects.requireNonNullElse(reviewStatuses, List.<String>of()),
+                    workingStatus, readyForReviewStatus, mergedStatus, issueType, epicLinkField, Objects.requireNonNullElse(reviewStatuses, List.<String>of()),
                     Objects.requireNonNullElse(implementedStatuses, List.<String>of()), doneStatus);
         }
 
@@ -340,7 +346,7 @@ public class MachineProfile {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record ConsoleSection(Boolean openSitrepAtSessionStart) {
+    record ConsoleSection(Boolean openSitrepAtSessionStart, String wslDistribution) {
     }
 
     private record ReadProfile(String content, ProfileDocument document) {

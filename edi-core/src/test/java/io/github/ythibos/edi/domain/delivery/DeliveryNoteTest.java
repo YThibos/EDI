@@ -1,16 +1,19 @@
 package io.github.ythibos.edi.domain.delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.ythibos.edi.testing.DeliveryNotes;
+
 class DeliveryNoteTest {
 
     @Test
     void readsTheNumberedStepsOfTheAfterTheMergeSectionJoiningTheirIndentedContinuations() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 # Delivery note
 
                 ## What changed
@@ -27,14 +30,14 @@ class DeliveryNoteTest {
                 worked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m
                 """);
 
-        assertThat(note.stepsAfterLanding()).containsExactly("Run `edi up` so the core loads the new store.",
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly("Run `edi up` so the core loads the new store.",
                 "Watch the next two merges and confirm the cancelled jobs, then close the follow-up.", "Tell the crew.");
         assertThat(note.landingOrder()).isNull();
     }
 
     @Test
     void readsTheStepsOfItsSubsectionsTooAndStopsAtTheNextSectionOfItsLevel() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Run the migration.
@@ -54,13 +57,141 @@ class DeliveryNoteTest {
                 worked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m
                 """);
 
-        assertThat(note.stepsAfterLanding()).containsExactly("Run the migration.", "Restart the core.", "Restart there too.");
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly("Run the migration.", "Restart the core.", "Restart there too.");
         assertThat(note.landingOrder()).isEqualTo("Merges after #329 (V34).");
     }
 
     @Test
+    void readsAFencedBlockIndentedUnderAStepAsOneCodeSpanOfItsText() {
+        DeliveryNote note = DeliveryNotes.read("""
+                ## After the merge
+
+                1. Do: Run the migration on the test server:
+                   ```bash
+                   psql -f migrate.sql > out.txt
+                   ```
+                2. Do: Add the lamp worker to the crew file:
+                   ```yaml
+                   workers:
+                     - name: lamp
+                   ```
+                """);
+
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly(
+                "Run the migration on the test server: `psql -f migrate.sql > out.txt`",
+                "Add the lamp worker to the crew file: `workers: - name: lamp`");
+        assertThat(note.stepsAfterLanding()).allSatisfy(step -> assertThat(step.checklist()).isEmpty());
+        assertThat(note.linesOutsideTheStepsFormat()).isEmpty();
+    }
+
+    @Test
+    void readsAFencedBlockUnderAChecklistItemAsPartOfThatItem() {
+        DeliveryNote note = DeliveryNotes.read("""
+                ## After the merge
+
+                1. Do: Check the new routes on the test server:
+                   - the lamp route answers
+                     ```
+                     curl -s `hostname`/lamp
+                     ```
+                """);
+
+        assertThat(note.stepsAfterLanding().getFirst().checklist()).containsExactly("the lamp route answers `` curl -s `hostname`/lamp ``");
+    }
+
+    @Test
+    void endsAnUnclosedFenceUnderAStepAtTheNextStepSoNoStepIsDropped() {
+        DeliveryNote note = DeliveryNotes.read("""
+                ## After the merge
+
+                1. Do: Run the migration on the test server:
+                   ```bash
+                   psql -f migrate.sql
+                2. Do: Restart the gateway on the test server.
+                """);
+
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly(
+                "Run the migration on the test server: `psql -f migrate.sql`",
+                "Restart the gateway on the test server.");
+        assertThat(note.linesOutsideTheStepsFormat()).isEmpty();
+    }
+
+    @Test
+    void endsAnUnclosedFenceUnderAStepBeforeTheNextHeadingSoTheNoteKeepsItsSections() {
+        DeliveryNote note = DeliveryNotes.read("""
+                ## After the merge
+
+                1. Do: Run the migration on the test server:
+                   ```bash
+                   psql -f migrate.sql
+                2. Do: Restart the gateway on the test server, as [the note says](#good-to-know-after-the-merge).
+
+                ## Good to know after the merge
+
+                - The laptop needs nothing.
+                """);
+
+        assertThat(note.statesTheStepsAfterLanding()).isTrue();
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly(
+                "Run the migration on the test server: `psql -f migrate.sql`",
+                "Restart the gateway on the test server, as [the note says](#good-to-know-after-the-merge).");
+        assertThat(note.goodToKnow()).containsExactly("The laptop needs nothing.");
+        assertThat(StepTextRules.gapsIn(note, List.of())).isEmpty();
+    }
+
+    @Test
+    void keepsTheCodeOfAnUnclosedFenceThatRunsToTheEndOfTheSectionInItsStep() {
+        DeliveryNote note = DeliveryNotes.read("""
+                ## After the merge
+
+                1. Do: Run the migration on the test server:
+                   ```bash
+                   psql -f migrate.sql
+                """);
+
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly(
+                "Run the migration on the test server: `psql -f migrate.sql`");
+    }
+
+    @Test
+    void closesTheCodeUnderAStepAtAClosingFenceLessIndentedThanItsOpeningOne() {
+        DeliveryNote note = DeliveryNotes.read("""
+                ## After the merge
+
+                1. Do: Run the migration on the test server:
+                   ```bash
+                   psql -f migrate.sql
+                ```
+                2. Do: Check the log on the test server:
+                   ```sh
+                   cat out.txt
+                   ```
+                """);
+
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly(
+                "Run the migration on the test server: `psql -f migrate.sql`",
+                "Check the log on the test server: `cat out.txt`");
+        assertThat(note.linesOutsideTheStepsFormat()).isEmpty();
+        assertThat(StepTextRules.gapsIn(note, List.of())).isEmpty();
+    }
+
+    @Test
+    void addsNothingToAStepForAnEmptyFencedBlockUnderIt() {
+        DeliveryNote note = DeliveryNotes.read("""
+                ## After the merge
+
+                1. Do: Restart the gateway on the test server.
+                   ```
+
+                   ```
+                """);
+
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly("Restart the gateway on the test server.");
+    }
+
+    @Test
     void readsAFencedCommentAsALineOutsideTheStepsRatherThanAsAHeadingThatEndsTheSection() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 1. Restart the core:
@@ -77,20 +208,20 @@ class DeliveryNoteTest {
                 - Tests pass.
                 """);
 
-        assertThat(note.stepsAfterLanding()).containsExactly("Restart the core:", "Tell the crew.");
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly("Restart the core:", "Tell the crew.");
         assertThat(note.linesOutsideTheStepsFormat()).containsExactly("# restart the core", "edi up");
     }
 
     @Test
     void findsNothingInANoteWithoutEitherSection() {
-        DeliveryNote note = DeliveryNote.of("# Delivery note\n\n## What changed\n\n- The lamp is fitted.\n\nworked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m\n");
+        DeliveryNote note = DeliveryNotes.read("# Delivery note\n\n## What changed\n\n- The lamp is fitted.\n\nworked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m\n");
 
-        assertThat(note).isEqualTo(DeliveryNote.BLANK);
+        assertThat(note).isEqualTo(new DeliveryNote(List.of(), List.of(), null, false, List.of(), List.of("delivery-note", "what-changed"), null));
     }
 
     @Test
     void readsTheSingleLineNothingAsASectionWithoutSteps() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
                 Nothing.
@@ -104,54 +235,54 @@ class DeliveryNoteTest {
 
     @Test
     void statesTheStepsWhenTheSectionNumbersThem() {
-        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Run the script.\n2. Restart the gateway.\n");
+        DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Run the script.\n2. Restart the gateway.\n");
 
-        assertThat(note.stepsAfterLanding()).containsExactly("Run the script.", "Restart the gateway.");
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly("Run the script.", "Restart the gateway.");
         assertThat(note.statesTheStepsAfterLanding()).isTrue();
     }
 
     @Test
     void doesNotStateTheStepsWhenTheSectionIsMissingOrEmpty() {
-        assertThat(DeliveryNote.of("## What changed\n\n- The lamp is fitted.\n").statesTheStepsAfterLanding()).isFalse();
-        assertThat(DeliveryNote.of("## After the merge\n\n## Evidence\n\n- Tests pass.\n").statesTheStepsAfterLanding()).isFalse();
+        assertThat(DeliveryNotes.read("## What changed\n\n- The lamp is fitted.\n").statesTheStepsAfterLanding()).isFalse();
+        assertThat(DeliveryNotes.read("## After the merge\n\n## Evidence\n\n- Tests pass.\n").statesTheStepsAfterLanding()).isFalse();
         assertThat(DeliveryNote.BLANK.statesTheStepsAfterLanding()).isFalse();
     }
 
     @Test
     void namesTheLinesOfTheSectionThatAreNeitherNumberedStepsNorTheNothingLine() {
-        DeliveryNote note = DeliveryNote.of("## After the merge\n\nThese follow the merge:\n\n1. Run the script.\n- Restart the gateway.\n");
+        DeliveryNote note = DeliveryNotes.read("## After the merge\n\nThese follow the merge:\n\n1. Run the script.\n- Restart the gateway.\n");
 
         assertThat(note.statesTheStepsAfterLanding()).isFalse();
         assertThat(note.linesOutsideTheStepsFormat()).containsExactly("These follow the merge:", "- Restart the gateway.");
-        assertThat(note.stepsAfterLanding()).containsExactly("Run the script.");
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly("Run the script.");
     }
 
     @Test
     void refusesNoneAndNothingWithAStepAndAnyOtherSpellingOfTheNothingLine() {
-        assertThat(DeliveryNote.of("## After the merge\n\nNone.\n").linesOutsideTheStepsFormat()).containsExactly("None.");
-        assertThat(DeliveryNote.of("## After the merge\n\nNothing.\n1. Run the script.\n").linesOutsideTheStepsFormat()).containsExactly("Nothing.");
-        assertThat(DeliveryNote.of("## After the merge\n\nnothing.\n").statesTheStepsAfterLanding()).isFalse();
+        assertThat(DeliveryNotes.read("## After the merge\n\nNone.\n").linesOutsideTheStepsFormat()).containsExactly("None.");
+        assertThat(DeliveryNotes.read("## After the merge\n\nNothing.\n1. Run the script.\n").linesOutsideTheStepsFormat()).containsExactly("Nothing.");
+        assertThat(DeliveryNotes.read("## After the merge\n\nnothing.\n").statesTheStepsAfterLanding()).isFalse();
     }
 
     @Test
     void keepsAnIndentedLineAsTheContinuationOfTheStepAboveIt() {
-        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Run the script\n   on the test server.\n2. Restart.\n");
+        DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Run the script\n   on the test server.\n2. Restart.\n");
 
         assertThat(note.statesTheStepsAfterLanding()).isTrue();
-        assertThat(note.stepsAfterLanding()).containsExactly("Run the script on the test server.", "Restart.");
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly("Run the script on the test server.", "Restart.");
     }
 
     @Test
     void readsAnIndentedLineAfterABlankLineAsTheContinuationOfTheStepAboveItInTheCheckAndInTheSteps() {
-        DeliveryNote note = DeliveryNote.of("## After the merge\n\n1. Install the mapping on the test server:\n\n   ./install-mapping.sh\n\n2. Restart the gateway.\n");
+        DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Install the mapping on the test server:\n\n   ./install-mapping.sh\n\n2. Restart the gateway.\n");
 
         assertThat(note.statesTheStepsAfterLanding()).isTrue();
-        assertThat(note.stepsAfterLanding()).containsExactly("Install the mapping on the test server: ./install-mapping.sh", "Restart the gateway.");
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text).containsExactly("Install the mapping on the test server: ./install-mapping.sh", "Restart the gateway.");
     }
 
     @Test
     void takesOnlyTheSectionTitledExactlyAfterTheMergeOrStepsThatRemainAfterTheMergeAndNotAHeadingThatMerelyContainsTheWords() {
-        DeliveryNote note = DeliveryNote.of("""
+        DeliveryNote note = DeliveryNotes.read("""
                 ## Fixed after the merge request's first review
 
                 1. Renamed the port.
@@ -164,13 +295,116 @@ class DeliveryNoteTest {
 
         assertThat(note.stepsAfterLanding()).isEmpty();
         assertThat(note.statesTheStepsAfterLanding()).isTrue();
-        assertThat(DeliveryNote.of("## Fixed after the merge request's first review\n\n1. Renamed the port.\n").hasTheSectionAfterLanding()).isFalse();
+        assertThat(DeliveryNotes.read("## Fixed after the merge request's first review\n\n1. Renamed the port.\n").hasTheSectionAfterLanding()).isFalse();
     }
 
     @Test
     void readsTheOlderTitleAndTakesTheFirstOfTheTwoTitlesWhenBothExist() {
-        assertThat(DeliveryNote.of("## Steps that remain after the merge\n\n1. Run `edi up`.\n").stepsAfterLanding()).containsExactly("Run `edi up`.");
-        assertThat(DeliveryNote.of("## Steps that remain after the merge\n\n1. First.\n\n## After the merge\n\n1. Second.\n").stepsAfterLanding())
-                .containsExactly("First.");
+        assertThat(DeliveryNotes.read("## Steps that remain after the merge\n\n1. Run `edi up`.\n").stepsAfterLanding()).extracting(WrittenStep::text).containsExactly("Run `edi up`.");
+        assertThat(DeliveryNotes.read("## Steps that remain after the merge\n\n1. First.\n\n## After the merge\n\n1. Second.\n").stepsAfterLanding())
+                .extracting(WrittenStep::text).containsExactly("First.");
+    }
+
+    @Test
+    void readsTheKindEachStepOpensWithAndKeepsAStepWithoutOneUnmarked() {
+        DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Test: Open the sitrep page and check the new column.\n2. Do: Run `edi up` on the desktop.\n"
+                + "3. Restart the gateway on the test server.\n");
+
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::kind, WrittenStep::text).containsExactly(
+                tuple(StepKind.TEST, "Open the sitrep page and check the new column."), tuple(StepKind.DO, "Run `edi up` on the desktop."),
+                tuple(StepKind.UNMARKED, "Restart the gateway on the test server."));
+    }
+
+    @Test
+    void keepsAnIndentedListUnderAStepAsItsChecklistWhetherBulletedOrNumbered() {
+        DeliveryNote note = DeliveryNotes.read("""
+                ## After the merge
+
+                1. Test: Open each page and check that it follows the dark theme:
+                   - the sitrep page;
+                   - the board page,
+                     with its open round.
+                2. Do: Restart the core on both machines:
+                   1. on the desktop;
+                   2. on the laptop.
+                3. Do: Tell the crew that the theme changed.
+                """);
+
+        assertThat(note.statesTheStepsAfterLanding()).isTrue();
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text, WrittenStep::checklist).containsExactly(
+                tuple("Open each page and check that it follows the dark theme:", List.of("the sitrep page;", "the board page, with its open round.")),
+                tuple("Restart the core on both machines:", List.of("on the desktop;", "on the laptop.")),
+                tuple("Tell the crew that the theme changed.", List.of()));
+    }
+
+    @Test
+    void wordsAStepWithItsChecklistOnOneLineWithoutTheClosingPunctuationOfEachItem() {
+        DeliveryNote note = DeliveryNotes.read("""
+                ## After the merge
+
+                1. Test: Open each page and check that it follows the dark theme:
+                   - the sitrep page;
+                   - the board page, with its open round.
+                """);
+
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::wording)
+                .containsExactly("Test: Open each page and check that it follows the dark theme: (the sitrep page; the board page, with its open round)");
+        assertThat(note.stepsAfterLanding().getFirst().checklist()).containsExactly("the sitrep page;", "the board page, with its open round.");
+    }
+
+    @Test
+    void readsStepsThatAreAllIndentedAlikeAsStepsOfTheirOwnWithoutAChecklist() {
+        DeliveryNote note = DeliveryNotes.read("""
+                ## After the merge
+
+                  1. Do: Restart the gateway on the test server.
+                  2. Do: Run the migration on the desktop machine.
+                """);
+
+        assertThat(note.statesTheStepsAfterLanding()).isTrue();
+        assertThat(note.stepsAfterLanding()).extracting(WrittenStep::text, WrittenStep::checklist).containsExactly(
+                tuple("Restart the gateway on the test server.", List.of()), tuple("Run the migration on the desktop machine.", List.of()));
+    }
+
+    @Test
+    void readsTheBulletsOfTheGoodToKnowSectionAsNotesAndNeverAsSteps() {
+        DeliveryNote note = DeliveryNotes.read("""
+                ## After the merge
+
+                1. Do: Run `edi up` on the desktop so the core loads the new store.
+
+                ## Good to know after the merge
+
+                - The next change to the store adds a column,
+                  so the migration takes a second longer.
+                - Nothing else changes on the laptop.
+                """);
+
+        assertThat(note.stepsAfterLanding()).hasSize(1);
+        assertThat(note.goodToKnow()).containsExactly("The next change to the store adds a column, so the migration takes a second longer.",
+                "Nothing else changes on the laptop.");
+    }
+
+    @Test
+    void namesTheAnchorOfEachHeadingAsTheForgeLinksIt() {
+        DeliveryNote note = DeliveryNotes.read("# Delivery note\n\n## What's new: the `lamp`\n\n## Evidence\n\n## Evidence\n\n```\n# not a heading\n```\n");
+
+        assertThat(note.headingAnchors()).containsExactly("delivery-note", "whats-new-the-lamp", "evidence", "evidence-1");
+    }
+
+    @Test
+    void takesItsAnchorsFromTheHeadingsItIsGivenAndFindsTheStepsByTheirText() {
+        DeliveryNote note = DeliveryNote.of("Evidence\n--------\n\n## After the merge\n\n- Run `edi up`.\n",
+                List.of(new NoteHeading("Evidence", "evidence"), new NoteHeading(" After the Merge ", "after-the-merge")));
+
+        assertThat(note.headingAnchors()).containsExactly("evidence", "after-the-merge");
+        assertThat(note.anchorOfTheSteps()).isEqualTo("after-the-merge");
+    }
+
+    @Test
+    void namesTheAnchorOfTheHeadingOfItsStepsAfterTheMerge() {
+        DeliveryNote note = DeliveryNotes.read("# Delivery note\n\n## Evidence\n\n## Steps that remain after the merge\n\n- Run `edi up`.\n");
+
+        assertThat(note.anchorOfTheSteps()).isEqualTo("steps-that-remain-after-the-merge");
     }
 }

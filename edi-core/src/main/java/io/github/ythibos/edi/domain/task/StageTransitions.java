@@ -19,6 +19,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.landing.AfterTheMergedHead;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.StageTrigger.CaptainItemAnswered;
@@ -27,9 +28,11 @@ import io.github.ythibos.edi.domain.task.StageTrigger.CleanUp;
 import io.github.ythibos.edi.domain.task.StageTrigger.Dispatch;
 import io.github.ythibos.edi.domain.task.StageTrigger.DoneReported;
 import io.github.ythibos.edi.domain.task.StageTrigger.Drop;
+import io.github.ythibos.edi.domain.task.StageTrigger.FinishedByThePrimary;
 import io.github.ythibos.edi.domain.task.StageTrigger.ForgeObserved;
 import io.github.ythibos.edi.domain.task.StageTrigger.LandingObserved;
 import io.github.ythibos.edi.domain.task.StageTrigger.RequestMerged;
+import io.github.ythibos.edi.domain.task.StageTrigger.TakenByThePrimary;
 
 public record StageTransitions(TaskId task, TaskKind kind) {
 
@@ -42,7 +45,9 @@ public record StageTransitions(TaskId task, TaskKind kind) {
     public StageChange move(TaskStage stage, StageTrigger trigger) {
         return switch (trigger) {
             case Dispatch dispatch -> dispatched(stage, dispatch);
+            case TakenByThePrimary taken -> takenByThePrimary(stage, taken);
             case DoneReported done -> delivered(stage, done);
+            case FinishedByThePrimary finished -> finishedByThePrimary(stage, finished);
             case ForgeObserved view -> observedOnTheForge(stage, view);
             case Change change -> changing(stage, change);
             case RequestMerged merge -> merged(stage, merge);
@@ -62,9 +67,7 @@ public record StageTransitions(TaskId task, TaskKind kind) {
         if (!done.unacknowledgedMessages().isEmpty()) {
             gaps.add(unacknowledgedGapOf(done.unacknowledgedMessages()));
         }
-        if (done.pipelineRunning()) {
-            gaps.add("its pipeline run is still running");
-        }
+        done.heldByItsRun().ifPresent(gaps::add);
         gaps.addAll(handOverGapsOf(done));
         return gaps;
     }
@@ -77,9 +80,7 @@ public record StageTransitions(TaskId task, TaskKind kind) {
         if (view.draft()) {
             gaps.add("its request is a draft");
         }
-        if (!view.latestRunPassed()) {
-            gaps.add("its latest pipeline run has not passed");
-        }
+        view.heldByItsRun().ifPresent(gaps::add);
         if (view.checksFailing()) {
             gaps.add("its checks fail on its head");
         }
@@ -140,6 +141,27 @@ public record StageTransitions(TaskId task, TaskKind kind) {
         return gaps;
     }
 
+    private StageChange takenByThePrimary(TaskStage stage, TakenByThePrimary taken) {
+        requireFrom(stage, EnumSet.of(QUEUED), WORKING);
+        refuseAnyOf(stage, takeGapsOf(taken));
+        return change(stage, WORKING, "the primary took it to do itself on the captain's word");
+    }
+
+    private List<String> takeGapsOf(TakenByThePrimary taken) {
+        List<String> gaps = new ArrayList<>();
+        if (kind != TaskKind.SHIP) {
+            gaps.add("the primary does only a ship itself");
+        }
+        gaps.addAll(taken.holds().reasons());
+        if (!taken.unmetWaits().isEmpty()) {
+            gaps.add("it waits for " + listed(taken.unmetWaits().stream().map(TaskId::toString).toList(), "and"));
+        }
+        if (taken.validatedByEdi()) {
+            gaps.add("I validate its project, and only a worker runs edi validate, without which the primary could never finish it");
+        }
+        return gaps;
+    }
+
     private StageChange change(TaskStage from, TaskStage to, String reason) {
         return new StageChange(task, from, to, reason, List.of());
     }
@@ -148,6 +170,12 @@ public record StageTransitions(TaskId task, TaskKind kind) {
         requireFrom(stage, ONGOING, DELIVERED);
         refuseAnyOf(stage, deliveryGapsOf(done));
         return change(stage, DELIVERED, "its worker reported done");
+    }
+
+    private StageChange finishedByThePrimary(TaskStage stage, FinishedByThePrimary finished) {
+        requireFrom(stage, ONGOING, DELIVERED);
+        refuseAnyOf(stage, deliveryGapsOf(finished.done()));
+        return change(stage, DELIVERED, "the primary finished it itself");
     }
 
     private static String unacknowledgedGapOf(List<Integer> messages) {
@@ -188,17 +216,28 @@ public record StageTransitions(TaskId task, TaskKind kind) {
 
     private StageChange merged(TaskStage stage, RequestMerged merge) {
         requireFrom(stage, MERGEABLE, MERGED);
-        return new StageChange(task, stage, MERGED, mergedReasonOf(merge), merge.commitsAfterTheMergedHead());
+        return new StageChange(task, stage, MERGED, mergedReasonOf(merge), merge.after().notLanded());
     }
 
     private static String mergedReasonOf(RequestMerged merge) {
         String mergedAt = "merged at " + merge.mergedHead();
-        return merge.commitsAfterTheMergedHead().isEmpty() ? mergedAt : mergedAt + "; " + notLandedOf(merge.commitsAfterTheMergedHead());
+        AfterTheMergedHead after = merge.after();
+        if (!after.notLanded().isEmpty()) {
+            return mergedAt + "; " + notLandedOf(after.notLanded());
+        }
+        return after.heldByTheBase() == 0 ? mergedAt : mergedAt + "; " + heldByTheBaseOf(after.heldByTheBase());
     }
 
     private static String notLandedOf(List<BranchCommit> commits) {
-        String count = commits.size() == 1 ? "1 commit" : commits.size() + " commits";
-        return count + " not landed: " + String.join(", ", commits.stream().map(BranchCommit::shortId).toList());
+        return countOf(commits.size()) + " not landed: " + String.join(", ", commits.stream().map(BranchCommit::shortId).toList());
+    }
+
+    private static String heldByTheBaseOf(int commits) {
+        return "the " + countOf(commits) + " after it " + (commits == 1 ? "holds" : "hold") + " nothing the base lacks, so no decision is raised";
+    }
+
+    private static String countOf(int commits) {
+        return commits == 1 ? "1 commit" : commits + " commits";
     }
 
     private StageChange landed(TaskStage stage, LandingObserved landing) {

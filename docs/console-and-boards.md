@@ -19,7 +19,7 @@ Every time the page shows is in the machine's own time zone, which the core name
 The header clock reads as a stardate, such as "SD 2026.295 · 11:14 CEST", and on a screen 350 CSS pixels wide or narrower it keeps only the time.
 
 Each decision card takes an option, the captain's own words, or both, and records them verbatim as the captain's answer; Reconcile asks the primary to re-check the decision against reality instead of answering it ([captain-decisions](decisions/captain-decisions.md)).
-The Personality button in the header opens the personality desk above the sitrep: the Balanced, Plain and Demo presets, a slider from 0 to 10 for each of the nine scales, and a sample of good or bad news worded at the chosen levels ([personality](decisions/personality.md)).
+The Personality button in the header opens the personality desk above the sitrep: the Balanced, Plain and Demo presets, a slider from 1 to 5 for each of the nine scales, and a sample of good or bad news worded at the chosen levels ([personality](decisions/personality.md)).
 Keep stores the levels exactly as `edi personality` or `/personality` would, so the page and the command always show the same personality; Undo goes back to what is kept.
 The console opens through a once-only http address of the console that leads on to the sign-in link, handed to `cmd.exe /c start` from `/mnt/c` on WSL, so Windows' default web browser opens it, and to `xdg-open` on a Linux desktop, so the link never shows in the process list; elsewhere, or when that fails, the command prints the sign-in link instead ([console](decisions/console.md)).
 
@@ -46,7 +46,7 @@ EDI raises the card on the scout's task and binds it to the board when it is arm
 A board whose text names an open decision by its D number must bind it, so a proposal about that decision, such as closing it as overtaken, is answered where EDI holds it; the arm is refused otherwise, naming the decisions to bind, and so is `edi board post`, which cannot bind them ([research-boards](decisions/research-boards.md)).
 The count leaves out the card and the decisions the board binds, which wait as one line each under the board while it listens.
 The board and every decision it binds wait on the captain as one item: they count once in the decision zone's header, and the sitrep page shows them on the board's row alone, never again as a decision card of their own.
-The board waits in the decision zone of the report, the sitrep page and the return brief until a round of the captain's answers arrives; arming it again posts a new round.
+The board waits in the decision zone of the report and on the sitrep page until a round of the captain's answers arrives; arming it again posts a new round.
 A board's interactive parts are checked inside the Lavish review page at its link, where the board is sandboxed and cannot read its own frames, and not only on the file, where it can.
 When the scout cannot arm it again, the primary posts the round instead; on a board whose session the captain ended, this arms it again with its open decisions once the scout's worker is gone:
 

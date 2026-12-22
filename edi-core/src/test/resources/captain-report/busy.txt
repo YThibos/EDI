@@ -3,9 +3,12 @@
 ╟── HarbourMaster ───────────────────────────
 ║
 ║  D53   Restart the stopped workers
+║
 ║        Both stopped mid-task; nothing is lost.
 ║
 ║        (A)  Take the first path
+║
+║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
 ║
 ║        (B)  Take the second path
 ║
@@ -14,6 +17,8 @@
 ║  D55   Book the research minutes
 ║
 ║        (A)  Take the first path
+║
+║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
 ║
 ║        (B)  Take the second path
 ║
@@ -25,6 +30,8 @@
 ║
 ║        (A)  Take the first path
 ║
+║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+║
 ║        (B)  Take the second path
 ║
 ║        » Recommended: A - it keeps the work moving
@@ -35,22 +42,15 @@
 ║
 ║        (A)  Take the first path
 ║
+║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+║
 ║        (B)  Take the second path
 ║
 ║        » Recommended: A - it keeps the work moving
 ║
 ╚═══════════════════════════════════════════════════════════════════════════════
 
-DONE THIS TURN  (2)
-───────────────────
-  Fleet             • Took over monitoring for this session
-  deckhand          • Report-format investigation finished
-
 ONGOING  (2)
 ────────────
-  deckhand          • Fix the relaunch of a stopped worker (running)
-  HarbourMaster     • Finish the decision-log backfill (running)
-
-NEXT
-────
-  HarbourMaster     • Start the recovery workers one at a time
+  deckhand          • Fix the relaunch of a stopped worker
+  HarbourMaster     • Finish the decision-log backfill

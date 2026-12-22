@@ -100,6 +100,10 @@ class CommandsTest {
         assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/notes");
         assertThat(core.received().body()).isEqualTo("{\"note\":\"The ladder is ready.\\n\"}");
 
+        edi("", "task", "title", "fit-lamp", "Fit the brass lamp");
+        assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/title");
+        assertThat(core.received().body()).isEqualTo("{\"title\":\"Fit the brass lamp\"}");
+
         edi("", "task", "key", "fit-lamp", "SVC-40");
         assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/key");
         assertThat(core.received().body()).isEqualTo("{\"key\":\"SVC-40\"}");
@@ -107,6 +111,14 @@ class CommandsTest {
         edi("", "task", "key", "D87", "SVC-40", "--message", "8");
         assertThat(core.received().target()).isEqualTo("/api/tasks/D87/key");
         assertThat(core.received().body()).isEqualTo("{\"key\":\"SVC-40\",\"message\":8}");
+
+        edi("", "task", "take", "fit-lamp", "--category", "implementation");
+        assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/take");
+        assertThat(core.received().body()).isEqualTo("{\"category\":\"implementation\"}");
+
+        edi("", "task", "finish", "fit-lamp");
+        assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/finish");
+        assertThat(core.received().body()).isEqualTo("{}");
 
         edi("", "hold", "fit-lamp", "--kind", "deferral", "--reason", "after the storm", "--until", "2026-11-01");
         assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/hold");
@@ -305,37 +317,6 @@ class CommandsTest {
     }
 
     @Test
-    void recordsOneItemOfTheTurnWithItsProjects() {
-        core.answering(200, "Recorded. This turn's report holds 1 done item and 0 next items; the stop hook shows it, unless your reply names each item.\n");
-
-        int exitCode = edi("", "turn", "done", "--project", "harness", "--project", "garden", "Fitted", "the \"brass\" lamp");
-        StubCore.Request done = core.received();
-        edi("", "turn", "next", "Test the lamp");
-        StubCore.Request next = core.received();
-
-        assertThat(exitCode).isZero();
-        assertThat(out.toString()).startsWith("Recorded. This turn's report holds 1 done item");
-        assertThat(done).isEqualTo(new StubCore.Request("POST", "/api/turn", "Bearer stub-token", "text/plain", null, null, null, null,
-                "{\"done\":[{\"projects\":[\"harness\",\"garden\"],\"text\":\"Fitted the \\\"brass\\\" lamp\"}]}"));
-        assertThat(next.body()).isEqualTo("{\"next\":[{\"text\":\"Test the lamp\"}]}");
-    }
-
-    @Test
-    void recordsTheTurnsItemsFromStandardInputOrAFile() throws IOException {
-        core.answering(200, "Recorded.\n");
-        String items = "{\"done\":[{\"projects\":[],\"text\":\"Fitted the lamp\"}],\"next\":[],\"tasks\":{}}";
-        Path file = Files.writeString(home.resolve("turn.json"), "{\"next\":[{\"text\":\"Fit the lamp\"}]}");
-
-        int exitCode = edi(items, "turn", "record", "-");
-        StubCore.Request fromStandardInput = core.received();
-        edi("", "turn", "record", file.toString());
-
-        assertThat(exitCode).isZero();
-        assertThat(fromStandardInput).isEqualTo(new StubCore.Request("POST", "/api/turn", "Bearer stub-token", "text/plain", null, null, null, null, items));
-        assertThat(core.received().body()).isEqualTo("{\"next\":[{\"text\":\"Fit the lamp\"}]}");
-    }
-
-    @Test
     void entersAPlanFromStandardInputAndShowsItByItsKey() {
         core.answering(201, "Planned HRN-40.\n");
         String plan = "{\"key\":\"HRN-40\",\"slices\":[{\"number\":1,\"title\":\"Fit the lamp\",\"wait\":\"none\"}]}";
@@ -350,15 +331,14 @@ class CommandsTest {
     }
 
     @Test
-    void asksForTheTurnReportAndReadsTheSitrep() {
+    void readsTheSitrepAndHasNoTurnReportCommand() {
         core.answering(200, "report\n");
 
-        edi("", "report");
-        StubCore.Request report = core.received();
+        int unknown = edi("", "report");
         edi("", "sitrep", "--json");
         StubCore.Request sitrep = core.received();
 
-        assertThat(report).isEqualTo(new StubCore.Request("POST", "/api/report", "Bearer stub-token", "text/plain", null, null, null, null, "{}"));
+        assertThat(unknown).isNotZero();
         assertThat(sitrep).isEqualTo(new StubCore.Request("GET", "/api/report", "Bearer stub-token", "application/json", null, null, null, null, ""));
     }
 

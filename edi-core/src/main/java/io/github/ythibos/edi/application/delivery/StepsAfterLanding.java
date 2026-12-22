@@ -1,65 +1,136 @@
 package io.github.ythibos.edi.application.delivery;
 
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.store.EventLog;
+import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.port.Clock;
+import io.github.ythibos.edi.application.ticket.TicketsQuery;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
+import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.rule.Rule;
+import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TaskStage;
+import io.github.ythibos.edi.domain.ticket.StepsOfATicket;
+import io.github.ythibos.edi.domain.ticket.Ticket;
 
 @Service
 public class StepsAfterLanding {
 
     private final EventLog events;
     private final DeliveryNotesQuery notes;
+    private final TaskStore tasks;
+    private final TicketsQuery tickets;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public StepsAfterLanding(EventLog events, DeliveryNotesQuery notes, Clock clock, TransactionTemplate transaction) {
+    public StepsAfterLanding(EventLog events, DeliveryNotesQuery notes, TaskStore tasks, TicketsQuery tickets, Clock clock,
+            TransactionTemplate transaction) {
         this.events = events;
         this.notes = notes;
+        this.tasks = tasks;
+        this.tickets = tickets;
         this.clock = clock;
         this.transaction = transaction;
     }
 
     public void listOnceMerged(TaskId task, MergeRequestAddress request, Actor actor, Instant at) {
-        List<String> steps = stepsToList(task, request);
-        if (!steps.isEmpty()) {
-            events.record(new StepsAfterLandingListed(task, steps), actor, at);
+        DeliveryNote note = notes.noteOf(task);
+        List<WrittenStep> steps = stepsToList(note, task, request);
+        if (!steps.isEmpty() || !note.goodToKnow().isEmpty()) {
+            events.record(new StepsAfterLandingListed(task, steps, note.goodToKnow()), actor, at);
         }
     }
 
-    private List<String> stepsToList(TaskId task, MergeRequestAddress request) {
-        DeliveryNote note = notes.noteOf(task);
+    private List<WrittenStep> stepsToList(DeliveryNote note, TaskId task, MergeRequestAddress request) {
         if (note.hasTheSectionAfterLanding() && !note.statesTheStepsAfterLanding()) {
-            return List.of(unreadableNote(notes.noteFileOf(task), request));
+            return List.of(WrittenStep.unmarked(unreadableNote(note, request)));
         }
         return note.stepsAfterLanding();
     }
 
-    private static String unreadableNote(Path note, MergeRequestAddress request) {
-        return "The steps after the merge in the delivery note could not be read as a numbered list; read " + note + " for the request " + request.url() + ".";
+    private static String unreadableNote(DeliveryNote note, MergeRequestAddress request) {
+        return "The steps after the merge in the delivery note could not be read as a numbered list; read [the note's steps](#" + note.anchorOfTheSteps()
+                + ") for [the request](" + request.url() + ").";
     }
 
     public List<StepAfterLanding> open() {
         return transaction.execute(_ -> StepAfterLanding.openAmong(events.stepEventsAfterMerges()));
     }
 
+    public List<StepsOfALanding> landings() {
+        return transaction.execute(_ -> StepsOfALanding.amongEvents(events.stepEventsAfterMerges()));
+    }
+
     public List<StepAfterLanding> openOf(TaskId task) {
         return open().stream().filter(step -> step.task().equals(task)).toList();
+    }
+
+    public List<StepAfterLanding> openBeside(TaskId task) {
+        return transaction.execute(_ -> {
+            Set<TaskId> beside = tasksBeside(tasks.get(task));
+            return open().stream().filter(step -> beside.contains(step.task())).toList();
+        });
+    }
+
+    private Set<TaskId> tasksBeside(Task task) {
+        return isOnAnEvergreenKey(task) ? otherShipsOnTheKeyOf(task) : otherSlicesOfTheTicketOf(task);
+    }
+
+    private boolean isOnAnEvergreenKey(Task task) {
+        return Optional.ofNullable(task.intake().workKey()).filter(tickets::isEvergreen).isPresent();
+    }
+
+    private Set<TaskId> otherShipsOnTheKeyOf(Task task) {
+        return tasks.keyedOn(task.intake().workKey()).stream().filter(StepsAfterLanding::isAShipStillCounted).map(Task::id)
+                .filter(other -> !other.equals(task.id()))
+                .collect(Collectors.toSet());
+    }
+
+    private static boolean isAShipStillCounted(Task task) {
+        return task.intake().kind() == TaskKind.SHIP && task.stage() != TaskStage.DROPPED;
+    }
+
+    private Set<TaskId> otherSlicesOfTheTicketOf(Task task) {
+        return ticketOf(task).stream().flatMap(ticket -> ticket.slices().stream().map(Task::id))
+                .filter(slice -> !slice.equals(task.id()))
+                .collect(Collectors.toSet());
+    }
+
+    private Optional<Ticket> ticketOf(Task task) {
+        return tickets.ticketsOf(List.of(task)).stream().filter(ticket -> ticket.holds(task.id())).findFirst();
+    }
+
+    public List<TaskId> landingsDealtWithOnceClosed(TaskId task) {
+        return transaction.execute(_ -> {
+            if (!openOf(task).isEmpty()) {
+                return List.of();
+            }
+            return ticketOf(tasks.get(task)).map(ticket -> new StepsOfATicket(ticket, landings())).filter(box -> !box.waitsOnTheCaptain())
+                    .map(StepsAfterLanding::landedSlicesOf).orElse(List.of(task));
+        });
+    }
+
+    private static List<TaskId> landedSlicesOf(StepsOfATicket box) {
+        return box.landings().stream().map(StepsOfALanding::task).toList();
     }
 
     public void close(TaskId task, int number, String verbatim, Actor actor) {
@@ -72,10 +143,43 @@ public class StepsAfterLanding {
         });
     }
 
+    public void closeEveryOpenStep(TaskId task, String verbatim, Actor actor) {
+        transaction.executeWithoutResult(_ -> {
+            List<StepAfterLanding> open = openOf(task);
+            if (open.isEmpty()) {
+                throw new Refusal(Rule.STEPS_AFTER_LANDING, noOpenStep(task));
+            }
+            Instant now = clock.now();
+            open.forEach(step -> events.record(new StepAfterLandingClosed(task, step.number(), verbatim), actor, now));
+        });
+    }
+
+    public List<TaskId> closeEveryOpenStepOfTheTicket(WorkKey key, String verbatim, Actor actor) {
+        return transaction.execute(_ -> {
+            refuseAnEvergreenKey(key);
+            Optional<StepsOfATicket> box = tickets.ticket(key).map(ticket -> new StepsOfATicket(ticket, landings()));
+            List<StepAfterLanding> open = box.map(StepsOfATicket::open).orElse(List.of());
+            if (open.isEmpty()) {
+                throw new Refusal(Rule.STEPS_AFTER_LANDING, key + " has no step after the merge waiting on the captain.");
+            }
+            Instant now = clock.now();
+            open.forEach(step -> events.record(new StepAfterLandingClosed(step.task(), step.number(), verbatim), actor, now));
+            return landedSlicesOf(box.orElseThrow());
+        });
+    }
+
+    private void refuseAnEvergreenKey(WorkKey key) {
+        if (tickets.isEvergreen(key)) {
+            throw new Refusal(Rule.STEPS_AFTER_LANDING, key + " is an evergreen key, so its deliveries form no ticket; tick them one by one with steps:<task>.");
+        }
+    }
+
     private static String noOpenStep(TaskId task, int number, List<StepAfterLanding> open) {
-        return open.isEmpty()
-                ? task + " has no step after the merge waiting on the captain."
-                : task + " has no open step " + number + "; its open steps are " + numbersOf(open) + ".";
+        return open.isEmpty() ? noOpenStep(task) : task + " has no open step " + number + "; its open steps are " + numbersOf(open) + ".";
+    }
+
+    private static String noOpenStep(TaskId task) {
+        return task + " has no step after the merge waiting on the captain.";
     }
 
     private static String numbersOf(List<StepAfterLanding> open) {

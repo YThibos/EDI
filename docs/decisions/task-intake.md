@@ -12,6 +12,8 @@ A task names the tasks it waits for, and a task closes when it is dropped, clean
 ## Decision
 
 `AddTask` applies the intake rules, and the domain's `Intake` demands only what every task must satisfy: a title and no repeated project or blocker.
+`AddTask` refuses under `tracker.text-clean` a title that carries internal vocabulary, by the check `PlainlyWordedTracker` applies (`TitleVocabulary`), since the title is the comment of every worklog booked for the task ([trackers-and-time-booking](trackers-and-time-booking.md)).
+`edi task title <task> "<title>"` gives a task not yet dispatched a new title through the same check (`RetitleTask`), recorded as `TaskRetitled`, and `DispatchTask` refuses the first dispatch of a task whose title fails the check, naming the word and the command, so a task queued before the check came in is renamed before it is dispatched.
 The id is the one given with `--id`, refused when taken, or a slug of the title (`TaskId.sluggedFrom`), numbered `-2`, `-3` onwards when taken.
 A ship or a scout must name at least one registered project, a captain item may name none, every blocker must exist and be open, and the work key is settled at intake, or given once afterwards with `edi task key` to a task that has none ([trackers-and-time-booking](trackers-and-time-booking.md)).
 `ProjectRegistry` reads `projects.yaml` with Jackson's YAML module on every use, maps only the fields its callers need, and refuses an unreadable file or an unusable name as `UnreadableRegistry`, naming the file; the store keeps no project table.
@@ -46,3 +48,4 @@ When the primary needs to change a task's projects or blockers after intake, or 
 - 21/10/2026: a shadow run showed a task "blocked by" one the captain had dropped, so closing a task now releases its dependants, and `V9__waiting_on_the_captain.sql` removed the stale dependencies.
 - 04/11/2026: an unkeyed task can be given its work key after intake with `edi task key`, which closes its open ticket decision (EDI-179).
 - 13/11/2026: a blocker is waited for until its work has landed rather than until it is cleaned up, read against its stage (EDI-88).
+- 15/12/2026: a title carrying internal vocabulary is refused at intake, since a worklog's comment is the task's title alone, on the captain's word of 15 December 2026 (D190, EDI-161); a task not yet dispatched takes a new title with `edi task title`, and a first dispatch is refused for a title that fails the check, on the primary's answers of 15 December 2026 (EDI-161).

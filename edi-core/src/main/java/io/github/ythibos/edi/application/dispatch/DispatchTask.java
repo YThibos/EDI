@@ -2,7 +2,6 @@ package io.github.ythibos.edi.application.dispatch;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -12,10 +11,10 @@ import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.home.WorkerSettings;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
-import io.github.ythibos.edi.adapter.store.AdoptionStore;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.PlanStore;
+import io.github.ythibos.edi.adapter.store.PrimaryTaskStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.authority.CaptainsWordEvidence;
 import io.github.ythibos.edi.application.delivery.CloneRefreshes;
@@ -23,7 +22,6 @@ import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
-import io.github.ythibos.edi.domain.branch.BranchKind;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.dispatch.CaptainOverride;
@@ -38,13 +36,12 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.DispatchDeferred;
 import io.github.ythibos.edi.domain.mechanical.ExpectedChange;
 import io.github.ythibos.edi.domain.plan.PlanHeading;
-import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.rule.Rule;
-import io.github.ythibos.edi.domain.task.Adoption;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TitleVocabulary;
 import io.github.ythibos.edi.domain.task.Wait;
 
 @Service
@@ -52,7 +49,8 @@ public class DispatchTask {
 
     private final TaskStore tasks;
     private final DispatchStore dispatches;
-    private final AdoptionStore adoptions;
+    private final TaskBranches branches;
+    private final PrimaryTaskStore primaryTasks;
     private final PlanStore plans;
     private final EventLog events;
     private final ProjectRegistry registry;
@@ -67,13 +65,14 @@ public class DispatchTask {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public DispatchTask(TaskStore tasks, DispatchStore dispatches, AdoptionStore adoptions, PlanStore plans, EventLog events, ProjectRegistry registry,
-            MachineProfile machine, DispatchRulesFile rulesFile, WorkerPlaces places, LaunchWorker launcher, CloneRefreshes refreshes,
-            ResearchBeforeImplementation research, AwayLimit awayLimit, CaptainsWordEvidence captainsWord, Clock clock,
+    public DispatchTask(TaskStore tasks, DispatchStore dispatches, TaskBranches branches, PrimaryTaskStore primaryTasks, PlanStore plans, EventLog events,
+            ProjectRegistry registry, MachineProfile machine, DispatchRulesFile rulesFile, WorkerPlaces places, LaunchWorker launcher,
+            CloneRefreshes refreshes, ResearchBeforeImplementation research, AwayLimit awayLimit, CaptainsWordEvidence captainsWord, Clock clock,
             TransactionTemplate transaction) {
         this.tasks = tasks;
         this.dispatches = dispatches;
-        this.adoptions = adoptions;
+        this.branches = branches;
+        this.primaryTasks = primaryTasks;
         this.plans = plans;
         this.events = events;
         this.registry = registry;
@@ -99,6 +98,7 @@ public class DispatchTask {
 
     private Dispatching authorisedDispatching(TaskReference reference, DispatchRequest request, CallingSession calling) {
         requireTheCaptainsWordAboveTheEffortCeiling(reference, request, calling);
+        requireNoWordForThePrimaryToDoIt(transaction.execute(_ -> tasks.get(reference)).id(), calling);
         Dispatching dispatching = transaction.execute(_ -> dispatching(reference, request));
         requireTheCaptainsWordForTheEffortOfItsPlan(dispatching);
         return dispatching;
@@ -110,6 +110,13 @@ public class DispatchTask {
         }
     }
 
+    private void requireNoWordForThePrimaryToDoIt(TaskId task, CallingSession calling) {
+        if (transaction.execute(_ -> primaryTasks.holds(task)) && captainsWord.saidToDoItself(calling, task).isPresent()) {
+            throw new Refusal(Rule.ONE_WORKER_PER_TASK, task + " is the primary's own on the captain's word in this session, so no worker serves it;"
+                    + " edi task finish hands it over.");
+        }
+    }
+
     private void requireTheCaptainsWordForTheEffortOfItsPlan(Dispatching dispatching) {
         dispatching.liftingPlan().ifPresent(plan -> captainsWord.requireSaidForActOnPlan(plan, CaptainWordAct.EFFORT_ABOVE_HIGH));
     }
@@ -118,10 +125,11 @@ public class DispatchTask {
         Task task = tasks.get(reference);
         task.requireFreeToWork();
         requireUnblocked(task);
-        ProjectEntry project = registry.entryOf(onlyProjectOf(task));
+        ProjectEntry project = registry.entryOf(TaskBranches.onlyProjectOf(task));
         WorkerSettings settings = machine.workers();
         DispatchRules rules = rulesFile.validatedAgainst(settings.models());
         Optional<Dispatch> earlier = dispatches.of(task.id());
+        requirePlainTitleAtItsFirstDispatch(task, earlier);
         DispatchCategory category = rules.category(categoryOf(request, earlier));
         requireACauseOnlyForABugfix(request, category);
         Optional<PlanLift> liftByItsPlan = effortOfItsPlan(task, request, earlier, rules, category);
@@ -141,13 +149,14 @@ public class DispatchTask {
         }
     }
 
-    private static ProjectName onlyProjectOf(Task task) {
-        List<ProjectName> projects = task.intake().projects();
-        if (projects.size() != 1) {
-            throw new Refusal(Rule.ONE_PROJECT, task.id() + " works on " + projects.size()
-                    + " projects, and a worker works in the isolated copy of exactly one.");
+    private static void requirePlainTitleAtItsFirstDispatch(Task task, Optional<Dispatch> earlier) {
+        if (earlier.isEmpty()) {
+            TitleVocabulary.foundIn(task.intake().title()).ifPresent(found -> {
+                throw new Refusal(Rule.TRACKER_TEXT_CLEAN, task.id() + "'s title becomes the comment of the worklogs booked on its ticket, and in it " + found
+                        + "; give it a plain title with edi task title " + task.id() + " \"<title>\" and dispatch it"
+                        + " again.");
+            });
         }
-        return projects.getFirst();
     }
 
     private static CategoryId categoryOf(DispatchRequest request, Optional<Dispatch> earlier) {
@@ -212,7 +221,7 @@ public class DispatchTask {
 
     private Dispatch firstDispatch(Task task, ProjectEntry project, DispatchCategory category, DispatchRequest request,
             CaptainOverride captainsOverride) {
-        BranchName branch = adoptions.of(task.id()).map(Adoption::branch).orElseGet(() -> branchFor(task, project, category));
+        BranchName branch = branches.firstBranchOf(task, project, category);
         return Dispatch.requested(task.id(), category.id(), branch, request.spec(),
                 expectedChangeOf(project, category, request.spec(), request.expectedFiles()), captainsOverride, clock.now());
     }
@@ -226,33 +235,6 @@ public class DispatchTask {
                     + " names no verify command in the project registry, which a mechanical task is checked against.");
         }
         return new ExpectedChange(spec, files);
-    }
-
-    private BranchName branchFor(Task task, ProjectEntry project, DispatchCategory category) {
-        BranchKind kind = branchKindFor(task, project, category);
-        WorkKey key = requireWorkKey(task);
-        return BranchName.forWorkBeside(kind, key, branchesOfOtherTasksOn(key));
-    }
-
-    private static BranchKind branchKindFor(Task task, ProjectEntry project, DispatchCategory category) {
-        BranchKind kind = task.intake().kind() == TaskKind.SCOUT ? BranchKind.RESEARCH : category.branch();
-        if (!project.branchKinds().contains(kind)) {
-            throw new Refusal(Rule.BRANCH_KIND, project.project().name() + " takes no " + kind.word() + " branches; its registry entry allows "
-                    + project.branchKinds().stream().map(BranchKind::word).sorted().toList() + ".");
-        }
-        return kind;
-    }
-
-    private static WorkKey requireWorkKey(Task task) {
-        WorkKey key = task.intake().workKey();
-        if (key == null) {
-            throw new Refusal(Rule.WORK_KEY, task.id() + " has no work key, and a branch carries one; give the task its key first.");
-        }
-        return key;
-    }
-
-    private List<BranchName> branchesOfOtherTasksOn(WorkKey key) {
-        return Stream.concat(dispatches.branchesOfTasksKeyedOn(key).stream(), adoptions.branchesOfTasksKeyedOn(key).stream()).toList();
     }
 
     private DispatchOutcome carriedOut(Dispatching dispatching, Actor actor) {
@@ -290,6 +272,7 @@ public class DispatchTask {
     private DispatchOutcome deferred(Dispatching dispatching, Actor actor) {
         Dispatch deferred = dispatching.dispatch().deferred(clock.now());
         dispatches.save(deferred);
+        primaryTasks.released(deferred.task());
         ProjectRoom room = dispatching.room();
         int capacity = room.capacity().orElseThrow();
         events.record(new DispatchDeferred(deferred.task(), room.project(), deferred.category(), room.working(), capacity),
@@ -298,7 +281,10 @@ public class DispatchTask {
     }
 
     private void reserveTheBranchOf(Dispatch dispatch) {
-        transaction.executeWithoutResult(_ -> dispatches.save(dispatch));
+        transaction.executeWithoutResult(_ -> {
+            dispatches.save(dispatch);
+            primaryTasks.released(dispatch.task());
+        });
     }
 
     private record Dispatching(Dispatch dispatch, ProjectRoom room, ResearchFirst researchFirst, Optional<WorkKey> liftingPlan) {

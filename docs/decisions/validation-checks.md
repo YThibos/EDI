@@ -31,7 +31,8 @@ A request ready for review is marked ready on the forge first, when it is still 
 A ready mark that fails leaves the stage running, so the next round tries again.
 A passed validation is not watched any longer: nothing reads a request once its Checks stage has finished.
 A shadow validation reads the checks the same way and records its verdict, but marks nothing ready and sends the worker nothing.
-A worker's brief on a project whose validation is EDI's (`ValidationSetting.marksTheRequestReady`) tells the worker to leave the request a draft, since EDI marks it ready; a brief on a project validated by no-mistakes or in shadow still asks the worker to mark it ready, since no validation of EDI's publishes there.
+A worker's brief on a project whose validation is EDI's (`ValidationSetting.isEdisOfRecord`) tells the worker never to mark the request itself, since EDI marks it ready; a brief on a project validated by no-mistakes or in shadow still asks the worker to mark it ready, since no validation of EDI's publishes there.
+On a validation of record the ready mark is followed by a message telling the worker its validation passed and its done is due (`PassedMessage`), and the done is refused until then, since the validation runs until its Checks stage has passed ([validations](validations.md)).
 The pinned worktree is discarded once no running stage reads it, Review and Verify being the only ones that do (`StageName.readsThePinnedHead`), so a validation waiting on its checks keeps no worktree.
 
 ## Why
@@ -67,3 +68,4 @@ When a project is cut over from no-mistakes to `edi` and its briefs drop the pip
 ## How we got here
 
 - 07/12/2026: the Checks stage, the request's mergeability, the ready mark and the brief that leaves it to EDI landed as the fifth slice of the plan in `docs/research/EDI-105-validation-pipeline.md` (EDI-148).
+- 07/12/2026: the worker's done waits for the Checks stage of its validation of record, and the worker is told once the request is marked ready (EDI-149).

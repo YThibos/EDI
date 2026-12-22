@@ -53,6 +53,32 @@ class DeliveryClaimsTest {
     }
 
     @Test
+    void handsOverADraftOrAReadyRequestWhoseChecksAreGreenOrPendingAndThatMerges() {
+        assertThat(handedOver(true, HeadChecks.UNDECIDED, Mergeability.UNDECIDED).gapsAsTheHandOverOf(BRANCH, MAIN, HEAD)).isEmpty();
+        assertThat(handedOver(false, HeadChecks.PASSED, Mergeability.MERGEABLE).gapsAsTheHandOverOf(BRANCH, MAIN, HEAD)).isEmpty();
+    }
+
+    @Test
+    void refusesToHandOverARequestThatConflictsOrWhoseChecksFailOnItsHead() {
+        assertThat(handedOver(false, HeadChecks.FAILED, Mergeability.CONFLICTING).gapsAsTheHandOverOf(BRANCH, MAIN, HEAD)).containsExactly(
+                ADDRESS + " conflicts with main; merge main into feature/HRN-3 with a merge commit",
+                "the checks on " + ADDRESS + " fail on its head 111111111111; make them pass");
+    }
+
+    @Test
+    void handsOverAMergedRequestWhoseChecksFailedOrThatTheForgeStillShowsConflictingSinceNoNewCommitCouldMendIt() {
+        MergeRequestView merged = new MergeRequestView(ADDRESS, MergeRequestState.MERGED, false, "feature/HRN-3", "main", HEAD, HeadChecks.FAILED,
+                Mergeability.CONFLICTING, "3333", MERGED_AT);
+
+        assertThat(merged.gapsAsTheHandOverOf(BRANCH, MAIN, HEAD)).isEmpty();
+    }
+
+    @Test
+    void recordsADeliveryWhoseChecksFailOrThatConflictsSinceOnlyTheHandOverWaitsForThem() {
+        assertThat(handedOver(true, HeadChecks.FAILED, Mergeability.CONFLICTING).gapsAsTheDeliveryOf(BRANCH, MAIN, HEAD)).isEmpty();
+    }
+
+    @Test
     void takesTheOpenRequestOfABranchAsItsDeliveryAndOtherwiseItsLatestMerge() {
         MergeRequestView closed = new MergeRequestView(new MergeRequestAddress(REPOSITORY, 9), MergeRequestState.CLOSED, true, "feature/HRN-3",
                 "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
@@ -259,6 +285,16 @@ class DeliveryClaimsTest {
     }
 
     @Test
+    void holdsTheReviewOfARequestWhosePipelineRunHasNotPassedInThePipelinesWords() {
+        PipelineRun reviewing = new PipelineRun("01RUN", "running", "review", false, HEAD, null, false);
+        PipelineRun completed = new PipelineRun("01RUN", "completed", null, false, HEAD, null, false);
+
+        assertThat(request(false).asTheForgeShowsIt(Optional.of(reviewing)).heldByItsRun()).contains("its latest pipeline run has not passed");
+        assertThat(request(false).asTheForgeShowsIt(Optional.of(completed)).heldByItsRun()).isEmpty();
+        assertThat(request(false).asTheForgeShowsIt(Optional.empty()).heldByItsRun()).isEmpty();
+    }
+
+    @Test
     void stopsChangingTheRequestOnceItEndsWhateverItsCiStepEndedIn() {
         for (String ended : List.of("checks_passed", "handed_off", "ci_monitor_interrupted", "failed", "cancelled")) {
             assertThat(new PipelineRun("01RUN", ended, "ci", false, HEAD, ADDRESS.url(), false).stillChanges(request(false))).as(ended + " in its CI step")
@@ -322,5 +358,9 @@ class DeliveryClaimsTest {
 
     private static OutgoingCommit commitAdding(String id, AddedLine... lines) {
         return new OutgoingCommit(id, "A <a@example.org>", "A <a@example.org>", "HRN-3 Bump the lamp", List.of("pom.xml"), List.of(lines));
+    }
+
+    private static MergeRequestView handedOver(boolean draft, HeadChecks checks, Mergeability mergeability) {
+        return new MergeRequestView(ADDRESS, MergeRequestState.OPEN, draft, "feature/HRN-3", "main", HEAD, checks, mergeability, null, null);
     }
 }

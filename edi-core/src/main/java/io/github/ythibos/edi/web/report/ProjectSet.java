@@ -3,6 +3,7 @@ package io.github.ythibos.edi.web.report;
 import java.util.List;
 
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.task.Task;
 
 record ProjectSet(List<String> names) {
 
@@ -13,8 +14,8 @@ record ProjectSet(List<String> names) {
         names = names.stream().map(Glyphs::safe).toList();
     }
 
-    static ProjectSet of(List<ProjectName> projects) {
-        return new ProjectSet(projects.stream().map(ProjectName::value).toList());
+    static ProjectSet of(Task task) {
+        return new ProjectSet(task.intake().projects().stream().map(ProjectName::value).toList());
     }
 
     String title() {

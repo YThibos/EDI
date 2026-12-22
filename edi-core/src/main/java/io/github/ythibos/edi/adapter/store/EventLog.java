@@ -21,12 +21,17 @@ import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerResumed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StageFinished;
+import io.github.ythibos.edi.domain.event.DomainEvent.StoryNotPushed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StoryPushed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationPassed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkBooked;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
+import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
+import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent;
@@ -69,6 +74,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeAccepted;
 import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.PipelineRunFinished;
 import io.github.ythibos.edi.domain.event.DomainEvent.PipelineRunSeen;
+import io.github.ythibos.edi.domain.event.DomainEvent.PrimaryTaskChanging;
 import io.github.ythibos.edi.domain.event.DomainEvent.RecheckAsked;
 import io.github.ythibos.edi.domain.event.DomainEvent.RecoveryChosen;
 import io.github.ythibos.edi.domain.event.DomainEvent.RecoveryCostRecorded;
@@ -102,6 +108,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.TaskImported;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskKeyed;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskNoted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskReleased;
+import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetitled;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketAddedToSprint;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketChoiceRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketCreated;
@@ -126,10 +133,8 @@ import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopRequested;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStoppedOnAnError;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerQuestionUnanswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerTurnEnded;
-import io.github.ythibos.edi.domain.event.ReachesTheCaptain;
 import io.github.ythibos.edi.domain.event.RecordedEvent;
 import io.github.ythibos.edi.domain.status.StatusReport;
-import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.Hold;
 import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.StageChange;
@@ -213,24 +218,6 @@ public class EventLog {
                 .optional();
     }
 
-    public long latestSequence() {
-        return store.sql("select coalesce(max(sequence), 0) from event").query((row, _) -> row.getLong(1)).single();
-    }
-
-    public boolean anyReachingTheCaptainAfter(long sequence) {
-        return store.sql("""
-                select exists (
-                    select 1 from event
-                    where sequence > :sequence
-                      and (type in (:types) or type = :reported and json_extract(payload, '$.state') = :done))""")
-                .param("sequence", sequence)
-                .param("types", List.copyOf(ReachesTheCaptain.typeNames()))
-                .param("reported", StatusReported.class.getSimpleName())
-                .param("done", StatusState.DONE.word())
-                .query((row, _) -> row.getBoolean(1))
-                .single();
-    }
-
     public Map<DecisionNumber, Instant> firstRaisesOn(TaskId task) {
         Map<DecisionNumber, Instant> firstRaises = new HashMap<>();
         store.sql("select json_extract(payload, '$.number') as number, at from event where task_id = :task and type = :raised order by sequence")
@@ -240,6 +227,16 @@ public class EventLog {
                 .list()
                 .forEach(raise -> firstRaises.putIfAbsent(raise.getKey(), raise.getValue()));
         return firstRaises;
+    }
+
+    public Map<TaskId, Instant> latestKeyingOfEachTask() {
+        Map<TaskId, Instant> keyings = new HashMap<>();
+        store.sql("select task_id, at from event where type = :keyed order by sequence")
+                .param("keyed", TaskKeyed.class.getSimpleName())
+                .query((row, _) -> Map.entry(new TaskId(row.getString("task_id")), Columns.instant(row.getString("at"))))
+                .list()
+                .forEach(keying -> keyings.put(keying.getKey(), keying.getValue()));
+        return keyings;
     }
 
     public List<RecordedEvent> timelineOf(TaskId task) {
@@ -300,8 +297,18 @@ public class EventLog {
 
     private static DomainEvent stepEvent(String type, TaskId task, JsonNode payload) {
         return type.equals(StepsAfterLandingListed.class.getSimpleName())
-                ? new StepsAfterLandingListed(task, textsOf(payload.path("steps")))
+                ? new StepsAfterLandingListed(task, writtenStepsOf(payload.path("steps")), textsOf(payload.path("goodToKnow")))
                 : closedStep(task, payload);
+    }
+
+    private static List<WrittenStep> writtenStepsOf(JsonNode steps) {
+        return steps.valueStream().map(EventLog::writtenStep).toList();
+    }
+
+    private static WrittenStep writtenStep(JsonNode step) {
+        return step.isString()
+                ? WrittenStep.unmarked(step.asString())
+                : new WrittenStep(StepKind.named(step.path("kind").asString()), step.path("text").asString(), textsOf(step.path("checklist")));
     }
 
     private static List<String> textsOf(JsonNode array) {
@@ -331,6 +338,7 @@ public class EventLog {
         return switch (event) {
             case TaskAdded added -> withIntake(payload, added.intake());
             case TaskNoted noted -> payload.put("note", noted.note());
+            case TaskRetitled retitled -> payload.put("title", retitled.title());
             case TaskHeld held -> withHold(payload, held.hold());
             case DecisionRaised raised -> payload.put("number", raised.number().toString()).put("title", raised.card().title())
                     .put("urgent", raised.card().urgent());
@@ -406,7 +414,7 @@ public class EventLog {
             case DraftOpened opened -> payload.put("url", opened.address().url());
             case DraftMerged merged -> payload.put("url", merged.address().url()).put("landedCommit", merged.landedCommit());
             case DraftClosed closed -> payload.put("url", closed.address().url());
-            case StepsAfterLandingListed listed -> withEach(payload, "steps", listed.steps());
+            case StepsAfterLandingListed listed -> withEach(withWrittenSteps(payload, listed.steps()), "goodToKnow", listed.goodToKnow());
             case StepAfterLandingClosed closed -> payload.put("step", closed.step()).put("verbatim", closed.verbatim());
             case RequestTextRefused refused -> withEach(payload.put("url", refused.address().url()), "findings", refused.findings());
             case CloneRefreshed refreshed -> payload.put("project", refreshed.project().value()).put("commit", refreshed.commit());
@@ -416,6 +424,7 @@ public class EventLog {
             case FollowUpHeldBack heldBack -> withCommits(payload.put("heldBy", heldBack.heldBy()), heldBack.notLanded());
             case TaskCleanedUp _ -> payload;
             case TaskRetiredOnItsOwn retired -> payload.put("reason", retired.reason()).put("promotionOwed", retired.promotionOwed());
+            case PrimaryTaskChanging changing -> payload.put("because", changing.because());
             case TaskCostRecorded recorded -> withCost(payload, recorded.cost());
             case TaskCostRecounted recounted -> withRecount(payload, recounted);
             case PipelineRunSeen seen -> withRun(payload, seen.run());
@@ -445,6 +454,12 @@ public class EventLog {
             case TicketUpdateRefused refused -> payload.put("key", refused.key().toString())
                     .put("update", refused.update())
                     .put("because", refused.because());
+            case WorkBooked booked -> payload.put("key", booked.key().toString())
+                    .put("minutes", booked.minutes())
+                    .put("from", Columns.text(booked.from()))
+                    .put("workedUntil", Columns.text(booked.workedUntil()));
+            case StoryPushed pushed -> payload.put("key", pushed.key().toString()).put("file", pushed.file());
+            case StoryNotPushed notPushed -> payload.put("key", notPushed.key().toString()).put("because", notPushed.because());
             case ResearchQueuedFirst queued -> payload.put("research", queued.research().value()).put("category", queued.category().value());
             case ReviewCounted counted -> payload.put("rounds", counted.review().rounds()).put("findings", counted.review().findings());
             case RecheckAsked asked -> payload.put("number", asked.number().toString()).put("note", asked.note());
@@ -527,6 +542,12 @@ public class EventLog {
     private ObjectNode withRecount(ObjectNode payload, TaskCostRecounted recounted) {
         withCost(payload.putObject("before"), recounted.before());
         withCost(payload.putObject("after"), recounted.after());
+        return payload;
+    }
+
+    private static ObjectNode withWrittenSteps(ObjectNode payload, List<WrittenStep> steps) {
+        ArrayNode written = payload.putArray("steps");
+        steps.forEach(step -> withEach(written.addObject().put("kind", step.kind().word()).put("text", step.text()), "checklist", step.checklist()));
         return payload;
     }
 

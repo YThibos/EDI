@@ -1,4 +1,4 @@
-import { Component, HostListener, computed, effect, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, afterRenderEffect, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { map } from 'rxjs';
@@ -13,6 +13,13 @@ import { AnsweredRounds, TaskDetail, TaskPageName } from '../console/task-detail
 import { toneOf } from '../console/tone';
 
 export type PanelTab = 'timeline' | 'live' | 'decisions' | 'brief' | 'report' | 'board';
+
+interface NotePage {
+  html: string;
+  anchors: string[];
+}
+
+const HEADINGS = 'h1, h2, h3, h4, h5, h6';
 
 interface Shown<T> {
   value?: T;
@@ -39,12 +46,15 @@ export class TaskPanel {
   private readonly api = inject(ConsoleApi);
   private readonly router = inject(Router);
   private readonly reading = inject(SitrepReading);
+  private readonly route = inject(ActivatedRoute);
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
 
   protected readonly tabs = TABS;
-  protected readonly task = toSignal(inject(ActivatedRoute).paramMap.pipe(map((params) => params.get('id') ?? '')), { initialValue: '' });
-  protected readonly tab = signal<PanelTab>('timeline');
+  protected readonly task = toSignal(this.route.paramMap.pipe(map((params) => params.get('id') ?? '')), { initialValue: '' });
+  protected readonly tab = toSignal(this.route.paramMap.pipe(map((params) => tabNamed(params.get('tab')))), { initialValue: 'timeline' as PanelTab });
+  private readonly heading = toSignal(this.route.fragment, { initialValue: null });
   protected readonly detail = signal<Shown<TaskDetail>>({});
-  protected readonly page = signal<Shown<string>>({});
+  protected readonly page = signal<Shown<NotePage>>({});
   protected readonly rounds = signal<Shown<AnsweredRounds>>({});
   protected readonly links = computed(() => this.reading.sitrep()?.links?.[this.task()]);
   protected readonly zone = computed(() => this.reading.sitrep()?.zone ?? 'UTC');
@@ -56,6 +66,7 @@ export class TaskPanel {
   constructor() {
     effect(() => this.readTheTask(this.task(), this.reading.sitrep()?.generated));
     effect(() => this.readTheTab(this.task(), this.tab()));
+    afterRenderEffect(() => this.anchorTheHeadings(this.page().value, this.heading()));
   }
 
   @HostListener('document:keydown.escape')
@@ -64,7 +75,16 @@ export class TaskPanel {
   }
 
   protected choose(tab: PanelTab): void {
-    this.tab.set(tab);
+    void this.router.navigate(['/task', this.task(), tab]);
+  }
+
+  protected followWithinThePage(click: MouseEvent): void {
+    const link = (click.target as Element | null)?.closest('a');
+    const href = link?.getAttribute('href');
+    if (href?.startsWith('#')) {
+      click.preventDefault();
+      void this.router.navigate(['/task', this.task(), this.tab()], { fragment: decodeURIComponent(href.slice(1)) });
+    }
   }
 
   protected waitsOf(detail: TaskDetail): string {
@@ -116,14 +136,34 @@ export class TaskPanel {
   private readThePage(task: string, page: TaskPageName): void {
     this.page.set({});
     this.api.taskPage(task, page).subscribe({
-      next: (html) => this.page.set({ value: bodyOf(html) }),
+      next: (html) => this.page.set({ value: notePageOf(html) }),
       error: (failed) => this.page.set({ refusal: refusalOf(failed, `${task} has no ${page} yet.`) }),
     });
   }
+
+  private anchorTheHeadings(page: NotePage | undefined, heading: string | null): void {
+    const shown = this.host.nativeElement.querySelector('.sr-task__page');
+    if (!page || !shown) {
+      return;
+    }
+    shown.querySelectorAll(HEADINGS).forEach((element, index) => {
+      if (page.anchors[index]) {
+        element.id = page.anchors[index];
+      }
+    });
+    if (heading) {
+      shown.querySelector(`[id="${CSS.escape(heading)}"]`)?.scrollIntoView({ block: 'start' });
+    }
+  }
 }
 
-function bodyOf(html: string): string {
-  return new DOMParser().parseFromString(html, 'text/html').body.innerHTML;
+function tabNamed(word: string | null): PanelTab {
+  return TABS.find((shown) => shown.tab === word)?.tab ?? 'timeline';
+}
+
+function notePageOf(html: string): NotePage {
+  const body = new DOMParser().parseFromString(html, 'text/html').body;
+  return { html: body.innerHTML, anchors: Array.from(body.querySelectorAll(HEADINGS)).map((heading) => heading.id) };
 }
 
 function refusalOf(failed: { error?: unknown }, otherwise: string): string {

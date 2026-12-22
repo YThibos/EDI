@@ -2,6 +2,7 @@
 
 A worker is a Claude Code session that does one task in its own isolated copy of the project.
 EDI dispatches it, steers it, supervises it and recovers it; the worker reports back through the `edi` command and never addresses the captain.
+Every project change is a worker's: the guard refuses the primary a write in a project's clone or an isolated copy, except in the copy of the one task the captain told it in so many words to do itself, recorded with `edi captain said --task <task> --for do-it-yourself`, taken with `edi task take` and handed over with `edi task finish` ([do-it-yourself](decisions/do-it-yourself.md)).
 
 ## Dispatch
 
@@ -30,7 +31,7 @@ The worker's copy is `$EDI_HOME/worktrees/<project>/<task-id>`, its brief and re
 Workers report with `edi status` and read `edi inbox`.
 `edi steer` delivers a message at the worker's next stop or its idle prompt and proves it arrived ([steering](decisions/steering.md)).
 A worker's `done` is refused while a message waits unacknowledged in its inbox ([delivery](decisions/delivery.md)).
-A worker's `needs-decision` or `blocked` is addressed to EDI, so the sitrep page shows its task as with EDI, the turn report and the sitrep draw a `Waiting on EDI` line for it in the decision zone, and once a steer that resolves its key is sent the question no longer shows ([fleet-snapshot](decisions/fleet-snapshot.md)).
+A worker's `needs-decision` or `blocked` is addressed to EDI, so the sitrep page shows its task as with EDI, the sitrep draws a `Waiting on EDI` entry for it in the decision zone, and once a steer that resolves its key is sent the question no longer shows ([fleet-snapshot](decisions/fleet-snapshot.md)).
 
 ## Guards
 

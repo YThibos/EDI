@@ -6,7 +6,7 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.worker.WorkerDetail;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
+import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.WorkerWords;
@@ -41,7 +41,7 @@ public class WorkerDetailText implements TextPresenter<WorkerDetail> {
         lines.addAll(lastStatusOf(worker));
         lines.addAll(openQuestionOf(worker));
         lines.addAll(steersOf(detail.steers()));
-        lines.add(pipelineOf(detail.pipeline()));
+        lines.add(runOfRecordOf(detail.runOfRecord()));
         return String.join("\n", lines) + "\n";
     }
 
@@ -109,11 +109,7 @@ public class WorkerDetailText implements TextPresenter<WorkerDetail> {
         return steer.receivedAt() == null ? sent + ", not yet received" : sent + ", received " + moments.minute(steer.receivedAt()) + ", not acknowledged";
     }
 
-    private static String pipelineOf(PipelineRun run) {
-        if (run == null) {
-            return "Pipeline: no run yet.";
-        }
-        String step = run.step() == null || run.step().isBlank() ? "" : " at its " + run.step() + " step";
-        return "Pipeline: run " + run.id() + step + ", " + run.status() + ".";
+    private static String runOfRecordOf(RunOfRecord run) {
+        return run == null ? "Pipeline: no run yet." : run.inTheWorkerDetail();
     }
 }

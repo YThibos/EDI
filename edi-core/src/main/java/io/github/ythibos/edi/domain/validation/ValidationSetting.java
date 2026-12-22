@@ -25,7 +25,7 @@ public enum ValidationSetting {
         return word;
     }
 
-    public boolean marksTheRequestReady() {
+    public boolean isEdisOfRecord() {
         return this == EDI;
     }
 

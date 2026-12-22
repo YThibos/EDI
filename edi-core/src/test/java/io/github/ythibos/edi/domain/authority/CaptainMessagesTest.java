@@ -96,6 +96,13 @@ class CaptainMessagesTest {
     }
 
     @Test
+    void readsALineOfManyUnclosedPasteMarksAsTypedInOnePass() {
+        TypedMessage message = typed(1, "<pasted_content ".repeat(20_000) + "\nKeep it.");
+
+        assertThat(message.lines()).extracting(MessageLine::pasted).containsExactly(false, false);
+    }
+
+    @Test
     void citesTextTheCaptainTypedRatherThanALaterDialogAnswerHoldingIt() {
         CaptainMessages sent = sent(typed(1, "Yes"), new DialogAnswer(SESSION, 2, new AnsweredQuestion("Fit it?", "Yes", null), SENT));
 

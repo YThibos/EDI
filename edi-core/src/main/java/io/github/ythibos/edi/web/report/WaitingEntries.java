@@ -18,30 +18,25 @@ final class WaitingEntries {
     private WaitingEntries() {
     }
 
-    static List<DecisionZone.Entry> of(WaitingOnTheCaptain waiting, TurnWording wording, Function<OpenDecision, DecisionShowing> showing) {
+    static List<DecisionZone.Entry> of(WaitingOnTheCaptain waiting) {
         return Stream.of(
-                        waiting.decisions().stream().map(open -> call(open, wording, showing)),
-                        waiting.boards().stream().map(board -> boardQuestions(board, wording)),
-                        waiting.reviews().stream().map(ready -> review(ready, wording)),
-                        waiting.stepsAfterLanding().stream().map(waitingStep -> stepAfterLanding(waitingStep, wording)),
-                        waiting.workerQuestions().stream().map(question -> workerWaiting(question, wording)))
+                        waiting.decisions().stream().map(WaitingEntries::call),
+                        waiting.boards().stream().map(WaitingEntries::boardQuestions),
+                        waiting.reviews().stream().map(WaitingEntries::review),
+                        waiting.stepsAfterLanding().stream().map(WaitingEntries::stepAfterLanding),
+                        waiting.workerQuestions().stream().map(WaitingEntries::workerWaiting))
                 .flatMap(Function.identity())
                 .toList();
     }
 
-    private static DecisionZone.Entry call(OpenDecision open, TurnWording wording, Function<OpenDecision, DecisionShowing> showing) {
+    private static DecisionZone.Entry call(OpenDecision open) {
         Decision decision = open.decision();
-        ProjectSet projects = wording.projectsOf(open.task());
-        return switch (showing.apply(open)) {
-            case DecisionShowing.InFull _ -> new DecisionZone.Call(decision.number(), projects, decision.card());
-            case DecisionShowing.AsAReminder _ -> new DecisionZone.Reminder(decision.number(), projects, decision.card());
-            case DecisionShowing.InTheRound round -> new DecisionZone.InTheRound(decision.number(), projects, decision.card(), round.closesAt());
-        };
+        return new DecisionZone.Call(decision.number(), ProjectSet.of(open.task()), decision.card());
     }
 
-    private static DecisionZone.Entry boardQuestions(WaitingBoard waiting, TurnWording wording) {
+    private static DecisionZone.Entry boardQuestions(WaitingBoard waiting) {
         Board board = waiting.board();
-        return new DecisionZone.BoardQuestions(wording.projectsOf(waiting.task()), wording.textOf(waiting.task()), board.openQuestions(), board.link(),
+        return new DecisionZone.BoardQuestions(ProjectSet.of(waiting.task()), waiting.task().intake().title(), board.openQuestions(), board.link(),
                 waiting.decisions().stream().map(WaitingEntries::boardDecision).toList());
     }
 
@@ -49,18 +44,18 @@ final class WaitingEntries {
         return new DecisionZone.BoardDecision(open.decision().number(), open.decision().card().title());
     }
 
-    private static DecisionZone.Entry review(ReadyForReview ready, TurnWording wording) {
-        return new DecisionZone.Review(wording.projectsOf(ready.task()), wording.textOf(ready.task()), ready.delivery().address().url(),
+    private static DecisionZone.Entry review(ReadyForReview ready) {
+        return new DecisionZone.Review(ProjectSet.of(ready.task()), ready.task().intake().title(), ready.delivery().address().url(),
                 ready.delivery().stackedOn(), ready.stepsAfterLanding());
     }
 
-    private static DecisionZone.Entry stepAfterLanding(StepAfterLandingWaiting waiting, TurnWording wording) {
-        return new DecisionZone.AfterLanding(wording.projectsOf(waiting.task()), wording.textOf(waiting.task()), waiting.step().number(),
-                waiting.step().text(), waiting.step().call());
+    private static DecisionZone.Entry stepAfterLanding(StepAfterLandingWaiting waiting) {
+        return new DecisionZone.AfterLanding(ProjectSet.of(waiting.task()), waiting.task().intake().title(), waiting.step().number(),
+                waiting.step().wording(), waiting.step().call());
     }
 
-    private static DecisionZone.Entry workerWaiting(WorkerQuestion question, TurnWording wording) {
-        return new DecisionZone.WorkerWaiting(wording.projectsOf(question.task()), wording.textOf(question.task()), question.question(),
+    private static DecisionZone.Entry workerWaiting(WorkerQuestion question) {
+        return new DecisionZone.WorkerWaiting(ProjectSet.of(question.task()), question.task().intake().title(), question.question(),
                 question.waited());
     }
 }

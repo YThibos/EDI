@@ -17,6 +17,7 @@ import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswerRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswered;
+import io.github.ythibos.edi.domain.event.DomainEvent.PrimaryTaskChanging;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceNotDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
@@ -185,7 +186,7 @@ class WakeDigestTextTest {
                 3. fit-lamp: its delivery to the captain's checkout failed: the captain's checkout has uncommitted work in lamp.txt
                 4. fit-lamp was not cleaned up: notes.txt is not committed
                 5. fit-lamp was merged before these commits: b30e15a1c2d3 the worker's words: "HRN-3 Fit the cap", while it is held: decision D58 is open; I raise the decision to deliver them through a follow-up task or discard them once nothing holds it.
-                6. fit-lamp was retired on its own, its branch is delivered to the captain's checkout; tell the captain once, as a done item of the turn report.
+                6. fit-lamp was retired on its own, its branch is delivered to the captain's checkout; tell the captain once, in your reply.
                 """);
     }
 
@@ -197,8 +198,8 @@ class WakeDigestTextTest {
                 0, 1, 0, PRESENT, true);
 
         assertThat(digest.text(delivery)).contains("""
-                1. fit-lamp was retired on its own, its report is filed and the captain's answer authorised its promotion, before its promotion was run; promote it with edi task promote fit-lamp, one ship per slice of its plan, unless you have done so since, and only then tell the captain once, as a done item of the turn report.
-                2. fit-lamp was retired on its own, its report is filed and the scout was promoted to a ship; tell the captain once, as a done item of the turn report.
+                1. fit-lamp was retired on its own, its report is filed and the captain's answer authorised its promotion, before its promotion was run; promote it with edi task promote fit-lamp, one ship per slice of its plan, unless you have done so since, and only then tell the captain once, in your reply.
+                2. fit-lamp was retired on its own, its report is filed and the scout was promoted to a ship; tell the captain once, in your reply.
                 """);
     }
 
@@ -232,6 +233,16 @@ class WakeDigestTextTest {
     }
 
     @Test
+    void tellsThePrimaryWhyATaskItDidItselfIsChangingAgainAndToFinishItAgain() {
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, WakeRule.wakeFor(
+                new PrimaryTaskChanging(LAMP, "its base moved: origin/main moved to c0ffee1"), Actor.CORE).orElseThrow())), 0, 1, 0, PRESENT, true);
+
+        assertThat(digest.text(delivery)).contains("1. fit-lamp, the task you did yourself, is changing again because its base moved: origin/main moved to"
+                + " c0ffee1; if the captain's do-it-yourself word on it is in this session, bring its isolated copy up to date with commits on top, never"
+                + " by rewriting history, then run edi task finish fit-lamp again; otherwise hand it to a worker with edi dispatch fit-lamp.\n");
+    }
+
+    @Test
     void namesEveryKindOfWake() {
         for (WakeKind kind : WakeKind.values()) {
             String text = digest.text(new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(kind, LAMP, null, "detail", RAISED))), 0, 0, 0, PRESENT, true));
@@ -249,13 +260,13 @@ class WakeDigestTextTest {
                 1. fit-lamp: D58 Which lamp? is in the round of decisions due now.
                 2. paint-tower: D59 Which paint? is in the round of decisions due now.
                 Fleet: 3 open decisions, 2 tasks in flight, 0 on the outage hold list.
-                A round of decisions is due: tell the captain in one line that 3 open decisions wait for them in the console, then end the turn with the \
-                turn report; never put them to the captain one by one.
+                A round of decisions is due: tell the captain in one line that 3 open decisions wait for them in the console, then end the turn; never put \
+                them to the captain one by one.
                 """);
     }
 
     @Test
-    void leavesTheRoundOfDecisionsToTheReturnBriefWhileTheCaptainKeepsTheChatQuiet() {
+    void leavesTheRoundOfDecisionsToTheSitrepPageWhileTheCaptainKeepsTheChatQuiet() {
         WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.DECISION_ROUND, LAMP, null, "D58 Which lamp?", null))), 1, 1, 0,
                 PRESENT.quiet(RAISED.plusSeconds(60)), true);
 
@@ -268,8 +279,8 @@ class WakeDigestTextTest {
         WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.DONE, LAMP, WorkerId.first(LAMP), "fitted", null))), 0, 1, 0, quiet, false);
 
         assertThat(digest.text(delivery)).contains("The captain is quiet since 2026-10-16 09:01 UTC, on request: handle these and end"
-                + " the turn with no text for the captain; decisions, failures, blockers and ready drafts reach the captain as notifications and in their"
-                + " return brief.\n"
+                + " the turn with no text for the captain; decisions, failures, blockers and ready drafts reach the captain as notifications and on the"
+                + " sitrep page.\n"
                 + "Handle these, then start edi wait in the background again.\n");
     }
 

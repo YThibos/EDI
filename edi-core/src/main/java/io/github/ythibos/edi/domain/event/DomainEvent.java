@@ -15,6 +15,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
+import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
@@ -52,6 +53,9 @@ public sealed interface DomainEvent {
     }
 
     record TaskNoted(TaskId task, String note) implements DomainEvent {
+    }
+
+    record TaskRetitled(TaskId task, String title) implements DomainEvent {
     }
 
     record TaskHeld(TaskId task, Hold hold) implements DomainEvent {
@@ -223,10 +227,11 @@ public sealed interface DomainEvent {
     record DraftClosed(TaskId task, MergeRequestAddress address) implements DomainEvent {
     }
 
-    record StepsAfterLandingListed(TaskId task, List<String> steps) implements DomainEvent {
+    record StepsAfterLandingListed(TaskId task, List<WrittenStep> steps, List<String> goodToKnow) implements DomainEvent {
 
         public StepsAfterLandingListed {
             steps = List.copyOf(steps);
+            goodToKnow = List.copyOf(goodToKnow);
         }
     }
 
@@ -271,6 +276,9 @@ public sealed interface DomainEvent {
     }
 
     record TaskRetiredOnItsOwn(TaskId task, String reason, boolean promotionOwed) implements DomainEvent {
+    }
+
+    record PrimaryTaskChanging(TaskId task, String because) implements DomainEvent {
     }
 
     record TaskCostRecorded(TaskId task, TaskCost cost) implements DomainEvent {
@@ -380,6 +388,15 @@ public sealed interface DomainEvent {
     }
 
     record TicketUpdateRefused(TaskId task, WorkKey key, String update, String because) implements DomainEvent {
+    }
+
+    record WorkBooked(TaskId task, WorkKey key, long minutes, Instant from, Instant workedUntil) implements DomainEvent {
+    }
+
+    record StoryPushed(TaskId task, WorkKey key, String file) implements DomainEvent {
+    }
+
+    record StoryNotPushed(TaskId task, WorkKey key, String because) implements DomainEvent {
     }
 
     record ResearchQueuedFirst(TaskId task, TaskId research, CategoryId category) implements DomainEvent {

@@ -100,6 +100,17 @@ class ClaudeLayerCommandsTest {
     }
 
     @Test
+    void recordsTheCaptainsWordToDoOneTaskWithoutAWorkerOnTheTaskOrOnNoTask() {
+        edi("", "captain", "said", "--task", "fit-lamp", "--for", "do-it-yourself", "--message", "3");
+        StubCore.Request forTheLamp = core.received();
+        edi("", "captain", "said", "--for", "do-it-yourself", "--message", "4");
+        StubCore.Request forNoTask = core.received();
+
+        assertThat(forTheLamp.body()).isEqualTo("{\"message\":3,\"task\":\"fit-lamp\",\"for\":\"do-it-yourself\"}");
+        assertThat(forNoTask.body()).isEqualTo("{\"message\":4,\"for\":\"do-it-yourself\"}");
+    }
+
+    @Test
     void recordsTheCaptainsWordOnAPlanForEffortAboveHighOnlyWithItsActAndNotWithATask() {
         int recorded = edi("", "captain", "said", "--plan", "EDI-52", "--for", "effort-above-high", "--text", "The plan runs at xhigh.");
         StubCore.Request forThePlan = core.received();
@@ -172,7 +183,7 @@ class ClaudeLayerCommandsTest {
     void showsAndChangesThePersonality() {
         edi("", "personality");
         StubCore.Request shown = core.received();
-        edi("", "personality", "humour", "6", "formality", "8");
+        edi("", "personality", "humour", "2", "formality", "4");
         StubCore.Request changed = core.received();
         edi("", "personality", "plain");
         StubCore.Request preset = core.received();
@@ -180,8 +191,29 @@ class ClaudeLayerCommandsTest {
         assertThat(shown.method()).isEqualTo("GET");
         assertThat(shown.target()).isEqualTo("/api/personality");
         assertThat(changed.target()).isEqualTo("/api/personality");
-        assertThat(changed.body()).isEqualTo("{\"change\":[\"humour\",\"6\",\"formality\",\"8\"]}");
+        assertThat(changed.body()).isEqualTo("{\"change\":[\"humour\",\"2\",\"formality\",\"4\"]}");
         assertThat(preset.body()).isEqualTo("{\"change\":[\"plain\"]}");
+    }
+
+    @Test
+    void keepsListsAndForgetsTheCaptainsExamples() {
+        edi("", "personality", "example", "add", "--said", "Bet the lamp blew because of me ;)", "--fit", "Only if you wired it.",
+                "--trait", "humour", "--trait", "warmth");
+        StubCore.Request kept = core.received();
+        edi("", "personality", "example", "add", "--said", "Kettle on?", "--fit", "Kettle on.", "--trait", "warmth", "--mood", "pleased");
+        StubCore.Request keptInAMood = core.received();
+        edi("", "personality", "example", "list");
+        StubCore.Request listed = core.received();
+        edi("", "personality", "example", "forget", "2");
+        StubCore.Request forgotten = core.received();
+
+        assertThat(kept.target()).isEqualTo("/api/personality/examples");
+        assertThat(kept.body()).isEqualTo("{\"said\":\"Bet the lamp blew because of me ;)\",\"fit\":\"Only if you wired it.\",\"traits\":[\"humour\",\"warmth\"]}");
+        assertThat(keptInAMood.body()).endsWith(",\"mood\":\"pleased\"}");
+        assertThat(listed.method()).isEqualTo("GET");
+        assertThat(listed.target()).isEqualTo("/api/personality/examples");
+        assertThat(forgotten.method()).isEqualTo("POST");
+        assertThat(forgotten.target()).isEqualTo("/api/personality/examples/2/forget");
     }
 
     @Test
@@ -197,7 +229,7 @@ class ClaudeLayerCommandsTest {
     }
 
     @Test
-    void launchesThePrimaryWithItsSettingsAloneSoTheAnchorRidesOnThem() {
+    void launchesThePrimaryWithItsSettingsAndTheNameOfItsTmuxSessionSoTheAnchorRidesOnThem() {
         PrimaryLaunch launch = PrimaryLaunch.read("""
                 session: edi-261017-0930
                 directory: /home/example/.edi
@@ -207,7 +239,7 @@ class ClaudeLayerCommandsTest {
 
         assertThat(launch.session()).isEqualTo("edi-261017-0930");
         assertThat(launch.launchKey()).isEqualTo("launch-key-of-the-primary");
-        assertThat(launch.claude()).containsExactly("claude", "--settings", "/home/example/.edi/state/primary/settings.json");
+        assertThat(launch.claude()).containsExactly("claude", "--settings", "/home/example/.edi/state/primary/settings.json", "--name", "edi-261017-0930");
     }
 
     @Test
@@ -258,6 +290,21 @@ class ClaudeLayerCommandsTest {
         assertThat(asked).isZero();
         assertThat(answered).isEqualTo(2);
         assertThat(annotated).isEqualTo(2);
+    }
+
+    @Test
+    void letsThePrimaryWriteAFileWhileTheCoreIsDownSoItCanRepairWhatKeepsTheCoreDown() throws IOException {
+        core.stopAnswering();
+
+        List<Integer> written = List.of("Write", "Edit", "MultiEdit", "NotebookEdit").stream()
+                .map(tool -> edi("{\"tool_name\":\"" + tool + "\",\"tool_input\":{\"file_path\":\"" + home.resolve("config/machine.yaml") + "\"}}",
+                        "hook", "pre-tool-use"))
+                .toList();
+        int read = edi("{\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"" + home.resolve("config/machine.yaml") + "\"}}", "hook", "pre-tool-use");
+
+        assertThat(written).containsOnly(0);
+        assertThat(read).isEqualTo(2);
+        assertThat(Files.readString(home.resolve("state/rules-fired.jsonl"))).contains("a file write went ahead while");
     }
 
     @Test

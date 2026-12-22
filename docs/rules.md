@@ -19,6 +19,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `guard.merge` | `MergingCommands` | Only the captain merges (I-03). |
 | `guard.skipped-hooks` | `SkippedHooks` | git's commit-msg and pre-push checks are never skipped. |
 | `guard.outside-isolated-copy` | `GuardToolCall` | A worker writes only inside its isolated copy and its task directory (I-07). |
+| `guard.primary-project-change` | `ProjectChanges` | The primary changes no project itself, unless the captain's word lets it do one task itself; every other project change is a worker's, made in its own isolated copy. |
 | `guard.claude-settings` | `SettingsWrites` | A worker never writes its copy's Claude Code settings, which hold the hooks that guard it. |
 | `guard.reviewer-reads-only` | `ReadingPrograms` | A reviewer only reads: it writes no file, changes no repository and no forge, and fixes nothing it judges. |
 | `guard.secret` | `GuardToolCall`, `SecretReads` | Secret files and forge tokens are never read or printed (I-32). |
@@ -29,7 +30,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `guard.edi-wait-not-alone` | `LoneWaits` | edi wait runs alone, never piped, redirected or sent to the background. |
 | `guard.wake-stream-outside-monitor` | `LoneWaits` | The primary's wake stream runs only under the Monitor tool, where its lines are read. |
 | `guard.unreadable-command` | `ShellGuard` | A shell command the guard cannot read is refused rather than let through. |
-| `guard.core-unreachable` | `HookCommand` | A tool call the guard cannot check is refused, except the plain edi calls and dialogs that bring the core back. |
+| `guard.core-unreachable` | `HookCommand` | A tool call the guard cannot check is refused, except the plain edi calls, dialogs and file writes that bring the core back. |
 | `hook.stop-with-unread-inbox` | `WorkerHooks` | A worker does not stop while a message in its inbox is unread. |
 | `hook.turn-end-with-work-pending` | `PrimaryHooks` | The primary's turn does not end while a wake or its own work is pending. |
 | `hook.not-taken` | `HookCommand` | A hook the core cannot take is reported to Claude Code, never dropped in silence. |
@@ -43,11 +44,11 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `request.valid` | `ApiRefusals` | A request to the core carries every value it needs, well formed. |
 | `authority.captains-word` | `CaptainsGo`, `CaptainsWordEvidence` | Destructive and irreversible acts wait for the captain's word (I-06). |
 | `authority.typed-words` | `CaptainMessages`, `CaptainsWordEvidence` | Only words the captain typed in a known primary session count as the captain's word. |
-| `task.stage` | `AddTask`, `DiscardWork`, `PromoteScout`, `StageTransitions`, `Task` | A task moves only along the stages its kind allows. |
+| `task.stage` | `AddTask`, `DiscardWork`, `FinishTaskItself`, `PromoteScout`, `StageTransitions`, `Task` | A task moves only along the stages its kind allows. |
 | `task.hold` | `DropTask`, `Hold`, `Holds`, `RecoverFromOutage`, `RelaunchWorker`, `Task` | A task waits until each of its holds is released and each of its decisions answered, and no hold replaces another. |
 | `task.intake` | `AddTask`, `NewTask`, `ProjectRegistry` | A new task names a registered project and an id never used before. |
 | `task.plan-intake` | `AddPlan` | A plan is known by an umbrella key no other plan has, and works on no more slices at once than its project. |
-| `task.work-key` | `AdoptForkTask`, `DispatchTask`, `GitHubIssuesTracker`, `NoTracker`, `Task`, `TaskKeys`, `TicketProposals`, `TrackedProject` | A task books its work on one key of its project's tracker. |
+| `task.work-key` | `AdoptForkTask`, `GitHubIssuesTracker`, `NoTracker`, `Task`, `TaskBranches`, `TaskKeys`, `TicketProposals`, `TrackedProject` | A task books its work on one key of its project's tracker. |
 | `task.dispatched` | `LaunchWorker`, `StartValidation`, `WorkerContext`, `WorkerDetailQuery`, `WorkerLookup`, `WrittenBriefQuery` | A task's worker, brief and copy exist only once it is dispatched. |
 | `decision.answered-once` | `ArmBoard`, `Decision` | A decision is answered once, and a new question is a new decision. |
 | `decision.captain-voice` | `CaptainVoice` | What reaches the captain speaks in outcomes, not in internal labels (I-22). |
@@ -55,11 +56,11 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `decision.ticket-choice` | `TicketProposal`, `TicketProposals` | The captain's ticket choice is one of the options offered. |
 | `decision.ticked-when-dealt-with` | `TickACall` | An entry leaves the captain's list only when ticked, and is ticked only once it no longer waits. |
 | `dispatch.waits-met` | `DispatchTask` | A task is dispatched only once each task it waits for is merged or landed, as its wait names. |
-| `dispatch.one-project` | `AdoptForkTask`, `DispatchTask` | A worker works in the isolated copy of exactly one project. |
+| `dispatch.one-project` | `AdoptForkTask`, `TaskBranches` | A worker works in the isolated copy of exactly one project. |
 | `dispatch.category` | `DispatchTask` | A dispatch names a category from the dispatch rules. |
 | `dispatch.mechanical-shape` | `Dispatch`, `DispatchTask`, `ExpectedChange` | A mechanical task states its exact change and its project names the verify command it is checked by. |
 | `dispatch.protected-files` | `ExpectedChange` | A mechanical task never edits a protected file. |
-| `dispatch.branch-kind` | `DispatchTask` | A branch is of a kind its project takes. |
+| `dispatch.branch-kind` | `TaskBranches` | A branch is of a kind its project takes. |
 | `dispatch.isolated-copy` | `IsolatedCopies` | A worker is launched only in an isolated copy of its project's clone, on its own branch. |
 | `dispatch.away-worker-cap` | `AwayLimit` | While the captain is away no more workers run than when they left. |
 | `dispatch.research-first` | `ResearchBeforeImplementation` | Implementation after research waits for the research's written plan. |
@@ -67,7 +68,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `dispatch.brief-length` | `BriefLength` | A brief stays within its line budget. |
 | `dispatch.clone-current` | `CloneRefreshes` | Follow-up work starts from a clone that holds the merge it follows. |
 | `worker.live` | `Worker`, `WorkerLookup` | A command reaches only a known worker that is not retired. |
-| `worker.one-worker-per-task` | `WorkerPlaces` | One worker serves a task at a time. |
+| `worker.one-worker-per-task` | `DispatchTask`, `WorkerPlaces` | One worker serves a task at a time. |
 | `worker.relaunch-stopped-first` | `LaunchWorker`, `RelaunchWorker` | A worker is relaunched only once its session stopped and nothing else holds its copy. |
 | `worker.own-process-signalled` | `StopWorker` | Only a worker's recorded process is signalled. |
 | `worker.launch-hooks-intact` | `LocalHooks` | A worker launches only where no local setting can switch off or redirect its hooks. |
@@ -108,10 +109,10 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `board.answer` | `BoardAnswer`, `SettleBoardAnswers` | A board's answer settles a decision only when it answers that decision's card. |
 | `spark.shape` | `CatchSpark`, `Spark` | A spark says its idea, about one task or one registered project at most. |
 | `spark.sorted-once` | `Spark`, `SparkSorting` | A spark is sorted once, and a dropped spark says why. |
-| `tracker.configured` | `JiraProjects`, `JiraTracker`, `KeysFile`, `NoWorkflow`, `TrackedProject`, `TrackerSettings`, `Trackers` | A tracker is reached only with the settings and keys this machine names for it. |
-| `tracker.answered` | `JiraCalls`, `JiraTracker`, `NothingFound`, `WalkTicket` | A tracker call that is refused or finds nothing is reported, never taken as done. |
-| `tracker.ticket-update` | `FollowTickets`, `TicketProposals` | A ticket update the tracker refuses is recorded, and the work goes on without it. |
-| `tracker.text-clean` | `PlainlyWordedTracker` | Text written to a project's tracker never carries internal vocabulary. |
+| `tracker.configured` | `EdiNativeTracker`, `GitHubIssuesTracker`, `JiraProjects`, `JiraTracker`, `KeysFile`, `NoWorkflow`, `TrackedProject`, `TrackerSettings`, `Trackers` | A tracker is reached only with the settings and keys this machine names for it. |
+| `tracker.answered` | `JiraCalls`, `JiraTracker`, `NothingFound`, `TicketWalk` | A tracker call that is refused or finds nothing is reported, never taken as done. |
+| `tracker.ticket-update` | `PushStory`, `RefusedTicketUpdates`, `TicketProposals` | A ticket update the tracker refuses is recorded, and the work goes on without it. |
+| `tracker.text-clean` | `DispatchTask`, `PlainlyWordedTracker`, `TitleVocabulary` | Text written to a project's tracker never carries internal vocabulary. |
 | `wake.one-wake-stream` | `StreamPoll`, `WaitController`, `WaitForWakes`, `WakeStreams` | The primary session has exactly one live wake stream. |
 | `wake.wait-read` | `WaitCommand` | edi wait runs only where its output is read. |
 | `memory.budget` | `DailyMemoryCheck`, `MemoryController` | The memory loaded at start stays within its token budget, with no heading twice. |

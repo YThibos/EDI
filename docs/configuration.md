@@ -16,7 +16,7 @@ Everything that differs between machines or people lives in the EDI home, never 
 | `projects/<name>` | a project's clone, unless its registry entry names another |
 | `worktrees/<project>/<task-id>` | a task's isolated copy |
 | `data/tasks/<task-id>/` | a task's brief and report |
-| `state/` | the core's port, token, lock, logs and activity ledger, and the commit the installed build was built from |
+| `state/` | the core's port, token, lock, logs and activity ledger, the visor the captain's terminal shows ([core-lifecycle](decisions/core-lifecycle.md)), and the commit the installed build was built from |
 | `.claude/skills/` | the skills `ops/install.sh` links in |
 
 The session-start digest lists any of the machine profile, the personal configuration, the registry, the dispatch rules, the craftsmanship rules and the three startup memory files that the home still lacks.
@@ -33,6 +33,7 @@ The session-start digest lists any of the machine profile, the personal configur
 - `notify.windowsToast: true` raises Windows notifications while the captain is quiet or away.
 - `presence.calendar: outlook` turns presence quiet during a meeting in the classic Outlook calendar (see [Memory and presence](memory-and-presence.md)).
 - `console.openSitrepAtSessionStart` opens the console's sitrep page in the browser at every new primary session, on by default; `false` switches it off, and `edi up --no-board` switches it off for one start, whatever the profile says (see [The console and research boards](console-and-boards.md)).
+- `console.wslDistribution` names the WSL distribution the core runs in, for the `file://wsl.localhost/<distribution>/<path>` address a step's "copy as address" button copies; without it the console takes WSL's `WSL_DISTRO_NAME`, and with neither it copies the plain Linux `file://<path>` address.
 
 ## The project registry
 
@@ -44,12 +45,13 @@ A project's entry names:
 - its `delivery`, `draft-review` (the default) or `local-branch` with a `captainCheckout` (see [Delivery](delivery.md));
 - its `tracker`, `{ kind: jira|edi|github|none, projectKey: KEY }`;
 - its `login`, the Claude login its workers run on, `default` when the entry names none (see [Claude logins](#claude-logins));
+- `storyDirectory`, the directory of its repository that holds its story files, which a merged task's ticket takes its description from when the tracker is JIRA ([trackers-and-time](trackers-and-time.md));
 - `production`, the branch its released work reaches, which `edi tracker drift` compares its Done tickets with ([trackers-and-time-booking](decisions/trackers-and-time-booking.md));
 - `craftRules: true` when its briefs carry the craftsmanship rules;
 - `nativeBuild`, the command of its local native build, when its briefs say when a change needs one ([local-native-builds](decisions/local-native-builds.md));
 - `ciRuns: false` when its forge's CI does not run, so its validation pipeline runs skip the CI step as well as the rebase step every run skips ([pipeline-steps](decisions/pipeline-steps.md)), and EDI's own validation reads no check before it marks the request ready ([validation-checks](decisions/validation-checks.md));
 - `quickChecks`, the command of its fast checks, which EDI's own validation runs in its Verify stage where the project's CI runs ([validations](decisions/validations.md));
-- `validation`, who validates its changes: `no-mistakes` (the default), `shadow`, where EDI also validates each head a no-mistakes run validates and only records the outcome, or `edi` ([validations](decisions/validations.md)).
+- `validation`, who validates its changes: `no-mistakes` (the default), `shadow`, where EDI also validates each head a no-mistakes run validates and only records the outcome, or `edi`, where the worker runs `edi validate` in place of the pipeline and EDI's own validation is the one of record ([validations](decisions/validations.md)).
 
 A project keeps the rules EDI's reviewer judges its changes by in its own repository, in `.edi/review.md`, one `##` section per set of path globs or `Everywhere` ([validation-reviewer](decisions/validation-reviewer.md)).
 
@@ -113,15 +115,19 @@ An effort in the file is `low`, `medium` or `high`; only the captain's word reco
 
 `config/personal.yaml` holds the address word EDI uses for the captain and the presence settings: `presence.autoQuietAfter` (PT15M; PT0S never turns quiet on silence, while a meeting still does), `presence.quietBatch` (PT30M) and `presence.calendarIgnore`, the calendar entries that never mark a meeting.
 
-Its `edi-personality:` section holds the personality EDI speaks with: humour, formality, verbosity, warmth, directness, initiative, depth, enthusiasm and flavour, each from 0 to 10, and under `demo:` the levels a demo overrides ([personality](decisions/personality.md)).
-A scale the section leaves out takes its Balanced level, and a demo override left out is formality 7, humour 3, verbosity 5 and flavour 7.
+Its `edi-personality:` section holds the personality EDI speaks with: humour, formality, verbosity, warmth, directness, initiative, depth, enthusiasm and flavour, each from 1 to 5 with 3 the middle, and under `demo:` the levels a demo overrides ([personality](decisions/personality.md)).
+A scale the section leaves out takes its Balanced level, and a demo override left out is formality 4, humour 3, verbosity 3 and flavour 4.
 Without the section EDI speaks Balanced and offers the presets in the next session.
+Its `examples:` list keeps the captain's own exchanges that landed well, each with `said`, the captain's line, `fit`, the reply that fit it, `traits`, the scales it shows, `mood`, a mood of `edi-personality`'s catalogue or none, and `added`, the day it was kept; the primary adds one when the captain praises a reply, at most 20 per trait, and the hook shows one now and then.
 `edi personality` shows the personality, and `/personality` changes it in the primary session, as the console's personality desk does ([console-and-boards](console-and-boards.md)); the core rewrites only the section and keeps the rest of the file as written.
 
 ```sh
-edi personality                           # the personality, the address word and the bad-news levels
-edi personality humour 2 formality 10     # changes two scales and keeps the change
+edi personality                           # the levels in sentences and a table, the address word and how bad news is worded
+edi personality humour 2 formality 5      # changes two scales and keeps the change
 edi personality plain                     # chooses a preset: balanced, plain or demo
+edi personality example add --said 'Bet the lamp blew because of me ;)' --fit 'Only if you wired it. The fuse log names a power spike.' --trait humour
+edi personality example list              # the examples in the order kept, with the count per trait
+edi personality example forget 3          # forgets the third
 ```
 
 ## The memory files

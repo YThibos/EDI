@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -14,9 +15,14 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.WrittenStep;
+import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.Worker;
+import io.github.ythibos.edi.testing.MachineFixture;
+import io.github.ythibos.edi.testing.Stages;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
@@ -57,7 +63,7 @@ class DoneNeedsItsDeliveryNoteTest {
 
     @Test
     void acceptsADoneWhoseNoteNumbersItsStepsAfterTheMerge() throws IOException {
-        writeTheNote("## After the merge\n\n1. Run the simulator script on the test server.\n2. Restart the gateway.\n");
+        writeTheNote("## After the merge\n\n1. Do: Run the simulator script on the test server.\n2. Test: Restart the gateway and check that it answers.\n");
 
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");
 
@@ -86,6 +92,68 @@ class DoneNeedsItsDeliveryNoteTest {
         writeTheNote("## After the merge\n\nNone.\n");
 
         assertThat(report()).isInstanceOf(Refusal.class).hasMessageContaining("holds the line `None.`");
+    }
+
+    @Test
+    void refusesADoneWhoseStepsBreakTheRuleNamingEveryStepItsRuleAndARewriteInOneAnswer() throws IOException {
+        home.storing(List.of(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3")));
+        home.events().record(new StepsAfterLandingListed(new TaskId("hang-lamp"), List.of(WrittenStep.unmarked("Restart the gateway on the test server.")),
+                List.of()), Actor.CORE, home.clock().now());
+        writeTheNote("""
+                ## After the merge
+
+                1. Run the simulator script on the test server.
+                2. Do: Run the scripts listed above on the server.
+                3. Do: `docs/notes/the-store`
+                4. Do: Read docs/notes/the-store.md before the restart.
+                5. Do: Follow the checks in [the checks](#checks) on the desktop.
+                6. Test: Run the simulator script on the test server.
+                7. Do: restart the gateway on the test   server.
+                8. Do: Run `edi up` on the desktop so the core loads the new store.
+                """);
+
+        assertThat(report()).isInstanceOf(Refusal.class).hasMessageContainingAll(
+                "step 1 after the merge opens with neither `Test:` nor `Do:`, so write `Do: Run the simulator script on the test server.`",
+                "step 2 after the merge points elsewhere with `above`, so name in the step itself what it points at",
+                "step 3 after the merge has fewer than 4 words outside code spans and links, so say the act in a sentence",
+                "step 4 after the merge names `docs/notes/the-store.md` outside a link, so link to the document with a link that opens",
+                "step 5 after the merge links to `#checks`, which no heading of this note has, so link to one of the note's headings, `#after-the-merge`",
+                "step 6 after the merge repeats step 1, so drop it",
+                "step 7 after the merge repeats the open step `step:hang-lamp:1` of another slice of its ticket, or on an evergreen key another task on that key, so drop it")
+                .message().doesNotContain("step 8");
+        assertThat(home.eventTypesOf(LAMP)).endsWith("DeliveryRefused");
+    }
+
+    @Test
+    void acceptsADoneWhoseStepsStandOnTheirOwnWithAChecklistAndNotesApart() throws IOException {
+        writeTheNote("""
+                ## After the merge
+
+                1. Test: Open each page and check that it follows the dark theme:
+                   - the sitrep page;
+                   - the board page.
+                2. Do: Run `edi up` on the desktop so the core loads the new store.
+
+                ## Good to know after the merge
+
+                - The laptop needs nothing, since the theme ships with the core.
+                """);
+
+        home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");
+
+        assertThat(home.deliveries().of(LAMP)).isPresent();
+    }
+
+    @Test
+    void refusesADoneRepeatingAnOpenStepOfAnotherTaskOnItsEvergreenKey() throws IOException {
+        home.writing("config/machine.yaml", MachineFixture.LAPTOP.profile().replace("tooling: SVC-2", "tooling: HRN-3"));
+        home.storing(List.of(Stages.retired(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3"), TestHome.START)));
+        home.events().record(new StepsAfterLandingListed(new TaskId("hang-lamp"), List.of(WrittenStep.unmarked("Restart the gateway on the test server.")),
+                List.of()), Actor.CORE, home.clock().now());
+        writeTheNote("## After the merge\n\n1. Do: restart the gateway on the test   server.\n");
+
+        assertThat(report()).isInstanceOf(Refusal.class).hasMessageContaining(
+                "step 1 after the merge repeats the open step `step:hang-lamp:1` of another slice of its ticket, or on an evergreen key another task on that key");
     }
 
     private Throwable report() {

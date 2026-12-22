@@ -84,6 +84,11 @@ class EdiVocabularyTest {
     }
 
     @Test
+    void readsALongRunOfCapitalsWithoutFindingACode() {
+        assertThat(EdiVocabulary.findIn("the title", "A".repeat(100_000) + "!")).isEmpty();
+    }
+
+    @Test
     void namesEachLineOfAText() {
         assertThat(EdiVocabulary.findInLines(RequestText.DESCRIPTION, "Fits the lamp.\nAs the captain asked in D58 A.\n"))
                 .extracting(TextFinding::place)

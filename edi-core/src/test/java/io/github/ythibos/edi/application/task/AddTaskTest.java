@@ -124,6 +124,14 @@ class AddTaskTest {
     }
 
     @Test
+    void refusesATitleCarryingInternalVocabularySinceItBecomesTheCommentOfItsWorklogs() {
+        assertThatThrownBy(() -> home.addTask().add(ship("lamp-review", "Fit the lamp the captain chose"), Actor.PRIMARY))
+                .isInstanceOf(Refusal.class)
+                .hasMessageStartingWith("A task's title becomes the comment of the worklogs booked on its ticket, and in it \"captain\" is internal vocabulary; write \"developer\" instead.");
+        assertThat(home.tasks().contains(new TaskId("lamp-review"))).isFalse();
+    }
+
+    @Test
     void needsTheProjectOfAShipOrScoutButNotOfACaptainItem() {
         NewTask projectless = new NewTask(new TaskId("drift"), new Intake(TaskKind.SCOUT, "Look around", List.of(), null, null, List.of(), null, null), "");
 

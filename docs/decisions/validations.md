@@ -26,10 +26,18 @@ The plan's wording, the native quick build "when `NativeImageInput` says the cha
 `PinnedWorktrees` keeps the pinned worktree while a running stage reads it, Review or Verify, so the reviewer judges the same commit in it ([validation-reviewer](validation-reviewer.md)), and a validation superseded before it resumes goes through the queue once more, so its worktree is discarded.
 `ValidationQueue` runs one Verify at a time on the machine, on its own virtual thread, and `SupervisionRound` hands it every running validation whose Verify stage still runs in every round, so after a core start a stage a stop cut short runs again only the commands without a recorded exit.
 A validation settles once every stage has finished, Verify and the reviewer's Review ([validation-reviewer](validation-reviewer.md)), a validation of record's BaseSync before them, and, on a validation of a `draft-review` ship of a project with a forge, Publish, which starts once every other stage passed ([validation-publish](validation-publish.md)), then Checks, which starts once Publish passed ([validation-checks](validation-checks.md)), and fails when any stage failed; a validation of record also carries its review round and scope, and its findings take the worker's answers ([validation-fix-loop](validation-fix-loop.md)).
-A shadow validation only records: it moves no stage, refuses no done and sends the worker nothing, and briefs do not change.
+A shadow validation only records: it moves no stage, refuses no done and sends the worker nothing, and its project's briefs keep the no-mistakes call.
+On a project set to `edi`, a validation of record is the task's pipeline run for the stored stage ([task-lifecycle](task-lifecycle.md)): its start moves a DELIVERED or READY task to CHANGING because its head is validated again (`ChangeCause.HEAD_VALIDATED_AGAIN`), the done is refused while it runs, and the READY guard reads it as passed only at the request's head (`RunsOfRecord`, `Validation.stillChanges`).
+Before a `draft-review` ship's first validation of record, its run of record is `NoValidationYet`, which reads as not passed: READY waits for a validation of the request's head, and the done is refused with "no validation of record has passed yet: run `edi validate`", so neither a task in flight when its project moves to `edi` nor a request opened by hand reaches READY without EDI's pass.
+The resume handover, `edi task show`, the worker detail, the request chip of the task links and the sitrep's activity read the run of record too, and each takes its words from it (`RunOfRecord`): on a project set to `edi` the validation's number, whether it runs, passed or failed and its stages at work or failing, such as "validation Review and Verify" in the sitrep, or that no validation has run yet, and never a no-mistakes run left from before the cut-over.
+There the brief gives `edi validate` in place of the no-mistakes call ([worker-brief](worker-brief.md)), EDI neither observes nor configures no-mistakes for the project (`ObservePipelines`, `BriefFacts.deliversThroughNoMistakes`), and a worker waiting on its running validation is never stale ([supervision](supervision.md)).
+When a validation of record passes, its worker is told in its inbox, after the ready mark when it published, so it knows its done is due (`PassedMessage`, `ValidationToTheWorker`).
+A project moves to `edi` by its registry entry alone, one project at a time after its shadow period, and moves back the same way; the setting decides, so a task whose project falls back reads its no-mistakes run again.
 
 ## Why
 
+Making the validation of record the stage's pipeline run, rather than a second state beside it, keeps one answer to where a task is, and every guard the stage already had applies to EDI's own pipeline unchanged.
+Deciding the run of record from the project's setting, not from which runs exist, keeps no-mistakes one setting away as the fallback.
 A stored record with its evidence lets a later slice judge a done, resume a stage after a stop and answer the captain without running anything again.
 Running in shadow beside no-mistakes compares the two on real changes before any project depends on the new pipeline.
 A worktree pinned at the head checks exactly the commit validated, while the worker keeps changing its copy.
@@ -43,6 +51,8 @@ The native quick build runs on every head because the blind spot of a judgement 
 - Running the checks in the worker's own copy - the worker may change it while the checks run, so the evidence would not belong to one commit.
 - Running the publish check as a child `edi` process - it needs the core's publication targets, and a child process would run a second time against the same core.
 - Letting validations run their checks at once - two full builds on one machine slow each other more than they gain.
+- Reading whichever of a task's runs started last as its run of record - a project that falls back to no-mistakes would still be held by the validation it left.
+- Steering the worker when its own validation moves its task to CHANGING - it started that validation itself, so the steer would only tell it what it just did.
 - Deciding the native quick build from the changed paths - the rejected path classifier, blind to the reflection-bound types the build exists to catch.
 - Leaving the native quick build out of Verify until a later stage can judge it - a check recorded as not run is weaker evidence than the captain's quality bar accepts.
 
@@ -51,11 +61,13 @@ The native quick build runs on every head because the blind spot of a judgement 
 - Good: every head a shadow project's pipeline validates gets EDI's own evidence beside no-mistakes' result, at no risk to the delivery.
 - Good: the record, the events and the queue are what the reviewer, the fix loop and the cut-over build on.
 - Bad: a shadow project runs its checks twice per head, once in no-mistakes and once in EDI, so its machine spends twice the build time.
+- Good: on a project set to `edi`, a request reads ready for review only once EDI's own validation passed at its head, through the same guards as before.
+- Bad: on a project set to `edi`, the worker's done waits until its validation has passed, after the Checks stage on a request EDI publishes, so the worker idles while CI runs.
 - Bad: the native quick build runs on every Verify of a project whose CI does not run and that registers one, a quick native build per head even when the change cannot reach the image.
 
 ## When to revisit
 
-When a project is cut over from no-mistakes to `edi`, or when its native quick builds per head cost more than its machine can give.
+When EDI's own repository moves to `edi` after its shadow deliveries, when a validation of record proves weaker than the no-mistakes run it replaces, or when a project's native quick builds per head cost more than its machine can give.
 
 ## How we got here
 
@@ -65,3 +77,6 @@ When a project is cut over from no-mistakes to `edi`, or when its native quick b
 - 02/12/2026: a validation of record starts with BaseSync, carries its review round and scope, takes the worker's answers to its findings, and starts another round on a head it failed at ([validation-fix-loop](validation-fix-loop.md), EDI-146).
 - 04/12/2026: a validation whose other stages passed ends with the Publish stage ([validation-publish](validation-publish.md), EDI-147).
 - 07/12/2026: a validation that publishes ends with the Checks stage, and the pinned worktree goes once no running stage reads it ([validation-checks](validation-checks.md), EDI-148).
+- 07/12/2026: on a project set to `edi` a validation of record became the task's pipeline run for the stored stage, the brief gives `edi validate`, and the worker is told when its validation passed; the shadow had not run, so the captain chose to build the cut-over behind the setting and to move EDI's own repository to `edi` only after ten shadow deliveries and their comparison (D173 A, EDI-149).
+- 07/12/2026: the end-to-end test session of Verify, for projects that opt in (Q3 A), moved out of the cut-over into an item of its own ahead of slice 7, where the choice of where it runs and what it may run is made (D174 C, EDI-149).
+- 07/12/2026: on a project set to `edi`, a task with no validation of record reads as not passed rather than passed, and the handover, the task and worker details, the task links and the sitrep show the validation of record in place of the stored no-mistakes run (EDI-149).

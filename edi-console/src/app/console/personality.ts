@@ -2,6 +2,9 @@ export type Scale = 'humour' | 'formality' | 'verbosity' | 'warmth' | 'directnes
 
 export type Levels = Record<Scale, number>;
 
+export const LOWEST_LEVEL = 1;
+export const HIGHEST_LEVEL = 5;
+
 export interface PersonalityShown {
   address: string;
   chosen: boolean;
@@ -25,6 +28,10 @@ export const SCALES: readonly { scale: Scale; name: string }[] = [
   { scale: 'enthusiasm', name: 'Enthusiasm' },
   { scale: 'flavour', name: "Ship's flavour" },
 ];
+
+export function shareOfTheRange(level: number): number {
+  return (level - LOWEST_LEVEL) / (HIGHEST_LEVEL - LOWEST_LEVEL);
+}
 
 export function sameLevels(one: Levels, other: Levels): boolean {
   return SCALES.every(({ scale }) => one[scale] === other[scale]);

@@ -10,9 +10,9 @@ import io.github.ythibos.edi.domain.tracker.SprintPlacement;
 import io.github.ythibos.edi.domain.tracker.Ticket;
 import io.github.ythibos.edi.domain.tracker.TicketContext;
 import io.github.ythibos.edi.domain.tracker.TicketDraft;
-import io.github.ythibos.edi.domain.tracker.TicketMove;
 import io.github.ythibos.edi.domain.tracker.TicketWalk;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
+import io.github.ythibos.edi.domain.tracker.Worklog;
 
 public interface Tracker {
 
@@ -24,13 +24,13 @@ public interface Tracker {
 
     void fill(WorkKey key, TicketDraft draft);
 
+    void describe(WorkKey key, String description);
+
     Ticket verified(WorkKey key);
 
     Optional<Ticket> found(WorkKey key);
 
     Optional<String> browseAddressOf(WorkKey key);
-
-    TicketMove transition(WorkKey key, String target);
 
     TicketWalk walk(WorkKey key, String target);
 
@@ -39,4 +39,6 @@ public interface Tracker {
     SprintPlacement addToCurrentSprint(WorkKey key);
 
     void link(WorkKey key, String title, String url);
+
+    void book(WorkKey key, Worklog worklog);
 }

@@ -1,4 +1,4 @@
-import { Routes } from '@angular/router';
+import { Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 
 import { LandedView } from './landed/landed-view';
 import { SignInPage } from './sign-in/sign-in-page';
@@ -14,7 +14,7 @@ export const routes: Routes = [
     title: 'SITREP · EDI',
     children: [
       { path: '', children: [] },
-      { path: 'task/:id', component: TaskPanel },
+      { matcher: taskPanelAddress, component: TaskPanel },
     ],
   },
   { path: 'fleet', component: EmptyView, title: 'FLEET · EDI', data: { view: 'Fleet', shows: 'the workers, my health and the usage' } },
@@ -23,3 +23,11 @@ export const routes: Routes = [
   { path: 'login', component: SignInPage, title: 'Sign in · EDI' },
   { path: '**', redirectTo: '' },
 ];
+
+export function taskPanelAddress(segments: UrlSegment[]): UrlMatchResult | null {
+  const [task, id, tab, ...beyond] = segments;
+  if (task?.path !== 'task' || !id || beyond.length) {
+    return null;
+  }
+  return { consumed: segments, posParams: tab ? { id, tab } : { id } };
+}

@@ -18,8 +18,8 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -37,7 +37,6 @@ import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.worker.WorkerTokens;
-import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.branch.BranchKind;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
@@ -59,6 +58,7 @@ import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.domain.worker.WorkerLaunch;
 import io.github.ythibos.edi.domain.worker.WorkerWindow;
+import io.github.ythibos.edi.testing.ExampleHome;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.InstalledPrograms;
 import io.github.ythibos.edi.testing.Intakes;
@@ -98,7 +98,9 @@ class ApiTest {
     static void prepareTheHome() throws IOException {
         Files.createDirectories(home.resolve("config"));
         Files.writeString(home.resolve("config/projects.yaml"), Intakes.REGISTRY);
-        Files.writeString(home.resolve("config/machine.yaml"), "claude:\n  logins:\n    second: { configDirectory: " + home.resolve("logins/second") + " }\n");
+        Files.writeString(home.resolve("config/dispatch-rules.json"), ExampleHome.file("config/dispatch-rules.json"));
+        Files.writeString(home.resolve("config/machine.yaml"), "workers:\n  models:\n    - id: claude-opus-5-5\n    - id: claude-sonnet-5-5\n"
+                + "    - id: claude-haiku-5-5\n      ignoresEffort: true\nclaude:\n  logins:\n    second: { configDirectory: " + home.resolve("logins/second") + " }\n");
         for (Path login : List.of(home.resolve("claude-home/.claude"), home.resolve("logins/second"))) {
             Files.createDirectories(login);
             Files.writeString(login.resolve(CREDENTIALS), "{\"stand-in\":\"for the test only\"}\n");
@@ -351,7 +353,7 @@ class ApiTest {
     }
 
     @Test
-    void rendersTheSitrepForTheCallersPaneAndTheTurnReportWithOnlyWhatNeedsTheCaptain() throws Exception {
+    void rendersTheSitrepForTheCallersPane() throws Exception {
         UUID primary = UUID.randomUUID();
         primaryHook(primary, "session-start", "{}");
         primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Paint the buoy.\"}");
@@ -359,22 +361,14 @@ class ApiTest {
         String number = post("/api/tasks/api-buoy/decision", """
                 {"title":"Which buoy colour?","context":"","options":[{"key":"A","text":"Red"}],"recommend":{"key":"A","why":"it shows"}}""", TEXT)
                 .body().strip();
-        HttpResponse<String> sitrep = get("/api/report?paneWidth=90", TEXT);
-        turnItemsInSession(primary, """
-                {"done":[{"projects":["harness"],"text":"Painted the buoy"}],"next":[],"tasks":{}}""");
-        HttpResponse<String> report = turnReportInSession(primary);
+        HttpResponse<String> sitrep = send(inSession(primary, "/api/report?paneWidth=90", TEXT).GET());
         HttpResponse<String> asJson = get("/api/report", JSON);
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
 
         assertThat(sitrep.statusCode()).isEqualTo(200);
         assertThat(sitrep.body().lines().findFirst().orElseThrow()).startsWith("╔══ NEEDS YOUR DECISION ══ ").hasSize(88);
-        assertThat(sitrep.body()).contains("\nDONE THIS TURN  (0)\n", "  Nothing finished this turn\n", "\nONGOING  (");
-        assertThat(report.statusCode()).isEqualTo(200);
-        assertThat(report.body().lines().findFirst().orElseThrow()).startsWith("╔══ NEEDS YOUR DECISION ══ ").hasSize(120);
-        assertThat(report.body()).contains("║  %-6sWhich buoy colour?\n".formatted(number), "║        » Recommended: A - it shows\n",
-                "\nDONE THIS TURN  (1)\n───────────────────\n  harness           • Painted the buoy\n")
-                .doesNotContain("ONGOING", "PARKED", "BACKLOG", "NEXT", "Nothing finished this turn");
-        assertThat(asJson.body()).contains("\"fleet\":{", "\"turn\":{\"done\":[]", "\"width\":{\"columns\":120}");
+        assertThat(sitrep.body()).contains("║  %-6sWhich buoy colour?\n".formatted(number), "\nONGOING  (").doesNotContain("THIS TURN", "\nNEXT\n");
+        assertThat(asJson.body()).contains("\"fleet\":{", "\"width\":{\"columns\":120}").doesNotContain("\"turn\"");
     }
 
     @Test
@@ -384,66 +378,7 @@ class ApiTest {
     }
 
     @Test
-    void carriesTheItemsRecordedInTheSessionsTurnIntoItsSitrep() throws Exception {
-        UUID primary = UUID.randomUUID();
-        primaryHook(primary, "session-start", "{}");
-        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Moor the buoy.\"}");
-        HttpResponse<String> recorded = turnItemsInSession(primary, """
-                {"done":[{"projects":["harness"],"text":"Moored the buoy"}],"next":[],"tasks":{}}""");
-        HttpResponse<String> sitrep = send(inSession(primary, "/api/report", TEXT).GET());
-        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
-
-        assertThat(recorded.body()).isEqualTo("Recorded. This turn's report holds 1 done item and 0 next items; the stop hook shows it, unless your reply names each item.\n");
-
-        assertThat(sitrep.statusCode()).isEqualTo(200);
-        assertThat(sitrep.body().lines().findFirst().orElseThrow()).startsWith("╔══ NEEDS YOUR DECISION ══ ").hasSize(120);
-        assertThat(sitrep.body()).contains("\nDONE THIS TURN  (1)\n───────────────────\n  harness           • Moored the buoy\n", "\nONGOING  (")
-                .doesNotContain("Nothing finished this turn");
-    }
-
-    @Test
-    void countsATurnsRewordedTasksInItsAcknowledgement() throws Exception {
-        UUID primary = UUID.randomUUID();
-        primaryHook(primary, "session-start", "{}");
-        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Reword the anchor.\"}");
-        HttpResponse<String> recorded = turnItemsInSession(primary, """
-                {"tasks":{"api-anchor":{"text":"Weigh the anchor"}}}""");
-        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
-
-        assertThat(recorded.body())
-                .isEqualTo("Recorded. This turn's report holds 0 done items, 0 next items and 1 reworded task; the stop hook shows it, unless your reply names each item.\n");
-    }
-
-    @Test
-    void drawsADecisionCardInFullInTheTurnItIsRaisedAndOnOneLineInTheTurnsAfter() throws Exception {
-        UUID primary = UUID.randomUUID();
-        primaryHook(primary, "session-start", "{}");
-        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Ask me about the bell.\"}");
-        post("/api/tasks", "{\"id\":\"api-bell\",\"kind\":\"captain\",\"title\":\"Choose the bell\"}", TEXT);
-        String number = post("/api/tasks/api-bell/decision", """
-                {"title":"Which bell?","context":"","options":[{"key":"A","text":"Brass"},{"key":"B","text":"Iron"}],"recommend":{"key":"A","why":"it rings"}}""",
-                TEXT).body().strip();
-        String raisedTurn = turnReportInSession(primary).body();
-        String raisedTurnAgain = turnReportInSession(primary).body();
-        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Carry on.\"}");
-        String laterTurn = turnReportInSession(primary).body();
-        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
-
-        assertThat(raisedTurn).contains("║  %-6sWhich bell?\n".formatted(number), "║        (A)  Brass\n", "║        » Recommended: A - it rings\n");
-        assertThat(raisedTurnAgain).isEqualTo(raisedTurn);
-        assertThat(laterTurn).contains("║  %-6sWhich bell? » Recommended: A - Brass\n".formatted(number)).doesNotContain("(A)  Brass", "it rings");
-    }
-
-    @Test
-    void refusesAMalformedTurnOrParameterInOnePlainSentence() throws Exception {
-        UUID primary = UUID.randomUUID();
-        primaryHook(primary, "session-start", "{}");
-        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Moor the buoy.\"}");
-        assertRefusal(turnItemsInSession(primary, "{\"done\":[{\"text\":\"x\"}],\"extra\":1}"), 400, "The turn takes only done, next and tasks, not extra.");
-        assertRefusal(turnItemsInSession(primary, "[]"), 400, "The turn is one JSON object with done, next and tasks.");
-        assertRefusal(post("/api/turn", "{\"done\":[{\"text\":\"x\"}]}", TEXT), 403, "edi turn records the items of the primary's own turn, so it runs inside"
-                + " its Claude Code session, which names itself in CLAUDE_CODE_SESSION_ID.");
-        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+    void refusesAMalformedParameterInOnePlainSentence() throws Exception {
         assertRefusal(get("/api/report?paneWidth=wide", TEXT), 400, "The call's paneWidth parameter cannot be wide.");
         assertRefusal(get("/api/backlog?ready=maybe", TEXT), 400, "The call's ready parameter cannot be maybe.");
     }
@@ -583,6 +518,46 @@ class ApiTest {
     }
 
     @Test
+    void letsThePrimaryChangeTheIsolatedCopyOfATaskItTookOnTheCaptainsWordUntilTheSessionEnds() throws Exception {
+        FixtureRepository.initialise(Files.createDirectories(home.resolve("upstream/garden"))).write("README.md", "Garden.\n").commit("Start the garden")
+                .clonedInto(home.resolve("projects/garden"));
+        post("/api/tasks", "{\"id\":\"api-latch\",\"kind\":\"ship\",\"projects\":[\"garden\"],\"title\":\"Fit the latch\",\"key\":\"EDI-12\",\"base\":\"main\"}",
+                TEXT);
+        Path copy = home.resolve("worktrees/garden/api-latch");
+        String edit = "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"" + copy.resolve("latch.txt") + "\"},\"cwd\":\"" + copy + "\"}";
+        String cloneEdit = "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"" + home.resolve("projects/garden/latch.txt") + "\"},\"cwd\":\"/tmp\"}";
+        UUID primary = UUID.randomUUID();
+        primaryHook(primary, "session-start", "{}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Fit the latch yourself, EDI.\"}");
+
+        HttpResponse<String> takenWithoutTheWord = takeInSession(primary, "api-latch");
+        captainSaidInSession(primary, "{\"message\":1,\"task\":\"api-latch\",\"for\":\"do-it-yourself\"}");
+        HttpResponse<String> beforeTheTaking = primaryHook(primary, "pre-tool-use", edit);
+        HttpResponse<String> taken = takeInSession(primary, "api-latch");
+        HttpResponse<String> onTheWord = primaryHook(primary, "pre-tool-use", edit);
+        HttpResponse<String> inTheClone = primaryHook(primary, "pre-tool-use", cloneEdit);
+        HttpResponse<String> finishedEarly = send(inSession(primary, "/api/tasks/api-latch/finish", TEXT).POST(BodyPublishers.noBody()));
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+        UUID next = UUID.randomUUID();
+        primaryHook(next, "session-start", "{}");
+        HttpResponse<String> inTheNextSession = primaryHook(next, "pre-tool-use", edit);
+        primaryHook(next, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+        putAt(new TaskId("api-latch"), TaskStage.DROPPED);
+
+        assertThat(takenWithoutTheWord.statusCode()).isEqualTo(409);
+        assertThat(takenWithoutTheWord.body()).contains("do-it-yourself");
+        assertThat(beforeTheTaking.body()).contains("\"permissionDecision\":\"deny\"",
+                "The guard refuses a change to the isolated copy of api-latch under the rule guard.primary-project-change", "edi task take");
+        assertThat(taken.statusCode()).isEqualTo(200);
+        assertThat(taken.body()).startsWith("Took api-latch for the primary to do itself on the captain's word, in the isolated copy " + copy
+                + " on feature/EDI-12;").contains("edi task finish api-latch");
+        assertThat(onTheWord.statusCode()).isEqualTo(204);
+        assertThat(inTheClone.body()).contains("\"permissionDecision\":\"deny\"", "a change to the project garden");
+        assertThat(finishedEarly.statusCode()).isEqualTo(409);
+        assertThat(inTheNextSession.body()).contains("\"permissionDecision\":\"deny\"", "guard.primary-project-change");
+    }
+
+    @Test
     void refusesAWorkerAndThePrimaryTheCredentialsOfEveryClaudeLogin() throws Exception {
         String worker = workerTokenFor("api-credentials");
         UUID primary = UUID.randomUUID();
@@ -657,6 +632,7 @@ class ApiTest {
 
         HttpResponse<String> heard = primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Spark: a tide clock on the harbour wall\"}");
         HttpResponse<String> plain = primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Carry on with the lamp.\"}");
+        HttpResponse<String> notice = primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"<task-notification>The lamp is fitted.</task-notification>\"}");
         HttpResponse<String> caught = send(inSession(primary, "/api/sparks", TEXT).header("Content-Type", JSON)
                 .POST(BodyPublishers.ofString("{\"text\":\"Log the lamp's hours\\nper night\",\"project\":\"harness\"}")));
         HttpResponse<String> fromTheTerminal = post("/api/sparks", "{\"text\":\"A spare bulb\",\"task\":\"api-spark\"}", TEXT);
@@ -673,10 +649,11 @@ class ApiTest {
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
         primaryHook(standby, "session-end", "{\"reason\":\"prompt_input_exit\"}");
 
-        assertThat(new JsonMapper().readTree(heard.body()).path("hookSpecificOutput").path("additionalContext").asString())
-                .isEqualTo("The captain's message is a spark: you caught it as spark 1, focused on the task api-spark, and it waits for the weekly"
-                        + " gardening. Acknowledge it in one line and carry on with the work in hand; do not act on the idea itself.");
-        assertThat(plain.statusCode()).isEqualTo(204);
+        assertThat(digestIn(heard))
+                .startsWith("The captain's message is a spark: you caught it as spark 1, focused on the task api-spark, and it waits for the weekly"
+                        + " gardening. Acknowledge it in one line and carry on with the work in hand; do not act on the idea itself.\nYour voice in this reply: ");
+        assertThat(digestIn(plain)).startsWith("Your voice in this reply: humour - ").endsWith("a status report is not bad news.");
+        assertThat(notice.statusCode()).isEqualTo(204);
         assertThat(caught.statusCode()).isEqualTo(201);
         assertThat(caught.body()).isEqualTo("Caught spark 2 from the primary, focused on the project harness; it waits for the weekly gardening.\n");
         assertThat(fromTheTerminal.body()).isEqualTo("Caught spark 3 from the captain, focused on the task api-spark; it waits for the weekly gardening.\n");
@@ -718,7 +695,7 @@ class ApiTest {
         assertThat(new JsonMapper().readTree(started.body()).path("hookSpecificOutput").path("additionalContext").asString())
                 .startsWith("EDI session-start digest\n")
                 .contains("\nThis session is the primary: ")
-                .contains("\nPersonality: ", "\nAddress word \"Commander\": ", "\nBad news: humour 0, ")
+                .contains("\nPersonality: ", "\nAddress word \"Commander\": ", "\nBad news is ")
                 .contains("\nThe console's sitrep page is open in the captain's browser at " + uri("/") + ".\n");
         assertThat(refused.statusCode()).isEqualTo(403);
         assertThat(refused.body()).startsWith("This session is standby: the captain typed last in another EDI session");
@@ -726,49 +703,91 @@ class ApiTest {
     }
 
     @Test
-    void showsTheTurnReportOnceAsTheStopHooksOwnMessageAndNeverAsksForAPaste() throws Exception {
+    void tellsTheSparkAndNamesTheRepairWhenThePersonalConfigurationIsUnreadable() throws Exception {
+        Path personal = home.resolve("config/personal.yaml");
+        Optional<String> kept = Files.exists(personal) ? Optional.of(Files.readString(personal)) : Optional.empty();
         UUID primary = UUID.randomUUID();
-        primaryHook(primary, "session-start", "{\"source\":\"startup\"}");
-        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"What did the anchor survey say?\"}");
-        turnItemsInSession(primary, "{\"done\":[{\"projects\":[\"harness\"],\"text\":\"Read the anchor survey\"}]}");
-        turnItemsInSession(primary, "{\"next\":[{\"projects\":[\"harness\"],\"text\":\"Weigh the anchor at dawn\"}]}");
+        primaryHook(primary, "session-start", "{}");
+        Files.writeString(personal, "edi-personality:\n  humour: 6\n");
 
-        HttpResponse<String> shown = primaryHook(primary, "stop", "{\"stop_hook_active\":false,\"last_assistant_message\":\"The survey is read.\"}");
-        HttpResponse<String> again = primaryHook(primary, "stop", "{\"stop_hook_active\":false,\"last_assistant_message\":\"The survey is read.\"}");
+        HttpResponse<String> heard;
+        try {
+            heard = primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Spark: a tide clock on the harbour wall\"}");
+        } finally {
+            if (kept.isPresent()) {
+                Files.writeString(personal, kept.get());
+            } else {
+                Files.delete(personal);
+            }
+        }
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
 
-        assertThat(shown.statusCode()).isEqualTo(200);
-        JsonNode answer = new JsonMapper().readTree(shown.body());
-        assertThat(answer.has("decision")).isFalse();
-        assertThat(answer.has("reason")).isFalse();
-        assertThat(answer.path("systemMessage").asString())
-                .contains("\nDONE THIS TURN  (1)\n───────────────────\n  harness           • Read the anchor survey\n",
-                        "\nNEXT\n────\n  harness           • Weigh the anchor at dawn\n");
-        assertThat(again.statusCode()).isEqualTo(204);
+        assertThat(heard.statusCode()).isEqualTo(200);
+        assertThat(digestIn(heard)).startsWith("The captain's message is a spark: ").contains("\nYour voice cannot be read, so tell the captain")
+                .endsWith("write a level from 1 to 5 there, or remove the levels from the edi-personality section, keeping its examples, to start from Balanced.");
     }
 
     @Test
-    void endsAReplyThatNamesEveryOpenDecisionWithoutTheBoxAndDrawsItsCardInFullInTheNextBoxShown() throws Exception {
-        String decision = """
-                {"title":"Which lamp?","context":"","options":[{"key":"A","text":"LED"},{"key":"B","text":"A tallow candle"}],"recommend":{"key":"A","why":"it lasts"}}""";
-        String bellDecision = """
-                {"title":"Which bell?","context":"","options":[{"key":"A","text":"Brass"},{"key":"B","text":"Iron"}],"recommend":{"key":"A","why":"it rings"}}""";
-        post("/api/tasks", "{\"id\":\"api-named-lamp\",\"kind\":\"captain\",\"title\":\"Choose the lamp\"}", TEXT);
-        post("/api/tasks", "{\"id\":\"api-named-bell\",\"kind\":\"captain\",\"title\":\"Choose the bell\"}", TEXT);
+    void endsATurnThatRaisedADecisionWithoutAReportBox() throws Exception {
         UUID primary = UUID.randomUUID();
         primaryHook(primary, "session-start", "{\"source\":\"startup\"}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"What did the anchor survey say?\"}");
+        post("/api/tasks", "{\"id\":\"api-survey\",\"kind\":\"captain\",\"title\":\"Choose the anchorage\"}", TEXT);
+        post("/api/tasks/api-survey/decision", """
+                {"title":"Which anchorage?","context":"","options":[{"key":"A","text":"The north bay"}],"recommend":{"key":"A","why":"it shelters"}}""", TEXT);
 
-        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Ask me about the lamp.\"}");
-        String lamp = post("/api/tasks/api-named-lamp/decision", decision, TEXT).body().strip();
-        HttpResponse<String> named = primaryHook(primary, "stop", "{\"last_assistant_message\":\"" + openDecisionNumbers() + " are yours.\"}");
-        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"And the bell?\"}");
-        String bell = post("/api/tasks/api-named-bell/decision", bellDecision, TEXT).body().strip();
-        HttpResponse<String> unnamed = primaryHook(primary, "stop", "{\"last_assistant_message\":\"The bell is yours.\"}");
+        HttpResponse<String> present = primaryHook(primary, "stop", "{\"stop_hook_active\":false,\"last_assistant_message\":\"The survey is read.\"}");
+        post("/api/presence", "{\"mode\":\"quiet\"}", TEXT);
+        HttpResponse<String> quiet = primaryHook(primary, "stop", "{\"stop_hook_active\":false,\"last_assistant_message\":\"\"}");
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
 
-        assertThat(named.statusCode()).isEqualTo(204);
-        assertThat(unnamed.statusCode()).isEqualTo(200);
-        assertThat(new JsonMapper().readTree(unnamed.body()).path("systemMessage").asString()).contains("NEEDS YOUR DECISION", lamp, bell, "A tallow candle");
+        assertThat(present.statusCode()).isEqualTo(204);
+        assertThat(present.body()).isEmpty();
+        assertThat(quiet.statusCode()).isEqualTo(204);
+        assertThat(quiet.body()).isEmpty();
+    }
+
+    @Test
+    void addsNoReturnBriefToTheCaptainsMessageAfterQuietOrAway() throws Exception {
+        UUID primary = UUID.randomUUID();
+        primaryHook(primary, "session-start", "{\"source\":\"startup\"}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"/afk Carry on with the lamp.\"}");
+        post("/api/tasks", "{\"id\":\"api-return\",\"kind\":\"captain\",\"title\":\"Choose the lamp\"}", TEXT);
+        post("/api/tasks/api-return/decision", """
+                {"title":"Which lamp?","context":"","options":[{"key":"A","text":"LED"}],"recommend":{"key":"A","why":"it lasts"}}""", TEXT);
+
+        post("/api/presence", "{\"mode\":\"quiet\"}", TEXT);
+        HttpResponse<String> afterQuiet = primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Back from the meeting.\"}");
+        send(inSession(primary, "/api/presence", TEXT).header("Content-Type", JSON)
+                .POST(BodyPublishers.ofString("{\"mode\":\"away\",\"mandate\":\"Carry on with the lamp.\"}")));
+        HttpResponse<String> afterAway = primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Back from lunch.\"}");
+        HttpResponse<String> presence = get("/api/presence", JSON);
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(digestIn(afterQuiet)).startsWith("Your voice in this reply: ").doesNotContain("Which lamp?");
+        assertThat(digestIn(afterAway)).startsWith("Your voice in this reply: ").doesNotContain("Which lamp?");
+        assertThat(presence.body()).contains("\"mode\":\"present\"");
+    }
+
+    @Test
+    void refusesTheStopWhileWorkIsInFlightAndNoWakeStreamIsLive() throws Exception {
+        UUID primary = UUID.randomUUID();
+        primaryHook(primary, "session-start", "{\"source\":\"startup\"}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Watch the lamp.\"}");
+        TaskId unwatched = new TaskId("api-unwatched");
+        post("/api/tasks", "{\"id\":\"api-unwatched\",\"kind\":\"ship\",\"projects\":[\"harness\"],\"title\":\"Fit the lamp\",\"key\":\"HRN-3\"}", TEXT);
+        putAt(unwatched, TaskStage.WORKING);
+
+        HttpResponse<String> held = primaryHook(primary, "stop", "{\"stop_hook_active\":false,\"last_assistant_message\":\"The lamp is in hand.\"}");
+        putAt(unwatched, TaskStage.RETIRED);
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(held.statusCode()).isEqualTo(200);
+        JsonNode answer = new JsonMapper().readTree(held.body());
+        assertThat(answer.path("decision").asString()).isEqualTo("block");
+        assertThat(answer.path("reason").asString())
+                .isEqualTo("Work is in flight and no wake stream is live: start edi wait --follow alone with the Monitor tool, then stop.");
+        assertThat(answer.has("systemMessage")).isFalse();
     }
 
     @Test
@@ -844,18 +863,52 @@ class ApiTest {
     void showsAndKeepsThePersonalityTheCaptainChooses() throws Exception {
         String worker = workerTokenFor("api-personality");
 
-        HttpResponse<String> changed = post("/api/personality", "{\"change\":[\"humour\",\"2\",\"formality\",\"10\"]}", TEXT);
+        HttpResponse<String> changed = post("/api/personality", "{\"change\":[\"humour\",\"2\",\"formality\",\"5\"]}", TEXT);
         HttpResponse<String> shown = get("/api/personality", TEXT);
-        HttpResponse<String> unknown = post("/api/personality", "{\"change\":[\"humour\",\"8\",\"for\",\"now\"]}", TEXT);
+        HttpResponse<String> unknown = post("/api/personality", "{\"change\":[\"humour\",\"4\",\"for\",\"now\"]}", TEXT);
         HttpResponse<String> byAWorker = send(as(worker, "/api/personality", TEXT).header("Content-Type", JSON)
                 .POST(BodyPublishers.ofString("{\"change\":[\"plain\"]}")));
 
-        assertThat(changed.body()).startsWith("Personality: humour 2, formality 10, verbosity 5,").contains("\nAddress word \"Commander\": almost always");
+        assertThat(changed.body()).startsWith("Personality: you speak at these levels;").contains("\nAddress word \"Commander\": almost always",
+                "\n| humour | 2 | ", "\n| formality | 5 | ");
         assertThat(shown.body()).isEqualTo(changed.body());
-        assertThat(Files.readString(home.resolve("config/personal.yaml"))).contains("edi-personality:\n  humour: 2\n  formality: 10\n");
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).contains("edi-personality:\n  humour: 2\n  formality: 5\n");
         assertRefusal(unknown, 400, "for is not a personality scale; the scales are humour, formality, verbosity, warmth, directness, initiative, depth,"
                 + " enthusiasm, flavour.");
         assertThat(byAWorker.statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void keepsTheCaptainsExamplesThroughALevelChangeShowsOneOnAMessageInItsMoodAndTellsEachChange() throws Exception {
+        String worker = workerTokenFor("api-examples");
+        UUID primary = UUID.randomUUID();
+        String lamp = "{\"said\":\"Bet the lamp blew because of me ;)\",\"fit\":\"Only if you wired it. The fuse log names a spike.\","
+                + "\"traits\":[\"humour\",\"warmth\"]}";
+        primaryHook(primary, "session-start", "{}");
+
+        HttpResponse<String> kept = post("/api/personality/examples", lamp, TEXT);
+        HttpResponse<String> keptAgain = post("/api/personality/examples", lamp, TEXT);
+        post("/api/personality", "{\"change\":[\"humour\",\"2\",\"formality\",\"5\"]}", TEXT);
+        HttpResponse<String> listed = get("/api/personality/examples", TEXT);
+        HttpResponse<String> shown = primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Did the kettle trip the fuse too? ;)\"}");
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+        HttpResponse<String> byAWorker = send(as(worker, "/api/personality/examples", TEXT).GET());
+        HttpResponse<String> unknown = post("/api/personality/examples", "{\"said\":\"Lamp?\",\"fit\":\"Lamp.\",\"traits\":[\"wit\"]}", TEXT);
+        HttpResponse<String> forgotten = post("/api/personality/examples/1/forget", "{}", TEXT);
+        HttpResponse<String> forgottenAgain = post("/api/personality/examples/1/forget", "{}", TEXT);
+
+        assertThat(kept.body()).isEqualTo("Kept as a humour and warmth example: humour 1 of 20, warmth 1 of 20.\n");
+        assertRefusal(keptAgain, 400, "This exchange is kept already, as example 1.");
+        assertThat(listed.body()).startsWith("The captain's examples (1)\n1. humour and warmth, teasing, kept on ")
+                .contains("\n   said: \"Bet the lamp blew because of me ;)\"\n");
+        assertThat(shown.body()).contains("One of the captain's own exchanges in this mood, a register to match and never a line to repeat:");
+        assertThat(byAWorker.statusCode()).isEqualTo(403);
+        assertRefusal(unknown, 400, "wit is not a personality scale; the scales are humour, formality, verbosity, warmth, directness, initiative, depth,"
+                + " enthusiasm, flavour.");
+        assertThat(forgotten.body()).isEqualTo("Forgot example 1, \"Bet the lamp blew because of me ;)\": humour 0 of 20, warmth 0 of 20.\n");
+        assertRefusal(forgottenAgain, 400, "No example of the captain's is kept, so there is no example 1 to forget.");
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).contains("edi-personality:\n  humour: 2\n  formality: 5\n")
+                .doesNotContain("examples:");
     }
 
     @Test
@@ -1049,11 +1102,34 @@ class ApiTest {
         assertRefusal(withoutTheWordForIt, 409, "To run one task above high, the effort ceiling, you need the captain's word on api-beacon in this session"
                 + " recorded for it: record it with edi captain said --task api-beacon --for effort-above-high --message <n>,"
                 + " or have the captain choose a dialog option that opens with effort-above-high and names api-beacon and no other task.");
-        assertRefusal(forAnotherAct, 400, "The captain's word is recorded for effort-above-high alone, not drop.");
+        assertRefusal(forAnotherAct, 400, "The captain's word is recorded for effort-above-high or do-it-yourself, not drop.");
         assertRefusal(forTheHome, 400, "The captain's word for effort-above-high is on one task or on one plan.");
         assertRefusal(withoutAReason, 400, "An override of the dispatch rules records the captain's reason for it.");
         assertRefusal(beyondTheHarness, 400, "Effort is low, medium or high, and high is the ceiling, so not ultra;"
                 + " only the captain's word for one task lifts that task to xhigh or max.");
+    }
+
+    @Test
+    void recordsTheCaptainsWordToDoOneTaskWithoutAWorkerOnTheTaskOrOnNoTaskButNeverOnAPlan() throws Exception {
+        post("/api/tasks", "{\"id\":\"api-hinge\",\"kind\":\"ship\",\"projects\":[\"harness\"],\"title\":\"Oil the hinge\",\"key\":\"HRN-9\"}", TEXT);
+        post("/api/plans", """
+                {"key":"HRN-70","title":"Light the quay","project":"harness","report":"docs/research/HRN-70-plan.md","decision":"D45",
+                 "capacity":1,"slices":[{"number":1,"title":"Fit the quay lamp","category":"implementation","key":"HRN-71"}]}""", TEXT);
+        UUID primary = UUID.randomUUID();
+        primaryHook(primary, "session-start", "{}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Oil the hinge yourself, EDI.\"}");
+
+        HttpResponse<String> onTheTask = captainSaidInSession(primary, "{\"message\":1,\"task\":\"api-hinge\",\"for\":\"do-it-yourself\"}");
+        HttpResponse<String> onNoTask = captainSaidInSession(primary, "{\"message\":1,\"for\":\"do-it-yourself\"}");
+        HttpResponse<String> onAPlan = captainSaidInSession(primary, "{\"message\":1,\"plan\":\"HRN-70\",\"for\":\"do-it-yourself\"}");
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(onTheTask.statusCode()).isEqualTo(200);
+        assertThat(onTheTask.body()).isEqualTo("Recorded the captain's word to do api-hinge without a worker, until it is done or dropped or this session ends:"
+                + " \"Oil the hinge yourself, EDI.\"\n");
+        assertThat(onNoTask.body()).isEqualTo("Recorded the captain's word to do the work it names without a worker, for this session:"
+                + " \"Oil the hinge yourself, EDI.\"\n");
+        assertRefusal(onAPlan, 400, "The captain's word for do-it-yourself is on one task or on none, never on a plan.");
     }
 
     @Test
@@ -1101,6 +1177,11 @@ class ApiTest {
         return send(inSession(session, "/api/captain/said", TEXT).header("Content-Type", JSON).POST(BodyPublishers.ofString(said)));
     }
 
+    private static HttpResponse<String> takeInSession(UUID session, String task) throws Exception {
+        return send(inSession(session, "/api/tasks/" + task + "/take", TEXT).header("Content-Type", JSON)
+                .POST(BodyPublishers.ofString("{\"category\":\"implementation\"}")));
+    }
+
     private static HttpResponse<String> dispatchInSession(UUID session, String task, String effort, String reason) throws Exception {
         String body = "{\"category\":\"research\",\"overrideModel\":\"claude-opus-5-5\",\"overrideEffort\":\"" + effort + "\""
                 + (reason == null ? "" : ",\"reason\":\"" + reason + "\"") + "}";
@@ -1114,19 +1195,6 @@ class ApiTest {
 
     private static HttpResponse<String> answerInSession(UUID session, String number, String answer) throws Exception {
         return send(inSession(session, "/api/decisions/" + number + "/answer", TEXT).header("Content-Type", JSON).POST(BodyPublishers.ofString(answer)));
-    }
-
-    private static HttpResponse<String> turnReportInSession(UUID session) throws Exception {
-        return send(inSession(session, "/api/report", TEXT).header("Content-Type", JSON).POST(BodyPublishers.ofString("{}")));
-    }
-
-    private String openDecisionNumbers() throws Exception {
-        return get("/api/decisions?open=true", TEXT).body().lines().map(line -> line.split("\\s+")[0]).filter(DecisionNumber::isWritten)
-                .collect(Collectors.joining(", "));
-    }
-
-    private static HttpResponse<String> turnItemsInSession(UUID session, String items) throws Exception {
-        return send(inSession(session, "/api/turn", TEXT).header("Content-Type", JSON).POST(BodyPublishers.ofString(items)));
     }
 
     private static HttpRequest.Builder waitIn(UUID session) throws IOException {

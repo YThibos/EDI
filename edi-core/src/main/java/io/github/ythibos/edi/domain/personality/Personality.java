@@ -8,9 +8,9 @@ import java.util.stream.Collectors;
 
 public record Personality(Map<Scale, Level> levels) {
 
-    private static final Level BAD_NEWS_FLAVOUR_CEILING = Level.of(3);
-    private static final Level BAD_NEWS_DIRECTNESS_FLOOR = Level.of(7);
-    private static final Level BAD_NEWS_VERBOSITY_FLOOR = Level.of(3);
+    private static final Level BAD_NEWS_FLAVOUR_CEILING = Level.of(2);
+    private static final Level BAD_NEWS_DIRECTNESS_FLOOR = Level.of(4);
+    private static final Level BAD_NEWS_VERBOSITY_FLOOR = Level.of(2);
 
     public Personality {
         EnumMap<Scale, Level> everyScale = new EnumMap<>(Scale.class);
@@ -38,13 +38,13 @@ public record Personality(Map<Scale, Level> levels) {
         return new Personality(overridden);
     }
 
-    public Personality forBadNews() {
-        return overriddenBy(new PersonalityOverride(Map.of(
+    public PersonalityOverride forBadNews() {
+        return new PersonalityOverride(Map.of(
                 Scale.HUMOUR, Level.LOWEST,
                 Scale.ENTHUSIASM, Level.LOWEST,
                 Scale.FLAVOUR, levelOf(Scale.FLAVOUR).atMost(BAD_NEWS_FLAVOUR_CEILING),
                 Scale.DIRECTNESS, levelOf(Scale.DIRECTNESS).atLeast(BAD_NEWS_DIRECTNESS_FLOOR),
-                Scale.VERBOSITY, levelOf(Scale.VERBOSITY).atLeast(BAD_NEWS_VERBOSITY_FLOOR))));
+                Scale.VERBOSITY, levelOf(Scale.VERBOSITY).atLeast(BAD_NEWS_VERBOSITY_FLOOR)));
     }
 
     public Addressing addressing() {

@@ -7,12 +7,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.landing.AfterTheMergedHead;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.project.ProjectName;
 
@@ -25,7 +27,7 @@ class TaskTest {
     private static final DecisionNumber D58 = new DecisionNumber(58);
     private static final DecisionNumber D59 = new DecisionNumber(59);
     private static final Hold.OpenDecision DECISION = new Hold.OpenDecision(D58, "Which lamp?", AT);
-    private static final StageTrigger.DoneReported DONE = new StageTrigger.DoneReported(List.of(), List.of(), List.of(), false, List.of(), true);
+    private static final StageTrigger.DoneReported DONE = new StageTrigger.DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), true);
 
     @Test
     void entersTheQueueWithItsNotes() {
@@ -154,7 +156,7 @@ class TaskTest {
 
     @Test
     void retiresOnceItsLandedWorkIsCleanedUp() {
-        Task merged = moved(moved(moved(ship(), dispatch()), DONE), new StageTrigger.RequestMerged("7e23dd8", List.of()));
+        Task merged = moved(moved(moved(ship(), dispatch()), DONE), new StageTrigger.RequestMerged("7e23dd8", AfterTheMergedHead.NOTHING));
         Task landed = moved(merged, new StageTrigger.LandingObserved(true, List.of()));
 
         Task cleaned = moved(landed, new StageTrigger.CleanUp(Set.of(), false, StageTrigger.CleanUp.BY_HAND));

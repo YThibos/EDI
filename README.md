@@ -86,6 +86,7 @@ In the primary session the captain also types these commands, each a skill of th
 /demo [off]                hold present through automatic and calendar quiet for a demo; off ends it
 /stow                      curate the captain's memory within its startup budget
 /personality [settings]    show the personality EDI speaks with, or change it to a preset or new levels
+/personality keep          keep an exchange of the captain's as an example; examples lists them, forget <n> drops one
 /update                    update EDI itself
 ```
 
@@ -148,6 +149,7 @@ EDI stands on the ideas and the work of others.
 - [firstmate](https://github.com/kunchenguid/firstmate), the open-source agent harness whose fork was EDI's predecessor.
   EDI is a full rewrite of that fork, keeping the operating model it taught - one conversational interface, explicit authority, refusal over guessing, never losing unlanded work, and durable records - and none of its code.
 - [TOON](https://github.com/toon-format/toon), the format Lavish prints its results in; EDI reads it with its own small reader.
+- EDI of the [Mass Effect](https://www.ea.com/games/mass-effect) games, by [BioWare](https://www.bioware.com), and the team that wrote and voiced her, the inspiration for EDI's name and for the tone of her personality: a calm machine voice, formal words and a dry joke delivered straight.
 
 ### Tools EDI drives
 

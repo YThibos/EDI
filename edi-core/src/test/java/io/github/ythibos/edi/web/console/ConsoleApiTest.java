@@ -38,6 +38,7 @@ import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.PipelineReviewStore;
 import io.github.ythibos.edi.adapter.store.TaskCostStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
+import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.worker.WorkerTokens;
 import io.github.ythibos.edi.domain.branch.BranchKind;
 import io.github.ythibos.edi.domain.branch.BranchName;
@@ -95,6 +96,9 @@ class ConsoleApiTest {
 
     @Autowired
     private RecordingBrowser browser;
+
+    @Autowired
+    private DeliveryNotesQuery deliveryNotes;
 
     @BeforeAll
     static void prepareTheHome() throws IOException {
@@ -330,9 +334,10 @@ class ConsoleApiTest {
         HttpResponse<String> week = send(HttpRequest.newBuilder(uri("/week")).GET());
         HttpResponse<String> landed = send(HttpRequest.newBuilder(uri("/landed")).GET());
         HttpResponse<String> task = send(HttpRequest.newBuilder(uri("/task/fit-lamp")).GET());
+        HttpResponse<String> taskTab = send(HttpRequest.newBuilder(uri("/task/fit-lamp/report")).GET());
 
-        assertThat(Stream.of(fleet, week, landed, task).map(HttpResponse::body)).allSatisfy(body -> assertThat(body).contains("<app-root></app-root>"));
-        Stream.of(console, signIn, fleet, week, landed, task).forEach(page -> {
+        assertThat(Stream.of(fleet, week, landed, task, taskTab).map(HttpResponse::body)).allSatisfy(body -> assertThat(body).contains("<app-root></app-root>"));
+        Stream.of(console, signIn, fleet, week, landed, task, taskTab).forEach(page -> {
             assertThat(page.statusCode()).isEqualTo(200);
             assertThat(page.headers().firstValue("Cache-Control")).contains("no-cache");
             assertThat(page.headers().firstValue("Last-Modified")).isEmpty();
@@ -468,7 +473,7 @@ class ConsoleApiTest {
         String cookie = signedInCookie();
         String worker = workerTokenFor("cave-map");
         Path report = Files.createDirectories(home.resolve("data/tasks/cave-map")).resolve("report.md");
-        Files.writeString(report, "# The caves\n\nThree *dry* chambers.\n\n<script>alert(1)</script>\n");
+        Files.writeString(report, "# The caves\n\nThree *dry* chambers.\n\n<script>alert(1)</script>\n\n## After the `merge`\n\n## After the `merge`\n");
 
         HttpResponse<String> shown = send(withTheCookie("/api/tasks/cave-map/pages/report", cookie).header("Accept", "text/html").GET());
         HttpResponse<String> toThePrimary = send(withTheHomeToken("/api/tasks/cave-map/pages/report", "text/html").GET());
@@ -478,12 +483,59 @@ class ConsoleApiTest {
         assertThat(shown.statusCode()).isEqualTo(200);
         assertThat(shown.headers().firstValue("Content-Type")).hasValueSatisfying(type -> assertThat(type).startsWith("text/html"));
         assertThat(shown.headers().firstValue("Content-Security-Policy")).hasValueSatisfying(policy -> assertThat(policy).startsWith("default-src 'none'"));
-        assertThat(shown.body()).contains("<title>cave-map report · EDI</title>", "<h1>The caves</h1>", "<p>Three <em>dry</em> chambers.</p>",
+        assertThat(shown.body()).contains("<title>cave-map report · EDI</title>", "<h1 id=\"the-caves\">The caves</h1>",
+                "<h2 id=\"after-the-merge\">", "<h2 id=\"after-the-merge-1\">", "<p>Three <em>dry</em> chambers.</p>",
                 "&lt;script&gt;alert(1)&lt;/script&gt;").doesNotContain("<script>");
         assertThat(toThePrimary.statusCode()).isEqualTo(200);
         assertThat(noBrief.statusCode()).isEqualTo(404);
         assertThat(noBrief.body()).isEqualTo("cave-map has no brief yet.\n");
         assertThat(toTheWorker.statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void givesEachHeadingOfAServedNoteTheAnchorItsDeliveryNoteNames() throws Exception {
+        String cookie = signedInCookie();
+        post(withTheHomeToken("/api/tasks", TEXT), "{\"id\":\"cave-notes\",\"kind\":\"scout\",\"projects\":[\"harness\"],\"title\":\"Note the caves\"}");
+        String written = "# Evidence from [the _first_ run](https://ci.example.org/7)\n\n## The _quick_ build\n\n## Evidence ##\n\n## The `snake_case` lamp\n\n"
+                + "## Changes to _config.yml\n\n## \\_raw\\_\n\n## Press <kbd>Ctrl</kbd>\n\nEvidence\n--------\n\n  ## Indented lamp\n\n> ## Quoted lamp\n\n## Evidence\n";
+        Files.writeString(Files.createDirectories(home.resolve("data/tasks/cave-notes")).resolve("report.md"), written);
+
+        HttpResponse<String> shown = send(withTheCookie("/api/tasks/cave-notes/pages/report", cookie).header("Accept", "text/html").GET());
+
+        List<String> anchors = List.of("evidence-from-the-first-run", "the-quick-build", "evidence", "the-snake_case-lamp", "changes-to-_configyml", "_raw_",
+                "press-ctrl", "evidence-1", "indented-lamp", "quoted-lamp", "evidence-2");
+        assertThat(deliveryNotes.noteOf(new TaskId("cave-notes")).headingAnchors()).isEqualTo(anchors);
+        assertThat(Pattern.compile("<h[1-6] id=\"([^\"]*)\">").matcher(shown.body()).results().map(heading -> heading.group(1))).containsExactlyElementsOf(anchors);
+        assertThat(Pattern.compile("<h[1-6]>").matcher(shown.body()).find()).as("a heading without an anchor").isFalse();
+    }
+
+    @Test
+    void servesAFileOfATasksDirectoryReadOnlyToTheConsoleAndThePrimaryAndNothingOutsideIt() throws Exception {
+        String cookie = signedInCookie();
+        String worker = workerTokenFor("cave-survey");
+        Path taskDirectory = Files.createDirectories(home.resolve("data/tasks/cave-survey/evidence"));
+        Files.writeString(taskDirectory.resolve("chambers.txt"), "Three dry chambers.\n");
+        Files.writeString(taskDirectory.resolve("survey.md"), "# The survey\n\nAll dry.\n");
+        Files.writeString(home.resolve("config/secret.txt"), "not for the console\n");
+        Files.createSymbolicLink(taskDirectory.resolve("shortcut.txt"), home.resolve("config/secret.txt"));
+
+        HttpResponse<String> text = send(withTheCookie("/api/tasks/cave-survey/files/evidence/chambers.txt", cookie).GET());
+        HttpResponse<String> note = send(withTheCookie("/api/tasks/cave-survey/files/evidence/survey.md", cookie).GET());
+        HttpResponse<String> toThePrimary = send(withTheHomeToken("/api/tasks/cave-survey/files/evidence/chambers.txt", "text/plain").GET());
+        HttpResponse<String> toTheWorker = send(withToken(worker, "/api/tasks/cave-survey/files/evidence/chambers.txt", "text/plain").GET());
+        HttpResponse<String> throughALink = send(withTheCookie("/api/tasks/cave-survey/files/evidence/shortcut.txt", cookie).GET());
+        HttpResponse<String> missing = send(withTheCookie("/api/tasks/cave-survey/files/evidence/none.txt", cookie).GET());
+
+        assertThat(text.statusCode()).isEqualTo(200);
+        assertThat(text.body()).isEqualTo("Three dry chambers.\n");
+        assertThat(text.headers().firstValue("Content-Type")).hasValueSatisfying(type -> assertThat(type).startsWith("text/plain"));
+        assertThat(text.headers().firstValue("Content-Security-Policy")).hasValueSatisfying(policy -> assertThat(policy).startsWith("sandbox; default-src 'none'"));
+        assertThat(note.body()).contains("<h1 id=\"the-survey\">The survey</h1>");
+        assertThat(toThePrimary.statusCode()).isEqualTo(200);
+        assertThat(toTheWorker.statusCode()).isEqualTo(403);
+        assertThat(throughALink.statusCode()).isEqualTo(403);
+        assertThat(throughALink.body()).isEqualTo("evidence/shortcut.txt leaves the directory of cave-survey; the console serves only the task's own files.\n");
+        assertThat(missing.statusCode()).isEqualTo(404);
     }
 
     @Test
@@ -534,7 +586,7 @@ class ConsoleApiTest {
     @Test
     void showsAndKeepsThePersonalityFromTheConsoleThroughTheSameCoreAsEdiPersonality() throws Exception {
         String cookie = signedInCookie();
-        String change = "{\"change\":[\"humour\",\"2\",\"formality\",\"10\"]}";
+        String change = "{\"change\":[\"humour\",\"2\",\"formality\",\"5\"]}";
 
         HttpResponse<String> shown = send(withTheCookie("/api/personality", cookie, JSON).GET());
         HttpResponse<String> withoutHeader = send(withTheCookie("/api/personality", cookie, JSON).header("Content-Type", JSON)
@@ -545,13 +597,15 @@ class ConsoleApiTest {
         HttpResponse<String> toAnyone = send(withTheHomeToken("/api/personality", "*/*").GET());
 
         assertThat(shown.statusCode()).isEqualTo(200);
-        assertThat(shown.body()).startsWith("{\"address\":\"Commander\",\"chosen\":false,\"demoHolds\":false,\"levels\":{\"humour\":3,\"formality\":5,"
-                + "\"verbosity\":5,\"warmth\":4,\"directness\":6,\"initiative\":5,\"depth\":5,\"enthusiasm\":3,\"flavour\":5},")
-                .contains("\"presets\":[{\"name\":\"Balanced\",", "{\"name\":\"Plain\",\"levels\":{\"humour\":0,", "{\"name\":\"Demo\",");
+        assertThat(shown.body()).startsWith("{\"address\":\"Commander\",\"chosen\":false,\"demoHolds\":false,\"levels\":{\"humour\":3,\"formality\":3,"
+                + "\"verbosity\":3,\"warmth\":3,\"directness\":3,\"initiative\":3,\"depth\":3,\"enthusiasm\":3,\"flavour\":3},")
+                .contains("\"presets\":[{\"name\":\"Balanced\",", "{\"name\":\"Plain\",\"levels\":{\"humour\":1,", "{\"name\":\"Demo\",",
+                        "\"scales\":[{\"scale\":\"humour\",\"slot\":\"the aside, and from level 3 the news sentence itself\",\"levels\":[{\"level\":1,",
+                        "{\"scale\":\"flavour\",\"slot\":\"the frame around the message\",");
         assertThat(withoutHeader.statusCode()).isEqualTo(403);
         assertThat(kept.statusCode()).isEqualTo(200);
-        assertThat(kept.body()).contains("\"chosen\":true", "\"levels\":{\"humour\":2,\"formality\":10,\"verbosity\":5,");
-        assertThat(told.body()).startsWith("Personality: humour 2, formality 10, verbosity 5,");
+        assertThat(kept.body()).contains("\"chosen\":true", "\"levels\":{\"humour\":2,\"formality\":5,\"verbosity\":3,");
+        assertThat(told.body()).startsWith("Personality: you speak at these levels;").contains("\n| formality | 5 | the bridge register:");
         assertThat(toAnyone.statusCode()).isEqualTo(200);
     }
 

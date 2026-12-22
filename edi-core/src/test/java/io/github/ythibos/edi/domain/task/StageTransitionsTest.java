@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Nested;
@@ -16,6 +17,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.landing.AfterTheMergedHead;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.task.Hold.Deferral;
 import io.github.ythibos.edi.domain.task.Hold.OpenDecision;
@@ -30,6 +32,8 @@ import io.github.ythibos.edi.domain.task.StageTrigger.LandingObserved;
 import io.github.ythibos.edi.domain.task.StageTrigger.RequestMerged;
 
 class StageTransitionsTest {
+
+    private static final Optional<String> NOT_PASSED = Optional.of("its latest pipeline run has not passed");
 
     private static final TaskId LAMP = new TaskId("fit-the-lamp");
     private static final StageTransitions SHIP = new StageTransitions(LAMP, TaskKind.SHIP);
@@ -100,7 +104,7 @@ class StageTransitionsTest {
 
         @Test
         void deliversAScoutWithItsReport() {
-            DoneReported reported = new DoneReported(List.of(), List.of(), List.of(), false, List.of(), true);
+            DoneReported reported = new DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), true);
 
             assertThat(SCOUT.move(TaskStage.WORKING, reported).to()).isEqualTo(TaskStage.DELIVERED);
         }
@@ -113,7 +117,7 @@ class StageTransitionsTest {
 
         @Test
         void refusesADoneWithEveryGapNamed() {
-            DoneReported unfinished = new DoneReported(List.of("lamp.txt"), List.of("pom.xml:12"), List.of(2, 3), true,
+            DoneReported unfinished = new DoneReported(List.of("lamp.txt"), List.of("pom.xml:12"), List.of(2, 3), Optional.of("its pipeline run is still running"),
                     List.of("the request shows head 1a2b, but the isolated copy is at 3c4d"), false);
 
             assertThatThrownBy(() -> SHIP.move(TaskStage.WORKING, unfinished)).isInstanceOf(Refusal.class)
@@ -140,26 +144,26 @@ class StageTransitionsTest {
 
         @Test
         void refusesADraftWhoseRunHasNotPassedAtAnotherHead() {
-            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(true, false, false, false, false))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(true, NOT_PASSED, false, false, false))).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp stays delivered: its request is a draft; its latest pipeline run has not passed;"
                             + " its request's head is not the delivered head.");
         }
 
         @Test
         void refusesARequestWhoseChecksFailOnItsHead() {
-            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(false, true, true, true, false))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(false, Optional.empty(), true, true, false))).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp stays delivered: its checks fail on its head.");
         }
 
         @Test
         void refusesARequestWhoseTextThePublishCheckRefuses() {
-            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(false, true, false, true, true))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(false, Optional.empty(), false, true, true))).isInstanceOf(Refusal.class)
                     .hasMessage("fit-the-lamp stays delivered: the publish check refuses its request's text.");
         }
 
         @Test
         void takesAReadyRequestBackToDeliveredOnceTheForgeNoLongerShowsItReady() {
-            StageChange change = SHIP.move(TaskStage.READY, new ForgeObserved(false, true, true, true, false));
+            StageChange change = SHIP.move(TaskStage.READY, new ForgeObserved(false, Optional.empty(), true, true, false));
 
             assertThat(change).isEqualTo(new StageChange(LAMP, TaskStage.READY, TaskStage.DELIVERED,
                     "its request is no longer ready: its checks fail on its head", List.of()));
@@ -215,7 +219,7 @@ class StageTransitionsTest {
         @ParameterizedTest
         @EnumSource(names = {"WORKING", "DELIVERED", "CHANGING", "READY"})
         void recordsTheMergedHead(TaskStage stage) {
-            StageChange change = SHIP.move(stage, new RequestMerged(OLD_HEAD, List.of()));
+            StageChange change = SHIP.move(stage, new RequestMerged(OLD_HEAD, AfterTheMergedHead.NOTHING));
 
             assertThat(change.to()).isEqualTo(TaskStage.MERGED);
             assertThat(change.reason()).isEqualTo("merged at 7e23dd8");
@@ -224,21 +228,41 @@ class StageTransitionsTest {
 
         @Test
         void raisesAFollowUpDecisionForACommitAfterTheHeadMergedWhileWorking() {
-            StageChange change = SHIP.move(TaskStage.WORKING, new RequestMerged(OLD_HEAD, List.of(THE_STEERS_COMMIT)));
+            StageChange change = SHIP.move(TaskStage.WORKING, new RequestMerged(OLD_HEAD, AfterTheMergedHead.lackedByTheBase(List.of(THE_STEERS_COMMIT))));
 
             assertThat(change.notLanded()).containsExactly(THE_STEERS_COMMIT);
             assertThat(change.raisesAFollowUpDecision()).isTrue();
         }
 
         @Test
+        void saysWhyNoDecisionIsRaisedWhenTheBaseHoldsEverythingAfterTheMergedHead() {
+            StageChange change = SHIP.move(TaskStage.DELIVERED, new RequestMerged(OLD_HEAD, AfterTheMergedHead.holdingNothingTheBaseLacks(1)));
+
+            assertThat(change.reason()).isEqualTo("merged at 7e23dd8; the 1 commit after it holds nothing the base lacks, so no decision is raised");
+            assertThat(change.raisesAFollowUpDecision()).isFalse();
+        }
+
+        @Test
+        void countsSeveralCommitsTheBaseHoldsInThePlural() {
+            StageChange change = SHIP.move(TaskStage.DELIVERED, new RequestMerged(OLD_HEAD, AfterTheMergedHead.holdingNothingTheBaseLacks(3)));
+
+            assertThat(change.reason()).isEqualTo("merged at 7e23dd8; the 3 commits after it hold nothing the base lacks, so no decision is raised");
+        }
+
+        @Test
+        void refusesAFewerThanNoneCountOfCommitsTheBaseHolds() {
+            assertThatIllegalArgumentException().isThrownBy(() -> new RequestMerged(OLD_HEAD, AfterTheMergedHead.holdingNothingTheBaseLacks(-1)));
+        }
+
+        @Test
         void refusesAMergeWithoutItsHead() {
-            assertThatIllegalArgumentException().isThrownBy(() -> new RequestMerged(" ", List.of()));
+            assertThatIllegalArgumentException().isThrownBy(() -> new RequestMerged(" ", AfterTheMergedHead.NOTHING));
         }
 
         @ParameterizedTest
         @EnumSource(names = {"QUEUED", "MERGED", "LANDED", "RETIRED", "DROPPED"})
         void refusesATaskWithNoRequestToMerge(TaskStage stage) {
-            assertThatThrownBy(() -> SHIP.move(stage, new RequestMerged(OLD_HEAD, List.of()))).isInstanceOf(Refusal.class)
+            assertThatThrownBy(() -> SHIP.move(stage, new RequestMerged(OLD_HEAD, AfterTheMergedHead.NOTHING))).isInstanceOf(Refusal.class)
                     .hasMessageEndingWith("a task becomes merged only from working, delivered, changing or ready.");
         }
     }
@@ -374,14 +398,14 @@ class StageTransitionsTest {
         @Test
         void aSteerAfterADoneHoldsTheMergeOfTheOldHeadAsUnlandedWork() {
             StageChange steered = SHIP.move(TaskStage.DELIVERED, new Change(ChangeCause.STEER_SENT));
-            DoneReported doneWithTheSteerUnread = new DoneReported(List.of(), List.of(), List.of(2), true, List.of(), false);
+            DoneReported doneWithTheSteerUnread = new DoneReported(List.of(), List.of(), List.of(2), Optional.of("its pipeline run is still running"), List.of(), false);
 
             assertThat(steered.to()).isEqualTo(TaskStage.CHANGING);
             assertThatThrownBy(() -> SHIP.move(steered.to(), doneWithTheSteerUnread)).isInstanceOf(Refusal.class)
                     .hasMessageContaining("message 2 waits unacknowledged");
             assertThat(SHIP.move(steered.to(), aCleanDone()).to()).isEqualTo(TaskStage.DELIVERED);
 
-            StageChange mergedWhileChanging = SHIP.move(steered.to(), new RequestMerged(OLD_HEAD, List.of(THE_STEERS_COMMIT)));
+            StageChange mergedWhileChanging = SHIP.move(steered.to(), new RequestMerged(OLD_HEAD, AfterTheMergedHead.lackedByTheBase(List.of(THE_STEERS_COMMIT))));
 
             assertThat(mergedWhileChanging.to()).isEqualTo(TaskStage.MERGED);
             assertThat(mergedWhileChanging.reason()).isEqualTo("merged at 7e23dd8; 1 commit not landed: b30e15a");
@@ -390,7 +414,7 @@ class StageTransitionsTest {
 
         @Test
         void anAnswerToAFinishedScoutsDecisionLeavesItDeliveredAndNotOngoing() {
-            TaskStage delivered = SCOUT.move(TaskStage.WORKING, new DoneReported(List.of(), List.of(), List.of(), false, List.of(), true)).to();
+            TaskStage delivered = SCOUT.move(TaskStage.WORKING, new DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), true)).to();
             Holds waitingOnD38 = Holds.none().with(new OpenDecision(new DecisionNumber(38), "Which lamp?", RAISED));
 
             Holds afterTheAnswer = waitingOnD38.answered(new DecisionNumber(38));
@@ -402,7 +426,7 @@ class StageTransitionsTest {
 
         @Test
         void landsAMergeByItsMergedHeadAndKeepsALaterCommitUnlanded() {
-            StageChange merged = SHIP.move(TaskStage.READY, new RequestMerged(OLD_HEAD, List.of()));
+            StageChange merged = SHIP.move(TaskStage.READY, new RequestMerged(OLD_HEAD, AfterTheMergedHead.NOTHING));
 
             assertThat(SHIP.move(merged.to(), new LandingObserved(true, List.of())).to()).isEqualTo(TaskStage.LANDED);
             assertThatThrownBy(() -> SHIP.move(merged.to(), new LandingObserved(true, List.of(THE_STEERS_COMMIT))))
@@ -411,7 +435,7 @@ class StageTransitionsTest {
 
         @Test
         void aRequestIsNotReadyWhileItsPipelineRuns() {
-            ForgeObserved stillRunning = new ForgeObserved(true, false, false, true, false);
+            ForgeObserved stillRunning = new ForgeObserved(true, NOT_PASSED, false, true, false);
 
             assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, stillRunning)).isInstanceOf(Refusal.class)
                     .hasMessageContaining("its latest pipeline run has not passed");
@@ -428,10 +452,10 @@ class StageTransitionsTest {
     }
 
     private static DoneReported aCleanDone() {
-        return new DoneReported(List.of(), List.of(), List.of(), false, List.of(), false);
+        return new DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), false);
     }
 
     private static ForgeObserved readyOnTheForge() {
-        return new ForgeObserved(false, true, false, true, false);
+        return new ForgeObserved(false, Optional.empty(), false, true, false);
     }
 }

@@ -35,7 +35,14 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
+import io.github.ythibos.edi.domain.landing.AfterTheMergedHead;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
+import io.github.ythibos.edi.domain.plan.PlanDraft;
+import io.github.ythibos.edi.domain.plan.PlanGo;
+import io.github.ythibos.edi.domain.plan.PlanHeading;
+import io.github.ythibos.edi.domain.plan.SliceDraft;
+import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeAccepted;
@@ -52,6 +59,7 @@ import io.github.ythibos.edi.domain.task.StageTrigger.LandingObserved;
 import io.github.ythibos.edi.domain.task.StageTrigger.RequestMerged;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.BoardRounds;
 import io.github.ythibos.edi.testing.Intakes;
@@ -94,6 +102,58 @@ class FleetSnapshotQueryTest {
         assertThat(fleet.parked()).extracting(parked -> parked.task().id()).containsExactly(new TaskId("mast"));
         assertThat(fleet.queued()).extracting(Task::id).containsExactly(new TaskId("lantern"));
         assertThat(fleet.isQuiet()).isFalse();
+    }
+
+    @Test
+    void gathersAPlanUnderwayIntoOneRowAndLeavesItsSlicesOutOfTheStandaloneLists() {
+        home.addPlan().add(harbourPlan(), Actor.PRIMARY);
+        add(ship("lantern", "Rework the lantern"));
+        home.markDone(new TaskId("fit-the-lamp"));
+        home.putInFlight(new TaskId("paint-the-lamp"));
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.plans()).singleElement().satisfies(standings -> {
+            assertThat(standings.plan().key()).isEqualTo(WorkKey.parse("HRN-40"));
+            assertThat(standings.landed()).isEqualTo(1);
+            assertThat(standings.workingSlices()).containsExactly(2);
+            assertThat(standings.nextSlice()).hasValueSatisfying(next -> assertThat(next.task().id()).isEqualTo(new TaskId("oil-the-gate")));
+        });
+        assertThat(fleet.ongoing()).extracting(ongoing -> ongoing.task().id()).containsExactly(new TaskId("paint-the-lamp"));
+        assertThat(fleet.ongoingOutsideThePlans()).isEmpty();
+        assertThat(fleet.queuedOutsideThePlans()).extracting(Task::id).containsExactly(new TaskId("lantern"));
+        assertThat(fleet.isQuiet()).isFalse();
+    }
+
+    @Test
+    void showsNoPlanBeforeItsFirstSliceStarts() {
+        home.addPlan().add(harbourPlan(), Actor.PRIMARY);
+        home.putAt(new TaskId("fit-the-lamp"), TaskStage.DROPPED);
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.plans()).isEmpty();
+        assertThat(fleet.queuedOutsideThePlans()).extracting(Task::id).containsExactlyInAnyOrder(new TaskId("paint-the-lamp"), new TaskId("oil-the-gate"));
+    }
+
+    @Test
+    void showsNoPlanOnceEverySliceHasLandedOrBeenDropped() {
+        home.addPlan().add(harbourPlan(), Actor.PRIMARY);
+        home.markDone(new TaskId("fit-the-lamp"));
+        home.putAt(new TaskId("paint-the-lamp"), TaskStage.LANDED);
+        home.putAt(new TaskId("oil-the-gate"), TaskStage.DROPPED);
+
+        assertThat(home.fleetSnapshot().snapshot().plans()).isEmpty();
+    }
+
+    @Test
+    void keepsAPlanUnderwayWhileASliceThatStartedHasNotLanded() {
+        home.addPlan().add(harbourPlan(), Actor.PRIMARY);
+        home.putAt(new TaskId("fit-the-lamp"), TaskStage.MERGED);
+        home.putAt(new TaskId("paint-the-lamp"), TaskStage.DROPPED);
+        home.putAt(new TaskId("oil-the-gate"), TaskStage.DROPPED);
+
+        assertThat(home.fleetSnapshot().snapshot().plans()).extracting(standings -> standings.plan().key()).containsExactly(WorkKey.parse("HRN-40"));
     }
 
     @Test
@@ -500,7 +560,7 @@ class FleetSnapshotQueryTest {
     void namesTheCommitsAMergeLeftUnlandedUntilARefusedCleanupNamesWhatItFound() {
         Task lamp = handedOverWithAnOpenRequest();
         BranchCommit late = new BranchCommit("b30e15a9f1c2d3e4", "Amend the lamp's record", false);
-        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of(late)), Actor.CORE,
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", AfterTheMergedHead.lackedByTheBase(List.of(late))), Actor.CORE,
                 TestHome.START));
 
         FleetSnapshot merged = home.fleetSnapshot().snapshot();
@@ -521,7 +581,7 @@ class FleetSnapshotQueryTest {
     @Test
     void keepsAMergedTaskWhoseWorkerAsksAQuestionFinishingWithItsQuestionBeforeEdi() {
         Task lamp = handedOverWithAnOpenRequest();
-        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of()), Actor.CORE,
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", AfterTheMergedHead.NOTHING), Actor.CORE,
                 TestHome.START));
         home.recordStatus().report(home.workers().latestOf(lamp.id()).orElseThrow().id(), StatusState.NEEDS_DECISION, SOCKET, null,
                 "Which commit lands the record?");
@@ -540,7 +600,7 @@ class FleetSnapshotQueryTest {
     void forgetsTheCommitsAMergeLeftUnlandedOnceTheTaskHasLanded() {
         Task lamp = handedOverWithAnOpenRequest();
         BranchCommit late = new BranchCommit("b30e15a9f1c2d3e4", "Amend the lamp's record", false);
-        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of(late)), Actor.CORE,
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", AfterTheMergedHead.lackedByTheBase(List.of(late))), Actor.CORE,
                 TestHome.START));
         home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new LandingObserved(true, List.of()), Actor.CORE,
                 TestHome.START));
@@ -556,7 +616,7 @@ class FleetSnapshotQueryTest {
     @Test
     void listsAMergedTaskWhoseWorkLandedAsMergedWithNothingInRed() {
         Task lamp = handedOverWithAnOpenRequest();
-        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", List.of()), Actor.CORE,
+        home.inOneTransaction(() -> home.taskStages().moved(home.tasks().get(lamp.id()), new RequestMerged("2222", AfterTheMergedHead.NOTHING), Actor.CORE,
                 TestHome.START));
 
         FleetSnapshot fleet = home.fleetSnapshot().snapshot();
@@ -618,9 +678,7 @@ class FleetSnapshotQueryTest {
             assertThat(question.waited()).isEqualTo(Duration.ofMinutes(65));
         });
         assertThat(asked.isEmpty()).isTrue();
-        assertThat(asked.hasNothingWaiting()).isFalse();
         assertThat(steered.workerQuestions()).isEmpty();
-        assertThat(steered.hasNothingWaiting()).isTrue();
         assertThat(acknowledged.workerQuestions()).isEmpty();
     }
 
@@ -677,7 +735,7 @@ class FleetSnapshotQueryTest {
         FleetSnapshot fleet = home.fleetSnapshot().snapshot();
 
         assertThat(fleet.ongoing()).singleElement().satisfies(horn -> {
-            assertThat(horn.pipelineRun().step()).isEqualTo("review");
+            assertThat(horn.runOfRecord().stepAtWork()).contains("review");
             assertThat(horn.worker()).isNull();
             assertThat(horn.delivery()).isNull();
         });
@@ -761,6 +819,15 @@ class FleetSnapshotQueryTest {
     private static MergeRequestView firstPassDraft() {
         MergeRequestAddress draft = new MergeRequestAddress(REQUEST.repository(), 6);
         return new MergeRequestView(draft, MergeRequestState.OPEN, true, "feature/HRN-4", "main", "4444", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
+    }
+
+    private static PlanDraft harbourPlan() {
+        PlanHeading heading = new PlanHeading(WorkKey.parse("HRN-40"), "Light the harbour", new ProjectName("harness"), "docs/research/HRN-40-plan.md",
+                PlanGo.named("D44"), 1, null);
+        return new PlanDraft(heading, List.of(
+                new SliceDraft(1, "Fit the lamp", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-41"), "", null),
+                new SliceDraft(2, "Paint the lamp", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-42"), "", null),
+                new SliceDraft(3, "Oil the gate", CategoryId.MECHANICAL, WorkKey.parse("HRN-43"), "", null)));
     }
 
     private void add(NewTask task) {

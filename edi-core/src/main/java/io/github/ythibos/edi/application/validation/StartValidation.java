@@ -21,6 +21,7 @@ import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.application.port.Clock;
+import io.github.ythibos.edi.application.worker.HandoverStages;
 import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
@@ -30,6 +31,7 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
+import io.github.ythibos.edi.domain.task.ChangeCause;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.CommandEvidence;
 import io.github.ythibos.edi.domain.validation.DroppedCommits;
@@ -58,12 +60,13 @@ public class StartValidation {
     private final ReviewScopes reviewScopes;
     private final FinishedStages finishedStages;
     private final TargetMoves targetMoves;
+    private final HandoverStages handovers;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public StartValidation(WorkerContext context, DeliveryStore deliveries, ValidationStore validations, EventLog events, Git git, EdiHome home,
-            ValidationQueue queue, ReviewScopes reviewScopes, FinishedStages finishedStages, TargetMoves targetMoves, Clock clock,
-            TransactionTemplate transaction) {
+            ValidationQueue queue, ReviewScopes reviewScopes, FinishedStages finishedStages, TargetMoves targetMoves, HandoverStages handovers,
+            Clock clock, TransactionTemplate transaction) {
         this.context = context;
         this.deliveries = deliveries;
         this.validations = validations;
@@ -74,6 +77,7 @@ public class StartValidation {
         this.reviewScopes = reviewScopes;
         this.finishedStages = finishedStages;
         this.targetMoves = targetMoves;
+        this.handovers = handovers;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -191,6 +195,9 @@ public class StartValidation {
                 intentOf(subject.workplace()), subject.role(), subject.workplace().followsARequest(), plan.round(), plan.scope(), List.of(), ValidationOutcome.RUNNING, now);
         validations.save(begun);
         events.record(new ValidationStarted(begun), actor, now);
+        if (begun.isOfRecord()) {
+            handovers.changed(task, ChangeCause.HEAD_VALIDATED_AGAIN, actor, now);
+        }
         return begun;
     }
 

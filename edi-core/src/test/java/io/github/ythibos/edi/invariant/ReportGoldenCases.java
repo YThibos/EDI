@@ -18,24 +18,28 @@ import io.github.ythibos.edi.domain.decision.DecisionOption;
 import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.Recommendation;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.plan.PlanDraft;
+import io.github.ythibos.edi.domain.plan.PlanGo;
+import io.github.ythibos.edi.domain.plan.PlanHeading;
+import io.github.ythibos.edi.domain.plan.SliceDraft;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.presence.UnreadableCalendar;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.HoldKind;
 import io.github.ythibos.edi.domain.task.HoldUntil;
 import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.WorkEvents;
 import io.github.ythibos.edi.web.PresenterFixtures;
 import io.github.ythibos.edi.web.report.CaptainReport;
-import io.github.ythibos.edi.web.report.CaptainReportPresenter;
 import io.github.ythibos.edi.web.report.ReportWidth;
-import io.github.ythibos.edi.domain.report.Turn;
-import io.github.ythibos.edi.web.report.TurnDocument;
-import tools.jackson.databind.json.JsonMapper;
 
 final class ReportGoldenCases {
 
@@ -57,7 +61,6 @@ final class ReportGoldenCases {
     private static final LocalDate AFTER_THE_DEMO = LocalDate.of(2026, 10, 20);
     private static final Instant FILED_IN_JULY = Instant.parse("2026-07-01T00:00:00Z");
     private static final Instant CALENDAR_LOST = Instant.parse("2026-10-15T14:02:00Z");
-    private static final JsonMapper JSON = new JsonMapper();
 
     private ReportGoldenCases() {
     }
@@ -81,6 +84,7 @@ final class ReportGoldenCases {
                 new GoldenCase("latin-text", ReportGoldenCases::latinText),
                 new GoldenCase("wrapping", ReportGoldenCases::wrapping),
                 new GoldenCase("unreadable-calendar", ReportGoldenCases::unreadableCalendar),
+                new GoldenCase("plan-underway", ReportGoldenCases::planUnderway),
                 new GoldenCase("large-backlog", home -> queuedBacklog(home, 60, 300)),
                 new GoldenCase("two-megabyte-backlog", home -> queuedBacklog(home, TWO_MEGABYTE_TASKS, TWO_MEGABYTE_NOTE_WORDS)));
     }
@@ -89,12 +93,12 @@ final class ReportGoldenCases {
         return TestHome.in(directory).registering(REGISTRY);
     }
 
-    static String rendered(TestHome home, Turn turn, ReportWidth width) {
-        return rendered(home, new Shown(turn, width));
+    static String rendered(TestHome home, ReportWidth width) {
+        return rendered(home, new Shown(width));
     }
 
     private static String rendered(TestHome home, Shown shown) {
-        return PresenterFixtures.captainReportPresenter().text(new CaptainReport(home.fleetSnapshot().snapshot(), shown.turn(), shown.width(),
+        return PresenterFixtures.captainReportPresenter().text(new CaptainReport(home.fleetSnapshot().snapshot(), shown.width(),
                 Presence.presentSince(TestHome.START), shown.calendar(), null));
     }
 
@@ -103,7 +107,7 @@ final class ReportGoldenCases {
         home.storing(IntStream.rangeClosed(1, tasks)
                 .mapToObj(item -> Task.queued(new TaskId("large-" + item), shipOn("Queued work item " + item, "sample"), notes, FILED_IN_JULY))
                 .toList());
-        return Shown.withoutTurn(ReportWidth.standard());
+        return new Shown(ReportWidth.standard());
     }
 
     private static Shown busy(TestHome home) {
@@ -112,26 +116,20 @@ final class ReportGoldenCases {
         heldForDecision(home, "merge-call", card("Merge the green pull request", ""), "Lighthouse-Lantern-Kit");
         heldForDecision(home, "book-call", card("Book the research minutes", ""), "HarbourMaster");
         heldForDecision(home, "shared-call", card("Share one sign-in setup", ""), "HarbourMaster", "Gatehouse");
-        inFlight(home, "backfill", "SHIP HarbourMaster: finish the backfill", "HarbourMaster");
-        inFlight(home, "relaunch-fix", "Relaunch fix", "deckhand");
-        return new Shown(turn("""
-                {"done": [{"projects": [], "text": "Took over monitoring for this session"},
-                          {"projects": ["deckhand"], "text": "Report-format investigation finished"}],
-                 "next": [{"projects": ["HarbourMaster"], "text": "Start the recovery workers one at a time"}],
-                 "tasks": {"backfill": {"text": "Finish the decision-log backfill", "state": "running"},
-                           "relaunch-fix": {"text": "Fix the relaunch of a stopped worker", "state": "running"}}}
-                """), new ReportWidth(80));
+        inFlight(home, "backfill", "Finish the decision-log backfill", "HarbourMaster");
+        inFlight(home, "relaunch-fix", "Fix the relaunch of a stopped worker", "deckhand");
+        return new Shown(new ReportWidth(80));
     }
 
     private static Shown cumulativeOpen(TestHome home) {
         twoOpenCalls(home);
-        return new Shown(turn("{\"tasks\": {\"first-call\": {\"text\": \"Reworded but still listed\"}}}"), ReportWidth.standard());
+        return new Shown(ReportWidth.standard());
     }
 
     private static Shown cumulativeAnswered(TestHome home) {
         twoOpenCalls(home);
         answer(home, "first-call", new GivenAnswer("Captain: D1 A", new OptionKey('A'), "", AnswerChannel.CHAT));
-        return Shown.withoutTurn(ReportWidth.standard());
+        return new Shown(ReportWidth.standard());
     }
 
     private static Shown quietBacklog(TestHome home) {
@@ -140,20 +138,20 @@ final class ReportGoldenCases {
         hold(home, "demo-questions", "keep parked", HoldUntil.day(AFTER_THE_DEMO));
         add(home, "paused-work", shipOn("Paused work", "Gatehouse"));
         hold(home, "paused-work", "waiting on infrastructure", HoldUntil.captainsWord());
-        return Shown.withoutTurn(ReportWidth.standard());
+        return new Shown(ReportWidth.standard());
     }
 
     private static Shown quietOngoing(TestHome home) {
         quietBacklog(home);
         inFlight(home, "busy-work", "Busy work", "deckhand");
-        return Shown.withoutTurn(ReportWidth.standard());
+        return new Shown(ReportWidth.standard());
     }
 
     private static Shown quietOpenCall(TestHome home) {
         quietOngoing(home);
         home.markDone(new TaskId("busy-work"));
         heldForDecision(home, "open-call", card("An open call", ""));
-        return Shown.withoutTurn(ReportWidth.standard());
+        return new Shown(ReportWidth.standard());
     }
 
     private static Shown parkedCalls(TestHome home) {
@@ -163,7 +161,7 @@ final class ReportGoldenCases {
         add(home, "prereq", shipOn("Prerequisite work", "Gatehouse"));
         add(home, "blocked-call", new Intake(TaskKind.CAPTAIN, "Call blocked-call", projects("Gatehouse"), null, null, List.of(new TaskId("prereq")), null, null));
         raise(home, "blocked-call", card("A blocked call", ""));
-        return Shown.withoutTurn(ReportWidth.standard());
+        return new Shown(ReportWidth.standard());
     }
 
     private static Shown retiredNumber(TestHome home) {
@@ -171,31 +169,31 @@ final class ReportGoldenCases {
         raise(home, "infra-work", card("Pick a path", ""));
         answer(home, "infra-work", new GivenAnswer("Captain: go ahead", null, "", AnswerChannel.CHAT));
         hold(home, "infra-work", "waiting on infra", HoldUntil.captainsWord());
-        return Shown.withoutTurn(ReportWidth.standard());
+        return new Shown(ReportWidth.standard());
     }
 
     private static Shown projectGroups(TestHome home) {
-        return new Shown(turn("""
-                {"done": [{"projects": ["quayside"], "text": "Quayside item"},
-                          {"projects": ["Lighthouse-Lantern-Kit"], "text": "Long title item"},
-                          {"projects": [], "text": "Fleet item"},
-                          {"projects": ["Gatehouse"], "text": "Gatehouse item"},
-                          {"projects": ["Gatehouse"], "text": "Second Gatehouse item"}]}
-                """), ReportWidth.standard());
+        add(home, "quayside-item", captainItemOn("Quayside item", "quayside"));
+        add(home, "long-title-item", captainItemOn("Long title item", "Lighthouse-Lantern-Kit"));
+        add(home, "fleet-item", captainItemOn("Fleet item"));
+        add(home, "gatehouse-item", captainItemOn("Gatehouse item", "Gatehouse"));
+        add(home, "second-gatehouse-item", captainItemOn("Second Gatehouse item", "Gatehouse"));
+        return new Shown(ReportWidth.standard());
     }
 
     private static Shown reviewLink(TestHome home, ReportWidth width) {
         heldForDecision(home, "link-call", card("Review the pull request", REVIEW_LINK), "deckhand");
-        return Shown.withoutTurn(width);
+        return new Shown(width);
     }
 
     private static Shown latinText(TestHome home) {
-        return new Shown(turn("{\"done\": [{\"text\": \"Café – naïve “quoted” …\"}]}"), ReportWidth.standard());
+        add(home, "latin-text", captainItemOn("Café – naïve “quoted” …"));
+        return new Shown(ReportWidth.standard());
     }
 
     private static Shown unreadableCalendar(TestHome home) {
         inFlight(home, "backfill", "Finish the backfill", "HarbourMaster");
-        return new Shown(Turn.NONE, ReportWidth.standard(), new UnreadableCalendar(CALENDAR_LOST, "Outlook did not answer."));
+        return new Shown(ReportWidth.standard(), new UnreadableCalendar(CALENDAR_LOST, "Outlook did not answer."));
     }
 
     private static Shown wrapping(TestHome home) {
@@ -207,11 +205,28 @@ final class ReportGoldenCases {
                 List.of(new TaskId("tide-tables"), new TaskId("mooring-plan")), null, null));
         raise(home, "crane-call", card("Rent the crane", ""));
         inFlight(home, "survey", "Survey the breakwater after the storm and list every block that moved more than a hand's width", "HarbourMaster");
-        return new Shown(turn("""
-                {"done": [{"projects": ["A-project-title-of-forty-one-characters-x"], "text": "Wrote down every reason the ledger needs splitting before the season closes, with the numbers from the last three seasons beside each one"}],
-                 "next": [{"projects": ["HarbourMaster", "Gatehouse", "quayside"], "text": "Walk the quay with the harbour master"}],
-                 "tasks": {"survey": {"state": "surveying the outer blocks"}}}
-                """), new ReportWidth(72));
+        return new Shown(new ReportWidth(72));
+    }
+
+    private static Shown planUnderway(TestHome home) {
+        home.addPlan().add(harbourLights(), Actor.PRIMARY);
+        home.markDone(new TaskId("fit-the-lamp"));
+        home.putAt(new TaskId("paint-the-lamp"), TaskStage.LANDED);
+        home.putInFlight(new TaskId("oil-the-gate"));
+        home.putInFlight(new TaskId("tune-the-horn"));
+        home.putAt(new TaskId("scrub-the-deck"), TaskStage.CHANGING);
+        WorkEvents.of(home, "scrub-the-deck").changing("a steer was sent");
+        inFlight(home, "survey", "Survey the breakwater", "deckhand");
+        return new Shown(ReportWidth.standard());
+    }
+
+    private static PlanDraft harbourLights() {
+        PlanHeading heading = new PlanHeading(WorkKey.parse("HRN-40"), "Light the harbour", new ProjectName("HarbourMaster"),
+                "docs/research/HRN-40-plan.md", PlanGo.named("D44"), 3, null);
+        List<String> titles = List.of("Fit the lamp", "Paint the lamp", "Oil the gate", "Tune the horn", "Scrub the deck", "Raise the flag");
+        return new PlanDraft(heading, IntStream.rangeClosed(1, titles.size())
+                .mapToObj(number -> new SliceDraft(number, titles.get(number - 1), CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-" + (40 + number)), "", null))
+                .toList());
     }
 
     private static Intake shipOn(String title, String project) {
@@ -236,10 +251,6 @@ final class ReportGoldenCases {
         home.putInFlight(new TaskId(id));
     }
 
-    private static Turn turn(String document) {
-        return TurnDocument.read(JSON.readTree(document));
-    }
-
     private static void twoOpenCalls(TestHome home) {
         heldForDecision(home, "first-call", card("First open call", ""), "Gatehouse");
         heldForDecision(home, "second-call", card("Second open call", ""), "Gatehouse");
@@ -253,8 +264,8 @@ final class ReportGoldenCases {
         home.addTask().add(new NewTask(new TaskId(id), intake, ""), Actor.PRIMARY);
     }
 
-    private static Intake captainItemOn(String title, String project) {
-        return new Intake(TaskKind.CAPTAIN, title, projects(project), null, null, List.of(), null, null);
+    private static Intake captainItemOn(String title, String... projects) {
+        return new Intake(TaskKind.CAPTAIN, title, projects(projects), null, null, List.of(), null, null);
     }
 
     private static void hold(TestHome home, String id, String reason, HoldUntil until) {
@@ -293,14 +304,10 @@ final class ReportGoldenCases {
         Shown played(TestHome home);
     }
 
-    record Shown(Turn turn, ReportWidth width, UnreadableCalendar calendar) {
+    record Shown(ReportWidth width, UnreadableCalendar calendar) {
 
-        Shown(Turn turn, ReportWidth width) {
-            this(turn, width, null);
-        }
-
-        static Shown withoutTurn(ReportWidth width) {
-            return new Shown(Turn.NONE, width);
+        Shown(ReportWidth width) {
+            this(width, null);
         }
     }
 

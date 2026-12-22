@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -15,12 +16,17 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.ythibos.edi.application.fleet.DealtWith;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
+import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ReadyForReview;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.application.fleet.WaitingOnTheCaptain;
 import io.github.ythibos.edi.application.fleet.WorkerQuestion;
 import io.github.ythibos.edi.domain.board.Board;
+import io.github.ythibos.edi.domain.plan.PlanStandings;
+import io.github.ythibos.edi.domain.plan.SliceStanding;
+import io.github.ythibos.edi.domain.task.TaskStage;
+import io.github.ythibos.edi.testing.PlanFixtures;
 import io.github.ythibos.edi.domain.board.BoardBinding;
 import io.github.ythibos.edi.domain.board.BoardId;
 import io.github.ythibos.edi.domain.decision.Decision;
@@ -42,9 +48,6 @@ import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.project.ProjectName;
-import io.github.ythibos.edi.domain.report.TaskWording;
-import io.github.ythibos.edi.domain.report.Turn;
-import io.github.ythibos.edi.domain.report.TurnItem;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.StatusState;
@@ -68,7 +71,7 @@ import io.github.ythibos.edi.web.PresenterFixtures;
 
 class CaptainReportPresenterTest {
 
-    private static final WaitingOnTheCaptain NOTHING_WAITING = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+    private static final WaitingOnTheCaptain NOTHING_WAITING = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     private static final Instant FIRST_DAY = Instant.parse("2026-10-13T08:00:00Z");
 
     private final CaptainReportPresenter presenter = PresenterFixtures.captainReportPresenter();
@@ -80,9 +83,11 @@ class CaptainReportPresenterTest {
                 "Both work;\nthe oil one\tsmokes.",
                 List.of(new DecisionOption(new OptionKey('A'), "LED ⭐")),
                 new Recommendation(new OptionKey('A'), "it lasts 永")), PresenterFixtures.AT);
-        Turn turn = new Turn(List.of(new TurnItem(List.of("harness"), "Shipped 🚀 today – Café €5")), List.of(), Map.of());
+        Task shipped = Task.queued(new TaskId("ship-lamp"), new Intake(TaskKind.SHIP, "Shipped 🚀 today – Café €5", List.of(new ProjectName("harness")), null,
+                null, List.of(), null, null), "", FIRST_DAY);
 
-        String report = rendered(new FleetSnapshot(waitingFor(decision), DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), turn);
+        String report = rendered(new FleetSnapshot(waitingFor(decision), DealtWith.NOTHING, List.of(new OngoingTask(shipped, null, null, null, null)), List.of(),
+                List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(report).contains(
                 "║  D58   Which lamp ??\n",
@@ -93,11 +98,70 @@ class CaptainReportPresenterTest {
     }
 
     @Test
+    void drawsAFullCardWithTwoOptionsSeparatedByARuleAndTheRecommendationOnItsOwnRow() {
+        Decision decision = Decision.raised(new DecisionNumber(58), new TaskId("lamp-choice"), new DecisionCard("Which lamp?", "Both work; one is simpler.",
+                List.of(new DecisionOption(new OptionKey('A'), "The simple way"), new DecisionOption(new OptionKey('B'), "The thorough way")),
+                new Recommendation(new OptionKey('A'), "it is enough")), PresenterFixtures.AT);
+
+        String report = rendered(new FleetSnapshot(waitingFor(decision), DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+
+        assertThat(report).contains("""
+                ║  D58   Which lamp?
+                ║
+                ║        Both work; one is simpler.
+                ║
+                ║        (A)  The simple way
+                ║
+                ║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                ║
+                ║        (B)  The thorough way
+                ║
+                ║        » Recommended: A - it is enough
+                ║
+                """);
+    }
+
+    @Test
+    void drawsAFullCardWithFourOptionsAndIndentsAWrappedOptionUnderItsOwnText() {
+        Decision decision = Decision.raised(new DecisionNumber(58), new TaskId("lamp-choice"), new DecisionCard("Which lamp?", "",
+                List.of(new DecisionOption(new OptionKey('A'), "Fit the brass lamp that hangs from the hook by the harbour door and burns oil all night long"),
+                        new DecisionOption(new OptionKey('B'), "Fit the iron lamp"), new DecisionOption(new OptionKey('C'), "Fit no lamp"),
+                        new DecisionOption(new OptionKey('D'), "Ask the harbour master")),
+                new Recommendation(new OptionKey('B'), "it is the one the quay already has")), PresenterFixtures.AT);
+
+        String report = presenter.text(new CaptainReport(
+                new FleetSnapshot(waitingFor(decision), DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
+                new ReportWidth(72), Presence.presentSince(TestHome.START), null, null));
+
+        assertThat(report).contains("""
+                ║  D58   Which lamp?
+                ║
+                ║        (A)  Fit the brass lamp that hangs from the hook by the harbour
+                ║             door and burns oil all night long
+                ║
+                ║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                ║
+                ║        (B)  Fit the iron lamp
+                ║
+                ║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                ║
+                ║        (C)  Fit no lamp
+                ║
+                ║        ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄
+                ║
+                ║        (D)  Ask the harbour master
+                ║
+                ║        » Recommended: B - it is the one the quay already has
+                ║
+                """);
+    }
+
+    @Test
     void listsTheFiveNewestFiledTasksOfAQuietBacklogAndCountsTheRest() {
         List<Task> queueOrder = List.of(
                 filed("anchor", 0), filed("bell", 2), filed("chart", 1), filed("davit", 2), filed("ensign", 0), filed("fender", 1), filed("gangway", 0));
 
-        String report = rendered(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), queueOrder, List.of()), Turn.NONE);
+        String report = rendered(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), queueOrder, List.of(), List.of()));
 
         assertThat(report).endsWith("""
 
@@ -113,25 +177,15 @@ class CaptainReportPresenterTest {
     }
 
     @Test
-    void groupsADecisionUnderTheProjectsTheTurnGivesItsTask() {
-        Decision decision = PresenterFixtures.openDecision();
-        Turn turn = new Turn(List.of(), List.of(), Map.of("lamp-choice", new TaskWording("Ignored for a decision", null, List.of("garden"))));
-
-        String report = rendered(new FleetSnapshot(waitingFor(decision), DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), turn);
-
-        assertThat(report).contains("╟── garden ───", "║  D58   Which lamp?\n").doesNotContain("Ignored for a decision", "╟── Fleet");
-    }
-
-    @Test
     void countsAWaitingBoardAndARequestReadyForReviewInTheDecisionZoneWithTheirLinks() {
         Task research = filed("lamp-research", 0);
         Task lamp = filed("fit-lamp", 0);
         Board board = new Board(new BoardId(3), research.id(), "/tmp/board.html", BoardRounds.LINK, List.of(), 0, 1, FIRST_DAY, null, null);
         MergeRequestAddress request = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 14);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(new WaitingBoard(board, research, List.of())),
-                List.of(new ReadyForReview(lamp, new Delivery(lamp.id(), request, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null, null, null, FIRST_DAY, FIRST_DAY, null, false), 0)), List.of(), List.of(), List.of());
+                List.of(new ReadyForReview(lamp, new Delivery(lamp.id(), request, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null, null, null, FIRST_DAY, FIRST_DAY, null, false), 0)), List.of(), List.of(), List.of(), List.of());
 
-        String report = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), Turn.NONE);
+        String report = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(report).contains(
                 "╔══ NEEDS YOUR DECISION ══ 2 open ══",
@@ -144,9 +198,9 @@ class CaptainReportPresenterTest {
     @ParameterizedTest
     @ValueSource(ints = {0, 1, 2})
     void countsAWaitingBoardAsOneWithEveryDecisionItBinds(int bound) {
-        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(PresenterFixtures.boardBinding("lamp", 59, bound)), List.of(), List.of(), List.of(), List.of());
+        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(PresenterFixtures.boardBinding("lamp", 59, bound)), List.of(), List.of(), List.of(), List.of(), List.of());
 
-        String report = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), Turn.NONE);
+        String report = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(report).contains("╔══ NEEDS YOUR DECISION ══ 1 open ══");
     }
@@ -154,12 +208,12 @@ class CaptainReportPresenterTest {
     @Test
     void countsTwoBoardsWithOneBoundDecisionEachAsTwoAndADecisionBoundToNoBoardAsItsOwn() {
         WaitingOnTheCaptain boardsOnly = new WaitingOnTheCaptain(List.of(),
-                List.of(PresenterFixtures.boardBinding("lamp", 59, 1), PresenterFixtures.boardBinding("horn", 60, 1)), List.of(), List.of(), List.of(), List.of());
+                List.of(PresenterFixtures.boardBinding("lamp", 59, 1), PresenterFixtures.boardBinding("horn", 60, 1)), List.of(), List.of(), List.of(), List.of(), List.of());
         WaitingOnTheCaptain besideADecision = new WaitingOnTheCaptain(List.of(new OpenDecision(PresenterFixtures.openDecision(), PresenterFixtures.captainItem(), false)),
-                boardsOnly.boards(), List.of(), List.of(), List.of(), List.of());
+                boardsOnly.boards(), List.of(), List.of(), List.of(), List.of(), List.of());
 
-        String boards = rendered(new FleetSnapshot(boardsOnly, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), Turn.NONE);
-        String beside = rendered(new FleetSnapshot(besideADecision, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), Turn.NONE);
+        String boards = rendered(new FleetSnapshot(boardsOnly, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+        String beside = rendered(new FleetSnapshot(besideADecision, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(boards).contains("╔══ NEEDS YOUR DECISION ══ 2 open ══", "║        D59   Which lamp?\n", "║        D60   Which horn?\n");
         assertThat(beside).contains("╔══ NEEDS YOUR DECISION ══ 3 open ══", "║  D58   Which lamp?\n");
@@ -173,13 +227,13 @@ class CaptainReportPresenterTest {
                         new WorkerLaunch(LaunchKind.DISPATCH, FIRST_DAY, new BootId("boot"), LoginName.DEFAULT))
                 .reported(new StatusReport(StatusState.BLOCKED, new StatusKey("socket"), null, "The socket is missing."), FIRST_DAY);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(),
-                List.of(new WorkerQuestion(lamp, asking, Duration.ofMinutes(5), false)), List.of(), List.of());
+                List.of(new WorkerQuestion(lamp, asking, Duration.ofMinutes(5))), List.of(), List.of(), List.of());
 
-        String questioned = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), Turn.NONE);
-        String quiet = rendered(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), Turn.NONE);
+        String questioned = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+        String quiet = rendered(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(questioned).contains("╔══ NEEDS YOUR DECISION ══ nothing open ══",
-                "║  Waiting on EDI: Stow the fit-lamp - the worker's words: \"The socket is missing.\" - waiting 5 minutes\n").doesNotContain("Nothing waiting on you");
+                "║  Waiting on EDI: Stow the fit-lamp\n║\n║        Asks, in the worker's words: \"The socket is missing.\"\n║\n║        Waiting 5 minutes\n").doesNotContain("Nothing waiting on you");
         assertThat(quiet).contains("║  Nothing waiting on you\n").doesNotContain("Waiting on EDI");
     }
 
@@ -194,9 +248,9 @@ class CaptainReportPresenterTest {
         Board board = new Board(new BoardId(3), research.id(), "/tmp/board.html", "http://127.0.0.1:4387/s/1", List.of(BoardBinding.byNumber(
                 decision.number())), 0, 4, FIRST_DAY, null, null);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(new WaitingBoard(board, research, List.of(new OpenDecision(decision,
-                research, false)))), List.of(), List.of(), List.of(), List.of());
+                research, false)))), List.of(), List.of(), List.of(), List.of(), List.of());
 
-        String report = presenter.text(new CaptainReport(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), Turn.NONE,
+        String report = presenter.text(new CaptainReport(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
                 ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, null));
 
         assertThat(report).startsWith("""
@@ -219,8 +273,8 @@ class CaptainReportPresenterTest {
                 new WorkerRun(WorkerId.first(new TaskId("tune-horn")), HeavyRun.TEST_RUN),
                 new WorkerRun(WorkerId.first(new TaskId("mend-sail")), HeavyRun.NATIVE_BUILD)));
 
-        String report = presenter.text(new CaptainReport(new FleetSnapshot(new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
-                Turn.NONE, ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, atOnce));
+        String report = presenter.text(new CaptainReport(new FleetSnapshot(new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
+                ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, atOnce));
 
         assertThat(report).startsWith("""
                 Builds: fit-lamp's native build, tune-horn's test run and
@@ -230,12 +284,65 @@ class CaptainReportPresenterTest {
                 """);
     }
 
-    private static WaitingOnTheCaptain waitingFor(Decision decision) {
-        return new WaitingOnTheCaptain(List.of(new OpenDecision(decision, PresenterFixtures.captainItem(), false)), List.of(), List.of(), List.of(), List.of(), List.of());
+    @Test
+    void groupsAPlanOnOneOngoingLineInPlaceOfItsWorkingSlices() {
+        PlanStandings plan = PlanFixtures.lightTheHarbour(24, Map.of(1, TaskStage.RETIRED, 2, TaskStage.LANDED, 3, TaskStage.RETIRED, 4, TaskStage.WORKING,
+                5, TaskStage.WORKING, 6, TaskStage.WORKING));
+        Task lamp = filed("lamp", 0);
+
+        String report = rendered(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, Stream.concat(workingSlicesOf(plan), Stream.of(new OngoingTask(lamp, null, null, null, null))).toList(),
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(plan)));
+
+        assertThat(report).contains("""
+                ONGOING  (2)
+                ────────────
+                  harness           • HRN-40 plan 3 of 24 landed, slices 4 to 6 working
+                                    • Stow the lamp
+                """);
+        assertThat(report).doesNotContain("Slice 4");
     }
 
-    private String rendered(FleetSnapshot fleet, Turn turn) {
-        return presenter.text(new CaptainReport(fleet, turn, ReportWidth.standard(), Presence.presentSince(TestHome.START),
+    @Test
+    void readsAPlanBetweenSlicesWithoutAWorkingClause() {
+        PlanStandings plan = PlanFixtures.lightTheHarbour(24, Map.of(1, TaskStage.RETIRED, 2, TaskStage.LANDED));
+
+        String report = rendered(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(plan)));
+
+        assertThat(report).contains("  harness           • HRN-40 plan 2 of 24 landed\n").doesNotContain("working");
+    }
+
+    @Test
+    void keepsTheBacklogOutWhileAPlanIsUnderway() {
+        PlanStandings plan = PlanFixtures.lightTheHarbour(4, Map.of(1, TaskStage.RETIRED));
+
+        String report = rendered(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(filed("lamp", 0)), List.of(),
+                List.of(plan)));
+
+        assertThat(report).doesNotContain("BACKLOG");
+    }
+
+    @Test
+    void saysOnThePlanItemWhyASliceIsChangingAndThatItComesBack() {
+        PlanStandings plan = PlanFixtures.lightTheHarbour(4, Map.of(1, TaskStage.RETIRED, 2, TaskStage.CHANGING));
+        List<OngoingTask> changing = List.of(new OngoingTask(plan.slices().get(1).task(), null, null, null, "the captain closed its request"));
+
+        String report = rendered(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, changing, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(plan)));
+
+        assertThat(report.replaceAll("\\s+", " "))
+                .contains("• HRN-40 plan 1 of 4 landed - slice 2 changing, back to you when it is ready (the captain closed its request)")
+                .doesNotContain("working");
+    }
+
+    private static Stream<OngoingTask> workingSlicesOf(PlanStandings plan) {
+        return plan.slices().stream().filter(SliceStanding::isWorking).map(standing -> new OngoingTask(standing.task(), null, null, null, null));
+    }
+
+    private static WaitingOnTheCaptain waitingFor(Decision decision) {
+        return new WaitingOnTheCaptain(List.of(new OpenDecision(decision, PresenterFixtures.captainItem(), false)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+    }
+
+    private String rendered(FleetSnapshot fleet) {
+        return presenter.text(new CaptainReport(fleet, ReportWidth.standard(), Presence.presentSince(TestHome.START),
                 null, null));
     }
 

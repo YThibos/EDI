@@ -23,6 +23,10 @@ public record RuleFired(Rule rule, RuleOutcome outcome, Actor actor, TaskId task
         return new RuleFired(rule, RuleOutcome.WARNED, actor, task, null, RuleReason.of(reason));
     }
 
+    public RuleFired onTask(TaskId concerned) {
+        return new RuleFired(rule, outcome, actor, concerned, session, reason);
+    }
+
     public RuleFired inSession(UUID claudeSession) {
         return new RuleFired(rule, outcome, actor, task, claudeSession, reason);
     }

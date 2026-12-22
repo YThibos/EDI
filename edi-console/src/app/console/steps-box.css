@@ -1,0 +1,127 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sr-entry__k {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.sr-box,
+.sr-box__slices,
+.sr-box__checklist,
+.sr-box__notes ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.sr-box__step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.sr-box__tick {
+  margin-top: 2px;
+  border-color: rgba(62, 224, 161, 0.7);
+  box-shadow: 0 0 8px rgba(62, 224, 161, 0.25);
+}
+
+.sr-box__tick:disabled {
+  opacity: 0.8;
+}
+
+.sr-box__no {
+  flex: none;
+  min-width: 2ch;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+  color: var(--text-faint);
+  text-align: right;
+}
+
+.sr-box__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.sr-box__kind {
+  margin-right: 0.6ch;
+  padding: 0 5px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--amber);
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-xs);
+}
+
+.sr-box__kind--test {
+  color: var(--ion);
+  border-color: var(--line-bright);
+}
+
+.sr-box__step--done .sr-box__text {
+  color: var(--text-dim);
+  text-decoration: line-through;
+}
+
+.sr-box__checklist {
+  margin: 3px 0 0 1.2em;
+  gap: 2px;
+  list-style: disc;
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.sr-box__from,
+.sr-box__pending {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-faint);
+}
+
+.sr-box__pending {
+  color: var(--amber);
+}
+
+.sr-box__slices {
+  margin-top: 4px;
+}
+
+.sr-box__slice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: var(--fs-xs);
+  color: var(--text);
+}
+
+.sr-box__notes summary {
+  cursor: pointer;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.sr-box__notes ul {
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: var(--text);
+}

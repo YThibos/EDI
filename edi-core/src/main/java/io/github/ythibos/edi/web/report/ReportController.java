@@ -1,13 +1,13 @@
 package io.github.ythibos.edi.web.report;
 
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.github.ythibos.edi.application.fleet.FleetSnapshotQuery;
 import io.github.ythibos.edi.application.presence.MeetingCalendar;
 import io.github.ythibos.edi.application.presence.PresenceQuery;
+import io.github.ythibos.edi.application.primary.PrimaryHooks;
 import io.github.ythibos.edi.application.worker.NoticeHeavyRunsAtOnce;
 import io.github.ythibos.edi.web.access.Caller;
 
@@ -18,26 +18,22 @@ class ReportController {
     private final PresenceQuery presence;
     private final MeetingCalendar calendar;
     private final NoticeHeavyRunsAtOnce heavyRuns;
-    private final TurnReports turnReports;
+    private final PrimaryHooks primaryHooks;
 
-    ReportController(FleetSnapshotQuery fleet, PresenceQuery presence, MeetingCalendar calendar, NoticeHeavyRunsAtOnce heavyRuns, TurnReports turnReports) {
+    ReportController(FleetSnapshotQuery fleet, PresenceQuery presence, MeetingCalendar calendar, NoticeHeavyRunsAtOnce heavyRuns,
+            PrimaryHooks primaryHooks) {
         this.fleet = fleet;
         this.presence = presence;
         this.calendar = calendar;
         this.heavyRuns = heavyRuns;
-        this.turnReports = turnReports;
+        this.primaryHooks = primaryHooks;
     }
 
     @GetMapping("/api/report")
     CaptainReport sitrep(@RequestParam(required = false) Integer paneWidth, Caller caller) {
-        CaptainReport sitrep = new CaptainReport(fleet.snapshot(), turnReports.itemsRecordedIn(caller.claudeSession()), ReportWidth.forPaneIfKnown(paneWidth),
-                presence.current(), calendar.unreadable().orElse(null), heavyRuns.atOnce().orElse(null));
-        turnReports.recordTheReportShownIn(caller.claudeSession());
+        CaptainReport sitrep = new CaptainReport(fleet.snapshot(), ReportWidth.forPaneIfKnown(paneWidth), presence.current(),
+                calendar.unreadable().orElse(null), heavyRuns.atOnce().orElse(null));
+        caller.claudeSession().ifPresent(primaryHooks::sitrepShown);
         return sitrep;
-    }
-
-    @PostMapping("/api/report")
-    TurnReport turnReport(@RequestParam(required = false) Integer paneWidth, Caller caller) {
-        return turnReports.shownIn(caller.claudeSession(), paneWidth);
     }
 }

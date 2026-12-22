@@ -21,9 +21,11 @@ import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.delivery.SnapshotVersions;
+import io.github.ythibos.edi.domain.delivery.StepGap;
+import io.github.ythibos.edi.domain.delivery.StepTextRules;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.DeliveryRefused;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
@@ -31,6 +33,7 @@ import io.github.ythibos.edi.domain.publish.AddedLine;
 import io.github.ythibos.edi.domain.publish.TextVerdict;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.StageTrigger.DoneReported;
+import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
@@ -47,14 +50,16 @@ public class DoneClaims {
     private final Forges forges;
     private final PublishCheck publishCheck;
     private final ObservePipelines pipelines;
+    private final RunsOfRecord runsOfRecord;
     private final DeliveryNotesQuery notes;
+    private final StepsAfterLanding steps;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public DoneClaims(WorkerContext context, Git git, InboxStore inbox, DeliveryRecords records, LandedWorkCheck landedWork, Forges forges,
-            PublishCheck publishCheck, ObservePipelines pipelines, DeliveryNotesQuery notes, EventLog events, Clock clock,
-            TransactionTemplate transaction) {
+            PublishCheck publishCheck, ObservePipelines pipelines, RunsOfRecord runsOfRecord, DeliveryNotesQuery notes, StepsAfterLanding steps,
+            EventLog events, Clock clock, TransactionTemplate transaction) {
         this.context = context;
         this.git = git;
         this.inbox = inbox;
@@ -63,7 +68,9 @@ public class DoneClaims {
         this.forges = forges;
         this.publishCheck = publishCheck;
         this.pipelines = pipelines;
+        this.runsOfRecord = runsOfRecord;
         this.notes = notes;
+        this.steps = steps;
         this.events = events;
         this.clock = clock;
         this.transaction = transaction;
@@ -77,14 +84,18 @@ public class DoneClaims {
     }
 
     public ClaimedDone claimsOf(WorkerId worker) {
-        return claimedIn(transaction.execute(_ -> context.of(worker.task())));
+        return claimsOn(worker.task());
+    }
+
+    public ClaimedDone claimsOn(TaskId task) {
+        return claimedIn(transaction.execute(_ -> context.of(task)));
     }
 
     private ClaimedDone claimedIn(Workplace workplace) {
         return switch (workplace.kind()) {
             case SHIP -> claimedByTheShip(workplace);
             case SCOUT -> new ClaimedDone(doneReportedIn(workplace, List.of(), List.of()), Optional.empty());
-            case CAPTAIN -> new ClaimedDone(new DoneReported(List.of(), List.of(), List.of(), false, List.of(), false), Optional.empty());
+            case CAPTAIN -> new ClaimedDone(new DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), false), Optional.empty());
         };
     }
 
@@ -124,7 +135,8 @@ public class DoneClaims {
             return List.of("the delivery note " + workplace.report() + " has no `## " + DeliveryNote.AFTER_THE_MERGE_HEADING
                     + "` section holding one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "`");
         }
-        return note.linesOutsideTheStepsFormat().stream().map(line -> linesGapOf(workplace, line)).toList();
+        return Stream.concat(note.linesOutsideTheStepsFormat().stream().map(line -> linesGapOf(workplace, line)), stepGapsOf(workplace, note).stream())
+                .toList();
     }
 
     private static String linesGapOf(Workplace workplace, String line) {
@@ -132,17 +144,26 @@ public class DoneClaims {
                 + "`, which is neither a numbered step nor the single line `" + DeliveryNote.NO_STEPS_LINE + "`";
     }
 
+    private List<String> stepGapsOf(Workplace workplace, DeliveryNote note) {
+        return StepTextRules.gapsIn(note, steps.openBeside(workplace.task().id())).stream().map(StepGap::inWords).toList();
+    }
+
     private List<String> requestGapsOf(Workplace workplace, Optional<MergeRequestView> request) {
         if (workplace.project().forge() == null) {
             return List.of(workplace.project().project().name() + " registers no forge, so no merge request can carry this work");
         }
         return request.map(found -> gapsOfTheRequest(workplace, found))
-                .orElseGet(() -> List.of(records.noRequestFrom(workplace)
-                        + "; the pipeline opens it as a draft, and edi deliver opens it when the pipeline cannot"));
+                .orElseGet(() -> List.of(records.noRequestFrom(workplace) + "; " + whoOpensTheRequestOf(workplace)));
+    }
+
+    private static String whoOpensTheRequestOf(Workplace workplace) {
+        return workplace.project().validation().isEdisOfRecord()
+                ? "`edi validate` opens it as a draft once its validation passes"
+                : "the pipeline opens it as a draft, and edi deliver opens it when the pipeline cannot";
     }
 
     private List<String> gapsOfTheRequest(Workplace workplace, MergeRequestView request) {
-        List<String> gaps = new ArrayList<>(request.gapsAsTheDeliveryOf(workplace.dispatch().branch(), workplace.base(), git.head(workplace.worktree())));
+        List<String> gaps = new ArrayList<>(request.gapsAsTheHandOverOf(workplace.dispatch().branch(), workplace.base(), git.head(workplace.worktree())));
         textGapOf(workplace, request).ifPresent(gaps::add);
         return gaps;
     }
@@ -170,7 +191,7 @@ public class DoneClaims {
     }
 
     private DoneReported doneReportedIn(Workplace workplace, List<String> snapshotVersions, List<String> handOverGaps) {
-        return new DoneReported(uncommittedPathsIn(workplace), snapshotVersions, messagesWaitingFor(workplace), pipelineRunning(workplace), handOverGaps,
+        return new DoneReported(uncommittedPathsIn(workplace), snapshotVersions, messagesWaitingFor(workplace), heldByItsRun(workplace), handOverGaps,
                 isFiled(workplace.report()));
     }
 
@@ -182,8 +203,9 @@ public class DoneClaims {
         return transaction.execute(_ -> inbox.unacknowledgedOf(workplace.task().id())).stream().map(InboxMessage::number).toList();
     }
 
-    private boolean pipelineRunning(Workplace workplace) {
-        return pipelines.latestRunOf(workplace).filter(PipelineRun::isAtWork).isPresent();
+    private Optional<String> heldByItsRun(Workplace workplace) {
+        pipelines.observeAfresh(workplace);
+        return transaction.execute(_ -> runsOfRecord.latestOf(workplace.task().id())).flatMap(RunOfRecord::whatHoldsTheDone);
     }
 
     private void refuseAnyGapOf(WorkerId worker, Workplace workplace, DoneReported done) {

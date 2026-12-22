@@ -78,6 +78,22 @@ class DispatchTaskTest {
     }
 
     @Test
+    void refusesTheFirstDispatchOfATaskWhoseTitleCarriesInternalVocabularyUntilItIsRetitled() throws IOException {
+        home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3").retitled("Fit the lamp the captain chose")));
+
+        assertThatThrownBy(() -> dispatch("fit-lamp", "implementation"))
+                .isInstanceOf(Refusal.class)
+                .hasMessage("fit-lamp's title becomes the comment of the worklogs booked on its ticket, and in it"
+                        + " \"captain\" is internal vocabulary; write \"developer\" instead; give it a plain title with edi task title fit-lamp \"<title>\""
+                        + " and dispatch it again.");
+        assertThat(home.runtime().launches()).isEmpty();
+
+        home.retitleTask().retitle(TaskReference.parse("fit-lamp"), "Fit the lamp the developer chose", Actor.PRIMARY);
+
+        assertThat(dispatch("fit-lamp", "implementation").wasDeferred()).isFalse();
+    }
+
+    @Test
     void runsASmallEdiTaskOnSonnetAndALargeOneOnOpusAndSaysWhichRuleChoseEach() throws IOException {
         home.storing(List.of(WorkerFixtures.sizedShip("fit-horn", "EDI", "EDI-9", TaskSize.S), WorkerFixtures.sizedShip("fit-bell", "EDI", "EDI-10", TaskSize.L),
                 WorkerFixtures.queuedShip("fit-gong", "EDI", "EDI-11")));
@@ -126,6 +142,22 @@ class DispatchTaskTest {
         dispatch("fit-lamp", null);
 
         assertThat(home.pipeline().agentRoute()).isEqualTo(new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.MEDIUM));
+    }
+
+    @Test
+    void keysNoCommitsOfTheExternalPipelineAndBriefsEdiValidateOnAProjectWhoseValidationIsEdis() throws IOException {
+        WorkerFixtures.harnessOnTheForgeAt(home, "github.com", "validation: edi");
+        home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3")));
+        dispatch("fit-lamp", "implementation");
+        home.runtime().closeEveryWindow();
+        FixtureRepository.at(home.home().root().resolve("projects/harness")).run("remote", "set-url", "origin", "git@github.com:example-owner/harness.git");
+
+        dispatch("fit-lamp", null);
+
+        assertThat(home.pipeline().keyedRemotes()).isEmpty();
+        assertThat(Files.readString(home.home().root().resolve("data/tasks/fit-lamp/brief.md"))).contains("```sh\nedi validate\n```")
+                .doesNotContain("no-mistakes axi run");
+        assertThat(home.home().root().resolve("data/tasks/fit-lamp/intent.md")).as("the intent the validation is judged against").isRegularFile();
     }
 
     @Test
