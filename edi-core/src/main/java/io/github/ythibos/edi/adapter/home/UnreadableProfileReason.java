@@ -1,15 +1,17 @@
 package io.github.ythibos.edi.adapter.home;
 
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.ArrayList;
+import java.util.List;
 
 import io.github.ythibos.edi.domain.validation.ProxyCredentials;
 import tools.jackson.core.JacksonException;
 
 final class UnreadableProfileReason {
 
-    private static final Pattern QUOTED_VALUE = Pattern.compile("(?<=String value \\(').*(?='\\))", Pattern.DOTALL);
-    private static final Pattern QUOTED_LINES = Pattern.compile(":(\\R {4}.*)+");
+    private static final String QUOTED_VALUE_START = "String value ('";
+    private static final String QUOTED_VALUE_END = "')";
+    private static final String QUOTED_LINE_INDENT = "    ";
+    private static final String LINE_CAUSE_END = ":";
 
     private UnreadableProfileReason() {
     }
@@ -19,10 +21,28 @@ final class UnreadableProfileReason {
     }
 
     private static String withMaskedValue(String reason) {
-        return QUOTED_VALUE.matcher(reason).replaceFirst(value -> Matcher.quoteReplacement(ProxyCredentials.maskedIn(value.group())));
+        int start = reason.indexOf(QUOTED_VALUE_START);
+        int end = reason.lastIndexOf(QUOTED_VALUE_END);
+        if (start < 0 || end < start + QUOTED_VALUE_START.length()) {
+            return reason;
+        }
+        int valueStart = start + QUOTED_VALUE_START.length();
+        return reason.substring(0, valueStart) + ProxyCredentials.maskedIn(reason.substring(valueStart, end)) + reason.substring(end);
     }
 
     private static String withoutQuotedLines(String reason) {
-        return QUOTED_LINES.matcher(reason).replaceAll("");
+        List<String> kept = new ArrayList<>();
+        for (String line : reason.lines().toList()) {
+            if (line.startsWith(QUOTED_LINE_INDENT) && !kept.isEmpty()) {
+                kept.set(kept.size() - 1, withoutLineCauseEnd(kept.getLast()));
+            } else {
+                kept.add(line);
+            }
+        }
+        return String.join("\n", kept);
+    }
+
+    private static String withoutLineCauseEnd(String line) {
+        return line.endsWith(LINE_CAUSE_END) ? line.substring(0, line.length() - LINE_CAUSE_END.length()) : line;
     }
 }
