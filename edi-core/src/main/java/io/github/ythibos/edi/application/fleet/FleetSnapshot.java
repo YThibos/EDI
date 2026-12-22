@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.application.fleet;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -47,7 +48,11 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
     }
 
     public boolean isStoppedOnAnError(TaskId task) {
-        return waiting.errorStopped().stream().anyMatch(stopped -> stopped.task().id().equals(task));
+        return errorStopOf(task).isPresent();
+    }
+
+    public Optional<Instant> errorStopOf(TaskId task) {
+        return waiting.errorStopped().stream().filter(stopped -> stopped.task().id().equals(task)).map(ErrorStoppedWorker::stoppedAt).findFirst();
     }
 
     public List<OngoingTask> ongoingOutsideThePlans() {

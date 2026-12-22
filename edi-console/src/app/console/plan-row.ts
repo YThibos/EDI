@@ -2,7 +2,7 @@ import { Component, computed, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { OngoingPlan, PlanSlice, WorkerQuestion } from './sitrep';
-import { shipTime } from './stardate';
+import { stoppedOnAnErrorSince } from './error-stop';
 import { toneOf } from './tone';
 import { askedOfMe, questionsByTask } from './worker-questions';
 
@@ -33,7 +33,7 @@ export class PlanRow {
   protected readonly landed = computed(() => this.plan().stages.find((stage) => stage.stage === 'landed')?.count ?? 0);
   protected readonly errorStops = computed(() =>
     this.plan().slices.flatMap((slice) =>
-      slice.stoppedOnAnErrorAt ? [`Slice ${slice.number}, ${slice.title}, stopped on an error since ${shipTime(slice.stoppedOnAnErrorAt, this.zone())}`] : [],
+      slice.stoppedOnAnErrorAt ? [`Slice ${slice.number}, ${slice.title}, ${stoppedOnAnErrorSince(slice.stoppedOnAnErrorAt, this.zone())}`] : [],
     ),
   );
   protected readonly questions = computed(() => {

@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -594,6 +595,23 @@ class FleetSnapshotQueryTest {
             assertThat(question.task().id()).isEqualTo(lamp.id());
             assertThat(question.question()).isEqualTo("Which commit lands the record?");
         });
+    }
+
+    @Test
+    void putsADeliveredTaskWhoseWorkerStoppedOnAnErrorBeforeEdiWithTheTimeOfTheStop() {
+        Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
+        WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
+        reportDone(lamp);
+        Instant stoppedAt = home.clock().now();
+        home.workerHooks().stopFailed(home.workers().latestOf(lamp.id()).orElseThrow().id(), "overloaded", null);
+        home.clock().advance(Duration.ofMinutes(15));
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.finishing()).extracting(finishing -> finishing.task().id()).containsExactly(lamp.id());
+        assertThat(fleet.waiting().errorStopped()).extracting(stopped -> stopped.task().id(), ErrorStoppedWorker::stoppedFor)
+                .containsExactly(tuple(lamp.id(), Duration.ofMinutes(15)));
+        assertThat(fleet.errorStopOf(lamp.id())).contains(stoppedAt);
     }
 
     @Test

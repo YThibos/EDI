@@ -83,7 +83,7 @@ describe('Attention', () => {
     attention.follow(opened, 1);
     const withMore: Sitrep = sitrepFixture({
       decisions: [...opened.decisions, BULB],
-      reviews: [{ task: 'paint-buoy', title: 'Paint the buoy', projects: [], url: 'https://github.com/example-owner/harness/pull/14', afterLanding: { steps: [], landingOrder: null } }],
+      reviews: [{ task: 'paint-buoy', title: 'Paint the buoy', projects: [], url: 'https://github.com/example-owner/harness/pull/14', afterLanding: { steps: [], landingOrder: null }, stoppedOnAnErrorAt: null }],
     });
     attention.follow(withMore, 3);
     attention.follow(withMore, 3);

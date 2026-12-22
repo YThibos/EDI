@@ -16,6 +16,8 @@ import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.application.fleet.ChangingRequest;
 import io.github.ythibos.edi.application.fleet.DealtWith;
+import io.github.ythibos.edi.application.fleet.ErrorStoppedWorker;
+import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.application.fleet.LandedTask;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
@@ -52,6 +54,7 @@ import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.task.Holds;
 import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -183,7 +186,7 @@ class SitrepConsolePresenterTest {
         assertThat(sitrep.boards()).containsExactly(new ConsoleSitrep.Board("board:3", "lamp-research", "Research the lamp", List.of("harness"), 2,
                 BoardRounds.LINK, List.of()));
         assertThat(sitrep.reviews()).containsExactly(new ConsoleSitrep.Review("fit-lamp", "Fit the lamp", List.of("harness"), DRAFT.url(), null,
-                new ConsoleSitrep.AfterLanding(List.of(), null)));
+                new ConsoleSitrep.AfterLanding(List.of(), null), null));
     }
 
     @Test
@@ -279,7 +282,7 @@ class SitrepConsolePresenterTest {
         Instant stoppedAt = NOW.minus(Duration.ofMinutes(15));
         Worker stopped = stoppedOnAnError(horn, stoppedAt);
 
-        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(new OngoingTask(horn, stopped, null, null, null)),
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(stoppedOnAnErrorAt(stoppedAt, horn), DealtWith.NOTHING, List.of(new OngoingTask(horn, stopped, null, null, null)),
                 List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(sitrep.ongoing()).extracting(ConsoleSitrep.Ongoing::state, ConsoleSitrep.Ongoing::doing, ConsoleSitrep.Ongoing::stoppedOnAnErrorAt)
@@ -295,13 +298,32 @@ class SitrepConsolePresenterTest {
         Delivery stacked = new Delivery(bell.id(), DRAFT, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null,
                 "feature/EDI-7", null, NOW, NOW, null, false);
 
-        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(stoppedOnAnErrorAt(stoppedAt, horn, bell), DealtWith.NOTHING, List.of(
                 new OngoingTask(horn, stoppedOnAnError(horn, stoppedAt), reviewing, null, null),
                 new OngoingTask(bell, stoppedOnAnError(bell, stoppedAt), null, stacked, null)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
         assertThat(sitrep.ongoing()).extracting(ConsoleSitrep.Ongoing::task, ConsoleSitrep.Ongoing::doing, ConsoleSitrep.Ongoing::stoppedOnAnErrorAt)
                 .containsExactly(tuple("horn", "stopped on an error", stoppedAt),
                         tuple("bell", "stopped on an error - targets feature/EDI-7, not the base: merging it does not land the work", stoppedAt));
+    }
+
+    @Test
+    void givesAFinishingTaskAndARequestReadyForReviewWhoseWorkerStoppedOnAnErrorTheTimeOfItsStop() {
+        Task horn = at(ship("horn", "Tune the horn"), TaskStage.DELIVERED);
+        Task bell = at(ship("bell", "Polish the bell"), TaskStage.DELIVERED);
+        Task lamp = at(ship("fit-lamp", "Fit the lamp"), TaskStage.READY);
+        Instant stoppedAt = NOW.minus(Duration.ofMinutes(15));
+        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(new ReadyForReview(lamp, delivery(lamp), 0)), List.of(), List.of(),
+                List.of(), List.of(), stoppedOnAnErrorAt(stoppedAt, horn, lamp).errorStopped());
+
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(), List.of(),
+                List.of(new FinishingTask(horn, null, List.of(), List.of()), new FinishingTask(bell, null, List.of(), List.of())), List.of(), List.of(),
+                List.of(), List.of()));
+
+        assertThat(sitrep.finishing()).extracting(ConsoleSitrep.Finishing::task, ConsoleSitrep.Finishing::stoppedOnAnErrorAt)
+                .containsExactly(tuple("horn", stoppedAt), tuple("bell", null));
+        assertThat(sitrep.reviews()).extracting(ConsoleSitrep.Review::task, ConsoleSitrep.Review::stoppedOnAnErrorAt)
+                .containsExactly(tuple("fit-lamp", stoppedAt));
     }
 
     @Test
@@ -422,20 +444,21 @@ class SitrepConsolePresenterTest {
     }
 
     @Test
-    void marksASliceOfAPlanWhoseWorkerStoppedOnAnErrorWithTheTimeOfItsStop() {
-        PlanStandings plan = PlanFixtures.lightTheHarbour(4, Map.of(1, TaskStage.RETIRED, 2, TaskStage.WORKING, 3, TaskStage.WORKING));
+    void marksASliceOfAPlanWhoseWorkerStoppedOnAnErrorWithTheTimeOfItsStopWhetherItIsOngoingOrFinishing() {
+        PlanStandings plan = PlanFixtures.lightTheHarbour(5, Map.of(1, TaskStage.RETIRED, 2, TaskStage.WORKING, 3, TaskStage.WORKING, 4, TaskStage.READY));
         Instant stoppedAt = NOW.minus(Duration.ofMinutes(15));
         Task second = plan.slices().get(1).task();
         Task third = plan.slices().get(2).task();
+        Task fourth = plan.slices().get(3).task();
         List<OngoingTask> ongoing = List.of(new OngoingTask(second, workerOn(second), null, null, null),
                 new OngoingTask(third, stoppedOnAnError(third, stoppedAt), null, null, null));
 
-        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, ongoing, List.of(), List.of(), List.of(), List.of(), List.of(),
-                List.of(plan)));
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(stoppedOnAnErrorAt(stoppedAt, third, fourth), DealtWith.NOTHING, ongoing, List.of(),
+                List.of(new FinishingTask(fourth, null, List.of(), List.of())), List.of(), List.of(), List.of(), List.of(plan)));
 
         assertThat(sitrep.plans()).singleElement().satisfies(row -> assertThat(row.slices())
                 .extracting(ConsoleSitrep.PlanSlice::number, ConsoleSitrep.PlanSlice::stoppedOnAnErrorAt)
-                .containsExactly(tuple(1, null), tuple(2, null), tuple(3, stoppedAt), tuple(4, null)));
+                .containsExactly(tuple(1, null), tuple(2, null), tuple(3, stoppedAt), tuple(4, stoppedAt), tuple(5, null)));
     }
 
     @Test
@@ -475,6 +498,11 @@ class SitrepConsolePresenterTest {
         return new WaitingOnTheCaptain(List.of(new OpenDecision(PresenterFixtures.openDecision(), PresenterFixtures.captainItem(), false)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
 
+    private static WaitingOnTheCaptain stoppedOnAnErrorAt(Instant stoppedAt, Task... tasks) {
+        return new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                Stream.of(tasks).map(task -> new ErrorStoppedWorker(task, stoppedAt, Duration.between(stoppedAt, NOW))).toList());
+    }
+
     private ConsoleSitrep presented(FleetSnapshot fleet) {
         return presenter.present(fleet, NOW, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT, Presence.presentSince(NOW), _ -> Map.of(), _ -> Map.of());
     }
@@ -485,6 +513,10 @@ class SitrepConsolePresenterTest {
 
     private static Task ship(String id, String title, Instant filed) {
         return Task.queued(new TaskId(id), new Intake(TaskKind.SHIP, title, List.of(new ProjectName("harness")), null, null, List.of(), null, null), "", filed);
+    }
+
+    private static Task at(Task task, TaskStage stage) {
+        return new Task(task.id(), task.intake(), stage, "", Holds.none(), task.created(), null);
     }
 
     private static Task keyed(Task task, String key) {

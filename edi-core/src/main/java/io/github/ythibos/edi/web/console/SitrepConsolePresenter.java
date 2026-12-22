@@ -124,7 +124,7 @@ public class SitrepConsolePresenter {
                 limitStopOf(fleet.ongoing()),
                 fleet.waiting().decisions().stream().map(SitrepConsolePresenter::card).toList(),
                 fleet.waiting().boards().stream().map(SitrepConsolePresenter::board).toList(),
-                fleet.waiting().reviews().stream().map(ready -> review(ready, notes)).toList(),
+                fleet.waiting().reviews().stream().map(ready -> review(ready, notes, fleet)).toList(),
                 fleet.waiting().mergedDeliveries().stream().map(waiting -> mergedDelivery(waiting, links)).toList(),
                 fleet.waiting().tickets().stream().map(waiting -> ticket(waiting, links)).toList(),
                 fleet.waiting().quietTickets().stream().map(waiting -> ticket(waiting, links)).toList(),
@@ -132,7 +132,7 @@ public class SitrepConsolePresenter {
                 dealtWithShown(fleet.dealtWith(), tasksInABox(fleet), notes),
                 fleet.ongoingOutsideThePlans().stream().map(ongoing -> ongoing(ongoing, fleet)).toList(),
                 fleet.plans().stream().map(standings -> ongoingPlan(standings, fleet)).toList(),
-                fleet.finishing().stream().map(SitrepConsolePresenter::finishing).toList(),
+                fleet.finishing().stream().map(finishing -> finishing(finishing, fleet)).toList(),
                 fleet.landed().stream().limit(LANDED_SHOWN).map(SitrepConsolePresenter::landed).toList(),
                 fleet.landed().size(),
                 charted.stream().limit(CHARTED_SHOWN).toList(),
@@ -222,10 +222,14 @@ public class SitrepConsolePresenter {
         return new BoardDecision(open.decision().number().toString(), open.decision().card().title());
     }
 
-    private static Review review(ReadyForReview ready, Map<TaskId, DeliveryNote> notes) {
+    private static Review review(ReadyForReview ready, Map<TaskId, DeliveryNote> notes, FleetSnapshot fleet) {
         Task task = ready.task();
         return new Review(task.id().value(), task.intake().title(), projectsOf(task), ready.delivery().address().url(), ready.delivery().stackedOn(),
-                afterLanding(task, notes));
+                afterLanding(task, notes), errorStopOf(task, fleet));
+    }
+
+    private static Instant errorStopOf(Task task, FleetSnapshot fleet) {
+        return fleet.errorStopOf(task.id()).orElse(null);
     }
 
     private MergedDelivery mergedDelivery(MergedDeliveryWaiting waiting, Map<TaskId, TaskLinks> links) {
@@ -306,15 +310,7 @@ public class SitrepConsolePresenter {
         Optional<String> whyChanging = fleet.whyChanging(ongoing);
         return new Ongoing(task.id().value(), keyOf(task.intake()), task.intake().titleAfterItsKey(), task.intake().kind().word(), projectsOf(task),
                 stateOf(ongoing.worker(), whyChanging), doingOf(ongoing), draftOf(ongoing.delivery()), whyChanging.orElse(null), limitResetOf(ongoing),
-                errorStopOf(ongoing.worker()));
-    }
-
-    private static Instant errorStopOf(Worker worker) {
-        return isStoppedOnAnError(worker) ? worker.errorStop().endedAt() : null;
-    }
-
-    private static boolean isStoppedOnAnError(Worker worker) {
-        return worker != null && worker.isStoppedOnAnError();
+                errorStopOf(task, fleet));
     }
 
     private static OngoingPlan ongoingPlan(PlanStandings standings, FleetSnapshot fleet) {
@@ -329,10 +325,6 @@ public class SitrepConsolePresenter {
         Task task = standing.task();
         return new PlanSlice(standing.slice().number(), task.id().value(), task.intake().titleAfterItsKey(), standing.stageWord(),
                 fleet.isOngoing(task.id()), fleet.whyChanging(task.id()).orElse(null), errorStopOf(task, fleet));
-    }
-
-    private static Instant errorStopOf(Task task, FleetSnapshot fleet) {
-        return fleet.ongoingOf(task.id()).map(ongoing -> errorStopOf(ongoing.worker())).orElse(null);
     }
 
     private static NextSlice nextSlice(SliceStanding next, Plan plan) {
@@ -358,11 +350,11 @@ public class SitrepConsolePresenter {
         return String.join("; ", reasons);
     }
 
-    private static Finishing finishing(FinishingTask finishing) {
+    private static Finishing finishing(FinishingTask finishing, FleetSnapshot fleet) {
         Task task = finishing.task();
         return new Finishing(task.id().value(), keyOf(task.intake()), task.intake().titleAfterItsKey(), task.intake().kind().word(), projectsOf(task),
                 finishing.standing().word(), WaitingWords.offTheBase(finishing).orElse(null), finishing.whatHasNotLanded().orElse(null),
-                draftOf(finishing.delivery()));
+                draftOf(finishing.delivery()), errorStopOf(task, fleet));
     }
 
     private static Landed landed(LandedTask landed) {
@@ -424,6 +416,10 @@ public class SitrepConsolePresenter {
             return STOPPED_ON_AN_ERROR;
         }
         return Optional.ofNullable(ongoing.runOfRecord()).flatMap(RunOfRecord::activityInTheSitrep).orElseGet(() -> activityOf(worker));
+    }
+
+    private static boolean isStoppedOnAnError(Worker worker) {
+        return worker != null && worker.isStoppedOnAnError();
     }
 
     private static String activityOf(Worker worker) {

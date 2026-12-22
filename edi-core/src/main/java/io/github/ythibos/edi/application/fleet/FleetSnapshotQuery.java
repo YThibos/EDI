@@ -149,8 +149,13 @@ public class FleetSnapshotQuery {
     private List<ErrorStoppedWorker> errorStoppedAmong(List<Task> inFlight, Instant now) {
         return inFlight.stream()
                 .flatMap(task -> workers.latestOf(task.id()).filter(Worker::isStoppedOnAnError)
-                        .map(worker -> new ErrorStoppedWorker(task, Duration.between(worker.errorStop().endedAt(), now))).stream())
+                        .map(worker -> errorStopped(task, worker, now)).stream())
                 .toList();
+    }
+
+    private static ErrorStoppedWorker errorStopped(Task task, Worker worker, Instant now) {
+        Instant stoppedAt = worker.errorStop().endedAt();
+        return new ErrorStoppedWorker(task, stoppedAt, Duration.between(stoppedAt, now));
     }
 
     private DealtWith dealtWith() {

@@ -79,7 +79,8 @@ public record ConsoleSitrep(
     public record BoardDecision(String number, String title) {
     }
 
-    public record Review(String task, String title, List<String> projects, String url, String stackedOn, AfterLanding afterLanding) {
+    public record Review(String task, String title, List<String> projects, String url, String stackedOn, AfterLanding afterLanding,
+            Instant stoppedOnAnErrorAt) {
     }
 
     public record MergedDelivery(String call, String task, String title, List<String> projects, List<Step> steps, List<String> notes) {
@@ -174,7 +175,7 @@ public record ConsoleSitrep(
     }
 
     public record Finishing(String task, String key, String title, String kind, List<String> projects, String state, String note, String notLanded,
-            String draft) {
+            String draft, Instant stoppedOnAnErrorAt) {
     }
 
     public record Landed(String task, String title, String kind, List<String> projects, Instant landedAt, String draft) {

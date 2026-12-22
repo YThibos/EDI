@@ -93,6 +93,7 @@ export interface ReadyForReview {
   url: string;
   stackedOn?: string | null;
   afterLanding: AfterLanding;
+  stoppedOnAnErrorAt: string | null;
 }
 
 export interface MergedDelivery {
@@ -245,6 +246,7 @@ export interface FinishingTask {
   note: string | null;
   notLanded: string | null;
   draft: string | null;
+  stoppedOnAnErrorAt: string | null;
 }
 
 export interface LandedTask {

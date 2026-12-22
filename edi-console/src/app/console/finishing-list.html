@@ -20,6 +20,9 @@
           @if (finishing.notLanded; as notLanded) {
             <div class="sr-row__sub sr-row__unlanded">{{ notLanded }}</div>
           }
+          @if (finishing.stoppedOnAnErrorAt; as stoppedAt) {
+            <div class="sr-row__sub sr-row__error">{{ stoppedSince(stoppedAt) }}</div>
+          }
           @if (questionOf().get(finishing.task); as question) {
             <div class="sr-row__sub sr-row__asked">{{ askedOfMe(question) }}</div>
           }

@@ -5,11 +5,10 @@ import { projectsOf } from './projects';
 import { OngoingPlan, OngoingTask, TaskLinks, WorkerQuestion } from './sitrep';
 import { LinkChips } from './link-chips';
 import { PlanRow } from './plan-row';
+import { STOPPED_ON_AN_ERROR, stoppedOnAnErrorSince } from './error-stop';
 import { shipTime } from './stardate';
 import { toneOf } from './tone';
 import { askedOfMe, questionsByTask } from './worker-questions';
-
-const STOPPED_ON_AN_ERROR = 'stopped on an error';
 
 @Component({
   selector: 'app-ongoing-list',
@@ -34,7 +33,7 @@ export class OngoingList {
     }
     if (ongoing.stoppedOnAnErrorAt) {
       const note = ongoing.doing.slice(STOPPED_ON_AN_ERROR.length);
-      return `${STOPPED_ON_AN_ERROR} since ${shipTime(ongoing.stoppedOnAnErrorAt, this.zone())}${note}`;
+      return `${stoppedOnAnErrorSince(ongoing.stoppedOnAnErrorAt, this.zone())}${note}`;
     }
     return ongoing.doing;
   }

@@ -291,7 +291,7 @@ class CaptainReportPresenterTest {
         Task lamp = filed("fit-lamp", 0);
         Task horn = filed("tune-horn", 0);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                List.of(new ErrorStoppedWorker(lamp, Duration.ofMinutes(15))));
+                List.of(new ErrorStoppedWorker(lamp, FIRST_DAY, Duration.ofMinutes(15))));
 
         String report = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(new OngoingTask(lamp, stoppedOnAnError(lamp), null, null, null),
                 new OngoingTask(horn, workerOn(horn), null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
@@ -306,7 +306,7 @@ class CaptainReportPresenterTest {
                 5, TaskStage.WORKING, 6, TaskStage.WORKING));
         Task fifth = plan.slices().get(4).task();
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
-                List.of(new ErrorStoppedWorker(fifth, Duration.ofMinutes(15))));
+                List.of(new ErrorStoppedWorker(fifth, FIRST_DAY, Duration.ofMinutes(15))));
         List<OngoingTask> ongoing = workingSlicesOf(plan).map(slice -> slice.task() == fifth ? new OngoingTask(fifth, stoppedOnAnError(fifth), null, null, null) : slice)
                 .toList();
 
