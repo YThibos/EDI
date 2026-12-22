@@ -18,13 +18,12 @@ public record WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoar
         errorStopped = List.copyOf(errorStopped);
     }
 
-    public List<StepAfterLandingWaiting> stepsAfterLanding() {
-        return Stream.concat(mergedDeliveries.stream().flatMap(merged -> merged.openSteps().stream()),
-                tickets.stream().flatMap(ticket -> ticket.openSteps().stream())).toList();
+    public List<BoxOfStepsWaiting> boxesOfSteps() {
+        return Stream.concat(mergedDeliveries.stream().map(MergedDeliveryWaiting::box), tickets.stream().map(TicketWaiting::box)).toList();
     }
 
     public int count() {
-        return decisions.size() + boards.size() + reviews.size() + stepsAfterLanding().size();
+        return decisions.size() + boards.size() + reviews.size() + boxesOfSteps().size();
     }
 
     public boolean isEmpty() {

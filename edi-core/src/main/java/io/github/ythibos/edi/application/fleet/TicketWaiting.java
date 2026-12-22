@@ -15,4 +15,8 @@ public record TicketWaiting(StepsOfATicket steps) {
     public Task sliceOf(StepAfterLanding step) {
         return steps.ticket().slices().stream().filter(slice -> slice.id().equals(step.task())).findFirst().orElseThrow();
     }
+
+    public BoxOfStepsWaiting box() {
+        return new BoxOfStepsWaiting(steps.call(), steps.ticket().key().toString(), steps.ticket().slices(), openSteps());
+    }
 }

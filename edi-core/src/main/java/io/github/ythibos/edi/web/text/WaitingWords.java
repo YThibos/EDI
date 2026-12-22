@@ -36,8 +36,12 @@ public final class WaitingWords {
         return "Ready for your review: " + task + " - " + address + targeting(stackedOn) + stepsFollowing(stepsAfterLanding);
     }
 
-    public static String stepAfterLanding(String task, int number, String text, CallKey call) {
-        return "Yours after the merge: " + task + " - step " + number + ": " + text + " (" + call + ")";
+    public static String stepsAfterLanding(String box, int open, CallKey call) {
+        return "Yours after the merge: " + box + " - " + openSteps(open) + " (" + call + ")";
+    }
+
+    public static String openSteps(int open) {
+        return Words.quantity(open, "step") + " open";
     }
 
     private static String stepsFollowing(int steps) {

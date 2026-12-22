@@ -23,6 +23,7 @@ import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.application.fleet.StepAfterLandingWaiting;
+import io.github.ythibos.edi.application.fleet.WaitingOnTheCaptain;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.Delivery;
@@ -129,12 +130,12 @@ class StepsAfterLandingTest {
         theCaptainMerges();
         home.clock().advance(Duration.ofDays(30));
 
-        assertThat(home.restarted().fleetSnapshot().snapshot().waiting().stepsAfterLanding()).hasSize(2);
+        assertThat(openStepsWaitingAfterARestart()).hasSize(2);
 
         home.stepsAfterLanding().close(LAMP, 1, "I ran the script", Actor.PRIMARY);
 
         assertThat(waitingSteps()).extracting(waiting -> waiting.step().number()).containsExactly(2);
-        assertThat(home.restarted().fleetSnapshot().snapshot().waiting().stepsAfterLanding()).hasSize(1);
+        assertThat(openStepsWaitingAfterARestart()).hasSize(1);
         assertThat(home.events().stepEventsAfterMerges()).filteredOn(StepAfterLandingClosed.class::isInstance).singleElement()
                 .isInstanceOfSatisfying(StepAfterLandingClosed.class, closed -> assertThat(closed.verbatim()).isEqualTo("I ran the script"));
     }
@@ -152,9 +153,9 @@ class StepsAfterLandingTest {
         ConsoleSitrep console = PresenterFixtures.sitrepConsolePresenter().present(fleet, TestHome.START, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT,
                 Presence.presentSince(TestHome.START), _ -> Map.of(), _ -> Map.of());
 
-        assertThat(boxed).contains("Yours after the merge: " + title + " - step 1:", "(step:fit-lamp:1)\n", "(step:fit-lamp:2)\n");
-        assertThat(digest).contains("Waiting on the captain (2)\n", "  step  step:fit-lamp:1  Run the simulator script on the test server.\n",
-                "  step  step:fit-lamp:2  Restart the gateway.\n");
+        assertThat(boxed).contains("Yours after the merge: " + title + " - 2 steps open (steps:fit-lamp)\n").doesNotContain("step:fit-lamp:1", "step:fit-lamp:2");
+        assertThat(digest).contains("Waiting on the captain (1)\n", "  steps  " + title + "  2 steps open  steps:fit-lamp\n")
+                .doesNotContain("step:fit-lamp:1", "step:fit-lamp:2");
         assertThat(console.mergedDeliveries()).singleElement().satisfies(merged -> {
             assertThat(merged.call()).isEqualTo("steps:fit-lamp");
             assertThat(merged.title()).isEqualTo(title);
@@ -306,7 +307,7 @@ class StepsAfterLandingTest {
                         tuple(1, StepKind.TEST, "Open each page and check that it follows the dark theme:", List.of("the sitrep page;", "the board page.")),
                         tuple(2, StepKind.DO, "Run `edi up` on the desktop so the core loads the new store.", List.of()));
         assertThat(listing().goodToKnow()).containsExactly("The laptop needs nothing.");
-        assertThat(home.restarted().fleetSnapshot().snapshot().waiting().stepsAfterLanding()).hasSize(2);
+        assertThat(openStepsWaitingAfterARestart()).hasSize(2);
     }
 
     @Test
@@ -376,6 +377,54 @@ class StepsAfterLandingTest {
                             tuple("step:fit-lamp:1", "do", "Restart the gateway on the test server.", List.of()));
         });
         assertThat(waitingSteps()).hasSize(2);
+    }
+
+    @Test
+    void listsATicketBoxAsOneLineWithItsCallInTheDigestAndTheSitrepWhoseCountsTakeItAsOneEntry() throws IOException {
+        home.storing(List.of(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3")));
+        writeTheDeliveryNote(MARKED_NOTE);
+        theCaptainMerges();
+
+        String boxed = sitrepText();
+        String digest = digestText();
+
+        assertThat(boxed).contains("NEEDS YOUR DECISION ══ 1 open", "Yours after the merge: HRN-3 - 2 steps open (ticket:HRN-3)\n")
+                .doesNotContain("step:fit-lamp");
+        assertThat(digest).contains("Waiting on the captain (1)\n  steps  HRN-3  2 steps open  ticket:HRN-3\n").doesNotContain("step:fit-lamp");
+        assertThat(home.fleetSnapshot().snapshot().waiting().count()).isEqualTo(1);
+    }
+
+    @Test
+    void showsAQuietTicketLineAsNothingWaitingInTheDigestAndTheSitrep() throws IOException {
+        home.storing(List.of(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3")));
+        writeTheDeliveryNote(MARKED_NOTE);
+        theCaptainMerges();
+        home.tickACall().tick(CallKey.parse("ticket:HRN-3"), Actor.CAPTAIN, "");
+
+        assertThat(consoleSitrep().quietTickets()).hasSize(1);
+        assertThat(digestText()).contains("Waiting on the captain (0)\nOngoing").doesNotContain("HRN-3  ");
+        assertThat(sitrepText()).contains("NEEDS YOUR DECISION ══ nothing open", "Nothing waiting on you").doesNotContain("Yours after the merge");
+    }
+
+    @Test
+    void handsTheTotalOfTheTicketOfAMergedDeliveryToTheAnswerOfTheMerge() throws IOException {
+        home.storing(List.of(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3")));
+        writeTheDeliveryNote(MARKED_NOTE);
+
+        MergedWork merged = theCaptainMerges();
+
+        assertThat(merged.stepsAfterLanding()).hasSize(2);
+        assertThat(merged.ticketWaiting()).hasValueSatisfying(ticket -> {
+            assertThat(ticket.call().toString()).isEqualTo("ticket:HRN-3");
+            assertThat(ticket.open()).hasSize(2);
+        });
+    }
+
+    @Test
+    void handsNoTicketToTheAnswerOfTheMergeOfADeliveryAloneOnItsKey() throws IOException {
+        writeTheDeliveryNote(MARKED_NOTE);
+
+        assertThat(theCaptainMerges().ticketWaiting()).isEmpty();
     }
 
     @Test
@@ -560,13 +609,30 @@ class StepsAfterLandingTest {
         return home.events().stepEventsAfterMerges().stream().filter(StepAfterLandingClosed.class::isInstance).map(StepAfterLandingClosed.class::cast).toList();
     }
 
+    private String sitrepText() {
+        return PresenterFixtures.captainReportPresenter().text(new CaptainReport(home.fleetSnapshot().snapshot(), ReportWidth.standard(),
+                Presence.presentSince(TestHome.START), null, null));
+    }
+
+    private String digestText() {
+        return PresenterFixtures.sessionStartDigestText().text(home.sessionStartDigest().digestFor(UUID.randomUUID(), home.home().root()));
+    }
+
     private ConsoleSitrep consoleSitrep() {
         return PresenterFixtures.sitrepConsolePresenter().present(home.fleetSnapshot().snapshot(), TestHome.START, ManualClock.UTC, "laptop",
                 CaptainAddress.DEFAULT, Presence.presentSince(TestHome.START), _ -> Map.of(), _ -> Map.of());
     }
 
     private List<StepAfterLandingWaiting> waitingSteps() {
-        return home.fleetSnapshot().snapshot().waiting().stepsAfterLanding();
+        return stepsOf(home.fleetSnapshot().snapshot().waiting());
+    }
+
+    private List<StepAfterLandingWaiting> openStepsWaitingAfterARestart() throws IOException {
+        return stepsOf(home.restarted().fleetSnapshot().snapshot().waiting());
+    }
+
+    private static List<StepAfterLandingWaiting> stepsOf(WaitingOnTheCaptain waiting) {
+        return waiting.boxesOfSteps().stream().flatMap(box -> box.openSteps().stream()).toList();
     }
 
     private String squashedOntoMain() throws IOException {

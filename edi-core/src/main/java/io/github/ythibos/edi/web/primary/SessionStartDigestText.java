@@ -10,6 +10,7 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.access.OpenConsole.ConsoleOpening;
+import io.github.ythibos.edi.application.fleet.BoxOfStepsWaiting;
 import io.github.ythibos.edi.application.fleet.ChangingRequest;
 import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
@@ -17,7 +18,6 @@ import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ParkedTask;
 import io.github.ythibos.edi.application.fleet.ReadyForReview;
-import io.github.ythibos.edi.application.fleet.StepAfterLandingWaiting;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.application.fleet.WaitingOnTheCaptain;
 import io.github.ythibos.edi.application.memory.MemoryCheck;
@@ -189,7 +189,7 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         waiting.decisions().forEach(open -> lines.add("  " + decisionLine(open)));
         waiting.boards().forEach(board -> lines.addAll(boardLines(board)));
         waiting.reviews().forEach(ready -> lines.add("  " + reviewLine(ready)));
-        waiting.stepsAfterLanding().forEach(step -> lines.add("  " + stepLine(step)));
+        waiting.boxesOfSteps().forEach(box -> lines.add("  " + stepsLine(box)));
         return lines;
     }
 
@@ -215,8 +215,8 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         return "review  " + ready.task().id() + "  " + ready.delivery().address().url() + targeting(ready.delivery());
     }
 
-    private static String stepLine(StepAfterLandingWaiting waiting) {
-        return "step  " + waiting.step().call() + "  " + waiting.step().wording();
+    private static String stepsLine(BoxOfStepsWaiting box) {
+        return "steps  " + box.title() + "  " + WaitingWords.openSteps(box.open()) + "  " + box.call();
     }
 
     private static List<String> ongoing(FleetSnapshot fleet) {
