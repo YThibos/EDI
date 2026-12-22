@@ -83,3 +83,4 @@ When releases are published as built executables, or something other than the co
 - 02/12/2026: the primary's session is created detached, titled, then attached, so its title options are in force before any client attaches, whatever the server's own configuration (EDI-310).
 - 16/12/2026: at the captain's request the primary's Claude Code session is named after its tmux session with `--name`, so it shows under that name in Claude Code's session overview and resume list (EDI-408).
 - 21/12/2026: the core keeps the visor the terminal shows in `state/visor`: question, working or idle (EDI-439).
+- 22/12/2026: `edi up`, with `--core-only` too, says after the core is up when the validation service runs with proxy settings other than the machine's, after three workers could not validate their change ([validation-service-proxies](validation-service-proxies.md), EDI-448).

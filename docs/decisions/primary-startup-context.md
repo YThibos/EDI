@@ -73,3 +73,4 @@ When Claude Code raises the limit on hook context or offers a reloadable system 
 - 13/11/2026: the weekly upkeep became the gardening round, offered on Mondays once the weekly usage resets at 09:00 (EDI-165).
 - 13/11/2026: a primary relaunched in Claude Code's background service lost its anchor twice, so the composed prompt became the `edi-primary` output style its settings name, `edi up` dropped the anchor option, and the digest says first when a session lacks the anchor or holds an older one (EDI-268).
 - 16/12/2026: `edi up` names the primary's Claude Code session after its tmux session with `--name` (EDI-408).
+- 22/12/2026: the digest says when the validation service runs with proxy settings other than the machine's, so it is seen before the first dispatch ([validation-service-proxies](validation-service-proxies.md), EDI-448).
