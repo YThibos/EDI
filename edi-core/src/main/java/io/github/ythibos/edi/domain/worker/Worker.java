@@ -176,7 +176,7 @@ public record Worker(
     }
 
     public boolean isAtWork() {
-        return isLive() && !isHeldUp() && !lastReported(StatusState.DONE);
+        return isLive() && !isHeldUp() && !hasReportedItsWorkStopped();
     }
 
     public boolean hadItsDoneAccepted() {
@@ -228,6 +228,10 @@ public record Worker(
 
     private boolean isHeldUp() {
         return errorStop != null || limitPark != null || contextFullSince != null;
+    }
+
+    private boolean hasReportedItsWorkStopped() {
+        return lastReported(StatusState.DONE) || lastReported(StatusState.PAUSED) || lastReported(StatusState.FAILED);
     }
 
     private boolean waitsOnThePrimaryFor(StatusKey question) {

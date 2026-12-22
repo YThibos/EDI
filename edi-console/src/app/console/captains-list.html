@@ -93,9 +93,7 @@
               <a class="sr-entry__link" [href]="entry.review.url" target="_blank" rel="noopener">{{ entry.review.url }}</a>
             }
           </div>
-          @if (entry.kind !== 'quiet-ticket') {
-            <app-waits-on [waitsOn]="waitsOnYou" />
-          }
+          <app-waits-on [waitsOn]="isQuiet(entry) ? waitsOnAWorker : waitsOnYou" />
           @if (entry.kind === 'decision') {
             @if (entry.card.urgent) {
               <span class="sr-badge sr-badge--danger"><span class="sr-badge__dot"></span>urgent</span>

@@ -349,7 +349,7 @@ class CaptainReportPresenterTest {
 
         String report = rendered(snapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(plan)));
 
-        assertThat(report).contains("  harness           • HRN-40 plan 2 of 24 landed - waits on nobody").doesNotContain("working");
+        assertThat(report).contains("  harness           • HRN-40 plan 2 of 24 landed - waits on a worker").doesNotContain("working");
     }
 
     @Test

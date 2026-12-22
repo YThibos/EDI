@@ -212,7 +212,7 @@ describe('SitrepPage', () => {
               kind: 'ship',
               projects: ['harness'],
               slice: 'EDI-50 slice 2',
-              why: 'waits on the harbour board: the permit for the new lens',
+              why: 'the permit for the new lens',
               waitsOn: { party: 'outside', name: 'the harbour board', since: '2026-10-13T09:00:00Z', stale: false },
             },
           ],
@@ -223,7 +223,7 @@ describe('SitrepPage', () => {
     expect(texts(page, '.sr-band .sr-sign')).toEqual(['Waiting on others']);
     expect(text(page, '.sr-waiting-on-others .sr-sub')).toBe('1');
     expect(texts(page, 'app-waiting-on-others-list .sr-row__title')).toEqual(['EDI-52 Order the lens']);
-    expect(text(page, 'app-waiting-on-others-list .sr-row__sub')).toBe('EDI-50 slice 2 · waits on the harbour board: the permit for the new lens · harness');
+    expect(text(page, 'app-waiting-on-others-list .sr-row__sub')).toBe('EDI-50 slice 2 · waits on the harbour board for 45 hours: the permit for the new lens · harness');
     expect(text(page, 'app-waiting-on-others-list .sr-waits')).toBe('on the harbour board');
     expect(page.querySelector('app-waiting-on-others-list .sr-waits')?.getAttribute('title')).toBe('Waits on the harbour board since SD 2026.286 · 11:00 CEST');
     expect(page.querySelector('app-waiting-on-others-list .sr-waits')?.classList).toContain('sr-waits--outside');

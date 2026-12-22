@@ -140,6 +140,7 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
     private static List<Integer> runningSlices(PlanStandings standings, FleetSnapshot fleet) {
         List<Integer> errorStopped = errorStoppedSlices(standings, fleet);
         return standings.slices().stream()
+                .filter(SliceStanding::isWorking)
                 .filter(standing -> fleet.isAtWork(standing.task().id()))
                 .map(standing -> standing.slice().number())
                 .filter(not(errorStopped::contains))

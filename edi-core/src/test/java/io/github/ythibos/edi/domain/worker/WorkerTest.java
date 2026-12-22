@@ -52,6 +52,17 @@ class WorkerTest {
     }
 
     @Test
+    void isAtWorkWhileItAsksThePrimaryButNotOnceItHasPausedOrFailed() {
+        Worker working = launched(CategoryId.IMPLEMENTATION).promptSubmitted(LAUNCHED.plusSeconds(3));
+        Instant later = LAUNCHED.plus(Duration.ofMinutes(5));
+
+        assertThat(working.reported(new StatusReport(StatusState.NEEDS_DECISION, new StatusKey("socket"), null, "Which socket?"), later).isAtWork()).isTrue();
+        assertThat(working.reported(new StatusReport(StatusState.BLOCKED, new StatusKey("lens"), null, "No lens."), later).isAtWork()).isTrue();
+        assertThat(working.reported(new StatusReport(StatusState.PAUSED, null, later.plus(Duration.ofHours(1)), "Waiting."), later).isAtWork()).isFalse();
+        assertThat(working.reported(new StatusReport(StatusState.FAILED, null, null, "The lamp broke."), later).isAtWork()).isFalse();
+    }
+
+    @Test
     void acceptsADoneAtOnceUnlessItIsMechanical() {
         StatusReport done = new StatusReport(StatusState.DONE, null, null, "Fitted.");
 

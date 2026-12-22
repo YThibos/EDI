@@ -103,7 +103,7 @@
                 <h2 class="sr-sign">Waiting on others</h2>
                 <span class="sr-sub">{{ sitrep.waitingOnOthers.length }}</span>
               </div>
-              <app-waiting-on-others-list [tasks]="sitrep.waitingOnOthers" [zone]="sitrep.zone" [links]="sitrep.links ?? {}" />
+              <app-waiting-on-others-list [tasks]="sitrep.waitingOnOthers" [zone]="sitrep.zone" [generated]="sitrep.generated" [links]="sitrep.links ?? {}" />
             </section>
           }
           @if (standingStillCount() > 0) {

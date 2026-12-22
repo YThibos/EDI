@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.domain.plan.PlanStandings;
+import io.github.ythibos.edi.domain.task.Holds;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 
@@ -73,10 +74,6 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
         return queued.stream().filter(task -> !inThePlans.contains(task.id())).toList();
     }
 
-    public List<OngoingTask> runningOutsideThePlans() {
-        return ongoingOutsideThePlans().stream().filter(standing -> !isStoppedOnAnError(standing.task().id())).toList();
-    }
-
     public List<OngoingTask> atWork() {
         return ongoingOutsideThePlans().stream().filter(OngoingTask::isAtWork).toList();
     }
@@ -135,7 +132,10 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
 
     public WaitsOn waitsOn(PlanStandings standings) {
         Instant since = lastMoveOf(standings);
-        return isAtWork(standings) ? WaitsOn.aWorker(since) : WaitsOn.nobody(since);
+        if (isAtWork(standings)) {
+            return WaitsOn.aWorker(since);
+        }
+        return standings.nextSlice().flatMap(next -> waitsOnToStart(next.task())).orElseGet(() -> WaitsOn.nobody(since));
     }
 
     public WaitsOn waitsOnAsQueued(Task task) {
@@ -160,6 +160,16 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
 
     private Instant lastMoveOf(PlanStandings standings) {
         return standings.slices().stream().map(standing -> lastMoveOf(standing.task())).max(Comparator.naturalOrder()).orElse(takenAt);
+    }
+
+    private Optional<WaitsOn> waitsOnToStart(Task slice) {
+        Holds holds = slice.holds();
+        if (holds.isEmpty()) {
+            return Optional.of(waitsOnAsQueued(slice));
+        }
+        return holds.outsideWait()
+                .map(outside -> WaitsOn.someoneOutside(outside.party(), outside.since()))
+                .or(() -> holds.onTheCaptainSince().map(WaitsOn::theCaptain));
     }
 
     private Set<TaskId> slicesOfThePlans() {

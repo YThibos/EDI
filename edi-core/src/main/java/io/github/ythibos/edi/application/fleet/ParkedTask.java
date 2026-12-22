@@ -8,7 +8,6 @@ import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.task.Hold;
-import io.github.ythibos.edi.domain.task.HoldKind;
 import io.github.ythibos.edi.domain.task.HoldUntil;
 import io.github.ythibos.edi.domain.task.Task;
 
@@ -19,7 +18,7 @@ public record ParkedTask(Task task, Decision decision, List<Task> blockers) {
     }
 
     public Optional<Hold.OutsideWait> outsideWait() {
-        return task.holds().ofKind(HoldKind.OUTSIDE).map(Hold.OutsideWait.class::cast);
+        return task.holds().outsideWait();
     }
 
     public boolean waitsOnSomeoneOutside() {

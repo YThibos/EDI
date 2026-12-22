@@ -17,6 +17,10 @@ public enum HoldKind {
                 .orElseThrow(() -> new IllegalArgumentException("A hold is a decision, deferral, approval, outside or outage, not " + word + "."));
     }
 
+    public boolean waitsOnTheCaptain() {
+        return this == DECISION || this == DEFERRAL || this == APPROVAL;
+    }
+
     public String word() {
         return name().toLowerCase(Locale.ROOT);
     }

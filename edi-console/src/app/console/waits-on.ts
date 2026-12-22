@@ -2,8 +2,10 @@ import { Component, computed, input } from '@angular/core';
 
 import { WaitsOn } from './sitrep';
 import { stardate } from './stardate';
+import { waitedHoursSince } from './waited';
 
 export const WAITS_ON_YOU: WaitsOn = { party: 'captain', name: null, since: '', stale: false };
+export const WAITS_ON_A_WORKER: WaitsOn = { party: 'worker', name: null, since: '', stale: false };
 
 export function whoItWaitsOn(waitsOn: WaitsOn): string {
   switch (waitsOn.party) {
@@ -16,6 +18,10 @@ export function whoItWaitsOn(waitsOn: WaitsOn): string {
     case 'nobody':
       return 'nobody';
   }
+}
+
+export function waitsOnFor(waitsOn: WaitsOn, now: string | null): string {
+  return `waits on ${whoItWaitsOn(waitsOn)} for ${waitedHoursSince(waitsOn.since, now)}`;
 }
 
 @Component({

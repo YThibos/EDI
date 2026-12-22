@@ -13,6 +13,14 @@ export function waitedSince(since: string, now: string | null): string {
   return counted(Math.floor(minutes / (24 * 60)), 'day');
 }
 
+export function waitedHoursSince(since: string, now: string | null): string {
+  const hours = Math.max(0, Math.floor(((now ? Date.parse(now) : Date.now()) - Date.parse(since)) / 3600000));
+  if (hours === 0) {
+    return 'under an hour';
+  }
+  return hours < 48 ? counted(hours, 'hour') : counted(Math.floor(hours / 24), 'day');
+}
+
 function counted(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }

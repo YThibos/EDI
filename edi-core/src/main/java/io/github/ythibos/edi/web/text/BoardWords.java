@@ -9,7 +9,6 @@ import io.github.ythibos.edi.domain.task.TaskKind;
 
 public final class BoardWords {
 
-    public static final String NEEDS_YOUR_DECISION = "Needs your decision";
     public static final String AT_WORK = "At work";
     public static final String WAITING_ON_OTHERS = "Waiting on others";
     public static final String STANDING_STILL = "Standing still";

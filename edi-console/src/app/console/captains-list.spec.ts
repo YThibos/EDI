@@ -309,6 +309,7 @@ describe('CaptainsList', () => {
     expect(quietLine.classList).toContain('sr-entry--quiet');
     expect(texts(quietLine, '.sr-entry__sub')).toEqual(['nothing yours now · J7 the adopt step still to merge · 22 steps ticked · not counted']);
     expect(texts(quietLine, '.sr-badge')).toEqual(['waits on slices']);
+    expect(texts(quietLine, 'app-waits-on .sr-waits')).toEqual(['on a worker']);
     expect([quietLine.querySelector<HTMLInputElement>('.sr-entry__tick')!.checked, quietLine.querySelector<HTMLInputElement>('.sr-entry__tick')!.disabled]).toEqual([true, true]);
     expect(quietLine.querySelector('button.sr-entry__toggle')).toBeNull();
   });

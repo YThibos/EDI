@@ -875,6 +875,79 @@ class FleetSnapshotQueryTest {
         assertThat(fleet.ongoingStandingStill()).isEmpty();
     }
 
+    @Test
+    void putsWorkWhoseWorkerHasPausedUnderStandingStillWaitingOnNobody() {
+        Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
+        WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
+        home.recordStatus().report(home.workers().latestOf(lamp.id()).orElseThrow().id(), StatusState.PAUSED, null, home.clock().now().plus(Duration.ofHours(1)),
+                "Waiting for the pipeline run.");
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.atWork()).isEmpty();
+        assertThat(fleet.ongoingStandingStill()).singleElement().satisfies(paused -> {
+            assertThat(paused.task().id()).isEqualTo(lamp.id());
+            assertThat(fleet.waitsOn(paused).party()).isEqualTo(WaitsOn.Party.NOBODY);
+        });
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithAWorkerWhileItsNextSliceIsQueuedAndNothingHoldsIt() {
+        FleetSnapshot fleet = harbourPlanStandingStill();
+
+        assertThat(fleet.plansStandingStill()).singleElement()
+                .satisfies(standings -> assertThat(fleet.waitsOn(standings)).isEqualTo(WaitsOn.aWorker(TestHome.START)));
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithTheCaptainWhileHisHoldOrAnOpenDecisionHoldsItsNextSlice() {
+        harbourPlanStandingStill();
+        home.clock().advance(Duration.ofHours(2));
+        Instant held = home.clock().now();
+        hold("oil-the-gate", HoldUntil.captainsWord());
+        FleetSnapshot deferred = home.fleetSnapshot().snapshot();
+        home.releaseTask().release(new TaskReference.ById(new TaskId("oil-the-gate")), Actor.PRIMARY);
+        home.clock().advance(Duration.ofHours(1));
+        raise("oil-the-gate");
+        FleetSnapshot asked = home.fleetSnapshot().snapshot();
+
+        assertThat(deferred.waitsOn(deferred.plansStandingStill().getFirst())).isEqualTo(WaitsOn.theCaptain(held));
+        assertThat(asked.waitsOn(asked.plansStandingStill().getFirst())).isEqualTo(WaitsOn.theCaptain(held.plus(Duration.ofHours(1))));
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithWhomItsNextSliceWaitsOnOutside() {
+        harbourPlanStandingStill();
+        home.clock().advance(Duration.ofHours(2));
+        home.holdTask().holdOnSomeoneOutside(new TaskReference.ById(new TaskId("oil-the-gate")), "the harbour board", "the permit for the gate",
+                Actor.PRIMARY);
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.waitsOn(fleet.plansStandingStill().getFirst()))
+                .isEqualTo(WaitsOn.someoneOutside("the harbour board", TestHome.START.plus(Duration.ofHours(2))));
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithNobodyOnceNoSliceIsLeftToStart() {
+        harbourPlanStandingStill();
+        home.putAt(new TaskId("oil-the-gate"), TaskStage.DROPPED);
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.plansStandingStill()).singleElement().satisfies(standings -> {
+            assertThat(standings.nextSlice()).isEmpty();
+            assertThat(fleet.waitsOn(standings).party()).isEqualTo(WaitsOn.Party.NOBODY);
+        });
+    }
+
+    private FleetSnapshot harbourPlanStandingStill() {
+        home.addPlan().add(harbourPlan(), Actor.PRIMARY);
+        home.markDone(new TaskId("fit-the-lamp"));
+        home.putInFlight(new TaskId("paint-the-lamp"));
+        return home.fleetSnapshot().snapshot();
+    }
+
     private Task handedOverWithAnOpenRequest() {
         Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
         WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
