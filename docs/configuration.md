@@ -73,7 +73,8 @@ workers:
 `ops/install.sh` creates the user `edi-worker`, the group `edi-work` with the person in it and the workers' service `ops/edi-workers.service`, in one root step it names before it runs and the person confirms; it repeats nothing on a second run.
 It runs the step through `sudo` after a `y` at its prompt, or without a prompt when `EDI_CONFIRM_ROOT_STEPS=yes` is set, and it never asks without a terminal.
 It keeps no record of a declined step, so every `edi update` asks again until the step is done.
-It does not write the profile; add the entry it prints, then log in again and restart the core with `edi down` and `edi up`, so that the person and the core hold the group.
+It does not write the profile; add the entry it prints.
+When it has put the person in the group, log in again and restart the core with `edi down` and `edi up`, so that the person and the core hold the group.
 
 `edi health` says which user the workers launch as.
 Without the entry it says they launch as the same user as the core.

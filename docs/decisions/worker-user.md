@@ -16,7 +16,8 @@ A plain second user runs on a WSL2 machine with nothing installed, and costs not
 
 Workers lose their reach through a separate worker user, built as seven slices.
 The boundary is the operating system's own permission check: files and sockets the person owns, set to be unreadable to others, are out of a worker's reach without any command being read.
-The person's home is open to its owner alone ([machine-and-person-specifics](machine-and-person-specifics.md)), so once workers launch as the worker user the core's home token, the keys file, the Claude logins of the person and the person's own tmux server are closed to them by permission.
+The EDI home is open to its owner alone ([machine-and-person-specifics](machine-and-person-specifics.md)), so once workers launch as the worker user everything in it is closed to them by permission: the core's home token, the store, the memory and the machine profile.
+The tracker's keys file, the person's Claude logins and the person's own tmux server usually lie outside the EDI home, and they are closed only as far as their own permissions, or those of the directories above them, exclude other users; EDI neither sets nor checks those.
 A worker keeps no forge access, and `edi` serves the issue and pull request reads it needs.
 A worker gets nothing for a project's own tracker tooling, and tooling that needs the keys runs through the core or not at all.
 A worker runs on the worker user's own Claude configuration directory, signed in once by the person the workers work for ([claude-logins](claude-logins.md)).
@@ -33,14 +34,16 @@ The install names every root step, with its commands, before it runs any, plans 
 It runs the confirmed steps in one `sudo` step, never prompts without a terminal, and takes `EDI_CONFIRM_ROOT_STEPS=yes` as the person's confirmation where there is none.
 A declined or failed root step leaves the installed build as it is and the profile unchanged, so workers keep launching as before.
 The install keeps no record of a declined step, so each update names the steps and asks again.
+What it says afterwards follows the steps it planned: a step that was not run is named as still to be done, and a new login is asked for only by the run that put the person in the group.
 It does not edit the machine profile, which is the person's file; it prints the entry to add.
 
 What the boundary leaves within a worker's reach:
 
 - Every worker runs as the one worker user, so every worker can read every worker's token and every worker's copy.
-- A worker can read and send away the Claude login it runs on; the separate user keeps the person's own login out of reach, and no option keeps a worker's own login from the worker.
+- A worker can read and send away the Claude login it runs on; the separate user keeps the person's own login out of reach as far as that login's own permissions exclude other users, and no option keeps a worker's own login from the worker.
 - On WSL2 a plain second user still reaches Windows programs and files through interop until the workers' service hides them.
 - A worker still reaches the network, every world-readable file on the machine and everything the group `edi-work` may read.
+- A keys file, a Claude login or any other file of the person outside the EDI home stays readable to a worker when its permissions let other users read it.
 - The person is in the group, so anything the person puts in a group-writable directory of the group is open to workers.
 - A worker keeps whatever access the core gives its own token.
 

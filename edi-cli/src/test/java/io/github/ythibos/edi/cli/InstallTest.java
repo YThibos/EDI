@@ -208,7 +208,7 @@ class InstallTest {
                 "     useradd --system --create-home --shell /bin/bash --gid edi-work edi-worker", "  3. put alice in the group edi-work",
                 "     usermod --append --groups edi-work alice", "  4. install the workers' service unit " + machine.units().resolve("edi-workers.service"),
                 "  5. enable the workers' service edi-workers.service and start it", "     systemctl enable edi-workers.service; systemctl restart edi-workers.service",
-                "Log in again and then restart the core", "    user: edi-worker");
+                "The root steps are done.", "    user: edi-worker", "Log in again and then restart the core");
         assertThat(afterTheFirst).isEqualTo("""
                 root: bash -c
                 groupadd --system edi-work
@@ -233,7 +233,8 @@ class InstallTest {
         InstallRun install = install(checkout, machine.searchPath(), machine.environment());
 
         assertThat(install.exitCode()).as(install.output()).isZero();
-        assertThat(install.output()).contains("Setting up the worker user needs root", "The worker user is not set up, and EDI keeps launching workers as alice");
+        assertThat(install.output()).contains("Setting up the worker user needs root", "still to be done", "  - create the group edi-work",
+                "  - put alice in the group edi-work", "EDI keeps launching workers as alice").doesNotContain("Log in again", "The root steps are done.");
         assertThat(machine.calls()).isEmpty();
         assertThat(machine.units().resolve("edi-workers.service")).doesNotExist();
     }
@@ -249,7 +250,8 @@ class InstallTest {
         InstallRun install = install(checkout, machine.searchPath(), machine.environmentConfirming());
 
         assertThat(install.exitCode()).as(install.output()).isZero();
-        assertThat(install.output()).contains("  1. install the workers' service unit", "  2. enable the workers' service").doesNotContain("create the");
+        assertThat(install.output()).contains("  1. install the workers' service unit", "  2. enable the workers' service", "The root steps are done.")
+                .doesNotContain("create the", "Log in again");
         assertThat(machine.calls()).isEqualTo("""
                 root: bash -c
                 systemctl daemon-reload
@@ -260,6 +262,38 @@ class InstallTest {
     }
 
     @Test
+    void namesOnlyTheServiceAsStillMissingWhenThePersonDeclinesAChangedUnit() throws IOException, InterruptedException {
+        Path checkout = checkoutPinning(PINNED_TOOLCHAIN);
+        StandInMachine machine = standInMachine();
+        install(checkout, machine.searchPath(), machine.environmentConfirming());
+        Files.writeString(machine.units().resolve("edi-workers.service"), "[Service]\nExecStart=/bin/true\n");
+        Files.writeString(machine.callsFile(), "");
+
+        InstallRun install = install(checkout, machine.searchPath(), machine.environment());
+
+        assertThat(install.exitCode()).as(install.output()).isZero();
+        assertThat(install.output()).contains("still to be done", "  - install the workers' service unit", "  - enable the workers' service")
+                .doesNotContain("  - create the", "  - put alice", "Log in again", "The root steps are done.");
+        assertThat(machine.calls()).isEmpty();
+    }
+
+    @Test
+    void asksForANewLoginOnlyInTheRunThatPutThePersonInTheGroupEvenWhenALaterStepFails() throws IOException, InterruptedException {
+        Path checkout = checkoutPinning(PINNED_TOOLCHAIN);
+        StandInMachine machine = standInMachine();
+        Files.delete(machine.units());
+
+        InstallRun failing = install(checkout, machine.searchPath(), machine.environmentConfirming());
+        Files.createDirectories(machine.units());
+        InstallRun repaired = install(checkout, machine.searchPath(), machine.environmentConfirming());
+
+        assertThat(failing.exitCode()).as(failing.output()).isZero();
+        assertThat(failing.output()).contains("The root steps failed", "Log in again and then restart the core").doesNotContain("The root steps are done.");
+        assertThat(repaired.exitCode()).as(repaired.output()).isZero();
+        assertThat(repaired.output()).contains("The root steps are done.", "    user: edi-worker").doesNotContain("Log in again");
+    }
+
+    @Test
     void installsTheServiceUnitOfACheckoutWhosePathTheShellWouldSplitOrInterpret() throws IOException, InterruptedException {
         Path checkout = checkoutPinning(PINNED_TOOLCHAIN, directory.resolve("My Projects (work)/EDI"));
         StandInMachine machine = standInMachine();
@@ -267,7 +301,7 @@ class InstallTest {
         InstallRun install = install(checkout, machine.searchPath(), machine.environmentConfirming());
 
         assertThat(install.exitCode()).as(install.output()).isZero();
-        assertThat(install.output()).contains("The worker user is set up.");
+        assertThat(install.output()).contains("The root steps are done.");
         assertThat(machine.units().resolve("edi-workers.service")).hasSameTextualContentAs(REPOSITORY.resolve("ops/edi-workers.service"));
     }
 

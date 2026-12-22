@@ -15,6 +15,7 @@ systemd_units="${EDI_SYSTEMD_UNITS:-/etc/systemd/system}"
 root_runner="${EDI_AS_ROOT:-sudo}"
 root_step_descriptions=()
 root_step_commands=()
+owner_joins_the_worker_group=no
 
 require_the_pinned_toolchain() {
   require_mise
@@ -101,7 +102,7 @@ set_up_the_worker_user() {
   if person_confirms; then
     run_the_root_steps
   else
-    echo "The worker user is not set up, and EDI keeps launching workers as ${owner}; run ops/install.sh in a terminal and confirm, or set EDI_CONFIRM_ROOT_STEPS=yes."
+    name_what_is_still_missing
   fi
 }
 
@@ -123,6 +124,7 @@ plan_the_root_steps() {
   fi
   if owner_is_outside_the_worker_group; then
     add_root_step "put ${owner} in the group ${worker_group}" "usermod --append --groups ${worker_group} $(quoted "${owner}")"
+    owner_joins_the_worker_group=yes
   fi
   plan_the_workers_service
 }
@@ -198,9 +200,13 @@ person_confirms() {
 
 run_the_root_steps() {
   if "${root_runner}" bash -c "$(root_script)"; then
+    echo "The root steps are done."
     name_the_profile_entry
   else
-    echo "The root steps failed, so the worker user may be half set up; run ops/install.sh again, which repeats only what is still missing." >&2
+    echo "The root steps failed, so some of them may not be done; run ops/install.sh again, which repeats only what is still missing." >&2
+  fi
+  if owner_joined_the_worker_group; then
+    ask_for_a_new_login
   fi
 }
 
@@ -210,9 +216,23 @@ root_script() {
 }
 
 name_the_profile_entry() {
-  echo "The worker user is set up. Log in again and then restart the core with edi down and edi up, so that ${owner} and the core hold the group ${worker_group}, and name the user in ${home}/config/machine.yaml so edi health reports it:"
+  echo "edi health reports the worker user once ${home}/config/machine.yaml names it:"
   echo "  workers:"
   echo "    user: ${worker_user}"
+}
+
+owner_joined_the_worker_group() {
+  [[ "${owner_joins_the_worker_group}" == "yes" ]] && ! owner_is_outside_the_worker_group
+}
+
+ask_for_a_new_login() {
+  echo "Log in again and then restart the core with edi down and edi up, so that ${owner} and the core hold the group ${worker_group}."
+}
+
+name_what_is_still_missing() {
+  echo "The root steps were not run, so this is still to be done:"
+  printf '  - %s\n' "${root_step_descriptions[@]}"
+  echo "EDI keeps launching workers as ${owner}; run ops/install.sh in a terminal and confirm, or set EDI_CONFIRM_ROOT_STEPS=yes."
 }
 
 require_the_pinned_toolchain
