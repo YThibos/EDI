@@ -1270,11 +1270,13 @@ class ApiTest {
         TaskId id = new TaskId(task);
         dispatches.save(Dispatch.requested(id, CategoryId.IMPLEMENTATION, BranchName.forWork(BranchKind.FEATURE, WorkKey.parse("HRN-3")), "", null, null,
                 Instant.parse("2026-10-15T09:00:00Z")));
-        WorkerTokens.IssuedToken token = workerTokens.issueInto(home.resolve("state/workers/" + task));
-        workers.insert(Worker.launched(WorkerId.first(id), UUID.randomUUID(), CategoryId.IMPLEMENTATION,
-                new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.HIGH),
-                WINDOW_OF_NO_PROCESS,
-                new WorkerLaunch(LaunchKind.DISPATCH, Instant.parse("2026-10-15T09:00:00Z"), null, LoginName.DEFAULT)), token.digest());
+        WorkerTokens.IssuedToken token = workerTokens.launchedWithATokenIn(home.resolve("state/workers/" + task), issued -> {
+            workers.insert(Worker.launched(WorkerId.first(id), UUID.randomUUID(), CategoryId.IMPLEMENTATION,
+                    new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.HIGH),
+                    WINDOW_OF_NO_PROCESS,
+                    new WorkerLaunch(LaunchKind.DISPATCH, Instant.parse("2026-10-15T09:00:00Z"), null, LoginName.DEFAULT)), issued.digest());
+            return issued;
+        });
         return Files.readString(token.file());
     }
 

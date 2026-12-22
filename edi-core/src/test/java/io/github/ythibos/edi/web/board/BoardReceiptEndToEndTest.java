@@ -142,9 +142,11 @@ class BoardReceiptEndToEndTest {
         assertThat(created.statusCode()).as(created.body()).isEqualTo(201);
         TaskId id = new TaskId(task);
         dispatches.save(Dispatch.requested(id, CategoryId.RESEARCH, BranchName.forWork(BranchKind.RESEARCH, WorkKey.parse("HRN-3")), "", null, null, BEGAN));
-        WorkerTokens.IssuedToken token = workerTokens.issueInto(home.resolve("state/workers/" + task));
-        workers.insert(Worker.launched(WorkerId.first(id), UUID.randomUUID(), CategoryId.RESEARCH, new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH),
-                new WorkerWindow("edi-test", 1, BEGAN, "@1", 2), new WorkerLaunch(LaunchKind.DISPATCH, BEGAN, null, LoginName.DEFAULT)), token.digest());
+        WorkerTokens.IssuedToken token = workerTokens.launchedWithATokenIn(home.resolve("state/workers/" + task), issued -> {
+            workers.insert(Worker.launched(WorkerId.first(id), UUID.randomUUID(), CategoryId.RESEARCH, new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH),
+                    new WorkerWindow("edi-test", 1, BEGAN, "@1", 2), new WorkerLaunch(LaunchKind.DISPATCH, BEGAN, null, LoginName.DEFAULT)), issued.digest());
+            return issued;
+        });
         return Files.readString(token.file());
     }
 
