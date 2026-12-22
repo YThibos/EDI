@@ -6,7 +6,7 @@ public interface RunOfRecord {
 
     boolean isRunning();
 
-    boolean isAtWork();
+    boolean isUnderWay();
 
     boolean stillChanges(Delivery request);
 

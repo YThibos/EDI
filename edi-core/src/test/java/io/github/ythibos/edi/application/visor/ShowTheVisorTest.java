@@ -106,12 +106,13 @@ class ShowTheVisorTest {
     @ParameterizedTest
     @CsvSource({
             "running, review, false, working",
+            "awaiting_approval, review, false, working",
             "running, ci, false, working",
             "running, ci, true, idle",
             "completed, , false, idle",
             "failed, test, false, idle",
             "cancelled, review, false, idle" })
-    void showsAnIdleWorkersPipelineRunAtWorkUnlessItOnlyWatchesPassedChecksAndTheQuestionOverIt(String status, String step, boolean checksPassed,
+    void showsAnIdleWorkersPipelineRunUnderWayUnlessItOnlyWatchesPassedChecksAndTheQuestionOverIt(String status, String step, boolean checksPassed,
             String word) throws IOException {
         Worker lamp = idleWorker();
         home.pipelineRuns().save(lamp.id().task(), new PipelineRun("01RUN", status, step, false, "1111", null, checksPassed), TestHome.START);
@@ -120,8 +121,8 @@ class ShowTheVisorTest {
     }
 
     @ParameterizedTest
-    @CsvSource({ "RUNNING, working", "AWAITING_THE_WORKER, idle", "PASSED, idle", "FAILED, idle", "SUPERSEDED, idle" })
-    void showsAnIdleWorkersOwnValidationAtWorkWhileItRunsAndTheQuestionOverIt(ValidationOutcome outcome, String word) throws IOException {
+    @CsvSource({ "RUNNING, working", "AWAITING_THE_WORKER, working", "AWAITING_THE_CAPTAIN, working", "PASSED, idle", "FAILED, idle", "SUPERSEDED, idle" })
+    void showsAnIdleWorkersOwnValidationUnderWayUntilItEndsAndTheQuestionOverIt(ValidationOutcome outcome, String word) throws IOException {
         home.registering("projects:\n  - name: harness\n    base: main\n    validation: edi\n");
         Worker lamp = idleWorker();
         home.validations().save(validationOf(lamp, outcome));

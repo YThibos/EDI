@@ -138,8 +138,8 @@ public record Validation(
     }
 
     @Override
-    public boolean isAtWork() {
-        return isRunning();
+    public boolean isUnderWay() {
+        return outcome.isUnderWay();
     }
 
     @Override

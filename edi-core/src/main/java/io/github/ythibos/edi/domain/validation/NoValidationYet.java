@@ -19,7 +19,7 @@ public record NoValidationYet(TaskId task) implements RunOfRecord {
     }
 
     @Override
-    public boolean isAtWork() {
+    public boolean isUnderWay() {
         return false;
     }
 

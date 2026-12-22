@@ -205,14 +205,14 @@ class ValidationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({ "RUNNING, true", "AWAITING_THE_WORKER, false", "AWAITING_THE_CAPTAIN, false", "PASSED, false", "FAILED, false", "SUPERSEDED, false" })
-    void isAtWorkOnlyWhileItRuns(ValidationOutcome outcome, boolean atWork) {
-        assertThat(validationIn(outcome).isAtWork()).isEqualTo(atWork);
+    @CsvSource({ "RUNNING, true", "AWAITING_THE_WORKER, true", "AWAITING_THE_CAPTAIN, true", "PASSED, false", "FAILED, false", "SUPERSEDED, false" })
+    void isUnderWayUntilItPassesFailsOrIsSuperseded(ValidationOutcome outcome, boolean underWay) {
+        assertThat(validationIn(outcome).isUnderWay()).isEqualTo(underWay);
     }
 
     @Test
-    void noValidationYetIsNeverAtWork() {
-        assertThat(new NoValidationYet(new TaskId("fit-lamp")).isAtWork()).isFalse();
+    void noValidationYetIsNeverUnderWay() {
+        assertThat(new NoValidationYet(new TaskId("fit-lamp")).isUnderWay()).isFalse();
     }
 
     private static Validation validationWith(ValidationStage verify) {

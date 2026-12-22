@@ -19,11 +19,11 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.store.EventRecorded;
+import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.adapter.visor.VisorFile;
 import io.github.ythibos.edi.application.delivery.ObservePipelines;
 import io.github.ythibos.edi.application.delivery.RunsOfRecord;
 import io.github.ythibos.edi.application.fleet.FleetSnapshotQuery;
-import io.github.ythibos.edi.application.worker.WorkerList;
 import io.github.ythibos.edi.application.worker.WorkerListQuery;
 import io.github.ythibos.edi.domain.visor.Visor;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -34,7 +34,8 @@ public class ShowTheVisor implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(ShowTheVisor.class);
 
     private final FleetSnapshotQuery fleet;
-    private final WorkerListQuery workers;
+    private final WorkerStore workers;
+    private final WorkerListQuery workerList;
     private final RunsOfRecord runsOfRecord;
     private final ObservePipelines pipelines;
     private final VisorFile file;
@@ -42,10 +43,11 @@ public class ShowTheVisor implements AutoCloseable {
     private final ExecutorService runs = Executors.newVirtualThreadPerTaskExecutor();
     private boolean coreStopped;
 
-    public ShowTheVisor(FleetSnapshotQuery fleet, WorkerListQuery workers, RunsOfRecord runsOfRecord, ObservePipelines pipelines, VisorFile file,
-            TransactionTemplate transaction) {
+    public ShowTheVisor(FleetSnapshotQuery fleet, WorkerStore workers, WorkerListQuery workerList, RunsOfRecord runsOfRecord, ObservePipelines pipelines,
+            VisorFile file, TransactionTemplate transaction) {
         this.fleet = fleet;
         this.workers = workers;
+        this.workerList = workerList;
         this.runsOfRecord = runsOfRecord;
         this.pipelines = pipelines;
         this.file = file;
@@ -92,16 +94,18 @@ public class ShowTheVisor implements AutoCloseable {
     }
 
     private void readThePipelinesOfTheIdleWorkers() {
-        workersStillServing().stream()
+        servingWorkers().stream()
                 .filter(not(Worker::isBusy))
+                .filter(this::stillServes)
                 .forEach(idle -> pipelines.observeAfreshThePipelineOf(idle.id().task()));
     }
 
-    private List<Worker> workersStillServing() {
-        return workers.serving().entries().stream()
-                .filter(serving -> serving.health().stillServes())
-                .map(WorkerList.Entry::worker)
-                .toList();
+    private List<Worker> servingWorkers() {
+        return transaction.execute(_ -> workers.serving());
+    }
+
+    private boolean stillServes(Worker worker) {
+        return workerList.judged(worker).health().stillServes();
     }
 
     private synchronized void showWhatTheFleetCalls() {
@@ -112,18 +116,20 @@ public class ShowTheVisor implements AutoCloseable {
 
     private Visor visorOfTheFleet() {
         int waitingOnTheCaptain = fleet.snapshot().waiting().count();
-        return Visor.showing(waitingOnTheCaptain, workersAtWork());
+        return Visor.showing(waitingOnTheCaptain, isAnyWorkUnderWay());
     }
 
-    private int workersAtWork() {
-        return (int) workersStillServing().stream().filter(this::isAtWork).count();
+    private boolean isAnyWorkUnderWay() {
+        return servingWorkers().stream()
+                .filter(this::hasWorkUnderWay)
+                .anyMatch(this::stillServes);
     }
 
-    private boolean isAtWork(Worker worker) {
-        return worker.isBusy() || hasAValidationAtWork(worker);
+    private boolean hasWorkUnderWay(Worker worker) {
+        return worker.isBusy() || hasAValidationUnderWay(worker);
     }
 
-    private boolean hasAValidationAtWork(Worker worker) {
-        return Boolean.TRUE.equals(transaction.execute(_ -> runsOfRecord.isAtWorkFor(worker.id().task())));
+    private boolean hasAValidationUnderWay(Worker worker) {
+        return Boolean.TRUE.equals(transaction.execute(_ -> runsOfRecord.isUnderWayFor(worker.id().task())));
     }
 }

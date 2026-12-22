@@ -26,4 +26,11 @@ public enum ValidationOutcome {
     public String words() {
         return words;
     }
+
+    public boolean isUnderWay() {
+        return switch (this) {
+            case RUNNING, AWAITING_THE_WORKER, AWAITING_THE_CAPTAIN -> true;
+            case PASSED, FAILED, SUPERSEDED -> false;
+        };
+    }
 }

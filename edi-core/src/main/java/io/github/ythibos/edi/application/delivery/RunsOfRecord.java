@@ -44,8 +44,8 @@ public class RunsOfRecord {
         return latestOf(task).filter(RunOfRecord::isRunning).isPresent();
     }
 
-    public boolean isAtWorkFor(TaskId task) {
-        return latestOf(task).filter(RunOfRecord::isAtWork).isPresent();
+    public boolean isUnderWayFor(TaskId task) {
+        return latestOf(task).filter(RunOfRecord::isUnderWay).isPresent();
     }
 
     private Optional<ProjectEntry> validatedByEdi(ProjectName project) {

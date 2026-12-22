@@ -7,11 +7,11 @@ public enum Visor {
     QUESTION,
     WORKING;
 
-    public static Visor showing(int waitingOnTheCaptain, int workersAtWork) {
+    public static Visor showing(int waitingOnTheCaptain, boolean workUnderWay) {
         if (waitingOnTheCaptain > 0) {
             return QUESTION;
         }
-        return workersAtWork > 0 ? WORKING : IDLE;
+        return workUnderWay ? WORKING : IDLE;
     }
 
     public String word() {
