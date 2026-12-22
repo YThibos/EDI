@@ -17,7 +17,10 @@ The core renders them from `POST /api/headings` (`HeadingController`, `TopicHead
 A title too long for its row wraps under its own first word, a word longer than a row is split, and a character that could be wider than one column is replaced as in the captain report ([captain-report](captain-report.md)), so the frame always closes.
 The `edi-reply` skill owns the layout: one heading per topic in the captain's order and with his numbers, each in a fenced block of its own, its answer directly under it and the items open with him at the bottom of the topic they belong to, each with its full link, for three topics or more or for asks he numbered.
 `TurnEnd.of` holds the primary's stop with `LAYS_OUT_THE_REPLY` when the captain typed the message that opened the turn, that message numbers three asks or more, and the turn's last message holds no heading as `HeadingFrame` draws it ([wakes-and-turn-end](wakes-and-turn-end.md)).
-`NumberedAsks` counts the numbers 1, 2, 3 and on, each followed by a full stop or a closing bracket, at the start of a line or within one, and leaves pasted text out.
+`NumberedAsks` reads the numbers followed by a full stop or a closing bracket, and leaves pasted text out.
+Numbers that open a line, indented or not, count when each is higher than the last one counted, whatever they start from, so "2. / 3. / 5." is three asks.
+Numbers anywhere, within a line included, count only as the run 1, 2, 3 and on, so a number in prose does not hold a reply by mistake.
+The higher of the two counts is the number of asks.
 Only the turn's first stop is judged on its headings, before the other reasons to hold it, so the stop is held for them once and needs nothing stored.
 Each hold fires `hook.reply-without-headings` ([rule-firings](rule-firings.md)).
 
