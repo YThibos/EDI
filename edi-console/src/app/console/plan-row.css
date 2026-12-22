@@ -87,6 +87,10 @@
   gap: 10px;
 }
 
+.sr-plan__error {
+  color: var(--red);
+}
+
 .sr-plan__back {
   margin-left: calc(2ch + 10px);
 }

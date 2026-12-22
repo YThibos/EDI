@@ -28,8 +28,8 @@ const PLAN: OngoingPlan = {
     { stage: 'landed', count: 1 },
   ],
   slices: [
-    { number: 1, task: 'fit-lamp', title: 'Fit the lamp', stage: 'landed', ongoing: false, comingBack: null },
-    { number: 2, task: 'paint-lamp', title: 'Paint the lamp', stage: 'working', ongoing: true, comingBack: null },
+    { number: 1, task: 'fit-lamp', title: 'Fit the lamp', stage: 'landed', ongoing: false, comingBack: null, stoppedOnAnErrorAt: null },
+    { number: 2, task: 'paint-lamp', title: 'Paint the lamp', stage: 'working', ongoing: true, comingBack: null, stoppedOnAnErrorAt: null },
   ],
   next: null,
 };
@@ -119,6 +119,15 @@ describe('OngoingList', () => {
     const list = await listed([]);
 
     expect(texts(list, 'app-plan-row .sr-row__asked')).toEqual(['Slice 2, Paint the lamp, waiting on me for 20 minutes: Which colour?']);
+  });
+
+  it('passes the page zone on to the plan row, which gives a slice stopped on an error its local time', async () => {
+    fixture.componentRef.setInput('zone', 'Europe/Brussels');
+    const stopped = { ...PLAN.slices[1], stoppedOnAnErrorAt: '2026-12-03T18:35:00Z' };
+    fixture.componentRef.setInput('plans', [{ ...PLAN, slices: [PLAN.slices[0], stopped] }]);
+    const list = await listed([]);
+
+    expect(texts(list, 'app-plan-row .sr-plan__error')).toEqual(['Slice 2, Paint the lamp, stopped on an error since 19:35 CET']);
   });
 
   async function listed(tasks: OngoingTask[]): Promise<HTMLElement> {

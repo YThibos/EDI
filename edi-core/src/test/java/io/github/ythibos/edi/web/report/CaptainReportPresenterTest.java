@@ -287,6 +287,38 @@ class CaptainReportPresenterTest {
     }
 
     @Test
+    void countsATaskWhoseWorkerStoppedOnAnErrorAsAFailureAndNotAsRunningWork() {
+        Task lamp = filed("fit-lamp", 0);
+        Task horn = filed("tune-horn", 0);
+        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(new ErrorStoppedWorker(lamp, Duration.ofMinutes(15))));
+
+        String report = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, List.of(new OngoingTask(lamp, stoppedOnAnError(lamp), null, null, null),
+                new OngoingTask(horn, workerOn(horn), null, null, null)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
+
+        assertThat(report).contains("Failed, needs EDI: Stow the fit-lamp - its worker stopped on an error", "Stow the tune-horn")
+                .containsOnlyOnce("Stow the fit-lamp");
+    }
+
+    @Test
+    void leavesASliceWhoseWorkerStoppedOnAnErrorOutOfItsPlansWorkingSlicesAndNamesItAsAFailure() {
+        PlanStandings plan = PlanFixtures.lightTheHarbour(24, Map.of(1, TaskStage.RETIRED, 2, TaskStage.LANDED, 3, TaskStage.RETIRED, 4, TaskStage.WORKING,
+                5, TaskStage.WORKING, 6, TaskStage.WORKING));
+        Task fifth = plan.slices().get(4).task();
+        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(new ErrorStoppedWorker(fifth, Duration.ofMinutes(15))));
+        List<OngoingTask> ongoing = workingSlicesOf(plan).map(slice -> slice.task() == fifth ? new OngoingTask(fifth, stoppedOnAnError(fifth), null, null, null) : slice)
+                .toList();
+
+        String report = rendered(new FleetSnapshot(waiting, DealtWith.NOTHING, ongoing, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(plan)));
+
+        assertThat(report.replaceAll("\\s+", " "))
+                .contains("Failed, needs EDI: HRN-45 Slice 5 - its worker stopped on an error and does nothing - stopped 15 minutes ago")
+                .contains("• HRN-40 plan 3 of 24 landed, slices 4 and 6 working - slice 5 stopped on an error")
+                .doesNotContain("4 to 6");
+    }
+
+    @Test
     void groupsAPlanOnOneOngoingLineInPlaceOfItsWorkingSlices() {
         PlanStandings plan = PlanFixtures.lightTheHarbour(24, Map.of(1, TaskStage.RETIRED, 2, TaskStage.LANDED, 3, TaskStage.RETIRED, 4, TaskStage.WORKING,
                 5, TaskStage.WORKING, 6, TaskStage.WORKING));
@@ -346,6 +378,10 @@ class CaptainReportPresenterTest {
     private String rendered(FleetSnapshot fleet) {
         return presenter.text(new CaptainReport(fleet, ReportWidth.standard(), Presence.presentSince(TestHome.START),
                 null, null));
+    }
+
+    private static Worker stoppedOnAnError(Task task) {
+        return workerOn(task).promptSubmitted(FIRST_DAY).stoppedOnAnError(new ErrorStop(FIRST_DAY, "overloaded"));
     }
 
     private static Worker workerOn(Task task) {

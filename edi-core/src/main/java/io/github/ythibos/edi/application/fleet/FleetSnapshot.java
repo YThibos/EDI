@@ -1,7 +1,5 @@
 package io.github.ythibos.edi.application.fleet;
 
-import static java.util.function.Predicate.not;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -44,6 +42,14 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
         return ongoingOf(task).isPresent();
     }
 
+    public Optional<OngoingTask> ongoingOf(TaskId task) {
+        return ongoing.stream().filter(standing -> standing.task().id().equals(task)).findFirst();
+    }
+
+    public boolean isStoppedOnAnError(TaskId task) {
+        return waiting.errorStopped().stream().anyMatch(stopped -> stopped.task().id().equals(task));
+    }
+
     public List<OngoingTask> ongoingOutsideThePlans() {
         Set<TaskId> inThePlans = slicesOfThePlans();
         return ongoing.stream().filter(standing -> !inThePlans.contains(standing.task().id())).toList();
@@ -55,18 +61,10 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
     }
 
     public List<OngoingTask> runningOutsideThePlans() {
-        return ongoingOutsideThePlans().stream().filter(not(this::isStoppedOnAnError)).toList();
-    }
-
-    private Optional<OngoingTask> ongoingOf(TaskId task) {
-        return ongoing.stream().filter(standing -> standing.task().id().equals(task)).findFirst();
+        return ongoingOutsideThePlans().stream().filter(standing -> !isStoppedOnAnError(standing.task().id())).toList();
     }
 
     private Set<TaskId> slicesOfThePlans() {
         return plans.stream().flatMap(standings -> standings.plan().tasks().stream()).collect(Collectors.toSet());
-    }
-
-    private boolean isStoppedOnAnError(OngoingTask candidate) {
-        return waiting.errorStopped().stream().anyMatch(stopped -> stopped.task().id().equals(candidate.task().id()));
     }
 }

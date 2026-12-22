@@ -328,7 +328,11 @@ public class SitrepConsolePresenter {
     private static PlanSlice planSlice(SliceStanding standing, FleetSnapshot fleet) {
         Task task = standing.task();
         return new PlanSlice(standing.slice().number(), task.id().value(), task.intake().titleAfterItsKey(), standing.stageWord(),
-                fleet.isOngoing(task.id()), fleet.whyChanging(task.id()).orElse(null));
+                fleet.isOngoing(task.id()), fleet.whyChanging(task.id()).orElse(null), errorStopOf(task, fleet));
+    }
+
+    private static Instant errorStopOf(Task task, FleetSnapshot fleet) {
+        return fleet.ongoingOf(task.id()).map(ongoing -> errorStopOf(ongoing.worker())).orElse(null);
     }
 
     private static NextSlice nextSlice(SliceStanding next, Plan plan) {

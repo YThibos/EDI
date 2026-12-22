@@ -226,6 +226,7 @@ export interface PlanSlice {
   stage: string;
   ongoing: boolean;
   comingBack: string | null;
+  stoppedOnAnErrorAt: string | null;
 }
 
 export interface NextSlice {

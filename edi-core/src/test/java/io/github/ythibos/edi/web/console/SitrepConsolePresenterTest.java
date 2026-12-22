@@ -422,6 +422,23 @@ class SitrepConsolePresenterTest {
     }
 
     @Test
+    void marksASliceOfAPlanWhoseWorkerStoppedOnAnErrorWithTheTimeOfItsStop() {
+        PlanStandings plan = PlanFixtures.lightTheHarbour(4, Map.of(1, TaskStage.RETIRED, 2, TaskStage.WORKING, 3, TaskStage.WORKING));
+        Instant stoppedAt = NOW.minus(Duration.ofMinutes(15));
+        Task second = plan.slices().get(1).task();
+        Task third = plan.slices().get(2).task();
+        List<OngoingTask> ongoing = List.of(new OngoingTask(second, workerOn(second), null, null, null),
+                new OngoingTask(third, stoppedOnAnError(third, stoppedAt), null, null, null));
+
+        ConsoleSitrep sitrep = presented(new FleetSnapshot(NOTHING_WAITING, DealtWith.NOTHING, ongoing, List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(plan)));
+
+        assertThat(sitrep.plans()).singleElement().satisfies(row -> assertThat(row.slices())
+                .extracting(ConsoleSitrep.PlanSlice::number, ConsoleSitrep.PlanSlice::stoppedOnAnErrorAt)
+                .containsExactly(tuple(1, null), tuple(2, null), tuple(3, stoppedAt), tuple(4, null)));
+    }
+
+    @Test
     void marksTheSlicesItTookOutOfOngoingAndNotTheOnesStillFinishing() {
         PlanStandings plan = PlanFixtures.lightTheHarbour(4, Map.of(1, TaskStage.WORKING, 2, TaskStage.DELIVERED, 3, TaskStage.READY));
         List<OngoingTask> ongoing = List.of(new OngoingTask(plan.slices().get(0).task(), null, null, null, null),
