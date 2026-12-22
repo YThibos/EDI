@@ -1,0 +1,17 @@
+[Unit]
+Description=EDI workers' tmux server
+After=network.target
+
+[Service]
+Type=simple
+User=edi-worker
+Group=edi-work
+UMask=0007
+RuntimeDirectory=edi-workers
+RuntimeDirectoryMode=0770
+ExecStart=/usr/bin/env tmux -D -S /run/edi-workers/tmux.sock
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

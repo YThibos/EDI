@@ -1072,6 +1072,17 @@ class ApiTest {
     }
 
     @Test
+    void saysUnderTheHomesOwnTokenAndToNoWorkerThatWorkersLaunchAsTheCoresUserWhenTheProfileNamesNone() throws Exception {
+        HttpResponse<String> user = get("/api/workers/user", TEXT);
+        HttpResponse<String> toAWorker = send(as(workerTokenFor("api-user"), "/api/workers/user", TEXT).GET());
+
+        assertThat(user.statusCode()).isEqualTo(200);
+        assertThat(user.body()).isEqualTo("Workers launch as the same user as the core, " + System.getProperty("user.name")
+                + ": the machine profile names no worker user under workers.user.\n");
+        assertRefusal(toAWorker, 403, "edi health runs under the EDI home's own token, in the captain's terminal or the primary session.");
+    }
+
+    @Test
     void listsTheWorkersToThePrimaryAndToNoWorker() throws Exception {
         String worker = workerTokenFor("api-list");
 

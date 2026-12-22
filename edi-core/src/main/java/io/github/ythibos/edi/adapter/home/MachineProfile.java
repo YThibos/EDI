@@ -28,6 +28,7 @@ import io.github.ythibos.edi.domain.tracker.Workflow;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.PermissionMode;
 import io.github.ythibos.edi.domain.worker.SupervisionRules;
+import io.github.ythibos.edi.domain.worker.WorkerAccount;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
@@ -64,6 +65,18 @@ public class MachineProfile {
         WorkersSection workers = Objects.requireNonNullElse(document().workers(), WorkersSection.NONE);
         try {
             return new WorkerSettings(roster(workers), disallowedTools(workers), permissionMode(workers));
+        } catch (IllegalArgumentException invalid) {
+            throw new InvalidConfiguration(file, invalid.getMessage());
+        }
+    }
+
+    public Optional<WorkerAccount> workerAccount() {
+        WorkersSection workers = Objects.requireNonNullElse(document().workers(), WorkersSection.NONE);
+        if (workers.user() == null) {
+            return requireNoGroupWithoutAUser(workers);
+        }
+        try {
+            return Optional.of(WorkerAccount.named(workers.user().strip(), workers.group() == null ? null : workers.group().strip()));
         } catch (IllegalArgumentException invalid) {
             throw new InvalidConfiguration(file, invalid.getMessage());
         }
@@ -172,6 +185,13 @@ public class MachineProfile {
                 .toList());
     }
 
+    private Optional<WorkerAccount> requireNoGroupWithoutAUser(WorkersSection workers) {
+        if (workers.group() != null) {
+            throw new InvalidConfiguration(file, "workers.group names the worker group, and workers.user, the worker user it belongs to, is missing.");
+        }
+        return Optional.empty();
+    }
+
     private static List<String> disallowedTools(WorkersSection workers) {
         List<String> tools = Objects.requireNonNullElse(workers.disallowedTools(), List.of());
         tools.stream().filter(tool -> !ToolName.isWellFormed(tool)).findFirst().ifPresent(malformed -> {
@@ -263,9 +283,9 @@ public class MachineProfile {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record WorkersSection(List<ModelEntry> models, List<String> disallowedTools, String permissionMode) {
+    record WorkersSection(List<ModelEntry> models, List<String> disallowedTools, String permissionMode, String user, String group) {
 
-        static final WorkersSection NONE = new WorkersSection(null, null, null);
+        static final WorkersSection NONE = new WorkersSection(null, null, null, null, null);
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

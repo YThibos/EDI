@@ -21,6 +21,7 @@ import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.PermissionMode;
+import io.github.ythibos.edi.domain.worker.WorkerAccount;
 import io.github.ythibos.edi.testing.ExampleHome;
 
 @Tag("adapter")
@@ -49,6 +50,28 @@ class MachineProfileTest {
         assertThat(profileOf("workers:\n  disallowedTools: [WebFetch, \"Bash(git push:*)\", mcp__forge__merge]\n  permissionMode: auto\n").workers())
                 .extracting(WorkerSettings::permissionMode).isEqualTo(PermissionMode.AUTO);
         assertThatThrownBy(() -> profileOf("workers:\n  permissionMode: yolo\n").workers()).hasMessageContaining("bypass, auto or prompt");
+    }
+
+    @Test
+    void namesNoWorkerAccountWithoutAUserUnderWorkers() throws IOException {
+        assertThat(new MachineProfile(new EdiHome(home.resolve("elsewhere"))).workerAccount()).isEmpty();
+        assertThat(profileOf("workers:\n  permissionMode: auto\n").workerAccount()).isEmpty();
+    }
+
+    @Test
+    void namesTheWorkerAccountWithTheDefaultGroupUnlessTheProfileNamesOne() throws IOException {
+        assertThat(profileOf("workers:\n  user: edi-worker\n").workerAccount()).contains(new WorkerAccount("edi-worker", "edi-work"));
+        assertThat(profileOf("workers:\n  user: robot\n  group: robots\n").workerAccount()).contains(new WorkerAccount("robot", "robots"));
+        assertThat(profileOf(ExampleHome.file("config/machine.yaml")).workerAccount()).contains(new WorkerAccount("edi-worker", "edi-work"));
+    }
+
+    @Test
+    void refusesAWorkerAccountThatIsNoAccountNameOrAGroupWithoutAUser() throws IOException {
+        for (String malformed : List.of("workers:\n  user: Edi Worker\n", "workers:\n  user: \"\"\n", "workers:\n  user: edi-worker\n  group: 1group\n")) {
+            assertThatThrownBy(profileOf(malformed)::workerAccount).isInstanceOf(InvalidConfiguration.class).hasMessageContaining("is not an account name");
+        }
+        assertThatThrownBy(profileOf("workers:\n  group: edi-work\n")::workerAccount).isInstanceOf(InvalidConfiguration.class)
+                .hasMessageContaining("workers.group names the worker group, and workers.user");
     }
 
     @Test

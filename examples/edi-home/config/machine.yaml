@@ -7,6 +7,8 @@ workers:
       ignoresEffort: true
   disallowedTools: []
   permissionMode: bypass
+  user: edi-worker
+  group: edi-work
 claude:
   logins:
     hobby: { configDirectory: ~/.claude-hobby }
