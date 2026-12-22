@@ -1,0 +1,29 @@
+<article class="sr-panel sr-tile">
+  <header class="sr-tile__head">
+    <h3 class="sr-row__title sr-tile__title">
+      @if (worker().key; as key) {
+        <span class="sr-row__key">{{ key }}</span>
+      }
+      {{ '' }}<a class="sr-row__open" [routerLink]="['/task', worker().task, 'live']">{{ worker().title }}</a>
+    </h3>
+    <span class="sr-badge" [class]="'sr-badge--' + tone()"><span class="sr-badge__dot"></span>{{ worker().state.word }}</span>
+  </header>
+  <p class="sr-row__sub sr-tile__sub">{{ worker().worker }}@if (standing(); as standing) { · {{ standing }}}</p>
+  <dl class="sr-tile__facts">
+    <div><dt>Model</dt><dd>{{ worker().model }}</dd></div>
+    <div><dt>Effort</dt><dd>{{ worker().effort ?? 'no flag' }}</dd></div>
+    <div>
+      <dt>Context</dt>
+      @if (worker().context; as context) {
+        <dd [class.sr-tile__high]="context.high">{{ context.percentage }}%{{ context.high ? ' · high' : '' }}</dd>
+      } @else {
+        <dd class="sr-tile__unread">not read yet</dd>
+      }
+    </div>
+  </dl>
+  @if (worker().lastLines.length) {
+    <app-pane-lines class="sr-tile__pane" [lines]="worker().lastLines" [label]="'The last lines of ' + worker().worker + '\'s pane'" />
+  } @else {
+    <p class="sr-tile__pane sr-tile__unread">Its pane shows nothing.</p>
+  }
+</article>

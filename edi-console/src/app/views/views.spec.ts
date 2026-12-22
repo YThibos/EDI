@@ -10,6 +10,7 @@ import { routes } from '../app.routes';
 import { EVENT_SOURCES } from '../console/fleet-stream';
 import { DecisionCard } from '../console/sitrep';
 import { sitrepFixture } from '../console/sitrep.fixture';
+import { fleetFixture } from '../fleet/fleet.fixture';
 
 const BULB: DecisionCard = {
   number: 'D59',
@@ -68,18 +69,17 @@ describe('The views', () => {
     vi.unstubAllGlobals();
   });
 
-  it('opens Fleet by its address as an empty view, and Week as the week, both still counting what waits on the captain', async () => {
+  it('opens Fleet by its address as the fleet, and Week as the week, both still counting what waits on the captain', async () => {
     const harness = await RouterTestingHarness.create();
 
     await harness.navigateByUrl('/fleet');
     http.expectOne('/api/sitrep').flush(sitrepFixture());
-    harness.detectChanges();
-    await harness.fixture.whenStable();
+    await readsTheFleet(harness);
     const fleet = harness.routeNativeElement as HTMLElement;
     const page = harness.fixture.nativeElement as HTMLElement;
 
-    expect(fleet.querySelector('.sr-notice__title')?.textContent).toBe('Fleet');
-    expect(fleet.querySelector('.sr-notice__detail')?.textContent).toBe('Nothing here yet: this view will show the workers, my health and the usage.');
+    expect(fleet.querySelector('.sr-notice__title')).toBeNull();
+    expect(fleet.querySelectorAll('app-worker-tile')).toHaveLength(1);
     expect(page.querySelector('.sr-view--on')?.textContent?.trim()).toBe('Fleet');
     expect(page.querySelector('.sr-view__count')?.textContent).toBe('1');
     expect(page.querySelector('.sr-latch')).toBeNull();
@@ -102,7 +102,7 @@ describe('The views', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/fleet');
     http.expectOne('/api/sitrep').flush(sitrepFixture());
-    harness.detectChanges();
+    await readsTheFleet(harness);
     const location = TestBed.inject(Location);
 
     const week = Array.from((harness.fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('.sr-view'))
@@ -155,7 +155,7 @@ describe('The views', () => {
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl('/fleet');
     http.expectOne('/api/sitrep').flush(sitrepFixture());
-    await harness.fixture.whenStable();
+    await readsTheFleet(harness);
     const counted = document.title;
 
     window.dispatchEvent(new Event('focus'));
@@ -177,7 +177,7 @@ describe('The views', () => {
     const view = harness.routeNativeElement as HTMLElement;
 
     expect(view.querySelector('.sr-notice__title')?.textContent).toBe('Sign in to see the sitrep');
-    expect(view.textContent).not.toContain('Nothing here yet');
+    expect(view.querySelector('app-week-table')).toBeNull();
   });
 
   it('tells the captain the core is not answering on Fleet when the sitrep cannot be read', async () => {
@@ -189,4 +189,13 @@ describe('The views', () => {
 
     expect((harness.routeNativeElement as HTMLElement).querySelector('.sr-notice__title')?.textContent).toBe('My core is not answering');
   });
+
+  async function readsTheFleet(harness: RouterTestingHarness): Promise<void> {
+    const asked = await vi.waitFor(() => {
+      harness.detectChanges();
+      return http.expectOne('/api/fleet');
+    });
+    asked.flush(fleetFixture());
+    await harness.fixture.whenStable();
+  }
 });

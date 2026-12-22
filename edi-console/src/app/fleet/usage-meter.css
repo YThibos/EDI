@@ -1,0 +1,57 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.sr-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sr-meter__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sr-meter__name {
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+
+.sr-meter__used {
+  font-family: var(--font-display);
+  font-size: var(--fs-h4);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-hi);
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-meter__track {
+  height: 6px;
+  overflow: hidden;
+  background: var(--ion-soft);
+  border-radius: 3px;
+}
+
+.sr-meter__fill {
+  height: 100%;
+  background: var(--ion);
+  border-radius: 3px;
+}
+
+.sr-meter--outdated .sr-meter__name,
+.sr-meter--outdated .sr-meter__used {
+  color: var(--text-dim);
+}
+
+.sr-meter--outdated .sr-meter__track {
+  background: rgba(131, 145, 189, 0.14);
+}
+
+.sr-meter--outdated .sr-meter__fill {
+  background: var(--text-faint);
+}

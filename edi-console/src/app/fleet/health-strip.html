@@ -1,0 +1,21 @@
+<div class="sr-health">
+  <section class="sr-panel sr-health__part" aria-label="My session">
+    <h2 class="sr-sign">My session</h2>
+    <p class="sr-health__fact" [class.sr-health__fact--good]="primary().live">{{ primary().live ? 'My primary session is live' : 'No primary session is live' }}</p>
+    <p class="sr-health__fact sr-health__wait" [class.sr-health__fact--good]="primary().ediWait !== 'none'" [class.sr-health__fact--bad]="primary().waitMissing">{{ wait() }}</p>
+  </section>
+  <section class="sr-panel sr-health__part" aria-label="Usage">
+    <div class="sr-section__head">
+      <h2 class="sr-sign">Usage</h2>
+      <span class="sr-sub sr-health__read">{{ readAt() }}</span>
+    </div>
+    @if (usage(); as usage) {
+      <div class="sr-health__meters">
+        <app-usage-meter name="Five hours" [limit]="usage.fiveHour" [outdated]="usage.outdated" [readAt]="usage.readAt" [zone]="zone()" />
+        <app-usage-meter name="Week" [limit]="usage.weekly" [outdated]="usage.outdated" [readAt]="usage.readAt" [zone]="zone()" />
+      </div>
+    } @else {
+      <p class="sr-health__fact">My session's status line brings the first reading.</p>
+    }
+  </section>
+</div>

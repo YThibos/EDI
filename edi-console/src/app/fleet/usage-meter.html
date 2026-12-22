@@ -1,0 +1,12 @@
+<div class="sr-meter" [class.sr-meter--outdated]="outdated()">
+  <div class="sr-meter__head">
+    <span class="sr-meter__name">{{ name() }}</span>
+    <span class="sr-meter__used">{{ limit() ? limit()?.usedPercentage + '%' : 'not named' }}</span>
+  </div>
+  @if (limit()) {
+    <div class="sr-meter__track" role="meter" [attr.aria-label]="name() + ' used'" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="filled()">
+      <div class="sr-meter__fill" [style.width.%]="filled()"></div>
+    </div>
+    <span class="sr-sub sr-meter__reset">{{ reset() }}</span>
+  }
+</div>

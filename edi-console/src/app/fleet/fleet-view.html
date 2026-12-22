@@ -1,0 +1,33 @@
+<app-console-header
+  view="Fleet"
+  [generated]="reading.sitrep()?.generated ?? null"
+  [zone]="reading.sitrep()?.zone ?? null"
+  [machine]="reading.sitrep()?.machine ?? null"
+  [presence]="reading.sitrep()?.presence ?? null"
+  [waiting]="reading.waiting()"
+  [landed]="reading.sitrep()?.landedTotal ?? 0"
+  [showsPersonality]="false"
+  (presenceChosen)="reading.choosePresence($event)"
+  (awayChosen)="reading.goAway($event)"
+/>
+<main class="sr-main">
+  <app-access-notice [access]="reading.access()">
+    @if (fleet(); as fleet) {
+      <app-health-strip [primary]="fleet.primary" [usage]="fleet.usage" [zone]="fleet.zone" />
+      <section class="sr-section">
+        <div class="sr-section__head">
+          <h2 class="sr-sign">Workers <span class="sr-sign__no">{{ fleet.workers.length }}</span></h2>
+        </div>
+        @if (fleet.workers.length) {
+          <div class="sr-tiles">
+            @for (worker of fleet.workers; track worker.worker) {
+              <app-worker-tile [worker]="worker" [zone]="fleet.zone" />
+            }
+          </div>
+        } @else {
+          <div class="sr-panel"><div class="sr-empty">No worker serves a task now.</div></div>
+        }
+      </section>
+    }
+  </app-access-notice>
+</main>
