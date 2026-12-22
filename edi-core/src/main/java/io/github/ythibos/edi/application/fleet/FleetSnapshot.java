@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.domain.plan.PlanStandings;
+import io.github.ythibos.edi.domain.plan.SliceStanding;
 import io.github.ythibos.edi.domain.task.Holds;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -135,7 +136,7 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
         if (isAtWork(standings)) {
             return WaitsOn.aWorker(since);
         }
-        return standings.nextSlice().flatMap(next -> waitsOnToStart(next.task())).orElseGet(() -> WaitsOn.nobody(since));
+        return standings.nextSlice().flatMap(next -> waitsOnToStart(next, standings)).orElseGet(() -> WaitsOn.nobody(since));
     }
 
     public WaitsOn waitsOnAsQueued(Task task) {
@@ -162,11 +163,14 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, DealtWith dealtWith, Li
         return standings.slices().stream().map(standing -> lastMoveOf(standing.task())).max(Comparator.naturalOrder()).orElse(takenAt);
     }
 
-    private Optional<WaitsOn> waitsOnToStart(Task slice) {
-        Holds holds = slice.holds();
-        if (holds.isEmpty()) {
-            return Optional.of(waitsOnAsQueued(slice));
+    private Optional<WaitsOn> waitsOnToStart(SliceStanding next, PlanStandings standings) {
+        if (standings.canStart(next)) {
+            return Optional.of(waitsOnAsQueued(next.task()));
         }
+        return waitsOnWhileHeld(next.task().holds());
+    }
+
+    private static Optional<WaitsOn> waitsOnWhileHeld(Holds holds) {
         return holds.outsideWait()
                 .map(outside -> WaitsOn.someoneOutside(outside.party(), outside.since()))
                 .or(() -> holds.onTheCaptainSince().map(WaitsOn::theCaptain));

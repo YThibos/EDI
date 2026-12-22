@@ -33,6 +33,10 @@ public record PlanStandings(Plan plan, List<SliceStanding> slices) {
         return slices.stream().filter(SliceStanding::isWaitingToStart).findFirst();
     }
 
+    public boolean canStart(SliceStanding slice) {
+        return slice.isEligible() && freePlaces() > 0;
+    }
+
     public Map<String, Long> slicesByStage() {
         return slices.stream()
                 .sorted(Comparator.comparing(standing -> standing.task().stage()))

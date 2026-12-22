@@ -42,6 +42,7 @@ import io.github.ythibos.edi.domain.plan.PlanDraft;
 import io.github.ythibos.edi.domain.plan.PlanGo;
 import io.github.ythibos.edi.domain.plan.PlanHeading;
 import io.github.ythibos.edi.domain.plan.SliceDraft;
+import io.github.ythibos.edi.domain.plan.SliceWait;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.event.Actor;
@@ -892,11 +893,44 @@ class FleetSnapshotQueryTest {
     }
 
     @Test
-    void labelsAPlanStandingStillWithAWorkerWhileItsNextSliceIsQueuedAndNothingHoldsIt() {
-        FleetSnapshot fleet = harbourPlanStandingStill();
+    void labelsAPlanStandingStillWithAWorkerWhileItsNextSliceCanStart() {
+        home.addPlan().add(harbourPlan(), Actor.PRIMARY);
+        home.markDone(new TaskId("fit-the-lamp"));
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
 
         assertThat(fleet.plansStandingStill()).singleElement()
                 .satisfies(standings -> assertThat(fleet.waitsOn(standings)).isEqualTo(WaitsOn.aWorker(TestHome.START)));
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithNobodyWhileNoPlaceIsFreeForItsNextSliceAndMarksItStaleAfterADay() {
+        FleetSnapshot fresh = harbourPlanStandingStill(harbourPlan(1, new SliceWait.None()));
+        home.clock().advance(Duration.ofHours(24).plusMinutes(1));
+        FleetSnapshot pastADay = home.fleetSnapshot().snapshot();
+
+        assertThat(fresh.plansStandingStill()).singleElement().satisfies(standings -> {
+            assertThat(standings.nextSlice()).hasValueSatisfying(next -> assertThat(next.isEligible()).isTrue());
+            assertThat(standings.freePlaces()).isZero();
+            assertThat(fresh.waitsOn(standings).party()).isEqualTo(WaitsOn.Party.NOBODY);
+            assertThat(fresh.isStale(fresh.waitsOn(standings))).isFalse();
+        });
+        assertThat(pastADay.isStale(pastADay.waitsOn(pastADay.plansStandingStill().getFirst()))).isTrue();
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithNobodyWhileItsNextSliceWaitsOnASliceNotMergedAndMarksItStaleAfterADay() {
+        FleetSnapshot fresh = harbourPlanStandingStill(harbourPlan(2, null));
+        home.clock().advance(Duration.ofHours(24).plusMinutes(1));
+        FleetSnapshot pastADay = home.fleetSnapshot().snapshot();
+
+        assertThat(fresh.plansStandingStill()).singleElement().satisfies(standings -> {
+            assertThat(standings.nextSlice()).hasValueSatisfying(next -> assertThat(next.isEligible()).isFalse());
+            assertThat(standings.freePlaces()).isPositive();
+            assertThat(fresh.waitsOn(standings).party()).isEqualTo(WaitsOn.Party.NOBODY);
+            assertThat(fresh.isStale(fresh.waitsOn(standings))).isFalse();
+        });
+        assertThat(pastADay.isStale(pastADay.waitsOn(pastADay.plansStandingStill().getFirst()))).isTrue();
     }
 
     @Test
@@ -942,7 +976,11 @@ class FleetSnapshotQueryTest {
     }
 
     private FleetSnapshot harbourPlanStandingStill() {
-        home.addPlan().add(harbourPlan(), Actor.PRIMARY);
+        return harbourPlanStandingStill(harbourPlan());
+    }
+
+    private FleetSnapshot harbourPlanStandingStill(PlanDraft plan) {
+        home.addPlan().add(plan, Actor.PRIMARY);
         home.markDone(new TaskId("fit-the-lamp"));
         home.putInFlight(new TaskId("paint-the-lamp"));
         return home.fleetSnapshot().snapshot();
@@ -998,12 +1036,16 @@ class FleetSnapshotQueryTest {
     }
 
     private static PlanDraft harbourPlan() {
+        return harbourPlan(1, null);
+    }
+
+    private static PlanDraft harbourPlan(int capacity, SliceWait gateWaits) {
         PlanHeading heading = new PlanHeading(WorkKey.parse("HRN-40"), "Light the harbour", new ProjectName("harness"), "docs/research/HRN-40-plan.md",
-                PlanGo.named("D44"), 1, null);
+                PlanGo.named("D44"), capacity, null);
         return new PlanDraft(heading, List.of(
                 new SliceDraft(1, "Fit the lamp", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-41"), "", null),
                 new SliceDraft(2, "Paint the lamp", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-42"), "", null),
-                new SliceDraft(3, "Oil the gate", CategoryId.MECHANICAL, WorkKey.parse("HRN-43"), "", null)));
+                new SliceDraft(3, "Oil the gate", CategoryId.MECHANICAL, WorkKey.parse("HRN-43"), "", gateWaits)));
     }
 
     private void add(NewTask task) {
