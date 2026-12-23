@@ -18,6 +18,10 @@ record ProjectSet(List<String> names) {
         return new ProjectSet(task.intake().projects().stream().map(ProjectName::value).toList());
     }
 
+    static ProjectSet of(List<Task> tasks) {
+        return new ProjectSet(tasks.stream().flatMap(task -> task.intake().projects().stream()).map(ProjectName::value).distinct().toList());
+    }
+
     String title() {
         return names.isEmpty() ? FLEET : String.join(JOINER, names);
     }

@@ -4,10 +4,10 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
+import io.github.ythibos.edi.application.fleet.BoxOfStepsWaiting;
 import io.github.ythibos.edi.application.fleet.ErrorStoppedWorker;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ReadyForReview;
-import io.github.ythibos.edi.application.fleet.StepAfterLandingWaiting;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.application.fleet.WaitingOnTheCaptain;
 import io.github.ythibos.edi.application.fleet.WorkerQuestion;
@@ -24,7 +24,7 @@ final class WaitingEntries {
                         waiting.decisions().stream().map(WaitingEntries::call),
                         waiting.boards().stream().map(WaitingEntries::boardQuestions),
                         waiting.reviews().stream().map(WaitingEntries::review),
-                        waiting.stepsAfterLanding().stream().map(WaitingEntries::stepAfterLanding),
+                        waiting.boxesOfSteps().stream().map(WaitingEntries::stepsBox),
                         waiting.workerQuestions().stream().map(WaitingEntries::workerWaiting),
                         waiting.errorStopped().stream().map(WaitingEntries::errorStopped))
                 .flatMap(Function.identity())
@@ -51,9 +51,8 @@ final class WaitingEntries {
                 ready.delivery().stackedOn(), ready.stepsAfterLanding());
     }
 
-    private static DecisionZone.Entry stepAfterLanding(StepAfterLandingWaiting waiting) {
-        return new DecisionZone.AfterLanding(ProjectSet.of(waiting.task()), waiting.task().intake().title(), waiting.step().number(),
-                waiting.step().wording(), waiting.step().call());
+    private static DecisionZone.Entry stepsBox(BoxOfStepsWaiting box) {
+        return new DecisionZone.StepsBox(ProjectSet.of(box.tasks()), box.title(), box.open(), box.call());
     }
 
     private static DecisionZone.Entry workerWaiting(WorkerQuestion question) {
