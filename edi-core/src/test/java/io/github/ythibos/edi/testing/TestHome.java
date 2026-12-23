@@ -6,7 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import javax.sql.DataSource;
@@ -25,6 +27,8 @@ import io.github.ythibos.edi.adapter.health.CoreMeters;
 import io.github.ythibos.edi.adapter.home.DispatchRulesFile;
 import io.github.ythibos.edi.adapter.home.HomeSetup;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
+import io.github.ythibos.edi.adapter.home.MachineProxies;
+import io.github.ythibos.edi.adapter.pipeline.ValidationServiceDefinition;
 import io.github.ythibos.edi.adapter.home.MemoryFiles;
 import io.github.ythibos.edi.adapter.home.PersonalConfiguration;
 import io.github.ythibos.edi.adapter.home.PersonalLayer;
@@ -138,6 +142,7 @@ import io.github.ythibos.edi.application.dispatch.LaunchWorker;
 import io.github.ythibos.edi.application.dispatch.ResearchBeforeImplementation;
 import io.github.ythibos.edi.application.dispatch.ResearchFirstPilot;
 import io.github.ythibos.edi.application.dispatch.ResumeNotes;
+import io.github.ythibos.edi.application.validation.ValidationServiceProxyGuard;
 import io.github.ythibos.edi.application.dispatch.RewriteBrief;
 import io.github.ythibos.edi.application.dispatch.RoomForAWorker;
 import io.github.ythibos.edi.application.dispatch.TaskBranches;
@@ -145,6 +150,7 @@ import io.github.ythibos.edi.application.dispatch.WorkerPlaces;
 import io.github.ythibos.edi.application.dispatch.WorktreeHooks;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.fleet.FleetSnapshotQuery;
+import io.github.ythibos.edi.application.fleet.FleetViewQuery;
 import io.github.ythibos.edi.application.fleet.TaskLinksQuery;
 import io.github.ythibos.edi.application.follow.EventFollowers;
 import io.github.ythibos.edi.application.ledger.EmitFleetLedger;
@@ -194,6 +200,8 @@ import io.github.ythibos.edi.application.rule.RuleReportQuery;
 import io.github.ythibos.edi.application.rule.TakeInSpooledFirings;
 import io.github.ythibos.edi.application.spark.CatchSpark;
 import io.github.ythibos.edi.application.spark.SortSpark;
+import io.github.ythibos.edi.application.statusline.DrawStatusLine;
+import io.github.ythibos.edi.application.statusline.StatusLineReadings;
 import io.github.ythibos.edi.application.supervision.CurrentRoutes;
 import io.github.ythibos.edi.application.supervision.DropFromOutage;
 import io.github.ythibos.edi.application.supervision.JudgeWorkers;
@@ -256,6 +264,7 @@ import io.github.ythibos.edi.application.worker.GuardToolCall;
 import io.github.ythibos.edi.application.visor.ShowTheVisor;
 import io.github.ythibos.edi.application.worker.HandoverStages;
 import io.github.ythibos.edi.application.worker.InboxNotice;
+import io.github.ythibos.edi.application.worker.MirrorWorker;
 import io.github.ythibos.edi.application.worker.NoticeFullContexts;
 import io.github.ythibos.edi.application.worker.NoticeHeavyRunsAtOnce;
 import io.github.ythibos.edi.application.worker.NoticeMissedStops;
@@ -304,6 +313,7 @@ public final class TestHome {
     private final InboxStore inbox;
     private final FakeWorkerRuntime runtime;
     private final ManualClock clock;
+    private final StatusLineReadings statusLineReadings;
     private final ConsoleHandOffs consoleHandOffs;
     private final ExternalPrograms programs = new ExternalPrograms();
     private final Git git = new Git(programs);
@@ -347,11 +357,13 @@ public final class TestHome {
     private MeetingCalendar meetingCalendar;
     private BoardListeners boardListeners;
     private NoticeHeavyRunsAtOnce heavyRunsAtOnce;
+    private final Map<String, String> machineEnvironment = new HashMap<>();
 
     private TestHome(EdiHome home, DataSource store, FakeWorkerRuntime runtime, ManualClock clock) {
         this.home = home;
         this.runtime = runtime;
         this.clock = clock;
+        this.statusLineReadings = new StatusLineReadings(clock);
         this.consoleHandOffs = new ConsoleHandOffs(clock);
         this.forge = new FakeForge(ForgeKind.GITHUB, clock);
         this.gitLabForge = new FakeForge(ForgeKind.GITLAB, clock);
@@ -415,7 +427,12 @@ public final class TestHome {
         if (!Files.exists(bootIdFile(directory))) {
             Files.writeString(bootIdFile(directory), UUID.randomUUID().toString());
         }
+        Files.createDirectories(systemdRuntimeIn(directory));
         return new TestHome(new EdiHome(directory), store, runtime, clock);
+    }
+
+    private static Path systemdRuntimeIn(Path directory) {
+        return directory.resolve("run-systemd");
     }
 
     private static Path bootIdFile(Path directory) {
@@ -746,6 +763,49 @@ public final class TestHome {
         return machineProfile;
     }
 
+    public Path validationServiceDirectory() {
+        return home.root().resolve("systemd-user");
+    }
+
+    public Path pipelineHome() {
+        return home.root().resolve("no-mistakes");
+    }
+
+    public Map<String, String> machineEnvironment() {
+        return machineEnvironment;
+    }
+
+    public ValidationServiceDefinition validationServiceDefinition() {
+        return new ValidationServiceDefinition(validationServiceDirectory(), systemdRuntimeIn(home.root()), pipelineHome());
+    }
+
+    public ValidationServiceDefinition validationServiceOnAMachineWithoutSystemd() {
+        return new ValidationServiceDefinition(validationServiceDirectory(), systemdRuntimeIn(home.root()).resolve("absent"), pipelineHome());
+    }
+
+    public ValidationServiceProxyGuard validationServiceProxyGuard() {
+        return validationServiceProxyGuard(validationServiceDefinition());
+    }
+
+    public ValidationServiceProxyGuard validationServiceProxyGuard(ValidationServiceDefinition definition) {
+        return new ValidationServiceProxyGuard(definition, new MachineProxies(machineProfile(), machineEnvironment));
+    }
+
+    public TestHome installingTheValidationService(String environmentLines) throws IOException {
+        Files.createDirectories(validationServiceDirectory());
+        Files.writeString(validationServiceDirectory().resolve("no-mistakes-daemon-0a1b2c3d.service"), """
+                [Unit]
+                Description=no-mistakes background daemon
+
+                [Service]
+                Type=simple
+                ExecStart=/opt/tools/no-mistakes daemon run --root %s
+                %s
+                Restart=always
+                """.formatted(pipelineHome(), environmentLines));
+        return this;
+    }
+
     public PrepareThePrimary prepareThePrimary(Path checkout) {
         return new PrepareThePrimary(home, new MemoryFiles(home), new PersonalLayer(checkout), clock);
     }
@@ -854,11 +914,12 @@ public final class TestHome {
 
     public DispatchTask dispatchTask() {
         return new DispatchTask(tasks, dispatches, taskBranches(), primaryTasks, plans(), events, registry, machineProfile(), dispatchRulesFile(), workerPlaces(),
-                launchWorker(), cloneRefreshes(), researchBeforeImplementation(), awayLimit(), captainsWord(), clock, transaction);
+                launchWorker(), cloneRefreshes(), researchBeforeImplementation(), awayLimit(), validationServiceProxyGuard(), captainsWord(), clock, transaction);
     }
 
     public LaunchDeferredDispatches launchDeferredDispatches() {
-        return new LaunchDeferredDispatches(dispatches, tasks, roomForAWorker(), launchWorker(), events, clock, transaction);
+        return new LaunchDeferredDispatches(dispatches, tasks, registry, roomForAWorker(), validationServiceProxyGuard(), launchWorker(), events, clock,
+                transaction);
     }
 
     public RoomForAWorker roomForAWorker() {
@@ -1282,9 +1343,18 @@ public final class TestHome {
         return new WorkerListQuery(workers, runtime, machineBoot(), machineProfile(), clock, transaction);
     }
 
+    public FleetViewQuery fleetView() {
+        return new FleetViewQuery(workerList(), tasks, new MirrorWorker(tasks, workers, runtime, transaction), statusLineReadings, primaryWaits(), clock,
+                transaction);
+    }
+
+    public DrawStatusLine drawStatusLine() {
+        return new DrawStatusLine(statusLineReadings, git, primaryWaits());
+    }
+
     public SessionStartDigestQuery sessionStartDigest() {
         return new SessionStartDigestQuery(new CheckTheSessionAnchor(home, home.root().resolve("checkout")), primarySessions(), primarySessions, fleetSnapshot(), workerList(), outages,
-                wakes, presenceQuery(), memory(), new HomeSetup(home), personalityQuery(), clock, transaction);
+                wakes, presenceQuery(), memory(), new HomeSetup(home), personalityQuery(), validationServiceProxyGuard(), clock, transaction);
     }
 
     public PersonalityQuery personalityQuery() {

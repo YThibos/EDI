@@ -2,11 +2,12 @@
 ║  Nothing waiting on you
 ╚═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-ONGOING  (1)
+AT WORK  (1)
 ────────────
   deckhand          • Busy work
 
-PARKED  (2)
-───────────
+CHARTED NEXT  (9)
+─────────────────
   Gatehouse         • Paused work - on hold
   HarbourMaster     • Questions for the next demo - deferred until 2026-10-20
+  (+7 queued)

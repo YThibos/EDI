@@ -8,7 +8,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.worker.VisiblePane;
 import io.github.ythibos.edi.domain.worker.Worker;
 
 @Service
@@ -32,5 +34,13 @@ public class MirrorWorker {
 
     public List<String> mirror(Worker worker) {
         return runtime.mirror(worker.window());
+    }
+
+    public List<String> lastLinesOf(Worker worker) {
+        try {
+            return new VisiblePane(mirror(worker)).lastLines();
+        } catch (Refusal windowGone) {
+            return List.of();
+        }
     }
 }

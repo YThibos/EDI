@@ -55,4 +55,17 @@ describe('LandedView', () => {
     expect(view.textContent).toContain('+3 more landed this week');
     expect(document.title).toBe('(1) LANDED · EDI');
   });
+
+  it('shows a retired scout once, as research delivered', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/landed');
+    const survey = { task: 'survey-lamps', title: 'Survey the lamps', kind: 'scout', projects: ['harness'], landedAt: '2026-10-14T12:00:00Z', draft: null, outcome: 'research delivered' };
+    http.expectOne('/api/sitrep').flush(sitrepFixture({ landed: [survey, ...sitrepFixture().landed], landedTotal: 2 }));
+    await harness.fixture.whenStable();
+    const view = harness.routeNativeElement as HTMLElement;
+
+    const subs = Array.from(view.querySelectorAll('app-landed-list .sr-row__sub')).map((sub) => sub.textContent ?? '');
+    expect(subs.filter((sub) => sub.includes('research delivered'))).toEqual(['harness · scout · research delivered · SD 2026.287 · 14:00 CEST']);
+    expect(subs[1]).toContain('ship · landed');
+  });
 });

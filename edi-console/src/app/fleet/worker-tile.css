@@ -1,0 +1,68 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.sr-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  padding: 12px 14px 14px;
+}
+
+.sr-tile__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sr-tile__title {
+  margin: 0;
+  min-width: 0;
+}
+
+.sr-tile__sub {
+  margin: -6px 0 0;
+}
+
+.sr-tile__facts {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.sr-tile__facts dt {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.sr-tile__facts dd {
+  margin: 2px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.sr-tile__facts .sr-tile__high {
+  font-weight: 600;
+  color: var(--amber);
+}
+
+.sr-tile__facts .sr-tile__unread,
+.sr-tile__unread {
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+}
+
+.sr-tile__pane {
+  flex: 1 1 auto;
+  margin: 0;
+  overflow: hidden;
+}

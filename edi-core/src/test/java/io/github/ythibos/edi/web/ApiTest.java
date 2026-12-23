@@ -340,8 +340,26 @@ class ApiTest {
         assertRefusal(get("/api/tasks?state=flying", TEXT), 400, "A task state is queued, in-flight, done or dropped, not flying.");
         assertRefusal(post("/api/tasks/api-horn/hold", "{\"kind\":\"deferral\",\"reason\":\"later\",\"until\":\"soon\"}", TEXT),
                 400, "A hold lasts until a date such as 2026-11-01, not soon.");
+        assertRefusal(post("/api/tasks/api-horn/hold", "{\"kind\":\"outside\",\"reason\":\"the permit\"}", TEXT), 400, "The call needs its on.");
+        assertRefusal(post("/api/tasks/api-horn/hold", "{\"kind\":\"outside\",\"on\":\"the harbour board\",\"reason\":\"the permit\",\"until\":\"2026-11-01\"}", TEXT),
+                400, "A wait outside lasts until the captain's word; --until goes with a deferral or an approval.");
+        assertRefusal(post("/api/tasks/api-horn/hold", "{\"kind\":\"deferral\",\"on\":\"the harbour board\",\"reason\":\"later\"}", TEXT),
+                400, "Only a wait outside names who it waits on; --on goes with --kind outside.");
         assertRefusal(post("/api/tasks/recount-costs", "{\"since\":\"lately\"}", TEXT), 400, "A recount starts on a day such as 2026-11-02, not lately.");
         assertRefusal(get("/api/migrations/firstofficer/plan?from=relative", TEXT), 400, "Name the old home by its absolute path, not relative.");
+    }
+
+    @Test
+    void holdsATaskOnSomeoneOutsideAndShowsItWaitingOnThemInTheSitrep() throws Exception {
+        post("/api/tasks", "{\"id\":\"api-lens\",\"kind\":\"ship\",\"projects\":[\"harness\"],\"title\":\"Order the lens\"}", TEXT);
+
+        HttpResponse<String> held = post("/api/tasks/api-lens/hold",
+                "{\"kind\":\"outside\",\"on\":\"the harbour board\",\"reason\":\"the permit for the new lens\"}", TEXT);
+        String sitrep = get("/api/sitrep", JSON).body();
+
+        assertThat(held.statusCode()).isEqualTo(200);
+        assertThat(held.body()).startsWith("Held api-lens (waits on the harbour board, ").endsWith("): the permit for the new lens\n");
+        assertThat(sitrep).contains("\"waitingOnOthers\":[{\"task\":\"api-lens\"", "\"party\":\"outside\",\"name\":\"the harbour board\"");
     }
 
     @Test
@@ -367,7 +385,7 @@ class ApiTest {
 
         assertThat(sitrep.statusCode()).isEqualTo(200);
         assertThat(sitrep.body().lines().findFirst().orElseThrow()).startsWith("╔══ NEEDS YOUR DECISION ══ ").hasSize(88);
-        assertThat(sitrep.body()).contains("║  %-6sWhich buoy colour?\n".formatted(number), "\nONGOING  (").doesNotContain("THIS TURN", "\nNEXT\n");
+        assertThat(sitrep.body()).contains("║  %-6sWhich buoy colour?\n".formatted(number), "\nAT WORK  (").doesNotContain("THIS TURN", "\nNEXT\n");
         assertThat(asJson.body()).contains("\"fleet\":{", "\"width\":{\"columns\":120}").doesNotContain("\"turn\"");
     }
 
@@ -1046,7 +1064,7 @@ class ApiTest {
     }
 
     @Test
-    void writesThePrimarysStatusLineWithTheBranchOfItsWorkingDirectory(@TempDir Path project) throws Exception {
+    void writesThePrimarysAndAWorkersStatusLineWithTheBranchOfTheirWorkingDirectory(@TempDir Path project) throws Exception {
         FixtureRepository.initialise(project).write("lamp.txt", "brass\n").commit("Fit the lamp").write("draft.txt", "not yet added\n");
         String payload = statusLinePayload().replace("/home/example/harness", project.toString());
 
@@ -1058,7 +1076,28 @@ class ApiTest {
         assertThat(line.body().replaceAll("\u001b\\[[0-9;]*m", ""))
                 .startsWith("Opus 5.5 · medium -- Context: 6% -- Session tokens: 58k (C 25k/!C 33k) -- 5-hour: 28% (")
                 .endsWith(") -- Branch: main* -- Cache: 43%\n");
-        assertRefusal(forAWorker, 403, "edi statusline runs under the EDI home's own token, in the captain's terminal or the primary session.");
+        assertThat(forAWorker.statusCode()).isEqualTo(200);
+        assertThat(forAWorker.body().replaceAll("\u001b\\[[0-9;]*m", "")).startsWith("Opus 5.5 · medium -- Context: 6%").endsWith(" -- Branch: main* -- Cache: 43%\n");
+    }
+
+    @Test
+    void drawsAStandbySessionsLineAndLeavesThePrimarysUsageStanding() throws Exception {
+        UUID standby = UUID.randomUUID();
+        UUID primary = UUID.randomUUID();
+        primaryHook(standby, "session-start", "{}");
+        primaryHook(primary, "session-start", "{}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Carry on with the lamp.\"}");
+
+        HttpResponse<String> primarysLine = post("/api/statusline", lineOf(primary, 28), TEXT);
+        HttpResponse<String> standbysLine = post("/api/statusline", lineOf(standby, 91), TEXT);
+        HttpResponse<String> fleet = get("/api/fleet", JSON);
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+        primaryHook(standby, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(primarysLine.statusCode()).isEqualTo(200);
+        assertThat(standbysLine.statusCode()).isEqualTo(200);
+        assertThat(standbysLine.body().replaceAll("\u001b\\[[0-9;]*m", "")).contains("5-hour: 91%");
+        assertThat(new JsonMapper().readTree(fleet.body()).path("usage").path("fiveHour").path("usedPercentage").asInt()).isEqualTo(28);
     }
 
     @Test
@@ -1264,6 +1303,10 @@ class ApiTest {
 
     private static Path dumpedRecordingIn(String said) {
         return Path.of(said.substring(said.indexOf(" to ") + " to ".length(), said.indexOf("; open")));
+    }
+
+    private static String lineOf(UUID session, int fiveHoursUsed) {
+        return "{\"session_id\":\"" + session + "\",\"cwd\":\"/nonexistent\",\"rate_limits\":{\"five_hour\":{\"used_percentage\":" + fiveHoursUsed + "}}}";
     }
 
     private static String statusLinePayload() throws IOException {

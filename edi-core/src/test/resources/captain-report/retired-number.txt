@@ -6,10 +6,10 @@ DEALT WITH, WAITING FOR YOUR TICK  (1)
 ──────────────────────────────────────
   Gatehouse         • D1 Pick a path - answered
 
-ONGOING  (0)
+AT WORK  (0)
 ────────────
   Nothing running
 
-PARKED  (1)
-───────────
+CHARTED NEXT  (1)
+─────────────────
   Gatehouse         • Call infra-work - on hold

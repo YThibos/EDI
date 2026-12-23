@@ -1,0 +1,49 @@
+<div class="sr-panel">
+  <div class="sr-rows">
+    @for (plan of plans(); track plan.key) {
+      <app-plan-row [plan]="plan" [workerQuestions]="workerQuestions()" [generated]="generated()" [zone]="zone()" />
+    }
+    @for (still of tasks(); track still.task) {
+      <div class="sr-row">
+        <div class="sr-row__main">
+          <div class="sr-row__title">
+            @if (still.key; as key) {
+              @if (links()[still.task]?.tracker; as tracker) {
+                <a class="sr-row__key" [href]="tracker" target="_blank" rel="noopener">{{ key }}</a>
+              } @else {
+                <span class="sr-row__key">{{ key }}</span>
+              }
+            }
+            {{ '' }}<a class="sr-row__open" [routerLink]="['/task', still.task]">{{ still.title }}</a>
+          </div>
+          @if (still.stoppedOnAnErrorAt) {
+            <div class="sr-row__sub sr-row__error">{{ doing(still) }}</div>
+            <div class="sr-row__sub">{{ still.kind }} · {{ projectsOf(still.projects, still.task) }}</div>
+          } @else if (still.doing) {
+            <div class="sr-row__sub">{{ doing(still) }} · {{ still.kind }} · {{ projectsOf(still.projects, still.task) }}</div>
+          } @else {
+            <div class="sr-row__sub">{{ still.kind }} · {{ projectsOf(still.projects, still.task) }}</div>
+          }
+          @if (still.comingBack; as why) {
+            <div class="sr-row__sub sr-row__back">changing, back to you when it is ready: {{ why }}</div>
+          }
+          @if (still.note; as note) {
+            <div class="sr-row__sub">{{ note }}</div>
+          }
+          @if (still.notLanded; as notLanded) {
+            <div class="sr-row__sub sr-row__unlanded">{{ notLanded }}</div>
+          }
+          @if (questionOf().get(still.task); as question) {
+            <div class="sr-row__sub sr-row__asked">{{ askedOfMe(question) }}</div>
+          }
+          <app-link-chips [links]="links()[still.task]" [showsKey]="false" />
+        </div>
+        @if (!links()[still.task]?.request && still.draft; as draft) {
+          <a class="sr-row__pr" [href]="draft" [title]="draft" target="_blank" rel="noopener">#{{ draft.split('/').pop() }}</a>
+        }
+        <app-waits-on [waitsOn]="still.waitsOn" [zone]="zone()" />
+        <span class="sr-badge" [class]="'sr-badge--' + toneOf(still.state)"><span class="sr-badge__dot"></span>{{ still.state }}</span>
+      </div>
+    }
+  </div>
+</div>

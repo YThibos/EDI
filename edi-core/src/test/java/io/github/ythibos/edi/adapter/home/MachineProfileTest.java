@@ -9,22 +9,29 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
+import io.github.ythibos.edi.domain.validation.ProxySettings;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.PermissionMode;
 import io.github.ythibos.edi.testing.ExampleHome;
 
 @Tag("adapter")
 class MachineProfileTest {
+
+    private static final CarriedMachineSettings NOTHING_CARRIED = new CarriedMachineSettings(null, null, null, null);
 
     @TempDir
     private Path home;
@@ -49,6 +56,47 @@ class MachineProfileTest {
         assertThat(profileOf("workers:\n  disallowedTools: [WebFetch, \"Bash(git push:*)\", mcp__forge__merge]\n  permissionMode: auto\n").workers())
                 .extracting(WorkerSettings::permissionMode).isEqualTo(PermissionMode.AUTO);
         assertThatThrownBy(() -> profileOf("workers:\n  permissionMode: yolo\n").workers()).hasMessageContaining("bypass, auto or prompt");
+    }
+
+    @Test
+    void namesAProxyOnlyWhenTheProfileHoldsOne() throws IOException {
+        assertThat(profileOf("machine: example\n").proxy()).isEmpty();
+        assertThat(profileOf("proxy:\n  http: \" \"\n").proxy()).isEmpty();
+        assertThat(profileOf("proxy:\n  https: http://proxy.example.org:3128\n  noProxy: localhost\n").proxy())
+                .contains(new ProxySettings(Map.of("HTTPS_PROXY", "http://proxy.example.org:3128", "NO_PROXY", "localhost")));
+    }
+
+    @Test
+    void takesTheMachinesProxyFromTheProfileWhereItNamesOneAndFromTheEnvironmentOtherwise() throws IOException {
+        Map<String, String> environment = Map.of("HTTP_PROXY", "http://environment.example.org:3128", "HOME", "/home/someone");
+
+        assertThat(new MachineProxies(profileOf("machine: example\n"), environment).current())
+                .isEqualTo(new ProxySettings(Map.of("HTTP_PROXY", "http://environment.example.org:3128")));
+        assertThat(new MachineProxies(profileOf("proxy:\n  http: http://profile.example.org:3128\n"), environment).current())
+                .isEqualTo(new ProxySettings(Map.of("HTTP_PROXY", "http://profile.example.org:3128")));
+    }
+
+    @Test
+    void masksTheCredentialsOfAProxyAddressWrittenInPlaceOfTheProxySection() throws IOException {
+        for (String address : List.of("http://jdoe:s3cret@proxy.example.org:3128", "jdoe:s3cret@proxy.example.org:3128", "\"http://jdoe:s3c ret@proxy.example.org:3128\"")) {
+            assertThatThrownBy(profileOf("proxy: " + address + "\n")::proxy).isInstanceOf(InvalidConfiguration.class)
+                    .hasMessageContaining("***@proxy.example.org:3128").hasMessageNotContainingAny("jdoe", "s3c", "ret@");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "proxy:\n  https: \"http://jdoe:s3cret@proxy.example.org:3128\n",
+        "proxy:\n  https: \"http://jdoe:s3cret-s3cret-s3cret-s3cret-s3cret-s3cret@proxy.example.org:3128\n",
+        "proxy:\n  https: \"http://jdoe:s3cret-s3cret-s3cret-s3cret-s3cret-s3cret-s3cret\\q@proxy.example.org:3128\"\n",
+        "proxy:\n  https: 'http://jdoe:s3'cret@proxy.example.org:3128'\n"})
+    void saysWhereAProfileIsMalformedWithoutQuotingTheProxyAddressOnThatLine(String malformed) throws IOException {
+        MachineProfile profile = profileOf(malformed);
+
+        for (ThrowingCallable reading : List.<ThrowingCallable>of(profile::proxy, () -> profile.contentWith(NOTHING_CARRIED))) {
+            assertThatThrownBy(reading).isInstanceOf(InvalidConfiguration.class)
+                    .hasMessageContaining("line 2, column ").hasMessageNotContainingAny("jdoe", "s3", "cret");
+        }
     }
 
     @Test

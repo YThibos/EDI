@@ -128,6 +128,9 @@ class JsonConfiguration {
         public void serialize(Hold hold, JsonGenerator generator, SerializationContext context) {
             generator.writeStartObject();
             generator.writeStringProperty("kind", hold.kind().word());
+            if (hold instanceof Hold.OutsideWait outside) {
+                generator.writeStringProperty("party", outside.party());
+            }
             generator.writeStringProperty("why", hold.why());
             generator.writeStringProperty("until", dayOrCaptainsWord(hold.until()));
             generator.writePOJOProperty("since", hold.since());

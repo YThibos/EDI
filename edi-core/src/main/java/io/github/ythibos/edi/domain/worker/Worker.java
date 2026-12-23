@@ -175,6 +175,10 @@ public record Worker(
         return !failedItsLaunch() && (activity != WorkerActivity.IDLE || briefedAt == null);
     }
 
+    public boolean isAtWork() {
+        return isLive() && !isHeldUp() && !hasReportedItsWorkStopped();
+    }
+
     public boolean hadItsDoneAccepted() {
         return doneCheck == DoneCheck.ACCEPTED;
     }
@@ -216,6 +220,18 @@ public record Worker(
 
     public Instant quietSince() {
         return lastStatus == null || lastStatus.at().isBefore(activitySince) ? activitySince : lastStatus.at();
+    }
+
+    private boolean isLive() {
+        return !isRetired() && !failedItsLaunch() && endedAt == null && stopRequestedAt == null;
+    }
+
+    private boolean isHeldUp() {
+        return errorStop != null || limitPark != null || contextFullSince != null;
+    }
+
+    private boolean hasReportedItsWorkStopped() {
+        return lastReported(StatusState.DONE) || lastReported(StatusState.PAUSED) || lastReported(StatusState.FAILED);
     }
 
     private boolean waitsOnThePrimaryFor(StatusKey question) {

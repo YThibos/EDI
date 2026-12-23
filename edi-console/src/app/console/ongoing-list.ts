@@ -8,11 +8,12 @@ import { PlanRow } from './plan-row';
 import { STOPPED_ON_AN_ERROR, stoppedOnAnErrorSince } from './error-stop';
 import { shipTime } from './stardate';
 import { toneOf } from './tone';
+import { WaitsOnLabel } from './waits-on';
 import { askedOfMe, questionsByTask } from './worker-questions';
 
 @Component({
   selector: 'app-ongoing-list',
-  imports: [RouterLink, LinkChips, PlanRow],
+  imports: [RouterLink, LinkChips, PlanRow, WaitsOnLabel],
   templateUrl: './ongoing-list.html',
 })
 export class OngoingList {

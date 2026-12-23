@@ -60,4 +60,20 @@ class EventLogTest {
         assertThat(home.jdbc().sql("select payload from event where type = 'TaskHeld'").query(String.class).single())
                 .isEqualTo("{\"kind\":\"deferral\",\"reason\":\"later\",\"until\":\"2026-11-01\"}");
     }
+
+    @Test
+    void recordsWhomAWaitOutsideWaitsOnWhenItIsSetAndWhenItIsReleased() throws IOException {
+        TestHome home = TestHome.in(directory);
+        Intake intake = new Intake(TaskKind.CAPTAIN, "Choose the lamp", List.of(), null, null, List.of(), null, null);
+        home.tasks().insert(Task.queued(LAMP, intake, "", AT));
+        Hold permit = Hold.outside("the harbour board", "the permit", AT);
+
+        home.events().record(new DomainEvent.TaskHeld(LAMP, permit), Actor.PRIMARY, AT);
+        home.events().record(new DomainEvent.TaskReleased(LAMP, List.of(permit)), Actor.PRIMARY, AT.plusSeconds(1));
+
+        assertThat(home.jdbc().sql("select payload from event where type = 'TaskHeld'").query(String.class).single())
+                .isEqualTo("{\"kind\":\"outside\",\"party\":\"the harbour board\",\"reason\":\"the permit\",\"until\":null}");
+        assertThat(home.jdbc().sql("select payload from event where type = 'TaskReleased'").query(String.class).single())
+                .isEqualTo("{\"released\":[{\"kind\":\"outside\",\"party\":\"the harbour board\",\"reason\":\"the permit\",\"until\":null}]}");
+    }
 }

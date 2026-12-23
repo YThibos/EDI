@@ -54,4 +54,17 @@ class TmuxMirrorTest {
             assertThatThrownBy(() -> runtime.mirror(window)).isInstanceOf(Refusal.class).hasMessageContaining("is no longer on the " + server.socket() + " server.");
         }
     }
+
+    @Test
+    void refusesAWindowThatClosesDuringItsCaptureAsOneNoLongerOpen() throws IOException {
+        assumeTrue(PrivateTmuxServer.isInstalled(), "tmux is not installed");
+        try (PrivateTmuxServer server = PrivateTmuxServer.started(processes)) {
+            TmuxClaudeRuntime runtime = server.runtimeWhoseWindowsCloseDuringACapture(directory.resolve("claude"));
+            WorkerWindow mirrored = server.windowPrinting("The lamp is lit\\n", directory);
+            WorkerWindow peeked = server.windowPrinting("The horn is tuned\\n", directory);
+
+            assertThatThrownBy(() -> runtime.mirror(mirrored)).isInstanceOf(Refusal.class).hasMessageContaining("is no longer on the");
+            assertThatThrownBy(() -> runtime.peek(peeked)).isInstanceOf(Refusal.class).hasMessageContaining("is no longer on the");
+        }
+    }
 }

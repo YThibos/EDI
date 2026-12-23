@@ -236,7 +236,7 @@ class MemoryAndCraftTest {
             String report = ReportGoldenCases.rendered(home, ReportWidth.standard());
 
             assertThat(charactersOfTheBacklog(home)).isGreaterThanOrEqualTo(TWO_MEGABYTES);
-            assertThat(report).contains("BACKLOG  (512)", "Queued work item 1", "(+507 more queued)");
+            assertThat(report).contains("CHARTED NEXT  (512)", "Queued work item 1", "(+507 more queued)");
         }
 
         @Test
@@ -250,7 +250,7 @@ class MemoryAndCraftTest {
 
             assertThat(charactersOfTheBacklog(home)).isGreaterThanOrEqualTo(TWO_MEGABYTES);
             assertThat(sitrep.lines().findFirst().orElseThrow()).startsWith("╔══ NEEDS YOUR DECISION ══ ").hasSize(SITREP_PANE_COLUMNS - 2);
-            assertThat(sitrep).contains("BACKLOG  (512)", "Queued work item 1", "(+507 more queued)");
+            assertThat(sitrep).contains("CHARTED NEXT  (512)", "Queued work item 1", "(+507 more queued)");
         }
 
         @Test

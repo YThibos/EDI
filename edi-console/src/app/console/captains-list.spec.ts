@@ -94,7 +94,7 @@ describe('CaptainsList', () => {
       'D60 Which socket?',
       'D58 Which lamp?',
       'D61 Reef the sails?',
-      'Board for Research the lamp',
+      'Research the lamp',
       'Fit the lamp',
       'Paint the buoy',
       'D57 Which horn?',
@@ -102,6 +102,15 @@ describe('CaptainsList', () => {
     expect(texts(list, '.sr-entry__stops')).toEqual(['stops EDI-31 Fit the lamp']);
     expect(texts(list, '.sr-entry__sub')[0]).toBe('stops EDI-31 Fit the lamp · waiting 2 hours 7 minutes · harness');
     expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['decision', 'decision', 'urgent', 'board', 'review', 'review', 'answered']);
+  });
+
+  it('words a board with open questions as research waiting for the captain\'s answers, and labels every entry as waiting on him', async () => {
+    const list = await listed(everything());
+
+    expect(texts(list, '.sr-entry__sub').filter((sub) => sub.startsWith('Research'))).toEqual([
+      expect.stringMatching(/^Research waiting for your answers · /),
+    ]);
+    expect(texts(list, '.sr-entry__line > app-waits-on .sr-waits')).toEqual(Array(7).fill('on you'));
   });
 
   it('opens the first entry that stops a worker when the page opens, and only that one', async () => {
@@ -300,6 +309,7 @@ describe('CaptainsList', () => {
     expect(quietLine.classList).toContain('sr-entry--quiet');
     expect(texts(quietLine, '.sr-entry__sub')).toEqual(['nothing yours now · J7 the adopt step still to merge · 22 steps ticked · not counted']);
     expect(texts(quietLine, '.sr-badge')).toEqual(['waits on slices']);
+    expect(texts(quietLine, 'app-waits-on .sr-waits')).toEqual(['on a worker']);
     expect([quietLine.querySelector<HTMLInputElement>('.sr-entry__tick')!.checked, quietLine.querySelector<HTMLInputElement>('.sr-entry__tick')!.disabled]).toEqual([true, true]);
     expect(quietLine.querySelector('button.sr-entry__toggle')).toBeNull();
   });
