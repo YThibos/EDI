@@ -30,6 +30,10 @@ export function shipMoment(stamp: string, zone: string): string {
   return clock ? `${clock.year}-${clock.month}-${clock.day} ${timeOfDay(clock)}` : stamp;
 }
 
+export function shipMomentSeenFrom(moment: string, seenFrom: string, zone: string): string {
+  return shipDay(moment, zone) === shipDay(seenFrom, zone) ? shipTime(moment, zone) : shipMoment(moment, zone);
+}
+
 function shipClockAt(stamp: string, zone: string): ShipClock | null {
   if (!INSTANT.test(stamp)) {
     return null;

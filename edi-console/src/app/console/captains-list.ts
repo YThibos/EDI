@@ -13,13 +13,14 @@ import { projectsOf } from './projects';
 import { AnsweredDecision, SettledBoard, StepAfterLanding, TaskLinks, WaitingBoard } from './sitrep';
 import { shipTime } from './stardate';
 import { waitedSince } from './waited';
+import { WAITS_ON_A_WORKER, WAITS_ON_YOU, WaitsOnLabel } from './waits-on';
 import { StepsBox } from './steps-box';
 import { doneOf, kindsOf, sliceNamesOf, stepsTicked, stillToBeMergedIn } from './steps-box-words';
 import { BoxOfSteps, openStepsOf } from './waiting';
 
 @Component({
   selector: 'app-captains-list',
-  imports: [RouterLink, LinkChips, DecisionCardView, StepsBox, NgTemplateOutlet],
+  imports: [RouterLink, LinkChips, DecisionCardView, StepsBox, NgTemplateOutlet, WaitsOnLabel],
   templateUrl: './captains-list.html',
   styleUrl: './captains-list.css',
 })
@@ -38,6 +39,8 @@ export class CaptainsList {
   });
   protected readonly ticking = signal<string | null>(null);
   protected readonly refusal = signal<string | null>(null);
+  protected readonly waitsOnYou = WAITS_ON_YOU;
+  protected readonly waitsOnAWorker = WAITS_ON_A_WORKER;
   protected readonly opensFurther = opensFurther;
   protected readonly canBeTicked = canBeTicked;
   protected readonly isQuiet = isQuiet;

@@ -80,3 +80,15 @@ Verified on no-mistakes 1.84.0, 27/10/2026, from `axi run --help`, a run started
 | Does a `GH_TOKEN` set for one `axi run` reach the pipeline? | No. `axi run` hands the run to the daemon over its socket, and the daemon (`no-mistakes daemon run`, started once by its service) runs every step in its own environment; its environment held no `GH_TOKEN`, `GITHUB_TOKEN`, `GITLAB_TOKEN` or `GLAB_*` variable, and `axi run --help` offers no way to pass one. |
 | How does the daemon push? | From its own mirror repository, whose `credential.https://github.com.helper` entries are an empty entry followed by `gh auth git-credential`, which answers with the active `gh` account. |
 | Consequence for EDI | The pipeline publishes under whichever `gh` account is active when it pushes, so EDI's per-call account binding ([forge-adapters](../decisions/forge-adapters.md)) covers EDI's own forge calls and the clone's transport, and `edi deliver` covers a project whose pipeline cannot open the draft under the right account ([delivery](../decisions/delivery.md)). |
+
+## Background service
+
+Verified on no-mistakes 1.106.1, 22/12/2026, from the source at tag `v1.106.1` (`internal/daemon/service.go`, `service_systemd.go` and `service_render.go`) and one installed unit, which held no proxy variable.
+
+| Question | Result on 1.106.1 |
+|---|---|
+| Where is the service defined on Linux? | In a systemd user unit, `~/.config/systemd/user/no-mistakes-daemon-<suffix>.service`; the suffix is a hash of the pipeline's home, the source reads no `XDG_CONFIG_HOME` for it, and `ExecStart` names the home after `--root`. |
+| Which proxy variables does it hold? | Each of `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` and `ALL_PROXY` and their lower-case forms that the installing shell sets, one `Environment=` line for each spelling. |
+| How is a value written? | As one quoted `Environment="NAME=value"` word with every `%` doubled. |
+| Does installing it again from a shell without a proxy clear the old lines? | No. When the shell sets none of these variables, the lines of the existing unit are kept, so they are removed by hand. |
+| Consequence for EDI | EDI compares the unit's proxy variables with the machine's before a ship starts ([validation-service-proxies](../decisions/validation-service-proxies.md)). |

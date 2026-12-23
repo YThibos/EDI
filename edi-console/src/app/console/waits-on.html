@@ -1,0 +1,6 @@
+<span class="sr-waits" [class]="'sr-waits sr-waits--' + waitsOn().party" [attr.title]="told()" [attr.aria-label]="told()">
+  <span class="sr-waits__on">on</span> {{ who() }}
+</span>
+@if (waitsOn().stale) {
+  <span class="sr-waits sr-waits--stale" title="Nobody has moved it for longer than a day">stale</span>
+}

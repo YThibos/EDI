@@ -580,4 +580,14 @@ a {
   .sr-row {
     padding: 8px 12px;
   }
+
+  .sr-row:has(> app-waits-on) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 6px;
+  }
+
+  .sr-row:has(> app-waits-on) > .sr-row__main {
+    flex-basis: 100%;
+  }
 }

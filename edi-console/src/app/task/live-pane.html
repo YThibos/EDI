@@ -19,6 +19,5 @@
   @if (ended(); as why) {
     <div class="sr-empty">{{ why }}</div>
   }
-  <pre class="sr-live__pane" aria-label="The worker's pane, read-only" aria-live="off">@for (line of lines(); track $index) {<span class="sr-live__line">@for (segment of line; track $index) {<span [style.color]="segment.colour" [style.background-color]="segment.background" [class.sr-live__bold]="segment.bold" [class.sr-live__dim]="segment.dim">{{ segment.text }}</span>}</span>
-}</pre>
+  <app-pane-lines class="sr-live__pane" [lines]="lines()" label="The worker's pane, read-only" />
 </div>

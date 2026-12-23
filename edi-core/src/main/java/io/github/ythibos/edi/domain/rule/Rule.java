@@ -64,6 +64,7 @@ public enum Rule {
     RESEARCH_FIRST(RuleArea.DISPATCH, "Implementation after research waits for the research's written plan."),
     CRAFT_RULES(RuleArea.DISPATCH, "A project that follows the craft rules gets them in every brief."),
     BRIEF_LENGTH(RuleArea.DISPATCH, "A brief stays within its line budget."),
+    VALIDATION_SERVICE_PROXY(RuleArea.DISPATCH, "A ship is dispatched only while the validation service runs with the proxy settings of this machine."),
     CLONE_CURRENT(RuleArea.DISPATCH, "Follow-up work starts from a clone that holds the merge it follows."),
     WORKER_LIVE(RuleArea.WORKER, "A command reaches only a known worker that is not retired."),
     ONE_WORKER_PER_TASK(RuleArea.WORKER, "One worker serves a task at a time."),

@@ -28,11 +28,12 @@
         @if (!links()[ongoing.task]?.request && ongoing.draft; as draft) {
           <a class="sr-row__pr" [href]="draft" [title]="draft" target="_blank" rel="noopener">#{{ draft.split('/').pop() }}</a>
         }
+        <app-waits-on [waitsOn]="ongoing.waitsOn" [zone]="zone()" />
         <span class="sr-badge" [class]="'sr-badge--' + toneOf(ongoing.state)"><span class="sr-badge__dot"></span>{{ ongoing.state }}</span>
       </div>
     }
     @if (tasks().length === 0 && plans().length === 0) {
-      <div class="sr-empty">Nothing is underway.</div>
+      <div class="sr-empty">Nothing is running.</div>
     }
   </div>
 </div>

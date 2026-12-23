@@ -129,6 +129,13 @@
   white-space: nowrap;
 }
 
+.sr-band {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: var(--gap) var(--gutter);
+  align-items: start;
+}
+
 .sr-foot {
   display: flex;
   flex-wrap: wrap;

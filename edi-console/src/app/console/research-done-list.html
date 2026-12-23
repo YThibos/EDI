@@ -1,0 +1,19 @@
+<div class="sr-panel">
+  <div class="sr-rows">
+    @for (research of tasks(); track research.task) {
+      <div class="sr-row">
+        <div class="sr-row__main">
+          <div class="sr-row__title">
+            @if (research.key; as key) {
+              <span class="sr-row__key">{{ key }}</span>
+            }
+            {{ '' }}<a class="sr-row__open" [routerLink]="['/task', research.task]">{{ research.title }}</a>
+          </div>
+          <div class="sr-row__sub">{{ research.nextStep }} · {{ projectsOf(research.projects, research.task) }}</div>
+          <app-link-chips [links]="links()[research.task]" [showsKey]="false" />
+        </div>
+        <app-waits-on [waitsOn]="research.waitsOn" [zone]="zone()" />
+      </div>
+    }
+  </div>
+</div>

@@ -20,6 +20,7 @@ import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.RecordedEvent;
+import io.github.ythibos.edi.domain.task.Hold;
 import io.github.ythibos.edi.domain.task.HoldKind;
 import io.github.ythibos.edi.domain.task.HoldUntil;
 import io.github.ythibos.edi.domain.task.Task;
@@ -50,6 +51,20 @@ class HoldAndReleaseTest {
         assertThat(home.tasks().get(new TaskId("fit-lamp")).isHeld()).isFalse();
         assertThat(home.events().timelineOf(new TaskId("fit-lamp"))).extracting(RecordedEvent::type)
                 .containsExactly("TaskAdded", "TaskHeld", "TaskReleased");
+    }
+
+    @Test
+    void holdsATaskOnSomeoneOutsideByTheirNameAndKeepsTheNameInTheStore() throws IOException {
+        TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
+        home.addTask().add(ship("fit-lamp", "Fit the lamp"), Actor.PRIMARY);
+
+        Task held = home.holdTask().holdOnSomeoneOutside(FIT_LAMP, "the harbour board", "the permit for the new lens", Actor.PRIMARY);
+        Task stored = home.tasks().get(new TaskId("fit-lamp"));
+        Task released = home.releaseTask().release(FIT_LAMP, Actor.PRIMARY);
+
+        assertThat(held.reasonsItWaits()).isEqualTo("waits on the harbour board: the permit for the new lens");
+        assertThat(stored.holds().ofKind(HoldKind.OUTSIDE)).contains(Hold.outside("the harbour board", "the permit for the new lens", TestHome.START));
+        assertThat(released.isHeld()).isFalse();
     }
 
     @Test

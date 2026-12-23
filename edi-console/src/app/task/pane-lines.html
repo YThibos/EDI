@@ -1,0 +1,2 @@
+<pre class="sr-pane" [attr.aria-label]="label()" aria-live="off">@for (line of coloured(); track $index) {<span class="sr-pane__line">@for (segment of line; track $index) {<span [style.color]="segment.colour" [style.background-color]="segment.background" [class.sr-pane__bold]="segment.bold" [class.sr-pane__dim]="segment.dim">{{ segment.text }}</span>}</span>
+}</pre>
