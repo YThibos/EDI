@@ -1,11 +1,11 @@
 import { Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 
+import { FleetView } from './fleet/fleet-view';
 import { LandedView } from './landed/landed-view';
 import { SignInPage } from './sign-in/sign-in-page';
 import { SitrepPage } from './sitrep/sitrep-page';
 import { TaskPanel } from './task/task-panel';
 import { WeekView } from './week/week-view';
-import { EmptyView } from './views/empty-view';
 
 export const routes: Routes = [
   {
@@ -17,7 +17,7 @@ export const routes: Routes = [
       { matcher: taskPanelAddress, component: TaskPanel },
     ],
   },
-  { path: 'fleet', component: EmptyView, title: 'FLEET · EDI', data: { view: 'Fleet', shows: 'the workers, my health and the usage' } },
+  { path: 'fleet', component: FleetView, title: 'FLEET · EDI' },
   { path: 'week', component: WeekView, title: 'WEEK · EDI' },
   { path: 'landed', component: LandedView, title: 'LANDED · EDI' },
   { path: 'login', component: SignInPage, title: 'Sign in · EDI' },

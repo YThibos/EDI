@@ -10,12 +10,22 @@ edi console                                         # in the primary session: op
 edi sitrep --board                                  # print the sitrep, then open its page in the console
 ```
 
-The sitrep page shows what needs the captain, what is ongoing and what is charted next side by side, in one glance on a laptop screen, with what landed this week below them, and follows every change as it happens ([fleet-snapshot](decisions/fleet-snapshot.md), [console](decisions/console.md)).
-Each ongoing task leads with its EDI or JIRA work key, shown once even when the title already starts with it, and a task without a key shows its title alone ([fleet-snapshot](decisions/fleet-snapshot.md)).
+The sitrep page shows the work as it flows: what needs the captain's decision, what is at work and what is charted next side by side, in one glance on a laptop screen, and follows every change as it happens ([fleet-snapshot](decisions/fleet-snapshot.md), [console](decisions/console.md)).
+At work holds a card only while a worker or a validation pipeline runs on it; the third column holds Charted next and, below it, Research done, a scout's ready report with its next step, "promote its plan, or retire it".
+Below the columns, Waiting on others lists every task that waits on a person or team outside, and Standing still the in-flight work nothing runs, such as a delivered request or a paused worker; what landed this week has its own tab, where a retired scout shows once as "research delivered".
+Every card carries one label of whom it waits on: you, a worker, the named outside party, or nobody, and a card that has waited on nobody for longer than a day is marked stale.
+The captain report and the session-start digest use the same groups and the same words.
+Each task at work leads with its EDI or JIRA work key, shown once even when the title already starts with it, and a task without a key shows its title alone ([fleet-snapshot](decisions/fleet-snapshot.md)).
 
 ![The sitrep page in a 1536 by 730 viewport, a laptop screen at 125% scaling](images/sitrep/sitrep-1536x730.webp)
 
 Every time the page shows is in the machine's own time zone, which the core names in the sitrep document, so the page and the command agree whatever zone the browser is in ([time-zones](decisions/time-zones.md)).
+The Fleet view shows how EDI and its workers fare, read again every five seconds, and changes nothing ([console](decisions/console.md)):
+
+- whether the primary session is live and its `edi wait` runs, in red when none runs while a task is in flight;
+- the five-hour and weekly use with their resets and the time of the reading, in grey when that is more than ten minutes ago, and a limit whose reset has passed in grey by itself;
+- a tile per worker with its state, model, effort, context, in amber above 80%, and the last lines of its pane; the title opens the task's Live tab.
+
 The header clock reads as a stardate, such as "SD 2026.295 · 11:14 CEST", and on a screen 350 CSS pixels wide or narrower it keeps only the time.
 
 Each decision card takes an option, the captain's own words, or both, and records them verbatim as the captain's answer; Reconcile asks the primary to re-check the decision against reality instead of answering it ([captain-decisions](decisions/captain-decisions.md)).

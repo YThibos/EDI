@@ -7,7 +7,7 @@ import { Component, input } from '@angular/core';
 })
 export class HudStrip {
   readonly needYou = input.required<number>();
-  readonly ongoing = input.required<number>();
+  readonly atWork = input.required<number>();
   readonly landed = input.required<number>();
   readonly charted = input.required<number>();
 }

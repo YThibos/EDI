@@ -17,6 +17,8 @@ import io.github.ythibos.edi.domain.project.Project;
 import io.github.ythibos.edi.domain.project.ShipBriefRule;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
+import io.github.ythibos.edi.domain.task.Intake;
+import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
 import io.github.ythibos.edi.domain.validation.ValidationSetting;
 import io.github.ythibos.edi.domain.validation.VerifyPlan;
@@ -71,6 +73,10 @@ public record ProjectEntry(
                     + " registers no forge, so its work has no repository to go to; add forge: to its entry.");
         }
         return forge;
+    }
+
+    public boolean deliversThroughNoMistakes(Intake intake) {
+        return intake.kind() == TaskKind.SHIP && intake.deliveryOr(delivery) == DeliveryMode.DRAFT_REVIEW && !validation.isEdisOfRecord();
     }
 
     public boolean buildsANativeImage() {

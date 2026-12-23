@@ -21,24 +21,33 @@ Its store reading, timeline and soft-failure detectors live in `evidence.mjs` be
 `ClaudeLayerTest` holds every command the anchor or a trigger names to a skill of that name, and every skill to a directory `ops/install.sh` links.
 `claude/primary/settings.json` holds the seven hooks ([worker-sessions](worker-sessions.md)), the status line, the `outputStyle` that loads the anchor ([primary-startup-context](primary-startup-context.md)) and the coding assistant's attribution switched off ([publish-guard](publish-guard.md)), and no permission rule.
 `edi statusline` posts the statusLine JSON to `/api/statusline` and prints the core's line, or why the core is not answering, always exiting 0; `StatusLineText` writes model and effort, context, session tokens, the two usage limits with their resets, the current directory's branch from one `git status --porcelain=v2 --branch`, and the cache hit ratio, refreshed every 60 seconds, with "Wait: none" after them while work is in flight and no `edi wait` is live ([wakes-and-turn-end](wakes-and-turn-end.md)).
+`claude/worker/settings.json` runs the same command in every worker, whose line never carries the wait.
+The core keeps in memory what the lines bring (`StatusLineReadings`): the two usage limits with their resets and the time of the reading from the primary's line, and the context used from each worker's, for the console's Fleet view ([console](console.md)).
+A line without limits leaves the last usage reading standing, and a worker's line without a context, as before its first answer, forgets that worker's.
+A standby session gets its line drawn and its usage is not kept; the core knows it by the payload's `session_id`, since Claude Code documents no session variable for a status line command.
 
 ## Why
 
 A small anchor stays read and obeyed, procedures load only when their trigger comes, and nothing personal or self-granting is tracked.
 A command that is a skill's name runs its procedure directly, and a test catches a command the anchor names that no skill answers.
 The status line is presentation like every other report, so it lives with the presenters and their tests, and a status line grants nothing, so it may sit beside the hooks.
+Claude Code's own percentage of the context is the figure its compaction goes by, and only the status line carries it and the usage limits.
+The usage comes from the primary alone, since a worker may run on another Claude login ([claude-logins](claude-logins.md)) and an idle standby session repeats the limits of its own last answer.
 
 ## Alternatives rejected
 
 - Allow rules in the tracked settings - a session would grant itself what the captain is meant to grant.
 - Custom commands under `.claude/commands/`, or one `presence` skill typed as `/presence quiet` - a second mechanism for the same job, or a longer command typed several times a day.
 - The captain's own status line script, or the status line in user settings - it needs `jq` and cannot be tested with the presenters, and every session would run it.
+- Storing the readings - a migration and a write per session and minute for figures that the next line replaces within a minute.
+- Counting a worker's context from its transcript - the size of the model's window would have to be known and kept per model.
 
 ## Consequences
 
 - Good: AT-35 holds with room for a personal addendum, every command the anchor names works when typed, and the bar comes with the primary's settings.
 - Bad: a procedure comes from a skill, so its trigger must be right, and a captain's own skill of the same name shadows EDI's.
-- Bad: every status line refresh costs one call to the core and one git process.
+- Bad: every status line refresh, the primary's and each worker's, costs one call to the core and one git process.
+- Bad: a restarted core knows no usage and no context until the next lines come, within a minute, and a worker shows EDI's status line instead of the one in the captain's own settings.
 
 ## When to revisit
 
@@ -58,4 +67,5 @@ When the anchor nears its budget, Claude Code gives skills command aliases or ch
 - 13/11/2026: the anchor reaches the session as the output style the primary's settings name instead of a command-line option, which Claude Code dropped when it relaunched the primary in the background; the anchor itself is unchanged (EDI-268).
 - 25/11/2026: the anchor became an index, with its hard rules as numbers and a few words each, worded as the invariant catalogue words them, so I-04, I-06, I-28 and I-32 no longer drift, and with six skills citing rule numbers instead of restating them (EDI-83).
 - 01/12/2026: the primary's settings switch the assistant's attribution off, as every agent EDI starts does (EDI-331).
+- 23/12/2026: workers run the status line too, and the core keeps the latest usage and each worker's context in memory for the Fleet view (EDI-61).
 - 23/12/2026: the `edi-reply` skill joined, and ten anchor lines lost a few words to keep the anchor within its budget (EDI-266).

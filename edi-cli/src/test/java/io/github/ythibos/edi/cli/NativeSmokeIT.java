@@ -72,6 +72,7 @@ class NativeSmokeIT {
     private static final String FIRST_RUN_FINISHED = "{\"hasCompletedOnboarding\": true}";
     private static final String STUB_SPEC = """
             stub-run: edi status working -- the stub worker started
+            stub-run: printf '{"cwd":"%s","context_window":{"used_percentage":84}}' "$PWD" | edi statusline
             stub-run: printf 'stub\\n' > stub.txt && git add stub.txt && git -c user.name=Stub -c user.email=stub@example.org commit -q -m 'HRN-7 Add the stub file'
             stub-run: pkill -f a-pattern-the-guard-refuses
             stub-run: edi status done -- the stub worker finished
@@ -199,11 +200,8 @@ class NativeSmokeIT {
     @Test
     void theCommandOpensTheConsoleThroughALinkThatSignsInOnce() throws Exception {
         CommandRun opened = edi("", "console");
-        String link = signInLinkHandedToTheBrowser();
-        HttpResponse<String> signedIn = send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/console/session"))
-                .header("X-EDI-Console", "1").header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString("{\"token\":\"" + link.substring(link.indexOf('#') + 1) + "\"}")));
-        String cookie = signedIn.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0];
+        HttpResponse<String> signedIn = signedInThroughTheLinkHandedToTheBrowser();
+        String cookie = cookieOf(signedIn);
 
         assertThat(opened.output()).isEqualTo("EDI console: http://127.0.0.1:" + port + "/ is open in your browser.\n");
         assertThat(Files.readString(home.resolve("opened-in-the-browser"))).startsWith("/c start http://127.0.0.1:" + port + "/hand-off/");
@@ -407,7 +405,7 @@ class NativeSmokeIT {
         assertThat(stopped.exitCode()).isZero();
         assertThat(stopped.output()).isEmpty();
         assertThat(drawn.output()).startsWith("╔══ NEEDS YOUR DECISION ══ ")
-                .contains("║  %-6sWhich lantern?".formatted(number), "\nONGOING  (").doesNotContain("THIS TURN", "\nNEXT\n");
+                .contains("║  %-6sWhich lantern?".formatted(number), "\nAT WORK  (").doesNotContain("THIS TURN", "\nNEXT\n");
         assertThat(sitrep.output()).contains("║  %-6sWhich lantern?\n".formatted(number));
         assertThat(asJson.output()).contains("\"waiting\":{", "\"width\":{\"columns\":120}");
     }
@@ -434,14 +432,17 @@ class NativeSmokeIT {
                 {"cwd":"%s","model":{"display_name":"Opus 5.5"},"effort":{"level":"high"},
                  "context_window":{"used_percentage":6,"total_input_tokens":58309,"total_output_tokens":105,
                   "current_usage":{"input_tokens":2,"cache_creation_input_tokens":33163,"cache_read_input_tokens":25144}},
-                 "rate_limits":{"five_hour":{"used_percentage":28,"resets_at":1792361400}}}""".formatted(project);
+                 "rate_limits":{"five_hour":{"used_percentage":28,"resets_at":4102444800}}}""".formatted(project);
 
         CommandRun line = ediInTheCLocale(payload, "statusline");
+        edi("", "console");
+        String fleet = send(withTheCookie("/api/fleet", cookieOf(signedInThroughTheLinkHandedToTheBrowser())).GET()).body();
 
         assertThat(line.exitCode()).isZero();
         assertThat(line.output()).contains("\u001b[38;2;95;175;175mContext:\u001b[0m \u001b[38;2;54;129;40m6%\u001b[0m");
         assertThat(line.output().replaceAll("\u001b\\[[0-9;]*m", "")).matches("Opus 5\\.5 · high -- Context: 6% -- Session tokens: 58k \\(C 25k/!C 33k\\)"
                 + " -- 5-hour: 28% \\([A-Z][a-z]{2} \\d{2}:\\d{2}\\) -- Week: -- -- Branch: main\\* -- Cache: 43%\n");
+        assertThat(fleet).contains("\"outdated\":false,\"fiveHour\":{\"usedPercentage\":28,\"resetsAt\":\"2100-01-01T00:00:00Z\",\"ended\":false},\"weekly\":null");
     }
 
     @Test
@@ -482,6 +483,8 @@ class NativeSmokeIT {
         workerServer().ifPresent(server -> processes.register(server.pid()));
         CommandRun done = awaitOutput(List.of("worker", "list"), "done, the worker's words: \"the stub worker finished\"");
         awaitOutput(List.of("worker", "peek", "native-worker"), "shows idle-prompt");
+        edi("", "console");
+        String fleet = send(withTheCookie("/api/fleet", cookieOf(signedInThroughTheLinkHandedToTheBrowser())).GET()).body();
         Path worktree = home.resolve("worktrees/harness/native-worker");
         CommandRun steered = edi("Look at the lamp again.", "steer", "native-worker");
         CommandRun acknowledged = awaitOutput(List.of("task", "show", "native-worker"), "steer acknowledged");
@@ -495,6 +498,8 @@ class NativeSmokeIT {
         assertThat(pipelineGuard.path("matcher").asString()).isEqualTo("Bash|Monitor|Read");
         assertThat(pipelineGuard.path("hooks").get(0).path("command").asString()).isEqualTo("EDI_HOME='" + home + "' edi hook pre-tool-use");
         assertThat(done.output()).contains("native-worker#1", "done, the worker's words: \"the stub worker finished\"");
+        assertThat(fleet).contains("\"worker\":\"native-worker#1\"", "\"model\":\"claude-sonnet-5-5\",\"effort\":\"high\"",
+                "\"context\":{\"percentage\":84,\"high\":true}", "❯");
         assertThat(gitOutput(worktree, "log", "--format=%s", "-1")).isEqualTo("HRN-7 Add the stub file\n");
         assertThat(steered.output()).isEqualTo("Message 1 waits for native-worker#1; its idle prompt was told to run edi inbox.\n");
         assertThat(acknowledged.output()).contains("task dispatched", "worker started", "status reported", "tool call refused", "steer sent",
@@ -562,6 +567,17 @@ class NativeSmokeIT {
     private static String signInLinkHandedToTheBrowser() throws Exception {
         URI handOff = URI.create(Files.readString(home.resolve("opened-in-the-browser")).strip().split(" ")[2]);
         return send(HttpRequest.newBuilder(handOff)).headers().firstValue("Location").orElseThrow();
+    }
+
+    private static HttpResponse<String> signedInThroughTheLinkHandedToTheBrowser() throws Exception {
+        String link = signInLinkHandedToTheBrowser();
+        return send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/console/session"))
+                .header("X-EDI-Console", "1").header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"token\":\"" + link.substring(link.indexOf('#') + 1) + "\"}")));
+    }
+
+    private static String cookieOf(HttpResponse<String> signedIn) {
+        return signedIn.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0];
     }
 
     private static String stubBrowser() throws IOException {

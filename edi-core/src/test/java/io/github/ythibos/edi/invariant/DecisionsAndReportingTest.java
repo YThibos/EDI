@@ -68,6 +68,7 @@ import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskState;
 import io.github.ythibos.edi.domain.voice.CaptainVoice;
 import io.github.ythibos.edi.domain.wake.WakeKind;
+import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.BoardRounds;
 import io.github.ythibos.edi.testing.Handovers;
@@ -155,7 +156,7 @@ class DecisionsAndReportingTest {
             DecisionNumber blocked = raise(home, "plan-timesheet", "Book on which ticket?");
 
             assertThat(captainReport(home)).contains("╔══ NEEDS YOUR DECISION ══ 1 open ══", "║  " + blocked + "   Book on which ticket?",
-                    "PARKED  (1)", "• " + blocked + " Book on which ticket? - blocked by Refuse the cleanup").doesNotContain("nothing open");
+                    "CHARTED NEXT  (2)", "• " + blocked + " Book on which ticket? - blocked by Refuse the cleanup").doesNotContain("nothing open");
             assertThat(consoleSitrep(home).decisions()).extracting(ConsoleSitrep.Card::number).containsExactly(blocked.toString());
         }
 
@@ -176,7 +177,7 @@ class DecisionsAndReportingTest {
 
             assertThat(stillWaitingFor).isEqualTo(new TaskId("choose-drill"));
             assertThat(home.tasks().get(new TaskId("plan-timesheet")).intake().blockedBy()).isEmpty();
-            assertThat(captainReport(home)).contains("║  " + timesheet + "   Book on which ticket?").doesNotContain("blocked by", "PARKED");
+            assertThat(captainReport(home)).contains("║  " + timesheet + "   Book on which ticket?").doesNotContain("blocked by");
         }
 
         @Test
@@ -197,13 +198,13 @@ class DecisionsAndReportingTest {
             home.armBoard().arm(scout.id(), TaskReference.parse("survey-lamps"), board, BoardRounds.asking(1));
             String postedAgain = captainReport(home);
 
-            String waiting = "║  Board for Work on survey-lamps: 3 questions waiting at " + BoardRounds.LINK + "\n";
+            String waiting = "║  Research waiting for your answers: Work on survey-lamps, 3 questions waiting at " + BoardRounds.LINK + "\n";
             assertThat(posted).contains("NEEDS YOUR DECISION ══ 1 open", waiting);
             assertThat(postedOnTheConsole).containsExactly(new ConsoleSitrep.Board("board:" + armed.id(), "survey-lamps", "Work on survey-lamps", List.of("harness"),
                     3, BoardRounds.LINK, List.of()));
             assertThat(answered).contains("nothing open", "board:" + armed.id() + " Board for Work on survey-lamps - round answered")
-                    .doesNotContain("║  Board for");
-            assertThat(postedAgain).contains("NEEDS YOUR DECISION ══ 1 open", "║  Board for Work on survey-lamps: 1 question waiting at " + BoardRounds.LINK)
+                    .doesNotContain("║  Research waiting");
+            assertThat(postedAgain).contains("NEEDS YOUR DECISION ══ 1 open", "║  Research waiting for your answers: Work on survey-lamps, 1 question waiting at " + BoardRounds.LINK)
                     .doesNotContain("round answered");
         }
 
@@ -228,8 +229,8 @@ class DecisionsAndReportingTest {
             assertThat(report).contains(
                     "NEEDS YOUR DECISION ══ 2 open",
                     "║  " + paint + "   Which paint?\n║\n║        Both work; one is simpler.\n",
-                    "║  Board for Work on survey-lamps: 2 questions waiting at " + BoardRounds.LINK + "\n║        " + lamp + "   Which lamp?\n║\n");
-            assertThat(report.substring(report.indexOf("Board for"), report.indexOf("╚"))).doesNotContain("Both work", "(A)", "Recommended");
+                    "║  Research waiting for your answers: Work on survey-lamps, 2 questions waiting at " + BoardRounds.LINK + "\n║        " + lamp + "   Which lamp?\n║\n");
+            assertThat(report.substring(report.indexOf("Research waiting"), report.indexOf("╚"))).doesNotContain("Both work", "(A)", "Recommended");
             assertThat(console.decisions()).extracting(ConsoleSitrep.Card::number).containsExactly(paint.toString());
             assertThat(console.boards()).singleElement().extracting(ConsoleSitrep.Board::decisions).asInstanceOf(InstanceOfAssertFactories.LIST)
                     .containsExactly(new ConsoleSitrep.BoardDecision(lamp.toString(), "Which lamp?"));
@@ -274,12 +275,12 @@ class DecisionsAndReportingTest {
             String posted = captainReport(home);
 
             assertThat(boundOnly).contains("NEEDS YOUR DECISION ══ 1 open",
-                    "║  Board for Work on survey-lamps: waiting at " + BoardRounds.LINK + "\n║        " + lamp + "   Which lamp?\n║\n");
+                    "║  Research waiting for your answers: Work on survey-lamps, waiting at " + BoardRounds.LINK + "\n║        " + lamp + "   Which lamp?\n║\n");
             assertThat(boundOnly).doesNotContain("Both work", "(A)", "Recommended");
             assertThat(boundOnlyDigest).contains("Waiting on the captain (1)\n  board  survey-lamps  " + BoardRounds.LINK + "\n    " + lamp
                     + "  survey-lamps  Which lamp?\n");
             assertThat(posted).contains("NEEDS YOUR DECISION ══ 1 open",
-                    "║  Board for Work on survey-lamps: 2 questions waiting at " + BoardRounds.LINK + "\n║        " + lamp + "   Which lamp?\n║\n");
+                    "║  Research waiting for your answers: Work on survey-lamps, 2 questions waiting at " + BoardRounds.LINK + "\n║        " + lamp + "   Which lamp?\n║\n");
         }
 
         @Test
@@ -292,12 +293,12 @@ class DecisionsAndReportingTest {
             home.recordStatus().report(worker.id(), StatusState.NEEDS_DECISION, reviewGate, null, "Fix the review finding or skip it?");
 
             String report = captainReport(home);
-            ConsoleSitrep.Ongoing asked = consoleSitrep(home).ongoing().getFirst();
+            ConsoleSitrep.Ongoing asked = consoleSitrep(home).atWork().getFirst();
             home.steerWorker().steer(TaskReference.parse("fit-lamp"), "Fix it.", reviewGate, Actor.PRIMARY);
-            ConsoleSitrep.Ongoing steered = consoleSitrep(home).ongoing().getFirst();
+            ConsoleSitrep.Ongoing steered = consoleSitrep(home).atWork().getFirst();
             home.workerInbox().read(worker.id());
             home.workerInbox().acknowledge(worker.id(), 1);
-            ConsoleSitrep.Ongoing settled = consoleSitrep(home).ongoing().getFirst();
+            ConsoleSitrep.Ongoing settled = consoleSitrep(home).atWork().getFirst();
             String settledReport = captainReport(home);
 
             assertThat(report).contains("nothing open", "Waiting on EDI: Work on fit-lamp", "Asks, in the worker's words: \"Fix the review finding or skip it?\"")
@@ -356,11 +357,11 @@ class DecisionsAndReportingTest {
             String mergedElsewhere = "its request merged into slice/lamps, so the work did not land through its own request;"
                     + " once slice/lamps lands on the base and its worker is stopped, edi cleanup fit-lamp retires it";
             assertThat(merged).doesNotContain("Ready for your review");
-            assertThat(between(merged, "ONGOING", "FINISHING")).doesNotContain("fit-lamp");
-            assertThat(from(merged, "FINISHING")).contains("Work on fit-lamp - delivered: " + mergedElsewhere);
-            assertThat(mergedDigest).contains("Finishing (1)\n  delivered  fit-lamp  " + mergedElsewhere + "\n");
-            assertThat(mergedOnTheConsole.ongoing()).isEmpty();
-            assertThat(mergedOnTheConsole.finishing()).singleElement().satisfies(finishing -> {
+            assertThat(between(merged, "AT WORK", "STANDING STILL")).doesNotContain("fit-lamp");
+            assertThat(from(merged, "STANDING STILL")).contains("Work on fit-lamp - delivered: " + mergedElsewhere + " - waits on nobody");
+            assertThat(mergedDigest).contains("Standing still (1)\n  delivered  fit-lamp  " + mergedElsewhere + "  waits on nobody for under an hour\n");
+            assertThat(mergedOnTheConsole.atWork()).isEmpty();
+            assertThat(mergedOnTheConsole.standingStill()).singleElement().satisfies(finishing -> {
                 assertThat(finishing.state()).isEqualTo("delivered");
                 assertThat(finishing.note()).isEqualTo(mergedElsewhere);
                 assertThat(finishing.notLanded()).isNull();
@@ -382,7 +383,7 @@ class DecisionsAndReportingTest {
             String target = "targets slice/lamps, not the base: merging it does not land the work";
             assertThat(onTheConsole.reviews()).isEmpty();
             assertThat(report.replaceAll("\n║ *", " ")).contains("Work on fit-lamp: " + target).doesNotContain("Ready for your review");
-            assertThat(onTheConsole.ongoing()).extracting(ConsoleSitrep.Ongoing::doing).containsExactly("pipeline review - " + target);
+            assertThat(onTheConsole.atWork()).extracting(ConsoleSitrep.Ongoing::doing).containsExactly("pipeline review - " + target);
         }
 
         @Test
@@ -409,11 +410,11 @@ class DecisionsAndReportingTest {
 
             String why = "a steer was sent; its pipeline is still at work in its review step; steer 1 not acknowledged";
             assertThat(report).contains("nothing open").doesNotContain("Ready for your review").doesNotContain("hold the merge");
-            assertThat(onlyTheOngoingOf(report)).contains("Work on fit-lamp").contains("changing, back to you when it is ready");
+            assertThat(fromTheAtWorkSection(report)).contains("Work on fit-lamp").contains("changing, back to you when it is ready");
             assertThat(digest).contains("Waiting on the captain (0)\n")
-                    .contains("Ongoing (1)\n  changing  fit-lamp  " + REQUEST + "  " + why + "\n");
+                    .contains("At work (1)\n  changing  fit-lamp  " + REQUEST + "  " + why + "\n");
             assertThat(onTheConsole.reviews()).isEmpty();
-            assertThat(onTheConsole.ongoing()).singleElement()
+            assertThat(onTheConsole.atWork()).singleElement()
                     .satisfies(ongoing -> assertThat(ongoing.comingBack()).isEqualTo(why));
             assertThat(acknowledged).doesNotContain("Ready for your review").contains("changing, back to you when it is ready (a steer was sent)");
             assertThat(settled).contains("║  Ready for your review: Work on fit-lamp - " + REQUEST + "\n").doesNotContain("Changing");
@@ -444,19 +445,21 @@ class DecisionsAndReportingTest {
 
             String ready = "Ready for your review: Work on fit-lamp - " + REQUEST;
             assertThat(report).contains("║  " + ready + "\n").doesNotContain("changing, back to you");
-            assertThat(onTheConsole.ongoing()).isEmpty();
+            assertThat(onTheConsole.atWork()).isEmpty();
+            assertThat(onTheConsole.standingStill()).isEmpty();
             assertThat(onTheConsole.reviews()).extracting(ConsoleSitrep.Review::url).containsExactly(REQUEST);
-            assertThat(digest).contains("  review  fit-lamp  " + REQUEST + "\n").contains("Ongoing (0)\n");
+            assertThat(digest).contains("  review  fit-lamp  " + REQUEST + "\n").contains("At work (0)\n");
             assertThat(fixing).doesNotContain("Ready for your review").contains("changing, back to you when it is ready (its checks are not green yet)");
             assertThat(fixingOnTheConsole.reviews()).isEmpty();
-            assertThat(fixingOnTheConsole.ongoing()).extracting(ConsoleSitrep.Ongoing::comingBack).containsExactly("its checks are not green yet");
+            assertThat(fixingOnTheConsole.atWork()).extracting(ConsoleSitrep.Ongoing::comingBack).containsExactly("its checks are not green yet");
             assertThat(fixingDigest).contains("changing  fit-lamp  " + REQUEST + "  its checks are not green yet\n");
         }
 
         @Test
         @Tag("adapter")
-        @DisplayName("AT-19 the console, edi sitrep and the digest list the same tasks in the same zones, read from each task's stage:"
-                + " work underway as ongoing, a ready request for review, a delivered scout's report ready and a merge that did not land in red")
+        @DisplayName("AT-19 the console, edi sitrep and the digest list the same tasks in the same groups, read from each task's stage:"
+                + " running work at work, a ready request for review, a delivered scout's report as research done, a merge that did not land"
+                + " standing still in red, and a wait on someone outside with whom it waits on")
         void everySurfaceListsTheSameTasksInTheSameZones() throws IOException {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
             WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("tune-horn", "harness", "HRN-2"), CategoryId.IMPLEMENTATION);
@@ -471,25 +474,41 @@ class DecisionsAndReportingTest {
                     new RequestMerged("def456", AfterTheMergedHead.lackedByTheBase(List.of(new BranchCommit("b30e15a9f1c2d3e4", "Varnish the mast", false)))), Actor.CORE, TestHome.START));
             String refusal = "commit b30e15a9f1c2 the worker's words: \"Varnish the mast\" is not in origin/main";
             home.events().record(new CleanupRefused(mast.id().task(), List.of(refusal)), Actor.CORE, TestHome.START);
+            home.storing(List.of(WorkerFixtures.queuedShip("order-lens", "harness", "HRN-6")));
+            home.holdTask().holdOnSomeoneOutside(new TaskReference.ById(new TaskId("order-lens")), "the harbour board", "the permit for the new lens",
+                    Actor.PRIMARY);
 
             String report = captainReport(home).replaceAll("\n[║ ]*", " ");
             ConsoleSitrep onTheConsole = consoleSitrep(home);
             String digest = digestOf(home);
 
             String notLanded = "its cleanup found work that has not landed: " + refusal;
-            assertThat(between(report, "", "ONGOING")).contains("Ready for your review: Work on fit-lamp - " + REQUEST)
+            assertThat(between(report, "", "AT WORK")).contains("Ready for your review: Work on fit-lamp - " + REQUEST)
                     .doesNotContain("tune-horn").doesNotContain("survey-lamps").doesNotContain("paint-mast");
-            assertThat(between(report, "ONGOING", "FINISHING")).contains("Work on tune-horn")
+            assertThat(between(report, "AT WORK", "STANDING STILL")).contains("Work on tune-horn")
                     .doesNotContain("fit-lamp").doesNotContain("survey-lamps").doesNotContain("paint-mast");
-            assertThat(from(report, "FINISHING")).contains("Work on survey-lamps - report ready").contains("Work on paint-mast - not landed: " + notLanded)
-                    .doesNotContain("fit-lamp").doesNotContain("tune-horn");
+            assertThat(between(report, "WAITING ON OTHERS", "STANDING STILL"))
+                    .contains("Work on order-lens - waits on the harbour board for under an hour: the permit for the new lens");
+            assertThat(between(report, "STANDING STILL", "RESEARCH DONE")).contains("Work on paint-mast - not landed: " + notLanded + " - waits on nobody")
+                    .doesNotContain("fit-lamp").doesNotContain("tune-horn").doesNotContain("survey-lamps");
+            assertThat(from(report, "RESEARCH DONE")).contains("Work on survey-lamps - promote its plan, or retire it")
+                    .doesNotContain("fit-lamp").doesNotContain("tune-horn").doesNotContain("paint-mast");
             assertThat(onTheConsole.reviews()).extracting(ConsoleSitrep.Review::task).containsExactly("fit-lamp");
-            assertThat(onTheConsole.ongoing()).extracting(ConsoleSitrep.Ongoing::task).containsExactly("tune-horn");
-            assertThat(onTheConsole.finishing()).extracting(ConsoleSitrep.Finishing::task, ConsoleSitrep.Finishing::state, ConsoleSitrep.Finishing::notLanded)
-                    .containsExactlyInAnyOrder(tuple("survey-lamps", "report ready", null), tuple("paint-mast", "not landed", notLanded));
+            assertThat(onTheConsole.atWork()).extracting(ConsoleSitrep.Ongoing::task).containsExactly("tune-horn");
+            assertThat(onTheConsole.standingStill()).extracting(ConsoleSitrep.StandingStill::task, ConsoleSitrep.StandingStill::state,
+                    ConsoleSitrep.StandingStill::notLanded).containsExactly(tuple("paint-mast", "not landed", notLanded));
+            assertThat(onTheConsole.waitingOnOthers()).singleElement().satisfies(lens -> {
+                assertThat(lens.task()).isEqualTo("order-lens");
+                assertThat(lens.waitsOn()).isEqualTo(new ConsoleSitrep.WaitsOnShown("outside", "the harbour board", TestHome.START, false));
+            });
+            assertThat(onTheConsole.charted()).extracting(ConsoleSitrep.Charted::task).doesNotContain("order-lens");
+            assertThat(onTheConsole.researchDone()).extracting(ConsoleSitrep.ResearchDone::task, ConsoleSitrep.ResearchDone::nextStep)
+                    .containsExactly(tuple("survey-lamps", "promote its plan, or retire it"));
             assertThat(digest).contains("Waiting on the captain (1)\n  review  fit-lamp  " + REQUEST + "\n")
-                    .contains("Ongoing (1)\n  working  tune-horn\n")
-                    .contains("  report ready  survey-lamps\n").contains("  not landed  paint-mast  " + notLanded + "\n");
+                    .contains("At work (1)\n  working  tune-horn\n")
+                    .contains("Standing still (1)\n  not landed  paint-mast  " + notLanded + "  waits on nobody for under an hour\n")
+                    .contains("Research done (1)\n  survey-lamps  promote its plan, or retire it\n")
+                    .contains("Waiting on others (1)\n  order-lens  waits on the harbour board for under an hour  the permit for the new lens\n");
         }
 
         @Test
@@ -506,14 +525,40 @@ class DecisionsAndReportingTest {
             String digest = digestOf(home);
 
             String why = "its base moved; steer 1 not acknowledged";
-            assertThat(from(report, "ONGOING")).contains("Work on fit-lamp - changing, back to you when it is ready (" + why + ") - " + REQUEST);
-            assertThat(between(report, "", "ONGOING")).doesNotContain("fit-lamp");
+            assertThat(from(report, "STANDING STILL")).contains("Work on fit-lamp - changing, back to you when it is ready (" + why + ") - " + REQUEST
+                    + " - waits on nobody");
+            assertThat(between(report, "", "STANDING STILL")).doesNotContain("fit-lamp");
             assertThat(onTheConsole.reviews()).isEmpty();
-            assertThat(onTheConsole.finishing()).isEmpty();
-            assertThat(onTheConsole.ongoing()).extracting(ConsoleSitrep.Ongoing::task, ConsoleSitrep.Ongoing::state, ConsoleSitrep.Ongoing::comingBack)
-                    .containsExactly(tuple("fit-lamp", "changing", why));
-            assertThat(digest).contains("Waiting on the captain (0)\n").contains("Ongoing (1)\n  changing  fit-lamp  " + REQUEST + "  " + why + "\n")
-                    .doesNotContain("Finishing");
+            assertThat(onTheConsole.atWork()).isEmpty();
+            assertThat(onTheConsole.standingStill()).extracting(ConsoleSitrep.StandingStill::task, ConsoleSitrep.StandingStill::state,
+                    ConsoleSitrep.StandingStill::comingBack).containsExactly(tuple("fit-lamp", "changing", why));
+            assertThat(digest).contains("Waiting on the captain (0)\n").contains("At work (0)\n")
+                    .contains("Standing still (1)\n  changing  fit-lamp  " + REQUEST + "  " + why + "  waits on nobody for under an hour\n");
+        }
+
+        @Test
+        @DisplayName("AT-19 a task whose worker stopped on an error and one whose worker paused stand still on every surface, and the report names the failure")
+        void aFailedAndAPausedWorkerStandStillOnEverySurface() throws IOException {
+            TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
+            Worker lamp = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
+            Worker horn = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("tune-horn", "harness", "HRN-4"), CategoryId.IMPLEMENTATION);
+            home.workers().update(home.workers().latestOf(lamp.id().task()).orElseThrow().stoppedOnAnError(new ErrorStop(home.clock().now(), "overloaded")));
+            home.recordStatus().report(horn.id(), StatusState.PAUSED, null, home.clock().now().plus(Duration.ofDays(3)), "Waiting for the pipeline run.");
+            home.clock().advance(Duration.ofDays(2));
+
+            String report = captainReport(home).replaceAll("\n[║ ]*", " ");
+            ConsoleSitrep onTheConsole = consoleSitrep(home);
+            String digest = digestOf(home);
+
+            assertThat(between(report, "", "AT WORK")).contains("Failed, needs EDI: Work on fit-lamp - its worker stopped on an error");
+            assertThat(between(report, "AT WORK", "STANDING STILL")).doesNotContain("fit-lamp").doesNotContain("tune-horn");
+            assertThat(from(report, "STANDING STILL")).contains("STANDING STILL  (2)").contains("Work on fit-lamp - waits on nobody")
+                    .contains("Work on tune-horn - waits on nobody");
+            assertThat(onTheConsole.atWork()).isEmpty();
+            assertThat(onTheConsole.standingStill()).extracting(ConsoleSitrep.StandingStill::task).containsExactlyInAnyOrder("fit-lamp", "tune-horn");
+            assertThat(digest).contains("At work (0)\n").contains("Standing still (2)\n");
+            assertThat(digest.substring(digest.indexOf("Standing still (2)"))).contains("  working  fit-lamp  waits on nobody")
+                    .contains("  working  tune-horn  waits on nobody");
         }
 
         private static MergeRequestView anotherRequestMergedIntoMain() {
@@ -706,8 +751,8 @@ class DecisionsAndReportingTest {
         return report.substring(0, report.indexOf("╚"));
     }
 
-    private static String onlyTheOngoingOf(String report) {
-        return report.substring(report.indexOf("ONGOING"));
+    private static String fromTheAtWorkSection(String report) {
+        return report.substring(report.indexOf("AT WORK"));
     }
 
     private static ConsoleSitrep consoleSitrep(TestHome home) {

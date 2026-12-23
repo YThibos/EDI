@@ -39,7 +39,7 @@ It holds the stop, last, when a task is in flight and the core knows no live wak
 It holds the stop for nothing else, and the hook adds nothing to a turn it lets end ([chat-and-sitrep](chat-and-sitrep.md)).
 A turn's stop is held at most three times, and a standby session's stop is never held.
 `PrimaryWait` reads the role holder's live stream at the moment it is asked: following, waiting for one wake, missing, or missing because no session holds the role.
-`GET /api/primary/wait` answers it to any caller, `edi health` prints it below the core's own line without changing its exit code, and the status line adds "Wait: none" in dark red while a task is in flight and no stream is live.
+`GET /api/primary/wait` answers it to any caller, `edi health` prints it below the core's own line without changing its exit code, and the status line adds "Wait: none" in dark red while a task is in flight and no stream is live, which the console's Fleet view says in red from the same `PrimaryWaitQuery` ([console](console.md)).
 
 ## Why
 
@@ -47,7 +47,7 @@ A wake can never exist without its event, and a wake printed into a stream nobod
 Counting a wake delivered only once its stream printed it, and acknowledged only once the primary acted on its task, a newer wake for that task reached it or its session ended cleanly, keeps a crash between printing and acting from losing it.
 A session that ends cleanly had every wake it printed in front of it, so its end settles them, and a wake that only informs is not replayed to every later session.
 One stream per session turns the wake loop's three tool calls per wake into one notification per wake and a restart when the monitor's timeout ends it.
-Liveness read from the stream's own process, rather than from what a turn's last stop saw, holds between turns and is the same answer for the stop hook, `edi health` and the status line.
+Liveness read from the stream's own process, rather than from what a turn's last stop saw, holds between turns and is the same answer for the stop hook, `edi health`, the status line and the Fleet view.
 The turn-end rules read only the store, the presence, the process table and the reply Claude Code hands the hook, so they hold whatever the primary remembers, and an unanswerable block cannot burn the captain's usage.
 
 ## Alternatives rejected
@@ -66,7 +66,7 @@ The turn-end rules read only the store, the presence, the process table and the 
 
 - Good: a new event type must decide whether it wakes the primary, and a burst of events in quiet becomes one turn.
 - Good: a second stream, a wait sent to `/dev/null`, a wait chained onto another command and a stream started outside the Monitor tool are refused, each naming the one correct way to start the stream.
-- Good: a dead stream reads as missing at once, in the stop hook, `edi health` and the status line, and the next stream replaces it and is offered what it never printed.
+- Good: a dead stream reads as missing at once, in the stop hook, `edi health`, the status line and the Fleet view, and the next stream replaces it and is offered what it never printed.
 - Good: in quiet a worker's question, a pipeline gate or a done reaches the primary at once, so no worker waits on the batch.
 - Good: an answer that never reached its waiting worker, from whatever path recorded it, holds the turn that would leave the worker idle.
 - Bad: the Monitor tool ends a stream at its timeout, so the primary starts it again then; the notification of its end is what tells it.
@@ -92,4 +92,5 @@ When Claude Code's Monitor tool changes how it delivers lines or drops its timeo
 - 13/11/2026: the stop began holding a turn while an answered decision leaves the question it was raised for unresolved, a question the worker asked no later than the decision was raised, the hard rule behind the answer that now reaches the worker by itself (EDI-241).
 - 16/11/2026: the stop stopped being held for the turn report, which the hook now shows as its own message once and leaves out when the reply names every item, and only an event that reaches the captain, not any event, makes a turn report-worthy (EDI-292).
 - 14/12/2026: the Stop hook stopped showing the turn report, so a turn no longer keeps an event mark or report moments, and the stop is held only for an undelivered answer and a missing wake stream (EDI-385).
+- 23/12/2026: the console's Fleet view shows whether the wait is live (EDI-61).
 - 23/12/2026: the stop began being held once, before the other reasons, for a reply to three asks or more numbered in rising order without its headings (EDI-266).
