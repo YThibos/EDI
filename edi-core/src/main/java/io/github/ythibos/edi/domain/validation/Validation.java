@@ -138,6 +138,11 @@ public record Validation(
     }
 
     @Override
+    public boolean isUnderWay() {
+        return outcome.isUnderWay();
+    }
+
+    @Override
     public boolean stillChanges(Delivery request) {
         return !passedAt(request.headCommit());
     }

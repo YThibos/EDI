@@ -31,6 +31,11 @@ public record PipelineRun(String id, String status, String step, boolean stopped
     }
 
     @Override
+    public boolean isUnderWay() {
+        return isAtWork();
+    }
+
+    @Override
     public boolean stillChanges(Delivery request) {
         return isRunning() ? isAtWork() : failedInAStepOfItsOwn() && !request.checksPassed();
     }

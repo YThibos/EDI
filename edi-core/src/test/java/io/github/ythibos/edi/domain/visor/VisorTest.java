@@ -9,14 +9,13 @@ class VisorTest {
 
     @ParameterizedTest
     @CsvSource({
-            "0, 0, IDLE",
-            "0, 1, WORKING",
-            "0, 3, WORKING",
-            "1, 0, QUESTION",
-            "1, 1, QUESTION",
-            "4, 2, QUESTION" })
-    void showsTheQuestionOverTheWorkAndTheWorkOverTheIdle(int waitingOnTheCaptain, int busyWorkers, Visor shown) {
-        assertThat(Visor.showing(waitingOnTheCaptain, busyWorkers)).isEqualTo(shown);
+            "0, false, IDLE",
+            "0, true, WORKING",
+            "1, false, QUESTION",
+            "1, true, QUESTION",
+            "4, true, QUESTION" })
+    void showsTheQuestionOverTheWorkAndTheWorkOverTheIdle(int waitingOnTheCaptain, boolean workUnderWay, Visor shown) {
+        assertThat(Visor.showing(waitingOnTheCaptain, workUnderWay)).isEqualTo(shown);
     }
 
     @ParameterizedTest

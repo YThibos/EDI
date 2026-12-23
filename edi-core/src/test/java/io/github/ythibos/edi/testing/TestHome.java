@@ -1245,7 +1245,7 @@ public final class TestHome {
     }
 
     public ShowTheVisor showTheVisor() {
-        return new ShowTheVisor(fleetSnapshot(), workers, new VisorFile(home), transaction);
+        return new ShowTheVisor(fleetSnapshot(), workers, workerList(), runsOfRecord(), observePipelines(), new VisorFile(home), transaction);
     }
 
     public TaskBranches taskBranches() {

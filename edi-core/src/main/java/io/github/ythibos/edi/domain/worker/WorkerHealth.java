@@ -8,6 +8,13 @@ public sealed interface WorkerHealth {
         return this instanceof Dead;
     }
 
+    default boolean stillServes() {
+        return switch (this) {
+            case Starting _, Busy _, Idle _, Waiting _, LimitParked _, ContextFull _, StoppedOnAnError _ -> true;
+            case Stopped _, LaunchFailed _, Finished _, Dead _ -> false;
+        };
+    }
+
     record Starting(Instant since) implements WorkerHealth {
     }
 

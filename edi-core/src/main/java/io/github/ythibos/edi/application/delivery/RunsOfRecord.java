@@ -44,6 +44,10 @@ public class RunsOfRecord {
         return latestOf(task).filter(RunOfRecord::isRunning).isPresent();
     }
 
+    public boolean isUnderWayFor(TaskId task) {
+        return latestOf(task).filter(RunOfRecord::isUnderWay).isPresent();
+    }
+
     private Optional<ProjectEntry> validatedByEdi(ProjectName project) {
         return registry.entries().stream()
                 .filter(entry -> entry.project().name().equals(project))
