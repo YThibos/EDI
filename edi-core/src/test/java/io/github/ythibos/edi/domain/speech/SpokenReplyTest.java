@@ -81,7 +81,7 @@ class SpokenReplyTest {
 
     @Test
     void closesAFenceOnlyWithAsLongAFenceOfItsOwnMark() {
-        assertThat(spoken("````markdown\n```sh\nedi up\nedi lamp light\nedi bell ring\n```\n````\nDone.")).isEqualTo("The code is on screen. Done.");
+        assertThat(spoken("````markdown\n```sh\nedi up\n```\n````\nDone.")).isEqualTo("The code is on screen. Done.");
     }
 
     @Test
@@ -176,6 +176,26 @@ class SpokenReplyTest {
     @Test
     void dropsAsciiArtWithAShortCaption() {
         assertThat(spoken("The lamp.\n```\n  /\\_/\\\n ( o.o ) lamp\n  > ^ <\n```\nThe bell.")).isEqualTo("The lamp. The bell.");
+    }
+
+    @Test
+    void dropsAsciiArtWithAShortCaptionInAPlainTextBlock() {
+        assertThat(spoken("The lamp.\n```text\n  /\\_/\\\n ( o.o ) lamp\n  > ^ <\n```\nThe bell.")).isEqualTo("The lamp. The bell.");
+    }
+
+    @Test
+    void namesAnUnlabelledBlockOfNestedConfigurationAsCode() {
+        assertThat(spoken("```\n{\n  \"lamp\": {\n    \"lit\": true\n  }\n}\n```")).isEqualTo("The code is on screen.");
+    }
+
+    @Test
+    void namesABlockInANamedLanguageAsCodeHoweverManyMarksItHolds() {
+        assertThat(spoken("```js\nlamp.on('lit', () => {\n  bell.ring();\n});\n```")).isEqualTo("The code is on screen.");
+    }
+
+    @Test
+    void namesAnUnlabelledDiffOfMarksAsTheDiff() {
+        assertThat(spoken("```\n@@ -1,2 +1,2 @@\n-{\n+[\n```")).isEqualTo("The diff is on screen.");
     }
 
     @Test

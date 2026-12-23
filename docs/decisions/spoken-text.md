@@ -26,7 +26,7 @@ The speech engine reads about 19 characters a second at speed 1.0, so 600 charac
 | Inline code | its words when they are one to three plain words, "the link on screen" or "the path on screen" when it is one, otherwise "the name on screen" |
 | Emphasis, list, task, quote and heading marks, and rules | dropped, the words kept |
 | Emoticons, emoji and other symbols | dropped |
-| A fenced drawing, with no letter or digit, or with more lines mostly of marks than lines mostly of letters and digits, box-drawing characters counting as marks | dropped |
+| A fenced drawing: a block with no language or a plain-text one, and no diff, that holds no letter or digit, or more lines mostly of marks than lines mostly of letters and digits, box-drawing characters counting as marks and brackets, semicolons and commas counting as neither | dropped |
 
 Each line that does not end on a mark of its own ends as a sentence.
 When the words run past `LongestSpoken`, 600 characters by default, they end at the last sentence end within it, or at the last whole word when no sentence ends there, and "The rest is on screen." follows.
@@ -45,7 +45,7 @@ The captain chose D.1 on the research board of EDI-418: the prose carries the ou
 
 - Good: the outcome of every reply is heard, and code, addresses and paths are never spelt out.
 - Good: the rules are pure domain code, tested over invented replies of the shapes the primary writes.
-- Bad: a word with one slash, such as a branch name, is read with its slash, and a hand-drawn box around a single line of words, or a block of one short line mostly of marks such as a regular expression, is dropped as a drawing.
+- Bad: a word with one slash, such as a branch name, is read with its slash, and a hand-drawn box around a single line of words, or an unlabelled block of one short line mostly of marks such as a regular expression, is dropped as a drawing.
 
 ## When to revisit
 

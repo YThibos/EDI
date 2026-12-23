@@ -57,7 +57,9 @@ sealed interface ReplyBlock {
     record Fenced(String language, List<String> lines) implements ReplyBlock {
 
         private static final Set<String> DIFF_LANGUAGES = Set.of("diff", "patch");
+        private static final Set<String> PLAIN_TEXT_LANGUAGES = Set.of("", "text", "txt", "plain", "plaintext");
         private static final Pattern DIFF_LINE = Pattern.compile("^(@@ .* @@|diff --git ).*");
+        private static final Pattern BRACKETS_AND_STATEMENT_PUNCTUATION = Pattern.compile("[{}\\[\\]();,]");
 
         public Fenced {
             lines = List.copyOf(lines);
@@ -65,14 +67,25 @@ sealed interface ReplyBlock {
 
         @Override
         public Optional<String> spoken() {
+            if (isDiff()) {
+                return Optional.of(DIFF_ON_SCREEN);
+            }
             if (isDrawing()) {
                 return Optional.empty();
             }
-            return Optional.of(isDiff() ? DIFF_ON_SCREEN : CODE_ON_SCREEN);
+            return Optional.of(CODE_ON_SCREEN);
+        }
+
+        private boolean isDiff() {
+            return DIFF_LANGUAGES.contains(language) || lines.stream().anyMatch(line -> DIFF_LINE.matcher(line).matches());
         }
 
         private boolean isDrawing() {
-            return lines.stream().noneMatch(Fenced::holdsALetterOrDigit) || isMostlyDrawingLines();
+            return isPlainText() && (lines.stream().noneMatch(Fenced::holdsALetterOrDigit) || isMostlyDrawingLines());
+        }
+
+        private boolean isPlainText() {
+            return PLAIN_TEXT_LANGUAGES.contains(language);
         }
 
         private static boolean holdsALetterOrDigit(String line) {
@@ -80,18 +93,21 @@ sealed interface ReplyBlock {
         }
 
         private boolean isMostlyDrawingLines() {
-            Map<Boolean, Long> linesByMostlyWords = lines.stream().filter(not(String::isBlank)).collect(partitioningBy(Fenced::isMostlyWords, counting()));
+            Map<Boolean, Long> linesByMostlyWords = lines.stream()
+                    .map(Fenced::withoutBracketsAndStatementPunctuation)
+                    .filter(not(String::isBlank))
+                    .collect(partitioningBy(Fenced::isMostlyWords, counting()));
             return linesByMostlyWords.get(false) > linesByMostlyWords.get(true);
+        }
+
+        private static String withoutBracketsAndStatementPunctuation(String line) {
+            return BRACKETS_AND_STATEMENT_PUNCTUATION.matcher(line).replaceAll("");
         }
 
         private static boolean isMostlyWords(String line) {
             long lettersAndDigits = line.codePoints().filter(Character::isLetterOrDigit).count();
             long marks = line.codePoints().filter(character -> !Character.isWhitespace(character) && !Character.isLetterOrDigit(character)).count();
             return lettersAndDigits >= marks;
-        }
-
-        private boolean isDiff() {
-            return DIFF_LANGUAGES.contains(language) || lines.stream().anyMatch(line -> DIFF_LINE.matcher(line).matches());
         }
     }
 }
