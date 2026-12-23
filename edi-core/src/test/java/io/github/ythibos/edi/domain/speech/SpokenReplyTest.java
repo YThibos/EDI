@@ -181,9 +181,10 @@ class SpokenReplyTest {
                 Keep it under <3,000 rows.
                 Set retries =3 now.
                 Done in <3:30 min.
+                Keep the drift <3°C now.
                 The lamp is lit <3"""))
                 .isEqualTo("It finished in 3 seconds. Overhead stays 3% now. Keep retries (n 3) low. p99 stays 3.5 ms now. Keep it under 3,000 rows. "
-                        + "Set retries 3 now. Done in 3:30 min. The lamp is lit.");
+                        + "Set retries 3 now. Done in 3:30 min. Keep the drift 3 C now. The lamp is lit.");
     }
 
     @Test

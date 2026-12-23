@@ -26,7 +26,7 @@ final class SpokenProse {
     private static final String STANDING_ALONE = "(?![\\p{L}\\p{N}])";
     private static final String END_OF_A_SENTENCE = "[.,;:!?](?=\\s|$)";
     private static final Pattern EMOTICON = Pattern.compile("(?<![\\p{L}\\p{N}:])(?:" + FACE + "|" + HEART
-            + "(?=\\h*+(?:$|" + END_OF_A_SENTENCE + "|(?:" + HEART + "|" + FACE + ")" + STANDING_ALONE + "|\\p{So})))" + STANDING_ALONE);
+            + "(?=\\h*+(?:$|" + END_OF_A_SENTENCE + "|(?:" + HEART + "|" + FACE + ")" + STANDING_ALONE + "|\\p{IsExtended_Pictographic})))" + STANDING_ALONE);
     private static final Pattern NOT_SAID = Pattern.compile("[^\\p{L}\\p{N}\\s.,;:!?'’\"“”()%£$€&/-]");
     private static final Pattern SPACE_BEFORE_A_MARK = Pattern.compile("\\s+([.,;:!?]+)(?=\\s|$|[\"'’”)])");
     private static final Pattern SENTENCE_OR_CLAUSE_END = Pattern.compile(".*[.!?:;,][\"'’”)]*");
