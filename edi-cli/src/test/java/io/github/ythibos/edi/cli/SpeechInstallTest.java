@@ -109,6 +109,17 @@ class SpeechInstallTest {
     }
 
     @Test
+    void readsTheDeviceOfAProfileWrittenWithWindowsLineEndingsAndTrailingSpaces() throws IOException, InterruptedException {
+        Path checkout = checkoutPinningTheSources();
+        writeTheMachineProfile("speech:\r\n  engine: kokoro\r\n\r\n  device: cuda  \r\nconsole:\r\n  device: cpu\r\n");
+
+        Run installed = install(checkout);
+
+        assertThat(installed.exitCode()).as(installed.output()).isZero();
+        assertThat(speech().resolve("cuda/libcudnn.so.9")).exists();
+    }
+
+    @Test
     void changesNothingOnASecondRun() throws IOException, InterruptedException {
         Path checkout = checkoutPinningTheSources();
         install(checkout);

@@ -44,6 +44,7 @@ speech_device() {
 
 device_named_in() {
   awk '
+    { sub(/\r$/, "") }
     /^speech:/ {
       section = 1
       inline = $0
@@ -59,6 +60,7 @@ device_named_in() {
     function value_of(entry) {
       sub(/^[ \t]*device:[ \t]*/, "", entry)
       sub(/[ \t]*#.*$/, "", entry)
+      sub(/[ \t]+$/, "", entry)
       gsub(/["\047]/, "", entry)
       return entry
     }
