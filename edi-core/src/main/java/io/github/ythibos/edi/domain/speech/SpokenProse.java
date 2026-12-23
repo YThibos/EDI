@@ -16,12 +16,12 @@ final class SpokenProse {
     private static final Pattern ADDRESS = Pattern.compile("<?\\b(?:https?|ftp)://[^\\s<>]*[^\\s<>.,;:!?'\"’”)\\]]>?");
     private static final String PLAIN_WORD = "(?:\\p{L}[\\p{L}\\p{N}]*(?:[-'’][\\p{L}\\p{N}]+)*|\\p{N}+(?:[.,]\\p{N}+)*)";
     private static final Pattern PLAIN_WORDS = Pattern.compile(PLAIN_WORD + "(?: " + PLAIN_WORD + "){0,2}");
-    private static final String PATH_SEGMENT = "(?:\\.{1,3}|[\\w@+-]+(?:\\.[\\w@+-]+)*)";
+    private static final String PATH_SEGMENT = "(?:\\.{0,3}[\\w@+-]+(?:\\.[\\w@+-]+)*|\\.{1,3})";
     private static final Pattern PATH = Pattern.compile("(?<![\\w./\\\\~-])(?:~|[A-Za-z]:)?[/\\\\]?" + PATH_SEGMENT + "(?:[/\\\\]" + PATH_SEGMENT + ")*[/\\\\]?");
     private static final Pattern PATH_FROM_A_ROOT = Pattern.compile("(?:~|\\.{1,2}|[A-Za-z]:)?[/\\\\].*");
-    private static final Pattern FILE_NAME = Pattern.compile(".*\\.\\p{Alpha}\\w{0,5}");
+    private static final Pattern FILE_NAME = Pattern.compile(".*(?:\\.\\p{Alpha}\\w{0,5}|[/\\\\]\\.\\p{Alpha}[\\w.-]*)");
     private static final Pattern EMPHASIS = Pattern.compile("(?<![\\p{L}\\p{N}])(\\*\\*|__|~~|\\*|_)(?=\\S)(.+?)(?<=\\S)\\1(?![\\p{L}\\p{N}])");
-    private static final Pattern EMOTICON = Pattern.compile("(?<![\\p{L}\\p{N}:])(?:[:;=][-^']?[()DPpOo3/\\\\|\\]\\[*]+|<3|\\^_*\\^)(?![\\p{L}\\p{N}])");
+    private static final Pattern EMOTICON = Pattern.compile("(?<![\\p{L}\\p{N}:])(?:[:;=][-^']?[()DPpOo3/\\\\|\\]\\[*]+|<3(?=\\h*+(?:$|[^\\p{L}\\p{N}\\h]))|\\^_*\\^)(?![\\p{L}\\p{N}])");
     private static final Pattern NOT_SAID = Pattern.compile("[^\\p{L}\\p{N}\\s.,;:!?'’\"“”()%£$€&/-]");
     private static final Pattern SPACE_BEFORE_A_MARK = Pattern.compile("\\s+([.,;:!?]+)(?=\\s|$|[\"'’”)])");
     private static final Pattern SENTENCE_OR_CLAUSE_END = Pattern.compile(".*[.!?:;,][\"'’”)]*");

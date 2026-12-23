@@ -112,7 +112,8 @@ class SpokenReplyTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"lantern-core/src/test/java/lantern/LanternClockTest.java", "lantern-core/src/.../Clock.java", "~/lantern/notes", "/var/lantern",
-            "./lamp.sh", "../bell", "docs/lamp.md", "C:\\Lantern\\notes.txt"})
+            "./lamp.sh", "../bell", "docs/lamp.md", "C:\\Lantern\\notes.txt", ".github/workflows/ci.yml", "lantern-core/.gitignore",
+            "~/.lantern/settings.json"})
     void readsAPathAsThePathOnScreen(String path) {
         assertThat(spoken("Fixed in " + path + ", as planned.")).isEqualTo("Fixed in the path on screen, as planned.");
     }
@@ -168,6 +169,11 @@ class SpokenReplyTest {
     @Test
     void dropsEmoticonsAndEmoji() {
         assertThat(spoken("Done :) the lamp is lit ;-) 🎉 and the bell ✅ rang :D <3 ^_^ 👍🏽")).isEqualTo("Done the lamp is lit and the bell rang.");
+    }
+
+    @Test
+    void keepsTheNumberAfterALessThanSign() {
+        assertThat(spoken("It finished in <3 seconds.\nThe lamp is lit <3")).isEqualTo("It finished in 3 seconds. The lamp is lit.");
     }
 
     @Test
