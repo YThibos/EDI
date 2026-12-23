@@ -19,6 +19,7 @@ final class HookCommand implements Callable<Integer> {
     private static final int BLOCKED = 2;
     private static final String GUARD = "pre-tool-use";
     private static final String SESSION_START = "session-start";
+    private static final String USER_PROMPT_SUBMIT = "user-prompt-submit";
     private static final String CORE_UNREACHABLE = "guard.core-unreachable";
     private static final String HOOK_NOT_TAKEN = "hook.not-taken";
 
@@ -33,6 +34,7 @@ final class HookCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
+        keepTheTerminalTitledBySessionName();
         String payload;
         try {
             payload = payload();
@@ -45,6 +47,16 @@ final class HookCommand implements Callable<Integer> {
         } catch (CoreUnavailable | DefaultHomeRefused unavailable) {
             return withoutTheCore(payload, unavailable.getMessage());
         }
+    }
+
+    private void keepTheTerminalTitledBySessionName() {
+        if (isAtWhichTheTerminalIsTitled() && !edi.runsForAWorker()) {
+            TmuxPane.ofEnvironment(edi.environment()).ifPresent(TmuxPane::carrySessionNameAsTerminalTitle);
+        }
+    }
+
+    private boolean isAtWhichTheTerminalIsTitled() {
+        return event.equals(SESSION_START) || event.equals(USER_PROMPT_SUBMIT);
     }
 
     private String payload() throws IOException {
