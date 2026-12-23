@@ -85,6 +85,11 @@ class SpokenReplyTest {
     }
 
     @Test
+    void readsALineThatOpensWithInlineCodeInTripleBackticksAsProse() {
+        assertThat(spoken("```edi up``` brings the lamp up.\nThe bell rang.")).isEqualTo("edi up brings the lamp up. The bell rang.");
+    }
+
+    @Test
     void readsABoxedTopicHeadingAsItsTitleWithoutFrameOrNumber() {
         assertThat(spoken(fenced(boxed("1. THE LANTERN BUILD")) + "\nThe build is green.")).isEqualTo("The lantern build. The build is green.");
     }
