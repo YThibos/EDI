@@ -8,20 +8,18 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
-import ch.qos.logback.classic.LoggerContext;
-
 class CapturedLogsTest {
 
     private static final String LAMP_LOGGERS = "io.github.ythibos.edi.testing.lamps";
     private static final String HORN_LOGGERS = "io.github.ythibos.edi.testing.horns";
 
     @Test
-    void keepsCapturingWhenAnotherTestConfiguresTheLoggingAnew() {
+    void capturesEveryLoggerAtDebugAfterAnOverlappingCaptureCloses() {
         try (CapturedLogs logs = CapturedLogs.ofEveryLogger()) {
-            ((LoggerContext) LoggerFactory.getILoggerFactory()).reset();
-            LoggerFactory.getLogger(CapturedLogsTest.class).info("Fitted the lamp after the reset");
+            CapturedLogs.ofEveryLogger().close();
+            LoggerFactory.getLogger(LAMP_LOGGERS).debug("Trimmed the lamp's wick");
 
-            assertThat(logs.lines()).contains("Fitted the lamp after the reset");
+            assertThat(logs.lines()).contains("Trimmed the lamp's wick");
         }
     }
 

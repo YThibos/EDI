@@ -20,7 +20,6 @@ import org.springframework.boot.diagnostics.FailureAnalyzer;
 import org.springframework.boot.tomcat.servlet.TomcatServletWebServerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.annotation.AnnotationAwareOrderComparator;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.io.support.SpringFactoriesLoader;
@@ -45,7 +44,6 @@ class CorePortTakenAnalyzerTest {
 
     private static FailureAnalysis analysedByTheRegisteredAnalyzers(Throwable failure) {
         return registeredAnalyzers().stream()
-                .sorted(AnnotationAwareOrderComparator.INSTANCE)
                 .map(analyzer -> analyzer.analyze(failure))
                 .filter(Objects::nonNull)
                 .findFirst()

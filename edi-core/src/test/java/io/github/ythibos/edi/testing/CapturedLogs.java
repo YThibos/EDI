@@ -10,9 +10,7 @@ import org.slf4j.LoggerFactory;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.LoggerContext;
 import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.classic.spi.LoggerContextListener;
 import ch.qos.logback.core.AppenderBase;
 
 public final class CapturedLogs implements AutoCloseable {
@@ -20,7 +18,6 @@ public final class CapturedLogs implements AutoCloseable {
     private final List<Logger> listened;
     private final boolean everyLoggerAtDebug;
     private final RecordedLines recorded = new RecordedLines();
-    private final LoggerContextListener reattachedAfterAReset = new ReattachedAfterAReset();
 
     private CapturedLogs(List<Logger> listened, boolean everyLoggerAtDebug) {
         this.listened = listened;
@@ -29,7 +26,6 @@ public final class CapturedLogs implements AutoCloseable {
         if (everyLoggerAtDebug) {
             RootAtDebug.hold();
         }
-        loggerContext().addListener(reattachedAfterAReset);
     }
 
     public static CapturedLogs ofEveryLogger() {
@@ -46,7 +42,6 @@ public final class CapturedLogs implements AutoCloseable {
 
     @Override
     public void close() {
-        loggerContext().removeListener(reattachedAfterAReset);
         listened.forEach(logger -> logger.detachAppender(recorded));
         recorded.stop();
         if (everyLoggerAtDebug) {
@@ -61,10 +56,6 @@ public final class CapturedLogs implements AutoCloseable {
 
     private static Logger rootLogger() {
         return (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME);
-    }
-
-    private static LoggerContext loggerContext() {
-        return rootLogger().getLoggerContext();
     }
 
     private static final class RecordedLines extends AppenderBase<ILoggingEvent> {
@@ -100,43 +91,6 @@ public final class CapturedLogs implements AutoCloseable {
                     rootLogger().setLevel(levelFound);
                 }
             }
-        }
-
-        private static void lowerAgainAfterAReset() {
-            synchronized (LOCK) {
-                if (holders > 0) {
-                    rootLogger().setLevel(Level.DEBUG);
-                }
-            }
-        }
-    }
-
-    @SuppressWarnings("java:S1186") // only a reset detaches the capture; starting, stopping and level changes leave it in place
-    private final class ReattachedAfterAReset implements LoggerContextListener {
-
-        @Override
-        public boolean isResetResistant() {
-            return true;
-        }
-
-        @Override
-        public void onReset(LoggerContext context) {
-            listen();
-            if (everyLoggerAtDebug) {
-                RootAtDebug.lowerAgainAfterAReset();
-            }
-        }
-
-        @Override
-        public void onStart(LoggerContext context) {
-        }
-
-        @Override
-        public void onStop(LoggerContext context) {
-        }
-
-        @Override
-        public void onLevelChange(Logger logger, Level level) {
         }
     }
 }
