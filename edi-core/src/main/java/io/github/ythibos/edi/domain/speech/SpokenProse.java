@@ -21,7 +21,7 @@ final class SpokenProse {
     private static final Pattern PATH_FROM_A_ROOT = Pattern.compile("(?:~|\\.{1,2}|[A-Za-z]:)?[/\\\\].*");
     private static final Pattern FILE_NAME = Pattern.compile(".*(?:\\.\\p{Alpha}\\w{0,5}|[/\\\\]\\.\\p{Alpha}[\\w.-]*)");
     private static final Pattern EMPHASIS = Pattern.compile("(?<![\\p{L}\\p{N}])(\\*\\*|__|~~|\\*|_)(?=\\S)(.+?)(?<=\\S)\\1(?![\\p{L}\\p{N}])");
-    private static final Pattern EMOTICON = Pattern.compile("(?<![\\p{L}\\p{N}:])(?:[:;=][-^']?[()DPpOo3/\\\\|\\]\\[*]+|<3(?=\\h*+(?:$|[^\\p{L}\\p{N}\\h]))|\\^_*\\^)(?![\\p{L}\\p{N}])");
+    private static final Pattern EMOTICON = Pattern.compile("(?<![\\p{L}\\p{N}:])(?:[:;=][-^']?[()DPpOo3/\\\\|\\]\\[*]+|<3(?=\\h*+(?:$|[.,;:!?]|[:;=^<]|\\p{So}))|\\^_*\\^)(?![\\p{L}\\p{N}])");
     private static final Pattern NOT_SAID = Pattern.compile("[^\\p{L}\\p{N}\\s.,;:!?'’\"“”()%£$€&/-]");
     private static final Pattern SPACE_BEFORE_A_MARK = Pattern.compile("\\s+([.,;:!?]+)(?=\\s|$|[\"'’”)])");
     private static final Pattern SENTENCE_OR_CLAUSE_END = Pattern.compile(".*[.!?:;,][\"'’”)]*");

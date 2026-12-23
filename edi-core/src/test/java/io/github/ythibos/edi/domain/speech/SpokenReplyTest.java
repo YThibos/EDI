@@ -173,7 +173,8 @@ class SpokenReplyTest {
 
     @Test
     void keepsTheNumberAfterALessThanSign() {
-        assertThat(spoken("It finished in <3 seconds.\nThe lamp is lit <3")).isEqualTo("It finished in 3 seconds. The lamp is lit.");
+        assertThat(spoken("It finished in <3 seconds.\nOverhead stays <3% now.\nKeep retries (n <3) low.\nThe lamp is lit <3"))
+                .isEqualTo("It finished in 3 seconds. Overhead stays 3% now. Keep retries (n 3) low. The lamp is lit.");
     }
 
     @Test
