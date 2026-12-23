@@ -58,7 +58,7 @@ sealed interface ReplyBlock {
 
         private static final Set<String> DIFF_LANGUAGES = Set.of("diff", "patch");
         private static final Set<String> PLAIN_TEXT_LANGUAGES = Set.of("", "text", "txt", "plain", "plaintext");
-        private static final Pattern DIFF_LINE = Pattern.compile("^(@@ .* @@|diff --git ).*");
+        private static final Pattern DIFF_LINE = Pattern.compile("@@ .* @@|diff --git ");
         private static final Pattern BRACKETS_AND_STATEMENT_PUNCTUATION = Pattern.compile("[{}\\[\\]();,]");
 
         public Fenced {
@@ -77,7 +77,7 @@ sealed interface ReplyBlock {
         }
 
         private boolean isDiff() {
-            return DIFF_LANGUAGES.contains(language) || lines.stream().anyMatch(line -> DIFF_LINE.matcher(line).matches());
+            return DIFF_LANGUAGES.contains(language) || lines.stream().anyMatch(line -> DIFF_LINE.matcher(line).lookingAt());
         }
 
         private boolean isDrawing() {

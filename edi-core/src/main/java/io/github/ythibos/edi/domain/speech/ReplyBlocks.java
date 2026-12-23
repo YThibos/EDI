@@ -13,8 +13,8 @@ import io.github.ythibos.edi.domain.reply.TopicHeading;
 
 final class ReplyBlocks {
 
-    private static final Pattern FENCE_OPENING = Pattern.compile("\\h*(`{3,}|~{3,})\\h*([^`\\h]*).*");
-    private static final Pattern TABLE_DELIMITER_ROW = Pattern.compile("\\h*\\|?\\h*:?-+:?\\h*(\\|\\h*:?-+:?\\h*)*\\|?\\h*");
+    private static final Pattern FENCE_OPENING = Pattern.compile("\\h*+(`{3,}+|~{3,}+)\\h*+([^`\\h]*+).*");
+    private static final Pattern TABLE_DELIMITER_ROW = Pattern.compile("\\h*\\|?\\h*:?-+:?\\h*(?:\\|\\h*:?-+:?\\h*)*+\\|?\\h*");
     private static final Pattern NUMBERED_TITLE = Pattern.compile("([1-9]\\d{0,5})\\.\\h+(.+)");
     private static final String TABLE_CELL_EDGE = "|";
 
