@@ -84,6 +84,10 @@ public final class EdiHome {
         return root.resolve("config").resolve("machine.yaml");
     }
 
+    public Path speech() {
+        return root.resolve("speech");
+    }
+
     public Path dispatchRules() {
         return root.resolve("config").resolve("dispatch-rules.json");
     }

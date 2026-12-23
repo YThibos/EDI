@@ -1,6 +1,6 @@
 # Tools EDI drives
 
-EDI is built only from open-source, standard tools, and drives the external programs below as they are; Claude Code is the only proprietary piece ([open-source-tools](decisions/open-source-tools.md)).
+EDI is built only from open-source, standard tools, and drives the external programs below as they are; Claude Code is the only proprietary piece every machine needs, and NVIDIA's libraries for speech on the graphics card the only optional one ([open-source-tools](decisions/open-source-tools.md)).
 Each program is started only from the adapter that owns it ([ports-and-architecture-rules](decisions/ports-and-architecture-rules.md)), and [docs/verification](verification/) records what was verified on each one and on which version.
 
 | Program | What EDI uses it for | Verified |
@@ -14,6 +14,7 @@ Each program is started only from the adapter that owns it ([ports-and-architect
 | `no-mistakes` | the validation pipeline a ship's worker runs before its draft opens; EDI reads its state and sets its agent's model and effort, the work key of its commits and titles, and the steps its runs skip | [no-mistakes.md](verification/no-mistakes.md) |
 | `lavish-axi` | research boards, read through `lavish-axi poll` | [lavish.md](verification/lavish.md) |
 | `gitleaks` | the publish check's secret scan | - |
+| `curl`, `unzip` | the speech install, which fetches the pinned speech files and takes espeak-ng and the NVIDIA libraries out of their wheels ([speech-install](decisions/speech-install.md)) | - |
 | `powershell.exe`, `cmd.exe` | on WSL, Windows notifications, the Outlook calendar and opening the console in the browser | [windows.md](verification/windows.md) |
 
 The JIRA tracker is reached over its REST API, not through a program ([jira.md](verification/jira.md)).

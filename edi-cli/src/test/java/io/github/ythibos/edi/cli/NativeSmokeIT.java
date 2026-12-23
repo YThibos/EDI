@@ -68,6 +68,8 @@ class NativeSmokeIT {
             claude:
               logins:
                 default: { configDirectory: %s }
+            speech:
+              device: cuda
             """;
     private static final String FIRST_RUN_FINISHED = "{\"hasCompletedOnboarding\": true}";
     private static final String STUB_SPEC = """
@@ -317,6 +319,20 @@ class NativeSmokeIT {
         assertThat(quiet.output()).startsWith("Presence: quiet since ").endsWith(", on request.\n");
         assertThat(shown.output()).contains("\"mode\":\"quiet\"", "\"cause\":\"captain\"");
         assertThat(present.output()).isEqualTo("Presence: present.\n");
+    }
+
+    @Test
+    void theCommandNamesEachSpeechFileThatIsDamagedOrMissingForTheProfilesDevice() throws Exception {
+        Files.createDirectories(home.resolve("speech/kokoro"));
+        Files.writeString(home.resolve("speech/kokoro/voices-v1.0.bin"), "voices");
+        Files.writeString(home.resolve("speech/kokoro/SHA256SUMS"), "0".repeat(64) + "  voices-v1.0.bin\n" + "0".repeat(64) + "  kokoro-v1.0.onnx\n");
+
+        CommandRun check = edi("", "speech", "check");
+
+        assertThat(check.exitCode()).isOne();
+        assertThat(check.output()).contains("Speech files in " + home.resolve("speech") + ", for device cuda:\n",
+                "  Kokoro model and voices: damaged kokoro/voices-v1.0.bin; missing kokoro/kokoro-v1.0.onnx.\n",
+                "  NVIDIA libraries for the graphics card: not installed.\n", "Speech is not ready yet.\n");
     }
 
     @Test

@@ -10,7 +10,8 @@ The Claude Agent SDK runs the same agent loop as Claude Code by starting the Cla
 ## Decision
 
 EDI is built with GraalVM Community Edition, Spring Boot, picocli, SQLite with the Xerial driver, Flyway Community, Jackson, Angular, JUnit, AssertJ, ArchUnit, Maven, Renovate, OWASP Dependency-Check, npm audit, SonarQube Community Build, gitleaks and mise.
-The external programs EDI drives stay as they are: git, tmux, the GitLab and GitHub command-line tools, the validation pipeline, the research-board tool, and Claude Code itself, the only proprietary piece.
+The external programs EDI drives stay as they are: git, tmux, the GitLab and GitHub command-line tools, the validation pipeline, the research-board tool, and Claude Code itself, the only proprietary piece every machine needs.
+The one other proprietary piece is optional: where speech runs on the graphics card, the speech install fetches NVIDIA's CUDA runtime, cuBLAS, cuRAND and cuDNN from NVIDIA's own wheels ([speech-install](speech-install.md)).
 No hosted third-party service is added.
 Node is used only at build time, by the frontend Maven plugin, to compile the console; if structured access to a session's messages is ever needed, Java reads Claude Code's own JSON stream behind the `WorkerRuntime` port ([worker-sessions](worker-sessions.md)).
 
@@ -37,3 +38,4 @@ When a needed capability has no open-source tool, or Claude Code stops offering 
 ## How we got here
 
 - 15/10/2026: the specification set the tool list and kept the rule that tools EDI maintains run on Java and Angular, never Node, after weighing the Agent SDK on the review board.
+- 23/12/2026: speech on the graphics card needs NVIDIA's libraries, which the speech install fetches only where the machine profile asks for the card (EDI-461).

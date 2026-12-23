@@ -59,6 +59,7 @@ import picocli.CommandLine.Spec;
             TrackerCommand.class,
             PresenceCommand.class,
             PersonalityCommand.class,
+            SpeechCommand.class,
             HookCommand.class,
             StatusLineCommand.class,
             PublishCheckCommand.class,

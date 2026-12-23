@@ -22,6 +22,7 @@ import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.speech.SpeechDevice;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
 import io.github.ythibos.edi.domain.validation.ProxySettings;
 import io.github.ythibos.edi.domain.worker.LoginName;
@@ -219,6 +220,21 @@ class MachineProfileTest {
         assertThat(profileOf(ExampleHome.file("config/machine.yaml")).wslDistribution()).isEmpty();
         assertThat(profileOf("console:\n  wslDistribution: \"  \"\n").wslDistribution()).isEmpty();
         assertThat(profileOf("console:\n  wslDistribution: \" Lantern OS \"\n").wslDistribution()).hasValue("Lantern OS");
+    }
+
+    @Test
+    void speaksOnTheProcessorUnlessTheSpeechSectionNamesTheGraphicsCard() throws IOException {
+        assertThat(new MachineProfile(new EdiHome(home.resolve("bare"))).speechDevice()).isEqualTo(SpeechDevice.CPU);
+        assertThat(profileOf(ExampleHome.file("config/machine.yaml")).speechDevice()).isEqualTo(SpeechDevice.CPU);
+        assertThat(profileOf("speech:\n  engine: kokoro\n").speechDevice()).isEqualTo(SpeechDevice.CPU);
+        assertThat(profileOf("speech:\n  device: cuda\n").speechDevice()).isEqualTo(SpeechDevice.CUDA);
+        assertThat(profileOf("speech: { device: cpu }\n").speechDevice()).isEqualTo(SpeechDevice.CPU);
+    }
+
+    @Test
+    void refusesASpeechDeviceSpeechDoesNotRunOn() throws IOException {
+        assertThatThrownBy(profileOf("speech:\n  device: gpu\n")::speechDevice).isInstanceOf(InvalidConfiguration.class)
+                .hasMessageContaining("speech.device holds \"gpu\", which is not a device speech runs on: cpu or cuda.");
     }
 
     @Test

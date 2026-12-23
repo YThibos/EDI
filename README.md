@@ -60,6 +60,8 @@ ops/install.sh
 It also offers, in one root step it names before you confirm it, the worker user `edi-worker`, the group `edi-work` and the workers' service ([configuration](docs/configuration.md#the-worker-user)), and records the commit it built last.
 Make sure `~/.local/bin` is on the `PATH`.
 
+Speech is optional and installed on its own: `ops/speech/install.sh` puts its files in the EDI home, offline too from a bundle `ops/speech/bundle.sh` gathers, and `edi speech check` says what is still missing ([configuration](docs/configuration.md#speech)).
+
 ### Running
 
 ```sh
@@ -72,6 +74,7 @@ edi console                # open the EDI console in the browser, signed in, fro
 edi health                 # check that the core answers and the primary's wake stream is live, and see which user workers launch as
 edi health --metrics       # add the core's own latencies and memory over the last week
 edi rules                  # how often each rule fired over the last week, and which never did
+edi speech check           # which speech files are ready, missing or damaged, and whether the PulseAudio client is installed
 edi down                   # stop the core when no worker runs
 edi update                 # pull the repository, build, test and install it, restart the core, re-read the anchor
 ```
