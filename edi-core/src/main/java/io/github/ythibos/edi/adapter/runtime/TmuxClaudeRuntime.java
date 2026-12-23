@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.ImportRuntimeHints;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.adapter.process.ExternalPrograms;
 import io.github.ythibos.edi.adapter.process.Program;
+import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.adapter.runtime.Tmux.OpenedWindow;
 import io.github.ythibos.edi.adapter.runtime.Tmux.ServerIdentity;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
@@ -100,15 +102,13 @@ public class TmuxClaudeRuntime implements WorkerRuntime {
 
     @Override
     public PaneReading peek(WorkerWindow window) {
-        requireRunning(window);
-        List<String> lines = tmux.visibleLines(window.windowId());
+        List<String> lines = captured(window, tmux::visibleLines);
         return new PaneReading(probe.classify(lines), lines);
     }
 
     @Override
     public List<String> mirror(WorkerWindow window) {
-        requireRunning(window);
-        return tmux.visibleLinesWithColours(window.windowId());
+        return captured(window, tmux::visibleLinesWithColours);
     }
 
     @Override
@@ -172,6 +172,16 @@ public class TmuxClaudeRuntime implements WorkerRuntime {
         }
         return EdiOnThePath.in(System.getenv("PATH")).orElseThrow(() -> new Refusal(Rule.EDI_ON_PATH, "The edi command is on none of the directories of the core's PATH,"
                 + " and a worker's hooks call it by its absolute path; put edi on that PATH or set edi.workers.edi to it."));
+    }
+
+    private List<String> captured(WorkerWindow window, Function<String, List<String>> capture) {
+        requireRunning(window);
+        try {
+            return capture.apply(window.windowId());
+        } catch (ProgramFailure failed) {
+            requireRunning(window);
+            throw failed;
+        }
     }
 
     private void typeIntoTheIdlePrompt(WorkerWindow window, Keystroke.Line line) {

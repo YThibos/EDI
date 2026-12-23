@@ -20,6 +20,12 @@ Each task at work leads with its EDI or JIRA work key, shown once even when the 
 ![The sitrep page in a 1536 by 730 viewport, a laptop screen at 125% scaling](images/sitrep/sitrep-1536x730.webp)
 
 Every time the page shows is in the machine's own time zone, which the core names in the sitrep document, so the page and the command agree whatever zone the browser is in ([time-zones](decisions/time-zones.md)).
+The Fleet view shows how EDI and its workers fare, read again every five seconds, and changes nothing ([console](decisions/console.md)):
+
+- whether the primary session is live and its `edi wait` runs, in red when none runs while a task is in flight;
+- the five-hour and weekly use with their resets and the time of the reading, in grey when that is more than ten minutes ago, and a limit whose reset has passed in grey by itself;
+- a tile per worker with its state, model, effort, context, in amber above 80%, and the last lines of its pane; the title opens the task's Live tab.
+
 The header clock reads as a stardate, such as "SD 2026.295 · 11:14 CEST", and on a screen 350 CSS pixels wide or narrower it keeps only the time.
 
 Each decision card takes an option, the captain's own words, or both, and records them verbatim as the captain's answer; Reconcile asks the primary to re-check the decision against reality instead of answering it ([captain-decisions](decisions/captain-decisions.md)).

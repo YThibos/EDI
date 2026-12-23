@@ -1,4 +1,4 @@
-import { shipMoment, shipTime, stardate } from './stardate';
+import { shipMoment, shipMomentSeenFrom, shipTime, stardate } from './stardate';
 
 const BRUSSELS = 'Europe/Brussels';
 
@@ -32,5 +32,14 @@ describe('stardate', () => {
   it('gives the ship time and the ship moment of a moment', () => {
     expect(shipTime('2026-10-15T05:40:00Z', BRUSSELS)).toBe('07:40 CEST');
     expect(shipMoment('2026-10-15T05:40:00Z', BRUSSELS)).toBe('2026-10-15 07:40 CEST');
+  });
+
+  it('dates a moment only when it is on another day of the machine’s calendar than the one it is seen from', () => {
+    const seenFrom = '2026-10-15T06:17:35Z';
+
+    expect(shipMomentSeenFrom('2026-10-15T05:40:00Z', seenFrom, BRUSSELS)).toBe('07:40 CEST');
+    expect(shipMomentSeenFrom('2026-10-14T22:30:00Z', seenFrom, BRUSSELS)).toBe('00:30 CEST');
+    expect(shipMomentSeenFrom('2026-10-14T21:30:00Z', seenFrom, BRUSSELS)).toBe('2026-10-14 23:30 CEST');
+    expect(shipMomentSeenFrom('2026-10-19T08:00:00Z', seenFrom, BRUSSELS)).toBe('2026-10-19 10:00 CEST');
   });
 });

@@ -50,7 +50,7 @@ class StatusLineText implements TextPresenter<StatusLine> {
                 field("5-hour", limit(session.fiveHourLimit())),
                 field("Week", limit(session.weeklyLimit())),
                 field("Branch", branch(line.branch())),
-                field("Cache", cacheHitRatio(session.tokens()))) + missingWaitMark(line.primaryWait()) + "\n";
+                field("Cache", cacheHitRatio(session.tokens()))) + line.primaryWait().map(StatusLineText::missingWaitMark).orElse("") + "\n";
     }
 
     private static String modelAndEffort(ClaudeSessionStatus session) {

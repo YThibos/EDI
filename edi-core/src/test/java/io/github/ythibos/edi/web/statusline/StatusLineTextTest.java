@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import io.github.ythibos.edi.application.statusline.StatusLine;
 import io.github.ythibos.edi.domain.branch.CheckedOutBranch;
 import io.github.ythibos.edi.domain.primary.PrimaryWait;
+import io.github.ythibos.edi.domain.statusline.ClaudeSessionStatus;
 import io.github.ythibos.edi.testing.ManualClock;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -96,13 +97,20 @@ class StatusLineTextTest {
         assertThat(withoutColours(rendered("without-limits-or-cache.json", Optional.of(CLEAN)))).doesNotContain("Wait");
     }
 
+    @Test
+    void leavesTheWaitOutOfAWorkersLine() {
+        ClaudeSessionStatus session = StatusLinePayload.sessionIn(new JsonMapper().readTree("{}"));
+
+        assertThat(withoutColours(presenter.text(new StatusLine(session, Optional.of(CLEAN), Optional.empty())))).endsWith(" -- Cache: --\n");
+    }
+
     private String rendered(String fixture, Optional<CheckedOutBranch> branch) throws IOException {
         return rendered(fixture, branch, LIVE);
     }
 
     private String rendered(String fixture, Optional<CheckedOutBranch> branch, PrimaryWait wait) throws IOException {
         try (InputStream payload = StatusLineTextTest.class.getResourceAsStream("/statusline/" + fixture)) {
-            return presenter.text(new StatusLine(StatusLinePayload.sessionIn(new JsonMapper().readTree(payload)), branch, wait));
+            return presenter.text(new StatusLine(StatusLinePayload.sessionIn(new JsonMapper().readTree(payload)), branch, Optional.of(wait)));
         }
     }
 

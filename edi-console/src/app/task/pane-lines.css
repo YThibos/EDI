@@ -1,0 +1,25 @@
+:host {
+  display: block;
+  overflow: auto;
+  padding: 10px 12px;
+  background: var(--void);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+
+.sr-pane {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--text);
+  white-space: pre;
+}
+
+.sr-pane__bold {
+  font-weight: 700;
+}
+
+.sr-pane__dim {
+  opacity: 0.65;
+}

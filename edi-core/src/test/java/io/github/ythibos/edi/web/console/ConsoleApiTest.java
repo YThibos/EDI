@@ -567,6 +567,29 @@ class ConsoleApiTest {
     }
 
     @Test
+    void servesTheFleetToTheConsoleAndThePrimaryAndRefusesAWorker() throws Exception {
+        String cookie = signedInCookie();
+        String worker = workerTokenFor("lamp-watch");
+        String line = "{\"cwd\":\"/nonexistent\",\"context_window\":{\"used_percentage\":84.2},\"rate_limits\":{\"five_hour\":{\"used_percentage\":28,\"resets_at\":4102444800}}}";
+        HttpResponse<String> workersLine = send(withToken(worker, "/api/statusline", TEXT).header("Content-Type", JSON).POST(BodyPublishers.ofString(line)));
+        post(withTheHomeToken("/api/statusline", TEXT), line);
+
+        HttpResponse<String> shown = send(withTheCookie("/api/fleet", cookie, JSON).GET());
+        HttpResponse<String> toThePrimary = send(withTheHomeToken("/api/fleet", JSON).GET());
+        HttpResponse<String> toTheWorker = send(withToken(worker, "/api/fleet", JSON).GET());
+        HttpResponse<String> lineFromTheConsole = post(withTheCookie("/api/statusline", cookie).header(CONSOLE_HEADER, "1"), line);
+
+        assertThat(workersLine.statusCode()).isEqualTo(200);
+        assertThat(shown.statusCode()).isEqualTo(200);
+        assertThat(shown.body()).contains("\"worker\":\"lamp-watch#1\"", "\"context\":{\"percentage\":84,\"high\":true}", "\"waitMissing\":",
+                "\"outdated\":false,\"fiveHour\":{\"usedPercentage\":28,\"resetsAt\":\"2100-01-01T00:00:00Z\",\"ended\":false},\"weekly\":null");
+        assertThat(toThePrimary.statusCode()).isEqualTo(200);
+        assertThat(toTheWorker.statusCode()).isEqualTo(403);
+        assertThat(toTheWorker.body()).isEqualTo("The Fleet view is the primary's and the captain's to read; a worker reads its brief and edi inbox.\n");
+        assertThat(lineFromTheConsole.statusCode()).isEqualTo(403);
+    }
+
+    @Test
     void servesATasksDetailToTheConsoleAndThePrimaryAndRefusesAWorker() throws Exception {
         String cookie = signedInCookie();
         String worker = workerTokenFor("lamp-panel");
