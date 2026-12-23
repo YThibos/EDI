@@ -183,6 +183,22 @@ class ClaudeLayerCommandsTest {
     }
 
     @Test
+    void asksTheCoreWhatSpeechStillLacksAndFailsUntilItLacksNothing() {
+        core.answering(409, "Speech is not ready yet.\n");
+        int lacking = edi("", "speech", "check");
+        StubCore.Request asked = core.received();
+        core.answering(200, "Speech has everything it needs.\n");
+        int ready = edi("", "speech", "check");
+
+        assertThat(asked.method()).isEqualTo("GET");
+        assertThat(asked.target()).isEqualTo("/api/speech/check");
+        assertThat(lacking).isOne();
+        assertThat(err).hasToString("Speech is not ready yet.\n");
+        assertThat(ready).isZero();
+        assertThat(out).hasToString("Speech has everything it needs.\n");
+    }
+
+    @Test
     void showsAndSetsThePresence() {
         edi("", "presence");
         StubCore.Request shown = core.received();

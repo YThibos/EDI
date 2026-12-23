@@ -1154,6 +1154,17 @@ class ApiTest {
     }
 
     @Test
+    void checksTheSpeechFilesUnderTheHomesOwnTokenAndToNoWorkerAndFailsWhileTheyAreNotInstalled() throws Exception {
+        HttpResponse<String> check = get("/api/speech/check", TEXT);
+        HttpResponse<String> toAWorker = send(as(workerTokenFor("api-speech"), "/api/speech/check", TEXT).GET());
+
+        assertThat(check.statusCode()).isEqualTo(409);
+        assertThat(check.body()).contains("  Kokoro model and voices: not installed.\n", "  espeak-ng library and data: not installed.\n",
+                "Speech is not ready yet.\n");
+        assertRefusal(toAWorker, 403, "edi speech check runs under the EDI home's own token, in the captain's terminal or the primary session.");
+    }
+
+    @Test
     void listsTheWorkersToThePrimaryAndToNoWorker() throws Exception {
         String worker = workerTokenFor("api-list");
 

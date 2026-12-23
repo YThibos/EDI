@@ -42,3 +42,5 @@ presence:
   calendar: outlook
 console:
   openSitrepAtSessionStart: true
+speech:
+  device: cpu

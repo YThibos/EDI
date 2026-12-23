@@ -6,6 +6,7 @@ edi:
     etc: /etc
     run: /run
     owner: ${user.name}
+    path: ${PATH:}
   workers:
     socket: edi
     claude-home: ${user.home}

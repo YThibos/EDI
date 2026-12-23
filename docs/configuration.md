@@ -16,6 +16,7 @@ Everything that differs between machines or people lives in the EDI home, never 
 | `projects/<name>` | a project's clone, unless its registry entry names another |
 | `worktrees/<project>/<task-id>` | a task's isolated copy |
 | `data/tasks/<task-id>/` | a task's brief and report |
+| `speech/` | the files speech needs, which `ops/speech/install.sh` puts in place (see [Speech](#speech)) |
 | `state/` | the core's port, token, lock, logs and activity ledger, the visor the captain's terminal shows ([core-lifecycle](decisions/core-lifecycle.md)), and the commit the installed build was built from |
 | `.claude/skills/` | the skills `ops/install.sh` links in |
 
@@ -34,6 +35,7 @@ The session-start digest lists any of the machine profile, the personal configur
 - `notify.windowsToast: true` raises Windows notifications while the captain is quiet or away.
 - `presence.calendar: outlook` turns presence quiet during a meeting in the classic Outlook calendar (see [Memory and presence](memory-and-presence.md)).
 - `console.openSitrepAtSessionStart` opens the console's sitrep page in the browser at every new primary session, on by default; `false` switches it off, and `edi up --no-board` switches it off for one start, whatever the profile says (see [The console and research boards](console-and-boards.md)).
+- `speech.device` says whether speech runs on the processor, `cpu`, the default, or on the graphics card, `cuda`, and so whether the speech install puts the NVIDIA libraries in place (see [Speech](#speech)).
 - `console.wslDistribution` names the WSL distribution the core runs in, for the `file://wsl.localhost/<distribution>/<path>` address a step's "copy as address" button copies; without it the console takes WSL's `WSL_DISTRO_NAME`, and with neither it copies the plain Linux `file://<path>` address.
 
 ## The project registry
@@ -81,6 +83,25 @@ When it has put the person in the group, log in again and restart the core with 
 `edi health` says which user the workers launch as.
 Without the entry it says they launch as the same user as the core.
 With it, it reports the user, the group with the person in it and whether the workers' service is installed and running, names what `ops/install.sh` sets up when a part is missing, and says that workers still launch as the core's user.
+
+## Speech
+
+Speech needs files that live in the EDI home's `speech/` directory: the Kokoro model and voices, the espeak-ng library with its data and, on the graphics card, the NVIDIA libraries ONNX Runtime needs ([speech-install](decisions/speech-install.md)).
+
+```yaml
+# config/machine.yaml
+speech:
+  device: cuda
+```
+
+`ops/speech/install.sh` fetches them, checks the SHA-256 of every download against the pins in `ops/speech/downloads.tsv`, and puts them in place; a second run changes nothing, and a part with a damaged file is installed again.
+It needs `curl` and `unzip`, installs no Python, writes nothing outside the EDI home and never runs `sudo`.
+espeak-ng is GPL-3.0-or-later: EDI ships no copy of it, and the install fetches it.
+
+For a machine without the network, `ops/speech/bundle.sh <directory>` gathers every download into that directory on a machine with it; copy the directory over and run `ops/speech/install.sh --bundle <directory>` there, which never touches the network.
+A machine on `cpu` needs no `cuda` directory from the bundle.
+
+`edi speech check` says which parts are ready, not installed, or have damaged or missing files, and whether the PulseAudio client `pacat` is installed; it names `sudo apt install pulseaudio-utils` when it is not, and exits 1 while anything is lacking.
 
 ## Claude logins
 

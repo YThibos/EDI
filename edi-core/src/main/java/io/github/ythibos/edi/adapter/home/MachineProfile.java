@@ -25,6 +25,7 @@ import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.ModelRoster;
 import io.github.ythibos.edi.domain.dispatch.ModelRoster.AllowedModel;
 import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.speech.SpeechDevice;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
 import io.github.ythibos.edi.domain.tracker.Workflow;
 import io.github.ythibos.edi.domain.worker.LoginName;
@@ -42,10 +43,11 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 @RegisterReflectionForBinding({MachineProfile.ProfileDocument.class, MachineProfile.WorkersSection.class, MachineProfile.ModelEntry.class,
     MachineProfile.SupervisionSection.class, MachineProfile.TrackerSection.class, MachineProfile.CredentialsSection.class,
     MachineProfile.TimeSection.class, MachineProfile.MemorySection.class, MachineProfile.NotifySection.class,
-    MachineProfile.PresenceSection.class, MachineProfile.ConsoleSection.class, MachineProfile.ClaudeSection.class, MachineProfile.LoginEntry.class, MachineProfile.ProxySection.class})
+    MachineProfile.PresenceSection.class, MachineProfile.ConsoleSection.class, MachineProfile.ClaudeSection.class, MachineProfile.LoginEntry.class, MachineProfile.ProxySection.class,
+    MachineProfile.SpeechSection.class})
 public class MachineProfile {
 
-    private static final ProfileDocument EMPTY = new ProfileDocument(null, null, null, null, null, null, null, null, null, null, null);
+    private static final ProfileDocument EMPTY = new ProfileDocument(null, null, null, null, null, null, null, null, null, null, null, null);
     private static final String OUTLOOK = "outlook";
     private static final int STARTUP_MEMORY_BUDGET_TOKENS = 18_000;
     private static final String UNNAMED = "this machine";
@@ -147,6 +149,18 @@ public class MachineProfile {
 
     public Optional<ProxySettings> proxy() {
         return Optional.ofNullable(document().proxy()).filter(ProxySection::isNamed).map(ProxySection::settings);
+    }
+
+    public SpeechDevice speechDevice() {
+        SpeechSection speech = Objects.requireNonNullElse(document().speech(), SpeechSection.NONE);
+        if (speech.device() == null) {
+            return SpeechDevice.UNNAMED;
+        }
+        try {
+            return SpeechDevice.named(speech.device().strip());
+        } catch (IllegalArgumentException invalid) {
+            throw new InvalidConfiguration(file, invalid.getMessage());
+        }
     }
 
     public boolean namesATracker() {
@@ -276,7 +290,13 @@ public class MachineProfile {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ProfileDocument(String machine, WorkersSection workers, SupervisionSection supervision, TrackerSection tracker, TimeSection time,
             MemorySection memory, @JsonProperty("notify") NotifySection notifications, PresenceSection presence, ConsoleSection console,
-            ClaudeSection claude, ProxySection proxy) {
+            ClaudeSection claude, ProxySection proxy, SpeechSection speech) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record SpeechSection(String device) {
+
+        static final SpeechSection NONE = new SpeechSection(null);
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
