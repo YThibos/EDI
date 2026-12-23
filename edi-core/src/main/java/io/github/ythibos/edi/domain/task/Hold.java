@@ -31,9 +31,14 @@ public sealed interface Hold {
         return switch (kind) {
             case DEFERRAL -> new Deferral(why, until, since);
             case APPROVAL -> new Approval(why, until, since);
+            case OUTSIDE -> throw new Refusal(Rule.TASK_HOLD, "A wait outside names the person or team it waits on.");
             case DECISION -> throw new Refusal(Rule.TASK_HOLD, "A decision holds its task when it is raised with its card.");
             case OUTAGE -> throw new Refusal(Rule.TASK_HOLD, "An outage entry holds its task when its worker is lost in an outage.");
         };
+    }
+
+    static Hold outside(String party, String why, Instant since) {
+        return new OutsideWait(party, why, since);
     }
 
     record OpenDecision(DecisionNumber number, String title, Instant since) implements Hold {
@@ -106,6 +111,30 @@ public sealed interface Hold {
         @Override
         public String reason() {
             return "waits for the captain's approval: " + asAClause(why);
+        }
+    }
+
+    record OutsideWait(String party, String why, Instant since) implements Hold {
+
+        public OutsideWait {
+            party = statedReason(party, "A wait outside names the person or team it waits on.");
+            why = statedReason(why, "A wait outside says what the task waits for.");
+            Objects.requireNonNull(since, "A wait outside holds its task from the moment it is set.");
+        }
+
+        @Override
+        public HoldKind kind() {
+            return HoldKind.OUTSIDE;
+        }
+
+        @Override
+        public String reason() {
+            return "waits on " + party + ": " + asAClause(why);
+        }
+
+        @Override
+        public HoldUntil until() {
+            return HoldUntil.captainsWord();
         }
     }
 

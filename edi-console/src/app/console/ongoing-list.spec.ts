@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 
 import { OngoingList } from './ongoing-list';
 import { OngoingPlan, OngoingTask } from './sitrep';
+import { ON_A_WORKER } from './sitrep.fixture';
 
 const KEYED_LAMP: OngoingTask = {
   task: 'fit-lamp',
@@ -16,6 +17,7 @@ const KEYED_LAMP: OngoingTask = {
   comingBack: null,
   limitResetsAt: null,
   stoppedOnAnErrorAt: null,
+  waitsOn: ON_A_WORKER,
 };
 
 const PLAN: OngoingPlan = {
@@ -32,6 +34,7 @@ const PLAN: OngoingPlan = {
     { number: 2, task: 'paint-lamp', title: 'Paint the lamp', stage: 'working', ongoing: true, comingBack: null, stoppedOnAnErrorAt: null },
   ],
   next: null,
+  waitsOn: ON_A_WORKER,
 };
 
 const UNKEYED_HORN: OngoingTask = { ...KEYED_LAMP, task: 'tune-horn', key: null, title: 'Tune the horn' };

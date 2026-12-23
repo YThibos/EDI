@@ -3,6 +3,8 @@ package io.github.ythibos.edi.application.fleet;
 import java.util.List;
 import java.util.stream.Stream;
 
+import io.github.ythibos.edi.domain.task.TaskId;
+
 public record WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoard> boards, List<ReadyForReview> reviews,
         List<WorkerQuestion> workerQuestions, List<MergedDeliveryWaiting> mergedDeliveries, List<TicketWaiting> tickets, List<TicketWaiting> quietTickets,
         List<ErrorStoppedWorker> errorStopped) {
@@ -21,6 +23,14 @@ public record WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoar
     public List<StepAfterLandingWaiting> stepsAfterLanding() {
         return Stream.concat(mergedDeliveries.stream().flatMap(merged -> merged.openSteps().stream()),
                 tickets.stream().flatMap(ticket -> ticket.openSteps().stream())).toList();
+    }
+
+    public boolean holdsSomethingOpenOf(TaskId task) {
+        return decisions.stream().anyMatch(open -> open.task().id().equals(task)) || boards.stream().anyMatch(board -> board.task().id().equals(task));
+    }
+
+    public boolean isBeforeTheCaptain(TaskId task) {
+        return holdsSomethingOpenOf(task) || reviews.stream().anyMatch(review -> review.task().id().equals(task));
     }
 
     public int count() {

@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.application.task;
 
 import java.time.Instant;
+import java.util.function.Function;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -32,9 +33,17 @@ public class HoldTask {
     }
 
     public Task hold(TaskReference reference, HoldKind kind, String reason, HoldUntil until, Actor actor) {
+        return held(reference, now -> Hold.setByTheCaptain(kind, reason, until, now), actor);
+    }
+
+    public Task holdOnSomeoneOutside(TaskReference reference, String party, String reason, Actor actor) {
+        return held(reference, now -> Hold.outside(party, reason, now), actor);
+    }
+
+    private Task held(TaskReference reference, Function<Instant, Hold> holdSetAt, Actor actor) {
         return transaction.execute(_ -> {
             Instant now = clock.now();
-            Hold hold = Hold.setByTheCaptain(kind, reason, until, now);
+            Hold hold = holdSetAt.apply(now);
             Task held = tasks.get(reference).held(hold);
             tasks.update(held);
             events.record(new TaskHeld(held.id(), hold), actor, now);

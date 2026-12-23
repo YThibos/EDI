@@ -290,7 +290,11 @@ class ConfirmationText implements TextPresenter<Confirmation> {
 
     private static String held(Held held) {
         Hold hold = held.task().holds().ofKind(held.kind()).orElseThrow();
-        return "Held " + held.task().id() + " (" + hold.kind().word() + ", " + Moments.until(hold.until()) + "): " + hold.why();
+        return "Held " + held.task().id() + " (" + heldAs(hold) + ", " + Moments.until(hold.until()) + "): " + hold.why();
+    }
+
+    private static String heldAs(Hold hold) {
+        return hold instanceof Hold.OutsideWait outside ? "waits on " + outside.party() : hold.kind().word();
     }
 
     private static String released(Task task) {

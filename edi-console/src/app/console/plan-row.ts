@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { OngoingPlan, PlanSlice, WorkerQuestion } from './sitrep';
 import { stoppedOnAnErrorSince } from './error-stop';
 import { toneOf } from './tone';
+import { WaitsOnLabel } from './waits-on';
 import { askedOfMe, questionsByTask } from './worker-questions';
 
 interface SliceQuestion {
@@ -13,7 +14,7 @@ interface SliceQuestion {
 
 @Component({
   selector: 'app-plan-row',
-  imports: [RouterLink],
+  imports: [RouterLink, WaitsOnLabel],
   templateUrl: './plan-row.html',
   styleUrl: './plan-row.css',
 })
