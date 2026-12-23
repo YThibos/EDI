@@ -16,7 +16,7 @@ The speech engine reads about 19 characters a second at speed 1.0, so 600 charac
 | In the reply | Spoken as |
 |---|---|
 | A fenced block of code, commands or configuration | "The code is on screen." |
-| A fenced block that is a diff, by its language or a hunk header | "The diff is on screen." |
+| A fenced block that is a diff, by its language, a hunk header or a `diff --git` line | "The diff is on screen." |
 | A Markdown table | "The table is on screen." |
 | The same one of these three lines again straight after itself | nothing more |
 | A boxed topic heading as `HeadingFrame` draws it, fenced or not | its title in sentence case, without its number |
