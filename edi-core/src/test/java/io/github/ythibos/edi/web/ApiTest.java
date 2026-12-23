@@ -18,6 +18,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -806,6 +807,37 @@ class ApiTest {
         assertThat(answer.path("reason").asString())
                 .isEqualTo("Work is in flight and no wake stream is live: start edi wait --follow alone with the Monitor tool, then stop.");
         assertThat(answer.has("systemMessage")).isFalse();
+    }
+
+    @Test
+    void refusesOnceAReplyToThreeNumberedAsksWithoutTheHeadingsTheCoreRenders() throws Exception {
+        UUID primary = UUID.randomUUID();
+        primaryHook(primary, "session-start", "{\"source\":\"startup\"}");
+        String prompt = "{\"prompt\":\"1. How is the lamp?\\n2. Paint the wall.\\n3. Who keeps the bell?\"}";
+        String unheaded = "{\"stop_hook_active\":false,\"last_assistant_message\":\"All three are done.\"}";
+        primaryHook(primary, "user-prompt-submit", prompt);
+        HttpResponse<String> held = primaryHook(primary, "stop", unheaded);
+        HttpResponse<String> again = primaryHook(primary, "stop", unheaded);
+
+        String headings = post("/api/headings", "{\"titlesByLine\":\"The lamp\\nThe wall\\nThe bell\"}", TEXT).body();
+        primaryHook(primary, "user-prompt-submit", prompt);
+        HttpResponse<String> headed = primaryHook(primary, "stop", new JsonMapper().writeValueAsString(Map.of("last_assistant_message", headings)));
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(new JsonMapper().readTree(held.body()).path("decision").asString()).isEqualTo("block");
+        assertThat(new JsonMapper().readTree(held.body()).path("reason").asString()).contains("edi heading", "edi-reply");
+        assertThat(again.statusCode()).isEqualTo(204);
+        assertThat(headings).contains("║  1. THE LAMP ", "║  3. THE BELL ");
+        assertThat(headed.statusCode()).isEqualTo(204);
+    }
+
+    @Test
+    void rendersOneHeadingWithItsNumberAndRefusesOneWithoutATitle() throws Exception {
+        HttpResponse<String> numbered = post("/api/headings", "{\"title\":\"The lamp\",\"number\":7}", TEXT);
+        HttpResponse<String> untitled = post("/api/headings", "{\"number\":7}", TEXT);
+
+        assertThat(numbered.body()).contains("║  7. THE LAMP ");
+        assertThat(untitled.statusCode()).isEqualTo(400);
     }
 
     @Test

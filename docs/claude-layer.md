@@ -15,7 +15,7 @@ The anchor holds EDI's character, an index of the hard rules by number, the turn
 
 The primary and the workers answer every Claude Code hook through `edi hook <event>` ([worker-sessions](decisions/worker-sessions.md), [primary-anchor-and-skills](decisions/primary-anchor-and-skills.md)).
 The session the captain typed in last is the primary and any other stands by; a call made inside a Claude Code session names it, so a standby session's changes are refused.
-The primary's reply says what its turn changed for the captain and what it needs, the stop hook adds nothing to it ([chat-and-sitrep](decisions/chat-and-sitrep.md)), and its wake stream stays live while work is in flight ([wakes-and-turn-end](decisions/wakes-and-turn-end.md)).
+The primary's reply says what its turn changed for the captain and what it needs, the stop hook adds nothing to it ([chat-and-sitrep](decisions/chat-and-sitrep.md)), a reply to three numbered asks or more stands under the headings `edi heading` renders ([reply-layout](decisions/reply-layout.md)), and its wake stream stays live while work is in flight ([wakes-and-turn-end](decisions/wakes-and-turn-end.md)).
 The wake stream is `edi wait --follow`, which the primary starts alone with Claude Code's Monitor tool, once per session; it prints each wake the moment it is raised and keeps running ([wakes-and-turn-end](decisions/wakes-and-turn-end.md)).
 `edi wait` serves only the primary: the core refuses a second stream while one is live, and `edi wait` refuses to start when its standard output leads nowhere.
 
@@ -68,4 +68,5 @@ Every command the captain types in the primary, such as `/sitrep` or `/quiet`, i
 | [personality](../claude/skills/personality/SKILL.md) | `/personality`, which shows or changes the personality, and keeps, lists or forgets the captain's own exchanges as examples |
 | [edi-personality](../claude/skills/edi-personality/SKILL.md) | the nine personality scales, the captain's own exchanges kept as examples, the address word, the guard rails, the presets and the demo override |
 | [edi-voice](../claude/skills/edi-voice/SKILL.md) | translating internal labels into the captain's words; the register is in the anchor's Voice section |
+| [edi-reply](../claude/skills/edi-reply/SKILL.md) | laying out a reply on several topics: one heading per topic, rendered by `edi heading` |
 | [update](../claude/skills/update/SKILL.md) | updating EDI itself |

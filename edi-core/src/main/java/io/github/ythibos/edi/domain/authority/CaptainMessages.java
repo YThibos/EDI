@@ -27,6 +27,10 @@ public record CaptainMessages(List<CaptainMessage> messages) {
         return messages.stream().filter(TypedMessage.class::isInstance).flatMap(CaptainMessages::citableWordsOf).anyMatch(saying(words));
     }
 
+    public Optional<TypedMessage> lastTyped() {
+        return messages.stream().filter(TypedMessage.class::isInstance).map(TypedMessage.class::cast).max(Comparator.comparingInt(TypedMessage::number));
+    }
+
     public List<DialogAnswer> dialogAnswers() {
         return messages.stream().filter(DialogAnswer.class::isInstance).map(DialogAnswer.class::cast).toList();
     }

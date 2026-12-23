@@ -28,6 +28,8 @@ import io.github.ythibos.edi.domain.primary.SessionProcess;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.Standing;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
+import io.github.ythibos.edi.domain.reply.HeadingFrame;
+import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskKind;
@@ -43,6 +45,9 @@ import io.github.ythibos.edi.testing.WorkerFixtures;
 class PrimaryHooksTest {
 
     private static final StatusKey LAMP_CHOICE = new StatusKey("lamp-choice");
+    private static final String THREE_NUMBERED_ASKS = "1. How is the lamp?\n2. Paint the wall.\n3. Who keeps the bell?";
+    private static final Reply UNHEADED = new Reply("The lamp burns, the wall is painted and the keeper has the bell.");
+    private static final Reply HEADED = new Reply(HeadingFrame.TOP + "\n║  1. THE LAMP\n" + HeadingFrame.BOTTOM + "\nIt burns.");
 
     @RegisterExtension
     private final TestProcesses processes = new TestProcesses();
@@ -115,9 +120,9 @@ class PrimaryHooksTest {
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
         home.primaryHooks().promptSubmitted(primary, "How is the lamp?");
 
-        TurnEnd blind = home.primaryHooks().stopping(primary);
+        TurnEnd blind = home.primaryHooks().stopping(primary, UNHEADED);
         streamIn(primary, home.processes().ownId(), true);
-        TurnEnd streaming = home.primaryHooks().stopping(primary);
+        TurnEnd streaming = home.primaryHooks().stopping(primary, UNHEADED);
 
         assertThat(blind).isEqualTo(TurnEnd.STARTS_THE_WAIT);
         assertThat(blind.instruction()).isEqualTo("Work is in flight and no wake stream is live: start edi wait --follow alone with the Monitor tool, then stop.");
@@ -134,9 +139,9 @@ class PrimaryHooksTest {
         home.recordStatus().report(worker.id(), StatusState.NEEDS_DECISION, LAMP_CHOICE, null, "Brass or oil?");
         recordAnAnswerThatNeverReachedTheWorker(home.raiseDecision().raise(TaskReference.parse("fit-lamp"), Cards.card("Brass or oil?"), Actor.PRIMARY));
 
-        TurnEnd held = home.primaryHooks().stopping(primary);
+        TurnEnd held = home.primaryHooks().stopping(primary, UNHEADED);
         home.steerWorker().steer(TaskReference.parse("fit-lamp"), "Use the oil lamp.", LAMP_CHOICE, Actor.PRIMARY);
-        TurnEnd carried = home.primaryHooks().stopping(primary);
+        TurnEnd carried = home.primaryHooks().stopping(primary, UNHEADED);
 
         assertThat(held).isEqualTo(TurnEnd.CARRIES_THE_ANSWERS);
         assertThat(home.undeliveredAnswers().waiting()).isEmpty();
@@ -157,7 +162,7 @@ class PrimaryHooksTest {
         home.clock().advance(Duration.ofMinutes(5));
         recordAnAnswerThatNeverReachedTheWorker(raised);
 
-        assertThat(home.primaryHooks().stopping(primary)).isEqualTo(TurnEnd.ENDS);
+        assertThat(home.primaryHooks().stopping(primary, UNHEADED)).isEqualTo(TurnEnd.ENDS);
     }
 
     @Test
@@ -181,7 +186,7 @@ class PrimaryHooksTest {
         assertThat(following).isEqualTo(new PrimaryWait(PrimaryWait.Sighting.FOLLOWING, started, 1));
         assertThat(afterItDied).isEqualTo(new PrimaryWait(PrimaryWait.Sighting.MISSING, null, 1));
         assertThat(afterItDied.needsAWait()).isTrue();
-        assertThat(home.primaryHooks().stopping(primary)).isEqualTo(TurnEnd.STARTS_THE_WAIT);
+        assertThat(home.primaryHooks().stopping(primary, UNHEADED)).isEqualTo(TurnEnd.STARTS_THE_WAIT);
     }
 
     @Test
@@ -205,11 +210,11 @@ class PrimaryHooksTest {
         home.primaryHooks().promptSubmitted(standby, "<task-notification>done</task-notification>");
         home.primaryHooks().promptSubmitted(primary, "How is the lamp?");
 
-        assertThat(home.primaryHooks().stopping(standby)).isEqualTo(TurnEnd.ENDS);
+        assertThat(home.primaryHooks().stopping(standby, UNHEADED)).isEqualTo(TurnEnd.ENDS);
         for (int block = 0; block < 3; block++) {
-            assertThat(home.primaryHooks().stopping(primary)).isEqualTo(TurnEnd.STARTS_THE_WAIT);
+            assertThat(home.primaryHooks().stopping(primary, UNHEADED)).isEqualTo(TurnEnd.STARTS_THE_WAIT);
         }
-        assertThat(home.primaryHooks().stopping(primary)).isEqualTo(TurnEnd.ENDS);
+        assertThat(home.primaryHooks().stopping(primary, UNHEADED)).isEqualTo(TurnEnd.ENDS);
     }
 
     @Test
@@ -243,7 +248,7 @@ class PrimaryHooksTest {
         home.addTask().add(Intakes.ship("fit-bell", "Fit the brass bell"), Actor.PRIMARY);
         home.raiseDecision().raise(TaskReference.parse("fit-bell"), Cards.card("Which bell?"), Actor.PRIMARY);
 
-        assertThat(home.primaryHooks().stopping(primary)).isEqualTo(TurnEnd.ENDS);
+        assertThat(home.primaryHooks().stopping(primary, UNHEADED)).isEqualTo(TurnEnd.ENDS);
     }
 
     @Test
@@ -252,7 +257,51 @@ class PrimaryHooksTest {
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
         home.primaryHooks().promptSubmitted(primary, "How does the lamp work?");
 
-        assertThat(home.primaryHooks().stopping(primary)).isEqualTo(TurnEnd.ENDS);
+        assertThat(home.primaryHooks().stopping(primary, UNHEADED)).isEqualTo(TurnEnd.ENDS);
+    }
+
+    @Test
+    void holdsAReplyWithoutHeadingsToThreeNumberedAsksOnceInItsTurn() {
+        UUID primary = primaryPromptedWith(THREE_NUMBERED_ASKS);
+
+        TurnEnd held = home.primaryHooks().stopping(primary, UNHEADED);
+
+        assertThat(held).isEqualTo(TurnEnd.LAYS_OUT_THE_REPLY);
+        assertThat(held.instruction()).contains("edi heading", "edi-reply");
+        assertThat(home.primaryHooks().stopping(primary, UNHEADED)).isEqualTo(TurnEnd.ENDS);
+        assertThat(home.ruleReport().since(TestHome.START).fired()).extracting(fired -> fired.rule()).containsExactly("hook.reply-without-headings");
+    }
+
+    @Test
+    void endsATurnWhoseReplyToThreeNumberedAsksHoldsARenderedHeading() {
+        assertThat(home.primaryHooks().stopping(primaryPromptedWith(THREE_NUMBERED_ASKS), HEADED)).isEqualTo(TurnEnd.ENDS);
+    }
+
+    @Test
+    void asksForNoHeadingsInTheTurnOfAWakeThatFollowsNumberedAsks() {
+        UUID primary = primaryPromptedWith(THREE_NUMBERED_ASKS);
+        home.primaryHooks().stopping(primary, HEADED);
+        home.clock().advance(Duration.ofMinutes(1));
+        home.primaryHooks().promptSubmitted(primary, "<task-notification>fit-lamp#1 is done</task-notification>");
+
+        assertThat(home.primaryHooks().stopping(primary, UNHEADED)).isEqualTo(TurnEnd.ENDS);
+    }
+
+    @Test
+    void readsOnlyTheCaptainsLastMessageForNumberedAsks() {
+        UUID primary = primaryPromptedWith(THREE_NUMBERED_ASKS);
+        home.primaryHooks().stopping(primary, HEADED);
+        home.clock().advance(Duration.ofMinutes(1));
+        home.primaryHooks().promptSubmitted(primary, "And the horn?");
+
+        assertThat(home.primaryHooks().stopping(primary, UNHEADED)).isEqualTo(TurnEnd.ENDS);
+    }
+
+    private UUID primaryPromptedWith(String message) {
+        UUID primary = UUID.randomUUID();
+        home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
+        home.primaryHooks().promptSubmitted(primary, message);
+        return primary;
     }
 
     private void recordAnAnswerThatNeverReachedTheWorker(DecisionNumber number) {

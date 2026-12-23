@@ -60,6 +60,7 @@ import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.StageTrigger.RequestMerged;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -680,7 +681,7 @@ class DecisionsAndReportingTest {
             home.addTask().add(ship("fit-lamp", "Fit the brass lamp"), Actor.PRIMARY);
             home.raiseDecision().raise(TaskReference.parse("fit-lamp"), card("Which lamp?"), Actor.PRIMARY);
 
-            assertThat(home.primaryHooks().stopping(primary)).isEqualTo(TurnEnd.ENDS);
+            assertThat(home.primaryHooks().stopping(primary, new Reply("The lamp burns."))).isEqualTo(TurnEnd.ENDS);
         }
     }
 

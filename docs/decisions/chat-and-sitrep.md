@@ -14,11 +14,11 @@ Of the return brief he said: "I am \"away\" quite often. And I'm not changing th
 
 ## Decision
 
-The Stop hook prints nothing at the end of a turn, in any presence, whatever the turn raised; it still holds the stop for an answer that has not reached its worker and while work is in flight without a live wake stream ([wakes-and-turn-end](wakes-and-turn-end.md)).
+The Stop hook prints nothing at the end of a turn, in any presence, whatever the turn raised; it still holds the stop for an answer that has not reached its worker, while work is in flight without a live wake stream ([wakes-and-turn-end](wakes-and-turn-end.md)), and once for a reply to three asks or more numbered in rising order without its headings ([reply-layout](reply-layout.md)).
 The captain's typed message after quiet or away returns the presence to present and carries no brief and no instruction to show one (`ChangePresence.captainTypedAt`).
 The primary says in its own words, in the reply, what the turn changed for the captain and what it needs from him (I-21), and says a failure or blocker in the reply of the turn that meets it; nothing makes it list every open entry.
 Every open decision stays before the captain until it is answered on the sitrep page and in `edi sitrep` (I-19).
-`edi report`, `POST /api/report`, `TurnReport`, `TurnReportPresenter`, `TurnReports`, `Reply`, `DecisionShowing`, `ReturnBrief`, `ReturnBriefQuery` and `ReturnBriefText` are removed, with everything only they read: the reminder, round and changing-again lines of the decision zone, a worker question's escalation, `ReachesTheCaptain`, and the turn's event mark and report moments on `primary_session`.
+`edi report`, `POST /api/report`, `TurnReport`, `TurnReportPresenter`, `TurnReports`, the turn report's own `Reply` in `web.report`, `DecisionShowing`, `ReturnBrief`, `ReturnBriefQuery` and `ReturnBriefText` are removed, with everything only they read: the reminder, round and changing-again lines of the decision zone, a worker question's escalation, `ReachesTheCaptain`, and the turn's event mark and report moments on `primary_session`.
 `edi turn`, `POST /api/turn` and `turn_item` are removed with the sitrep's done and next sections, and with them the turn's rewording of a task's title, state and projects: `edi sitrep` shows what waits on the captain and what is being built, nothing about the last turn ([captain-report](captain-report.md)).
 Migration `V50` drops `unbriefed_absence`, `turn_item` and those `primary_session` columns.
 `GET /api/report` renders the sitrep and records the captain's last look when it is shown in a turn the captain typed (`PrimaryHooks.sitrepShown`).
@@ -40,7 +40,7 @@ With the box gone, nothing told the primary to record a turn's items, so the sit
 ## Consequences
 
 - Good: the chat holds the conversation alone, and the sitrep page and `edi sitrep` are the one place the captain reads what waits on him.
-- Good: a turn ends without a rendered report, so no stop waits on one and no reply is checked against one.
+- Good: a turn ends without a rendered report, so no stop waits on one and no reply is checked against one; a reply is read only for its headings.
 - Good: no command, endpoint or table records a turn's items, so nothing is kept alive for a section the captain does not read.
 - Bad: a decision the primary raises reaches a present captain only through its reply and the sitrep page, so a reply that leaves it out leaves him to find it there.
 - Bad: what a turn did lives only in its reply; the sitrep cannot show it again later.
@@ -57,3 +57,4 @@ When the captain misses a decision or a failure he would have read in the chat, 
 - 16/11/2026: the hook began showing the turn report once as its own message, leaving it out when the reply named every item (EDI-292).
 - 09/12/2026: the captain had the box and the brief removed, since the sitrep page made them obsolete; this record replaced the turn report's own record and the return brief's part of [presence](presence.md), and overtook a smaller box (EDI-91) and a new stop hook rule (EDI-92) (EDI-385).
 - 15/12/2026: the captain answered D187 and had `edi turn`, `POST /api/turn`, `turn_item` and the sitrep's done and next sections removed, since nothing asked for the items any more (EDI-385).
+- 23/12/2026: the stop hook began holding a stop once for a reply that lacks its headings (EDI-266).

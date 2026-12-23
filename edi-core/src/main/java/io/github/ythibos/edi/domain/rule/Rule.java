@@ -30,6 +30,7 @@ public enum Rule {
     CORE_UNREACHABLE(RuleArea.GUARD, "A tool call the guard cannot check is refused, except the plain edi calls, dialogs and file writes that bring the core back."),
     STOP_WITH_UNREAD_INBOX(RuleArea.HOOK, "A worker does not stop while a message in its inbox is unread."),
     TURN_END_WITH_WORK_PENDING(RuleArea.HOOK, "The primary's turn does not end while a wake or its own work is pending."),
+    REPLY_WITHOUT_HEADINGS(RuleArea.HOOK, "A reply to three asks or more numbered in rising order stands under rendered headings, one per topic."),
     HOOK_NOT_TAKEN(RuleArea.HOOK, "A hook the core cannot take is reported to Claude Code, never dropped in silence."),
     API_TOKEN(RuleArea.ACCESS, "Only the home token, a live worker's token, a reviewing reviewer's token or a console session reaches the core's API."),
     REVIEWER_REACH(RuleArea.ACCESS, "A reviewer's token reaches only its own hooks and its review report."),
