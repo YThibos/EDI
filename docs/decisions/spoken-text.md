@@ -23,7 +23,7 @@ The speech engine reads about 19 characters a second at speed 1.0, so 600 charac
 | A link or an image | its text |
 | A bare address | "the link on screen" |
 | A path, from a root, with two separators or ending in a file name | "the path on screen" |
-| Inline code | its words when they are one to three plain words, "the link on screen" or "the path on screen" when it is one, otherwise "the name on screen" |
+| Inline code | its words when they are one to three plain words or numbers, "the link on screen" or "the path on screen" when it is one, otherwise "the name on screen" |
 | Emphasis, list, task, quote and heading marks, and rules | dropped, the words kept |
 | Emoticons, emoji and other symbols | dropped |
 | A fenced drawing: a block with no language or a plain-text one, and no diff, that holds no letter or digit, or more lines mostly of marks than lines mostly of letters and digits, box-drawing characters counting as marks and brackets, semicolons and commas counting as neither | dropped |

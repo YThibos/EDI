@@ -129,6 +129,8 @@ class SpokenReplyTest {
             "LAMP-120|LAMP-120",
             "feature/LAMP-1|the name on screen",
             "edi heading|edi heading",
+            "600|600",
+            "0.9|0.9",
             "lamp/notes.md|the path on screen",
             "https://example.org/lamp|the link on screen",
             "edi task show lamp-1 --json|the name on screen",

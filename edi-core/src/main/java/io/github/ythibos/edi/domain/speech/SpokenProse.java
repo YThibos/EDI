@@ -14,7 +14,7 @@ final class SpokenProse {
     private static final Pattern LINK = Pattern.compile("!?\\[([^\\]]*)]\\([^)\\s]*(?:\\h+\"[^\"]*\")?\\)");
     private static final Pattern INLINE_CODE = Pattern.compile("(`+)(.+?)\\1");
     private static final Pattern ADDRESS = Pattern.compile("<?\\b(?:https?|ftp)://[^\\s<>]*[^\\s<>.,;:!?'\"’”)\\]]>?");
-    private static final String PLAIN_WORD = "\\p{L}[\\p{L}\\p{N}]*(?:[-'’][\\p{L}\\p{N}]+)*";
+    private static final String PLAIN_WORD = "(?:\\p{L}[\\p{L}\\p{N}]*(?:[-'’][\\p{L}\\p{N}]+)*|\\p{N}+(?:[.,]\\p{N}+)*)";
     private static final Pattern PLAIN_WORDS = Pattern.compile(PLAIN_WORD + "(?: " + PLAIN_WORD + "){0,2}");
     private static final String PATH_SEGMENT = "(?:\\.{1,3}|[\\w@+-]+(?:\\.[\\w@+-]+)*)";
     private static final Pattern PATH = Pattern.compile("(?<![\\w./\\\\~-])(?:~|[A-Za-z]:)?[/\\\\]?" + PATH_SEGMENT + "(?:[/\\\\]" + PATH_SEGMENT + ")*[/\\\\]?");
