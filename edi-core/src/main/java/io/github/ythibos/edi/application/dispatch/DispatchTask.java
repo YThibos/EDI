@@ -19,6 +19,7 @@ import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.authority.CaptainsWordEvidence;
 import io.github.ythibos.edi.application.delivery.CloneRefreshes;
 import io.github.ythibos.edi.application.port.Clock;
+import io.github.ythibos.edi.application.validation.ValidationServiceProxyGuard;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
@@ -61,14 +62,15 @@ public class DispatchTask {
     private final CloneRefreshes refreshes;
     private final ResearchBeforeImplementation research;
     private final AwayLimit awayLimit;
+    private final ValidationServiceProxyGuard serviceProxies;
     private final CaptainsWordEvidence captainsWord;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public DispatchTask(TaskStore tasks, DispatchStore dispatches, TaskBranches branches, PrimaryTaskStore primaryTasks, PlanStore plans, EventLog events,
             ProjectRegistry registry, MachineProfile machine, DispatchRulesFile rulesFile, WorkerPlaces places, LaunchWorker launcher,
-            CloneRefreshes refreshes, ResearchBeforeImplementation research, AwayLimit awayLimit, CaptainsWordEvidence captainsWord, Clock clock,
-            TransactionTemplate transaction) {
+            CloneRefreshes refreshes, ResearchBeforeImplementation research, AwayLimit awayLimit, ValidationServiceProxyGuard serviceProxies, CaptainsWordEvidence captainsWord,
+            Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.dispatches = dispatches;
         this.branches = branches;
@@ -83,6 +85,7 @@ public class DispatchTask {
         this.refreshes = refreshes;
         this.research = research;
         this.awayLimit = awayLimit;
+        this.serviceProxies = serviceProxies;
         this.captainsWord = captainsWord;
         this.clock = clock;
         this.transaction = transaction;
@@ -138,7 +141,7 @@ public class DispatchTask {
                 .map(redone -> redispatch(redone, project, category, request, captainsOverride))
                 .orElseGet(() -> firstDispatch(task, project, category, request, captainsOverride));
         places.requireNoLiveWorker(task.id());
-        return new Dispatching(dispatch, places.roomOn(project), researchFirstFor(task, earlier.isPresent(), rules, category, request),
+        return new Dispatching(task, project, dispatch, places.roomOn(project), researchFirstFor(task, earlier.isPresent(), rules, category, request),
                 liftByItsPlan.map(PlanLift::plan));
     }
 
@@ -238,6 +241,7 @@ public class DispatchTask {
     }
 
     private DispatchOutcome carriedOut(Dispatching dispatching, Actor actor) {
+        serviceProxies.requireAgreementFor(dispatching.task(), dispatching.project());
         launcher.requireABriefWithinItsLength(dispatching.dispatch());
         launcher.requireAReadyLoginFor(dispatching.room().project());
         refreshes.requireFresh(dispatching.room().project());
@@ -287,7 +291,8 @@ public class DispatchTask {
         });
     }
 
-    private record Dispatching(Dispatch dispatch, ProjectRoom room, ResearchFirst researchFirst, Optional<WorkKey> liftingPlan) {
+    private record Dispatching(Task task, ProjectEntry project, Dispatch dispatch, ProjectRoom room, ResearchFirst researchFirst,
+            Optional<WorkKey> liftingPlan) {
     }
 
     private record PlanLift(WorkKey plan, CaptainOverride override) {

@@ -74,6 +74,7 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         lines.addAll(sitrepOf(digest.sitrep()));
         lines.addAll(memoryOf(digest.memory(), digest.workarounds()));
         lines.addAll(setupOf(digest.missingFromTheHome()));
+        lines.addAll(digest.validationService());
         lines.addAll(limitStop(digest.previousLimitStop()));
         lines.addAll(waitingOnTheCaptain(digest.fleet()));
         lines.addAll(atWork(digest.fleet()));

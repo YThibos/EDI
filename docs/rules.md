@@ -66,6 +66,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `dispatch.research-first` | `ResearchBeforeImplementation` | Implementation after research waits for the research's written plan. |
 | `dispatch.craft-rules` | `GatherBriefFacts` | A project that follows the craft rules gets them in every brief. |
 | `dispatch.brief-length` | `BriefLength` | A brief stays within its line budget. |
+| `dispatch.validation-service-proxy` | `ValidationServiceProxyGuard` | A ship is dispatched only while the validation service runs with the proxy settings of this machine. |
 | `dispatch.clone-current` | `CloneRefreshes` | Follow-up work starts from a clone that holds the merge it follows. |
 | `worker.live` | `Worker`, `WorkerLookup` | A command reaches only a known worker that is not retired. |
 | `worker.one-worker-per-task` | `DispatchTask`, `WorkerPlaces` | One worker serves a task at a time. |
