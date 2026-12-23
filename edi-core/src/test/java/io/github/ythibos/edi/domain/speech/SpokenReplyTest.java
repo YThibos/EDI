@@ -168,7 +168,7 @@ class SpokenReplyTest {
 
     @Test
     void dropsEmoticonsAndEmoji() {
-        assertThat(spoken("Done :) the lamp is lit ;-) 🎉 and the bell ✅ rang :D <3 ^_^ 👍🏽")).isEqualTo("Done the lamp is lit and the bell rang.");
+        assertThat(spoken("Done :) the lamp is lit ;-) 🎉 and the bell ✅ rang :D <3 ^_^ 👍🏽\nThanks <3 :) so cute :3")).isEqualTo("Done the lamp is lit and the bell rang. Thanks so cute.");
     }
 
     @Test
@@ -180,9 +180,10 @@ class SpokenReplyTest {
                 p99 stays <3.5 ms now.
                 Keep it under <3,000 rows.
                 Set retries =3 now.
+                Done in <3:30 min.
                 The lamp is lit <3"""))
                 .isEqualTo("It finished in 3 seconds. Overhead stays 3% now. Keep retries (n 3) low. p99 stays 3.5 ms now. Keep it under 3,000 rows. "
-                        + "Set retries 3 now. The lamp is lit.");
+                        + "Set retries 3 now. Done in 3:30 min. The lamp is lit.");
     }
 
     @Test
