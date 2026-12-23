@@ -75,6 +75,7 @@ class ConsoleApiTest {
     private static final String JSON = "application/json";
     private static final String CONSOLE_HEADER = "X-EDI-Console";
     private static final int PNG_WIDTH_OFFSET = 16;
+    private static final String WEB_LOGGERS = "io.github.ythibos.edi.web";
 
     @TempDir
     private static Path home;
@@ -209,7 +210,7 @@ class ConsoleApiTest {
 
         HttpResponse<String> answered;
         List<String> logged;
-        try (CapturedLogs logs = CapturedLogs.ofEveryLogger()) {
+        try (CapturedLogs logs = CapturedLogs.ofTheLoggersUnder(WEB_LOGGERS)) {
             answered = send(withTheCookie("/api/decisions/" + number + "/answer", replaced).header(CONSOLE_HEADER, "1").header("Content-Type", JSON)
                     .POST(BodyPublishers.ofString("{\"option\":\"A\",\"text\":\"A: LED\"}")));
             logged = logs.lines();
@@ -242,7 +243,7 @@ class ConsoleApiTest {
         String answer = "{\"option\":\"A\",\"text\":\"A: LED\"}";
 
         List<String> logged;
-        try (CapturedLogs logs = CapturedLogs.ofEveryLogger()) {
+        try (CapturedLogs logs = CapturedLogs.ofTheLoggersUnder(WEB_LOGGERS)) {
             sendAnswer(number, cookie, answer);
             sendAnswer(number, cookie, answer);
             logged = logs.lines();
@@ -260,7 +261,7 @@ class ConsoleApiTest {
         String number = raisedDecision("console-logged-words");
 
         List<String> logged;
-        try (CapturedLogs logs = CapturedLogs.ofEveryLogger()) {
+        try (CapturedLogs logs = CapturedLogs.ofTheLoggersUnder(WEB_LOGGERS)) {
             sendAnswer(number, cookie, "{\"option\":null,\"text\":\"Neither, keep the old lamp\"}");
             logged = logs.lines();
         }
