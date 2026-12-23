@@ -172,9 +172,17 @@ class SpokenReplyTest {
     }
 
     @Test
-    void keepsTheNumberAfterALessThanSign() {
-        assertThat(spoken("It finished in <3 seconds.\nOverhead stays <3% now.\nKeep retries (n <3) low.\nThe lamp is lit <3"))
-                .isEqualTo("It finished in 3 seconds. Overhead stays 3% now. Keep retries (n 3) low. The lamp is lit.");
+    void keepsANumberThatOnlyLooksLikeAnEmoticon() {
+        assertThat(spoken("""
+                It finished in <3 seconds.
+                Overhead stays <3% now.
+                Keep retries (n <3) low.
+                p99 stays <3.5 ms now.
+                Keep it under <3,000 rows.
+                Set retries =3 now.
+                The lamp is lit <3"""))
+                .isEqualTo("It finished in 3 seconds. Overhead stays 3% now. Keep retries (n 3) low. p99 stays 3.5 ms now. Keep it under 3,000 rows. "
+                        + "Set retries 3 now. The lamp is lit.");
     }
 
     @Test
