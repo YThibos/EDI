@@ -81,7 +81,7 @@ class SpokenReplyTest {
 
     @Test
     void closesAFenceOnlyWithAsLongAFenceOfItsOwnMark() {
-        assertThat(spoken("````markdown\n```sh\nedi up\n```\n````\nDone.")).isEqualTo("The code is on screen. Done.");
+        assertThat(spoken("````markdown\n```sh\nedi up\nedi lamp light\nedi bell ring\n```\n````\nDone.")).isEqualTo("The code is on screen. Done.");
     }
 
     @Test
@@ -127,6 +127,7 @@ class SpokenReplyTest {
     @CsvSource(delimiter = '|', value = {
             "LanternClockTest|LanternClockTest",
             "LAMP-120|LAMP-120",
+            "feature/LAMP-1|the name on screen",
             "edi heading|edi heading",
             "lamp/notes.md|the path on screen",
             "https://example.org/lamp|the link on screen",
@@ -135,6 +136,11 @@ class SpokenReplyTest {
             "Lamp.light()|the name on screen"})
     void readsInlineCodeAsItsWordWhenItIsAPlainWord(String code, String read) {
         assertThat(spoken("It is `" + code + "` now.")).isEqualTo("It is " + read + " now.");
+    }
+
+    @Test
+    void keepsTheSpaceBeforeADotfile() {
+        assertThat(spoken("Add it to .gitignore and set .env, then run it .")).isEqualTo("Add it to .gitignore and set .env, then run it.");
     }
 
     @Test
@@ -165,6 +171,28 @@ class SpokenReplyTest {
     @Test
     void dropsAsciiArt() {
         assertThat(spoken("The lamp.\n```\n  /\\_/\\\n ( o.o )\n  > ^ <\n```\n¯\\_(°_°)_/¯\n```\n┌──────┐\n│ lamp │\n└──────┘\n```\nThe bell.")).isEqualTo("The lamp. The bell.");
+    }
+
+    @Test
+    void dropsAsciiArtWithAShortCaption() {
+        assertThat(spoken("The lamp.\n```\n  /\\_/\\\n ( o.o ) lamp\n  > ^ <\n```\nThe bell.")).isEqualTo("The lamp. The bell.");
+    }
+
+    @Test
+    void namesADirectoryTreeAsCode() {
+        assertThat(spoken("```\nlantern\n├── src\n│   └── main\n└── pom.xml\n```")).isEqualTo("The code is on screen.");
+    }
+
+    @Test
+    void namesBorderedOutputWithRowsOfWordsAsCode() {
+        assertThat(spoken("""
+                ```
+                ┌─────────────────┐
+                │ lamp   lit      │
+                │ bell   rung     │
+                │ horn   waiting  │
+                └─────────────────┘
+                ```""")).isEqualTo("The code is on screen.");
     }
 
     @Test

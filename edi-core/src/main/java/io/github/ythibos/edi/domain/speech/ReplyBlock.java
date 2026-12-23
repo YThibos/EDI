@@ -1,8 +1,12 @@
 package io.github.ythibos.edi.domain.speech;
 
-import java.lang.Character.UnicodeBlock;
+import static java.util.function.Predicate.not;
+import static java.util.stream.Collectors.counting;
+import static java.util.stream.Collectors.partitioningBy;
+
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -53,7 +57,6 @@ sealed interface ReplyBlock {
     record Fenced(String language, List<String> lines) implements ReplyBlock {
 
         private static final Set<String> DIFF_LANGUAGES = Set.of("diff", "patch");
-        private static final int MOST_VISIBLE_CHARACTERS_PER_LETTER_IN_CODE = 4;
         private static final Pattern DIFF_LINE = Pattern.compile("^(@@ .* @@|diff --git ).*");
 
         public Fenced {
@@ -69,22 +72,22 @@ sealed interface ReplyBlock {
         }
 
         private boolean isDrawing() {
-            return lines.stream().anyMatch(Fenced::holdsADrawingCharacter) || isMostlyMarks();
+            return lines.stream().noneMatch(Fenced::holdsALetterOrDigit) || isMostlyDrawingLines();
         }
 
-        private static boolean holdsADrawingCharacter(String line) {
-            return line.codePoints().anyMatch(Fenced::isDrawingCharacter);
+        private static boolean holdsALetterOrDigit(String line) {
+            return line.codePoints().anyMatch(Character::isLetterOrDigit);
         }
 
-        private static boolean isDrawingCharacter(int character) {
-            UnicodeBlock block = UnicodeBlock.of(character);
-            return block == UnicodeBlock.BOX_DRAWING || block == UnicodeBlock.BLOCK_ELEMENTS;
+        private boolean isMostlyDrawingLines() {
+            Map<Boolean, Long> linesByMostlyWords = lines.stream().filter(not(String::isBlank)).collect(partitioningBy(Fenced::isMostlyWords, counting()));
+            return linesByMostlyWords.get(false) > linesByMostlyWords.get(true);
         }
 
-        private boolean isMostlyMarks() {
-            long visible = lines.stream().flatMapToInt(String::codePoints).filter(character -> !Character.isWhitespace(character)).count();
-            long lettersAndDigits = lines.stream().flatMapToInt(String::codePoints).filter(Character::isLetterOrDigit).count();
-            return lettersAndDigits == 0 || visible > lettersAndDigits * MOST_VISIBLE_CHARACTERS_PER_LETTER_IN_CODE;
+        private static boolean isMostlyWords(String line) {
+            long lettersAndDigits = line.codePoints().filter(Character::isLetterOrDigit).count();
+            long marks = line.codePoints().filter(character -> !Character.isWhitespace(character) && !Character.isLetterOrDigit(character)).count();
+            return lettersAndDigits >= marks;
         }
 
         private boolean isDiff() {

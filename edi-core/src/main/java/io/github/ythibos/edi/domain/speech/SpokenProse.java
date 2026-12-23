@@ -23,7 +23,7 @@ final class SpokenProse {
     private static final Pattern EMPHASIS = Pattern.compile("(?<![\\p{L}\\p{N}])(\\*\\*|__|~~|\\*|_)(?=\\S)(.+?)(?<=\\S)\\1(?![\\p{L}\\p{N}])");
     private static final Pattern EMOTICON = Pattern.compile("(?<![\\p{L}\\p{N}:])(?:[:;=][-^']?[()DPpOo3/\\\\|\\]\\[*]+|<3|\\^_*\\^)(?![\\p{L}\\p{N}])");
     private static final Pattern NOT_SAID = Pattern.compile("[^\\p{L}\\p{N}\\s.,;:!?'’\"“”()%£$€&/-]");
-    private static final Pattern SPACE_BEFORE_A_MARK = Pattern.compile("\\s+([.,;:!?])");
+    private static final Pattern SPACE_BEFORE_A_MARK = Pattern.compile("\\s+([.,;:!?]+)(?=\\s|$|[\"'’”)])");
     private static final Pattern SENTENCE_OR_CLAUSE_END = Pattern.compile(".*[.!?:;,][\"'’”)]*");
 
     private SpokenProse() {
@@ -57,18 +57,10 @@ final class SpokenProse {
         if (ADDRESS.matcher(code).matches()) {
             return LINK_ON_SCREEN;
         }
-        if (code.contains("/") || code.contains("\\")) {
+        if (isPath(code)) {
             return PATH_ON_SCREEN;
         }
         return PLAIN_WORDS.matcher(code).matches() ? code : NAME_ON_SCREEN;
-    }
-
-    private static String addressesNamed(String text) {
-        return ADDRESS.matcher(text).replaceAll(LINK_ON_SCREEN);
-    }
-
-    private static String pathsNamed(String text) {
-        return PATH.matcher(text).replaceAll(candidate -> Matcher.quoteReplacement(isPath(candidate.group()) ? PATH_ON_SCREEN : candidate.group()));
     }
 
     private static boolean isPath(String candidate) {
@@ -82,6 +74,14 @@ final class SpokenProse {
 
     private static long separatorsIn(String candidate) {
         return candidate.chars().filter(character -> character == '/' || character == '\\').count();
+    }
+
+    private static String addressesNamed(String text) {
+        return ADDRESS.matcher(text).replaceAll(LINK_ON_SCREEN);
+    }
+
+    private static String pathsNamed(String text) {
+        return PATH.matcher(text).replaceAll(candidate -> Matcher.quoteReplacement(isPath(candidate.group()) ? PATH_ON_SCREEN : candidate.group()));
     }
 
     private static String withoutEmphasis(String text) {
