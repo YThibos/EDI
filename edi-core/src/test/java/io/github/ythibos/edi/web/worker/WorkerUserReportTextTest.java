@@ -1,0 +1,54 @@
+package io.github.ythibos.edi.web.worker;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+
+import io.github.ythibos.edi.application.worker.WorkerUserReport;
+import io.github.ythibos.edi.domain.worker.WorkerAccount;
+import io.github.ythibos.edi.domain.worker.WorkerAccountState;
+
+class WorkerUserReportTextTest {
+
+    private static final WorkerAccount ACCOUNT = new WorkerAccount("edi-worker");
+
+    private final WorkerUserReportText text = new WorkerUserReportText();
+
+    @Test
+    void saysThatWorkersLaunchAsTheCoresUserWhenTheProfileNamesNone() {
+        assertThat(text.text(WorkerUserReport.unnamed("alice"))).isEqualTo(
+                "Workers launch as the same user as the core, alice: the machine profile names no worker user under workers.user.\n");
+    }
+
+    @Test
+    void reportsACompleteWorkerAccountAndSaysTheLaunchIsUnchanged() {
+        assertThat(text.text(WorkerUserReport.named("alice", ACCOUNT, new WorkerAccountState(true, true, true, true, true)))).isEqualTo("""
+                Worker user edi-worker: present.
+                Worker group edi-work: present, and alice is in it.
+                Workers' service edi-workers.service: installed, running.
+                Workers still launch as the same user as the core, alice.
+                """);
+    }
+
+    @Test
+    void reportsEachMissingPartAndNamesWhatTheInstallSetsUp() {
+        assertThat(text.text(WorkerUserReport.named("alice", ACCOUNT, new WorkerAccountState(false, false, false, false, false)))).isEqualTo("""
+                Worker user edi-worker: missing.
+                Worker group edi-work: missing.
+                Workers' service edi-workers.service: not installed.
+                ops/install.sh sets up the user edi-worker, the group edi-work with you in it and, where systemd runs and /usr/bin/tmux is 3.2 or later, the workers' service.
+                Workers still launch as the same user as the core, alice.
+                """);
+    }
+
+    @Test
+    void reportsAnOwnerOutsideTheGroupAndAServiceThatIsNotRunning() {
+        assertThat(text.text(WorkerUserReport.named("alice", ACCOUNT, new WorkerAccountState(true, true, false, true, false)))).isEqualTo("""
+                Worker user edi-worker: present.
+                Worker group edi-work: present, but alice is not in it.
+                Workers' service edi-workers.service: installed, not running.
+                ops/install.sh sets up the user edi-worker, the group edi-work with you in it and, where systemd runs and /usr/bin/tmux is 3.2 or later, the workers' service.
+                Workers still launch as the same user as the core, alice.
+                """);
+    }
+}

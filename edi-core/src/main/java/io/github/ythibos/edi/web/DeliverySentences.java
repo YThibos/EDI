@@ -6,7 +6,9 @@ import io.github.ythibos.edi.application.delivery.DeliverDraft.DeliveredDraft;
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.task.Task;
+import io.github.ythibos.edi.domain.ticket.StepsOfATicket;
 import io.github.ythibos.edi.domain.tracker.StoryPush;
+import io.github.ythibos.edi.web.text.Words;
 
 final class DeliverySentences {
 
@@ -38,11 +40,20 @@ final class DeliverySentences {
     }
 
     private static String stepsOf(MergedWork work) {
+        return deliveryStepsOf(work) + work.ticketWaiting().map(DeliverySentences::ticketTotal).orElse("");
+    }
+
+    private static String deliveryStepsOf(MergedWork work) {
         if (work.stepsAfterLanding().isEmpty()) {
             return "";
         }
         String steps = work.stepsAfterLanding().stream().map(DeliverySentences::stepOf).collect(Collectors.joining("\n"));
         return "\nThe captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message:\n" + steps;
+    }
+
+    private static String ticketTotal(StepsOfATicket ticket) {
+        return "\nIts ticket " + ticket.ticket().key() + " holds " + Words.quantity(ticket.open().size(), "step") + " open in all; close every one with edi tick "
+                + ticket.call() + " and his cited message.";
     }
 
     private static String stepOf(StepAfterLanding step) {

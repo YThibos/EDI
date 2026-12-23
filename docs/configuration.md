@@ -25,7 +25,7 @@ The session-start digest lists any of the machine profile, the personal configur
 
 `config/machine.yaml` describes this machine:
 
-- `workers` lists the models workers may run, strongest first, the tools they never get and their permission mode.
+- `workers` lists the models workers may run, strongest first, the tools they never get and their permission mode, and names the worker user under `workers.user` (see [The worker user](#the-worker-user)).
 - `claude.logins` names each Claude login a project's workers may run on, with its configuration directory (see [Claude logins](#claude-logins)).
 - `supervision.staleAfter` and `supervision.pauseResurface` tune the supervision round, PT20M and PT4H by default, and `supervision.questionReminder` sets how often a worker's unanswered question, its stop on an error or its silence since its launch is raised to the primary again, PT10M by default (see [Workers](workers.md)).
 - `tracker` says whether this machine reaches a JIRA instance or none, and `time` switches the activity ledger and the brief's `worked:` line (see [Trackers and time](trackers-and-time.md)).
@@ -58,6 +58,29 @@ A project keeps the rules EDI's reviewer judges its changes by in its own reposi
 
 `edi project list` shows a project's login when it is not `default`.
 A registry whose entry names a login the machine profile does not name is refused, naming the entry and the login.
+
+## The worker user
+
+Workers run as the same operating-system user as the person they work for, whether or not the machine profile names a worker user ([worker-user](decisions/worker-user.md)).
+Naming one only prepares the account and has `edi health` report it, until workers launch as it; it does not yet keep a worker from the home token, the keys or the Claude logins.
+
+```yaml
+# config/machine.yaml
+workers:
+  user: edi-worker
+```
+
+`workers.user` is an account name: a lower-case letter or an underscore, then lower-case letters, digits, underscores and dashes, at most 32 characters.
+`ops/install.sh` creates the user `edi-worker`, the group `edi-work` with the person in it and the workers' service `ops/edi-workers.service`, in one root step it names before it runs and the person confirms; it repeats nothing on a second run.
+The service needs systemd and a tmux installed system-wide as `/usr/bin/tmux`, version 3.2 or later; where systemd does not run or that tmux is missing or older, the install says so and sets up the user and the group alone.
+It runs the step through `sudo` after a `y` at its prompt, or without a prompt when `EDI_CONFIRM_ROOT_STEPS=yes` is set, and it never asks without a terminal.
+It keeps no record of a declined step, so every `edi update` asks again until the step is done.
+It does not write the profile; add the entry it prints.
+When it has put the person in the group, log in again and restart the core with `edi down` and `edi up`, so that the person and the core hold the group.
+
+`edi health` says which user the workers launch as.
+Without the entry it says they launch as the same user as the core.
+With it, it reports the user, the group with the person in it and whether the workers' service is installed and running, names what `ops/install.sh` sets up when a part is missing, and says that workers still launch as the core's user.
 
 ## Claude logins
 
@@ -151,6 +174,9 @@ The publish check refuses outgoing commits that carry any of them (see [Delivery
 | `EDI_CHECKOUT` | `~/EDI` | the EDI repository `helloedi`, `edi up` and `edi update` use |
 | `EDI_CORE` | `edi-core` next to `edi` | the core executable |
 | `EDI_BIN` | `~/.local/bin` | where `ops/install.sh` installs the executables |
+| `EDI_CONFIRM_ROOT_STEPS` | unset | `yes` is the person's confirmation of the install's root step where it has no terminal to ask in |
+| `EDI_AS_ROOT` | `sudo` | the program that runs the install's root step, which a test replaces with a stand-in |
+| `EDI_SYSTEMD_UNITS` | `/etc/systemd/system` | where the install puts the workers' service unit |
 | `SERVER_PORT` | `5490` | the core's port |
 
 The core's own setting `edi.pipeline.home` names the validation pipeline's home when it is not `~/.no-mistakes`.

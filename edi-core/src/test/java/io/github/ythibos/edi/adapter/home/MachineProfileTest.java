@@ -26,6 +26,7 @@ import io.github.ythibos.edi.domain.tracker.TrackerKind;
 import io.github.ythibos.edi.domain.validation.ProxySettings;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.PermissionMode;
+import io.github.ythibos.edi.domain.worker.WorkerAccount;
 import io.github.ythibos.edi.testing.ExampleHome;
 
 @Tag("adapter")
@@ -56,6 +57,25 @@ class MachineProfileTest {
         assertThat(profileOf("workers:\n  disallowedTools: [WebFetch, \"Bash(git push:*)\", mcp__forge__merge]\n  permissionMode: auto\n").workers())
                 .extracting(WorkerSettings::permissionMode).isEqualTo(PermissionMode.AUTO);
         assertThatThrownBy(() -> profileOf("workers:\n  permissionMode: yolo\n").workers()).hasMessageContaining("bypass, auto or prompt");
+    }
+
+    @Test
+    void namesNoWorkerAccountWithoutAUserUnderWorkers() throws IOException {
+        assertThat(new MachineProfile(new EdiHome(home.resolve("elsewhere"))).workerAccount()).isEmpty();
+        assertThat(profileOf("workers:\n  permissionMode: auto\n").workerAccount()).isEmpty();
+    }
+
+    @Test
+    void namesTheWorkerAccountOfTheUserUnderWorkers() throws IOException {
+        assertThat(profileOf("workers:\n  user: robot\n").workerAccount()).contains(new WorkerAccount("robot"));
+        assertThat(profileOf(ExampleHome.file("config/machine.yaml")).workerAccount()).contains(new WorkerAccount("edi-worker"));
+    }
+
+    @Test
+    void refusesAWorkerUserThatIsNoAccountName() throws IOException {
+        for (String malformed : List.of("workers:\n  user: Edi Worker\n", "workers:\n  user: \"\"\n", "workers:\n  user: 1worker\n")) {
+            assertThatThrownBy(profileOf(malformed)::workerAccount).isInstanceOf(InvalidConfiguration.class).hasMessageContaining("is not an account name");
+        }
     }
 
     @Test

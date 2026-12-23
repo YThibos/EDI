@@ -31,6 +31,7 @@ import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.PermissionMode;
 import io.github.ythibos.edi.domain.validation.ProxySettings;
 import io.github.ythibos.edi.domain.worker.SupervisionRules;
+import io.github.ythibos.edi.domain.worker.WorkerAccount;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
@@ -67,6 +68,15 @@ public class MachineProfile {
         WorkersSection workers = Objects.requireNonNullElse(document().workers(), WorkersSection.NONE);
         try {
             return new WorkerSettings(roster(workers), disallowedTools(workers), permissionMode(workers));
+        } catch (IllegalArgumentException invalid) {
+            throw new InvalidConfiguration(file, invalid.getMessage());
+        }
+    }
+
+    public Optional<WorkerAccount> workerAccount() {
+        WorkersSection workers = Objects.requireNonNullElse(document().workers(), WorkersSection.NONE);
+        try {
+            return Optional.ofNullable(workers.user()).map(String::strip).map(WorkerAccount::new);
         } catch (IllegalArgumentException invalid) {
             throw new InvalidConfiguration(file, invalid.getMessage());
         }
@@ -286,9 +296,9 @@ public class MachineProfile {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record WorkersSection(List<ModelEntry> models, List<String> disallowedTools, String permissionMode) {
+    record WorkersSection(List<ModelEntry> models, List<String> disallowedTools, String permissionMode, String user) {
 
-        static final WorkersSection NONE = new WorkersSection(null, null, null);
+        static final WorkersSection NONE = new WorkersSection(null, null, null, null);
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

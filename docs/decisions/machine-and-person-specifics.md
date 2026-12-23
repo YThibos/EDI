@@ -15,6 +15,7 @@ Everything about a person, an employer or a machine lives in the EDI home (`$EDI
 The EDI home is private, never a git repository and never shared between machines.
 It is open to its owner alone: `ops/install.sh` makes it mode 0700, `edi up` and the systemd unit start the core under umask 077, and at every start, before the store opens, `PrivateHome` creates a missing home with mode 0700, takes every group and other permission off the home itself and off everything under `config`, `data`, `memory` and `state`, and logs one line naming how many it closed, only when it closed any.
 Forge, tracker, ticket keys, worklog emission, secrets, paths and Claude logins are chosen from the machine profile and the registry at the moment of use, through hand-written selection such as `Forges`, `Trackers` and `ClaudeLogins`.
+The worker user is a machine fact too, named under `workers.user` ([worker-user](worker-user.md)).
 A Claude login's configuration directory is a machine fact, named under `claude.logins` in the machine profile, and a registry entry names only the login its project runs on ([claude-logins](claude-logins.md)).
 `MachineProfile` reads `config/machine.yaml` at every call and parses it again only when its content differs from the content it parsed last, so an edit applies at the next call and a malformed profile is refused at every call.
 No class or bean method uses `@Profile` or `@ConditionalOnProperty`, which `ArchitectureRulesTest` enforces.
@@ -54,3 +55,4 @@ When native images can evaluate conditions at runtime, or a third machine profil
 - 23/10/2026: a test that followed the log for every finished ship spent part of its time parsing the unchanged machine profile, so `MachineProfile` parses again only when the content changed (EDI-45).
 - 30/10/2026: the store and the state files were created readable by every user, so the home is kept for its owner alone, repaired at each start (EDI-129).
 - 10/11/2026: a project can run on a second Claude login, whose directory is a machine fact in the machine profile, and the laptop fixture profile carries one (EDI-253).
+- 23/12/2026: a machine can have a worker user, which is a machine fact named in the machine profile (EDI-316).

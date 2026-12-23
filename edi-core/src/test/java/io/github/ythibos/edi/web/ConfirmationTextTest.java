@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,7 @@ import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
+import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
@@ -53,6 +55,7 @@ import io.github.ythibos.edi.domain.task.HoldUntil;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.tracker.StoryPush;
+import io.github.ythibos.edi.domain.ticket.StepsOfATicket;
 import io.github.ythibos.edi.domain.tracker.Ticket;
 import io.github.ythibos.edi.domain.tracker.TicketSettlement;
 import io.github.ythibos.edi.domain.validation.Finding;
@@ -256,19 +259,19 @@ class ConfirmationTextTest {
         assertThat(text.text(new Confirmation.DraftDelivered(new DeliveredDraft(delivery, true)))).isEqualTo(
                 "Opened the draft https://github.com/example-owner/harness/pull/7 for lantern; you watch it until the captain merges it.\n");
         assertThat(text.text(new Confirmation.DraftDelivered(new DeliveredDraft(delivery, false)))).startsWith("Recorded the open draft ");
-        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, delivery.observed(merged, new BaseBranch("main"), Instant.parse("2026-10-16T10:00:00Z")), new CleanUp(true, null, false), Optional.empty(), List.of())))).isEqualTo(
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, delivery.observed(merged, new BaseBranch("main"), Instant.parse("2026-10-16T10:00:00Z")), new CleanUp(true, null, false), Optional.empty(), List.of(), Optional.empty())))).isEqualTo(
                 "Recorded the merge of https://github.com/example-owner/harness/pull/7 as 3333; lantern is cleaned up and done.\n");
-        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(false, "a commit is not landed", false), Optional.empty(), List.of()))))
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(false, "a commit is not landed", false), Optional.empty(), List.of(), Optional.empty()))))
                 .isEqualTo("The captain merged lantern locally; lantern is not cleaned up yet: a commit is not landed\n");
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(true, null, false),
-                Optional.of(new StoryPush.Pushed(WorkKey.parse("HRN-3"), "stories/HRN-3.md")), List.of())))).isEqualTo(
+                Optional.of(new StoryPush.Pushed(WorkKey.parse("HRN-3"), "stories/HRN-3.md")), List.of(), Optional.empty())))).isEqualTo(
                 "The captain merged lantern locally; lantern is cleaned up and done. The story of HRN-3 was pushed to its ticket from stories/HRN-3.md.\n");
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(true, null, false),
-                Optional.of(new StoryPush.Skipped(WorkKey.parse("HRN-3"), "no story file in the story directory is named after HRN-3")), List.of())))).isEqualTo(
+                Optional.of(new StoryPush.Skipped(WorkKey.parse("HRN-3"), "no story file in the story directory is named after HRN-3")), List.of(), Optional.empty())))).isEqualTo(
                 "The captain merged lantern locally; lantern is cleaned up and done."
                         + " The story of HRN-3 was not pushed: no story file in the story directory is named after HRN-3.\n");
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(true, null, false),
-                Optional.of(new StoryPush.Failed(WorkKey.parse("HRN-3"), "JIRA cannot be reached")), List.of())))).isEqualTo(
+                Optional.of(new StoryPush.Failed(WorkKey.parse("HRN-3"), "JIRA cannot be reached")), List.of(), Optional.empty())))).isEqualTo(
                 "The captain merged lantern locally; lantern is cleaned up and done."
                         + " The push of the story of HRN-3 failed, and is recorded on the task: JIRA cannot be reached\n");
         assertThat(text.text(new Confirmation.CleanedUp(PresenterFixtures.lantern()))).isEqualTo(
@@ -278,13 +281,44 @@ class ConfirmationTextTest {
     @Test
     void listsTheStepsAfterTheMergeInTheOutcomeOfAMergeAndSaysHowToCloseThem() {
         MergedWork work = new MergedWork(LANTERN, null, new CleanUp(true, null, false), Optional.empty(),
-                List.of(new StepAfterLanding(LANTERN, 1, WrittenStep.unmarked("Run the simulator script.")), new StepAfterLanding(LANTERN, 2, WrittenStep.unmarked("Restart the gateway."))));
+                List.of(new StepAfterLanding(LANTERN, 1, WrittenStep.unmarked("Run the simulator script.")), new StepAfterLanding(LANTERN, 2, WrittenStep.unmarked("Restart the gateway."))),
+                Optional.empty());
 
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(work))).isEqualTo("""
                 The captain merged lantern locally; lantern is cleaned up and done.
                 The captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message:
                   step:lantern:1  Run the simulator script.
                   step:lantern:2  Restart the gateway.
+                """);
+    }
+
+    @Test
+    void addsTheOpenTotalAndTheCallOfTheTicketToTheStepsOfAMergedDeliveryInATicketOfSeveralSlices() {
+        List<StepAfterLanding> steps = List.of(new StepAfterLanding(LANTERN, 1, WrittenStep.unmarked("Run the simulator script.")));
+        StepsOfATicket ticket = new StepsOfATicket(new io.github.ythibos.edi.domain.ticket.Ticket(WorkKey.parse("HRN-3"), List.of(PresenterFixtures.lantern(), PresenterFixtures.heldHorn())),
+                List.of(new StepsOfALanding(LANTERN, steps, Set.of(), List.of()),
+                        new StepsOfALanding(PresenterFixtures.heldHorn().id(), List.of(new StepAfterLanding(PresenterFixtures.heldHorn().id(), 1,
+                                WrittenStep.unmarked("Tell the crew."))), Set.of(), List.of())));
+        MergedWork work = new MergedWork(LANTERN, null, new CleanUp(true, null, false), Optional.empty(), steps, Optional.of(ticket));
+
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(work))).isEqualTo("""
+                The captain merged lantern locally; lantern is cleaned up and done.
+                The captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message:
+                  step:lantern:1  Run the simulator script.
+                Its ticket HRN-3 holds 2 steps open in all; close every one with edi tick ticket:HRN-3 and his cited message.
+                """);
+    }
+
+    @Test
+    void addsOnlyTheTicketTotalWhenTheMergedDeliveryHasNoStepOfItsOwn() {
+        Task horn = PresenterFixtures.heldHorn();
+        StepsOfATicket ticket = new StepsOfATicket(new io.github.ythibos.edi.domain.ticket.Ticket(WorkKey.parse("HRN-3"), List.of(PresenterFixtures.lantern(), horn)),
+                List.of(new StepsOfALanding(horn.id(), List.of(new StepAfterLanding(horn.id(), 1, WrittenStep.unmarked("Tell the crew."))), Set.of(), List.of())));
+
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(true, null, false), Optional.empty(), List.of(),
+                Optional.of(ticket))))).isEqualTo("""
+                The captain merged lantern locally; lantern is cleaned up and done.
+                Its ticket HRN-3 holds 1 step open in all; close every one with edi tick ticket:HRN-3 and his cited message.
                 """);
     }
 

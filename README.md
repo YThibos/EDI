@@ -36,6 +36,7 @@ EDI runs on Linux and is developed on WSL2 Ubuntu.
   EDI also starts the workers of a project whose clone mise trusts through mise, on the toolchain their copy pins, so mise must be on the core's `PATH`.
 - A C compiler and the zlib headers, which GraalVM Native Image needs to build the native executables (`build-essential` and `zlib1g-dev` on Ubuntu).
 - `git` and `tmux`.
+  The optional workers' service starts `/usr/bin/tmux`, so it needs tmux installed system-wide, for example from the `tmux` package, version 3.2 or later.
 - [Claude Code](https://github.com/anthropics/claude-code), signed in.
 - The GitHub command `gh`, or the GitLab command `glab`, logged in to each account a project's forge names.
 - [no-mistakes](https://github.com/kunchenguid/no-mistakes), the validation pipeline that opens a ship's draft.
@@ -55,7 +56,8 @@ ops/install.sh
 
 `mise trust` is needed once per clone: the pinned GraalVM sets `JAVA_HOME`, which mise does only for a configuration it trusts.
 
-`ops/install.sh` refuses to run until mise is installed; it installs the pinned tools the machine lacks, builds the native executables and runs every test with that toolchain, installs `edi`, `edi-core` and the `helloedi` launcher in `~/.local/bin`, records the commit it built, and links the skills into the EDI home at `~/.edi`.
+`ops/install.sh` refuses to run until mise is installed; it installs the pinned tools the machine lacks, builds the native executables and runs every test with that toolchain, installs `edi`, `edi-core` and the `helloedi` launcher in `~/.local/bin`, and links the skills into the EDI home at `~/.edi`.
+It also offers, in one root step it names before you confirm it, the worker user `edi-worker`, the group `edi-work` and the workers' service ([configuration](docs/configuration.md#the-worker-user)), and records the commit it built last.
 Make sure `~/.local/bin` is on the `PATH`.
 
 ### Running
@@ -67,7 +69,7 @@ edi up --no-board          # open the primary session without opening the consol
 edi up --core-only         # start only the core
 edi up --resume <session>  # reopen an earlier primary session with its launch key, as edi up opens a new one
 edi console                # open the EDI console in the browser, signed in, from the primary session
-edi health                 # check that the core answers and the primary's wake stream is live
+edi health                 # check that the core answers and the primary's wake stream is live, and see which user workers launch as
 edi health --metrics       # add the core's own latencies and memory over the last week
 edi rules                  # how often each rule fired over the last week, and which never did
 edi down                   # stop the core when no worker runs

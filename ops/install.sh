@@ -7,6 +7,15 @@ bin="${EDI_BIN:-${HOME}/.local/bin}"
 skills="${home}/.claude/skills"
 installed_build_record="${home}/state/installed-build"
 toolchain="${checkout}/mise.toml"
+worker_user="edi-worker"
+worker_group="edi-work"
+workers_unit="edi-workers.service"
+workers_unit_source="${checkout}/ops/${workers_unit}"
+systemd_units="${EDI_SYSTEMD_UNITS:-/etc/systemd/system}"
+root_runner="${EDI_AS_ROOT:-sudo}"
+root_step_descriptions=()
+root_step_commands=()
+owner_joins_the_worker_group=no
 
 require_the_pinned_toolchain() {
   require_mise
@@ -77,6 +86,164 @@ link_the_skills() {
   done
 }
 
+set_up_the_worker_user() {
+  owner="$(id -un)"
+  system_tmux="$(tmux_the_workers_unit_starts)"
+  plan_the_root_steps
+  if (( ${#root_step_commands[@]} == 0 )); then
+    say_what_is_in_place
+    return
+  fi
+  name_the_root_steps
+  if person_confirms; then
+    run_the_root_steps
+  else
+    name_what_is_still_missing
+  fi
+}
+
+tmux_the_workers_unit_starts() {
+  sed -n 's/^ExecStart=\([^ ]*\).*/\1/p' "${workers_unit_source}"
+}
+
+say_what_is_in_place() {
+  if systemd_is_running && system_tmux_can_run_the_service; then
+    echo "The worker user ${worker_user}, its group ${worker_group} and the workers' service are in place."
+  else
+    echo "The worker user ${worker_user} and its group ${worker_group} are in place."
+  fi
+}
+
+plan_the_root_steps() {
+  if worker_group_is_missing; then
+    add_root_step "create the group ${worker_group}" "groupadd --system ${worker_group}"
+  fi
+  if worker_user_is_missing; then
+    add_root_step "create the user ${worker_user}, in the group ${worker_group}, with a home of its own" \
+      "useradd --system --create-home --shell /bin/bash --gid ${worker_group} ${worker_user}"
+  fi
+  if owner_is_outside_the_worker_group; then
+    add_root_step "put ${owner} in the group ${worker_group}" "usermod --append --groups ${worker_group} $(quoted "${owner}")"
+    owner_joins_the_worker_group=yes
+  fi
+  plan_the_workers_service
+}
+
+plan_the_workers_service() {
+  if ! systemd_is_running; then
+    echo "systemd is not running here, so the workers' service ${workers_unit} is not installed."
+    return
+  fi
+  if ! system_tmux_can_run_the_service; then
+    echo "The workers' service ${workers_unit} needs tmux 3.2 or later installed system-wide as ${system_tmux}, for example from the tmux package, so it is not installed; install that tmux and run ops/install.sh again."
+    return
+  fi
+  if workers_unit_differs; then
+    add_root_step "install the workers' service unit ${systemd_units}/${workers_unit} and have systemd read it" \
+      "install -m 644 $(quoted "${workers_unit_source}") $(quoted "${systemd_units}/${workers_unit}")"$'\n'"systemctl daemon-reload"
+  fi
+  if workers_unit_differs || workers_service_is_not_running; then
+    add_root_step "enable the workers' service ${workers_unit} and start it" \
+      "systemctl enable ${workers_unit}"$'\n'"systemctl restart ${workers_unit}"
+  fi
+}
+
+worker_group_is_missing() {
+  ! getent group "${worker_group}" >/dev/null
+}
+
+worker_user_is_missing() {
+  ! getent passwd "${worker_user}" >/dev/null
+}
+
+owner_is_outside_the_worker_group() {
+  [[ " $(id -nG "${owner}") " != *" ${worker_group} "* ]]
+}
+
+systemd_is_running() {
+  command -v systemctl >/dev/null && [[ "$(systemctl is-system-running 2>/dev/null || true)" != "offline" ]]
+}
+
+system_tmux_can_run_the_service() {
+  [[ "$("${system_tmux}" -V 2>/dev/null)" =~ ([0-9]+)\.([0-9]+) ]] &&
+    (( BASH_REMATCH[1] > 3 || (BASH_REMATCH[1] == 3 && BASH_REMATCH[2] >= 2) ))
+}
+
+workers_unit_differs() {
+  ! cmp -s "${workers_unit_source}" "${systemd_units}/${workers_unit}"
+}
+
+workers_service_is_not_running() {
+  ! systemctl is-enabled --quiet "${workers_unit}" 2>/dev/null || ! systemctl is-active --quiet "${workers_unit}" 2>/dev/null
+}
+
+add_root_step() {
+  root_step_descriptions+=("$1")
+  root_step_commands+=("$2")
+}
+
+quoted() {
+  printf '%q' "$1"
+}
+
+name_the_root_steps() {
+  echo "Setting up the worker user needs root, in one step run with ${root_runner}, which does in this order:"
+  local number
+  for number in "${!root_step_commands[@]}"; do
+    echo "  $((number + 1)). ${root_step_descriptions[number]}"
+    echo "     ${root_step_commands[number]//$'\n'/; }"
+  done
+}
+
+person_confirms() {
+  if [[ "${EDI_CONFIRM_ROOT_STEPS:-}" == "yes" ]]; then
+    return 0
+  fi
+  if [[ ! -t 0 ]]; then
+    return 1
+  fi
+  local answer
+  read -r -p "Run these steps as root now? [y/N] " answer
+  [[ "${answer}" == [yY]* ]]
+}
+
+run_the_root_steps() {
+  if "${root_runner}" bash -c "$(root_script)"; then
+    echo "The root steps are done."
+    name_the_profile_entry
+  else
+    echo "The root steps failed, so some of them may not be done; run ops/install.sh again, which repeats only what is still missing." >&2
+  fi
+  if owner_joined_the_worker_group; then
+    ask_for_a_new_login
+  fi
+}
+
+root_script() {
+  echo "set -euo pipefail"
+  printf '%s\n' "${root_step_commands[@]}"
+}
+
+name_the_profile_entry() {
+  echo "edi health reports the worker user once ${home}/config/machine.yaml names it:"
+  echo "  workers:"
+  echo "    user: ${worker_user}"
+}
+
+owner_joined_the_worker_group() {
+  [[ "${owner_joins_the_worker_group}" == "yes" ]] && ! owner_is_outside_the_worker_group
+}
+
+ask_for_a_new_login() {
+  echo "Log in again and then restart the core with edi down and edi up, so that ${owner} and the core hold the group ${worker_group}."
+}
+
+name_what_is_still_missing() {
+  echo "The root steps were not run, so this is still to be done:"
+  printf '  - %s\n' "${root_step_descriptions[@]}"
+  echo "EDI keeps launching workers as ${owner}; run ops/install.sh in a terminal and confirm, or set EDI_CONFIRM_ROOT_STEPS=yes."
+}
+
 record_the_installed_build() {
   mkdir -p "$(dirname "${installed_build_record}")"
   git -C "${checkout}" rev-parse HEAD > "${installed_build_record}"
@@ -87,5 +254,6 @@ build
 install_the_executables
 keep_the_home_for_its_owner_alone
 link_the_skills
+set_up_the_worker_user
 record_the_installed_build
 echo "EDI is installed: ${bin}/edi, ${bin}/edi-core and ${bin}/helloedi, built from $(<"${installed_build_record}"), with the skills linked into ${skills}."

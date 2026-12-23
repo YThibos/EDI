@@ -38,7 +38,7 @@
         <java.version>25</java.version>
         <argLine>--enable-preview --enable-native-access=ALL-UNNAMED -XX:TieredStopAtLevel=1</argLine>
         <test.excludedGroups>live</test.excludedGroups>
-        <test.captainsVariables>EDI_HOME,EDI_PRIMARY_LAUNCH_KEY,EDI_TOKEN_FILE,EDI_ROLE,EDI_WORKER,EDI_TASK_ID,CLAUDE_CODE_SESSION_ID,CLAUDE_PID</test.captainsVariables>
+        <test.captainsVariables>EDI_HOME,EDI_PRIMARY_LAUNCH_KEY,EDI_TOKEN_FILE,EDI_ROLE,EDI_WORKER,EDI_TASK_ID,CLAUDE_CODE_SESSION_ID,CLAUDE_PID,EDI_CONFIRM_ROOT_STEPS,EDI_AS_ROOT,EDI_SYSTEMD_UNITS</test.captainsVariables>
         <test.junitConfiguration>
             junit.jupiter.execution.timeout.default=3 m
             junit.jupiter.execution.parallel.enabled=true

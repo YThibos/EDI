@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -54,7 +55,7 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
         int width = report.width().columns();
         List<String> lines = new ArrayList<>(presenceOf(report, width));
         lines.addAll(DecisionZone.lines(WaitingEntries.of(fleet.waiting()), width));
-        lines.addAll(dealtWithSection(fleet.dealtWith(), width));
+        lines.addAll(dealtWithSection(fleet.dealtWith(), fleet.waiting().tasksInBoxesOfSteps(), width));
         lines.addAll(countedSection(heading(BoardWords.AT_WORK), atWorkItems(fleet), "Nothing running", width));
         lines.addAll(waitingOnOthersSection(fleet, width));
         lines.addAll(standingStillSection(fleet, width));
@@ -94,17 +95,15 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
         return afterABlankLine(ReportLines.countedSection(title, items, placeholder, width));
     }
 
-    private static List<String> dealtWithSection(DealtWith dealtWith, int width) {
-        if (dealtWith.isEmpty()) {
-            return List.of();
-        }
+    private static List<String> dealtWithSection(DealtWith dealtWith, Set<TaskId> tasksInABox, int width) {
         List<ReportItem> items = Stream.of(
                         dealtWith.decisions().stream().map(CaptainReportPresenter::answeredItem),
                         dealtWith.boards().stream().map(CaptainReportPresenter::settledBoardItem),
-                        dealtWith.reviews().stream().map(CaptainReportPresenter::settledRequestItem))
+                        dealtWith.reviews().stream().filter(settled -> !tasksInABox.contains(settled.task().id()))
+                                .map(CaptainReportPresenter::settledRequestItem))
                 .flatMap(Function.identity())
                 .toList();
-        return countedSection("DEALT WITH, WAITING FOR YOUR TICK", items, "", width);
+        return items.isEmpty() ? List.of() : countedSection("DEALT WITH, WAITING FOR YOUR TICK", items, "", width);
     }
 
     private static ReportItem answeredItem(DealtWith.Answered answered) {
