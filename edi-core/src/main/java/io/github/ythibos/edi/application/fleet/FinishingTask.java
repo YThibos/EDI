@@ -29,6 +29,10 @@ public record FinishingTask(Task task, Delivery delivery, List<BranchCommit> com
         return task.stage() == TaskStage.MERGED ? Standing.MERGED : Standing.LANDED;
     }
 
+    public boolean isReportReady() {
+        return standing() == Standing.REPORT_READY;
+    }
+
     private Standing handedOverStanding() {
         return task.intake().kind() == TaskKind.SCOUT ? Standing.REPORT_READY : Standing.DELIVERED;
     }

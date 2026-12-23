@@ -402,7 +402,7 @@ class StepsAfterLandingTest {
         home.tickACall().tick(CallKey.parse("ticket:HRN-3"), Actor.CAPTAIN, "");
 
         assertThat(consoleSitrep().quietTickets()).hasSize(1);
-        assertThat(digestText()).contains("Waiting on the captain (0)\nOngoing").doesNotContain("HRN-3  ");
+        assertThat(digestText()).contains("Waiting on the captain (0)\n").doesNotContain("  steps  HRN-3", "ticket:HRN-3");
         assertThat(sitrepText()).contains("NEEDS YOUR DECISION ══ nothing open", "Nothing waiting on you").doesNotContain("Yours after the merge");
     }
 

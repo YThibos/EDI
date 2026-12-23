@@ -2,6 +2,8 @@ package io.github.ythibos.edi.domain.task;
 
 import static java.util.function.Predicate.not;
 
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -74,6 +76,14 @@ public record Holds(List<Hold> held) {
 
     public Optional<Hold> ofKind(HoldKind kind) {
         return held.stream().filter(hold -> hold.kind() == kind).findFirst();
+    }
+
+    public Optional<Hold.OutsideWait> outsideWait() {
+        return ofKind(HoldKind.OUTSIDE).map(Hold.OutsideWait.class::cast);
+    }
+
+    public Optional<Instant> onTheCaptainSince() {
+        return held.stream().filter(hold -> hold.kind().waitsOnTheCaptain()).map(Hold::since).min(Comparator.naturalOrder());
     }
 
     public List<String> reasons() {

@@ -69,8 +69,8 @@ describe('LivePane', () => {
     await fixture.whenStable();
 
     expect(StubEventSource.opened.map((source) => source.url)).toEqual(['/api/tasks/fit-lamp/live']);
-    expect(Array.from(live.querySelectorAll('.sr-live__line')).map((line) => line.textContent)).toEqual(['The lamp is lit', 'claude-opus-5-5 · 41% context']);
-    expect((live.querySelector('.sr-live__line span') as HTMLElement).style.color).toBe('rgb(255, 100, 121)');
+    expect(Array.from(live.querySelectorAll('.sr-pane__line')).map((line) => line.textContent)).toEqual(['The lamp is lit', 'claude-opus-5-5 · 41% context']);
+    expect((live.querySelector('.sr-pane__line span') as HTMLElement).style.color).toBe('rgb(255, 100, 121)');
     expect(facts(live)).toEqual({
       Worker: 'fit-lamp#1 · working',
       Model: 'claude-opus-5-5',

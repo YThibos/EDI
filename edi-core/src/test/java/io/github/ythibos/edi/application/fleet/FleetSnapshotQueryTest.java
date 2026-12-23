@@ -42,6 +42,7 @@ import io.github.ythibos.edi.domain.plan.PlanDraft;
 import io.github.ythibos.edi.domain.plan.PlanGo;
 import io.github.ythibos.edi.domain.plan.PlanHeading;
 import io.github.ythibos.edi.domain.plan.SliceDraft;
+import io.github.ythibos.edi.domain.plan.SliceWait;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.event.Actor;
@@ -790,6 +791,240 @@ class FleetSnapshotQueryTest {
         return new PipelineRun("01RUN", "running", "ci", false, "2222", REQUEST.url(), passed);
     }
 
+    @Test
+    void neverShowsAFinishedScoutAsAtWorkAndShowsItAsResearchDoneOnceNothingOnItsBoardIsOpen() {
+        Task survey = WorkerFixtures.queued("survey-lamps", TaskKind.SCOUT, "harness", "HRN-4");
+        WorkerFixtures.servingWorkerOn(home, survey, CategoryId.RESEARCH);
+        Board armed = home.boards().arm(survey.id(), directory.resolve("board.html").toString(), BoardRounds.asking(2), TestHome.START);
+        reportDone(survey);
+
+        FleetSnapshot asking = home.fleetSnapshot().snapshot();
+        home.boards().update(armed.answeredOnceMore());
+        FleetSnapshot answered = home.fleetSnapshot().snapshot();
+
+        assertThat(asking.atWork()).isEmpty();
+        assertThat(asking.researchDone()).isEmpty();
+        assertThat(asking.waiting().boards()).extracting(waiting -> waiting.task().id()).containsExactly(survey.id());
+        assertThat(answered.atWork()).isEmpty();
+        assertThat(answered.researchDone()).extracting(scout -> scout.task().id()).containsExactly(survey.id());
+        assertThat(answered.waitsOn(answered.researchDone().getFirst()).party()).isEqualTo(WaitsOn.Party.CAPTAIN);
+    }
+
+    @Test
+    void keepsAScoutWithAnOpenDecisionOutOfTheResearchThatIsDone() {
+        Task survey = WorkerFixtures.queued("survey-lamps", TaskKind.SCOUT, "harness", "HRN-4");
+        WorkerFixtures.servingWorkerOn(home, survey, CategoryId.RESEARCH);
+        reportDone(survey);
+        raise("survey-lamps");
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.researchDone()).isEmpty();
+        assertThat(fleet.waiting().decisions()).extracting(open -> open.task().id()).containsExactly(survey.id());
+    }
+
+    @Test
+    void listsWorkThatWaitsOnSomeoneOutsideWithTheNameItsHoldStoresAndSinceWhen() {
+        add(ship("lantern", "Rework the lantern"));
+        add(ship("mast", "Paint the mast"));
+        home.holdTask().holdOnSomeoneOutside(new TaskReference.ById(new TaskId("lantern")), "the harbour board", "the permit for the new lens",
+                Actor.PRIMARY);
+        hold("mast", HoldUntil.captainsWord());
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.waitingOnOthers()).singleElement().satisfies(parked -> {
+            assertThat(parked.task().id()).isEqualTo(new TaskId("lantern"));
+            assertThat(fleet.waitsOn(parked)).isEqualTo(WaitsOn.someoneOutside("the harbour board", TestHome.START));
+            assertThat(parked.outsideWait().orElseThrow().why()).isEqualTo("the permit for the new lens");
+        });
+        assertThat(fleet.heldOnOurSide()).extracting(parked -> parked.task().id()).containsExactly(new TaskId("mast"));
+    }
+
+    @Test
+    void marksInFlightWorkThatWaitsOnNobodyAsStaleOnceADayHasPassed() {
+        add(ship("horn", "Tune the horn"));
+        home.putInFlight(new TaskId("horn"));
+
+        FleetSnapshot fresh = home.fleetSnapshot().snapshot();
+        home.clock().advance(Duration.ofHours(24));
+        FleetSnapshot aDayOn = home.fleetSnapshot().snapshot();
+        home.clock().advance(Duration.ofMinutes(1));
+        FleetSnapshot pastADay = home.fleetSnapshot().snapshot();
+
+        assertThat(fresh.atWork()).isEmpty();
+        assertThat(fresh.ongoingStandingStill()).singleElement().satisfies(horn -> {
+            assertThat(fresh.waitsOn(horn)).isEqualTo(WaitsOn.nobody(TestHome.START));
+            assertThat(fresh.isStale(fresh.waitsOn(horn))).isFalse();
+        });
+        assertThat(aDayOn.isStale(aDayOn.waitsOn(aDayOn.ongoingStandingStill().getFirst()))).isFalse();
+        assertThat(pastADay.isStale(pastADay.waitsOn(pastADay.ongoingStandingStill().getFirst()))).isTrue();
+    }
+
+    @Test
+    void putsWorkWhoseWorkerRunsAtWorkAndNeverMarksItStale() {
+        Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
+        WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
+        home.clock().advance(Duration.ofDays(3));
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.atWork()).singleElement().satisfies(atWork -> {
+            assertThat(fleet.waitsOn(atWork).party()).isEqualTo(WaitsOn.Party.WORKER);
+            assertThat(fleet.isStale(fleet.waitsOn(atWork))).isFalse();
+        });
+        assertThat(fleet.ongoingStandingStill()).isEmpty();
+    }
+
+    @Test
+    void putsWorkWhoseWorkerHasPausedUnderStandingStillWaitingOnNobody() {
+        Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
+        WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
+        home.recordStatus().report(home.workers().latestOf(lamp.id()).orElseThrow().id(), StatusState.PAUSED, null, home.clock().now().plus(Duration.ofHours(1)),
+                "Waiting for the pipeline run.");
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.atWork()).isEmpty();
+        assertThat(fleet.ongoingStandingStill()).singleElement().satisfies(paused -> {
+            assertThat(paused.task().id()).isEqualTo(lamp.id());
+            assertThat(fleet.waitsOn(paused).party()).isEqualTo(WaitsOn.Party.NOBODY);
+        });
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithAWorkerWhileItsNextSliceCanStart() {
+        home.addPlan().add(harbourPlan(), Actor.PRIMARY);
+        home.markDone(new TaskId("fit-the-lamp"));
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.plansStandingStill()).singleElement()
+                .satisfies(standings -> assertThat(fleet.waitsOn(standings)).isEqualTo(WaitsOn.aWorker(TestHome.START)));
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithNobodyWhileNoPlaceIsFreeForItsNextSliceAndMarksItStaleAfterADay() {
+        FleetSnapshot fresh = harbourPlanStandingStill(harbourPlan(1, new SliceWait.None()));
+        home.clock().advance(Duration.ofHours(24).plusMinutes(1));
+        FleetSnapshot pastADay = home.fleetSnapshot().snapshot();
+
+        assertThat(fresh.plansStandingStill()).singleElement().satisfies(standings -> {
+            assertThat(standings.nextSlice()).hasValueSatisfying(next -> assertThat(next.isEligible()).isTrue());
+            assertThat(standings.freePlaces()).isZero();
+            assertThat(fresh.waitsOn(standings).party()).isEqualTo(WaitsOn.Party.NOBODY);
+            assertThat(fresh.isStale(fresh.waitsOn(standings))).isFalse();
+        });
+        assertThat(pastADay.isStale(pastADay.waitsOn(pastADay.plansStandingStill().getFirst()))).isTrue();
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithNobodyWhileItsNextSliceWaitsOnASliceNotMergedAndMarksItStaleAfterADay() {
+        FleetSnapshot fresh = harbourPlanStandingStill(harbourPlan(2, null));
+        home.clock().advance(Duration.ofHours(24).plusMinutes(1));
+        FleetSnapshot pastADay = home.fleetSnapshot().snapshot();
+
+        assertThat(fresh.plansStandingStill()).singleElement().satisfies(standings -> {
+            assertThat(standings.nextSlice()).hasValueSatisfying(next -> assertThat(next.isEligible()).isFalse());
+            assertThat(standings.freePlaces()).isPositive();
+            assertThat(fresh.waitsOn(standings).party()).isEqualTo(WaitsOn.Party.NOBODY);
+            assertThat(fresh.isStale(fresh.waitsOn(standings))).isFalse();
+        });
+        assertThat(pastADay.isStale(pastADay.waitsOn(pastADay.plansStandingStill().getFirst()))).isTrue();
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithTheCaptainWhileHisHoldOrAnOpenDecisionHoldsItsNextSlice() {
+        harbourPlanStandingStill();
+        home.clock().advance(Duration.ofHours(2));
+        Instant held = home.clock().now();
+        hold("oil-the-gate", HoldUntil.captainsWord());
+        FleetSnapshot deferred = home.fleetSnapshot().snapshot();
+        home.releaseTask().release(new TaskReference.ById(new TaskId("oil-the-gate")), Actor.PRIMARY);
+        home.clock().advance(Duration.ofHours(1));
+        raise("oil-the-gate");
+        FleetSnapshot asked = home.fleetSnapshot().snapshot();
+
+        assertThat(deferred.waitsOn(deferred.plansStandingStill().getFirst())).isEqualTo(WaitsOn.theCaptain(held));
+        assertThat(asked.waitsOn(asked.plansStandingStill().getFirst())).isEqualTo(WaitsOn.theCaptain(held.plus(Duration.ofHours(1))));
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithWhomItsNextSliceWaitsOnOutside() {
+        harbourPlanStandingStill();
+        home.clock().advance(Duration.ofHours(2));
+        home.holdTask().holdOnSomeoneOutside(new TaskReference.ById(new TaskId("oil-the-gate")), "the harbour board", "the permit for the gate",
+                Actor.PRIMARY);
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.waitsOn(fleet.plansStandingStill().getFirst()))
+                .isEqualTo(WaitsOn.someoneOutside("the harbour board", TestHome.START.plus(Duration.ofHours(2))));
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithNobodyOnceNoSliceIsLeftToStart() {
+        harbourPlanStandingStill();
+        home.putAt(new TaskId("oil-the-gate"), TaskStage.DROPPED);
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.plansStandingStill()).singleElement().satisfies(standings -> {
+            assertThat(standings.nextSlice()).isEmpty();
+            assertThat(fleet.waitsOn(standings).party()).isEqualTo(WaitsOn.Party.NOBODY);
+        });
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithTheCaptainWhileTheSliceItsNextSliceAwaitsIsReadyForHisReview() {
+        assertThat(waitsOnOfAPlanWhoseFirstSliceIsReady(requestIn(MergeRequestState.OPEN))).isEqualTo(WaitsOn.theCaptain(TestHome.START));
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithTheCaptainWhileTheSliceItsNextSliceAwaitsIsReadyToMerge() {
+        assertThat(waitsOnOfAPlanWhoseFirstSliceIsReady(withChecks(HeadChecks.PASSED))).isEqualTo(WaitsOn.theCaptain(TestHome.START));
+    }
+
+    @Test
+    void labelsAPlanStandingStillWithTheCaptainWhileTheSliceItsNextSliceAwaitsHoldsAnOpenDecision() {
+        home.addPlan().add(harbourPlan(), Actor.PRIMARY);
+        home.putInFlight(new TaskId("fit-the-lamp"));
+        raise("fit-the-lamp");
+        home.clock().advance(Duration.ofDays(3));
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.plansStandingStill()).singleElement().satisfies(standings -> {
+            assertThat(fleet.waitsOn(standings).party()).isEqualTo(WaitsOn.Party.CAPTAIN);
+            assertThat(fleet.isStale(fleet.waitsOn(standings))).isFalse();
+        });
+    }
+
+    private WaitsOn waitsOnOfAPlanWhoseFirstSliceIsReady(MergeRequestView request) {
+        home.addPlan().add(harbourPlan(), Actor.PRIMARY);
+        home.putAt(new TaskId("fit-the-lamp"), TaskStage.READY);
+        home.deliveries().save(Delivery.of(new TaskId("fit-the-lamp"), request, new BaseBranch("main"), TestHome.START));
+        home.clock().advance(Duration.ofDays(3));
+
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(new TaskId("fit-the-lamp"));
+        assertThat(fleet.plansStandingStill()).singleElement()
+                .satisfies(standings -> assertThat(fleet.isStale(fleet.waitsOn(standings))).isFalse());
+        return fleet.waitsOn(fleet.plansStandingStill().getFirst());
+    }
+
+    private FleetSnapshot harbourPlanStandingStill() {
+        return harbourPlanStandingStill(harbourPlan());
+    }
+
+    private FleetSnapshot harbourPlanStandingStill(PlanDraft plan) {
+        home.addPlan().add(plan, Actor.PRIMARY);
+        home.markDone(new TaskId("fit-the-lamp"));
+        home.putInFlight(new TaskId("paint-the-lamp"));
+        return home.fleetSnapshot().snapshot();
+    }
+
     private Task handedOverWithAnOpenRequest() {
         Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
         WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
@@ -840,12 +1075,16 @@ class FleetSnapshotQueryTest {
     }
 
     private static PlanDraft harbourPlan() {
+        return harbourPlan(1, null);
+    }
+
+    private static PlanDraft harbourPlan(int capacity, SliceWait gateWaits) {
         PlanHeading heading = new PlanHeading(WorkKey.parse("HRN-40"), "Light the harbour", new ProjectName("harness"), "docs/research/HRN-40-plan.md",
-                PlanGo.named("D44"), 1, null);
+                PlanGo.named("D44"), capacity, null);
         return new PlanDraft(heading, List.of(
                 new SliceDraft(1, "Fit the lamp", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-41"), "", null),
                 new SliceDraft(2, "Paint the lamp", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-42"), "", null),
-                new SliceDraft(3, "Oil the gate", CategoryId.MECHANICAL, WorkKey.parse("HRN-43"), "", null)));
+                new SliceDraft(3, "Oil the gate", CategoryId.MECHANICAL, WorkKey.parse("HRN-43"), "", gateWaits)));
     }
 
     private void add(NewTask task) {

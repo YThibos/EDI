@@ -25,7 +25,7 @@ public final class WaitingWords {
     }
 
     public static String board(String task, int questions, String link) {
-        return "Board for " + task + ": " + waiting(questions) + " at " + link;
+        return BoardWords.RESEARCH_WAITING_FOR_YOUR_ANSWERS + ": " + task + ", " + waiting(questions) + " at " + link;
     }
 
     public static String settledBoard(Board board) {

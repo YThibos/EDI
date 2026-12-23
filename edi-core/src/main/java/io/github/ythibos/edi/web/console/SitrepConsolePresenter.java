@@ -29,6 +29,7 @@ import io.github.ythibos.edi.application.fleet.MergedDeliveryWaiting;
 import io.github.ythibos.edi.application.fleet.TaskLinks;
 import io.github.ythibos.edi.application.fleet.TicketWaiting;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
+import io.github.ythibos.edi.application.fleet.WaitsOn;
 import io.github.ythibos.edi.application.fleet.WorkerQuestion;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
@@ -63,25 +64,29 @@ import io.github.ythibos.edi.web.console.ConsoleSitrep.BoardDecision;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Card;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Charted;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.DealtWithShown;
-import io.github.ythibos.edi.web.console.ConsoleSitrep.Finishing;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Landed;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.MergedDelivery;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.LimitStop;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.NextSlice;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Ongoing;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.OngoingPlan;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.OutsideWait;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.PlanSlice;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.StageCount;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Option;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.PresenceShown;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Recommendation;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.ResearchDone;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Review;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.SettledBoard;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.SettledReview;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Slice;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.StandingStill;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Step;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.WaitsOnShown;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Question;
 import io.github.ythibos.edi.web.presence.PresenceWords;
+import io.github.ythibos.edi.web.text.BoardWords;
 import io.github.ythibos.edi.web.text.WaitingWords;
 import io.github.ythibos.edi.web.text.Words;
 
@@ -95,6 +100,7 @@ public class SitrepConsolePresenter {
     private static final String ON_THE_USAGE_LIMIT = "usage limit";
     private static final String ON_AN_ERROR = "error";
     private static final String CHANGING = "changing";
+    private static final String VALIDATING = "validating";
     private static final String STOPPED_ON_AN_ERROR = "stopped on an error";
     private static final String READY_TO_START = "ready to start";
     private static final String HELD = "held";
@@ -129,9 +135,12 @@ public class SitrepConsolePresenter {
                 fleet.waiting().quietTickets().stream().map(waiting -> ticket(waiting, links)).toList(),
                 fleet.waiting().workerQuestions().stream().map(SitrepConsolePresenter::workerQuestion).toList(),
                 dealtWithShown(fleet.dealtWith(), fleet.waiting().tasksInBoxesOfSteps(), notes),
-                fleet.ongoingOutsideThePlans().stream().map(ongoing -> ongoing(ongoing, fleet)).toList(),
-                fleet.plans().stream().map(standings -> ongoingPlan(standings, fleet)).toList(),
-                fleet.finishing().stream().map(finishing -> finishing(finishing, fleet)).toList(),
+                fleet.atWork().stream().map(ongoing -> ongoing(ongoing, fleet)).toList(),
+                fleet.plansAtWork().stream().map(standings -> ongoingPlan(standings, fleet)).toList(),
+                fleet.waitingOnOthers().stream().map(parked -> outsideWait(parked, fleet)).toList(),
+                standingStill(fleet),
+                fleet.plansStandingStill().stream().map(standings -> ongoingPlan(standings, fleet)).toList(),
+                fleet.researchDone().stream().map(scout -> researchDone(scout, fleet)).toList(),
                 fleet.landed().stream().limit(LANDED_SHOWN).map(SitrepConsolePresenter::landed).toList(),
                 fleet.landed().size(),
                 charted.stream().limit(CHARTED_SHOWN).toList(),
@@ -174,6 +183,7 @@ public class SitrepConsolePresenter {
                         fleet.dealtWith().boards().stream().map(DealtWith.SettledBoard::task),
                         fleet.dealtWith().reviews().stream().map(SettledRequest::task),
                         fleet.ongoingOutsideThePlans().stream().map(OngoingTask::task),
+                        fleet.waitingOnOthers().stream().map(ParkedTask::task),
                         fleet.finishing().stream().map(FinishingTask::task),
                         fleet.landed().stream().limit(LANDED_SHOWN).map(LandedTask::task),
                         charted.stream().limit(CHARTED_SHOWN).map(ChartedTask::task))
@@ -192,8 +202,8 @@ public class SitrepConsolePresenter {
     }
 
     private static List<ChartedTask> chartedTasksOf(FleetSnapshot fleet) {
-        Stream<ChartedTask> queued = fleet.queuedOutsideThePlans().stream().map(task -> new ChartedTask(task, queued(task)));
-        Stream<ChartedTask> parked = fleet.parked().stream().map(parkedTask -> new ChartedTask(parkedTask.task(), parked(parkedTask)));
+        Stream<ChartedTask> queued = fleet.queuedOutsideThePlans().stream().map(task -> new ChartedTask(task, queued(task, fleet)));
+        Stream<ChartedTask> parked = fleet.heldOnOurSide().stream().map(parkedTask -> new ChartedTask(parkedTask.task(), parked(parkedTask, fleet)));
         return Stream.concat(queued, parked).sorted(Comparator.comparing(ChartedTask::filed)).toList();
     }
 
@@ -302,8 +312,12 @@ public class SitrepConsolePresenter {
         Task task = ongoing.task();
         Optional<String> whyChanging = fleet.whyChanging(ongoing);
         return new Ongoing(task.id().value(), keyOf(task.intake()), task.intake().titleAfterItsKey(), task.intake().kind().word(), projectsOf(task),
-                stateOf(ongoing.worker(), whyChanging), doingOf(ongoing), draftOf(ongoing.delivery()), whyChanging.orElse(null), limitResetOf(ongoing),
-                errorStopOf(task, fleet));
+                atWorkStateOf(ongoing, whyChanging), doingOf(ongoing), draftOf(ongoing.delivery()), whyChanging.orElse(null), limitResetOf(ongoing),
+                errorStopOf(task, fleet), waitsOnShown(fleet.waitsOn(ongoing), fleet));
+    }
+
+    private static WaitsOnShown waitsOnShown(WaitsOn waitsOn, FleetSnapshot fleet) {
+        return new WaitsOnShown(waitsOn.party().word(), waitsOn.name(), waitsOn.since(), fleet.isStale(waitsOn));
     }
 
     private static OngoingPlan ongoingPlan(PlanStandings standings, FleetSnapshot fleet) {
@@ -311,7 +325,7 @@ public class SitrepConsolePresenter {
         return new OngoingPlan(heading.key().toString(), heading.title(), heading.project().value(), standings.slices().size(),
                 standings.slicesByStage().entrySet().stream().map(stage -> new StageCount(stage.getKey(), stage.getValue())).toList(),
                 standings.slices().stream().map(standing -> planSlice(standing, fleet)).toList(),
-                standings.nextSlice().map(next -> nextSlice(next, standings.plan())).orElse(null));
+                standings.nextSlice().map(next -> nextSlice(next, standings.plan())).orElse(null), waitsOnShown(fleet.waitsOn(standings), fleet));
     }
 
     private static PlanSlice planSlice(SliceStanding standing, FleetSnapshot fleet) {
@@ -343,27 +357,54 @@ public class SitrepConsolePresenter {
         return String.join("; ", reasons);
     }
 
-    private static Finishing finishing(FinishingTask finishing, FleetSnapshot fleet) {
+    private static OutsideWait outsideWait(ParkedTask parked, FleetSnapshot fleet) {
+        Task task = parked.task();
+        return new OutsideWait(task.id().value(), keyOf(task.intake()), task.intake().titleAfterItsKey(), task.intake().kind().word(), projectsOf(task),
+                fleet.sliceOf(task.id()).orElse(null), parked.outsideWait().orElseThrow().why(), waitsOnShown(fleet.waitsOn(parked), fleet));
+    }
+
+    private static List<StandingStill> standingStill(FleetSnapshot fleet) {
+        return Stream.concat(fleet.ongoingStandingStill().stream().map(ongoing -> standingStill(ongoing, fleet)),
+                fleet.finishingStandingStill().stream().map(finishing -> standingStill(finishing, fleet))).toList();
+    }
+
+    private static StandingStill standingStill(OngoingTask ongoing, FleetSnapshot fleet) {
+        Task task = ongoing.task();
+        Optional<String> whyChanging = fleet.whyChanging(ongoing);
+        return new StandingStill(task.id().value(), keyOf(task.intake()), task.intake().titleAfterItsKey(), task.intake().kind().word(), projectsOf(task),
+                stateOf(ongoing.worker(), whyChanging), doingOf(ongoing), whyChanging.orElse(null), null, null, draftOf(ongoing.delivery()),
+                limitResetOf(ongoing), errorStopOf(task, fleet), waitsOnShown(fleet.waitsOn(ongoing), fleet));
+    }
+
+    private static StandingStill standingStill(FinishingTask finishing, FleetSnapshot fleet) {
         Task task = finishing.task();
-        return new Finishing(task.id().value(), keyOf(task.intake()), task.intake().titleAfterItsKey(), task.intake().kind().word(), projectsOf(task),
-                finishing.standing().word(), WaitingWords.offTheBase(finishing).orElse(null), finishing.whatHasNotLanded().orElse(null),
-                draftOf(finishing.delivery()), errorStopOf(task, fleet));
+        return new StandingStill(task.id().value(), keyOf(task.intake()), task.intake().titleAfterItsKey(), task.intake().kind().word(), projectsOf(task),
+                finishing.standing().word(), null, null, WaitingWords.offTheBase(finishing).orElse(null), finishing.whatHasNotLanded().orElse(null),
+                draftOf(finishing.delivery()), null, errorStopOf(task, fleet), waitsOnShown(fleet.waitsOn(finishing), fleet));
+    }
+
+    private static ResearchDone researchDone(FinishingTask scout, FleetSnapshot fleet) {
+        Task task = scout.task();
+        return new ResearchDone(task.id().value(), keyOf(task.intake()), task.intake().titleAfterItsKey(), projectsOf(task), BoardWords.RESEARCH_NEXT_STEP,
+                waitsOnShown(fleet.waitsOn(scout), fleet));
     }
 
     private static Landed landed(LandedTask landed) {
         Task task = landed.task();
         return new Landed(task.id().value(), task.intake().title(), task.intake().kind().word(), projectsOf(task), task.closed(),
-                draftOf(landed.delivery()));
+                draftOf(landed.delivery()), BoardWords.outcomeOf(task));
     }
 
-    private static Charted queued(Task task) {
-        return new Charted(task.id().value(), task.intake().title(), task.intake().kind().word(), projectsOf(task), null);
+    private static Charted queued(Task task, FleetSnapshot fleet) {
+        return new Charted(task.id().value(), task.intake().title(), task.intake().kind().word(), projectsOf(task), null,
+                waitsOnShown(fleet.waitsOnAsQueued(task), fleet));
     }
 
-    private static Charted parked(ParkedTask parked) {
+    private static Charted parked(ParkedTask parked, FleetSnapshot fleet) {
         Task task = parked.task();
         String title = parked.decision() == null ? task.intake().title() : parked.decision().number() + " " + parked.decision().card().title();
-        return new Charted(task.id().value(), title, task.intake().kind().word(), projectsOf(task), parked.whyParked());
+        return new Charted(task.id().value(), title, task.intake().kind().word(), projectsOf(task), parked.whyParked(),
+                waitsOnShown(fleet.waitsOn(parked), fleet));
     }
 
     private static List<String> projectsOf(Task task) {
@@ -374,6 +415,17 @@ public class SitrepConsolePresenter {
         return intake.workKey() == null ? null : intake.workKey().toString();
     }
 
+
+    private static String atWorkStateOf(OngoingTask ongoing, Optional<String> whyChanging) {
+        if (whyChanging.isEmpty() && !hasAWorkerAtWork(ongoing)) {
+            return VALIDATING;
+        }
+        return stateOf(ongoing.worker(), whyChanging);
+    }
+
+    private static boolean hasAWorkerAtWork(OngoingTask ongoing) {
+        return ongoing.worker() != null && ongoing.worker().isAtWork();
+    }
 
     private static String stateOf(Worker worker, Optional<String> whyChanging) {
         return whyChanging.isPresent() ? CHANGING : stateOf(worker);

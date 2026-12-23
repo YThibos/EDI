@@ -3,10 +3,11 @@ import { Component, computed, effect, inject, input, signal } from '@angular/cor
 import { ConsoleApi } from '../console/console-api';
 import { EVENT_SOURCES } from '../console/fleet-stream';
 import { TaskDetail, WorkerDetail } from '../console/task-detail';
-import { Segment, segmentsOf } from './ansi';
+import { PaneLines } from './pane-lines';
 
 @Component({
   selector: 'app-live-pane',
+  imports: [PaneLines],
   templateUrl: './live-pane.html',
   styleUrl: './live-pane.css',
 })
@@ -16,7 +17,7 @@ export class LivePane {
 
   private readonly api = inject(ConsoleApi);
   private readonly open = inject(EVENT_SOURCES);
-  protected readonly lines = signal<Segment[][]>([]);
+  protected readonly lines = signal<string[]>([]);
   protected readonly ended = signal<string | null>(null);
   protected readonly worker = signal<WorkerDetail | null>(null);
   protected readonly waitingSteers = computed(() => (this.worker()?.steers ?? []).filter((steer) => !steer.acknowledgedAt));
@@ -61,7 +62,7 @@ export class LivePane {
   }
 }
 
-function paneOf(event: MessageEvent<string>): Segment[][] {
+function paneOf(event: MessageEvent<string>): string[] {
   const pane = JSON.parse(event.data) as { lines: string[] };
-  return pane.lines.map(segmentsOf);
+  return pane.lines;
 }

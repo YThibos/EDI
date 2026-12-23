@@ -24,7 +24,7 @@ final class WorkerSettingsFile {
         try {
             Files.createDirectories(stateDirectory);
             Path settings = stateDirectory.resolve(FILE_NAME);
-            Files.writeString(settings, json.writeValueAsString(withHooksCalling(edi, json.readTree(ClaudeLayer.read(layer)))),
+            Files.writeString(settings, json.writeValueAsString(withCommandsCalling(edi, json.readTree(ClaudeLayer.read(layer)))),
                     StandardCharsets.UTF_8);
             Files.setPosixFilePermissions(settings, PosixFilePermissions.fromString("rw-------"));
             return settings;
@@ -33,18 +33,21 @@ final class WorkerSettingsFile {
         }
     }
 
-    private static JsonNode withHooksCalling(Path edi, JsonNode settings) {
+    private static JsonNode withCommandsCalling(Path edi, JsonNode settings) {
+        callEdiAt(edi, settings.path("statusLine"));
         for (JsonNode event : settings.path("hooks").values()) {
             for (JsonNode matcher : event.values()) {
-                for (JsonNode hook : matcher.path("hooks").values()) {
-                    String command = hook.path(COMMAND).asString("");
-                    if (command.startsWith(BARE_EDI)) {
-                        ((ObjectNode) hook).put(COMMAND, quoted(edi.toString()) + command.substring(BARE_EDI.length() - 1));
-                    }
-                }
+                matcher.path("hooks").values().forEach(hook -> callEdiAt(edi, hook));
             }
         }
         return settings;
+    }
+
+    private static void callEdiAt(Path edi, JsonNode caller) {
+        String command = caller.path(COMMAND).asString("");
+        if (command.startsWith(BARE_EDI)) {
+            ((ObjectNode) caller).put(COMMAND, quoted(edi.toString()) + command.substring(BARE_EDI.length() - 1));
+        }
     }
 
     private static String quoted(String word) {

@@ -31,6 +31,14 @@ public record WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoar
         return boxesOfSteps().stream().flatMap(box -> box.tasks().stream()).map(Task::id).collect(Collectors.toSet());
     }
 
+    public boolean holdsSomethingOpenOf(TaskId task) {
+        return decisions.stream().anyMatch(open -> open.task().id().equals(task)) || boards.stream().anyMatch(board -> board.task().id().equals(task));
+    }
+
+    public boolean isBeforeTheCaptain(TaskId task) {
+        return holdsSomethingOpenOf(task) || reviews.stream().anyMatch(review -> review.task().id().equals(task));
+    }
+
     public int count() {
         return decisions.size() + boards.size() + reviews.size() + boxesOfSteps().size();
     }

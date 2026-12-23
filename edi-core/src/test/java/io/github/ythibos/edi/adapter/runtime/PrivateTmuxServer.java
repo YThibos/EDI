@@ -57,6 +57,14 @@ public final class PrivateTmuxServer implements AutoCloseable {
     }
 
     public TmuxClaudeRuntime runtime(Path claudeCodesHome, String claudeCode, String mise) {
+        return runtimeOn(tmux, claudeCodesHome, claudeCode, mise);
+    }
+
+    TmuxClaudeRuntime runtimeWhoseWindowsCloseDuringACapture(Path claudeCodesHome) {
+        return runtimeOn(new ClosingDuringACapture(tmux.socket()), claudeCodesHome, "claude", "mise");
+    }
+
+    private static TmuxClaudeRuntime runtimeOn(Tmux tmux, Path claudeCodesHome, String claudeCode, String mise) {
         JsonMapper json = new JsonMapper();
         ClaudeLoginFiles logins = new ClaudeLoginFiles(claudeCodesHome);
         ClaudeSessions sessions = new ClaudeSessions(logins, new MachineProfile(new EdiHome(claudeCodesHome.resolve("edi-home"))));
@@ -159,6 +167,25 @@ public final class PrivateTmuxServer implements AutoCloseable {
             Thread.sleep(POLL);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
+        }
+    }
+
+    private static final class ClosingDuringACapture extends Tmux {
+
+        private ClosingDuringACapture(String socket) {
+            super(new ExternalPrograms(), socket);
+        }
+
+        @Override
+        List<String> visibleLines(String windowId) {
+            closeWindow(windowId);
+            return super.visibleLines(windowId);
+        }
+
+        @Override
+        List<String> visibleLinesWithColours(String windowId) {
+            closeWindow(windowId);
+            return super.visibleLinesWithColours(windowId);
         }
     }
 }

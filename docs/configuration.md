@@ -29,6 +29,7 @@ The session-start digest lists any of the machine profile, the personal configur
 - `claude.logins` names each Claude login a project's workers may run on, with its configuration directory (see [Claude logins](#claude-logins)).
 - `supervision.staleAfter` and `supervision.pauseResurface` tune the supervision round, PT20M and PT4H by default, and `supervision.questionReminder` sets how often a worker's unanswered question, its stop on an error or its silence since its launch is raised to the primary again, PT10M by default (see [Workers](workers.md)).
 - `tracker` says whether this machine reaches a JIRA instance or none, and `time` switches the activity ledger and the brief's `worked:` line (see [Trackers and time](trackers-and-time.md)).
+- `proxy` (`http`, `https`, `noProxy`) names the machine's own proxy settings, which stand in for the environment the core runs in; EDI compares them with the proxy variables of the validation service's definition, and refuses to dispatch a ship that validates through no-mistakes while they differ ([validation-service-proxies](decisions/validation-service-proxies.md)).
 - `memory.startupBudgetTokens` caps the startup memory, 18,000 by default.
 - `notify.windowsToast: true` raises Windows notifications while the captain is quiet or away.
 - `presence.calendar: outlook` turns presence quiet during a meeting in the classic Outlook calendar (see [Memory and presence](memory-and-presence.md)).
@@ -153,4 +154,5 @@ The publish check refuses outgoing commits that carry any of them (see [Delivery
 | `SERVER_PORT` | `5490` | the core's port |
 
 The core's own setting `edi.pipeline.home` names the validation pipeline's home when it is not `~/.no-mistakes`.
+`edi.pipeline.service-directory` names the directory of the validation service's definition when it is not `~/.config/systemd/user`, and `edi.pipeline.systemd-runtime` the directory whose presence shows that systemd runs, `/run/systemd/system` by default; both let a check use a throwaway definition ([validation-service-proxies](decisions/validation-service-proxies.md)).
 The `default` login moves to another directory through `claude.logins.default` in the machine profile (see [Claude logins](#claude-logins)), never through a setting of the core.

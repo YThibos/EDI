@@ -10,7 +10,7 @@ import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.ParentCommand;
 import picocli.CommandLine.Spec;
 
-@Command(name = "statusline", description = "Prints the status line of the primary's Claude Code session: reads Claude Code's statusLine JSON on"
+@Command(name = "statusline", description = "Prints the status line of the primary's or a worker's Claude Code session: reads Claude Code's statusLine JSON on"
         + " standard input and prints EDI's line for Claude Code.")
 final class StatusLineCommand implements Callable<Integer> {
 
