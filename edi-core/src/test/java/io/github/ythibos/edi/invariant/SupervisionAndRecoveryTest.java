@@ -98,7 +98,7 @@ class SupervisionAndRecoveryTest {
             assertThat(restarted.primarySessions().standingOf(afterTheRestart)).isEqualTo(Standing.PRIMARY);
             assertThat(digestOf(restarted, afterTheRestart)).isEqualTo(preCrashDigest)
                     .contains("This session is the primary", "D1  choose-lamp  Which lamp?", "fit-lamp#1  idle since", "working, the worker's words: \"Fitting the brass lamp.\"",
-                            "Queued: 1.");
+                            "Charted next (1)\n  queued: 1\n");
         }
 
         @Test

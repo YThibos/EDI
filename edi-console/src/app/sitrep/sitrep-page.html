@@ -25,7 +25,7 @@
       </div>
     }
     <div class="sr-glance">
-      <app-hud-strip [needYou]="reading.waiting()" [ongoing]="sitrep.ongoing.length + sitrep.plans.length" [landed]="sitrep.landedTotal" [charted]="sitrep.chartedTotal" />
+      <app-hud-strip [needYou]="reading.waiting()" [atWork]="atWorkCount()" [landed]="sitrep.landedTotal" [charted]="sitrep.chartedTotal" />
       <div #cols class="sr-cols" [style.--needs-track]="needsTrack()" [style.--charted-track]="chartedTrack()">
         <section class="sr-section sr-needs" [class.sr-section--strip]="nothingListed()">
           @if (nothingListed()) {
@@ -50,34 +50,22 @@
             />
           }
         </section>
-        <app-column-border border="needs" label="Resize the decision and ongoing columns" [layout]="columns" [track]="cols" />
+        <app-column-border border="needs" label="Resize the decision and at-work columns" [layout]="columns" [track]="cols" />
         <section class="sr-section sr-ongoing">
           <div class="sr-section__head">
-            <h2 class="sr-sign"><span class="sr-sign__no">02</span>Ongoing</h2>
+            <h2 class="sr-sign"><span class="sr-sign__no">02</span>At work</h2>
+            <span class="sr-sub">{{ atWorkCount() }}</span>
           </div>
           <app-ongoing-list
-            [tasks]="sitrep.ongoing"
-            [plans]="sitrep.plans"
+            [tasks]="sitrep.atWork"
+            [plans]="sitrep.plansAtWork"
             [workerQuestions]="sitrep.workerQuestions"
             [zone]="sitrep.zone"
             [generated]="sitrep.generated"
             [links]="sitrep.links ?? {}"
           />
-          @if (sitrep.finishing.length > 0) {
-            <div class="sr-section__head">
-              <h2 class="sr-sign">Finishing</h2>
-              <span class="sr-sub">{{ sitrep.finishing.length }}</span>
-            </div>
-            <app-finishing-list
-              [tasks]="sitrep.finishing"
-              [workerQuestions]="sitrep.workerQuestions"
-              [generated]="sitrep.generated"
-              [zone]="sitrep.zone"
-              [links]="sitrep.links ?? {}"
-            />
-          }
         </section>
-        <app-column-border border="charted" label="Resize the ongoing and charted columns" [layout]="columns" [track]="cols" />
+        <app-column-border border="charted" label="Resize the at-work and charted columns" [layout]="columns" [track]="cols" />
         <section class="sr-section sr-charted" [class.sr-section--strip]="columns.chartedFolded()">
           @if (columns.chartedFolded()) {
             <button type="button" class="sr-strip sr-strip--fold" aria-label="Show what is charted next" (click)="columns.foldCharted(false)">
@@ -95,11 +83,47 @@
                 </button>
               </span>
             </div>
-            <app-charted-list [tasks]="sitrep.charted" [total]="sitrep.chartedTotal" [links]="sitrep.links ?? {}" />
+            <app-charted-list [tasks]="sitrep.charted" [total]="sitrep.chartedTotal" [zone]="sitrep.zone" [links]="sitrep.links ?? {}" />
+            @if (sitrep.researchDone.length > 0) {
+              <div class="sr-section__head">
+                <h2 class="sr-sign">Research done</h2>
+                <span class="sr-sub">{{ sitrep.researchDone.length }}</span>
+              </div>
+              <app-research-done-list [tasks]="sitrep.researchDone" [zone]="sitrep.zone" [links]="sitrep.links ?? {}" />
+            }
           }
         </section>
         <router-outlet />
       </div>
+      @if (sitrep.waitingOnOthers.length > 0 || standingStillCount() > 0) {
+        <div class="sr-band">
+          @if (sitrep.waitingOnOthers.length > 0) {
+            <section class="sr-section sr-waiting-on-others">
+              <div class="sr-section__head">
+                <h2 class="sr-sign">Waiting on others</h2>
+                <span class="sr-sub">{{ sitrep.waitingOnOthers.length }}</span>
+              </div>
+              <app-waiting-on-others-list [tasks]="sitrep.waitingOnOthers" [zone]="sitrep.zone" [generated]="sitrep.generated" [links]="sitrep.links ?? {}" />
+            </section>
+          }
+          @if (standingStillCount() > 0) {
+            <section class="sr-section sr-standing-still">
+              <div class="sr-section__head">
+                <h2 class="sr-sign">Standing still</h2>
+                <span class="sr-sub">{{ standingStillCount() }}</span>
+              </div>
+              <app-standing-still-list
+                [tasks]="sitrep.standingStill"
+                [plans]="sitrep.plansStandingStill"
+                [workerQuestions]="sitrep.workerQuestions"
+                [generated]="sitrep.generated"
+                [zone]="sitrep.zone"
+                [links]="sitrep.links ?? {}"
+              />
+            </section>
+          }
+        </div>
+      }
     </div>
     <footer class="sr-foot">
       <span class="sr-meta-mono">{{ sitrep.schema }} · {{ shipMoment(sitrep.generated, sitrep.zone) }}</span>

@@ -273,7 +273,14 @@
 
 @media (max-width: 560px) {
   .sr-entry__line {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 6px;
     padding: 8px 8px 8px 12px;
+  }
+
+  .sr-entry__main {
+    flex-basis: calc(100% - 26px);
   }
 
   .sr-entry__body {
