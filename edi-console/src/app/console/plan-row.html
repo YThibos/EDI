@@ -37,5 +37,6 @@
       </ul>
     }
   </div>
+  <app-waits-on [waitsOn]="plan().waitsOn" [zone]="zone()" />
   <span class="sr-badge sr-badge--info">{{ landed() }} of {{ plan().total }} landed</span>
 </div>

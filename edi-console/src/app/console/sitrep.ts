@@ -14,9 +14,12 @@ export interface Sitrep {
   quietTickets: Ticket[];
   workerQuestions: WorkerQuestion[];
   dealtWith: DealtWith;
-  ongoing: OngoingTask[];
-  plans: OngoingPlan[];
-  finishing: FinishingTask[];
+  atWork: OngoingTask[];
+  plansAtWork: OngoingPlan[];
+  waitingOnOthers: OutsideWait[];
+  standingStill: StandingStill[];
+  plansStandingStill: OngoingPlan[];
+  researchDone: ResearchDone[];
   landed: LandedTask[];
   landedTotal: number;
   charted: ChartedTask[];
@@ -191,6 +194,15 @@ export interface SettledReview {
   afterLanding: AfterLanding;
 }
 
+export type Party = 'captain' | 'worker' | 'outside' | 'nobody';
+
+export interface WaitsOn {
+  party: Party;
+  name: string | null;
+  since: string;
+  stale: boolean;
+}
+
 export interface OngoingTask {
   task: string;
   key: string | null;
@@ -203,6 +215,7 @@ export interface OngoingTask {
   comingBack: string | null;
   limitResetsAt: string | null;
   stoppedOnAnErrorAt: string | null;
+  waitsOn: WaitsOn;
 }
 
 export interface OngoingPlan {
@@ -213,6 +226,7 @@ export interface OngoingPlan {
   stages: StageCount[];
   slices: PlanSlice[];
   next: NextSlice | null;
+  waitsOn: WaitsOn;
 }
 
 export interface StageCount {
@@ -236,17 +250,41 @@ export interface NextSlice {
   waitsFor: string;
 }
 
-export interface FinishingTask {
+export interface StandingStill {
   task: string;
   key: string | null;
   title: string;
   kind: string;
   projects: string[];
   state: string;
+  doing: string | null;
+  comingBack: string | null;
   note: string | null;
   notLanded: string | null;
   draft: string | null;
+  limitResetsAt: string | null;
   stoppedOnAnErrorAt: string | null;
+  waitsOn: WaitsOn;
+}
+
+export interface OutsideWait {
+  task: string;
+  key: string | null;
+  title: string;
+  kind: string;
+  projects: string[];
+  slice: string | null;
+  why: string;
+  waitsOn: WaitsOn;
+}
+
+export interface ResearchDone {
+  task: string;
+  key: string | null;
+  title: string;
+  projects: string[];
+  nextStep: string;
+  waitsOn: WaitsOn;
 }
 
 export interface LandedTask {
@@ -256,6 +294,7 @@ export interface LandedTask {
   projects: string[];
   landedAt: string;
   draft: string | null;
+  outcome: string;
 }
 
 export interface ChartedTask {
@@ -264,6 +303,7 @@ export interface ChartedTask {
   kind: string;
   projects: string[];
   waiting: string | null;
+  waitsOn: WaitsOn;
 }
 
 export interface GivenAnswer {

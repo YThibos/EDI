@@ -4,10 +4,13 @@ import static java.util.function.Predicate.not;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
@@ -33,6 +36,7 @@ import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
+import io.github.ythibos.edi.domain.task.StageReached;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
@@ -95,8 +99,17 @@ public class FleetSnapshotQuery {
             List<Task> unheldInFlight = unheld(inFlight);
             return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, openWork, reviews, now), dealtWith(),
                     ongoingAmong(unheldInFlight, changing), changing, finishingAmong(unheldInFlight), parkedAmong(openWork, openDecisions), unheld(queued),
-                    landedSince(now.minus(LANDED_RECENTLY)), plans.underway());
+                    landedSince(now.minus(LANDED_RECENTLY)), plans.underway(), now, lastMovesOf(inFlight));
         });
+    }
+
+    private Map<TaskId, Instant> lastMovesOf(List<Task> inFlight) {
+        return inFlight.stream().collect(Collectors.toMap(Task::id, this::lastMoveOf));
+    }
+
+    private Instant lastMoveOf(Task task) {
+        Instant staged = events.stagesOf(task.id()).stream().map(StageReached::at).max(Comparator.naturalOrder()).orElse(task.created());
+        return workers.latestOf(task.id()).filter(not(Worker::isRetired)).map(Worker::quietSince).filter(staged::isBefore).orElse(staged);
     }
 
     private List<ChangingRequest> changingAmong(List<Task> inFlight) {

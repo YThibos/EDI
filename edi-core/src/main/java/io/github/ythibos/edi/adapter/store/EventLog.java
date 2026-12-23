@@ -642,7 +642,11 @@ public class EventLog {
     }
 
     private static ObjectNode withHold(ObjectNode payload, Hold hold) {
-        return payload.put("kind", hold.kind().word()).put("reason", hold.why()).put("until", Columns.text(hold.until()));
+        payload.put("kind", hold.kind().word());
+        if (hold instanceof Hold.OutsideWait outside) {
+            payload.put("party", outside.party());
+        }
+        return payload.put("reason", hold.why()).put("until", Columns.text(hold.until()));
     }
 
     private static ObjectNode withEachHold(ObjectNode payload, List<Hold> holds) {

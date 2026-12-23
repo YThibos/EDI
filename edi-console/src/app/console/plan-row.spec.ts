@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 
 import { PlanRow } from './plan-row';
 import { OngoingPlan } from './sitrep';
+import { ON_A_WORKER } from './sitrep.fixture';
 
 const HARBOUR: OngoingPlan = {
   key: 'EDI-74',
@@ -23,6 +24,7 @@ const HARBOUR: OngoingPlan = {
     { number: 6, task: 'raise-flag', title: 'Raise the flag', stage: 'queued', ongoing: false, comingBack: null, stoppedOnAnErrorAt: null },
   ],
   next: { number: 4, title: 'Tune the horn', waitsFor: 'after 3 merged' },
+  waitsOn: ON_A_WORKER,
 };
 
 describe('PlanRow', () => {

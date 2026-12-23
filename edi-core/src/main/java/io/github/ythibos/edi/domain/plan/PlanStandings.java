@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import io.github.ythibos.edi.domain.task.TaskId;
+
 public record PlanStandings(Plan plan, List<SliceStanding> slices) {
 
     public PlanStandings {
@@ -33,9 +35,24 @@ public record PlanStandings(Plan plan, List<SliceStanding> slices) {
         return slices.stream().filter(SliceStanding::isWaitingToStart).findFirst();
     }
 
+    public boolean canStart(SliceStanding slice) {
+        return slice.isEligible() && freePlaces() > 0;
+    }
+
+    public Optional<SliceStanding> awaitedBy(SliceStanding slice) {
+        if (!slice.stillWaitsInThePlan(plan)) {
+            return Optional.empty();
+        }
+        return plan.taskAwaitedBy(slice.slice()).flatMap(this::standingOf);
+    }
+
     public Map<String, Long> slicesByStage() {
         return slices.stream()
                 .sorted(Comparator.comparing(standing -> standing.task().stage()))
                 .collect(Collectors.groupingBy(SliceStanding::stageWord, LinkedHashMap::new, Collectors.counting()));
+    }
+
+    private Optional<SliceStanding> standingOf(TaskId task) {
+        return slices.stream().filter(standing -> standing.task().id().equals(task)).findFirst();
     }
 }

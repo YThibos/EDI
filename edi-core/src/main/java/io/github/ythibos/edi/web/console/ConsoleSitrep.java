@@ -22,9 +22,12 @@ public record ConsoleSitrep(
         List<Ticket> quietTickets,
         List<Question> workerQuestions,
         DealtWithShown dealtWith,
-        List<Ongoing> ongoing,
-        List<OngoingPlan> plans,
-        List<Finishing> finishing,
+        List<Ongoing> atWork,
+        List<OngoingPlan> plansAtWork,
+        List<OutsideWait> waitingOnOthers,
+        List<StandingStill> standingStill,
+        List<OngoingPlan> plansStandingStill,
+        List<ResearchDone> researchDone,
         List<Landed> landed,
         int landedTotal,
         List<Charted> charted,
@@ -41,9 +44,12 @@ public record ConsoleSitrep(
         tickets = List.copyOf(tickets);
         quietTickets = List.copyOf(quietTickets);
         workerQuestions = List.copyOf(workerQuestions);
-        ongoing = List.copyOf(ongoing);
-        plans = List.copyOf(plans);
-        finishing = List.copyOf(finishing);
+        atWork = List.copyOf(atWork);
+        plansAtWork = List.copyOf(plansAtWork);
+        waitingOnOthers = List.copyOf(waitingOnOthers);
+        standingStill = List.copyOf(standingStill);
+        plansStandingStill = List.copyOf(plansStandingStill);
+        researchDone = List.copyOf(researchDone);
         landed = List.copyOf(landed);
         charted = List.copyOf(charted);
         links = Map.copyOf(links);
@@ -153,11 +159,15 @@ public record ConsoleSitrep(
     public record SettledReview(String call, String task, String title, List<String> projects, String url, String state, AfterLanding afterLanding) {
     }
 
-    public record Ongoing(String task, String key, String title, String kind, List<String> projects, String state, String doing, String draft,
-            String comingBack, Instant limitResetsAt, Instant stoppedOnAnErrorAt) {
+    public record WaitsOnShown(String party, String name, Instant since, boolean stale) {
     }
 
-    public record OngoingPlan(String key, String title, String project, int total, List<StageCount> stages, List<PlanSlice> slices, NextSlice next) {
+    public record Ongoing(String task, String key, String title, String kind, List<String> projects, String state, String doing, String draft,
+            String comingBack, Instant limitResetsAt, Instant stoppedOnAnErrorAt, WaitsOnShown waitsOn) {
+    }
+
+    public record OngoingPlan(String key, String title, String project, int total, List<StageCount> stages, List<PlanSlice> slices, NextSlice next,
+            WaitsOnShown waitsOn) {
 
         public OngoingPlan {
             stages = List.copyOf(stages);
@@ -174,13 +184,20 @@ public record ConsoleSitrep(
     public record NextSlice(int number, String title, String waitsFor) {
     }
 
-    public record Finishing(String task, String key, String title, String kind, List<String> projects, String state, String note, String notLanded,
-            String draft, Instant stoppedOnAnErrorAt) {
+    public record StandingStill(String task, String key, String title, String kind, List<String> projects, String state, String doing,
+            String comingBack, String note, String notLanded, String draft, Instant limitResetsAt, Instant stoppedOnAnErrorAt, WaitsOnShown waitsOn) {
     }
 
-    public record Landed(String task, String title, String kind, List<String> projects, Instant landedAt, String draft) {
+    public record OutsideWait(String task, String key, String title, String kind, List<String> projects, String slice, String why,
+            WaitsOnShown waitsOn) {
     }
 
-    public record Charted(String task, String title, String kind, List<String> projects, String waiting) {
+    public record ResearchDone(String task, String key, String title, List<String> projects, String nextStep, WaitsOnShown waitsOn) {
+    }
+
+    public record Landed(String task, String title, String kind, List<String> projects, Instant landedAt, String draft, String outcome) {
+    }
+
+    public record Charted(String task, String title, String kind, List<String> projects, String waiting, WaitsOnShown waitsOn) {
     }
 }

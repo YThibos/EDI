@@ -40,6 +40,15 @@ import io.github.ythibos.edi.testing.WorkEvents;
 import io.github.ythibos.edi.web.PresenterFixtures;
 import io.github.ythibos.edi.web.report.CaptainReport;
 import io.github.ythibos.edi.web.report.ReportWidth;
+import java.util.UUID;
+import io.github.ythibos.edi.domain.worker.Worker;
+import io.github.ythibos.edi.domain.worker.WorkerId;
+import io.github.ythibos.edi.domain.worker.WorkerLaunch;
+import io.github.ythibos.edi.domain.worker.LaunchKind;
+import io.github.ythibos.edi.domain.dispatch.Route;
+import io.github.ythibos.edi.domain.dispatch.ModelId;
+import io.github.ythibos.edi.domain.dispatch.EffortLevel;
+import io.github.ythibos.edi.domain.worker.LoginName;
 
 final class ReportGoldenCases {
 
@@ -212,8 +221,8 @@ final class ReportGoldenCases {
         home.addPlan().add(harbourLights(), Actor.PRIMARY);
         home.markDone(new TaskId("fit-the-lamp"));
         home.putAt(new TaskId("paint-the-lamp"), TaskStage.LANDED);
-        home.putInFlight(new TaskId("oil-the-gate"));
-        home.putInFlight(new TaskId("tune-the-horn"));
+        atWork(home, "oil-the-gate");
+        atWork(home, "tune-the-horn");
         home.putAt(new TaskId("scrub-the-deck"), TaskStage.CHANGING);
         WorkEvents.of(home, "scrub-the-deck").changing("a steer was sent");
         inFlight(home, "survey", "Survey the breakwater", "deckhand");
@@ -248,7 +257,15 @@ final class ReportGoldenCases {
 
     private static void inFlight(TestHome home, String id, String title, String project) {
         add(home, id, shipOn(title, project));
-        home.putInFlight(new TaskId(id));
+        atWork(home, id);
+    }
+
+    private static void atWork(TestHome home, String id) {
+        TaskId task = new TaskId(id);
+        home.putInFlight(task);
+        home.workers().insert(Worker.launched(WorkerId.first(task), UUID.randomUUID(), CategoryId.IMPLEMENTATION,
+                new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.HIGH), home.runtime().openWindow(),
+                new WorkerLaunch(LaunchKind.DISPATCH, TestHome.START, home.machineBoot().current(), LoginName.DEFAULT)), "digest-of-" + id);
     }
 
     private static void twoOpenCalls(TestHome home) {

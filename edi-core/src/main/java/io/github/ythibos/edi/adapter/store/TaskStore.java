@@ -187,7 +187,7 @@ public class TaskStore {
 
     private void insertHolds(Task task) {
         task.holds().held().forEach(hold ->
-                store.sql("insert into task_hold (task_id, kind, decision, outage, why, until, set_at) values (:task, :kind, :decision, :outage, :why, :until, :since)")
+                store.sql("insert into task_hold (task_id, kind, decision, outage, party, why, until, set_at) values (:task, :kind, :decision, :outage, :party, :why, :until, :since)")
                         .param("task", task.id().value())
                         .params(HoldColumns.of(hold).asParameters())
                         .update());
@@ -248,7 +248,7 @@ public class TaskStore {
 
     private Map<String, List<Hold>> holdsOf(List<String> ids) {
         return grouped(store.sql("""
-                        select task_hold.task_id, kind, decision, outage, coalesce(why, raised.title) as why, until, set_at
+                        select task_hold.task_id, kind, decision, outage, party, coalesce(why, raised.title) as why, until, set_at
                         from task_hold left join decision raised on raised.number = task_hold.decision
                         where task_hold.task_id in (:ids) order by task_hold.task_id, task_hold.rowid""")
                 .param("ids", ids)
@@ -301,14 +301,15 @@ public class TaskStore {
         }
     }
 
-    private record HoldColumns(String kind, Integer decision, Integer outage, String why, String until, String since) {
+    private record HoldColumns(String kind, Integer decision, Integer outage, String party, String why, String until, String since) {
 
         static HoldColumns of(Hold hold) {
             return switch (hold) {
-                case Hold.OpenDecision decision -> new HoldColumns(hold, decision.number().value(), null, null);
-                case Hold.Outage outage -> new HoldColumns(hold, null, outage.entry(), outage.lostWhen());
-                case Hold.Deferral deferral -> new HoldColumns(hold, null, null, deferral.why());
-                case Hold.Approval approval -> new HoldColumns(hold, null, null, approval.why());
+                case Hold.OpenDecision decision -> new HoldColumns(hold, decision.number().value(), null, null, null);
+                case Hold.Outage outage -> new HoldColumns(hold, null, outage.entry(), null, outage.lostWhen());
+                case Hold.Deferral deferral -> new HoldColumns(hold, null, null, null, deferral.why());
+                case Hold.Approval approval -> new HoldColumns(hold, null, null, null, approval.why());
+                case Hold.OutsideWait outside -> new HoldColumns(hold, null, null, outside.party(), outside.why());
             };
         }
 
@@ -317,13 +318,14 @@ public class TaskStore {
                     row.getString("kind"),
                     numberIn(row, "decision"),
                     numberIn(row, "outage"),
+                    row.getString("party"),
                     row.getString("why"),
                     row.getString("until"),
                     row.getString("set_at"));
         }
 
-        private HoldColumns(Hold hold, Integer decision, Integer outage, String why) {
-            this(hold.kind().word(), decision, outage, why, Columns.text(hold.until()), Columns.text(hold.since()));
+        private HoldColumns(Hold hold, Integer decision, Integer outage, String party, String why) {
+            this(hold.kind().word(), decision, outage, party, why, Columns.text(hold.until()), Columns.text(hold.since()));
         }
 
         private static Integer numberIn(ResultSet row, String column) throws SQLException {
@@ -336,6 +338,7 @@ public class TaskStore {
             parameters.put("kind", kind);
             parameters.put("decision", decision);
             parameters.put("outage", outage);
+            parameters.put("party", party);
             parameters.put("why", why);
             parameters.put("until", until);
             parameters.put("since", since);
@@ -349,6 +352,7 @@ public class TaskStore {
                 case OUTAGE -> new Hold.Outage(outage, why, at);
                 case DEFERRAL -> new Hold.Deferral(why, Columns.holdUntil(until), at);
                 case APPROVAL -> new Hold.Approval(why, Columns.holdUntil(until), at);
+                case OUTSIDE -> new Hold.OutsideWait(party, why, at);
             };
         }
     }

@@ -405,7 +405,7 @@ class NativeSmokeIT {
         assertThat(stopped.exitCode()).isZero();
         assertThat(stopped.output()).isEmpty();
         assertThat(drawn.output()).startsWith("╔══ NEEDS YOUR DECISION ══ ")
-                .contains("║  %-6sWhich lantern?".formatted(number), "\nONGOING  (").doesNotContain("THIS TURN", "\nNEXT\n");
+                .contains("║  %-6sWhich lantern?".formatted(number), "\nAT WORK  (").doesNotContain("THIS TURN", "\nNEXT\n");
         assertThat(sitrep.output()).contains("║  %-6sWhich lantern?\n".formatted(number));
         assertThat(asJson.output()).contains("\"waiting\":{", "\"width\":{\"columns\":120}");
     }

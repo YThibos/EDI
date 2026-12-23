@@ -42,15 +42,16 @@
 ║
 ╚═══════════════════════════════════════════════════════════════════════
 
-ONGOING  (1)
+AT WORK  (1)
 ────────────
   HarbourMaster     • Survey the breakwater after the storm and list
                       every block that moved more than a hand's width
 
-PARKED  (1)
-───────────
+CHARTED NEXT  (3)
+─────────────────
   quayside          • D59 Rent the crane - blocked by Print the tide
                       tables for the whole of next season, including the
                       spring tides and the neap tides, Draw the mooring
                       plan for the new pontoon on the east side of the
                       harbour
+  (+2 queued)
