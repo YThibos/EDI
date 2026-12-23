@@ -84,6 +84,11 @@ public class StepsAfterLanding {
         return open().stream().filter(step -> step.task().equals(task)).toList();
     }
 
+    public Optional<StepsOfATicket> ticketWaitingOnTheCaptainWith(TaskId task) {
+        return transaction.execute(_ -> ticketOf(tasks.get(task)).filter(Ticket::gathersSeveralSlices).map(ticket -> new StepsOfATicket(ticket, landings()))
+                .filter(StepsOfATicket::waitsOnTheCaptain));
+    }
+
     public List<StepAfterLanding> openBeside(TaskId task) {
         return transaction.execute(_ -> {
             Set<TaskId> beside = tasksBeside(tasks.get(task));

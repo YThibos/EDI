@@ -42,6 +42,7 @@ class HealthCommandTest {
 
     private static final String LIVE_WAIT = "The wake stream is live: edi wait --follow has run since 2026-10-26 20:31 CET.\n";
     private static final String NO_QUESTION = "No worker waits on an answer.\n";
+    private static final String SAME_USER = "Workers launch as the same user as the core, alice: the machine profile names no worker user under workers.user.\n";
     private static final String MISSING_WAIT = "No edi wait is live while 2 tasks are in flight: start edi wait --follow alone with the Monitor tool.\n";
 
     private static final String MEASURED = "The core's health since 2026-11-02 18:00 CET:\n  supervision round  2016 times  mean 41 ms  max 2.3 s\n";
@@ -73,7 +74,7 @@ class HealthCommandTest {
         int exitCode = edi("health");
 
         assertThat(exitCode).isZero();
-        assertThat(out).hasToString("EDI core is up on 127.0.0.1:" + port + ".\n" + LIVE_WAIT + NO_QUESTION);
+        assertThat(out).hasToString("EDI core is up on 127.0.0.1:" + port + ".\n" + LIVE_WAIT + NO_QUESTION + SAME_USER);
         assertThat(err.toString()).isEmpty();
     }
 
@@ -87,7 +88,7 @@ class HealthCommandTest {
 
         assertThat(exitCode).isZero();
         assertThat(out).hasToString("EDI core is up on 127.0.0.1:" + port + ".\n" + "EDI core works in " + checkout + ", not in its home " + home
-                + "; it moves into its home when it restarts.\n" + LIVE_WAIT + NO_QUESTION);
+                + "; it moves into its home when it restarts.\n" + LIVE_WAIT + NO_QUESTION + SAME_USER);
     }
 
     @Test
@@ -98,7 +99,7 @@ class HealthCommandTest {
         int exitCode = edi("health");
 
         assertThat(exitCode).isZero();
-        assertThat(out).hasToString("EDI core is up on 127.0.0.1:" + port + ".\n" + LIVE_WAIT + NO_QUESTION);
+        assertThat(out).hasToString("EDI core is up on 127.0.0.1:" + port + ".\n" + LIVE_WAIT + NO_QUESTION + SAME_USER);
     }
 
     @Test
@@ -109,7 +110,7 @@ class HealthCommandTest {
         int exitCode = edi("health");
 
         assertThat(exitCode).isZero();
-        assertThat(out).hasToString("EDI core is up on 127.0.0.1:" + port + ".\n" + LIVE_WAIT + openQuestions);
+        assertThat(out).hasToString("EDI core is up on 127.0.0.1:" + port + ".\n" + LIVE_WAIT + openQuestions + SAME_USER);
     }
 
     @Test
@@ -120,7 +121,7 @@ class HealthCommandTest {
         int exitCode = edi("health");
 
         assertThat(exitCode).isZero();
-        assertThat(out).hasToString("EDI core is up on 127.0.0.1:" + port + ".\n" + MISSING_WAIT + NO_QUESTION);
+        assertThat(out).hasToString("EDI core is up on 127.0.0.1:" + port + ".\n" + MISSING_WAIT + NO_QUESTION + SAME_USER);
     }
 
     @Test
@@ -206,7 +207,7 @@ class HealthCommandTest {
         int exitCode = edi("health", "--metrics", "--dump-recording");
 
         assertThat(exitCode).isZero();
-        assertThat(out).hasToString("EDI core is up on 127.0.0.1:" + port + ".\n" + LIVE_WAIT + NO_QUESTION + MEASURED + DUMPED);
+        assertThat(out).hasToString("EDI core is up on 127.0.0.1:" + port + ".\n" + LIVE_WAIT + NO_QUESTION + SAME_USER + MEASURED + DUMPED);
         assertThat(asked).containsExactly("GET /api/telemetry", "POST /api/telemetry/recordings");
     }
 
@@ -224,6 +225,12 @@ class HealthCommandTest {
         });
         core.createContext("/api/workers/questions", exchange -> {
             byte[] body = openQuestions.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        core.createContext("/api/workers/user", exchange -> {
+            byte[] body = SAME_USER.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(200, body.length);
             exchange.getResponseBody().write(body);
             exchange.close();

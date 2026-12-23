@@ -27,7 +27,7 @@ record EdiCheckout(Path root) {
         int installed = LocalPrograms.runAttached(List.of(root.resolve("ops").resolve("install.sh").toString()), root,
                 Map.of("EDI_HOME", home.toString()));
         if (installed != 0) {
-            throw new CommandFailure("ops/install.sh failed with " + installed + ", so the installed build is unchanged and the core keeps running.");
+            throw new CommandFailure("ops/install.sh failed with " + installed + " before it recorded a new build, so the core is not restarted; run edi update again.");
         }
     }
 
