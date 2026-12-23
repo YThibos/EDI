@@ -46,6 +46,7 @@ import io.github.ythibos.edi.domain.task.StageTrigger.RequestMerged;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskState;
+import io.github.ythibos.edi.domain.ticket.StepsOfATicket;
 import io.github.ythibos.edi.domain.tracker.StoryPush;
 
 @Service
@@ -293,7 +294,7 @@ public class FollowMerges {
     }
 
     private MergedWork mergedWork(TaskId task, Delivery delivery, CleanUp cleanUp) {
-        return new MergedWork(task, delivery, cleanUp, stories.outcomeOf(task), steps.openOf(task));
+        return new MergedWork(task, delivery, cleanUp, stories.outcomeOf(task), steps.openOf(task), steps.ticketWaitingOnTheCaptainWith(task));
     }
 
     private static Actor cleanerOf(TaskId task, TaskId merged, Actor actor) {
@@ -462,7 +463,8 @@ public class FollowMerges {
     private record FoundRequest(TaskId task, MergeRequestView request) {
     }
 
-    public record MergedWork(TaskId task, Delivery delivery, CleanUp cleanUp, Optional<StoryPush> story, List<StepAfterLanding> stepsAfterLanding) {
+    public record MergedWork(TaskId task, Delivery delivery, CleanUp cleanUp, Optional<StoryPush> story, List<StepAfterLanding> stepsAfterLanding,
+            Optional<StepsOfATicket> ticketWaiting) {
 
         public MergedWork {
             stepsAfterLanding = List.copyOf(stepsAfterLanding);

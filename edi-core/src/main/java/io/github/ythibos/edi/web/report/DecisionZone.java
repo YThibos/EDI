@@ -73,7 +73,7 @@ final class DecisionZone {
             case Call call -> decisionLines(call, boxWidth);
             case BoardQuestions board -> boardLines(board, boxWidth);
             case Review review -> singleLine(WaitingWords.review(review.title(), review.url(), review.stackedOn(), review.stepsAfterLanding()), boxWidth);
-            case AfterLanding step -> singleLine(WaitingWords.stepAfterLanding(step.title(), step.number(), step.text(), step.call()), boxWidth);
+            case StepsBox box -> singleLine(WaitingWords.stepsAfterLanding(box.title(), box.openSteps(), box.call()), boxWidth);
             case WorkerWaiting worker -> workerLines(worker, boxWidth);
             case ErrorStopped stopped -> singleLine(WaitingWords.errorStopped(stopped.title(), stopped.stoppedFor()), boxWidth);
         };
@@ -180,7 +180,7 @@ final class DecisionZone {
     record Review(ProjectSet projects, String title, String url, String stackedOn, int stepsAfterLanding) implements Entry {
     }
 
-    record AfterLanding(ProjectSet projects, String title, int number, String text, CallKey call) implements Entry {
+    record StepsBox(ProjectSet projects, String title, int openSteps, CallKey call) implements Entry {
     }
 
     record WorkerWaiting(ProjectSet projects, String title, String question, Duration waited) implements Entry {
