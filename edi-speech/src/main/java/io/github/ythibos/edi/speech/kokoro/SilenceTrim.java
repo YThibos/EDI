@@ -49,6 +49,22 @@ final class SilenceTrim {
         return 10 * Math.log10(Math.max(SMALLEST_POWER, power)) - 10 * Math.log10(Math.max(SMALLEST_POWER, reference));
     }
 
-    record Trimmed(float[] audio, int head) {
+    static final class Trimmed {
+
+        private final float[] audio;
+        private final int head;
+
+        Trimmed(float[] audio, int head) {
+            this.audio = audio;
+            this.head = head;
+        }
+
+        float[] audio() {
+            return audio;
+        }
+
+        int head() {
+            return head;
+        }
     }
 }
