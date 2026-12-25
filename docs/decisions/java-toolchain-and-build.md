@@ -1,4 +1,4 @@
-# Java 25 on GraalVM Community, native executables, and three Maven modules built by Maven 4
+# Java 25 on GraalVM Community, native executables, and four Maven modules built by Maven 4
 
 **Kind:** Architecture
 
@@ -17,14 +17,15 @@ Module sprawl is one of the ways complexity creeps in, the command must stay fre
 EDI builds and runs on Java 25 with GraalVM Community Edition, set as `java.version` in `pom.xml` and pinned in `mise.toml` to its newest release through mise's `github` backend, `github:graalvm/graalvm-ce-builds`, with `JAVA_HOME` set from the installed tool.
 The version is the release's `graal-` tag without its prefix (`version_prefix`), each platform picks its archive by an `asset_pattern` that names no version, and mise checks the download against the digest GitHub reports for the asset; `GraalVmToolchainTest` keeps the version the only value an update moves.
 The `edi` command is always a native executable, and the core is installed as one; development and tests run on the JVM.
-The Maven profile `native` compiles both executables and runs the native tests ([native-smoke-test](native-smoke-test.md)), with the full optimisation unless the `quick-build` profile asks for GraalVM's quick-build mode ([local-native-builds](local-native-builds.md)); if a native problem blocks a release, the core may run on the JVM until it is fixed, and the command never falls back.
+The Maven profile `native` compiles the three executables and runs the native tests ([native-smoke-test](native-smoke-test.md)), with the full optimisation unless the `quick-build` profile asks for GraalVM's quick-build mode ([local-native-builds](local-native-builds.md)); if a native problem blocks a release, the core may run on the JVM until it is fixed, and the command never falls back.
 `--enable-preview` is passed to the compiler, the tests, the Spring Boot plugin and `native-image`, and a preview feature EDI starts to use is recorded here with its JEP, in the change that first uses it; none is in use yet.
 
-There are exactly three Maven modules under one parent POM that inherits `spring-boot-starter-parent` and pins every other plugin:
+There are exactly four Maven modules under one parent POM that inherits `spring-boot-starter-parent` and pins every other plugin:
 
 - `edi-console`, the Angular application, built by the frontend Maven plugin into a jar of static resources;
 - `edi-core`, the Spring Boot application with the packages `domain`, `application`, `adapter.*` and `web`;
-- `edi-cli`, the picocli command, without Spring.
+- `edi-cli`, the picocli command, without Spring;
+- `edi-speech`, the speech program, without Spring, which the core starts as a child ([speech-program](speech-program.md)).
 
 The Maven wrapper pins Maven 4, now 4.0.0-rc-7, the compiler runs with `-Xlint:all -Werror`, and the enforcer requires Java 25 or later, Maven 4.0.0-rc-7 or later, release versions for the project and every dependency, and no duplicate dependency declarations, so the version is `0.1.0` and never a SNAPSHOT.
 Every POM uses model 4.1.0: the parent lists its `subprojects`, a module's `<parent/>` is inferred from the directory above, a dependency on a sibling module carries no version, and paths from the repository root use `${session.rootDirectory}`; installing or deploying would publish Maven 4's generated consumer POM, on model 4.0.0, so nothing reading the artefacts needs Maven 4.
@@ -41,7 +42,7 @@ Maven 4 removes the repetition model 4.0.0 needs, a parent's coordinates and a s
 A repository a dependency declares is one EDI never chose, and probing it slowed every resolution and warned when it asked for credentials.
 A native command starts in milliseconds, so hooks cost nothing noticeable, while JVM tests keep `./mvnw verify` within minutes.
 Preview on everywhere lets one change adopt a feature without touching the build, and the recorded list of features is the JDK upgrade checklist.
-Three modules keep the boundaries that matter without one module per layer, and warnings as errors and enforced releases turn quality rules into build failures.
+Four modules keep the boundaries that matter without one module per layer, the speech program apart because ONNX Runtime and its native libraries must stay out of the core, and warnings as errors and enforced releases turn quality rules into build failures.
 
 ## Alternatives rejected
 
@@ -68,7 +69,7 @@ Three modules keep the boundaries that matter without one module per layer, and 
 
 ## When to revisit
 
-When GraalVM Community Edition publishes a build on a newer JDK line, which Spring Boot 4.1.2 supports up to and including Java 27 and the weekly upkeep reports, when mise's `java` plugin indexes GraalVM's feature releases, when Maven 4.0.0 is final or the build would gain from Maven 4's concurrent builder, its `before:` and `after:` phases or the 4.0.0 core plugins, still unused, when a preview feature EDI uses changes or becomes final, when JVM start-up becomes fast enough for hooks, or when a fourth module seems necessary.
+When GraalVM Community Edition publishes a build on a newer JDK line, which Spring Boot 4.1.2 supports up to and including Java 27 and the weekly upkeep reports, when mise's `java` plugin indexes GraalVM's feature releases, when Maven 4.0.0 is final or the build would gain from Maven 4's concurrent builder, its `before:` and `after:` phases or the 4.0.0 core plugins, still unused, when a preview feature EDI uses changes or becomes final, when JVM start-up becomes fast enough for hooks, or when a fifth module seems necessary.
 
 ## How we got here
 
@@ -77,3 +78,4 @@ When GraalVM Community Edition publishes a build on a newer JDK line, which Spri
 - 27/10/2026: no GraalVM Community build exists on JDK 27 upstream, so EDI moved to GraalVM Community 25.4.4.1.1 through mise's `http` backend, Maven 4.0.0-rc-7 and model 4.1.0 (EDI-100).
 - 23/11/2026: Renovate's update to GraalVM Community 25.5.5.0.3 failed every CI job at the tool install, since `mise.toml` still named the 25.4.4.1.1 archive and checksum under the new tag; GraalVM moved to mise's `github` backend, which finds each platform's archive by a pattern and verifies it against GitHub's digest, so an update installs as Renovate proposes it (EDI-1).
 - 02/12/2026: the captain read Spring Boot's system requirements on 28 October 2026: 4.1.2 supports Java up to and including 27, so GraalVM Community Edition alone holds EDI on the JDK 25 line, and the weekly upkeep reports when a newer line is possible (EDI-118).
+- 25/12/2026: the speech program became the fourth module, `edi-speech`, a native executable of its own, so ONNX Runtime and the card's memory stay out of the core (EDI-463).
