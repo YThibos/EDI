@@ -31,8 +31,8 @@ The layout, with the versions `ops/speech/downloads.tsv` pins:
 
 - `cuda/` is installed only where the machine profile sets `speech.device: cuda`; `cpu`, the default, needs `kokoro/` and `espeak-ng/` alone.
 - The speech program loads `espeak-ng/libespeak-ng.so.1` by its path, passes `$EDI_HOME/speech/espeak-ng` to `espeak_Initialize` as the directory that holds `espeak-ng-data`, and sets the voice `gmw/en`, espeak-ng's British English.
-- On the graphics card it puts `$EDI_HOME/speech/cuda` on the library search path before ONNX Runtime loads its CUDA provider, beside the driver's own `libcuda.so.1`, which WSL provides in `/usr/lib/wsl/lib`.
-- ONNX Runtime 1.32.0 itself, `libonnxruntime.so` and its CUDA provider, comes with the speech program's build through Maven (`com.microsoft.onnxruntime:onnxruntime` or `:onnxruntime_gpu`), not with the install.
+- On the graphics card it loads the CUDA runtime, cuBLASLt, cuBLAS, cuRAND and cuDNN from `$EDI_HOME/speech/cuda` by their paths before ONNX Runtime loads its CUDA provider, beside the driver's own `libcuda.so.1`, which WSL provides in `/usr/lib/wsl/lib` ([speech-program](speech-program.md)).
+- ONNX Runtime 1.32.0 itself, `libonnxruntime.so` and its CUDA provider, comes with the speech program's build through Maven (`com.microsoft.onnxruntime:onnxruntime_gpu`), not with the install.
 
 Which NVIDIA libraries, measured from the Java binding on 23/12/2026:
 
@@ -93,3 +93,4 @@ When a second engine such as Piper joins Kokoro, when a pinned version changes, 
 ## How we got here
 
 - 23/12/2026: the research of EDI-418 settled speech in a separate Java program without Python, and the captain promoted its plan; the first slice installs and checks the speech files, and measured which NVIDIA libraries the Java binding loads (EDI-461).
+- 25/12/2026: the speech program loads the NVIDIA libraries by their paths instead of a library search path, and takes ONNX Runtime from `onnxruntime_gpu` on both devices (EDI-463).

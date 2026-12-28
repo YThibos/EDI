@@ -14,7 +14,7 @@ mise trust                  # once per clone, see java-toolchain-and-build
 mise install
 ./mvnw verify               # the JVM build and every test
 ./mvnw test -Pfast          # domain, application and architecture tests only
-./mvnw -Pnative verify      # both native executables, then the native smoke test
+./mvnw -Pnative verify      # the three native executables, then the native tests
 ./mvnw -Pnative,quick-build verify   # the same in GraalVM's quick-build mode, the local native check
 ```
 

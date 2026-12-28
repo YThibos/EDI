@@ -32,6 +32,7 @@
         <subproject>edi-console</subproject>
         <subproject>edi-core</subproject>
         <subproject>edi-cli</subproject>
+        <subproject>edi-speech</subproject>
     </subprojects>
 
     <properties>
@@ -56,6 +57,7 @@
         <node.version>v26.15.1</node.version>
         <native.optimisation>-O2</native.optimisation>
         <sqlite-jdbc.version>3.55.0.0</sqlite-jdbc.version>
+        <onnxruntime.version>1.32.0</onnxruntime.version>
     </properties>
 
     <dependencyManagement>
@@ -79,6 +81,11 @@
                 <groupId>com.tngtech.archunit</groupId>
                 <artifactId>archunit-junit5</artifactId>
                 <version>${archunit.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.microsoft.onnxruntime</groupId>
+                <artifactId>onnxruntime_gpu</artifactId>
+                <version>${onnxruntime.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -243,7 +250,7 @@
                 <sonar.projectName>EDI</sonar.projectName>
                 <sonar.qualitygate.wait>true</sonar.qualitygate.wait>
                 <sonar.java.enablePreview>true</sonar.java.enablePreview>
-                <sonar.coverage.jacoco.xmlReportPaths>${session.rootDirectory}/edi-core/target/site/jacoco/jacoco.xml,${session.rootDirectory}/edi-cli/target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+                <sonar.coverage.jacoco.xmlReportPaths>${session.rootDirectory}/edi-core/target/site/jacoco/jacoco.xml,${session.rootDirectory}/edi-cli/target/site/jacoco/jacoco.xml,${session.rootDirectory}/edi-speech/target/site/jacoco/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
             </properties>
             <build>
                 <plugins>

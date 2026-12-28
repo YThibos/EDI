@@ -4,11 +4,11 @@
 
 ## Context
 
-A native build of both executables takes minutes and most of the machine's memory and cores, and the JVM verify already runs every test.
+A native build of the three executables takes minutes and most of the machine's memory and cores, and the JVM verify already runs every test.
 Most changes cannot alter what the native image holds: only reflection or serialisation-bound types, resources the image reads, Spring configuration, native-image configuration, dependencies and build files can.
 GraalVM's quick-build mode (`-Ob`) builds an image much faster with fewer optimisations, which proves the image builds and starts but is not the image EDI installs.
 Several workers once ran native builds and test runs at the same time and slowed each other down; such a pile-up is rare, and the captain chose a warning over a cap that would slow every native build and test run.
-Every native build builds both executables, whichever module changed.
+Every native build builds every executable, whichever module changed.
 On a project whose CI runs, CI builds the full optimised image on every merge request ([worker-brief](worker-brief.md)).
 
 ## Decision
@@ -32,7 +32,7 @@ A warning costs nothing when builds do not overlap, which is nearly always, and 
 ## Alternatives rejected
 
 - A path-based classifier that decides from the changed files - reflection-bound types live in ordinary source files, so the paths alone cannot tell.
-- Building only the executable whose module changed - both executables share the core's code and are tested together by the smoke test.
+- Building only the executable whose module changed - the command and the core share the core's code and are tested together by the smoke test.
 - A cap on concurrent native builds, or memory and parallelism limits on them and on the tests - slows every build to guard against a rare pile-up.
 - Quick-build mode everywhere - CI and the installed image would no longer be the optimised build.
 - Detecting heavy runs from the commands the guard sees - a background build's end is never seen, so an overlap could not be told from a finished run.
@@ -56,3 +56,4 @@ When a native-only failure reaches `main` that the list would have missed, when 
 - 10/11/2026: a ship on a project whose CI runs leaves the native build to CI, and the local quick build is the fallback where CI does not run or no merge request carries the change (EDI-251).
 - 02/12/2026: EDI's own Verify stage runs the native quick build on every head of a project whose CI does not run, as code cannot apply `NativeImageInput`; the captain chose it over a path judgement and over leaving the build out ([validations](validations.md), EDI-144).
 - 14/12/2026: the turn report went from the chat, so the `Builds:` line is the captain report's alone (EDI-385).
+- 25/12/2026: the speech program became a third native executable, which every native build builds beside the command and the core ([speech-program](speech-program.md), EDI-463).

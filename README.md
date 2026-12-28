@@ -34,7 +34,7 @@ EDI runs on Linux and is developed on WSL2 Ubuntu.
 
 - [mise](https://mise.jdx.dev), which installs the toolchain the checkout pins in [mise.toml](mise.toml): GraalVM Community Edition for Java 25, the Node that builds the console, and gitleaks.
   EDI also starts the workers of a project whose clone mise trusts through mise, on the toolchain their copy pins, so mise must be on the core's `PATH`.
-- A C compiler and the zlib headers, which GraalVM Native Image needs to build the native executables (`build-essential` and `zlib1g-dev` on Ubuntu).
+- A C and C++ compiler and the zlib headers, which GraalVM Native Image needs to build the native executables and the speech module needs to build WORLD (`build-essential` and `zlib1g-dev` on Ubuntu).
 - `git` and `tmux`.
   The optional workers' service starts `/usr/bin/tmux`, so it needs tmux installed system-wide, for example from the `tmux` package, version 3.2 or later.
 - [Claude Code](https://github.com/anthropics/claude-code), signed in.

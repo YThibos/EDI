@@ -8,9 +8,10 @@ It is a rewrite of an older bash harness, keeping its operating model and none o
 - `edi-core`: the Spring Boot application that owns EDI's state, listens on `127.0.0.1` only and serves the JSON API and the EDI console.
 - `edi-cli`: the `edi` command every actor uses to talk to the core, compiled to a native executable.
 - `edi-console`: the Angular single-page application the core serves.
+- `edi-speech`: the speech program, a native executable that speaks one sentence at a time in the settled voice ([speech-program](decisions/speech-program.md)).
 - `claude/`: the Claude Code layer, which is the primary's anchor and settings, the worker's brief, settings and system prompt, and the skills (see [The Claude layer](claude-layer.md)).
 
-The three Maven modules, the build baseline and the native executables of the command and the installed core are set out in [java-toolchain-and-build](decisions/java-toolchain-and-build.md).
+The four Maven modules, the build baseline and the native executables of the command, the installed core and the speech program are set out in [java-toolchain-and-build](decisions/java-toolchain-and-build.md).
 
 ## The core
 
