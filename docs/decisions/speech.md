@@ -101,13 +101,14 @@ The switch is the captain's taste, which the core will write from the settings a
 ## Consequences
 
 - Good: a crash, a stall or a missing program leaves the core and the text reply untouched, and the state says what happened.
-- Good: stop and a new text cut the audio at once, and the laptop drops a text that comes too late instead of speaking it a minute later.
+- Good: stop and a new text cut the audio at once: on a null sink of the desktop's sound server the server stopped feeding the sink within 7 ms of the stop over ten rounds, and the sink then held at most its 12.5 ms, while the stream's own 37.5 ms were dropped with the client; the laptop drops a text that comes too late instead of speaking it a minute later.
 - Bad: speech starts up to five seconds after it is switched on, and a switch off and on again within one round is not seen; EDI-465's command can call the round itself.
 - Bad: a text sent while the program still loads is lost, and the state's time is when the core saw a condition, not when the program entered it.
 - Bad: the nice level is added to the core's own, which is 0 unless the core was started at another.
 - Bad: on the card, the program holds the memory of its longest sentence until it ends.
 - Bad: the libraries sit in `EDI_BIN/lib`, a directory beside the executables.
-- Bad: the Windows player starts a Windows process for every sentence, about 0.2 s each.
+- Bad: the Windows player starts a Windows process for every sentence, which took 1.2 s for half a second of audio, and relies on `powershell.exe` being on the program's path.
+- Bad: WSLg's sound server reports no latency for its RDP sink, so what the link to Windows adds after a stop is only heard, not measured.
 
 ## When to revisit
 
