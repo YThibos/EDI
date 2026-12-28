@@ -51,7 +51,7 @@ class LocalSpeechProgramTest {
             #!/bin/sh
             printf '%s\\n' "$*" >> "$2/started-with"
             nice > "$2/started-at-niceness"
-            exec cat > /dev/null
+            while read -r _; do :; done
             """;
     private static final String CRASHES = """
             #!/bin/sh
@@ -191,7 +191,7 @@ class LocalSpeechProgramTest {
     }
 
     @Test
-    void startsTheFailureCountAgainWhenARoundSeesATextSpokenToItsEnd() throws IOException {
+    void startsTheFailureCountAgainWhenARoundSeesATextSpokenToItsEnd() throws IOException, InterruptedException {
         speech = speechRunning(CRASHES);
         switchSpeech(true);
         crashOnce();
@@ -261,10 +261,12 @@ class LocalSpeechProgramTest {
         return standIn;
     }
 
-    private void crashOnce() {
+    private void crashOnce() throws InterruptedException {
         speech.keepToTheSwitch();
-        theStandIn().ifPresent(TestProcesses::awaitExit);
-        speech.keepToTheSwitch();
+        long patience = System.nanoTime() + Patience.FOR_REAL_WORK.toNanos();
+        while (speech.state().condition() == SpeechCondition.STARTING && System.nanoTime() < patience) {
+            Thread.sleep(10);
+        }
     }
 
     private long startsSoFar() throws IOException, InterruptedException {

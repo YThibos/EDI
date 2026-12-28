@@ -51,6 +51,7 @@ final class WindowsPlayer implements Player {
             }
         }
 
+        @SuppressWarnings("java:S4036") // powershell.exe is found on the path Windows gives the program, as speech.md records
         private synchronized Process started() throws IOException {
             if (stopped) {
                 throw new SpeechFailure("the Windows sound player was stopped");
