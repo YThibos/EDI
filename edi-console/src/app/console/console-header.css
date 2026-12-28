@@ -143,6 +143,22 @@
   color: var(--ion);
 }
 
+.sr-speech {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.sr-speech--speaking {
+  color: var(--green);
+}
+
+.sr-speech--error {
+  color: var(--red);
+}
+
 .sr-presence__button,
 .sr-latch {
   font-family: var(--font-mono);
