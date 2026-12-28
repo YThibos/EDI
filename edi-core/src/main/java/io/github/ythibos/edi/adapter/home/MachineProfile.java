@@ -26,6 +26,8 @@ import io.github.ythibos.edi.domain.dispatch.ModelRoster;
 import io.github.ythibos.edi.domain.dispatch.ModelRoster.AllowedModel;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.speech.SpeechDevice;
+import io.github.ythibos.edi.domain.speech.SpeechMachine;
+import io.github.ythibos.edi.domain.speech.SpeechPlayer;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
 import io.github.ythibos.edi.domain.tracker.Workflow;
 import io.github.ythibos.edi.domain.worker.LoginName;
@@ -163,6 +165,21 @@ public class MachineProfile {
         }
     }
 
+    public SpeechMachine speechMachine() {
+        SpeechSection speech = Objects.requireNonNullElse(document().speech(), SpeechSection.NONE);
+        SpeechDevice device = speechDevice();
+        SpeechMachine usual = SpeechMachine.usualOn(device);
+        try {
+            return new SpeechMachine(device, Objects.requireNonNullElse(speech.threads(), usual.threads()),
+                    Objects.requireNonNullElse(speech.priority(), usual.priority()), durationOf(speech.staleAfter(), usual.staleAfter()),
+                    speech.player() == null ? usual.player() : SpeechPlayer.named(speech.player().strip()));
+        } catch (DateTimeParseException invalid) {
+            throw new InvalidConfiguration(file, "speech.staleAfter holds \"" + invalid.getParsedString() + "\", which is not a duration such as PT10S.");
+        } catch (IllegalArgumentException invalid) {
+            throw new InvalidConfiguration(file, invalid.getMessage());
+        }
+    }
+
     public boolean namesATracker() {
         return document().tracker() != null;
     }
@@ -294,9 +311,9 @@ public class MachineProfile {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record SpeechSection(String device) {
+    record SpeechSection(String device, Integer threads, Integer priority, String staleAfter, String player) {
 
-        static final SpeechSection NONE = new SpeechSection(null);
+        static final SpeechSection NONE = new SpeechSection(null, null, null, null, null);
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

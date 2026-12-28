@@ -95,6 +95,13 @@ class PersonalConfigurationTest {
     }
 
     @Test
+    void keepsSpeechOffUnlessTheConfigurationSwitchesItOn() throws IOException {
+        assertThat(new PersonalConfiguration(new EdiHome(home)).speechIsOn()).isFalse();
+        assertThat(configurationOf(ExampleHome.file("config/personal.yaml")).speechIsOn()).isFalse();
+        assertThat(configurationOf("speech:\n  enabled: true\n").speechIsOn()).isTrue();
+    }
+
+    @Test
     void refusesAPresenceItCannotRead() {
         assertThatThrownBy(() -> configurationOf("presence:\n  autoQuietAfter: soon\n").presence())
                 .isInstanceOf(InvalidConfiguration.class).hasMessageContaining("which is not a duration such as PT15M");

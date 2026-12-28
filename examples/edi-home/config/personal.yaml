@@ -6,6 +6,8 @@ presence:
   calendarIgnore:
     - Example at the office
     - Example working from home
+speech:
+  enabled: false
 edi-personality:
   humour: 3
   formality: 3

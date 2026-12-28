@@ -13,7 +13,8 @@ public enum Program {
     LAVISH("lavish-axi"),
     CMD("cmd.exe"),
     XDG_OPEN("xdg-open"),
-    POWERSHELL("powershell.exe");
+    POWERSHELL("powershell.exe"),
+    SPEECH("edi-speech");
 
     private final String executable;
 

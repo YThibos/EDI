@@ -27,7 +27,7 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 
 @Component
 @RegisterReflectionForBinding({PersonalConfiguration.PersonalDocument.class, PersonalConfiguration.IdentitySection.class,
-    PersonalConfiguration.PresenceSection.class})
+    PersonalConfiguration.PresenceSection.class, PersonalConfiguration.SpeechSection.class})
 public class PersonalConfiguration {
 
     private final Path file;
@@ -59,6 +59,10 @@ public class PersonalConfiguration {
 
     public CaptainsPersonality personality() {
         return personalityIn(document());
+    }
+
+    public boolean speechIsOn() {
+        return Boolean.TRUE.equals(document().speech().enabled());
     }
 
     public CaptainsExamples examples() {
@@ -185,14 +189,20 @@ public class PersonalConfiguration {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record PersonalDocument(IdentitySection identity, PresenceSection presence, @JsonProperty(PersonalitySection.NAME) JsonNode personality) {
+    record PersonalDocument(IdentitySection identity, PresenceSection presence, @JsonProperty(PersonalitySection.NAME) JsonNode personality,
+            SpeechSection speech) {
 
-        static final PersonalDocument EMPTY = new PersonalDocument(null, null, null);
+        static final PersonalDocument EMPTY = new PersonalDocument(null, null, null, null);
 
         PersonalDocument {
             identity = Objects.requireNonNullElse(identity, new IdentitySection(null));
             presence = Objects.requireNonNullElse(presence, new PresenceSection(null, null, null));
+            speech = Objects.requireNonNullElse(speech, new SpeechSection(null));
         }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record SpeechSection(Boolean enabled) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
