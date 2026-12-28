@@ -46,9 +46,10 @@ final class Speaker implements AutoCloseable {
     }
 
     @Override
-    public synchronized void close() {
-        current.stop();
+    public void close() {
+        stop();
         deadlines.shutdownNow();
+        closeTheEngineAfterTheSentenceInPreparation();
     }
 
     private void replaceTheCurrentWith(Recital next) {
@@ -60,5 +61,11 @@ final class Speaker implements AutoCloseable {
 
     private void dropUnlessHeardInTime(Recital recital) {
         deadlines.schedule(() -> recital.dropUnlessHeard(staleAfter), staleAfter.toNanos(), NANOSECONDS);
+    }
+
+    private void closeTheEngineAfterTheSentenceInPreparation() {
+        synchronized (engine) {
+            engine.close();
+        }
     }
 }

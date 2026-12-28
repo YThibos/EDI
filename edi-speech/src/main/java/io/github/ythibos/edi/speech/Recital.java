@@ -61,10 +61,6 @@ final class Recital {
         }
     }
 
-    private synchronized boolean droppedUnlessHeard(RecitalEnd dropped) {
-        return !heard && recorded(dropped);
-    }
-
     private synchronized void begin() {
         parts.add(Thread.ofVirtual().name("speech-preparation").start(this::prepare));
         parts.add(Thread.ofVirtual().name("speech-playback").start(this::play));
@@ -73,7 +69,11 @@ final class Recital {
     private void prepare() {
         try {
             for (String sentence : sentences) {
-                prepared.put(spoken(sentence));
+                Optional<SpokenSentence> spoken = spokenUnlessEnded(sentence);
+                if (spoken.isEmpty()) {
+                    return;
+                }
+                prepared.put(spoken.get());
             }
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
@@ -82,9 +82,9 @@ final class Recital {
         }
     }
 
-    private SpokenSentence spoken(String sentence) {
+    private Optional<SpokenSentence> spokenUnlessEnded(String sentence) {
         synchronized (engine) {
-            return engine.speak(sentence);
+            return end().isPresent() ? Optional.empty() : Optional.of(engine.speak(sentence));
         }
     }
 
@@ -138,5 +138,9 @@ final class Recital {
         }
         parts.stream().filter(part -> part != Thread.currentThread()).forEach(Thread::interrupt);
         return true;
+    }
+
+    private synchronized boolean droppedUnlessHeard(RecitalEnd dropped) {
+        return !heard && recorded(dropped);
     }
 }

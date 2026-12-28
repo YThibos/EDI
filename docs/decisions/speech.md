@@ -1,0 +1,119 @@
+# Speech is a program of its own behind the seventh port, started by the core while speech is on, spoken to over a Unix socket and restarted at most once a minute
+
+**Kind:** Architecture
+
+## Context
+
+The research of EDI-418 settled that EDI speaks in a small Java program of its own, started by the core, with no Python on either machine and nothing said leaving the machine; the captain promoted its plan on 23 December 2026.
+EDI-463 built that program's voice: one sentence in, its samples out, in the settled character ([speech-program](speech-program.md)); the speech files come from their own install ([speech-install](speech-install.md)).
+The core must now start the program, hand it a text, stop it at once, and know its state, while a crash or a stall of the program never touches the core or the text reply.
+A model and a sound server cannot run inside a fast test, and the gate that will speak finished replies (EDI-465) needs a fake to prove each silent case, which is the kind of boundary that earns a port ([ports-and-architecture-rules](ports-and-architecture-rules.md)).
+The two machines differ: the desktop speaks from its graphics card at normal priority, the laptop from its processor at the lowest priority, where a reply not ready within ten seconds is dropped.
+
+## Decision
+
+The port and its adapter:
+
+- `Speech` in `application.port` is the seventh port: `speak(SpokenReply)`, `stop()` and `state()`, which never throw; a failure of speech only changes the state.
+- `adapter.speech.LocalSpeechProgram` implements it, owns `Program.SPEECH` and the choice of player, and is the one class that starts, ends and restarts the program; `SpeechConnection` carries its requests.
+- `SpeechState` holds a `SpeechCondition`, `OFF`, `STARTING`, `IDLE`, `SPEAKING`, `DROPPED` or `ERROR`, the time the core first saw it, and for a dropped text or an error the words that say why; the time stays while the condition and its words stay.
+
+The switch and the machine:
+
+- Speech is on only while `speech.enabled` is `true` in the home's `config/personal.yaml`, so it is off until something switches it on and an update changes nothing by itself; `PersonalConfiguration.speechIsOn` reads it.
+- `LocalSpeechProgram.keepToTheSwitch` follows the switch when the core has started and every five seconds (`edi.speech.round`): it starts the program when speech is on and ends it when speech is off, and the core ends it when it stops.
+- The machine profile's `speech` section says how the program runs, read as `MachineProfile.speechMachine` into `SpeechMachine`:
+
+| Setting | Means | When absent |
+|---|---|---|
+| `device` | `cpu` or `cuda` | `cpu` |
+| `threads` | the threads the model runs on | 4 |
+| `priority` | the program's nice level, 0 to 19 | 0 on `cuda`, 19 on `cpu` (`SpeechDevice.usualPriority`) |
+| `staleAfter` | how long a text may wait for its first audio before it is dropped | `PT10S` |
+| `player` | `pulse`, the PulseAudio client, or `windows`, the Windows sound player | `pulse` |
+
+The program's start and end:
+
+- The core starts `edi-speech` from beside its own executable, or from `edi.speech.program` where that names one, in the home, through `ExternalPrograms.startInTheBackground`, which runs it under `nice -n <priority>` and appends its output to `state/logs/speech.log`; its arguments are `--home`, `--device`, `--threads`, `--stale-after` and `--player`.
+- The core keeps the program's standard input open and the program ends when it closes, so a core that dies takes its program with it.
+- The core ends the program with SIGTERM and kills it after five seconds (`RunningProgram.end`); the program is built with `--install-exit-handlers`, so its shutdown hook stops the player and removes its socket.
+
+The socket:
+
+- The program listens on `state/speech.socket` in the home, removes a socket left behind before it binds, and makes it readable and writable by its owner alone, inside a state directory that is its owner's alone too ([machine-and-person-specifics](machine-and-person-specifics.md)).
+- One request per connection: a line of JSON, `{"command":"speak","text":"..."}`, `{"command":"stop"}` or `{"command":"state"}`, answered by one line, `{"state":"idle|speaking|dropped|failed","words":"...","spoken":<texts spoken to their end>}`; anything else is answered with `refused`.
+- `SpeechConnection` gives each exchange two seconds; a speak while the program is still loading is lost.
+
+Speaking:
+
+- `Speaker` speaks one text at a time, and a new text stops the one playing before it begins; a text with no sentence in it only stops.
+- `Sentences` splits the text after each `.`, `!` or `?`, with any closing quote or bracket, and `Recital` speaks them on two virtual threads: one prepares a sentence while the other plays the one before, handing it over through a `SynchronousQueue`, so the program is always exactly one sentence ahead, and 0.28 s of silence lies between sentences.
+- The engine speaks one sentence at a time across texts, so a stopped text's sentence in preparation finishes before the next text's first, and is then discarded.
+- When a text's first audio is not ready within `staleAfter` of its arrival, the text is dropped and the state says `dropped` with the limit, until the next text.
+- `SpeechPlayer.PULSE` starts one `pacat` per text, raw 16-bit mono at 24 kHz with a 50 ms latency, and writes each sentence to its input; stop kills it, and PulseAudio drops what the stream still held when its client goes.
+- `SpeechPlayer.WINDOWS`, the configured fallback, runs `powershell.exe` with `System.Media.SoundPlayer` once per sentence, reading a WAV from its input; stop kills it, which ends the Windows process too.
+- Each text's end, spoken, stopped, dropped or failed, is one line of the program's log.
+
+Failures:
+
+- An end of the program the core did not ask for, a start that fails, a program not installed, and a program that does not answer within two minutes of its start, each count as a failure, logged once with the path of the program's log, and the state turns to `ERROR` with its words.
+- `SpeechRestarts` holds the rule: a start comes at most once a minute after the last, three failures in a row leave speech off until the switch goes off and on again, and a text spoken to its end, as the program's `spoken` count shows, starts the count again.
+- The round notices an end within its five seconds, so every change to the adapter's state happens under its one lock.
+
+Installing:
+
+- `ops/install.sh`, and so `edi update`, installs `edi-speech` beside `edi` and `edi-core` in `EDI_BIN` and its libraries in `EDI_BIN/lib`, each written under a temporary name and renamed into place, so a running program keeps the files it has mapped.
+- The speech files stay with `ops/speech/install.sh` ([speech-install](speech-install.md)).
+
+The graphics card's memory:
+
+- ONNX Runtime's arena on the card grows with the longest sentence the program has spoken and never shrinks: about 760 MiB after short sentences and about 1,270 MiB after one of 3.6 s ([speech-program](speech-program.md)).
+- The program stays loaded while speech is on, so it holds the high-water mark of the longest sentence since its start, for as long as it runs; the memory comes back only when the program ends, when speech is switched off, the core stops, or the program is restarted.
+- A finished reply is cut at its cap, 600 characters by default, before it is spoken ([spoken-text](spoken-text.md)), and Kokoro speaks at most 510 tokens in one batch, so the arena has a ceiling; the desktop's use and the laptop's measurements (EDI-467) will show where it settles.
+
+## Why
+
+A program of its own keeps ONNX Runtime, its native crashes, its memory on the card and its load out of the core, and lets it run at its own priority, which the research measured as the difference between prompt speech and a starved one on a busy machine.
+A warm program answers in milliseconds where a program per text would pay its cold start, 1.4 to 1.8 s idle and up to a minute under load, on every reply.
+A socket lets the core speak, stop and ask from any thread at any time, and lets a test or a later command ask the same way.
+A port is the boundary where the real thing cannot run inside a fast test, and the gate of EDI-465 proves each silent case with a fake that records what was spoken.
+Preparing exactly one sentence ahead lets the first word come as soon as the first sentence is ready while keeping one sentence of work at most to throw away on a stop.
+Killing the player is the only stop that is immediate: a player told to stop politely would first play what it already holds.
+Restarting at most once a minute, and giving up after three failures in a row, keeps a program that crashes at load from spinning while one crash in an evening still heals itself.
+Closing the program's input when the core goes needs no polling and no process id to trust, and works however the core ends.
+`nice` sets the priority for every thread of the program before its first one starts, where Linux sets a nice level per thread once a program runs.
+The switch is the captain's taste, which the core will write from the settings and `edi speech` (EDI-465, EDI-466), while the device, threads, priority, limit and player are facts of the machine, written by hand.
+
+## Alternatives rejected
+
+- Speech inside the core - ONNX Runtime and the card's memory would live in the core for its whole life, and a native crash would take it down ([speech-program](speech-program.md)).
+- A program per text - its cold start on every reply.
+- A concrete class instead of a port - the gate's tests would need the model and a sound server.
+- The program's standard input and output as the only channel - one caller only, and no way to ask the state but through the core's own pipe.
+- `paplay` with a file per sentence - a process start and a gap between sentences.
+- Preparing the whole text before playing - the first word would wait for the last sentence.
+- Restarting at once after every end - a program that crashes at load would restart without pause.
+- Acting on the program's end the moment it comes - a second path that changes the adapter's state outside its round and its lock, for a gain of at most five seconds.
+- The program lowering its own priority - Linux would lower only the thread that asked.
+- The switch in `machine.yaml` - the file is written by hand, and the switch is the captain's choice that the core will write.
+- Installing the libraries in place - `install` would overwrite a library a running program has mapped.
+
+## Consequences
+
+- Good: a crash, a stall or a missing program leaves the core and the text reply untouched, and the state says what happened.
+- Good: stop and a new text cut the audio at once, and the laptop drops a text that comes too late instead of speaking it a minute later.
+- Bad: speech starts up to five seconds after it is switched on, and a switch off and on again within one round is not seen; EDI-465's command can call the round itself.
+- Bad: a text sent while the program still loads is lost, and the state's time is when the core saw a condition, not when the program entered it.
+- Bad: the nice level is added to the core's own, which is 0 unless the core was started at another.
+- Bad: on the card, the program holds the memory of its longest sentence until it ends.
+- Bad: the libraries sit in `EDI_BIN/lib`, a directory beside the executables.
+- Bad: the Windows player starts a Windows process for every sentence, about 0.2 s each.
+
+## When to revisit
+
+When EDI-465 speaks finished replies and needs the switch to act at once, when a second engine or player joins, when the card's memory held by a long-running program becomes a problem, or when the laptop's measurements (EDI-467) call for other settings.
+
+## How we got here
+
+- 23/12/2026: the research of EDI-418 chose a separate Java program started by the core, the socket, sentence-by-sentence playback through the PulseAudio client with the Windows player as a fallback, the per-machine priorities and the restart rule, and the captain promoted its plan.
+- 28/12/2026: the core starts, supervises and talks to the speech program through the seventh port, `Speech`, and the install puts the program and its libraries beside the other executables (EDI-464).

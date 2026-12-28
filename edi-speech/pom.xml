@@ -142,6 +142,7 @@
                                 <buildArg>-H:+ForeignAPISupport</buildArg>
                                 <buildArg>-H:-UnlockExperimentalVMOptions</buildArg>
                                 <buildArg>--enable-native-access=ALL-UNNAMED</buildArg>
+                                <buildArg>--install-exit-handlers</buildArg>
                             </buildArgs>
                         </configuration>
                         <executions>

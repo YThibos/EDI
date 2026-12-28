@@ -16,8 +16,8 @@ public final class SpeechProgram {
         ProgramSettings settings = settingsFrom(arguments);
         SpeechLibraries libraries = settings.speechLibraries();
         libraries.serveOnnxRuntime();
-        try (SpeechEngine engine = SettledSpeech.load(settings.speechFiles(), libraries, settings.device(), settings.threads());
-             Speaker speaker = new Speaker(engine, settings.player().player(), settings.staleAfter(), SpeechProgram::log);
+        try (Speaker speaker = new Speaker(SettledSpeech.load(settings.speechFiles(), libraries, settings.device(), settings.threads()),
+                settings.player().player(), settings.staleAfter(), SpeechProgram::log);
              SpeechSocket socket = SpeechSocket.openAt(settings.socket())) {
             endWhenTheCoreLetsGo(socket);
             stopSpeakingOnTermination(speaker, socket);
@@ -58,7 +58,7 @@ public final class SpeechProgram {
 
     private static void stopSpeakingOnTermination(Speaker speaker, SpeechSocket socket) {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            speaker.close();
+            speaker.stop();
             socket.close();
         }, "speech-termination"));
     }

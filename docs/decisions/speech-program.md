@@ -12,12 +12,12 @@ A second engine, such as Piper, may later stand beside Kokoro.
 
 ## Decision
 
-The Maven module `edi-speech` builds the speech program, `io.github.ythibos.edi.speech.SpeechProgram`, a native executable of its own that the core will start; the core does not start it yet.
+The Maven module `edi-speech` builds the speech program, `io.github.ythibos.edi.speech.SpeechProgram`, a native executable of its own that the core starts, supervises and talks to over a Unix socket ([speech](speech.md)).
 
 The engine and the character:
 
 - `SpeechEngine` is the one interface: an engine is loaded once, `speak` turns one sentence into a `SpokenSentence`, its samples and their rate, and `close` frees it.
-- `KokoroEngine` is the Kokoro engine: `EspeakPhonemiser` turns the sentence into phonemes, `PhonemeVocabulary` into token ids from the model's own `kokoro_config` metadata, `PhonemeBatches` into batches of at most 510 tokens, `VoiceStyle` picks the style row of `voices-v1.0.bin` for the batch's length, `KokoroModel` runs the model, and `SpokenBatches` trims each batch's silence and lengthens its punctuation pauses with `SilenceTrim` and `PunctuationPauses`.
+- `KokoroEngine` is the Kokoro engine: `EspeakPhonemiser` turns the sentence into phonemes, `PhonemeVocabulary` into token ids from the model's own `kokoro_config` metadata, `PhonemeBatches` into batches of at most 510 tokens, `VoiceStyle` picks the style row of `voices-v1.0.bin` for the batch's length, `KokoroModel` runs the model on as many threads as the program is given, with one thread between operators, and `SpokenBatches` trims each batch's silence and lengthens its punctuation pauses with `SilenceTrim` and `PunctuationPauses`.
 - `SpeechCharacter` wraps any engine and gives its output the settled character: `PitchAndMelody` with WORLD, `EffectChain` with its `HighPass` and the `room` `EffectCharacter`, then `LoudnessLevelling`.
 - The character is applied to each sentence on its own, where the research ran WORLD per sentence but the effect, its peak normalisation and the loudness levelling once over the whole joined reply; so each sentence is levelled on its own, and the effect, its flanger sweep included, starts afresh at each sentence.
 - `SettledSpeech` holds the settled voice's values and is the one place they are written; `SettledSpeech.load` builds Kokoro in that character, and `SettledSpeech.inCharacter` puts any other engine in it.
@@ -71,15 +71,16 @@ Loading the five NVIDIA libraries by path keeps the core from managing a library
 - Good: the program needs no network: it spoke with no network device at all, opened no socket, and left no telemetry store in its home.
 - Bad: on the card, ONNX Runtime's memory arena grows with the longest sentence spoken and never shrinks: about 760 MiB of card memory after a short sentence, as in the research, and about 1,270 MiB after one of 3.6 s.
 - Bad: loudness may jump between sentences, and the effect keeps each sentence's length, so the room's last reflections, about 41 ms, are cut at every sentence's end rather than only at the reply's; measured on the settled text they lie 71 to 80 dB below the sentence's peak, since Kokoro's trim leaves each sentence's end that quiet.
-- Bad: the native build now compiles a third executable and unpacks ONNX Runtime's libraries, which adds about a minute to `./mvnw -Pnative verify` and `ops/install.sh`, and `lib/` must travel beside the executable.
+- Bad: the native build now compiles a third executable and unpacks ONNX Runtime's libraries, which adds about a minute to `./mvnw -Pnative verify` and `ops/install.sh`, and `lib/` must travel beside the executable, which `ops/install.sh` sees to ([speech](speech.md)).
 - Bad: every build needs a C++ compiler for WORLD, which `build-essential` brings.
 - Bad: the model itself is checked on CI only by the length of its output, since CI has no speech files; its token ids and its run on both devices are checked on a machine that has them.
 - Bad: the parity fixtures are binary files the research's Python wrote; a change to a step that is meant to change the voice must write them again from that environment.
 
 ## When to revisit
 
-When a second engine joins, when a settled value changes by ear, when ONNX Runtime or espeak-ng moves to a version that changes the tokens or the samples, when the core starts the program and needs it to stay loaded between replies, or when the laptop's measurements call for another device or thread count.
+When a second engine joins, when a settled value changes by ear, when ONNX Runtime or espeak-ng moves to a version that changes the tokens or the samples, or when the laptop's measurements call for another device or thread count.
 
 ## How we got here
 
 - 25/12/2026: the speech program was built in its own module, Kokoro on both devices, espeak-ng and WORLD through the Foreign Function API, and the research's steps ported and proved against its own output (EDI-463).
+- 28/12/2026: the program stays loaded between texts, serving the core on a socket, and runs the model on the thread count of the machine profile ([speech](speech.md), EDI-464).
