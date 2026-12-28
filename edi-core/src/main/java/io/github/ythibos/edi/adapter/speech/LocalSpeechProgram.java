@@ -145,8 +145,8 @@ public class LocalSpeechProgram implements Speech {
         }
         if (running == null) {
             startWhenAllowed();
-        } else if (!answered) {
-            awaitItsFirstAnswer();
+        } else {
+            ask(connection::state);
         }
     }
 
@@ -182,14 +182,11 @@ public class LocalSpeechProgram implements Speech {
                 "--player", settings.player().profileName()));
     }
 
-    private void awaitItsFirstAnswer() {
+    private void ask(Supplier<ProgramAnswer> exchange) {
         try {
-            observe(connection.state());
-        } catch (SpeechUnanswered silent) {
-            if (!clock.now().isBefore(startedAt.plus(PATIENCE_FOR_ITS_FIRST_ANSWER))) {
-                endTheProgram();
-                failed("the speech program did not answer within " + PATIENCE_FOR_ITS_FIRST_ANSWER.toMinutes() + " minutes of its start");
-            }
+            observe(exchange.get());
+        } catch (SpeechUnanswered unanswered) {
+            notAnswered(unanswered);
         }
     }
 
@@ -199,6 +196,15 @@ public class LocalSpeechProgram implements Speech {
             restarts = restarts.spokeAText();
         }
         enter(answer.condition(), answer.words());
+    }
+
+    private void notAnswered(SpeechUnanswered unanswered) {
+        if (answered) {
+            enter(SpeechCondition.ERROR, unanswered.getMessage());
+        } else if (!clock.now().isBefore(startedAt.plus(PATIENCE_FOR_ITS_FIRST_ANSWER))) {
+            endTheProgram();
+            failed("the speech program did not answer within " + PATIENCE_FOR_ITS_FIRST_ANSWER.toMinutes() + " minutes of its start");
+        }
     }
 
     private void endTheProgram() {
@@ -218,15 +224,8 @@ public class LocalSpeechProgram implements Speech {
 
     private void exchange(Supplier<ProgramAnswer> exchange) {
         noticeAnEnd();
-        if (running == null) {
-            return;
-        }
-        try {
-            observe(exchange.get());
-        } catch (SpeechUnanswered unanswered) {
-            if (answered) {
-                enter(SpeechCondition.ERROR, unanswered.getMessage());
-            }
+        if (running != null) {
+            ask(exchange);
         }
     }
 }

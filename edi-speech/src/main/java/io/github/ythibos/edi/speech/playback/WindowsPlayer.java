@@ -31,7 +31,9 @@ final class WindowsPlayer implements Player {
         @Override
         public void play(double[] samples) {
             try {
-                awaitTheEndOf(started(WaveFile.of(samples, sampleRate)));
+                Process player = started();
+                hear(player, WaveFile.of(samples, sampleRate));
+                awaitTheEndOf(player);
             } catch (IOException refused) {
                 throw new SpeechFailure("the Windows sound player cannot play: " + refused.getMessage(), refused);
             }
@@ -49,15 +51,18 @@ final class WindowsPlayer implements Player {
             }
         }
 
-        private synchronized Process started(byte[] wave) throws IOException {
+        private synchronized Process started() throws IOException {
             if (stopped) {
                 throw new SpeechFailure("the Windows sound player was stopped");
             }
             playing = new ProcessBuilder(SOUND_PLAYER).redirectOutput(Redirect.DISCARD).redirectError(Redirect.INHERIT).start();
-            try (OutputStream input = playing.getOutputStream()) {
+            return playing;
+        }
+
+        private static void hear(Process player, byte[] wave) throws IOException {
+            try (OutputStream input = player.getOutputStream()) {
                 input.write(wave);
             }
-            return playing;
         }
 
         private void awaitTheEndOf(Process player) {

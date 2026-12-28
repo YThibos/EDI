@@ -21,7 +21,7 @@ The port and its adapter:
 The switch and the machine:
 
 - Speech is on only while `speech.enabled` is `true` in the home's `config/personal.yaml`, so it is off until something switches it on and an update changes nothing by itself; `PersonalConfiguration.speechIsOn` reads it.
-- `LocalSpeechProgram.keepToTheSwitch` follows the switch when the core has started and every five seconds (`edi.speech.round`): it starts the program when speech is on and ends it when speech is off, and the core ends it when it stops.
+- `LocalSpeechProgram.keepToTheSwitch` follows the switch when the core has started and every five seconds (`edi.speech.round`): it starts the program when speech is on, asks a running program for its state, and ends it when speech is off, and the core ends it when it stops.
 - The machine profile's `speech` section says how the program runs, read as `MachineProfile.speechMachine` into `SpeechMachine`:
 
 | Setting | Means | When absent |

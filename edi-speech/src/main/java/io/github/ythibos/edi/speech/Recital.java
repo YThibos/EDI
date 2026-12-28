@@ -115,11 +115,18 @@ final class Recital {
         heardPlayback.play(first.samples());
         for (int next = 1; next < sentences.size(); next++) {
             SpokenSentence sentence = prepared.take();
-            heardPlayback.play(new double[(int) (PAUSE_BETWEEN_SENTENCES * sentence.sampleRate())]);
-            heardPlayback.play(sentence.samples());
+            heardPlayback.play(afterAPause(sentence));
         }
         heardPlayback.finish();
         endWith(RecitalEnd.FINISHED);
+    }
+
+    private static double[] afterAPause(SpokenSentence sentence) {
+        double[] samples = sentence.samples();
+        int pause = (int) (PAUSE_BETWEEN_SENTENCES * sentence.sampleRate());
+        double[] paused = new double[pause + samples.length];
+        System.arraycopy(samples, 0, paused, pause, samples.length);
+        return paused;
     }
 
     private void endWith(RecitalEnd ending) {

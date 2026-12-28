@@ -191,6 +191,31 @@ class LocalSpeechProgramTest {
     }
 
     @Test
+    void startsTheFailureCountAgainWhenARoundSeesATextSpokenToItsEnd() throws IOException {
+        speech = speechRunning(CRASHES);
+        switchSpeech(true);
+        crashOnce();
+        clock.advance(Duration.ofMinutes(1));
+        crashOnce();
+        StandInScripts.installed(root.resolve("bin/edi-speech"), LISTENS_UNTIL_THE_CORE_LETS_GO);
+        clock.advance(Duration.ofMinutes(1));
+        speech.keepToTheSwitch();
+        ProcessHandle standIn = theStandIn().orElseThrow();
+        try (StandInSocket _ = StandInSocket.answering(home.speechSocket(), "{\"state\":\"speaking\",\"words\":\"\",\"spoken\":0}")) {
+            speech.keepToTheSwitch();
+        }
+        try (StandInSocket _ = StandInSocket.answering(home.speechSocket(), "{\"state\":\"idle\",\"words\":\"\",\"spoken\":1}")) {
+            speech.keepToTheSwitch();
+        }
+
+        standIn.destroyForcibly();
+        TestProcesses.awaitExit(standIn);
+        speech.keepToTheSwitch();
+
+        assertThat(speech.state().words()).startsWith("the speech program ended unasked").endsWith(", so it is started again within a minute");
+    }
+
+    @Test
     void givesUpOnAProgramThatDoesNotAnswerWithinTwoMinutesOfItsStart() throws IOException {
         speech = speechRunning(LISTENS_UNTIL_THE_CORE_LETS_GO);
         switchSpeech(true);

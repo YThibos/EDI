@@ -28,7 +28,7 @@ class SpeakerTest {
             speaker.speak("The tests passed. Two workers wait.");
 
             assertThat(nextEnd()).isEqualTo(RecitalEnd.FINISHED);
-            assertThat(heardIn(player, 5)).containsExactly("start at 24000 Hz", "play 17 samples", "play " + PAUSE + " samples", "play 17 samples", "finish");
+            assertThat(heardIn(player, 4)).containsExactly("start at 24000 Hz", "play 17 samples", "play " + (PAUSE + 17) + " samples", "finish");
             assertThat(speaker.report()).isEqualTo(new SpeakerReport(State.IDLE, "", 1));
         }
     }
