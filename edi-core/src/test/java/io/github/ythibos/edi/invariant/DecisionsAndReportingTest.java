@@ -55,6 +55,7 @@ import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
+import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
@@ -681,7 +682,7 @@ class DecisionsAndReportingTest {
             home.addTask().add(ship("fit-lamp", "Fit the brass lamp"), Actor.PRIMARY);
             home.raiseDecision().raise(TaskReference.parse("fit-lamp"), card("Which lamp?"), Actor.PRIMARY);
 
-            assertThat(home.primaryHooks().stopping(primary, new Reply("The lamp burns."))).isEqualTo(TurnEnd.ENDS);
+            assertThat(home.primaryHooks().stopping(primary, new Reply("The lamp burns.")).end()).isEqualTo(TurnEnd.ENDS);
         }
     }
 
@@ -757,7 +758,7 @@ class DecisionsAndReportingTest {
 
     private static ConsoleSitrep consoleSitrep(TestHome home) {
         return PresenterFixtures.sitrepConsolePresenter().present(home.fleetSnapshot().snapshot(), TestHome.START, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT,
-                Presence.presentSince(TestHome.START), _ -> Map.of(), _ -> Map.of());
+                Presence.presentSince(TestHome.START), SpeechState.off(TestHome.START), _ -> Map.of(), _ -> Map.of());
     }
 
     private static void armABoardWithItsCard(TestHome home, String task, String title) throws IOException {

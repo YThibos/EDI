@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -46,6 +47,7 @@ public class LocalSpeechProgram implements Speech {
     private final SpeechConnection connection;
     private final Clock clock;
     private final EdiHome home;
+    private final ApplicationEventPublisher publisher;
     private final Path executable;
     private RunningProgram running;
     private Instant startedAt;
@@ -55,13 +57,15 @@ public class LocalSpeechProgram implements Speech {
     private SpeechState state;
 
     public LocalSpeechProgram(PersonalConfiguration personal, MachineProfile machine, ExternalPrograms programs, ProcessTable processes,
-            SpeechConnection connection, Clock clock, EdiHome home, @Value("${edi.speech.program:}") String executable) {
+            SpeechConnection connection, Clock clock, EdiHome home, ApplicationEventPublisher publisher,
+            @Value("${edi.speech.program:}") String executable) {
         this.personal = personal;
         this.machine = machine;
         this.programs = programs;
         this.connection = connection;
         this.clock = clock;
         this.home = home;
+        this.publisher = publisher;
         this.executable = executable.isBlank() ? besideTheCore(processes) : Path.of(executable);
         this.state = SpeechState.off(clock.now());
     }
@@ -71,18 +75,18 @@ public class LocalSpeechProgram implements Speech {
         keepToTheSwitch();
     }
 
+    @Override
     @Scheduled(fixedDelayString = "${edi.speech.round:PT5S}", initialDelayString = "${edi.speech.round:PT5S}")
     public synchronized void keepToTheSwitch() {
         noticeAnEnd();
         try {
-            if (personal.speechIsOn()) {
+            if (personal.speech().on()) {
                 keepSpeaking();
             } else {
                 keepSilent();
             }
         } catch (RuntimeException unreadable) {
-            LOG.warn("Speech cannot follow its switch: {}", unreadable.getMessage());
-            enter(SpeechCondition.ERROR, unreadable.getMessage());
+            enter(SpeechCondition.ERROR, "speech cannot follow its switch: " + unreadable.getMessage());
         }
     }
 
@@ -127,15 +131,24 @@ public class LocalSpeechProgram implements Speech {
 
     private void failed(String words) {
         restarts = restarts.failed();
-        String failure = words + (restarts.haveGivenUp()
+        enter(SpeechCondition.ERROR, words + (restarts.haveGivenUp()
                 ? ", the third failure in a row, so speech stays off until it is switched on again"
-                : ", so it is started again within a minute");
-        LOG.warn("{}; the speech program's log is {}", failure, home.speechLog());
-        enter(SpeechCondition.ERROR, failure);
+                : ", so it is started again within a minute"));
     }
 
     private void enter(SpeechCondition condition, String words) {
-        state = state.becoming(condition, words, clock.now());
+        SpeechState next = state.becoming(condition, words, clock.now());
+        if (next != state) {
+            changed(next);
+        }
+        state = next;
+    }
+
+    private void changed(SpeechState next) {
+        if (next.condition() == SpeechCondition.ERROR) {
+            LOG.warn("Speech failed: {}; the speech program's log is {}", next.words(), home.speechLog());
+        }
+        publisher.publishEvent(new SpeechChanged(next.condition()));
     }
 
     private void keepSpeaking() {

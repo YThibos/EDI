@@ -142,6 +142,9 @@ import io.github.ythibos.edi.application.dispatch.LaunchWorker;
 import io.github.ythibos.edi.application.dispatch.ResearchBeforeImplementation;
 import io.github.ythibos.edi.application.dispatch.ResearchFirstPilot;
 import io.github.ythibos.edi.application.dispatch.ResumeNotes;
+import io.github.ythibos.edi.application.port.Speech;
+import io.github.ythibos.edi.application.speech.SpeakFinishedReplies;
+import io.github.ythibos.edi.application.speech.SwitchSpeech;
 import io.github.ythibos.edi.application.validation.ValidationServiceProxyGuard;
 import io.github.ythibos.edi.application.dispatch.RewriteBrief;
 import io.github.ythibos.edi.application.dispatch.RoomForAWorker;
@@ -1321,6 +1324,14 @@ public final class TestHome {
     public PrimaryHooks primaryHooks() {
         return new PrimaryHooks(primarySessions, primarySessions(), captainMessages, changePresence(), tasks, processes, wakeStreams(), wakes,
                 runtime, firedRules(), undeliveredAnswers(), overtakenDecisions(), recordTheCaptainsLook(), clock, transaction);
+    }
+
+    public SpeakFinishedReplies speakFinishedReplies(Speech speech) {
+        return new SpeakFinishedReplies(speech, new PersonalConfiguration(home), presenceQuery(), clock);
+    }
+
+    public SwitchSpeech switchSpeech(Speech speech) {
+        return new SwitchSpeech(new PersonalConfiguration(home), speech);
     }
 
     public CaptainsLookStore captainsLooks() {

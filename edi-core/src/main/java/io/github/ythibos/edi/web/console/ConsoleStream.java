@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import io.github.ythibos.edi.adapter.store.EventRecorded;
+import io.github.ythibos.edi.adapter.speech.SpeechChanged;
 import io.github.ythibos.edi.adapter.store.PresenceChanged;
 
 @RestController
@@ -26,6 +27,7 @@ class ConsoleStream implements AutoCloseable {
     private static final Duration RETRY_AFTER_A_DROP = Duration.ofSeconds(3);
     private static final String FLEET_CHANGED = "fleet";
     private static final String PRESENCE_CHANGED = "presence";
+    private static final String SPEECH_CHANGED = "speech";
 
     private final Set<SseEmitter> listening = ConcurrentHashMap.newKeySet();
     private final ExecutorService senders = Executors.newVirtualThreadPerTaskExecutor();
@@ -48,7 +50,12 @@ class ConsoleStream implements AutoCloseable {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     public void presenceChanged(PresenceChanged changed) {
-        listening.forEach(emitter -> senders.submit(() -> announceThePresenceChange(emitter)));
+        listening.forEach(emitter -> senders.submit(() -> announce(emitter, PRESENCE_CHANGED)));
+    }
+
+    @EventListener
+    public void speechChanged(SpeechChanged changed) {
+        listening.forEach(emitter -> senders.submit(() -> announce(emitter, SPEECH_CHANGED)));
     }
 
     @EventListener(ContextClosedEvent.class)
@@ -65,8 +72,8 @@ class ConsoleStream implements AutoCloseable {
         sent(emitter, SseEmitter.event().name(FLEET_CHANGED).id(Long.toString(sequence)).data(Long.toString(sequence)));
     }
 
-    private void announceThePresenceChange(SseEmitter emitter) {
-        sent(emitter, SseEmitter.event().name(FLEET_CHANGED).data(PRESENCE_CHANGED));
+    private void announce(SseEmitter emitter, String change) {
+        sent(emitter, SseEmitter.event().name(FLEET_CHANGED).data(change));
     }
 
     private void sent(SseEmitter emitter, SseEmitter.SseEventBuilder event) {

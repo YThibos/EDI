@@ -27,6 +27,8 @@ import io.github.ythibos.edi.domain.personality.Personality;
 import io.github.ythibos.edi.domain.personality.PersonalityOverride;
 import io.github.ythibos.edi.domain.personality.Preset;
 import io.github.ythibos.edi.domain.personality.Scale;
+import io.github.ythibos.edi.domain.speech.SpeechSettings;
+import io.github.ythibos.edi.domain.speech.SpokenTurns;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.testing.ExampleHome;
 
@@ -96,9 +98,48 @@ class PersonalConfigurationTest {
 
     @Test
     void keepsSpeechOffUnlessTheConfigurationSwitchesItOn() throws IOException {
-        assertThat(new PersonalConfiguration(new EdiHome(home)).speechIsOn()).isFalse();
-        assertThat(configurationOf(ExampleHome.file("config/personal.yaml")).speechIsOn()).isFalse();
-        assertThat(configurationOf("speech:\n  enabled: true\n").speechIsOn()).isTrue();
+        assertThat(new PersonalConfiguration(new EdiHome(home)).speech().on()).isFalse();
+        assertThat(configurationOf(ExampleHome.file("config/personal.yaml")).speech().on()).isFalse();
+        assertThat(configurationOf("speech:\n  enabled: true\n").speech().on()).isTrue();
+    }
+
+    @Test
+    void speaksTheRepliesToWhatTheCaptainTypedUnlessEveryTurnIsChosen() throws IOException {
+        assertThat(configurationOf("speech:\n  enabled: true\n").speech().spoken()).isEqualTo(SpokenTurns.TYPED_TURNS);
+        assertThat(configurationOf("speech:\n  speaks: every-turn\n").speech().spoken()).isEqualTo(SpokenTurns.EVERY_TURN);
+        assertThatThrownBy(() -> configurationOf("speech:\n  speaks: some-turns\n").speech())
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("speech.speaks holds \"some-turns\", which is not a choice of the turns"
+                        + " spoken: typed-turns or every-turn.");
+    }
+
+    @Test
+    void switchesSpeechIntoAHomeWithoutAConfiguration() throws IOException {
+        PersonalConfiguration absent = new PersonalConfiguration(new EdiHome(home));
+
+        absent.switchSpeech(true);
+
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).isEqualTo("speech:\n  enabled: true\n");
+        assertThat(absent.speech().on()).isTrue();
+    }
+
+    @Test
+    void switchesSpeechWhereItStandsAndKeepsTheRestAsWritten() throws IOException {
+        String before = "# The captain's own settings\nidentity:\n  address: Skipper # short\n";
+        String after = "\n# Presence follows\npresence:\n  quietBatch: PT10M\n";
+        PersonalConfiguration configuration = configurationOf(before + "speech:\n  enabled: true\n  speaks: every-turn\n" + after);
+
+        configuration.switchSpeech(false);
+
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).isEqualTo(before + "speech:\n  enabled: false\n  speaks: every-turn\n" + after);
+        assertThat(configuration.speech()).isEqualTo(new SpeechSettings(false, SpokenTurns.EVERY_TURN));
+    }
+
+    @Test
+    void refusesToSwitchSpeechInAConfigurationItCannotRead() throws IOException {
+        PersonalConfiguration configuration = configurationOf("speech: loud\n");
+
+        assertThatThrownBy(() -> configuration.switchSpeech(true)).isInstanceOf(InvalidConfiguration.class);
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).isEqualTo("speech: loud\n");
     }
 
     @Test

@@ -32,6 +32,7 @@ import io.github.ythibos.edi.domain.primary.SessionStart;
 import io.github.ythibos.edi.domain.primary.Standing;
 import io.github.ythibos.edi.domain.primary.TurnCircumstances;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
+import io.github.ythibos.edi.domain.primary.TurnStop;
 import io.github.ythibos.edi.domain.reply.NumberedAsks;
 import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -108,12 +109,14 @@ public class PrimaryHooks {
         return HookAnswer.PROCEED;
     }
 
-    public TurnEnd stopping(UUID id, Reply reply) {
-        TurnEnd end = transaction.execute(_ -> sessions.get(id).map(session -> answeredStop(session, reply)).orElse(TurnEnd.ENDS));
+    public TurnStop stopping(UUID id, Reply reply) {
+        TurnStop stop = transaction.execute(_ -> sessions.get(id).map(session -> answeredStop(session, reply))
+                .orElse(TurnStop.OF_AN_UNKNOWN_SESSION));
+        TurnEnd end = stop.end();
         if (end.holdsTheStop()) {
             firedRules.record(new RuleFired(ruleHolding(end), RuleOutcome.REFUSED, Actor.PRIMARY, null, id, RuleReason.of(end.instruction())));
         }
-        return end;
+        return stop;
     }
 
     public HookAnswer stopFailed(UUID id, String transcript) {
@@ -174,11 +177,11 @@ public class PrimaryHooks {
         presence.captainTypedAt(at);
     }
 
-    private TurnEnd answeredStop(PrimarySession session, Reply reply) {
-        boolean supervises = roles.role().standingOf(session.id()) == Standing.PRIMARY;
-        TurnEnd end = supervises ? endOf(session, reply) : TurnEnd.ENDS;
+    private TurnStop answeredStop(PrimarySession session, Reply reply) {
+        Standing standing = roles.role().standingOf(session.id());
+        TurnEnd end = standing == Standing.PRIMARY ? endOf(session, reply) : TurnEnd.ENDS;
         sessions.save(end.holdsTheStop() ? session.stopBlocked() : session.turnEnded());
-        return end;
+        return new TurnStop(end, standing, session.isInATurnTheCaptainTyped());
     }
 
     private TurnEnd endOf(PrimarySession session, Reply reply) {

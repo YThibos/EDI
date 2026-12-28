@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
@@ -38,6 +39,7 @@ import io.github.ythibos.edi.adapter.process.ProcessTable;
 import io.github.ythibos.edi.domain.speech.SpeechCondition;
 import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.speech.SpokenReply;
+import io.github.ythibos.edi.testing.CapturedLogs;
 import io.github.ythibos.edi.testing.ManualClock;
 import io.github.ythibos.edi.testing.Patience;
 import io.github.ythibos.edi.testing.StandInScripts;
@@ -68,6 +70,7 @@ class LocalSpeechProgramTest {
     private final ManualClock clock = new ManualClock(MORNING);
     private final ExternalPrograms programs = new ExternalPrograms();
     private final ProcessTable processTable = new ProcessTable();
+    private final List<Object> published = new ArrayList<>();
     private EdiHome home;
     private SpeechConnection connection;
     private LocalSpeechProgram speech;
@@ -232,7 +235,7 @@ class LocalSpeechProgramTest {
     @Test
     void saysSoWhenTheProgramIsNotInstalledAndNeverFailsItsCaller() throws IOException {
         speech = new LocalSpeechProgram(new PersonalConfiguration(home), new MachineProfile(home), programs, processTable, connection, clock, home,
-                root.resolve("bin/edi-speech").toString());
+                published::add, root.resolve("bin/edi-speech").toString());
         switchSpeech(true);
 
         speech.keepToTheSwitch();
@@ -243,10 +246,27 @@ class LocalSpeechProgramTest {
         assertThatNoException().isThrownBy(speech::stop);
     }
 
+    @Test
+    void recordsAFailureOnceWithItsCauseAndAnnouncesEachChangeOfState() throws IOException {
+        speech = new LocalSpeechProgram(new PersonalConfiguration(home), new MachineProfile(home), programs, processTable, connection, clock, home,
+                published::add, root.resolve("bin/edi-speech").toString());
+        switchSpeech(true);
+
+        try (CapturedLogs logs = CapturedLogs.ofTheLoggersUnder(LocalSpeechProgram.class.getName())) {
+            speech.keepToTheSwitch();
+            speech.keepToTheSwitch();
+            speech.state();
+
+            assertThat(logs.lines()).filteredOn(line -> line.contains(root.toString())).singleElement().asString()
+                    .contains("Speech failed: the speech program is not installed at", "the speech program's log is " + home.speechLog());
+        }
+        assertThat(published).containsExactly(new SpeechChanged(SpeechCondition.ERROR));
+    }
+
     private LocalSpeechProgram speechRunning(String standIn) throws IOException {
         Path program = StandInScripts.installed(root.resolve("bin/edi-speech"), standIn);
         return new LocalSpeechProgram(new PersonalConfiguration(home), new MachineProfile(home), programs, processTable, connection, clock, home,
-                program.toString());
+                published::add, program.toString());
     }
 
     private void switchSpeech(boolean on) throws IOException {

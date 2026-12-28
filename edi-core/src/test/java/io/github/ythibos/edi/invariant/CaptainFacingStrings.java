@@ -33,6 +33,7 @@ import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.presence.UnreadableCalendar;
 import io.github.ythibos.edi.domain.project.ProjectKey;
 import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.StatusState;
@@ -92,7 +93,7 @@ final class CaptainFacingStrings {
         views.add(PresenterFixtures.captainReportPresenter().text(new CaptainReport(fleet, ReportWidth.standard(),
                 Presence.presentSince(TestHome.START), null, null)));
         views.add(JSON.writeValueAsString(PresenterFixtures.sitrepConsolePresenter().present(fleet, NOW, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT,
-                Presence.presentSince(NOW).demo(NOW, NOW.plus(Duration.ofHours(1))), _ -> Map.of(), _ -> Map.of())));
+                Presence.presentSince(NOW).demo(NOW, NOW.plus(Duration.ofHours(1))), SpeechState.off(NOW), _ -> Map.of(), _ -> Map.of())));
         return views;
     }
 

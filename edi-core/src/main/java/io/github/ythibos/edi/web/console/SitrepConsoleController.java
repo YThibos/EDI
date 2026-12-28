@@ -9,6 +9,7 @@ import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.fleet.FleetSnapshotQuery;
 import io.github.ythibos.edi.application.fleet.TaskLinksQuery;
 import io.github.ythibos.edi.application.port.Clock;
+import io.github.ythibos.edi.application.port.Speech;
 import io.github.ythibos.edi.application.presence.PresenceQuery;
 
 @RestController
@@ -19,17 +20,19 @@ class SitrepConsoleController {
     private final MachineProfile machine;
     private final PersonalConfiguration personal;
     private final PresenceQuery presence;
+    private final Speech speech;
     private final Clock clock;
     private final TaskLinksQuery links;
     private final DeliveryNotesQuery notes;
 
     SitrepConsoleController(FleetSnapshotQuery fleet, SitrepConsolePresenter presenter, MachineProfile machine, PersonalConfiguration personal,
-            PresenceQuery presence, Clock clock, TaskLinksQuery links, DeliveryNotesQuery notes) {
+            PresenceQuery presence, Speech speech, Clock clock, TaskLinksQuery links, DeliveryNotesQuery notes) {
         this.fleet = fleet;
         this.presenter = presenter;
         this.machine = machine;
         this.personal = personal;
         this.presence = presence;
+        this.speech = speech;
         this.clock = clock;
         this.links = links;
         this.notes = notes;
@@ -37,7 +40,7 @@ class SitrepConsoleController {
 
     @GetMapping("/api/sitrep")
     ConsoleSitrep sitrep() {
-        return presenter.present(fleet.snapshot(), clock.now(), clock.zone(), machine.name(), personal.address(), presence.current(), links::linksOf,
-                notes::notesOf);
+        return presenter.present(fleet.snapshot(), clock.now(), clock.zone(), machine.name(), personal.address(), presence.current(), speech.state(),
+                links::linksOf, notes::notesOf);
     }
 }

@@ -13,6 +13,7 @@ public record ConsoleSitrep(
         String machine,
         String address,
         PresenceShown presence,
+        SpeechShown speech,
         LimitStop usageLimit,
         List<Card> decisions,
         List<Board> boards,
@@ -56,6 +57,9 @@ public record ConsoleSitrep(
     }
 
     public record PresenceShown(String mode, boolean demo, String words) {
+    }
+
+    public record SpeechShown(String state, Instant since, String words) {
     }
 
     public record LimitStop(Instant resetsAt, List<String> tasks) {
