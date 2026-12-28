@@ -4,7 +4,7 @@
 
 ## Context
 
-`Tracker` is one of the six ports, because JIRA on the work laptop and EDI's own keys elsewhere are two production implementations ([ports-and-architecture-rules](ports-and-architecture-rules.md)).
+`Tracker` is one of the seven ports, because JIRA on the work laptop and EDI's own keys elsewhere are two production implementations ([ports-and-architecture-rules](ports-and-architecture-rules.md)).
 Every block of work lands on a ticket (I-08), no ticket is created without the captain's answer, and every field is filled after creation.
 A tracker can be unreachable, refuse a call, or a crash can fall between creating a ticket and recording it, and none of these may create a second ticket.
 Secrets are read at call time and never printed (I-32).

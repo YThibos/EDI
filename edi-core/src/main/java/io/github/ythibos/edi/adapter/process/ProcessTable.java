@@ -36,6 +36,10 @@ public class ProcessTable implements AutoCloseable {
         return ProcessHandle.current().pid();
     }
 
+    public Optional<Path> ownExecutable() {
+        return ProcessHandle.current().info().command().map(Path::of);
+    }
+
     public Optional<SessionProcess> identify(long pid) {
         return ProcessHandle.of(pid).map(_ -> new SessionProcess(pid, startTickOf(pid).orElse(null)));
     }

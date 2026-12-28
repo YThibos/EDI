@@ -23,6 +23,7 @@ import org.springframework.stereotype.Component;
 public class ExternalPrograms {
 
     private static final Duration PATIENCE = Duration.ofMinutes(2);
+    private static final String NICE = "nice";
 
     public ProgramRun run(Program program, Path directory, List<String> arguments) {
         return run(ProgramCall.of(program, null, directory, arguments));
@@ -69,6 +70,16 @@ public class ExternalPrograms {
         }
     }
 
+    public RunningProgram startInTheBackground(ProgramCall call, int niceness, Path log) {
+        try {
+            Files.createDirectories(log.getParent());
+            Process process = launchOf(call, atNiceness(niceness, call)).redirectOutput(Redirect.appendTo(log.toFile())).redirectErrorStream(true).start();
+            return new RunningProgram(call.program(), process);
+        } catch (IOException unstartable) {
+            throw new ProgramFailure(call.program().executable() + " could not start: " + unstartable.getMessage(), unstartable);
+        }
+    }
+
     private static ProgramRun captured(ProgramCall call, Consumer<Process> awaiting) {
         Program program = call.program();
         try (Capture output = Capture.create(); Capture errors = Capture.create()) {
@@ -85,10 +96,7 @@ public class ExternalPrograms {
     }
 
     private static Process start(ProgramCall call, Redirect output, Redirect errors) throws IOException {
-        ProcessBuilder launch = new ProcessBuilder(Stream.concat(Stream.of(call.executable()), call.arguments().stream()).toList())
-                .directory(call.directory().toFile());
-        launch.environment().keySet().removeAll(call.withheldVariables());
-        launch.environment().putAll(call.environment());
+        ProcessBuilder launch = launchOf(call, commandOf(call));
         if (output.equals(errors)) {
             launch.redirectOutput(output).redirectErrorStream(true);
         } else {
@@ -101,6 +109,21 @@ public class ExternalPrograms {
             }
         }
         return process;
+    }
+
+    private static ProcessBuilder launchOf(ProgramCall call, List<String> command) {
+        ProcessBuilder launch = new ProcessBuilder(command).directory(call.directory().toFile());
+        launch.environment().keySet().removeAll(call.withheldVariables());
+        launch.environment().putAll(call.environment());
+        return launch;
+    }
+
+    private static List<String> commandOf(ProgramCall call) {
+        return Stream.concat(Stream.of(call.executable()), call.arguments().stream()).toList();
+    }
+
+    private static List<String> atNiceness(int niceness, ProgramCall call) {
+        return Stream.concat(Stream.of(NICE, "-n", Integer.toString(niceness)), commandOf(call).stream()).toList();
     }
 
     private static void awaitCompletion(Program program, Process process, Duration patience) {

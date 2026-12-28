@@ -8,7 +8,7 @@ The voice had one adjustable part, the address word, and a rule to use it at lea
 That rule set a floor and no ceiling or placement, so the primary opened every message with the address word, which the captain found too formal and repetitive.
 The captain asked for TARS-style scales and ruled out honesty as one: "You need to be honest 100% all the time, just as I am with you."
 A level is only felt when it has words of its own that set it apart from its neighbours.
-The harness stays person-agnostic ([machine-and-person-specifics](machine-and-person-specifics.md)), the anchor stays within 10,000 bytes (I-35), the six ports stay six ([ports-and-architecture-rules](ports-and-architecture-rules.md)), and every command the captain types is a skill of its name ([primary-anchor-and-skills](primary-anchor-and-skills.md)).
+The harness stays person-agnostic ([machine-and-person-specifics](machine-and-person-specifics.md)), the anchor stays within 10,000 bytes (I-35), the port inventory stays as it is ([ports-and-architecture-rules](ports-and-architecture-rules.md)), and every command the captain types is a skill of its name ([primary-anchor-and-skills](primary-anchor-and-skills.md)).
 
 ## Decision
 
@@ -63,7 +63,7 @@ An exchange of the captain's own that landed well shows the register that works 
 - The personality in the sitrep document - `ArchitectureRulesTest` keeps the personality packages out of everything others read, the sitrep among them, and the desk needs the levels only while it is open.
 - The sample message composed in the core - the sliders would wait on a request at every step, for a sample that carries no rule of its own.
 - An output style of its own, or a `CLAUDE.md` in the EDI home - the captain ruled both out; the anchor and the skills are the primary's only instructions, and the `edi-primary` style only carries the anchor ([primary-startup-context](primary-startup-context.md)).
-- A new port for the personal configuration - application services already read `PersonalConfiguration`, so the six ports stay six.
+- A new port for the personal configuration - application services already read `PersonalConfiguration`, so the port inventory stays as it is.
 
 ## Consequences
 

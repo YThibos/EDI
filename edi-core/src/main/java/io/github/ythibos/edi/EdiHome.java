@@ -88,6 +88,14 @@ public final class EdiHome {
         return root.resolve("speech");
     }
 
+    public Path speechSocket() {
+        return root.resolve("state").resolve("speech.socket");
+    }
+
+    public Path speechLog() {
+        return root.resolve("state").resolve("logs").resolve("speech.log");
+    }
+
     public Path dispatchRules() {
         return root.resolve("config").resolve("dispatch-rules.json");
     }

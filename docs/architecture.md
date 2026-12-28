@@ -17,7 +17,7 @@ The four Maven modules, the build baseline and the native executables of the com
 
 The core keeps tasks, captain holds, decisions with their D numbers and an event log in its SQLite store and serves them over its authenticated API ([store](decisions/store.md), [events-and-followers](decisions/events-and-followers.md), [api-access](decisions/api-access.md)).
 It is the only component that starts, observes and stops workers.
-Its rules talk to the outside world through exactly six ports - the clock, the forge, the validation pipeline, the research-board host, the tracker and the worker runtime ([ports-and-architecture-rules](decisions/ports-and-architecture-rules.md)) - and the architecture rules are executable tests ([ports-and-architecture-rules](decisions/ports-and-architecture-rules.md)).
+Its rules talk to the outside world through exactly seven ports - the clock, the forge, the validation pipeline, the research-board host, the speech program, the tracker and the worker runtime ([ports-and-architecture-rules](decisions/ports-and-architecture-rules.md)) - and the architecture rules are executable tests ([ports-and-architecture-rules](decisions/ports-and-architecture-rules.md)).
 One fleet snapshot sorts the open work for every report, page and digest ([fleet-snapshot](decisions/fleet-snapshot.md)).
 
 ## The command

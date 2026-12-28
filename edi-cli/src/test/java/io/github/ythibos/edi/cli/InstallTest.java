@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.HashMap;
 import java.util.List;
@@ -34,8 +35,10 @@ class InstallTest {
     private static final String MAVEN_NOTING_ITS_JAVA = """
             #!/bin/sh
             echo "$JAVA_HOME" > java-home-of-the-build
-            mkdir -p edi-cli/target edi-core/target
-            touch edi-cli/target/edi edi-core/target/edi-core
+            mkdir -p edi-cli/target edi-core/target edi-speech/target/lib
+            touch edi-cli/target/edi edi-core/target/edi-core edi-speech/target/edi-speech
+            echo 'the vocoder' > edi-speech/target/lib/libworld.so
+            echo 'the runtime' > edi-speech/target/lib/libonnxruntime.so
             """;
     private static final String PINNED_TOOLCHAIN = """
             [tools]
@@ -138,6 +141,27 @@ class InstallTest {
         assertThat(directory.resolve("bin/helloedi")).isExecutable();
         assertThat(directory.resolve("home/state/installed-build")).hasContent(FixtureRepository.at(checkout).head());
         assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(directory.resolve("home")))).isEqualTo("rwx------");
+    }
+
+    @Test
+    void installsTheSpeechProgramWithItsLibrariesBesideItReplacingEachLibraryWhole() throws IOException, InterruptedException {
+        Path checkout = checkoutPinning(Files.readString(REPOSITORY.resolve("mise.toml")));
+        assumeTrue(everyPinnedToolIsInstalled(checkout), "mise or a tool the checkout pins is not installed");
+        Path libraries = Files.createDirectories(directory.resolve("bin/lib"));
+        Path loaded = Files.writeString(libraries.resolve("libworld.so"), "the vocoder a running speech program has loaded");
+        Object loadedFile = Files.readAttributes(loaded, BasicFileAttributes.class).fileKey();
+
+        InstallRun install = install(checkout, System.getenv("PATH"));
+
+        assertThat(install.exitCode()).as(install.output()).isZero();
+        assertThat(directory.resolve("bin/edi-speech")).isExecutable();
+        assertThat(libraries.resolve("libworld.so")).hasContent("the vocoder");
+        assertThat(libraries.resolve("libonnxruntime.so")).hasContent("the runtime");
+        assertThat(Files.readAttributes(libraries.resolve("libworld.so"), BasicFileAttributes.class).fileKey())
+                .as("a new file, so the running program keeps the one it loaded").isNotEqualTo(loadedFile);
+        try (Stream<Path> leftOver = Files.list(libraries)) {
+            assertThat(leftOver.map(Path::getFileName).map(Path::toString)).containsExactlyInAnyOrder("libworld.so", "libonnxruntime.so");
+        }
     }
 
     @Test

@@ -23,6 +23,8 @@ import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.speech.SpeechDevice;
+import io.github.ythibos.edi.domain.speech.SpeechMachine;
+import io.github.ythibos.edi.domain.speech.SpeechPlayer;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
 import io.github.ythibos.edi.domain.validation.ProxySettings;
 import io.github.ythibos.edi.domain.worker.LoginName;
@@ -235,6 +237,24 @@ class MachineProfileTest {
     void refusesASpeechDeviceSpeechDoesNotRunOn() throws IOException {
         assertThatThrownBy(profileOf("speech:\n  device: gpu\n")::speechDevice).isInstanceOf(InvalidConfiguration.class)
                 .hasMessageContaining("speech.device holds \"gpu\", which is not a device speech runs on: cpu or cuda.");
+    }
+
+    @Test
+    void runsSpeechAsTheSpeechSectionSaysAndAsUsualOnItsDeviceOtherwise() throws IOException {
+        assertThat(profileOf(ExampleHome.file("config/machine.yaml")).speechMachine()).isEqualTo(SpeechMachine.usualOn(SpeechDevice.CPU));
+        assertThat(profileOf("speech:\n  device: cuda\n").speechMachine()).isEqualTo(SpeechMachine.usualOn(SpeechDevice.CUDA));
+        assertThat(profileOf("speech:\n  device: cpu\n  threads: 2\n  priority: 10\n  staleAfter: PT20S\n  player: windows\n").speechMachine())
+                .isEqualTo(new SpeechMachine(SpeechDevice.CPU, 2, 10, Duration.ofSeconds(20), SpeechPlayer.WINDOWS));
+    }
+
+    @Test
+    void refusesSpeechSettingsSpeechCannotRunWith() throws IOException {
+        assertThatThrownBy(profileOf("speech:\n  staleAfter: soon\n")::speechMachine).isInstanceOf(InvalidConfiguration.class)
+                .hasMessageContaining("speech.staleAfter holds \"soon\", which is not a duration such as PT10S.");
+        assertThatThrownBy(profileOf("speech:\n  priority: 25\n")::speechMachine).isInstanceOf(InvalidConfiguration.class)
+                .hasMessageContaining("speech.priority holds 25, which is not a nice level from 0 to 19.");
+        assertThatThrownBy(profileOf("speech:\n  player: speakers\n")::speechMachine).isInstanceOf(InvalidConfiguration.class)
+                .hasMessageContaining("speech.player holds \"speakers\"");
     }
 
     @Test

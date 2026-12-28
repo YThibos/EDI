@@ -17,7 +17,7 @@ Everything that differs between machines or people lives in the EDI home, never 
 | `worktrees/<project>/<task-id>` | a task's isolated copy |
 | `data/tasks/<task-id>/` | a task's brief and report |
 | `speech/` | the files speech needs, which `ops/speech/install.sh` puts in place (see [Speech](#speech)) |
-| `state/` | the core's port, token, lock, logs and activity ledger, the visor the captain's terminal shows ([core-lifecycle](decisions/core-lifecycle.md)), and the commit the installed build was built from |
+| `state/` | the core's port, token, lock, logs and activity ledger, the speech program's socket, the visor the captain's terminal shows ([core-lifecycle](decisions/core-lifecycle.md)), and the commit the installed build was built from |
 | `.claude/skills/` | the skills `ops/install.sh` links in |
 
 The session-start digest lists any of the machine profile, the personal configuration, the registry, the dispatch rules, the craftsmanship rules and the three startup memory files that the home still lacks.
@@ -35,7 +35,7 @@ The session-start digest lists any of the machine profile, the personal configur
 - `notify.windowsToast: true` raises Windows notifications while the captain is quiet or away.
 - `presence.calendar: outlook` turns presence quiet during a meeting in the classic Outlook calendar (see [Memory and presence](memory-and-presence.md)).
 - `console.openSitrepAtSessionStart` opens the console's sitrep page in the browser at every new primary session, on by default; `false` switches it off, and `edi up --no-board` switches it off for one start, whatever the profile says (see [The console and research boards](console-and-boards.md)).
-- `speech.device` says whether speech runs on the processor, `cpu`, the default, or on the graphics card, `cuda`, and so whether the speech install puts the NVIDIA libraries in place (see [Speech](#speech)).
+- `speech.device` says whether speech runs on the processor, `cpu`, the default, or on the graphics card, `cuda`, and so whether the speech install puts the NVIDIA libraries in place (see [Speech](#speech)); `speech.threads`, `speech.priority`, `speech.staleAfter` and `speech.player` say how the speech program runs ([speech](decisions/speech.md)).
 - `console.wslDistribution` names the WSL distribution the core runs in, for the `file://wsl.localhost/<distribution>/<path>` address a step's "copy as address" button copies; without it the console takes WSL's `WSL_DISTRO_NAME`, and with neither it copies the plain Linux `file://<path>` address.
 
 ## The project registry
@@ -102,6 +102,8 @@ For a machine without the network, `ops/speech/bundle.sh <directory>` gathers ev
 A machine on `cpu` needs no `cuda` directory from the bundle.
 
 `edi speech check` says which parts are ready, not installed, or have damaged or missing files, and whether the PulseAudio client `pacat` is installed; it names `sudo apt install pulseaudio-utils` when it is not, and exits 1 while anything is lacking.
+
+Speech stays off until `speech.enabled: true` in `config/personal.yaml` switches it on; the core then starts the installed speech program `edi-speech` and ends it when the switch goes off ([speech](decisions/speech.md)).
 
 ## Claude logins
 

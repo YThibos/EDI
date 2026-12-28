@@ -69,7 +69,20 @@ install_the_executables() {
   mkdir -p "${bin}"
   install -m 755 "${checkout}/edi-cli/target/edi" "${bin}/edi"
   install -m 755 "${checkout}/edi-core/target/edi-core" "${bin}/edi-core"
+  install -m 755 "${checkout}/edi-speech/target/edi-speech" "${bin}/edi-speech"
+  install_the_speech_libraries
   install -m 755 "${checkout}/ops/helloedi" "${bin}/helloedi"
+}
+
+install_the_speech_libraries() {
+  local libraries="${bin}/lib"
+  local library name
+  mkdir -p "${libraries}"
+  for library in "${checkout}"/edi-speech/target/lib/*.so; do
+    name="$(basename "${library}")"
+    install -m 644 "${library}" "${libraries}/.${name}.new"
+    mv -f "${libraries}/.${name}.new" "${libraries}/${name}"
+  done
 }
 
 keep_the_home_for_its_owner_alone() {
@@ -256,4 +269,4 @@ keep_the_home_for_its_owner_alone
 link_the_skills
 set_up_the_worker_user
 record_the_installed_build
-echo "EDI is installed: ${bin}/edi, ${bin}/edi-core and ${bin}/helloedi, built from $(<"${installed_build_record}"), with the skills linked into ${skills}."
+echo "EDI is installed: ${bin}/edi, ${bin}/edi-core, ${bin}/edi-speech with its libraries in ${bin}/lib and ${bin}/helloedi, built from $(<"${installed_build_record}"), with the skills linked into ${skills}."

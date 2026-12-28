@@ -55,7 +55,7 @@ How the install works:
 `edi speech check` asks `GET /api/speech/check` (`SpeechCheck`), which takes the device from `MachineProfile.speechDevice`, checks each part the device needs against its `SHA256SUMS` (`SpeechFiles`), and looks for the PulseAudio client `pacat` on the core's `PATH` (`PulseAudioClient`, `edi.machine.path`).
 `SpeechReadinessText` names each part ready, not installed, or with its damaged and missing files, names `sudo apt install pulseaudio-utils` when the client is absent, which EDI never runs itself, and names the install when a part is not ready; the answer is a 409, and `edi` exits 1, while anything is lacking.
 
-`ops/install.sh` and `edi update` do not touch speech.
+`ops/install.sh` and `edi update` install the speech program and its libraries beside the other executables ([speech](speech.md)), never the speech files.
 
 ## Why
 
@@ -94,3 +94,4 @@ When a second engine such as Piper joins Kokoro, when a pinned version changes, 
 
 - 23/12/2026: the research of EDI-418 settled speech in a separate Java program without Python, and the captain promoted its plan; the first slice installs and checks the speech files, and measured which NVIDIA libraries the Java binding loads (EDI-461).
 - 25/12/2026: the speech program loads the NVIDIA libraries by their paths instead of a library search path, and takes ONNX Runtime from `onnxruntime_gpu` on both devices (EDI-463).
+- 28/12/2026: `ops/install.sh` installs the speech program and its libraries, still without the speech files (EDI-464).

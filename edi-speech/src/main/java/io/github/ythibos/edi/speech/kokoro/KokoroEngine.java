@@ -30,10 +30,10 @@ public final class KokoroEngine implements SpeechEngine {
         this.speed = speed;
     }
 
-    public static KokoroEngine load(SpeechFiles files, SpeechDevice device, String voiceName, float speed) {
+    public static KokoroEngine load(SpeechFiles files, SpeechDevice device, int threads, String voiceName, float speed) {
         VoiceStyle voice = VoiceStyle.read(files.kokoroVoices(), voiceName);
         EspeakPhonemiser phonemiser = EspeakPhonemiser.load(files.espeak());
-        return new KokoroEngine(phonemiser, KokoroModel.load(files, device), voice, speed);
+        return new KokoroEngine(phonemiser, KokoroModel.load(files, device, threads), voice, speed);
     }
 
     @Override

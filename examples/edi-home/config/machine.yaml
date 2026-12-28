@@ -44,3 +44,7 @@ console:
   openSitrepAtSessionStart: true
 speech:
   device: cpu
+  threads: 4
+  priority: 19
+  staleAfter: PT10S
+  player: pulse

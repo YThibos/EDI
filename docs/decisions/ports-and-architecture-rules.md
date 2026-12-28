@@ -1,4 +1,4 @@
-# Exactly six ports, and the architecture rules are tests
+# Exactly seven ports, and the architecture rules are tests
 
 **Kind:** Architecture
 
@@ -13,14 +13,14 @@ ArchUnit checks package dependencies, calls, field access and annotations of com
 
 A light ports-and-adapters split, nothing more.
 The `domain` package holds plain Java: entities with behaviour where a rule lives, and value objects that make invalid states impossible to build.
-Ports are interfaces in `application.port` at exactly two kinds of boundary: where two production implementations exist (`Forge`, `Tracker`) and where the real thing cannot run inside a fast test (`WorkerRuntime`, `Pipeline`, `ResearchBoardHost`, `Clock`).
-`PortInventoryTest` counts them, and a seventh port needs a new decision record.
+Ports are interfaces in `application.port` at exactly two kinds of boundary: where two production implementations exist (`Forge`, `Tracker`) and where the real thing cannot run inside a fast test (`WorkerRuntime`, `Pipeline`, `ResearchBoardHost`, `Clock`, `Speech`).
+`PortInventoryTest` counts them, and an eighth port needs a new decision record; `Speech` was the seventh, recorded in [speech](speech.md).
 Everything else is a concrete class used directly: the store, git, the ledger writer, the notifier and the controllers.
 
 `ArchitectureRulesTest` checks on every build, over hand-written classes only (`HandWrittenClasses`), that:
 
 - the domain depends only on itself and the core Java library, and touches no process, system, thread or reflection API;
-- only `adapter.process` starts programs, each external program is a constant of the closed enum `Program`, and each constant is used only by the adapter that owns it, such as `GIT` by `adapter.git` and `GH` and `GLAB` by `adapter.forge`;
+- only `adapter.process` starts programs, each external program is a constant of the closed enum `Program`, and each constant is used only by the adapter that owns it, such as `GIT` by `adapter.git`, `GH` and `GLAB` by `adapter.forge`, and `SPEECH` by `adapter.speech`;
 - every time read and every read of the machine's time zone goes through the `Clock` port, outside `adapter.clock` ([time-zones](time-zones.md));
 - no class or method names a merge operation (`NameAMergeOperation`), which `CommandArchitectureRulesTest` applies to `edi-cli` too ([delivery](delivery.md));
 - no method of `adapter.git` runs a git command that rewrites history: a rebase, an amend or a forced push (`RewriteHistory`, [validation-fix-loop](validation-fix-loop.md));
@@ -29,7 +29,7 @@ Everything else is a concrete class used directly: the store, git, the ledger wr
 
 ## Why
 
-The safety rules must be testable in milliseconds without a process in sight, and every volatile integration must change in one adapter instead of rippling through services; six ports are the smallest structure that gives both.
+The safety rules must be testable in milliseconds without a process in sight, and every volatile integration must change in one adapter instead of rippling through services; seven ports are the smallest structure that gives both.
 A rule that fails the build cannot drift, and a closed enum of programs gives ArchUnit something it can see, so "who runs what" is a checked fact.
 
 ## Alternatives rejected
@@ -52,3 +52,4 @@ When a third production implementation or a new untestable integration appears, 
 - 15/10/2026: the captain asked whether hexagonal architecture and domain-driven design suit the harness without creating complexity; slice S0 declared the six ports, empty, so the inventory held from the first commit, and each later slice gave its port operations with their first caller.
 - 22/10/2026: the time zone joined the `Clock` port and its rule (EDI-33).
 - 02/12/2026: the git adapter's calls are checked for any that rewrites history (EDI-146).
+- 28/12/2026: `Speech`, the speech program the core starts, became the seventh port, since a model and a sound server cannot run inside a fast test and the gate that speaks replies needs a fake ([speech](speech.md), EDI-464).
