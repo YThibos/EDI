@@ -62,7 +62,7 @@ Failures:
 
 Installing:
 
-- `ops/install.sh`, and so `edi update`, installs `edi-speech` beside `edi` and `edi-core` in `EDI_BIN` and its libraries in `EDI_BIN/lib`, each written under a temporary name and renamed into place, so a running program keeps the files it has mapped.
+- `ops/install.sh`, and so `edi update`, installs `edi-speech` beside `edi` and `edi-core` in `EDI_BIN` and its libraries in `EDI_BIN/lib`, each library written under a temporary name and renamed into place, so a running program keeps the libraries it has mapped.
 - The speech files stay with `ops/speech/install.sh` ([speech-install](speech-install.md)).
 
 The graphics card's memory:

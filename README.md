@@ -56,7 +56,7 @@ ops/install.sh
 
 `mise trust` is needed once per clone: the pinned GraalVM sets `JAVA_HOME`, which mise does only for a configuration it trusts.
 
-`ops/install.sh` refuses to run until mise is installed; it installs the pinned tools the machine lacks, builds the native executables and runs every test with that toolchain, installs `edi`, `edi-core` and the `helloedi` launcher in `~/.local/bin`, and links the skills into the EDI home at `~/.edi`.
+`ops/install.sh` refuses to run until mise is installed; it installs the pinned tools the machine lacks, builds the native executables and runs every test with that toolchain, installs `edi`, `edi-core`, the speech program `edi-speech` with its libraries in `~/.local/bin/lib` and the `helloedi` launcher in `~/.local/bin`, and links the skills into the EDI home at `~/.edi`.
 It also offers, in one root step it names before you confirm it, the worker user `edi-worker`, the group `edi-work` and the workers' service ([configuration](docs/configuration.md#the-worker-user)), and records the commit it built last.
 Make sure `~/.local/bin` is on the `PATH`.
 
