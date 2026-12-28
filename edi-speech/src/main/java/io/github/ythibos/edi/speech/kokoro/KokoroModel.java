@@ -27,9 +27,9 @@ final class KokoroModel implements AutoCloseable {
         this.session = session;
     }
 
-    static KokoroModel load(SpeechFiles files, SpeechDevice device) {
+    static KokoroModel load(SpeechFiles files, SpeechDevice device, int threads) {
         OrtEnvironment environment = OnnxRuntimeWithoutTelemetry.environment();
-        try (SessionOptions options = optionsFor(device, files)) {
+        try (SessionOptions options = optionsFor(device, threads, files)) {
             return new KokoroModel(environment, environment.createSession(files.kokoroModel().toString(), options));
         } catch (OrtException failure) {
             throw new SpeechFailure("cannot load the Kokoro model on the " + device, failure);
@@ -66,9 +66,11 @@ final class KokoroModel implements AutoCloseable {
         }
     }
 
-    private static SessionOptions optionsFor(SpeechDevice device, SpeechFiles files) throws OrtException {
+    private static SessionOptions optionsFor(SpeechDevice device, int threads, SpeechFiles files) throws OrtException {
         SessionOptions options = new SessionOptions();
         options.setSessionLogLevel(OrtLoggingLevel.ORT_LOGGING_LEVEL_ERROR);
+        options.setIntraOpNumThreads(threads);
+        options.setInterOpNumThreads(1);
         if (device == SpeechDevice.CUDA) {
             CudaLibraries.load(files.cuda());
             options.addCUDA(0);

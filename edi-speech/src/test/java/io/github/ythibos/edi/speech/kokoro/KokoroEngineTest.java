@@ -31,7 +31,7 @@ class KokoroEngineTest {
     private static void assertSpokenAsLongAsTheRecording(SpeechDevice device) {
         int recorded = ParityFixtures.floats("kokoro-created.f32").length;
 
-        try (KokoroEngine kokoro = KokoroEngine.load(InstalledSpeech.files(), device, "bf_emma", 0.9f)) {
+        try (KokoroEngine kokoro = KokoroEngine.load(InstalledSpeech.files(), device, 4, "bf_emma", 0.9f)) {
             SpokenSentence spoken = kokoro.speak(RECORDED);
 
             assertThat(spoken.sampleRate()).isEqualTo(KokoroEngine.SAMPLE_RATE);

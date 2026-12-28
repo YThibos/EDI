@@ -23,8 +23,8 @@ public final class SettledSpeech {
     private SettledSpeech() {
     }
 
-    public static SpeechEngine load(SpeechFiles files, SpeechLibraries libraries, SpeechDevice device) {
-        return inCharacter(KokoroEngine.load(files, device, VOICE, SPEED), World.load(libraries.world()));
+    public static SpeechEngine load(SpeechFiles files, SpeechLibraries libraries, SpeechDevice device, int threads) {
+        return inCharacter(KokoroEngine.load(files, device, threads, VOICE, SPEED), World.load(libraries.world()));
     }
 
     public static SpeechEngine inCharacter(SpeechEngine engine, World world) {
