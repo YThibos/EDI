@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -20,7 +21,13 @@ import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.home.PersonalitySection.Content;
 import io.github.ythibos.edi.domain.personality.CaptainsExamples;
 import io.github.ythibos.edi.domain.personality.CaptainsPersonality;
+import io.github.ythibos.edi.domain.speech.Delivery;
+import io.github.ythibos.edi.domain.speech.EffectCharacter;
+import io.github.ythibos.edi.domain.speech.LongestSpoken;
+import io.github.ythibos.edi.domain.speech.SpeechChange;
+import io.github.ythibos.edi.domain.speech.SpeechSetting;
 import io.github.ythibos.edi.domain.speech.SpeechSettings;
+import io.github.ythibos.edi.domain.speech.SpeechVoice;
 import io.github.ythibos.edi.domain.speech.SpokenTurns;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import tools.jackson.core.JacksonException;
@@ -70,7 +77,7 @@ public class PersonalConfiguration {
     public SpeechSettings speech() {
         SpeechSection speech = document().speech();
         try {
-            return new SpeechSettings(Boolean.TRUE.equals(speech.enabled()), spokenTurnsOf(speech.speaks()));
+            return new SpeechSettings(Boolean.TRUE.equals(speech.enabled()), spokenTurnsOf(speech.speaks()), deliveryOf(speech));
         } catch (IllegalArgumentException invalid) {
             throw new InvalidConfiguration(file, invalid.getMessage());
         }
@@ -88,8 +95,8 @@ public class PersonalConfiguration {
         writePersonality(new Content(personality(), examples));
     }
 
-    public void switchSpeech(boolean on) {
-        ObjectNode section = speechSectionSwitched(on);
+    public void changeSpeech(SpeechChange change) {
+        ObjectNode section = speechSectionChanged(change);
         write(new SectionChange(SPEECH, Optional.of(section), edited -> section.equals(yaml.readTree(edited).get(SPEECH))));
     }
 
@@ -111,6 +118,18 @@ public class PersonalConfiguration {
 
     private static SpokenTurns spokenTurnsOf(String written) {
         return written == null ? SpokenTurns.UNNAMED : SpokenTurns.named(written.strip());
+    }
+
+    private static Delivery deliveryOf(SpeechSection speech) {
+        Delivery settled = Delivery.SETTLED;
+        return new Delivery(
+                speech.voice() == null ? settled.voice() : SpeechVoice.named(speech.voice()),
+                Objects.requireNonNullElse(speech.speed(), settled.speed()),
+                Objects.requireNonNullElse(speech.melody(), settled.melody()),
+                Objects.requireNonNullElse(speech.pitch(), settled.pitch()),
+                Objects.requireNonNullElse(speech.effect(), settled.effect()),
+                speech.character() == null ? settled.character() : EffectCharacter.named(speech.character()),
+                speech.longestSpoken() == null ? settled.longest() : new LongestSpoken(speech.longestSpoken()));
     }
 
     private CaptainsPersonality personalityIn(PersonalDocument document) {
@@ -138,11 +157,31 @@ public class PersonalConfiguration {
         return new Content(personalityIn(document), examplesIn(document));
     }
 
-    private ObjectNode speechSectionSwitched(boolean on) {
+    private ObjectNode speechSectionChanged(SpeechChange change) {
+        Delivery chosen = change.appliedTo(Delivery.SETTLED);
+        ObjectNode section = writtenSpeechSection();
+        change.switchedOn().ifPresent(on -> section.put(ENABLED, on));
+        Arrays.stream(SpeechSetting.values()).filter(change::changes).forEach(setting -> keepTheSetting(section, setting, chosen));
+        return section;
+    }
+
+    private ObjectNode writtenSpeechSection() {
         document();
         JsonNode written = ConfigurationFile.contentOf(file).map(yaml::readTree).map(configuration -> configuration.get(SPEECH)).orElse(null);
-        ObjectNode section = written instanceof ObjectNode mapping ? mapping.deepCopy() : yaml.createObjectNode();
-        return section.put(ENABLED, on);
+        return written instanceof ObjectNode mapping ? mapping.deepCopy() : yaml.createObjectNode();
+    }
+
+    private static void keepTheSetting(ObjectNode section, SpeechSetting setting, Delivery chosen) {
+        String key = setting.word();
+        switch (setting) {
+            case VOICE -> section.put(key, chosen.voice().word());
+            case SPEED -> section.put(key, chosen.speed());
+            case MELODY -> section.put(key, chosen.melody());
+            case PITCH -> section.put(key, chosen.pitch());
+            case EFFECT -> section.put(key, chosen.effect());
+            case CHARACTER -> section.put(key, chosen.character().word());
+            case LONGEST_SPOKEN -> section.put(key, chosen.longest().characters());
+        }
     }
 
     private void write(SectionChange change) {
@@ -228,12 +267,13 @@ public class PersonalConfiguration {
         PersonalDocument {
             identity = Objects.requireNonNullElse(identity, new IdentitySection(null));
             presence = Objects.requireNonNullElse(presence, new PresenceSection(null, null, null));
-            speech = Objects.requireNonNullElse(speech, new SpeechSection(null, null));
+            speech = Objects.requireNonNullElse(speech, new SpeechSection(null, null, null, null, null, null, null, null, null));
         }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record SpeechSection(Boolean enabled, String speaks) {
+    record SpeechSection(Boolean enabled, String speaks, String voice, Double speed, Double melody, Double pitch, Double effect, String character,
+            Integer longestSpoken) {
     }
 
     private record SectionChange(String name, Optional<ObjectNode> section, Predicate<String> holdsTheSection) {

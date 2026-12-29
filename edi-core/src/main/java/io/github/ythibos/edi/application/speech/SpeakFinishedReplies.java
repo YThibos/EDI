@@ -9,7 +9,8 @@ import io.github.ythibos.edi.application.presence.PresenceQuery;
 import io.github.ythibos.edi.domain.primary.Prompt;
 import io.github.ythibos.edi.domain.primary.TurnStop;
 import io.github.ythibos.edi.domain.reply.Reply;
-import io.github.ythibos.edi.domain.speech.LongestSpoken;
+import io.github.ythibos.edi.domain.speech.Delivery;
+import io.github.ythibos.edi.domain.speech.SpeechSettings;
 import io.github.ythibos.edi.domain.speech.SpokenReply;
 
 @Service
@@ -28,8 +29,9 @@ public class SpeakFinishedReplies {
     }
 
     public void turnStopped(TurnStop stop) {
-        if (isHeardByTheCaptain(stop)) {
-            speakTheWordsOf(stop.answer());
+        SpeechSettings settings = personal.speech();
+        if (isHeardByTheCaptain(stop, settings)) {
+            speakTheWordsOf(stop.answer(), settings.delivery());
         }
     }
 
@@ -39,14 +41,14 @@ public class SpeakFinishedReplies {
         }
     }
 
-    private boolean isHeardByTheCaptain(TurnStop stop) {
-        return personal.speech().speaksTheReplyOf(stop, presence.current(), clock.now());
+    private boolean isHeardByTheCaptain(TurnStop stop, SpeechSettings settings) {
+        return settings.speaksTheReplyOf(stop, presence.current(), clock.now());
     }
 
-    private void speakTheWordsOf(Reply reply) {
-        SpokenReply spoken = SpokenReply.of(reply, LongestSpoken.BY_DEFAULT);
+    private void speakTheWordsOf(Reply reply, Delivery delivery) {
+        SpokenReply spoken = SpokenReply.of(reply, delivery.longest());
         if (!spoken.isSilent()) {
-            speech.speak(spoken);
+            speech.speak(spoken, delivery);
         }
     }
 }
