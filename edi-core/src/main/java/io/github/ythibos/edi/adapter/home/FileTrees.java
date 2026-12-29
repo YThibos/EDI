@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
@@ -28,14 +29,30 @@ public final class FileTrees {
         }
     }
 
-    public static void moveInto(Path place, List<Path> trees) throws IOException {
-        if (trees.isEmpty() || Files.getFileStore(trees.getFirst().getParent()).equals(Files.getFileStore(place))) {
-            for (Path tree : trees) {
-                Files.move(tree, movedTo(place, tree));
-            }
+    public static void bringInto(Path place, List<Path> trees) throws IOException {
+        if (trees.isEmpty() || areOnOneFileSystem(place, trees.getFirst().getParent())) {
+            moveInto(place, trees);
         } else {
             copyInto(place, trees);
-            trees.forEach(FileTrees::delete);
+        }
+    }
+
+    private static boolean areOnOneFileSystem(Path place, Path origin) throws IOException {
+        return Files.getFileStore(origin).equals(Files.getFileStore(place));
+    }
+
+    private static void moveInto(Path place, List<Path> trees) throws IOException {
+        List<Path> moved = new ArrayList<>();
+        try {
+            for (Path tree : trees) {
+                Files.move(tree, movedTo(place, tree));
+                moved.add(tree);
+            }
+        } catch (IOException unmoved) {
+            for (Path tree : moved) {
+                Files.move(movedTo(place, tree), tree);
+            }
+            throw unmoved;
         }
     }
 
@@ -59,6 +76,8 @@ public final class FileTrees {
             for (Path path : paths.toList()) {
                 Files.copy(path, place.resolve(tree.relativize(path)), StandardCopyOption.COPY_ATTRIBUTES, LinkOption.NOFOLLOW_LINKS);
             }
+        } catch (UncheckedIOException unreadable) {
+            throw unreadable.getCause();
         }
     }
 }

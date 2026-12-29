@@ -11,6 +11,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -45,6 +47,7 @@ import io.github.ythibos.edi.domain.task.TaskId;
 @Service
 public class AdoptForkTask {
 
+    private static final Logger LOG = LoggerFactory.getLogger(AdoptForkTask.class);
     private static final String GIT_LINK = ".git";
 
     private final WorkersRoot workersRoot;
@@ -90,7 +93,8 @@ public class AdoptForkTask {
         RegisteredCopy registered = registeredCopyOf(project, entry.task(), branch, oldCopy);
         transcript.ifPresent(found -> sessions.carryInto(found, registered.copy()));
         transaction.executeWithoutResult(_ -> recordedAdoption(entry, from, branch, oldCopy, session, actor));
-        return new AdoptedTask(id, branch, registered.copy(), headOf(project, entry.task(), branch, oldCopy, registered), oldCopy, registered.moved(), session);
+        return new AdoptedTask(id, branch, registered.copy(), headOf(project, entry.task(), branch, oldCopy, registered), oldCopy, registered.moved(),
+                registered.moved() && Files.exists(oldCopy, LinkOption.NOFOLLOW_LINKS), session);
     }
 
     private String headOf(ProjectEntry project, Task task, BranchName branch, Path oldCopy, RegisteredCopy registered) {
@@ -178,7 +182,7 @@ public class AdoptForkTask {
     }
 
     private static boolean movedEarlier(Path copy, Path oldCopy) {
-        return !Files.exists(oldCopy, LinkOption.NOFOLLOW_LINKS) && Files.isDirectory(copy, LinkOption.NOFOLLOW_LINKS);
+        return !Files.exists(oldCopy.resolve(GIT_LINK), LinkOption.NOFOLLOW_LINKS) && Files.isDirectory(copy, LinkOption.NOFOLLOW_LINKS);
     }
 
     private Path prepared(ProjectEntry project, Task task, BranchName branch) {
@@ -222,7 +226,9 @@ public class AdoptForkTask {
         copies.requireAClone(project);
         requireNoOtherWorkOn(branch, project, oldCopy);
         copies.prepareWithoutFiles(project, task.id(), branch, baseOf(project, task), oldCopy);
-        moveTheWorkingTree(oldCopy, copy);
+        List<Path> files = workingFilesOf(oldCopy);
+        bringOver(files, copy);
+        deleteTheOldCopy(oldCopy, files);
         return copy;
     }
 
@@ -267,11 +273,9 @@ public class AdoptForkTask {
         }
     }
 
-    private static void moveTheWorkingTree(Path oldCopy, Path copy) {
+    private static void bringOver(List<Path> files, Path copy) {
         try {
-            FileTrees.moveInto(copy, workingFilesOf(oldCopy));
-            Files.delete(oldCopy.resolve(GIT_LINK));
-            Files.delete(oldCopy);
+            FileTrees.bringInto(copy, files);
         } catch (IOException unmoved) {
             deleteWhileItHoldsNoFile(copy);
             throw new UncheckedIOException(unmoved);
@@ -279,18 +283,26 @@ public class AdoptForkTask {
     }
 
     private static void deleteWhileItHoldsNoFile(Path copy) {
-        try {
-            if (workingFilesOf(copy).isEmpty()) {
-                FileTrees.delete(copy);
-            }
-        } catch (IOException unreadable) {
-            throw new UncheckedIOException(unreadable);
+        if (workingFilesOf(copy).isEmpty()) {
+            FileTrees.delete(copy);
         }
     }
 
-    private static List<Path> workingFilesOf(Path copy) throws IOException {
+    private static void deleteTheOldCopy(Path oldCopy, List<Path> files) {
+        try {
+            Files.delete(oldCopy.resolve(GIT_LINK));
+            files.forEach(FileTrees::delete);
+            Files.delete(oldCopy);
+        } catch (IOException | UncheckedIOException undeletable) {
+            LOG.warn("The files of {} are all in the task's copy, but the old copy could not be deleted whole", oldCopy, undeletable);
+        }
+    }
+
+    private static List<Path> workingFilesOf(Path copy) {
         try (Stream<Path> entries = Files.list(copy)) {
             return entries.filter(entry -> !entry.getFileName().toString().equals(GIT_LINK)).toList();
+        } catch (IOException unreadable) {
+            throw new UncheckedIOException(unreadable);
         }
     }
 

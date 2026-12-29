@@ -115,12 +115,10 @@ public class WorkersCopies {
     }
 
     public void keepTheStashesOf(WorkersCopy copy) {
-        List<String> stashes = plainContentOf(copy.stashRecord()).stream().flatMap(String::lines).map(WorkersCopies::commitStashedBy)
-                .flatMap(Optional::stream).distinct().toList();
+        List<String> stashes = stashesLoggedIn(copy);
         if (!stashes.isEmpty()) {
             requireARepositoryOfItsOwn(copy);
-            git.git(copy.projectClone(), Stream.concat(Stream.of("fetch", "--quiet", "--no-tags", "--no-write-fetch-head", copy.directory().toString()),
-                    stashes.stream().map(stash -> "+" + stash + ":" + copy.keptStashesRef() + "/" + stash)).toArray(String[]::new));
+            stashes.forEach(stash -> keepTheStash(copy, stash));
         }
     }
 
@@ -146,6 +144,15 @@ public class WorkersCopies {
 
     private static Path retired(WorkersCopy copy) {
         return copy.directory().resolveSibling("." + copy.task() + ".retired");
+    }
+
+    private static List<String> stashesLoggedIn(WorkersCopy copy) {
+        return plainContentOf(copy.stashRecord()).stream().flatMap(String::lines).map(WorkersCopies::commitStashedBy).flatMap(Optional::stream).toList();
+    }
+
+    private void keepTheStash(WorkersCopy copy, String stash) {
+        git.git(copy.projectClone(), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", copy.directory().toString(),
+                "+" + stash + ":" + copy.keptStashesRef() + "/" + stash);
     }
 
     private static Optional<String> commitStashedBy(String entry) {

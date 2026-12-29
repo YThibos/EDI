@@ -179,7 +179,8 @@ class ConfirmationText implements TextPresenter<Confirmation> {
                     + " that process has stopped, and the copy moves among my isolated copies with its uncommitted work.";
         }
         return "Took over " + adopted.task() + ": the old copy " + adopted.oldCopy() + " moved to " + adopted.copy() + " with its uncommitted work, on "
-                + adopted.branch() + " at " + adopted.head() + ", and " + next + ".";
+                + adopted.branch() + " at " + adopted.head() + ", and " + next + "."
+                + (adopted.leavesTheOldCopy() ? " I could not delete all of the old copy, so delete what is left of it yourself." : "");
     }
 
     private static String costsRecounted(RecountedCosts recounted) {

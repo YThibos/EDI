@@ -45,6 +45,10 @@ class AdoptForkTaskTest {
                 base: main
             """;
 
+    private static final TaskId LANTERN = new TaskId("lantern-rework");
+    private static final BranchName LANTERN_BRANCH = BranchName.parse("feature/LHT-3");
+    private static final String UNCOMMITTED = " M lamps/tall.txt\n?? alone.txt\n";
+
     @TempDir
     private Path directory;
 
@@ -120,29 +124,55 @@ class AdoptForkTaskTest {
     @Test
     void takesOverACopyOnAnotherFileSystemWholeOrLeavesItAsItWas(@TempDir(factory = OnAnotherFileSystem.class) Path elsewhere) throws IOException {
         assumeTrue(OnAnotherFileSystem.holds(elsewhere, directory), "this machine offers the tests no second file system");
+
+        takesOverWholeOrNotAtAll(elsewhere.resolve("lighthouse"), "---------");
+    }
+
+    @Test
+    void takesOverACopyOnTheSameFileSystemWholeOrLeavesItAsItWas() throws IOException {
+        takesOverWholeOrNotAtAll(directory.resolve("pool/lighthouse"), "r-xr-xr-x");
+    }
+
+    @Test
+    void takesOverACopyWhoseOldPlaceItCannotDeleteAndSaysSo() throws IOException {
         Path oldHome = copyOfTheOldHome();
         TestHome home = TestHome.in(directory.resolve("edi-home")).registering(REGISTRY);
-        FixtureRepository upstream = FixtureRepository.initialise(Files.createDirectories(directory.resolve("upstream/lighthouse")))
-                .write("README.md", "lamp\n").write("lamps/tall.txt", "tall\n").commit("Start");
-        upstream.clonedInto(home.home().root().resolve("projects/lighthouse"));
-        Path oldCopy = elsewhere.resolve("lighthouse");
-        upstream.clonedInto(oldHome.resolve("projects/lighthouse")).run("worktree", "add", "--quiet", "-b", "feature/LHT-3", oldCopy.toString());
-        Files.writeString(oldCopy.resolve("lamps/tall.txt"), "taller\n");
-        Path unreadable = Files.writeString(oldCopy.resolve("lamps/unreadable.txt"), "unsaved\n");
-        Files.setPosixFilePermissions(unreadable, PosixFilePermissions.fromString("---------"));
-        TaskId lantern = new TaskId("lantern-rework");
-        BranchName branch = BranchName.parse("feature/LHT-3");
+        Path oldCopy = directory.resolve("pool/lighthouse");
+        oldCopyWithUncommittedWork(home, oldHome, oldCopy);
+        Files.setPosixFilePermissions(oldCopy.getParent(), PosixFilePermissions.fromString("r-xr-xr-x"));
 
-        assertThatThrownBy(() -> home.adoptForkTask().adopt(lantern, oldHome, branch, oldCopy, null, Actor.PRIMARY)).isInstanceOf(UncheckedIOException.class);
-        assertThat(oldCopy.resolve("README.md")).hasContent("lamp");
-        assertThat(oldCopy.resolve("lamps/tall.txt")).hasContent("taller");
+        AdoptedTask adopted = home.adoptForkTask().adopt(LANTERN, oldHome, LANTERN_BRANCH, oldCopy, null, Actor.PRIMARY);
+        AdoptedTask again = home.adoptForkTask().adopt(LANTERN, oldHome, LANTERN_BRANCH, oldCopy, null, Actor.PRIMARY);
+        Files.setPosixFilePermissions(oldCopy.getParent(), PosixFilePermissions.fromString("rwxr-xr-x"));
 
-        Files.setPosixFilePermissions(unreadable, PosixFilePermissions.fromString("rw-------"));
-        Path copy = home.adoptForkTask().adopt(lantern, oldHome, branch, oldCopy, null, Actor.PRIMARY).copy();
+        assertThat(List.of(adopted, again)).allMatch(AdoptedTask::moved).allMatch(AdoptedTask::leavesTheOldCopy);
+        assertThat(adopted.copy().resolve("lamps/tall.txt")).hasContent("taller");
+    }
 
+    private void takesOverWholeOrNotAtAll(Path oldCopy, String permissionsThatStopIt) throws IOException {
+        Path oldHome = copyOfTheOldHome();
+        TestHome home = TestHome.in(directory.resolve("edi-home")).registering(REGISTRY);
+        oldCopyWithUncommittedWork(home, oldHome, oldCopy);
+        Files.setPosixFilePermissions(oldCopy.resolve("lamps"), PosixFilePermissions.fromString(permissionsThatStopIt));
+
+        assertThatThrownBy(() -> home.adoptForkTask().adopt(LANTERN, oldHome, LANTERN_BRANCH, oldCopy, null, Actor.PRIMARY))
+                .isInstanceOf(UncheckedIOException.class);
+        Files.setPosixFilePermissions(oldCopy.resolve("lamps"), PosixFilePermissions.fromString("rwxr-xr-x"));
+        assertThat(FixtureRepository.at(oldCopy).run("status", "--porcelain")).isEqualTo(UNCOMMITTED);
+
+        AdoptedTask adopted = home.adoptForkTask().adopt(LANTERN, oldHome, LANTERN_BRANCH, oldCopy, null, Actor.PRIMARY);
+
+        assertThat(adopted.leavesTheOldCopy()).isFalse();
         assertThat(oldCopy).doesNotExist();
-        assertThat(copy.resolve("lamps/tall.txt")).hasContent("taller");
-        assertThat(FixtureRepository.at(copy).run("status", "--porcelain")).isEqualTo(" M lamps/tall.txt\n?? lamps/unreadable.txt\n");
+        assertThat(FixtureRepository.at(adopted.copy()).run("status", "--porcelain")).isEqualTo(UNCOMMITTED);
+    }
+
+    private void oldCopyWithUncommittedWork(TestHome home, Path oldHome, Path oldCopy) throws IOException {
+        FixtureRepository upstream = FixtureRepository.initialise(Files.createDirectories(directory.resolve("upstream/lighthouse")))
+                .write("README.md", "lamp\n").write("lamps/tall.txt", "tall\n").write("zones/north.txt", "north\n").commit("Start");
+        upstream.clonedInto(home.home().root().resolve("projects/lighthouse"));
+        upstream.clonedInto(oldHome.resolve("projects/lighthouse")).run("worktree", "add", "--quiet", "-b", LANTERN_BRANCH.toString(), oldCopy.toString());
+        FixtureRepository.at(oldCopy).write("lamps/tall.txt", "taller\n").write("alone.txt", "unsaved\n");
     }
 
     private Path copyOfTheOldHome() throws IOException {

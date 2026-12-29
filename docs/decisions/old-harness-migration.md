@@ -18,7 +18,7 @@ The store import only adds: a task EDI already holds is left as it is, and a fil
 `MemoryImport` routes each section of the old memory by generic rules on its heading, into the profile, the machine memory or the archive, and makes the specification's named edits on the way (`CaptainMemoryEdits`, `LearningsFilter`).
 The configuration becomes EDI's by adding only what EDI lacks, and every missing account, base or tracker is listed with the line to add, never guessed (`RegistryImport`, `DispatchRulesFile.withWhatItLacks`, `DenyListImport`).
 `ForkArchive` copies the old data read-only into `data/archive/firstofficer/`, and each open task links its old folder from `data/tasks/<id>/firstofficer`.
-`edi task adopt` imports a task from the same plan, registers its old copy in place while a process works there, and once none does moves its files into a fresh copy of EDI's clone with every uncommitted change; with `--session` the transcript is copied so the first launch resumes it (`AdoptForkTask`, `ClaudeSessions`).
+`edi task adopt` imports a task from the same plan, registers its old copy in place while a process works there, and once none does moves its files into a fresh copy of EDI's clone with every uncommitted change, all of them or, when one cannot be moved, none, so it can be tried again; with `--session` the transcript is copied so the first launch resumes it (`AdoptForkTask`, `ClaudeSessions`).
 AT-41 and AT-47 compare every entry of the old home but its access times before and after, naming each one that changed.
 
 ## Why

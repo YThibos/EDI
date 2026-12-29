@@ -90,4 +90,4 @@ When workers launch as the worker user, a task needs copies of several projects 
 - 15/10/2026: the specification replaced the slot pool with task-addressed worktrees.
 - 16/10/2026: slice S3 built the copies, their checks and the hooks through worktree configuration.
 - 27/10/2026: the `pre-push` hook judges only the commits new to both the remote branch and the base, so neither a merged base nor a tightened rule strands a push (EDI-78).
-- 29/12/2026: a copy became a clone of its own in the workers' root outside the home, with the task directories beside it, and the core reads it by fetching; the captain chose to build the layout before workers launch as the worker user, and to have the core refuse to start over open copies in the old place (EDI-317).
+- 29/12/2026: a copy became a clone of its own in the workers' root outside the home, with the task directories beside it, and the core reads it by fetching and keeps its stashes in the project's clone when it goes; the captain chose to build the layout before workers launch as the worker user, and to have the core refuse to start over open copies in the old place (EDI-317).
