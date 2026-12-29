@@ -20,6 +20,7 @@ import java.util.concurrent.TimeoutException;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.domain.speech.Delivery;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -37,8 +38,10 @@ class SpeechConnection implements AutoCloseable {
         this.socket = UnixDomainSocketAddress.of(home.speechSocket());
     }
 
-    ProgramAnswer speak(String text) {
-        return answerTo(request("speak").put("text", text));
+    ProgramAnswer speak(String text, Delivery delivery) {
+        ObjectNode request = request("speak").put("text", text);
+        request.set("delivery", spoken(delivery));
+        return answerTo(request);
     }
 
     ProgramAnswer stop() {
@@ -56,6 +59,16 @@ class SpeechConnection implements AutoCloseable {
 
     private ObjectNode request(String command) {
         return json.createObjectNode().put("command", command);
+    }
+
+    private ObjectNode spoken(Delivery delivery) {
+        return json.createObjectNode()
+                .put("voice", delivery.voice().word())
+                .put("speed", delivery.speed())
+                .put("melody", delivery.melody())
+                .put("pitch", delivery.pitch())
+                .put("effect", delivery.effect())
+                .put("character", delivery.character().word());
     }
 
     private ProgramAnswer answerTo(ObjectNode request) {

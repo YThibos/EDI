@@ -1,8 +1,11 @@
 package io.github.ythibos.edi.web.speech;
 
+import java.math.BigDecimal;
+
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.speech.SpeechInForce;
+import io.github.ythibos.edi.domain.speech.Delivery;
 import io.github.ythibos.edi.domain.speech.SpeechCondition;
 import io.github.ythibos.edi.domain.speech.SpeechSettings;
 import io.github.ythibos.edi.domain.speech.SpeechState;
@@ -26,7 +29,7 @@ class SpeechInForceText implements TextPresenter<SpeechInForce> {
 
     @Override
     public String text(SpeechInForce speech) {
-        return "Speech: " + switchOf(speech.settings()) + stateOf(speech.state()) + ".\n";
+        return "Speech: " + switchOf(speech.settings()) + stateOf(speech.state()) + ".\n" + deliveryOf(speech.settings().delivery());
     }
 
     private static String switchOf(SpeechSettings settings) {
@@ -46,5 +49,15 @@ class SpeechInForceText implements TextPresenter<SpeechInForce> {
         }
         String words = SpeechWords.wordsOf(state);
         return "; " + SpeechWords.stateOf(state) + " since " + moments.minute(state.since()) + (words.isEmpty() ? "" : " - " + words);
+    }
+
+    private static String deliveryOf(Delivery delivery) {
+        return "Delivery: voice " + delivery.voice().word() + ", speed " + shown(delivery.speed()) + ", melody " + shown(delivery.melody())
+                + ", pitch " + shown(delivery.pitch()) + " semitones, effect " + shown(delivery.effect()) + " in the " + delivery.character().word()
+                + " character, at most " + delivery.longest().characters() + " characters of a reply.\n";
+    }
+
+    private static String shown(double value) {
+        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
 }

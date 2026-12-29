@@ -27,10 +27,10 @@ final class Speaker implements AutoCloseable {
         this.whenATextEnds = whenATextEnds;
     }
 
-    synchronized SpeakerReport speak(String text) {
+    synchronized SpeakerReport speak(String text, Delivery delivery) {
         current.stop();
         List<String> sentences = Sentences.in(text);
-        replaceTheCurrentWith(sentences.isEmpty() ? Recital.silence() : Recital.begun(sentences, engine, player, whenATextEnds));
+        replaceTheCurrentWith(sentences.isEmpty() ? Recital.silence() : Recital.begun(sentences, delivery, engine, player, whenATextEnds));
         dropUnlessHeardInTime(current);
         return report();
     }

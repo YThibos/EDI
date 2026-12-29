@@ -216,6 +216,23 @@ class ClaudeLayerCommandsTest {
     }
 
     @Test
+    void setsHowSpeechSoundsAndSpeaksASampleThroughTheCore() {
+        edi("", "speech", "set", "pitch", "-1", "voice", "bf_lily");
+        StubCore.Request set = core.received();
+        edi("", "speech", "sample");
+        StubCore.Request sample = core.received();
+        edi("", "speech", "sample", "speed", "1.1");
+        StubCore.Request draft = core.received();
+
+        assertThat(set.method()).isEqualTo("POST");
+        assertThat(set.target()).isEqualTo("/api/speech");
+        assertThat(set.body()).isEqualTo("{\"change\":[\"pitch\",\"-1\",\"voice\",\"bf_lily\"]}");
+        assertThat(sample.target()).isEqualTo("/api/speech/sample");
+        assertThat(sample.body()).isEqualTo("{}");
+        assertThat(draft.body()).isEqualTo("{\"change\":[\"speed\",\"1.1\"]}");
+    }
+
+    @Test
     void showsAndSetsThePresence() {
         edi("", "presence");
         StubCore.Request shown = core.received();

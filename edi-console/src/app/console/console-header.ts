@@ -2,7 +2,7 @@ import { Component, computed, effect, input, output, signal } from '@angular/cor
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { PresenceChoice, PresenceShown, SpeechShown } from './sitrep';
-import { shipDay, shipTime } from './stardate';
+import { shipDay, shipMomentBesideTheClock, shipMomentSeenFrom, shipTime } from './stardate';
 
 @Component({
   selector: 'app-console-header',
@@ -17,13 +17,13 @@ export class ConsoleHeader {
   readonly machine = input<string | null>(null);
   readonly presence = input<PresenceShown | null>(null);
   readonly speech = input<SpeechShown | null>(null);
-  readonly personalityOpen = input(false);
+  readonly settingsOpen = input(false);
   readonly waiting = input(0);
   readonly landed = input(0);
-  readonly showsPersonality = input(true);
+  readonly showsSettings = input(true);
   readonly presenceChosen = output<PresenceChoice>();
   readonly awayChosen = output<string>();
-  readonly personalityToggled = output<void>();
+  readonly settingsToggled = output<void>();
 
   protected readonly day = computed(() => shipDay(this.generated() ?? '', this.zone() ?? ''));
   protected readonly time = computed(() => shipTime(this.generated() ?? '-', this.zone() ?? ''));
@@ -34,9 +34,17 @@ export class ConsoleHeader {
     }
     return presence.demo ? 'demo' : presence.mode;
   });
-  protected readonly speaking = computed(() => {
+  protected readonly speechSince = computed(() => {
     const speech = this.speech();
-    return speech && speech.state !== 'off' ? speech : null;
+    return speech ? shipMomentBesideTheClock(speech.since, this.generated() ?? '', this.zone() ?? '') : '';
+  });
+  protected readonly speechWords = computed(() => {
+    const speech = this.speech();
+    if (!speech) {
+      return '';
+    }
+    const since = shipMomentSeenFrom(speech.since, this.generated() ?? '', this.zone() ?? '');
+    return [`speech ${speech.state} since ${since}`, speech.words].filter((words) => words).join(' - ');
   });
   protected readonly awayOffered = computed(() => this.mode() === 'present' || this.mode() === 'quiet');
   protected readonly awayOpen = signal(false);

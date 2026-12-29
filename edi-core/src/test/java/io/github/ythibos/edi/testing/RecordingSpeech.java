@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import io.github.ythibos.edi.application.port.Speech;
+import io.github.ythibos.edi.domain.speech.Delivery;
 import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.speech.SpokenReply;
 
@@ -13,6 +14,7 @@ public final class RecordingSpeech implements Speech {
     public static final String STOPPED = "(stopped)";
 
     private final List<String> heard = new CopyOnWriteArrayList<>();
+    private final List<Delivery> deliveries = new CopyOnWriteArrayList<>();
     private final SpeechState state;
 
     public RecordingSpeech(Instant at) {
@@ -20,8 +22,9 @@ public final class RecordingSpeech implements Speech {
     }
 
     @Override
-    public void speak(SpokenReply reply) {
+    public void speak(SpokenReply reply, Delivery delivery) {
         heard.add(reply.words());
+        deliveries.add(delivery);
     }
 
     @Override
@@ -45,5 +48,9 @@ public final class RecordingSpeech implements Speech {
 
     public List<String> heard() {
         return List.copyOf(heard);
+    }
+
+    public List<Delivery> deliveries() {
+        return List.copyOf(deliveries);
     }
 }
