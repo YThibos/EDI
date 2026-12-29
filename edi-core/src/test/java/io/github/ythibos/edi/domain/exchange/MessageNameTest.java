@@ -18,7 +18,8 @@ class MessageNameTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"read.txt", "hall-lamp.md", "20261223T101112Z-.md", "20261223T101112Z-a.md\nevil.md", "../20261223T101112Z-a.md",
-        "20261223T101112Z-a b.md", "20261322T193500Z-hall-lamp.md", "20261200T193500Z-hall-lamp.md", "20261222T253500Z-hall-lamp.md"})
+        "20261223T101112Z-a b.md", "20261322T193500Z-hall-lamp.md", "20261200T193500Z-hall-lamp.md", "20261222T253500Z-hall-lamp.md",
+        "20260230T120000Z-x.md", "20261222T240000Z-x.md"})
     void refusesAnythingButTheFileNameOfAMessage(String written) {
         assertThat(MessageName.ofFile(written)).isEmpty();
         assertThatThrownBy(() -> new MessageName(written)).isInstanceOf(IllegalArgumentException.class);

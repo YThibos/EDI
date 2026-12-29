@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -12,7 +13,7 @@ import java.util.regex.Pattern;
 public record MessageName(String value) {
 
     private static final Pattern WRITTEN = Pattern.compile("(\\d{8}T\\d{6})Z-[A-Za-z0-9][A-Za-z0-9._-]*\\.md");
-    private static final DateTimeFormatter NAMED_TIME = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss");
+    private static final DateTimeFormatter NAMED_TIME = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss").withResolverStyle(ResolverStyle.STRICT);
 
     public MessageName {
         if (!isTheFileNameOfAMessage(value)) {
