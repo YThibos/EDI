@@ -96,6 +96,14 @@
         </section>
         <router-outlet />
       </div>
+      @if (sitrep.checkedForYou.length > 0) {
+        <app-checked-for-you
+          [steps]="sitrep.checkedForYou"
+          [zone]="sitrep.zone"
+          [generated]="sitrep.generated"
+          (settled)="reading.refresh()"
+        />
+      }
       @if (sitrep.waitingOnOthers.length > 0 || standingStillCount() > 0) {
         <div class="sr-band">
           @if (sitrep.waitingOnOthers.length > 0) {

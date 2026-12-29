@@ -1,30 +1,40 @@
 package io.github.ythibos.edi.domain.delivery;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.Optional;
 import java.util.stream.IntStream;
 
 import io.github.ythibos.edi.domain.call.CallKey;
+import io.github.ythibos.edi.domain.delivery.StepStanding.NotChecked;
+import io.github.ythibos.edi.domain.delivery.StepStanding.PutBack;
+import io.github.ythibos.edi.domain.delivery.StepStanding.TickedByTheCaptain;
+import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnACheck;
+import io.github.ythibos.edi.domain.delivery.StepStanding.Waiting;
 import io.github.ythibos.edi.domain.event.DomainEvent;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.task.TaskId;
 
-public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Set<Integer> closed, List<String> goodToKnow) {
+public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Integer, StepStanding> standings, List<String> goodToKnow) {
+
+    private static final StepStanding WAITING = new Waiting();
 
     public StepsOfALanding {
         steps = List.copyOf(steps);
-        closed = Set.copyOf(closed);
+        standings = Map.copyOf(standings);
         goodToKnow = List.copyOf(goodToKnow);
     }
 
     public static List<StepsOfALanding> amongEvents(List<DomainEvent> stepEvents) {
-        Map<TaskId, Set<Integer>> closedOfEachTask = closedOfEachTask(stepEvents);
+        Map<TaskId, Map<Integer, StepStanding>> standingsOfEachTask = standingsOfEachTask(stepEvents);
         return latestListingOfEachTask(stepEvents).values().stream()
-                .map(listing -> new StepsOfALanding(listing.task(), numbered(listing), closedOfEachTask.getOrDefault(listing.task(), Set.of()),
+                .map(listing -> new StepsOfALanding(listing.task(), numbered(listing), standingsOfEachTask.getOrDefault(listing.task(), Map.of()),
                         listing.goodToKnow()))
                 .toList();
     }
@@ -34,24 +44,47 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Set<Int
     }
 
     public List<StepAfterLanding> open() {
-        return steps.stream().filter(step -> !isClosed(step)).toList();
+        return steps.stream().filter(step -> standingOf(step).isOpen()).toList();
     }
 
-    public boolean isClosed(StepAfterLanding step) {
-        return closed.contains(step.number());
+    public List<StepAfterLanding> stepsOfTheCaptain() {
+        return steps.stream().filter(step -> checkThatTicked(step).isEmpty()).toList();
+    }
+
+    public List<CheckedStep> stepsTickedOnACheck() {
+        return steps.stream().flatMap(step -> checkThatTicked(step).map(check -> new CheckedStep(step, check)).stream()).toList();
+    }
+
+    public StepStanding standingOf(StepAfterLanding step) {
+        return standings.getOrDefault(step.number(), WAITING);
     }
 
     public boolean waitsOnTheCaptain() {
         return !open().isEmpty();
     }
 
-    public boolean listsAnyStep() {
-        return !steps.isEmpty();
+    public boolean listsAStepOfTheCaptain() {
+        return !stepsOfTheCaptain().isEmpty();
     }
 
-    private static Map<TaskId, Set<Integer>> closedOfEachTask(List<DomainEvent> stepEvents) {
-        return stepEvents.stream().filter(StepAfterLandingClosed.class::isInstance).map(StepAfterLandingClosed.class::cast)
-                .collect(Collectors.groupingBy(StepAfterLandingClosed::task, Collectors.mapping(StepAfterLandingClosed::step, Collectors.toSet())));
+    private Optional<StepCheck> checkThatTicked(StepAfterLanding step) {
+        return standingOf(step) instanceof TickedOnACheck(StepCheck check) ? Optional.of(check) : Optional.empty();
+    }
+
+    private static Map<TaskId, Map<Integer, StepStanding>> standingsOfEachTask(List<DomainEvent> stepEvents) {
+        Map<TaskId, Map<Integer, StepStanding>> standings = new HashMap<>();
+        stepEvents.forEach(event -> follow(event, standings.computeIfAbsent(event.task(), _ -> new HashMap<>())));
+        return standings;
+    }
+
+    private static void follow(DomainEvent event, Map<Integer, StepStanding> standings) {
+        switch (event) {
+            case StepAfterLandingClosed closed -> standings.put(closed.step(), new TickedByTheCaptain());
+            case StepAfterLandingChecked checked -> standings.put(checked.step(), StepStanding.after(checked.check()));
+            case StepAfterLandingNotChecked notChecked -> standings.put(notChecked.step(), new NotChecked(notChecked.because(), notChecked.at()));
+            case StepAfterLandingPutBack putBack -> standings.put(putBack.step(), new PutBack(putBack.check()));
+            default -> { }
+        }
     }
 
     private static Map<TaskId, StepsAfterLandingListed> latestListingOfEachTask(List<DomainEvent> stepEvents) {

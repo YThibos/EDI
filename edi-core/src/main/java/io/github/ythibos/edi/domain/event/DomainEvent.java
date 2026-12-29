@@ -13,6 +13,7 @@ import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
+import io.github.ythibos.edi.domain.delivery.StepCheck;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
@@ -239,6 +240,15 @@ public sealed interface DomainEvent {
     }
 
     record StepAfterLandingClosed(TaskId task, int step, String verbatim) implements DomainEvent {
+    }
+
+    record StepAfterLandingChecked(TaskId task, int step, StepCheck check) implements DomainEvent {
+    }
+
+    record StepAfterLandingNotChecked(TaskId task, int step, String because, Instant at) implements DomainEvent {
+    }
+
+    record StepAfterLandingPutBack(TaskId task, int step, StepCheck check) implements DomainEvent {
     }
 
     record RequestTextRefused(TaskId task, MergeRequestAddress address, List<String> findings) implements DomainEvent {

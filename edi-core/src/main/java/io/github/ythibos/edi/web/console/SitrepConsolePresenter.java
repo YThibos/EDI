@@ -23,6 +23,7 @@ import io.github.ythibos.edi.application.fleet.OpenDecision;
 import io.github.ythibos.edi.application.fleet.ParkedTask;
 import io.github.ythibos.edi.application.fleet.ReadyForReview;
 import io.github.ythibos.edi.application.fleet.MergedDeliveryWaiting;
+import io.github.ythibos.edi.application.fleet.StepCheckedForTheCaptain;
 import io.github.ythibos.edi.application.fleet.TaskLinks;
 import io.github.ythibos.edi.application.fleet.TicketWaiting;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
@@ -33,6 +34,14 @@ import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepCheck;
+import io.github.ythibos.edi.domain.delivery.StepStanding;
+import io.github.ythibos.edi.domain.delivery.StepStanding.FailedItsCheck;
+import io.github.ythibos.edi.domain.delivery.StepStanding.NotChecked;
+import io.github.ythibos.edi.domain.delivery.StepStanding.PutBack;
+import io.github.ythibos.edi.domain.delivery.StepStanding.TickedByTheCaptain;
+import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnACheck;
+import io.github.ythibos.edi.domain.delivery.StepStanding.Waiting;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.plan.Plan;
@@ -57,6 +66,7 @@ import io.github.ythibos.edi.web.console.ConsoleSitrep.Board;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.BoardDecision;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Card;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Charted;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.CheckedStep;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Landed;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.MergedDelivery;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.LimitStop;
@@ -75,6 +85,7 @@ import io.github.ythibos.edi.web.console.ConsoleSitrep.Slice;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.SpeechShown;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.StandingStill;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Step;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.StepCheckShown;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.WaitsOnShown;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Question;
 import io.github.ythibos.edi.web.presence.PresenceWords;
@@ -127,6 +138,7 @@ public class SitrepConsolePresenter {
                 fleet.waiting().mergedDeliveries().stream().map(waiting -> mergedDelivery(waiting, links)).toList(),
                 fleet.waiting().tickets().stream().map(waiting -> ticket(waiting, links)).toList(),
                 fleet.waiting().quietTickets().stream().map(waiting -> ticket(waiting, links)).toList(),
+                fleet.checkedForTheCaptain().stream().map(checked -> checkedStep(checked, links)).toList(),
                 fleet.waiting().workerQuestions().stream().map(SitrepConsolePresenter::workerQuestion).toList(),
                 fleet.atWork().stream().map(ongoing -> ongoing(ongoing, fleet)).toList(),
                 fleet.plansAtWork().stream().map(standings -> ongoingPlan(standings, fleet)).toList(),
@@ -170,6 +182,7 @@ public class SitrepConsolePresenter {
                         fleet.waiting().mergedDeliveries().stream().map(MergedDeliveryWaiting::task),
                         Stream.concat(fleet.waiting().tickets().stream(), fleet.waiting().quietTickets().stream())
                                 .flatMap(waiting -> waiting.steps().ticket().slices().stream()),
+                        fleet.checkedForTheCaptain().stream().map(StepCheckedForTheCaptain::task),
                         fleet.ongoingOutsideThePlans().stream().map(OngoingTask::task),
                         fleet.waitingOnOthers().stream().map(ParkedTask::task),
                         fleet.finishing().stream().map(FinishingTask::task),
@@ -237,13 +250,33 @@ public class SitrepConsolePresenter {
         Task task = waiting.task();
         StepsOfALanding steps = waiting.steps();
         return new MergedDelivery(steps.call().toString(), task.id().value(), task.intake().title(), projectsOf(task),
-                steps.steps().stream().map(step -> step(step, steps.isClosed(step), links.get(task.id()))).toList(), steps.goodToKnow());
+                steps.stepsOfTheCaptain().stream().map(step -> step(step, steps.standingOf(step), links.get(task.id()))).toList(), steps.goodToKnow());
     }
 
-    private Step step(StepAfterLanding step, boolean done, TaskLinks links) {
+    private Step step(StepAfterLanding step, StepStanding standing, TaskLinks links) {
         WrittenStep written = step.written();
         return new Step(step.call().toString(), step.task().value(), step.number(), written.kind().word(), written.text(),
-                stepTexts.piecesOf(step.task(), written.text(), links), written.checklist(), done);
+                stepTexts.piecesOf(step.task(), written.text(), links), written.checklist(), !standing.isOpen(), checkShown(standing));
+    }
+
+    private static StepCheckShown checkShown(StepStanding standing) {
+        return switch (standing) {
+            case TickedOnACheck(StepCheck check) -> evidence(StepCheckShown.PASSED, check);
+            case FailedItsCheck(StepCheck check) -> evidence(StepCheckShown.FAILED, check);
+            case PutBack(StepCheck check) -> evidence(StepCheckShown.PUT_BACK, check);
+            case NotChecked(String because, Instant at) -> new StepCheckShown(StepCheckShown.NOT_CHECKED, null, null, because, at);
+            case Waiting _, TickedByTheCaptain _ -> null;
+        };
+    }
+
+    private static StepCheckShown evidence(String outcome, StepCheck check) {
+        return new StepCheckShown(outcome, check.command(), check.answer(), null, check.at());
+    }
+
+    private CheckedStep checkedStep(StepCheckedForTheCaptain ticked, Map<TaskId, TaskLinks> links) {
+        Task task = ticked.task();
+        StepStanding standing = new TickedOnACheck(ticked.checked().check());
+        return new CheckedStep(task.intake().title(), projectsOf(task), step(ticked.checked().step(), standing, links.get(task.id())));
     }
 
     private ConsoleSitrep.Ticket ticket(TicketWaiting waiting, Map<TaskId, TaskLinks> links) {
@@ -252,7 +285,7 @@ public class SitrepConsolePresenter {
         return new ConsoleSitrep.Ticket(steps.call().toString(), ticket.key().toString(),
                 ticket.slices().stream().flatMap(slice -> projectsOf(slice).stream()).distinct().toList(),
                 ticket.slices().stream().map(slice -> slice(slice, steps)).toList(),
-                steps.inOrderOfKind().stream().map(step -> step(step, steps.isClosed(step), links.get(step.task()))).toList());
+                steps.inOrderOfKind().stream().map(step -> step(step, steps.standingOf(step), links.get(step.task()))).toList());
     }
 
     private static Slice slice(Task slice, StepsOfATicket steps) {

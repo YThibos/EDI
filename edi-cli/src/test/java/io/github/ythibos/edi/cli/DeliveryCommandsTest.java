@@ -83,6 +83,35 @@ class DeliveryCommandsTest {
     }
 
     @Test
+    void ticksAStepOnACheckWithTheCommandItsAnswerAndTheVerdict() {
+        core.answering(200, "Ticked step:fit-lamp:2 on your check.\n");
+
+        assertThat(edi("step", "checked", "step:fit-lamp:2", "--command", "gateway health", "--answer", "it runs", "--verdict", "passed")).isZero();
+
+        assertThat(core.received().target()).isEqualTo("/api/calls/step%3Afit-lamp%3A2/checked");
+        assertThat(core.received().body()).isEqualTo("{\"command\":\"gateway health\",\"answer\":\"it runs\",\"verdict\":\"passed\"}");
+    }
+
+    @Test
+    void refusesToTickAStepOnACheckThatLacksItsCommandItsAnswerOrItsVerdict() {
+        assertThat(edi("step", "checked", "step:fit-lamp:2", "--answer", "it runs", "--verdict", "passed")).isNotZero();
+        assertThat(edi("step", "checked", "step:fit-lamp:2", "--command", "gateway health", "--verdict", "passed")).isNotZero();
+        assertThat(edi("step", "checked", "step:fit-lamp:2", "--command", "gateway health", "--answer", "it runs")).isNotZero();
+        assertThat(err.toString()).contains("Missing required option: '--command=COMMAND'", "Missing required option: '--answer=TEXT'",
+                "Missing required option: '--verdict=VERDICT'");
+    }
+
+    @Test
+    void saysWhyAStepCouldNotBeChecked() {
+        core.answering(200, "step:fit-lamp:2 stays on the captain's list.\n");
+
+        assertThat(edi("step", "not-checked", "step:fit-lamp:2", "--because", "The quay is behind his sign-in.")).isZero();
+
+        assertThat(core.received().target()).isEqualTo("/api/calls/step%3Afit-lamp%3A2/not-checked");
+        assertThat(core.received().body()).isEqualTo("{\"because\":\"The quay is behind his sign-in.\"}");
+    }
+
+    @Test
     void showsACleanUpRefusalAndExitsWithAFailure() {
         core.answering(409, "fit-lamp is not cleaned up, because its work is not landed: lamp.txt is not committed.\n");
 

@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { EVENT_SOURCES } from '../console/fleet-stream';
 import { listMeasuredOnTheEighthOfDecember, quietTicket, ticketOfSevenSlicesInTwoProjects, withStepDone, withoutDelivery } from '../console/merged-deliveries.fixture';
 import { personalityFixture } from '../console/personality.fixture';
-import { StandingStill } from '../console/sitrep';
+import { CheckedStep, StandingStill } from '../console/sitrep';
 import { ON_YOU, sitrepFixture } from '../console/sitrep.fixture';
 import { speechFixture } from '../console/speech.fixture';
 import { SitrepPage } from './sitrep-page';
@@ -669,6 +669,72 @@ describe('SitrepPage', () => {
       expect(text(page, '.sr-view__count')).toBe('5');
       expect(texts(page, '.sr-entry--quiet .sr-entry__title .sr-row__key')).toEqual(['HRB-36']);
       expect(page.querySelector('.sr-entry:last-child')!.classList).toContain('sr-entry--quiet');
+    });
+  });
+
+  describe('with a step I checked for the captain', () => {
+    const checked: CheckedStep = {
+      title: 'Fit the lamp',
+      projects: ['harness'],
+      step: {
+        call: 'step:fit-lamp:1',
+        task: 'fit-lamp',
+        number: 1,
+        kind: 'do',
+        text: 'Read the health of the gateway.',
+        pieces: [{ kind: 'text', text: 'Read the health of the gateway.', href: null, anchor: null, address: null }],
+        checklist: [],
+        done: true,
+        check: { outcome: 'passed', command: 'gateway health', answer: 'it runs', because: null, at: '2026-10-15T05:30:00Z' },
+      },
+    };
+    const nothingWaits = sitrepFixture({ decisions: [], checkedForYou: [checked] });
+
+    it('folds it under "Checked for you" with its evidence and its time, in no count, also when nothing waits', async () => {
+      const page = (await rendered(nothingWaits)).nativeElement as HTMLElement;
+
+      expect(text(page, '.sr-strip--clear .sr-strip__words')).toBe('Nothing needs you');
+      expect(texts(page, '.sr-stat__num')[0]).toBe('0');
+      expect(page.querySelector<HTMLDetailsElement>('.sr-checked')!.open).toBe(false);
+      expect(text(page, '.sr-checked__summary .sr-sign')).toBe('Checked for you');
+      expect(text(page, '.sr-checked__summary .sr-sub')).toBe('1 step, nothing to tick');
+      expect(texts(page, '.sr-checked__text')).toEqual(['Read the health of the gateway.']);
+      expect(texts(page, '.sr-checked__from')).toEqual(['Fit the lamp · step 1 · harness']);
+      expect(texts(page, '.sr-evidence__outcome')).toEqual(['I ran it and it passed · 07:30 CEST']);
+      expect(texts(page, '.sr-evidence__command')).toEqual(['gateway health']);
+      expect(texts(page, '.sr-evidence__answer')).toEqual(['it runs']);
+    });
+
+    it('shows no such section when I checked nothing', async () => {
+      const page = (await rendered()).nativeElement as HTMLElement;
+
+      expect(page.querySelector('.sr-checked')).toBeNull();
+    });
+
+    it('puts it back on the list as the captain\'s and reads the page again', async () => {
+      const fixture = await rendered(nothingWaits);
+      const page = fixture.nativeElement as HTMLElement;
+
+      page.querySelector<HTMLButtonElement>('.sr-checked__back')!.click();
+      const request = http.expectOne('/api/calls/step%3Afit-lamp%3A1/put-back');
+      expect(request.request.headers.get('X-EDI-Console')).toBe('1');
+      request.flush("step:fit-lamp:1 is back on the captain's list.\n");
+      http.expectOne('/api/sitrep').flush(sitrepFixture({ decisions: [] }));
+      await fixture.whenStable();
+
+      expect(page.querySelector('.sr-checked')).toBeNull();
+    });
+
+    it('says why it could not be put back', async () => {
+      const fixture = await rendered(nothingWaits);
+      const page = fixture.nativeElement as HTMLElement;
+
+      page.querySelector<HTMLButtonElement>('.sr-checked__back')!.click();
+      http.expectOne('/api/calls/step%3Afit-lamp%3A1/put-back').flush('There is nothing to put back.\n', { status: 409, statusText: 'Conflict' });
+      await fixture.whenStable();
+
+      expect(text(page, '.sr-checked__refusal')).toBe('There is nothing to put back.');
+      expect(page.querySelector<HTMLButtonElement>('.sr-checked__back')!.disabled).toBe(false);
     });
   });
 

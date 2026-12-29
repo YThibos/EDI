@@ -1,0 +1,41 @@
+<details class="sr-panel sr-checked">
+  <summary class="sr-checked__summary">
+    <span class="sr-sign">Checked for you</span>
+    <span class="sr-sub">{{ howMany() }}, nothing to tick</span>
+    <svg class="sr-checked__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+  </summary>
+  @if (refusal(); as sentence) {
+    <p class="sr-checked__refusal" role="alert">{{ sentence }}</p>
+  }
+  <ul class="sr-checked__steps">
+    @for (checked of steps(); track checked.step.call) {
+      <li class="sr-checked__step">
+        <div class="sr-checked__main">
+          <div class="sr-checked__text"><app-step-text [pieces]="checked.step.pieces" /></div>
+          @if (checked.step.checklist.length) {
+            <ul class="sr-checked__checklist">
+              @for (item of checked.step.checklist; track $index) {
+                <li>{{ item }}</li>
+              }
+            </ul>
+          }
+          <div class="sr-checked__from">
+            <a class="sr-row__open" [routerLink]="['/task', checked.step.task]">{{ checked.title }}</a> · step {{ checked.step.number }} · {{ projectsOf(checked.projects, checked.step.task) }}
+          </div>
+          @if (checked.step.check; as check) {
+            <app-step-evidence [check]="check" [zone]="zone()" [generated]="generated()" />
+          }
+        </div>
+        <button
+          type="button"
+          class="sr-checked__back"
+          [disabled]="puttingBack() !== null"
+          [attr.aria-label]="'Put ' + checked.step.call + ' back on my list'"
+          (click)="putBack(checked.step.call)"
+        >
+          Put it back on my list
+        </button>
+      </li>
+    }
+  </ul>
+</details>

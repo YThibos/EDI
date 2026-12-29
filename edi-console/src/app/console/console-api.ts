@@ -55,6 +55,10 @@ export class ConsoleApi {
     return this.http.post(`/api/calls/${encodeURIComponent(call)}/tick`, null, { headers: CONSOLE_REQUEST, responseType: 'text' });
   }
 
+  putBack(step: string): Observable<string> {
+    return this.http.post(`/api/calls/${encodeURIComponent(step)}/put-back`, null, { headers: CONSOLE_REQUEST, responseType: 'text' });
+  }
+
   choosePresence(mode: PresenceChoice): Observable<string> {
     return this.http.post('/api/presence', { mode }, { headers: CONSOLE_REQUEST, responseType: 'text' });
   }

@@ -31,6 +31,7 @@ import io.github.ythibos.edi.application.ticket.TicketsQuery;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionsOfATask;
+import io.github.ythibos.edi.domain.delivery.CheckedStep;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
@@ -50,6 +51,7 @@ import io.github.ythibos.edi.domain.worker.Worker;
 public class FleetSnapshotQuery {
 
     private static final Duration LANDED_RECENTLY = Duration.ofDays(7);
+    private static final Duration CHECKED_RECENTLY = Duration.ofDays(14);
     private static final Set<TaskStage> COMING_BACK = EnumSet.of(TaskStage.DELIVERED, TaskStage.CHANGING);
     private static final Set<TaskStage> CLEANING_UP = EnumSet.of(TaskStage.MERGED, TaskStage.LANDED);
 
@@ -97,9 +99,11 @@ public class FleetSnapshotQuery {
             List<ChangingRequest> changing = changingAmong(inFlight);
             List<ReadyForReview> reviews = readyForReviewAmong(inFlight);
             List<Task> unheldInFlight = unheld(inFlight);
-            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, openWork, reviews, now),
+            List<StepsOfALanding> landings = stepsAfterLanding.landings();
+            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, boxesOfSteps(landings, openWork), reviews, now),
                     ongoingAmong(unheldInFlight, changing), changing, finishingAmong(unheldInFlight), parkedAmong(openWork, openDecisions), unheld(queued),
-                    landedSince(now.minus(LANDED_RECENTLY)), plans.underway(), now, lastMovesOf(inFlight));
+                    landedSince(now.minus(LANDED_RECENTLY)), plans.underway(), now, lastMovesOf(inFlight),
+                    checkedAmong(landings, now.minus(CHECKED_RECENTLY)));
         });
     }
 
@@ -135,18 +139,16 @@ public class FleetSnapshotQuery {
         return inbox.unacknowledgedOf(task.id()).stream().map(InboxMessage::number).toList();
     }
 
-    private WaitingOnTheCaptain waitingOnTheCaptain(List<Decision> openDecisions, List<Task> inFlight, List<Task> openWork, List<ReadyForReview> reviews,
+    private WaitingOnTheCaptain waitingOnTheCaptain(List<Decision> openDecisions, List<Task> inFlight, BoxesOfSteps boxes, List<ReadyForReview> reviews,
             Instant now) {
         List<OpenDecision> open = decisionsOf(openDecisions);
         List<WaitingBoard> waitingBoards = waitingBoards(open);
-        BoxesOfSteps boxes = boxesOfSteps(openWork);
         return new WaitingOnTheCaptain(boundToNoWaitingBoard(open, waitingBoards), waitingBoards, reviews, questionsOfWorkersAmong(inFlight, now),
                 mergedDeliveriesIn(boxes), boxes.tickets().stream().map(TicketWaiting::new).toList(), boxes.quietTickets().stream().map(TicketWaiting::new).toList(),
                 errorStoppedAmong(inFlight, now));
     }
 
-    private BoxesOfSteps boxesOfSteps(List<Task> openWork) {
-        List<StepsOfALanding> landings = stepsAfterLanding.landings();
+    private BoxesOfSteps boxesOfSteps(List<StepsOfALanding> landings, List<Task> openWork) {
         return BoxesOfSteps.of(landings, tickets.ticketsOf(seedsOfTickets(landings, openWork)));
     }
 
@@ -295,6 +297,15 @@ public class FleetSnapshotQuery {
         return tasks.closedSince(TaskState.DONE, since).stream()
                 .filter(FleetSnapshotQuery::isWork)
                 .map(task -> new LandedTask(task, deliveries.of(task.id()).orElse(null)))
+                .toList();
+    }
+
+    private List<StepCheckedForTheCaptain> checkedAmong(List<StepsOfALanding> landings, Instant since) {
+        return landings.stream()
+                .flatMap(landing -> landing.stepsTickedOnACheck().stream())
+                .filter(checked -> checked.check().at().isAfter(since))
+                .sorted(Comparator.comparing((CheckedStep checked) -> checked.check().at()).reversed())
+                .map(checked -> new StepCheckedForTheCaptain(tasks.get(checked.step().task()), checked))
                 .toList();
     }
 

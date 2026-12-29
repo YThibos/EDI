@@ -69,6 +69,9 @@
           }
         </ul>
       }
+      @if (!step.done && step.check; as check) {
+        <app-step-evidence [check]="check" [zone]="zone()" [generated]="generated()" />
+      }
       @if (sliceOf(step); as from) {
         <div class="sr-box__from">{{ from }}</div>
       }

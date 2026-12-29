@@ -28,7 +28,9 @@ import io.github.ythibos.edi.domain.event.DomainEvent.ValidationPassed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkBooked;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
+import io.github.ythibos.edi.domain.delivery.CheckVerdict;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
+import io.github.ythibos.edi.domain.delivery.StepCheck;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
@@ -87,7 +89,10 @@ import io.github.ythibos.edi.domain.event.DomainEvent.SliceNotDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SlicePlanned;
 import io.github.ythibos.edi.domain.event.DomainEvent.StageChanged;
 import io.github.ythibos.edi.domain.event.DomainEvent.StatusReported;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerAcknowledged;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerNotReceived;
@@ -159,6 +164,8 @@ import tools.jackson.databind.node.ObjectNode;
 public class EventLog {
 
     private static final String STAGE_DERIVED = "StageDerived";
+    private static final List<String> STEP_EVENTS_AFTER_MERGES = List.of(StepsAfterLandingListed.class.getSimpleName(), StepAfterLandingClosed.class.getSimpleName(),
+            StepAfterLandingChecked.class.getSimpleName(), StepAfterLandingNotChecked.class.getSimpleName(), StepAfterLandingPutBack.class.getSimpleName());
 
     private final JdbcClient store;
     private final JsonMapper json;
@@ -292,15 +299,31 @@ public class EventLog {
 
     public List<DomainEvent> stepEventsAfterMerges() {
         return store.sql("select type, task_id, payload from event where type in (:types) order by sequence")
-                .param("types", List.of(StepsAfterLandingListed.class.getSimpleName(), StepAfterLandingClosed.class.getSimpleName()))
+                .param("types", STEP_EVENTS_AFTER_MERGES)
                 .query((row, _) -> stepEvent(row.getString("type"), new TaskId(row.getString("task_id")), json.readTree(row.getString("payload"))))
                 .list();
     }
 
     private static DomainEvent stepEvent(String type, TaskId task, JsonNode payload) {
-        return type.equals(StepsAfterLandingListed.class.getSimpleName())
-                ? new StepsAfterLandingListed(task, writtenStepsOf(payload.path("steps")), textsOf(payload.path("goodToKnow")))
-                : closedStep(task, payload);
+        if (type.equals(StepsAfterLandingListed.class.getSimpleName())) {
+            return new StepsAfterLandingListed(task, writtenStepsOf(payload.path("steps")), textsOf(payload.path("goodToKnow")));
+        }
+        int step = payload.path("step").asInt();
+        if (type.equals(StepAfterLandingClosed.class.getSimpleName())) {
+            return new StepAfterLandingClosed(task, step, payload.path("verbatim").asString());
+        }
+        if (type.equals(StepAfterLandingNotChecked.class.getSimpleName())) {
+            return new StepAfterLandingNotChecked(task, step, payload.path("because").asString(), Columns.instant(payload.path("at").asString()));
+        }
+        StepCheck check = stepCheckOf(payload);
+        return type.equals(StepAfterLandingPutBack.class.getSimpleName())
+                ? new StepAfterLandingPutBack(task, step, check)
+                : new StepAfterLandingChecked(task, step, check);
+    }
+
+    private static StepCheck stepCheckOf(JsonNode payload) {
+        return new StepCheck(payload.path("command").asString(), payload.path("answer").asString(), CheckVerdict.named(payload.path("verdict").asString()),
+                Columns.instant(payload.path("at").asString()));
     }
 
     private static List<WrittenStep> writtenStepsOf(JsonNode steps) {
@@ -315,10 +338,6 @@ public class EventLog {
 
     private static List<String> textsOf(JsonNode array) {
         return array.valueStream().map(text -> text.asString("")).toList();
-    }
-
-    private static StepAfterLandingClosed closedStep(TaskId task, JsonNode payload) {
-        return new StepAfterLandingClosed(task, payload.path("step").asInt(), payload.path("verbatim").asString());
     }
 
     private static List<String> findingsOf(JsonNode payload) {
@@ -419,6 +438,10 @@ public class EventLog {
             case DraftClosed closed -> payload.put("url", closed.address().url());
             case StepsAfterLandingListed listed -> withEach(withWrittenSteps(payload, listed.steps()), "goodToKnow", listed.goodToKnow());
             case StepAfterLandingClosed closed -> payload.put("step", closed.step()).put("verbatim", closed.verbatim());
+            case StepAfterLandingChecked checked -> withStepCheck(payload.put("step", checked.step()), checked.check());
+            case StepAfterLandingNotChecked notChecked -> payload.put("step", notChecked.step()).put("because", notChecked.because())
+                    .put("at", Columns.text(notChecked.at()));
+            case StepAfterLandingPutBack putBack -> withStepCheck(payload.put("step", putBack.step()), putBack.check());
             case RequestTextRefused refused -> withEach(payload.put("url", refused.address().url()), "findings", refused.findings());
             case CloneRefreshed refreshed -> payload.put("project", refreshed.project().value()).put("commit", refreshed.commit());
             case ChangeAppliedToCaptain applied -> withEach(payload, "files", applied.files());
@@ -552,6 +575,10 @@ public class EventLog {
         ArrayNode written = payload.putArray("steps");
         steps.forEach(step -> withEach(written.addObject().put("kind", step.kind().word()).put("text", step.text()), "checklist", step.checklist()));
         return payload;
+    }
+
+    private static ObjectNode withStepCheck(ObjectNode payload, StepCheck check) {
+        return payload.put("command", check.command()).put("answer", check.answer()).put("verdict", check.verdict().word()).put("at", Columns.text(check.at()));
     }
 
     private static ObjectNode withChange(ObjectNode payload, StageChange change) {

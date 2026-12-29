@@ -19,7 +19,7 @@ import io.github.ythibos.edi.domain.task.TaskId;
 
 public record FleetSnapshot(WaitingOnTheCaptain waiting, List<OngoingTask> ongoing, List<ChangingRequest> changing,
         List<FinishingTask> finishing, List<ParkedTask> parked, List<Task> queued, List<LandedTask> landed, List<PlanStandings> plans, Instant takenAt,
-        Map<TaskId, Instant> lastMoves) {
+        Map<TaskId, Instant> lastMoves, List<StepCheckedForTheCaptain> checkedForTheCaptain) {
 
     public FleetSnapshot {
         ongoing = List.copyOf(ongoing);
@@ -31,6 +31,7 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, List<OngoingTask> ongoi
         plans = List.copyOf(plans);
         Objects.requireNonNull(takenAt, "A fleet snapshot is taken at a moment.");
         lastMoves = Map.copyOf(lastMoves);
+        checkedForTheCaptain = List.copyOf(checkedForTheCaptain);
     }
 
     public boolean isQuiet() {

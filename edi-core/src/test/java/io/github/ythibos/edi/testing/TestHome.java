@@ -129,6 +129,7 @@ import io.github.ythibos.edi.application.delivery.RetireFinishedWork;
 import io.github.ythibos.edi.application.delivery.RequestStages;
 import io.github.ythibos.edi.application.delivery.RunsOfRecord;
 import io.github.ythibos.edi.application.delivery.RequestTextWatch;
+import io.github.ythibos.edi.application.delivery.CheckSteps;
 import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
 import io.github.ythibos.edi.application.delivery.TaskCosts;
 import io.github.ythibos.edi.application.dispatch.AwayLimit;
@@ -1518,6 +1519,10 @@ public final class TestHome {
 
     public AskForARecheck askForARecheck() {
         return new AskForARecheck(tasks, decisions, events, clock, transaction);
+    }
+
+    public CheckSteps checkSteps() {
+        return new CheckSteps(stepsAfterLanding(), events, clock, transaction);
     }
 
     public TickACall tickACall() {

@@ -371,7 +371,7 @@ class SitrepConsolePresenterTest {
         String json = new JsonMapper().writeValueAsString(sitrep);
 
         assertThat(json).contains("\"schema\":\"edi-sitrep.v1\"", "\"generated\":\"2026-10-15T10:30:00Z\"", "\"zone\":\"UTC\"", "\"number\":\"D58\"",
-                "\"recommended\":{\"key\":\"A\",\"why\":\"it is enough\"}", "\"boards\":[]", "\"reviews\":[]", "\"workerQuestions\":[]", "\"landedTotal\":0", "\"chartedTotal\":0",
+                "\"recommended\":{\"key\":\"A\",\"why\":\"it is enough\"}", "\"boards\":[]", "\"checkedForYou\":[]", "\"reviews\":[]", "\"workerQuestions\":[]", "\"landedTotal\":0", "\"chartedTotal\":0",
                 "\"speech\":{\"state\":\"off\",\"since\":\"2026-10-15T10:30:00Z\",\"words\":\"\"}");
     }
 
@@ -545,6 +545,6 @@ class SitrepConsolePresenterTest {
 
     private static FleetSnapshot snapshot(WaitingOnTheCaptain waiting, List<OngoingTask> ongoing, List<ChangingRequest> changing,
             List<FinishingTask> finishing, List<ParkedTask> parked, List<Task> queued, List<LandedTask> landed, List<PlanStandings> plans) {
-        return new FleetSnapshot(waiting, ongoing, changing, finishing, parked, queued, landed, plans, NOW, Map.of());
+        return new FleetSnapshot(waiting, ongoing, changing, finishing, parked, queued, landed, plans, NOW, Map.of(), List.of());
     }
 }

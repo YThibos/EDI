@@ -4,9 +4,11 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.event.RecordedEvent;
 import io.github.ythibos.edi.domain.task.StageReached;
@@ -15,7 +17,7 @@ import io.github.ythibos.edi.domain.task.TaskStage;
 
 public final class SliceCompletion {
 
-    private static final String STEP_TICKED = StepAfterLandingClosed.class.getSimpleName();
+    private static final Set<String> STEP_SETTLED = Set.of(StepAfterLandingClosed.class.getSimpleName(), StepAfterLandingChecked.class.getSimpleName());
 
     private SliceCompletion() {
     }
@@ -28,7 +30,7 @@ public final class SliceCompletion {
         if (ship.stage() == TaskStage.DROPPED) {
             return ship.closed();
         }
-        return Stream.of(Stream.of(ship.created()), mergedAt(stages), stepsTickedAt(timeline)).flatMap(moments -> moments)
+        return Stream.of(Stream.of(ship.created()), mergedAt(stages), stepsSettledAt(timeline)).flatMap(moments -> moments)
                 .max(Comparator.naturalOrder())
                 .orElseThrow();
     }
@@ -37,7 +39,7 @@ public final class SliceCompletion {
         return stages.stream().filter(reached -> reached.stage().hasMerged()).map(StageReached::at).limit(1);
     }
 
-    private static Stream<Instant> stepsTickedAt(List<RecordedEvent> timeline) {
-        return timeline.stream().filter(event -> event.type().equals(STEP_TICKED)).map(RecordedEvent::at);
+    private static Stream<Instant> stepsSettledAt(List<RecordedEvent> timeline) {
+        return timeline.stream().filter(event -> STEP_SETTLED.contains(event.type())).map(RecordedEvent::at);
     }
 }
