@@ -12,7 +12,7 @@ import io.github.ythibos.edi.domain.delivery.PipelineRun;
 
 final class AxiStatus {
 
-    private static final String RUN_BLOCK = "run:";
+    private static final Set<String> RUN_BLOCKS = Set.of("run:", "other_branch_run:");
     private static final String ERROR = "error";
     private static final String FIELD_INDENT = "  ";
     private static final String ROW_INDENT = "    ";
@@ -40,8 +40,7 @@ final class AxiStatus {
     }
 
     private static List<String> runBlockOf(List<String> lines) {
-        int start = lines.indexOf(RUN_BLOCK);
-        return start < 0 ? List.of() : lines.stream().skip(start + 1L).takeWhile(line -> line.startsWith(FIELD_INDENT)).toList();
+        return lines.stream().dropWhile(line -> !RUN_BLOCKS.contains(line)).skip(1).takeWhile(line -> line.startsWith(FIELD_INDENT)).toList();
     }
 
     private static Map<String, String> fieldsOf(List<String> block) {

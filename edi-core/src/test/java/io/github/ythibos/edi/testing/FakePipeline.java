@@ -1,12 +1,12 @@
 package io.github.ythibos.edi.testing;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import io.github.ythibos.edi.application.port.Pipeline.ValidatedBranch;
 import io.github.ythibos.edi.application.port.Pipeline;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.PipelineFinding;
@@ -27,26 +27,26 @@ public final class FakePipeline implements Pipeline {
     };
 
     @Override
-    public synchronized Optional<PipelineRun> latestRunOf(Path worktree, BranchName branch) {
+    public synchronized Optional<PipelineRun> latestRunOf(ValidatedBranch branch) {
         Runnable during = duringTheNextRead;
         duringTheNextRead = () -> {
         };
         during.run();
-        return Optional.ofNullable(runs.get(branch.toString()));
+        return Optional.ofNullable(runs.get(branch.branch().toString()));
     }
 
     @Override
-    public synchronized Optional<TokenUsage> tokensSpentOn(Path projectClone, BranchName branch) {
+    public synchronized Optional<TokenUsage> tokensSpentOn(ValidatedBranch branch) {
         return Optional.ofNullable(spend);
     }
 
     @Override
-    public synchronized Optional<PipelineReview> reviewOf(Path projectClone, BranchName branch) {
+    public synchronized Optional<PipelineReview> reviewOf(ValidatedBranch branch) {
         return Optional.ofNullable(review);
     }
 
     @Override
-    public synchronized Optional<List<PipelineFinding>> reviewFindingsAt(Path projectClone, BranchName branch, String head) {
+    public synchronized Optional<List<PipelineFinding>> reviewFindingsAt(ValidatedBranch branch, String head) {
         return Optional.ofNullable(reviewFindings.get(head));
     }
 

@@ -13,7 +13,7 @@ The captain talks to one Claude Code session, the primary, and EDI does the rest
 
 - **Workers in isolated copies.**
   EDI never changes a project in the captain's own checkout.
-  Each task gets a Claude Code worker that works on a keyed branch in its own isolated git worktree, briefed by EDI and supervised by it.
+  Each task gets a Claude Code worker that works on a keyed branch in its own isolated clone, briefed by EDI and supervised by it.
 - **Scouts and ships.**
   A scout researches or designs and reports back; a ship changes a project and delivers the change.
   A scout's plan becomes a ship only on the captain's go.
@@ -57,7 +57,7 @@ ops/install.sh
 `mise trust` is needed once per clone: the pinned GraalVM sets `JAVA_HOME`, which mise does only for a configuration it trusts.
 
 `ops/install.sh` refuses to run until mise is installed; it installs the pinned tools the machine lacks, builds the native executables and runs every test with that toolchain, installs `edi`, `edi-core`, the speech program `edi-speech` with its libraries in `~/.local/bin/lib` and the `helloedi` launcher in `~/.local/bin`, and links the skills into the EDI home at `~/.edi`.
-It also offers, in one root step it names before you confirm it, the worker user `edi-worker`, the group `edi-work` and the workers' service ([configuration](docs/configuration.md#the-worker-user)), and records the commit it built last.
+It also offers, in one root step it names before you confirm it, the worker user `edi-worker`, the group `edi-work`, the directory `/var/lib/edi-work` for the isolated copies and the workers' service ([configuration](docs/configuration.md#the-worker-user)), and records the commit it built last.
 Make sure `~/.local/bin` is on the `PATH`.
 
 Speech is optional and installed on its own: `ops/speech/install.sh` puts its files in the EDI home, offline too from a bundle `ops/speech/bundle.sh` gathers, and `edi speech check` says what is still missing ([configuration](docs/configuration.md#speech)).

@@ -55,7 +55,6 @@ public class ValidationStatusQuery {
         if (reading.validation().isOfRecord()) {
             return reading;
         }
-        return reading.besidePipelineFindings(pipeline.reviewFindingsAt(workplace.project().projectClone(), workplace.dispatch().branch(),
-                reading.validation().head()));
+        return reading.besidePipelineFindings(pipeline.reviewFindingsAt(workplace.validatedBranch(), reading.validation().head()));
     }
 }

@@ -111,6 +111,7 @@ class ConsoleApiTest {
     @DynamicPropertySource
     static void useTheTemporaryHome(DynamicPropertyRegistry properties) {
         properties.add("edi.home", () -> home.toString());
+        properties.add("edi.workers.directory", () -> home.resolve("workers").toString());
         properties.add("edi.workers.socket", () -> "edi-test-" + UUID.randomUUID());
         properties.add("edi.boards.lavish", () -> home.resolve("bin/lavish-axi").toString());
         properties.add("edi.boards.round", () -> "PT1H");

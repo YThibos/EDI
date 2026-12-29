@@ -92,7 +92,7 @@ class DoneWaitsForItsMessagesTest {
                 .hasMessageContaining("message 1 waits unacknowledged");
 
         home.workerInbox().acknowledge(scout.id(), 1);
-        Files.writeString(Files.createDirectories(home.home().taskDirectory(SURVEY)).resolve("report.md"), "Brass lamps outlast oil lamps.\n");
+        Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(SURVEY)).resolve("report.md"), "Brass lamps outlast oil lamps.\n");
         Worker reported = report(scout, StatusState.DONE, "The survey is in the report.");
 
         assertThat(reported.lastStatus().report().state()).isEqualTo(StatusState.DONE);
@@ -103,7 +103,7 @@ class DoneWaitsForItsMessagesTest {
         Worker worker = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip(SHELF.value(), "harness", "HRN-8", DeliveryMode.REPORT))
                 .launched()
                 .worker();
-        Files.writeString(home.home().taskDirectory(SHELF).resolve("report.md"), "Moved the shelf; the shelf check passes.\n");
+        Files.writeString(home.workersRoot().taskDirectory(SHELF).resolve("report.md"), "Moved the shelf; the shelf check passes.\n");
         return worker;
     }
 

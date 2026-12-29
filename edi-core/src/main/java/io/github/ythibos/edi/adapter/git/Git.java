@@ -1,17 +1,11 @@
 package io.github.ythibos.edi.adapter.git;
 
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.TreeSet;
-import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -42,15 +36,13 @@ public class Git {
     private static final String IDENTITIES_AND_MESSAGE = "--format=%an <%ae>%x00%cn <%ce>%x00%B";
     private static final String BUILD_FILES = ":(glob)**/pom.xml";
     private static final String BUILD_FILE = "pom.xml";
-    private static final String NESTED_REPOSITORY_MARK = "/";
     private static final String SAME_CHANGE_IN_THE_BASE = "-";
     private static final int CONFLICTS = 1;
     private static final int STATUS_MARKS = 3;
     private static final String LITERAL_PATH = ":(literal)";
-    private static final String FETCH_RECORD = "FETCH_HEAD";
-    private static final String FETCHED_FROM = " of ";
     private static final String ORIGIN = "origin";
     private static final String BRANCHES = "refs/heads/";
+    private static final Path OUTSIDE_ANY_REPOSITORY = Path.of("/");
     private static final Map<String, String> NO_PROMPT_FOR_A_CREDENTIAL = Map.of("GIT_TERMINAL_PROMPT", "0");
 
     private final ExternalPrograms programs;
@@ -88,24 +80,8 @@ public class Git {
         return run(repository, "rev-parse", "--verify", "--quiet", ref + "^{commit}").succeeded();
     }
 
-    public void addWorktreeOnNewBranch(Path clone, Path worktree, BranchName branch, String startPoint) {
-        git(clone, "worktree", "add", "--quiet", "-b", branch.toString(), worktree.toString(), startPoint);
-    }
-
-    public void addWorktreeOnBranch(Path clone, Path worktree, BranchName branch) {
-        git(clone, "worktree", "add", "--quiet", worktree.toString(), branch.toString());
-    }
-
-    public void addWorktreeOnBranchWithoutCheckout(Path clone, Path worktree, BranchName branch) {
-        git(clone, "worktree", "add", "--quiet", "--no-checkout", worktree.toString(), branch.toString());
-    }
-
     public void addWorktreePinnedAt(Path clone, Path worktree, String commit) {
         git(clone, "worktree", "add", "--quiet", "--detach", worktree.toString(), commit);
-    }
-
-    public void indexTheHeadKeepingTheWorkingTree(Path worktree) {
-        git(worktree, "reset", "--quiet");
     }
 
     public String currentBranch(Path worktree) {
@@ -120,18 +96,8 @@ public class Git {
         return status.succeeded() ? Optional.of(PorcelainStatus.checkedOutBranchIn(status.output())) : Optional.empty();
     }
 
-    public void enableWorktreeConfiguration(Path clone) {
-        git(clone, "config", "extensions.worktreeConfig", "true");
-    }
-
-    public void configureWorktree(Path worktree, String key, String value) {
-        git(worktree, "config", "--worktree", key, value);
-    }
-
-    public Set<String> changedFiles(Path worktree, String base) {
-        Set<String> changed = new TreeSet<>(nulSeparated(git(worktree, "diff", "--name-only", "-z", "--no-renames", base + "...HEAD", "--")));
-        changed.addAll(nulSeparated(git(worktree, "ls-files", "-z", "--modified", "--others", "--deleted", "--exclude-standard")));
-        return changed;
+    public Set<String> filesChangedSince(Path repository, String base, String head) {
+        return nulSeparated(git(repository, "diff", "--name-only", "-z", "--no-renames", base + "..." + head, "--"));
     }
 
     public List<String> pathsChangedBetween(Path repository, String base, String head) {
@@ -147,31 +113,16 @@ public class Git {
         return commit.isEmpty() ? Optional.empty() : Optional.of(commit);
     }
 
-    public String headSummary(Path worktree) {
-        return git(worktree, "log", "-1", "--format=%h %s").strip();
-    }
-
-    public int commitsNotOnRemote(Path worktree, String remote) {
-        return Integer.parseInt(git(worktree, "rev-list", "--count", "HEAD", "--not", "--remotes=" + remote).strip());
+    public String summaryOf(Path repository, String commit) {
+        return git(repository, "log", "-1", "--format=%h %s", commit, "--").strip();
     }
 
     public List<String> remotesOf(Path repository) {
         return git(repository, "remote").lines().toList();
     }
 
-    public Optional<Instant> lastFetchFrom(Path worktree, Predicate<String> source) {
-        return Stream.of(Path.of(git(worktree, "rev-parse", "--path-format=absolute", "--git-path", FETCH_RECORD).strip()),
-                commonDirectory(worktree).resolve(FETCH_RECORD))
-                .flatMap(record -> fetchedAt(record, source).stream())
-                .max(Comparator.naturalOrder());
-    }
-
-    public boolean hasUncommittedChanges(Path worktree) {
-        return !git(worktree, "status", "--porcelain", "--untracked-files=normal").isBlank();
-    }
-
-    public void fetchBranchInto(Path checkout, Path worktree, BranchName branch) {
-        git(checkout, "fetch", "--quiet", worktree.toString(), branch + ":" + branch);
+    public void fetchBranchOf(WorkersCopy copy, Path checkout) {
+        git(checkout, "fetch", "--quiet", copy.projectClone().toString(), copy.branchRef() + ":" + BRANCHES + copy.branch());
     }
 
     public String head(Path repository) {
@@ -233,9 +184,9 @@ public class Git {
         return git(repository, "remote", "get-url", "--push", remote).strip();
     }
 
-    public List<AddedLine> buildFileLinesAddedSince(Path worktree, String base) {
-        return UnifiedDiff.addedLines(git(worktree, "diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
-                "--src-prefix=a/", "--dst-prefix=b/", base + "...HEAD", "--", BUILD_FILES));
+    public List<AddedLine> buildFileLinesAddedSince(Path repository, String base, String head) {
+        return UnifiedDiff.addedLines(git(repository, "diff", "--unified=0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+                "--src-prefix=a/", "--dst-prefix=b/", base + "..." + head, "--", BUILD_FILES));
     }
 
     public Reactor reactorAt(Path repository, String revision) {
@@ -256,14 +207,6 @@ public class Git {
 
     public String contentAt(Path repository, String commit, String path) {
         return git(repository, "show", commit + ":" + path);
-    }
-
-    public List<String> uncommittedPaths(Path worktree) {
-        return statusEntries(worktree).stream().filter(path -> !path.endsWith(NESTED_REPOSITORY_MARK)).toList();
-    }
-
-    public List<String> nestedRepositories(Path worktree) {
-        return statusEntries(worktree).stream().filter(path -> path.endsWith(NESTED_REPOSITORY_MARK)).toList();
     }
 
     public List<BranchCommit> commitsBeyond(Path repository, String base, String head) {
@@ -300,13 +243,13 @@ public class Git {
         return merged.succeeded() ? merged.output().lines().findFirst().map(String::strip) : Optional.empty();
     }
 
-    public LocalChange changeSince(Path worktree, String base) {
-        ProgramRun merged = run(worktree, "merge-tree", "--write-tree", base, "HEAD");
+    public LocalChange changeSince(Path repository, String base, String head) {
+        ProgramRun merged = run(repository, "merge-tree", "--write-tree", base, head);
         if (merged.exitCode() == CONFLICTS) {
             throw new ProgramFailure("the branch conflicts with " + base + ", so no scoped patch can be made from it.");
         }
         String tree = merged.outputOfSuccess().lines().findFirst().orElseThrow().strip();
-        return new LocalChange(changedPaths(worktree, base, tree), git(worktree, "diff", "--binary", "--full-index", "--no-color", "--no-ext-diff",
+        return new LocalChange(changedPaths(repository, base, tree), git(repository, "diff", "--binary", "--full-index", "--no-color", "--no-ext-diff",
                 "--no-textconv", "--find-renames", "--src-prefix=a/", "--dst-prefix=b/", base, tree));
     }
 
@@ -321,23 +264,36 @@ public class Git {
         withInput(checkout, patch, "apply", "--whitespace=nowarn").outputOfSuccess();
     }
 
-    public void removeWorktree(Path clone, Path worktree) {
-        git(clone, "worktree", "remove", worktree.toString());
-    }
-
     public void discardWorktree(Path clone, Path worktree) {
         git(clone, "worktree", "remove", "--force", worktree.toString());
     }
 
-    public void deleteBranch(Path clone, BranchName branch) {
-        git(clone, "branch", "--quiet", "-D", branch.toString());
+    public void bindCredentials(Path clone, String urlPrefix, String helper) {
+        bindCredentialsIn(configurationOf(clone), urlPrefix, helper);
     }
 
-    public void bindCredentials(Path clone, String urlPrefix, String helper) {
+    public void bindCredentialsIn(Path configuration, String urlPrefix, String helper) {
         String key = "credential." + urlPrefix + ".helper";
-        run(clone, "config", "--local", "--unset-all", key);
-        git(clone, "config", "--local", "--add", key, "");
-        git(clone, "config", "--local", "--add", key, helper);
+        run(OUTSIDE_ANY_REPOSITORY, "config", "--file", configuration.toString(), "--unset-all", key);
+        addSetting(configuration, key, "");
+        addSetting(configuration, key, helper);
+    }
+
+    public void setIn(Path configuration, String key, String value) {
+        git(OUTSIDE_ANY_REPOSITORY, "config", "--file", configuration.toString(), "--replace-all", key, value);
+    }
+
+    Optional<String> settingIn(Path configuration, String key) {
+        ProgramRun setting = run(OUTSIDE_ANY_REPOSITORY, "config", "--file", configuration.toString(), "--get", key);
+        return setting.succeeded() ? Optional.of(setting.output().strip()) : Optional.empty();
+    }
+
+    void addSetting(Path configuration, String key, String value) {
+        git(OUTSIDE_ANY_REPOSITORY, "config", "--file", configuration.toString(), "--add", key, value);
+    }
+
+    private Path configurationOf(Path clone) {
+        return commonDirectory(clone).resolve("config");
     }
 
     public OutgoingChanges outgoingChanges(Path repository, RevisionRange outgoing) {
@@ -375,46 +331,31 @@ public class Git {
                 "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/", id);
     }
 
-    private List<String> statusEntries(Path worktree) {
-        return nulSeparated(git(worktree, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")).stream()
-                .map(entry -> entry.substring(STATUS_MARKS))
-                .sorted()
-                .toList();
-    }
-
-    private List<ChangedPath> changedPaths(Path worktree, String base, String tree) {
-        return RawDiff.changedPaths(git(worktree, "diff", "--raw", "-z", "--no-abbrev", "--find-renames", base, tree));
+    private List<ChangedPath> changedPaths(Path repository, String base, String tree) {
+        return RawDiff.changedPaths(git(repository, "diff", "--raw", "-z", "--no-abbrev", "--find-renames", base, tree));
     }
 
     private ProgramRun withInput(Path repository, String input, String... arguments) {
         return programs.run(ProgramCall.of(Program.GIT, null, repository, commandLineOf(arguments)).withInput(input));
     }
 
-    private static Optional<Instant> fetchedAt(Path record, Predicate<String> source) {
-        try {
-            return Files.readAllLines(record).stream().map(Git::fetchedSourceOf).anyMatch(source)
-                    ? Optional.of(Files.getLastModifiedTime(record).toInstant())
-                    : Optional.empty();
-        } catch (IOException unreadable) {
-            return Optional.empty();
-        }
+    ProgramRun withVariables(Path directory, Map<String, String> variables, String... arguments) {
+        return programs.run(ProgramCall.of(Program.GIT, null, directory, commandLineOf(arguments)).withVariables(variables));
     }
 
-    private static String fetchedSourceOf(String fetched) {
-        String described = fetched.substring(fetched.lastIndexOf('\t') + 1);
-        int source = described.lastIndexOf(FETCHED_FROM);
-        return source < 0 ? described : described.substring(source + FETCHED_FROM.length());
+    ProgramRun withInput(Path directory, String input, Map<String, String> variables, String... arguments) {
+        return programs.run(ProgramCall.of(Program.GIT, null, directory, commandLineOf(arguments)).withVariables(variables).withInput(input));
     }
 
-    private static Set<String> nulSeparated(String output) {
+    static Set<String> nulSeparated(String output) {
         return Stream.of(output.split(NUL)).filter(path -> !path.isEmpty()).collect(Collectors.toSet());
     }
 
-    private String git(Path repository, String... arguments) {
+    String git(Path repository, String... arguments) {
         return run(repository, arguments).outputOfSuccess();
     }
 
-    private ProgramRun run(Path repository, String... arguments) {
+    ProgramRun run(Path repository, String... arguments) {
         return programs.run(Program.GIT, repository, commandLineOf(arguments));
     }
 

@@ -237,6 +237,6 @@ class RetireFinishedWorkTest {
     }
 
     private Path report() {
-        return home.home().taskDirectory(CAVES).resolve("report.md");
+        return home.workersRoot().taskDirectory(CAVES).resolve("report.md");
     }
 }

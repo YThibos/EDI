@@ -9,9 +9,9 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.home.DispatchRulesFile;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
@@ -41,7 +41,7 @@ import io.github.ythibos.edi.domain.task.Wait;
 @Service
 public class TakeTaskItself {
 
-    private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final TaskStore tasks;
     private final DispatchStore dispatches;
     private final PrimaryTaskStore primaryTasks;
@@ -57,10 +57,10 @@ public class TakeTaskItself {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public TakeTaskItself(EdiHome home, TaskStore tasks, DispatchStore dispatches, PrimaryTaskStore primaryTasks, ProjectRegistry registry,
+    public TakeTaskItself(WorkersRoot workersRoot, TaskStore tasks, DispatchStore dispatches, PrimaryTaskStore primaryTasks, ProjectRegistry registry,
             MachineProfile machine, DispatchRulesFile rulesFile, TaskBranches branches, WorkerPlaces places, CloneRefreshes refreshes, IsolatedCopies copies,
             CaptainsWordEvidence captainsWord, TaskStages stages, Clock clock, TransactionTemplate transaction) {
-        this.home = home;
+        this.workersRoot = workersRoot;
         this.tasks = tasks;
         this.dispatches = dispatches;
         this.primaryTasks = primaryTasks;
@@ -85,7 +85,7 @@ public class TakeTaskItself {
         Path copy = copies.prepare(taking.project(), task, taking.dispatch().branch(), taking.base());
         prepareTheTaskDirectoryOf(task);
         transaction.executeWithoutResult(_ -> recordTheTaking(taking, actor));
-        return new TakenTask(task, taking.dispatch().branch(), copy, home.taskDirectory(task));
+        return new TakenTask(task, taking.dispatch().branch(), copy, workersRoot.taskDirectory(task));
     }
 
     private Taking taking(TaskId id, CategoryId category) {
@@ -114,7 +114,7 @@ public class TakeTaskItself {
 
     private void prepareTheTaskDirectoryOf(TaskId task) {
         try {
-            Files.createDirectories(home.taskDirectory(task));
+            Files.createDirectories(workersRoot.taskDirectory(task));
         } catch (IOException unwritable) {
             throw new UncheckedIOException(unwritable);
         }

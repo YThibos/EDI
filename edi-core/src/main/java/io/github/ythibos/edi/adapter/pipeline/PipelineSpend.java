@@ -8,7 +8,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.Optional;
 
-import io.github.ythibos.edi.domain.branch.BranchName;
+import io.github.ythibos.edi.application.port.Pipeline.ValidatedBranch;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 
 final class PipelineSpend {
@@ -21,18 +21,18 @@ final class PipelineSpend {
             from agent_invocations invocation
             join runs run on run.id = invocation.run_id
             join repos repository on repository.id = run.repo_id
-            where repository.working_path = ? and run.branch = ?""";
+            where repository.working_path in (?, ?) and run.branch = ?""";
 
     private PipelineSpend() {
     }
 
-    static Optional<TokenUsage> recordedIn(Path stateDatabase, Path projectClone, BranchName branch) {
+    static Optional<TokenUsage> recordedIn(Path stateDatabase, ValidatedBranch branch) {
         if (!Files.isRegularFile(stateDatabase)) {
             return Optional.empty();
         }
         try (Connection database = PipelineState.readOnly(stateDatabase);
                 PreparedStatement query = database.prepareStatement(INVOCATIONS_ON_A_BRANCH)) {
-            PipelineState.bindTheBranch(query, projectClone, branch);
+            PipelineState.bindTheBranch(query, branch);
             return spendOf(query);
         } catch (SQLException unreadable) {
             return Optional.empty();

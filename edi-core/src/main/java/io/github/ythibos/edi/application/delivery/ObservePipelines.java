@@ -87,7 +87,7 @@ public class ObservePipelines {
 
     private void observe(Workplace workplace) {
         try {
-            pipeline.latestRunOf(workplace.worktree(), workplace.dispatch().branch()).ifPresent(latest -> observed(workplace, latest));
+            pipeline.latestRunOf(workplace.validatedBranch()).ifPresent(latest -> observed(workplace, latest));
         } catch (ProgramFailure unreadable) {
             LOG.warn("The pipeline of {} could not be read: {}", workplace.task().id(), unreadable.getMessage());
         }

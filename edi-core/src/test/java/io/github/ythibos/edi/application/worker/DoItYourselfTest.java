@@ -95,7 +95,7 @@ class DoItYourselfTest {
                 new ToolCall("Bash", "grep -rn lamp " + clone + " > " + directory.resolve("found.txt"), null, directory),
                 new ToolCall("Write", null, directory.resolve("notes.txt").toString(), clone),
                 new ToolCall("Edit", null, home.home().root().resolve("memory").resolve("captain.md").toString(), clone),
-                new ToolCall("Write", null, home.home().taskDirectory(LAMP).resolve("report.md").toString(), clone))) {
+                new ToolCall("Write", null, home.workersRoot().taskDirectory(LAMP).resolve("report.md").toString(), clone))) {
             assertThat(guarded(call, session)).as(call.toString()).isEqualTo(HookAnswer.PROCEED);
         }
         assertThat(firings()).isEmpty();
@@ -111,7 +111,7 @@ class DoItYourselfTest {
         saidToDoItself(session, LAMP, 1);
         TakenTask taken = taken(session, LAMP);
 
-        assertThat(taken.copy()).isEqualTo(home.home().worktreeOf(HARNESS, LAMP)).isDirectory();
+        assertThat(taken.copy()).isEqualTo(home.workersRoot().copyOf(HARNESS, LAMP)).isDirectory();
         assertThat(FixtureRepository.at(taken.copy()).run("branch", "--show-current").strip()).isEqualTo("feature/HRN-3");
         assertThat(FixtureRepository.at(taken.copy()).run("config", "core.hooksPath").strip()).isNotEmpty();
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.WORKING);
@@ -131,7 +131,7 @@ class DoItYourselfTest {
         CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
         saidToDoItself(session, LAMP, 1);
         Path lampsCopy = taken(session, LAMP).copy();
-        Path doorsCopy = home.home().worktreeOf(HARNESS, DOOR);
+        Path doorsCopy = home.workersRoot().copyOf(HARNESS, DOOR);
 
         assertThatThrownBy(() -> taken(session, DOOR)).isInstanceOf(Refusal.class).hasMessageContaining("fit-door");
         assertThat(guarded(new ToolCall("Write", null, doorsCopy.resolve("door.txt").toString(), doorsCopy), session).reason())
@@ -147,12 +147,12 @@ class DoItYourselfTest {
         CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
         saidToDoItself(session, LAMP, 1);
         taken(session, LAMP);
-        String doorsCopy = "worktrees/harness/" + DOOR.value() + "/door.txt";
+        String doorsCopy = "workers/copies/harness/" + DOOR.value() + "/door.txt";
 
         for (String home : List.of("$EDI_HOME/", "${EDI_HOME}/")) {
             assertThat(guarded(new ToolCall("Bash", "echo lit > " + home + doorsCopy, null, directory), session).reason()).as(home)
                     .startsWith(REFUSED + "the isolated copy of fit-door" + RULE);
-            assertThat(guarded(new ToolCall("Bash", "echo lit > " + home + "worktrees/harness/" + LAMP.value() + "/lamp.txt", null, directory), session))
+            assertThat(guarded(new ToolCall("Bash", "echo lit > " + home + "workers/copies/harness/" + LAMP.value() + "/lamp.txt", null, directory), session))
                     .as(home).isEqualTo(HookAnswer.PROCEED);
         }
     }
@@ -273,14 +273,14 @@ class DoItYourselfTest {
 
         assertThatThrownBy(() -> taken(session, LAMP)).isInstanceOf(Refusal.class).hasMessageContaining("I validate its project");
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.QUEUED);
-        assertThat(home.home().worktreeOf(HARNESS, LAMP)).doesNotExist();
+        assertThat(home.workersRoot().copyOf(HARNESS, LAMP)).doesNotExist();
     }
 
     @Test
     void letsThePrimaryRepairARegistryItCannotReadAndStillGuardsTheCopiesOfTasks() throws IOException {
         CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
         Files.writeString(home.home().projectRegistry(), "projects: [ { name: harness\n");
-        Path doorsCopy = home.home().worktreeOf(HARNESS, DOOR);
+        Path doorsCopy = home.workersRoot().copyOf(HARNESS, DOOR);
 
         assertThat(guarded(new ToolCall("Read", null, clone.resolve("README.md").toString(), clone), session)).isEqualTo(HookAnswer.PROCEED);
         assertThat(guarded(new ToolCall("Edit", null, home.home().projectRegistry().toString(), directory), session)).isEqualTo(HookAnswer.PROCEED);

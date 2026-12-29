@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.git.Git;
+import io.github.ythibos.edi.adapter.git.WorkersCopies;
 import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.application.port.Clock;
@@ -31,12 +32,14 @@ public class CaptainCheckouts {
     private static final String PATCH_FILE = "change.patch";
 
     private final Git git;
+    private final WorkersCopies copies;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public CaptainCheckouts(Git git, EventLog events, Clock clock, TransactionTemplate transaction) {
+    public CaptainCheckouts(Git git, WorkersCopies copies, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.git = git;
+        this.copies = copies;
         this.events = events;
         this.clock = clock;
         this.transaction = transaction;
@@ -56,15 +59,15 @@ public class CaptainCheckouts {
             return branchNotDelivered(workplace, workplace.project().project().name() + " names no captainCheckout in the project registry");
         }
         try {
-            git.fetchBranchInto(checkout, workplace.worktree(), workplace.dispatch().branch());
-            return branchArrivedIn(checkout, workplace);
+            String head = copies.headOf(workplace.copy());
+            git.fetchBranchOf(workplace.copy(), checkout);
+            return branchArrivedIn(checkout, workplace, head);
         } catch (ProgramFailure refused) {
             return branchNotDelivered(workplace, refused.getMessage());
         }
     }
 
-    private DomainEvent branchArrivedIn(Path checkout, Workplace workplace) {
-        String head = git.head(workplace.worktree());
+    private DomainEvent branchArrivedIn(Path checkout, Workplace workplace, String head) {
         Optional<String> delivered = git.commitAt(checkout, "refs/heads/" + workplace.dispatch().branch());
         if (delivered.filter(head::equals).isEmpty()) {
             return branchNotDelivered(workplace, "the captain's checkout holds " + delivered.orElse("no " + workplace.dispatch().branch())
@@ -84,7 +87,7 @@ public class CaptainCheckouts {
         }
         try {
             git.fetchOrigin(workplace.project().projectClone());
-            LocalChange change = git.changeSince(workplace.worktree(), workplace.baseRef());
+            LocalChange change = git.changeSince(workplace.project().projectClone(), workplace.baseRef(), copies.headOf(workplace.copy()));
             Path patch = written(workplace.taskDirectory().resolve(PATCH_FILE), change.patch());
             return reasonNotToApply(change, checkout, patch)
                     .map(because -> changeNotApplied(workplace, because))

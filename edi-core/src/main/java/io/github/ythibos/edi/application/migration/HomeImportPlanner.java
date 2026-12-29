@@ -44,7 +44,7 @@ public class HomeImportPlanner {
     private static final String CRAFT_RULES = "memory/craft-rules.md";
     private static final String TASK_FOLDERS = "data/tasks/";
     private static final String OLD_FOLDER_LINK = "/firstofficer";
-    private static final String OLD_FOLDER_TARGET = "../../archive/firstofficer/tasks/";
+    private static final String OLD_FOLDER_TARGET = "data/archive/firstofficer/tasks/";
     private static final String ORIGIN = "origin";
 
     private final EdiHome home;

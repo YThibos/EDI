@@ -240,7 +240,7 @@ class SupervisionAndRecoveryTest {
             Worker lamp = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
             WorkerFixtures.dispatchedShip(home, "tune-horn", "HRN-4");
             WorkerFixtures.dispatchedShip(home, "ring-bell", "HRN-5");
-            FixtureRepository copy = FixtureRepository.at(home.home().worktreeOf(new ProjectName("harness"), lamp.id().task()));
+            FixtureRepository copy = FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), lamp.id().task()));
             copy.write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
             MergeRequestView draft = WorkerFixtures.opensTheDraftOf(home, lamp);
             home.runtime().restartTheServer();
@@ -310,7 +310,7 @@ class SupervisionAndRecoveryTest {
             home.relaunchWorker().relaunch(task, Actor.PRIMARY);
 
             Launch relaunch = home.runtime().lastLaunch();
-            assertThat(relaunch.worktree()).isEqualTo(recordedCopy).isEqualTo(home.home().root().resolve("worktrees/harness/fit-lamp"));
+            assertThat(relaunch.worktree()).isEqualTo(recordedCopy).isEqualTo(home.workersRoot().copies().resolve("harness/fit-lamp"));
             assertThat(relaunch.session()).isEqualTo(lamp.session());
             assertThat(relaunch.resumesTheSession()).isTrue();
             assertThat(relaunch.firstPrompt()).startsWith("\u2063EDI_OP: resumed after its tmux server is gone: your copy is on feature/HRN-3 at ");
@@ -423,7 +423,7 @@ class SupervisionAndRecoveryTest {
             TestHome home = WorkerFixtures.homeWithProjects(directory);
             FixtureRepository upstream = FixtureRepository.at(directory.resolve("upstream/harness"));
             Worker lamp = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
-            FixtureRepository copy = FixtureRepository.at(home.home().worktreeOf(new ProjectName("harness"), new TaskId("fit-lamp")));
+            FixtureRepository copy = FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), new TaskId("fit-lamp")));
             copy.write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
             MergeRequestView draft = WorkerFixtures.opensTheDraftOf(home, lamp);
             home.recordStatus().report(lamp.id(), StatusState.DONE, null, null, draft.address().url());

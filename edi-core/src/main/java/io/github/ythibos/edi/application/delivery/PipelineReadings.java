@@ -35,14 +35,14 @@ public class PipelineReadings {
         if (validatedByEdi(workplace)) {
             return Optional.of(reviewsOfRecord(workplace).stream().map(Reviewer::tokens).reduce(TokenUsage.NONE, TokenUsage::plus));
         }
-        return pipeline.tokensSpentOn(workplace.project().projectClone(), workplace.dispatch().branch());
+        return pipeline.tokensSpentOn(workplace.validatedBranch());
     }
 
     public PipelineReview reviewOf(Workplace workplace) {
         if (validatedByEdi(workplace)) {
             return reviewOfRecord(reviewsOfRecord(workplace).stream().filter(Reviewer::reported).toList());
         }
-        return pipeline.reviewOf(workplace.project().projectClone(), workplace.dispatch().branch()).orElse(PipelineReview.unknown());
+        return pipeline.reviewOf(workplace.validatedBranch()).orElse(PipelineReview.unknown());
     }
 
     private static boolean validatedByEdi(Workplace workplace) {

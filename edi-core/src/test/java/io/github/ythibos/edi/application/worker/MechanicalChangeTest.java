@@ -84,7 +84,7 @@ class MechanicalChangeTest {
         assertThat(handedOver.category()).isEqualTo(CategoryId.IMPLEMENTATION);
         assertThat(handedOver.route().model()).isEqualTo(new ModelId("claude-sonnet-5-5"));
         assertThat(home.eventTypesOf(TASK)).containsSubsequence("MechanicalChangeRefused", "WorkerRetired", "TaskDispatched");
-        assertThat(Files.readString(home.home().taskDirectory(TASK).resolve("brief.md")))
+        assertThat(Files.readString(home.workersRoot().taskDirectory(TASK).resolve("brief.md")))
                 .contains("A mechanical worker's done was refused: the change touches [src/Horn.java], which the brief did not name.");
     }
 
@@ -103,7 +103,7 @@ class MechanicalChangeTest {
         home.checkMechanicalChange().check(worker.id());
 
         assertThat(home.workers().get(worker.id()).orElseThrow().doneCheck()).isEqualTo(DoneCheck.REFUSED);
-        assertThat(Files.readString(home.home().taskDirectory(TASK).resolve("mechanical-verify.log"))).contains("the build broke");
+        assertThat(Files.readString(home.workersRoot().taskDirectory(TASK).resolve("mechanical-verify.log"))).contains("the build broke");
         assertThat(home.workers().get(new WorkerId(TASK, 2))).isPresent();
     }
 
@@ -116,7 +116,7 @@ class MechanicalChangeTest {
         assertThat(home.workers().get(worker.id()).orElseThrow().doneCheck()).isEqualTo(DoneCheck.REFUSED);
         assertThat(home.workers().get(new WorkerId(TASK, 2)).orElseThrow().category()).isEqualTo(CategoryId.IMPLEMENTATION);
         assertThat(home.eventTypesOf(TASK)).containsSubsequence("MechanicalChangeRefused", "WorkerRetired", "TaskDispatched");
-        assertThat(Files.readString(home.home().taskDirectory(TASK).resolve("brief.md")))
+        assertThat(Files.readString(home.workersRoot().taskDirectory(TASK).resolve("brief.md")))
                 .contains("A mechanical worker's done was refused: the change touches none of [src/Lamp.java], the files the brief named.");
     }
 
@@ -130,9 +130,9 @@ class MechanicalChangeTest {
         assertThat(home.workers().get(worker.id()).orElseThrow().doneCheck()).isEqualTo(DoneCheck.REFUSED);
         assertThat(home.workers().get(new WorkerId(TASK, 2)).orElseThrow().category()).isEqualTo(CategoryId.IMPLEMENTATION);
         assertThat(home.eventTypesOf(TASK)).containsSubsequence("MechanicalChangeRefused", "WorkerRetired", "TaskDispatched");
-        assertThat(Files.readString(home.home().taskDirectory(TASK).resolve("brief.md")))
+        assertThat(Files.readString(home.workersRoot().taskDirectory(TASK).resolve("brief.md")))
                 .contains("A mechanical worker's done was refused: its done's claims do not hold: message 1 waits unacknowledged.");
-        assertThat(home.home().taskDirectory(TASK).resolve("mechanical-verify.log")).doesNotExist();
+        assertThat(home.workersRoot().taskDirectory(TASK).resolve("mechanical-verify.log")).doesNotExist();
         assertThat(home.tasks().get(TASK).stage()).isEqualTo(TaskStage.WORKING);
     }
 

@@ -41,7 +41,7 @@ The store, the ledger, the memory and the state hold decisions, task texts and t
 
 - Good: decision records, tests and examples use invented names, and the same tests prove both machines in every build.
 - Bad: setting up a machine needs the EDI home's configuration, which the repository cannot ship, and the selection code is hand-written.
-- Bad: the permissions keep other users of the machine out, and nothing more: every process the captain runs, workers included, reads the home as before; the projects' copies under `worktrees` keep their modes, closed only by the home's own; and on a file system without POSIX permissions nothing is changed.
+- Bad: the permissions keep other users of the machine out, and nothing more: every process the captain runs, workers included, reads the home as before; the isolated copies lie outside the home and keep their own modes ([isolated-copies](isolated-copies.md)); and on a file system without POSIX permissions nothing is changed.
 - Bad: the core's tests run twice, which adds about forty seconds to `./mvnw verify`.
 
 ## When to revisit
@@ -56,3 +56,4 @@ When native images can evaluate conditions at runtime, or a third machine profil
 - 30/10/2026: the store and the state files were created readable by every user, so the home is kept for its owner alone, repaired at each start (EDI-129).
 - 10/11/2026: a project can run on a second Claude login, whose directory is a machine fact in the machine profile, and the laptop fixture profile carries one (EDI-253).
 - 23/12/2026: a machine can have a worker user, which is a machine fact named in the machine profile (EDI-316).
+- 29/12/2026: the machine profile names where the isolated copies and task directories lie, under `workers.directory` (EDI-317).

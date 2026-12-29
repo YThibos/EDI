@@ -15,8 +15,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.git.Git;
+import io.github.ythibos.edi.adapter.git.WorkersCopies;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
@@ -55,7 +56,8 @@ public class StartValidation {
     private final ValidationStore validations;
     private final EventLog events;
     private final Git git;
-    private final EdiHome home;
+    private final WorkersCopies copies;
+    private final WorkersRoot workersRoot;
     private final ValidationQueue queue;
     private final ReviewScopes reviewScopes;
     private final FinishedStages finishedStages;
@@ -64,7 +66,8 @@ public class StartValidation {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public StartValidation(WorkerContext context, DeliveryStore deliveries, ValidationStore validations, EventLog events, Git git, EdiHome home,
+    public StartValidation(WorkerContext context, DeliveryStore deliveries, ValidationStore validations, EventLog events, Git git,
+            WorkersCopies copies, WorkersRoot workersRoot, 
             ValidationQueue queue, ReviewScopes reviewScopes, FinishedStages finishedStages, TargetMoves targetMoves, HandoverStages handovers,
             Clock clock, TransactionTemplate transaction) {
         this.context = context;
@@ -72,7 +75,8 @@ public class StartValidation {
         this.validations = validations;
         this.events = events;
         this.git = git;
-        this.home = home;
+        this.copies = copies;
+        this.workersRoot = workersRoot;
         this.queue = queue;
         this.reviewScopes = reviewScopes;
         this.finishedStages = finishedStages;
@@ -87,7 +91,7 @@ public class StartValidation {
         ValidationRole role = workplace.project().validation().roleOfEdisValidations().orElseThrow(() -> new Refusal(Rule.VALIDATED_BY_EDI,
                 workplace.project().project().name() + " is validated by no-mistakes; I validate it once its registry entry sets validation: shadow"
                         + " or edi."));
-        return validate(workplace, git.head(workplace.worktree()), role, actor);
+        return validate(workplace, copies.headOf(workplace.copy()), role, actor);
     }
 
     public void shadow(Workplace workplace, PipelineRun run) {
@@ -95,6 +99,7 @@ public class StartValidation {
             return;
         }
         try {
+            copies.headOf(workplace.copy());
             validate(workplace, run.headCommit(), ValidationRole.SHADOW, Actor.CORE);
         } catch (RuntimeException refused) {
             LOG.warn("No shadow validation of {} at {}: {}", workplace.task().id(), run.headCommit(), refused.getMessage());
@@ -213,7 +218,7 @@ public class StartValidation {
     }
 
     private List<CommandEvidence> plannedEvidence(Workplace workplace, Validation validation) {
-        Path logs = home.validationDirectory(validation.task(), validation.id());
+        Path logs = workersRoot.validationDirectory(validation.task(), validation.id());
         return workplace.project().verifyPlan().commands(validation).stream()
                 .map(command -> CommandEvidence.planned(command, logs.resolve(command.check().logFile()).toString()))
                 .toList();

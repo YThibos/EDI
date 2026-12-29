@@ -33,18 +33,21 @@ public class PublishCheck {
     private final Git git;
     private final Gitleaks gitleaks;
     private final PublicationTargets targets;
+    private final ReadOutgoingWork outgoingWork;
 
-    public PublishCheck(EdiHome home, Git git, Gitleaks gitleaks, PublicationTargets targets) {
+    public PublishCheck(EdiHome home, Git git, Gitleaks gitleaks, PublicationTargets targets, ReadOutgoingWork outgoingWork) {
         this.home = home;
         this.git = git;
         this.gitleaks = gitleaks;
         this.targets = targets;
+        this.outgoingWork = outgoingWork;
     }
 
     public PublishVerdict checkPush(Path repository, RevisionRange outgoing, String remoteUrl) {
-        OutgoingChanges changes = git.outgoingChanges(repository, outgoing);
-        targets.requireRegistered(repository, remoteUrl, changes);
-        return verdictOn(repository, outgoing, changes);
+        OutgoingWork work = outgoingWork.in(repository, outgoing);
+        OutgoingChanges changes = git.outgoingChanges(work.repository(), work.outgoing());
+        targets.requireRegistered(work.repository(), remoteUrl, changes);
+        return verdictOn(work, changes);
     }
 
     public void requireACleanPush(Path repository, RevisionRange outgoing, String remoteUrl, String pushed) {
@@ -68,15 +71,17 @@ public class PublishCheck {
     }
 
     public PublishVerdict check(Path repository, RevisionRange outgoing) {
-        return verdictOn(repository, outgoing, git.outgoingChanges(repository, outgoing));
+        OutgoingWork work = outgoingWork.in(repository, outgoing);
+        return verdictOn(work, git.outgoingChanges(work.repository(), work.outgoing()));
     }
 
-    private PublishVerdict verdictOn(Path repository, RevisionRange outgoing, OutgoingChanges changes) {
+    private PublishVerdict verdictOn(OutgoingWork work, OutgoingChanges changes) {
+        Path repository = work.repository();
         DenyList denyList = denyList();
         VocabularyCheck vocabularyCheck = vocabularyCheckOf(repository);
         return PublishVerdict.of(
                         vocabularyCheck,
-                        gitleaks.secretsIn(repository, outgoing),
+                        gitleaks.secretsIn(repository, work.outgoing()),
                         denyList.sparing(targets.ownNamesOf(repository)).findIn(changes),
                         personalPathsOf(repository).findIn(changes),
                         SnapshotVersions.findIn(changes, commit -> git.reactorAt(repository, commit)),

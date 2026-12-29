@@ -7,7 +7,7 @@
 Branches carry a work key and every commit subject starts with it (I-08, I-10).
 On the work laptop the key is a JIRA ticket, while the private desktop and EDI itself have no external tracker.
 Branches are `feature|chore|research/<KEY>-<n>`, never `fm/` or `edi/`, and the old harness once branched a project on `fm/` because a per-project setting was missing.
-The captain splits one ticket's work into several tasks on its key, and git refuses to put a second worktree on a branch another worktree holds, so the second dispatch on a key failed.
+The captain splits one ticket's work into several tasks on its key, and two tasks on one branch would each push over the other's commits.
 
 ## Decision
 
@@ -45,7 +45,7 @@ A follow-up number keeps I-08's kind and key at the front of the name, and the s
 
 - Good: one branch and commit convention everywhere, and AT-08 holds for every registered project.
 - Bad: EDI owns a key sequence per prefix, two projects sharing a prefix share its sequence, and a ship whose nature differs from its category's branch kind needs another category.
-- Bad: a branch made outside EDI under the name a follow-up would take is reused by that dispatch, which starts from its commits instead of the fresh `origin/<base>`, or fails when another worktree holds it.
+- Bad: a branch made outside EDI under the name a follow-up would take is reused by that dispatch, which starts from its commits instead of the fresh `origin/<base>`.
 
 ## When to revisit
 

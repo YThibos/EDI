@@ -13,7 +13,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.TaskStore;
@@ -37,7 +37,7 @@ public class ResearchBeforeImplementation {
 
     private static final String REPORT_FILE = "report.md";
 
-    private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final TaskStore tasks;
     private final DispatchStore dispatches;
     private final UnplannedShipStore unplannedShips;
@@ -45,9 +45,9 @@ public class ResearchBeforeImplementation {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public ResearchBeforeImplementation(EdiHome home, TaskStore tasks, DispatchStore dispatches, UnplannedShipStore unplannedShips, EventLog events,
+    public ResearchBeforeImplementation(WorkersRoot workersRoot, TaskStore tasks, DispatchStore dispatches, UnplannedShipStore unplannedShips, EventLog events,
             Clock clock, TransactionTemplate transaction) {
-        this.home = home;
+        this.workersRoot = workersRoot;
         this.tasks = tasks;
         this.dispatches = dispatches;
         this.unplannedShips = unplannedShips;
@@ -125,6 +125,6 @@ public class ResearchBeforeImplementation {
     }
 
     private Path reportOf(TaskId research) {
-        return home.taskDirectory(research).resolve(REPORT_FILE);
+        return workersRoot.taskDirectory(research).resolve(REPORT_FILE);
     }
 }

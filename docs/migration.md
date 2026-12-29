@@ -24,5 +24,5 @@ The dry run lists every such file, every section of the old memory with the file
 
 Adoption reads the task from the old home whose clone the copy belongs to, or from the home `--from` names, and needs the old copy on the task's branch.
 While a process still works in the old copy, adoption registers it in place and EDI launches no worker in it.
-Once nothing works there, adopting again, or adopting the first time, moves the copy with its uncommitted work under `$EDI_HOME/worktrees/` as a copy of the project's clone in the EDI home.
+Once nothing works there, adopting again, or adopting the first time, moves the copy with its uncommitted work into the workers' root ([configuration](configuration.md#the-workers-root)) as an isolated copy of the project.
 It carries the session's transcript beside the copy, so the task's first dispatch resumes the session there.

@@ -60,7 +60,7 @@ class ScoutDeliveryTest {
     }
 
     private Path report() {
-        return home.home().taskDirectory(CAVES).resolve("report.md");
+        return home.workersRoot().taskDirectory(CAVES).resolve("report.md");
     }
 
     private Worker done(DispatchOutcome dispatched) {

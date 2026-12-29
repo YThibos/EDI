@@ -309,7 +309,7 @@ class ValidationsTest {
     }
 
     private Path copyOf(TaskId task) {
-        return home.home().worktreeOf(HARNESS, task);
+        return home.workersRoot().copyOf(HARNESS, task);
     }
 
     private String committed(TaskId task, String file, String subject) throws IOException {

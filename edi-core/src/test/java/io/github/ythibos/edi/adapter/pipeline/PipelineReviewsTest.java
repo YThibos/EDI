@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sqlite.SQLiteDataSource;
 
+import io.github.ythibos.edi.application.port.Pipeline.ValidatedBranch;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
@@ -30,19 +31,21 @@ class PipelineReviewsTest {
 
     private Path state;
     private Path clone;
+    private Path copy;
 
     @BeforeEach
     void createThePipelineState() throws IOException, SQLException {
         state = directory.resolve("state.sqlite");
         clone = Files.createDirectories(directory.resolve("projects/harness"));
+        copy = Files.createDirectories(directory.resolve("copies/harness/fit-lamp"));
         execute("""
                 create table repos (id text primary key, working_path text not null unique);
                 create table runs (id text primary key, repo_id text not null, branch text not null, head_sha text not null);
                 create table step_results (id text primary key, run_id text not null, step_name text not null);
                 create table step_rounds (id text primary key, step_result_id text not null, round integer not null, findings_json text,
                     created_at integer not null, reviewed_head_sha text);
-                insert into repos values ('repo', '%s'), ('other', '/elsewhere');
-                insert into runs values ('run-1', 'repo', 'feature/HRN-3', '1111'), ('run-2', 'repo', 'feature/HRN-3', '2222'),
+                insert into repos values ('repo', '%s'), ('copy', '%s'), ('other', '/elsewhere');
+                insert into runs values ('run-1', 'repo', 'feature/HRN-3', '1111'), ('run-2', 'copy', 'feature/HRN-3', '2222'),
                     ('run-3', 'other', 'feature/HRN-3', '3333');
                 insert into step_results values ('r1', 'run-1', 'review'), ('t1', 'run-1', 'test'), ('r2', 'run-2', 'review'), ('r3', 'run-3', 'review');
                 insert into step_rounds values
@@ -52,29 +55,29 @@ class PipelineReviewsTest {
                     ('c', 't1', 1, '{"findings":[{"id":"test-1"}]}', 10, null),
                     ('d', 'r2', 1, '{"findings":null}', 30, null),
                     ('e', 'r3', 1, '{"findings":[{"id":"x"},{"id":"y"},{"id":"z"}]}', 40, '3333');
-                """.formatted(clone.toRealPath()));
+                """.formatted(clone.toRealPath(), copy.toRealPath()));
     }
 
     @Test
     void countsTheReviewRoundsAndTheFindingsOfEachFirstReview() {
-        assertThat(PipelineReviews.recordedIn(state, clone, BRANCH, JSON)).contains(new PipelineReview(3, 2));
+        assertThat(PipelineReviews.recordedIn(state, validated(BRANCH), JSON)).contains(new PipelineReview(3, 2));
     }
 
     @Test
     void keepsTheReviewUnknownWhenThePipelineNeverReviewedTheBranchOrItsStateCannotBeRead() {
-        assertThat(PipelineReviews.recordedIn(state, clone, BranchName.parse("feature/HRN-9"), JSON)).isEmpty();
-        assertThat(PipelineReviews.recordedIn(directory.resolve("absent.sqlite"), clone, BRANCH, JSON)).isEmpty();
+        assertThat(PipelineReviews.recordedIn(state, validated(BranchName.parse("feature/HRN-9")), JSON)).isEmpty();
+        assertThat(PipelineReviews.recordedIn(directory.resolve("absent.sqlite"), validated(BRANCH), JSON)).isEmpty();
     }
 
     @Test
     void readsTheFindingsOfTheReviewOfAHeadWhereThePipelineReviewedIt() {
-        assertThat(PipelineReviews.findingsAt(state, clone, BRANCH, "1111", JSON)).contains(List.of(
+        assertThat(PipelineReviews.findingsAt(state, validated(BRANCH), "1111", JSON)).contains(List.of(
                 new PipelineFinding("warning", "src/Lamp.java", 12, "Dim.", "auto-fix"),
                 new PipelineFinding(null, null, null, "Which lamp?", null)));
-        assertThat(PipelineReviews.findingsAt(state, clone, BRANCH, "1112", JSON)).hasValueSatisfying(findings -> assertThat(findings).hasSize(1));
-        assertThat(PipelineReviews.findingsAt(state, clone, BRANCH, "2222", JSON)).contains(List.of());
-        assertThat(PipelineReviews.findingsAt(state, clone, BRANCH, "3333", JSON)).isEmpty();
-        assertThat(PipelineReviews.findingsAt(directory.resolve("absent.sqlite"), clone, BRANCH, "1111", JSON)).isEmpty();
+        assertThat(PipelineReviews.findingsAt(state, validated(BRANCH), "1112", JSON)).hasValueSatisfying(findings -> assertThat(findings).hasSize(1));
+        assertThat(PipelineReviews.findingsAt(state, validated(BRANCH), "2222", JSON)).contains(List.of());
+        assertThat(PipelineReviews.findingsAt(state, validated(BRANCH), "3333", JSON)).isEmpty();
+        assertThat(PipelineReviews.findingsAt(directory.resolve("absent.sqlite"), validated(BRANCH), "1111", JSON)).isEmpty();
     }
 
     private void execute(String statements) throws SQLException {
@@ -87,5 +90,9 @@ class PipelineReviewsTest {
                 }
             }
         }
+    }
+
+    private ValidatedBranch validated(BranchName branch) {
+        return new ValidatedBranch(copy, clone, branch);
     }
 }

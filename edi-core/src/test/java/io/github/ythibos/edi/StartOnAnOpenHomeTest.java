@@ -46,6 +46,7 @@ class StartOnAnOpenHomeTest {
     @DynamicPropertySource
     static void useTheOpenHome(DynamicPropertyRegistry properties) {
         properties.add("edi.home", () -> home.toString());
+        properties.add("edi.workers.directory", () -> home.resolve("workers").toString());
     }
 
     @Test

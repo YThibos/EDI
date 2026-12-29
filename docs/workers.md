@@ -24,7 +24,7 @@ edi inbox                                           # a worker reading its messa
 edi inbox ack 1
 ```
 
-The worker's copy is `$EDI_HOME/worktrees/<project>/<task-id>`, its brief and report are in `$EDI_HOME/data/tasks/<task-id>/`, and its tmux window is `<task-id>` in session `workers` on `tmux -L edi`.
+The worker's copy is `copies/<project>/<task-id>` in the workers' root ([configuration](configuration.md#the-workers-root)), its brief and report are in `$EDI_HOME/data/tasks/<task-id>/`, and its tmux window is `<task-id>` in session `workers` on `tmux -L edi`.
 
 ## Reporting and steering
 

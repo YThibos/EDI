@@ -107,7 +107,7 @@ class TaskLinksQueryTest {
         Board board = home.boards().arm(research.id(), directory.resolve("board.html").toString(), BoardRounds.asking(1), TestHome.START);
         home.boards().update(board.ended(TestHome.START));
         TaskLinks withoutPages = linksOf(research);
-        Path taskDirectory = Files.createDirectories(home.home().taskDirectory(research.id()));
+        Path taskDirectory = Files.createDirectories(home.workersRoot().taskDirectory(research.id()));
         Files.writeString(taskDirectory.resolve("report.md"), "# Findings\n");
 
         TaskLinks withPages = linksOf(research);

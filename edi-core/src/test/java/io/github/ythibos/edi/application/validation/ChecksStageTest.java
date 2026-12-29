@@ -295,7 +295,7 @@ class ChecksStageTest {
 
     private Validation published() throws IOException {
         String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
-        Files.writeString(Files.createDirectories(home.home().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
+        Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
         Validation validation = home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
         home.verifyTheQueuedValidations();
         reviewedWithoutFindings();
@@ -311,7 +311,7 @@ class ChecksStageTest {
     }
 
     private String committed(String file, String content, String subject) throws IOException {
-        return FixtureRepository.at(home.home().worktreeOf(HARNESS, LAMP)).write(file, content).commit(subject).head();
+        return FixtureRepository.at(home.workersRoot().copyOf(HARNESS, LAMP)).write(file, content).commit(subject).head();
     }
 
     private void reviewedWithoutFindings() {

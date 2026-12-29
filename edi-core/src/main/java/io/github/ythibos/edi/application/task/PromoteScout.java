@@ -7,7 +7,7 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.authority.CaptainsWordEvidence;
@@ -34,17 +34,17 @@ public class PromoteScout {
     private final AddTask addTask;
     private final EventLog events;
     private final CaptainsWordEvidence captainsWord;
-    private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public PromoteScout(TaskStore tasks, AddTask addTask, EventLog events, CaptainsWordEvidence captainsWord, EdiHome home, Clock clock,
+    public PromoteScout(TaskStore tasks, AddTask addTask, EventLog events, CaptainsWordEvidence captainsWord, WorkersRoot workersRoot, Clock clock,
             TransactionTemplate transaction) {
         this.tasks = tasks;
         this.addTask = addTask;
         this.events = events;
         this.captainsWord = captainsWord;
-        this.home = home;
+        this.workersRoot = workersRoot;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -79,7 +79,7 @@ public class PromoteScout {
     }
 
     private String reportLineOf(Task scout) {
-        Path report = home.taskDirectory(scout.id()).resolve(REPORT_FILE);
+        Path report = workersRoot.taskDirectory(scout.id()).resolve(REPORT_FILE);
         return Files.isRegularFile(report) ? "\nThe scout's report: " + report : "";
     }
 }

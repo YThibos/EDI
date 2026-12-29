@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.application.publish;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -14,6 +15,8 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.ythibos.edi.application.dispatch.DispatchRequest;
 import io.github.ythibos.edi.domain.authority.CallingSession;
@@ -24,6 +27,7 @@ import io.github.ythibos.edi.domain.publish.PublishFinding;
 import io.github.ythibos.edi.domain.publish.PublishRule;
 import io.github.ythibos.edi.domain.publish.PublishVerdict;
 import io.github.ythibos.edi.domain.publish.RevisionRange;
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.InstalledPrograms;
 import io.github.ythibos.edi.testing.PrePushHook;
@@ -103,6 +107,57 @@ class InternalVocabularyPushTest {
                 tuple(PublishRule.EDI_VOCABULARY, "docs/adr/0003-brass-lamps.md:3 in commit " + shortHead(worktree)));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"HEAD~1..HEAD", "HEAD^..@", "@{upstream}..HEAD", "main~0..feature/HRN-3", "origin/main...HEAD",
+        "refs/remotes/origin/main..refs/heads/feature/HRN-3", "origin/main.."})
+    void readsEveryWayToNameTheOutgoingCommitsInTheCopy(String range) throws IOException {
+        FixtureRepository worktree = copyOf("fit-lamp", "harness", "HRN-3").write("lamp.txt", "brass\n")
+                .commit("HRN-3 Fit the lamp the Commander asked for");
+        worktree.run("config", "branch.feature/HRN-3.remote", "origin");
+        worktree.run("config", "branch.feature/HRN-3.merge", "refs/heads/main");
+
+        assertThat(checked(worktree, new RevisionRange(range)).findings()).extracting(PublishFinding::location)
+                .containsExactly("message of commit " + shortHead(worktree));
+    }
+
+    @Test
+    void readsAShortenedCommitHashInTheCopy() throws IOException {
+        FixtureRepository worktree = copyOf("fit-lamp", "harness", "HRN-3").write("lamp.txt", "brass\n")
+                .commit("HRN-3 Fit the lamp the Commander asked for");
+
+        assertThat(checked(worktree, new RevisionRange("origin/main.." + shortHead(worktree))).findings()).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"origin/main..kept", "origin/main..refs/heads/feature/HRN-9", "origin/main..refs/tags/kept", "origin/main..:/Start", "origin/main..HEAD..kept"})
+    void refusesANameOnlyTheOwnersCloneHolds(String range) throws IOException {
+        FixtureRepository worktree = copyOf("fit-lamp", "harness", "HRN-3").write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
+        FixtureRepository clone = FixtureRepository.at(home.home().root().resolve("projects/harness"));
+        clone.run("tag", "kept");
+        clone.run("branch", "feature/HRN-9");
+
+        assertThatThrownBy(() -> checked(worktree, new RevisionRange(range))).isInstanceOf(Refusal.class)
+                .hasMessageStartingWith(range.substring("origin/main..".length()) + " names no commit I can read from ");
+        assertThat(checked(worktree).allowsPush()).isTrue();
+    }
+
+    @Test
+    void refusesAPlaceAmongTheCopiesThatHoldsNone() throws IOException {
+        Path gone = copyOf("fit-lamp", "harness", "HRN-3").root().toRealPath().resolveSibling("tune-horn");
+
+        assertThatThrownBy(() -> PublishGuard.publishCheck(home.home().root(), home.workersRoot().directory().toString()).check(gone, OUTGOING)).isInstanceOf(Refusal.class)
+                .hasMessage(gone + " holds no isolated copy, so there are no commits to check.");
+    }
+
+    @Test
+    void refusesARangeFromAnUpstreamTheBranchDoesNotFollow() throws IOException {
+        FixtureRepository worktree = copyOf("fit-lamp", "harness", "HRN-3");
+        worktree.run("branch", "--quiet", "--unset-upstream");
+
+        assertThatThrownBy(() -> checked(worktree, new RevisionRange("@{upstream}..HEAD"))).isInstanceOf(Refusal.class)
+                .hasMessage("feature/HRN-3 follows no branch of the origin in " + worktree.root().toRealPath() + ", so @{upstream} names no commit.");
+    }
+
     @Test
     void letsEdisOwnRepositorySpeakItsOwnVocabulary() throws IOException {
         FixtureRepository worktree = copyOf("tune-voice", "EDI", "EDI-5")
@@ -123,7 +178,11 @@ class InternalVocabularyPushTest {
     }
 
     private PublishVerdict checked(FixtureRepository worktree) {
-        return PublishGuard.publishCheck(home.home().root()).check(worktree.root(), OUTGOING);
+        return checked(worktree, OUTGOING);
+    }
+
+    private PublishVerdict checked(FixtureRepository worktree, RevisionRange outgoing) {
+        return PublishGuard.publishCheck(home.home().root(), home.workersRoot().directory().toString()).check(worktree.root(), outgoing);
     }
 
     private static String shortHead(FixtureRepository worktree) throws IOException {

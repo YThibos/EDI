@@ -69,6 +69,7 @@ Each screen below was captured with `tmux capture-pane -p` in a 120 by 40 pane o
 
 - A folder Claude Code has never seen opens on the workspace trust dialog, "No, exit" selected, before any hook fires.
 - For a linked git worktree, an entry with `hasTrustDialogAccepted` for the worktree's own path, or for its main checkout, suppresses the dialog; an entry for a directory above the worktrees does not.
+- For a clone of its own that borrows another clone's objects, only an entry for the clone's own path suppresses the dialog; an entry for the clone it borrows from, or for the directory above it, does not (2.1.358, 29/12/2026, in a private tmux server with a configuration directory made for the check).
 - The idle composer is a line holding `❯` and a no-break space between two lines of `─`; with `--name`, the upper line carries the session's name near its end.
 - While a turn runs, the composer stays on screen and the footer shows "esc to interrupt"; a finished turn leaves a summary line such as "✻ Cooked for 2s · done 08:48Z" above the composer, which is not a sign of work.
 - The idle footer changes: "? for shortcuts" normally, "1 shell · ← for agents · ↓ to manage" while a background shell runs.

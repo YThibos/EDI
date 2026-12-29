@@ -113,6 +113,7 @@ class ApiTest {
     @DynamicPropertySource
     static void useTheTemporaryHome(DynamicPropertyRegistry properties) {
         properties.add("edi.home", () -> home.toString());
+        properties.add("edi.workers.directory", () -> home.resolve("workers").toString());
         properties.add("edi.checkout", () -> home.resolve("checkout").toString());
         properties.add("edi.workers.socket", () -> "edi-test-" + UUID.randomUUID());
         properties.add("edi.supervision.round", () -> "PT1H");
@@ -407,15 +408,17 @@ class ApiTest {
     @Test
     void checksTheOutgoingCommitsOfARepositoryBeforeAPush() throws Exception {
         assumeTrue(InstalledPrograms.answers("gitleaks", "version"), "gitleaks is not installed");
-        FixtureRepository repository = FixtureRepository.initialise(Files.createDirectories(home.resolve("worktrees/harness/api-secrets")))
+        FixtureRepository repository = FixtureRepository.initialise(Files.createDirectories(home.resolve("upstream/harness")))
                 .write("README.md", "A project.\n")
                 .commit("Start the project")
-                .branch("secrets")
+                .clonedInto(home.resolve("projects/harness"))
+                .clonedInto(home.resolve("workers/copies/harness/api-secrets"))
+                .branch("feature/HRN-90")
                 .write("config/app.properties", "cloud.key=" + SyntheticSecrets.awsAccessKeyId() + "\n")
                 .commit("Add service settings");
 
         HttpResponse<String> clear = post("/api/publish-checks", "{\"repository\":\"" + repository.root() + "\",\"range\":\"main..main\"}", TEXT);
-        HttpResponse<String> refused = post("/api/publish-checks", "{\"repository\":\"" + repository.root() + "\",\"range\":\"main..secrets\"}", TEXT);
+        HttpResponse<String> refused = post("/api/publish-checks", "{\"repository\":\"" + repository.root() + "\",\"range\":\"main..feature/HRN-90\"}", TEXT);
 
         assertThat(clear.statusCode()).isEqualTo(200);
         assertThat(clear.body()).isEqualTo("Clear: no secret, no personal material, no -SNAPSHOT version and no internal vocabulary in main..main\n");
@@ -428,11 +431,11 @@ class ApiTest {
     void checksOnlyARegisteredClonesOrAnIsolatedCopysCommits() throws Exception {
         Path elsewhere = FixtureRepository.initialise(Files.createTempDirectory(home, "elsewhere-")).write("README.md", "A stranger.\n")
                 .commit("Start elsewhere").root();
-        Path linkedCopy = Files.createSymbolicLink(Files.createDirectories(home.resolve("worktrees/harness")).resolve("api-linked"), elsewhere);
+        Path linkedCopy = Files.createSymbolicLink(Files.createDirectories(home.resolve("workers/copies/harness")).resolve("api-linked"), elsewhere);
 
-        for (Path repository : List.of(elsewhere, linkedCopy, home.resolve("worktrees/harness/api-linked/../../../" + elsewhere.getFileName()))) {
+        for (Path repository : List.of(elsewhere, linkedCopy, home.resolve("workers/copies/harness/api-linked/../../../" + elsewhere.getFileName()))) {
             assertRefusal(post("/api/publish-checks", "{\"repository\":\"" + repository + "\",\"range\":\"main..main\"}", TEXT), 409,
-                    "The publish check runs only in a registered project's clone or a task's isolated copy under " + home.resolve("worktrees")
+                    "The publish check runs only in a registered project's clone or a task's isolated copy under " + home.resolve("workers/copies")
                             + ", and " + repository.normalize() + " is neither.");
         }
     }
@@ -440,9 +443,9 @@ class ApiTest {
     @Test
     void letsAWorkerCheckOnlyItsOwnIsolatedCopy() throws Exception {
         String worker = workerTokenFor("api-pusher");
-        Path ownCopy = FixtureRepository.initialise(Files.createDirectories(home.resolve("worktrees/harness/api-pusher"))).write("README.md", "Lamp.\n")
+        Path ownCopy = FixtureRepository.initialise(Files.createDirectories(home.resolve("workers/copies/harness/api-pusher"))).write("README.md", "Lamp.\n")
                 .commit("Fit the lamp").root();
-        Path otherCopy = FixtureRepository.initialise(Files.createDirectories(home.resolve("worktrees/harness/api-other"))).write("README.md", "Horn.\n")
+        Path otherCopy = FixtureRepository.initialise(Files.createDirectories(home.resolve("workers/copies/harness/api-other"))).write("README.md", "Horn.\n")
                 .commit("Tune the horn").root();
 
         HttpResponse<String> own = send(as(worker, "/api/publish-checks", TEXT).header("Content-Type", JSON)
@@ -451,7 +454,7 @@ class ApiTest {
                 .POST(BodyPublishers.ofString("{\"repository\":\"" + otherCopy + "\",\"range\":\"main..main\"}")));
 
         assertThat(own.body()).doesNotContain("runs only in");
-        assertRefusal(other, 409, "A worker runs the publish check only in its own isolated copy, " + home.resolve("worktrees/harness/api-pusher")
+        assertRefusal(other, 409, "A worker runs the publish check only in its own isolated copy, " + home.resolve("workers/copies/harness/api-pusher")
                 + ", and " + otherCopy + " is not it.");
     }
 
@@ -544,7 +547,7 @@ class ApiTest {
                 .clonedInto(home.resolve("projects/garden"));
         post("/api/tasks", "{\"id\":\"api-latch\",\"kind\":\"ship\",\"projects\":[\"garden\"],\"title\":\"Fit the latch\",\"key\":\"EDI-12\",\"base\":\"main\"}",
                 TEXT);
-        Path copy = home.resolve("worktrees/garden/api-latch");
+        Path copy = home.resolve("workers/copies/garden/api-latch");
         String edit = "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"" + copy.resolve("latch.txt") + "\"},\"cwd\":\"" + copy + "\"}";
         String cloneEdit = "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"" + home.resolve("projects/garden/latch.txt") + "\"},\"cwd\":\"/tmp\"}";
         UUID primary = UUID.randomUUID();
@@ -1151,7 +1154,8 @@ class ApiTest {
 
         assertThat(user.statusCode()).isEqualTo(200);
         assertThat(user.body()).isEqualTo("Workers launch as the same user as the core, " + System.getProperty("user.name")
-                + ": the machine profile names no worker user under workers.user.\n");
+                + ": the machine profile names no worker user under workers.user.\n"
+                + "Their isolated copies are in " + home.resolve("workers/copies") + ", owned by " + System.getProperty("user.name") + ".\n");
         assertRefusal(toAWorker, 403, "edi health runs under the EDI home's own token, in the captain's terminal or the primary session.");
     }
 
