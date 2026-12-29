@@ -149,12 +149,12 @@ public class AdoptForkTask {
                 + " exists on this machine, so I could not resume it; adopt without --session to start the next worker afresh.")));
     }
 
-    private RegisteredCopy registeredCopyOf(ProjectEntry project, Task task, BranchName branch, Path oldCopy) {
+    private RegisteredCopy registeredCopyOf(ProjectEntry project, Task task, BranchName branch, Path named) {
         Path copy = workersRoot.copyOf(project.project().name(), task.id());
-        if (movedEarlier(copy, oldCopy)) {
+        if (movedEarlier(copy, named)) {
             return new RegisteredCopy(prepared(project, task, branch), true, false);
         }
-        requireTheBranchIn(oldCopy, branch);
+        Path oldCopy = oldCopyOn(branch, named);
         if (!processes.workingIn(oldCopy).isEmpty()) {
             linkInPlace(copy, oldCopy);
             return new RegisteredCopy(copy, false, true);
@@ -193,13 +193,19 @@ public class AdoptForkTask {
         return task.intake().base() == null ? project.requireBase() : task.intake().base();
     }
 
-    private void requireTheBranchIn(Path oldCopy, BranchName branch) {
-        if (!git.isRepository(oldCopy)) {
-            throw new Refusal(Rule.ADOPTABLE, oldCopy + " is not a git copy, so it holds no branch to take over.");
+    private Path oldCopyOn(BranchName branch, Path named) {
+        if (!git.isRepository(named)) {
+            throw new Refusal(Rule.ADOPTABLE, named + " is not a git copy, so it holds no branch to take over.");
         }
-        if (!git.topLevel(oldCopy).equals(oldCopy)) {
-            throw new Refusal(Rule.ADOPTABLE, oldCopy + " is not the copy's own path; name " + git.topLevel(oldCopy) + " instead.");
+        Path oldCopy = git.topLevel(named);
+        if (!oldCopy.equals(named)) {
+            throw new Refusal(Rule.ADOPTABLE, named + " is not the copy's own path; name " + oldCopy + " instead.");
         }
+        requireAnIsolatedCopyOn(branch, oldCopy);
+        return oldCopy;
+    }
+
+    private void requireAnIsolatedCopyOn(BranchName branch, Path oldCopy) {
         if (git.gitDirectory(oldCopy).equals(git.commonDirectory(oldCopy))) {
             throw new Refusal(Rule.ADOPTABLE, oldCopy
                     + " is the primary directory of a clone, not an isolated copy; name the copy that holds the task's branch.");
@@ -228,11 +234,10 @@ public class AdoptForkTask {
         requireNoCopyAt(copy);
         copies.requireAClone(project);
         requireNoOtherWorkOn(branch, project, oldCopy);
-        Path root = git.topLevel(oldCopy);
-        List<Path> files = workingFilesOf(root);
+        List<Path> files = workingFilesOf(oldCopy);
         copies.prepareWithoutFiles(project, task.id(), branch, baseOf(project, task), oldCopy);
         bringOver(files, copy);
-        boolean deletedWhole = deleteTheOldCopy(root, files);
+        boolean deletedWhole = deleteTheOldCopy(oldCopy, files);
         return new RegisteredCopy(copy, true, !deletedWhole);
     }
 
