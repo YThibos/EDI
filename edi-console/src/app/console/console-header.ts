@@ -2,7 +2,7 @@ import { Component, computed, effect, input, output, signal } from '@angular/cor
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
 import { PresenceChoice, PresenceShown, SpeechShown } from './sitrep';
-import { shipDay, shipMomentSeenFrom, shipTime } from './stardate';
+import { shipDay, shipMomentBesideTheClock, shipMomentSeenFrom, shipTime } from './stardate';
 
 @Component({
   selector: 'app-console-header',
@@ -36,11 +36,15 @@ export class ConsoleHeader {
   });
   protected readonly speechSince = computed(() => {
     const speech = this.speech();
-    return speech ? shipMomentSeenFrom(speech.since, this.generated() ?? '', this.zone() ?? '') : '';
+    return speech ? shipMomentBesideTheClock(speech.since, this.generated() ?? '', this.zone() ?? '') : '';
   });
   protected readonly speechWords = computed(() => {
     const speech = this.speech();
-    return speech ? [`speech ${speech.state} since ${this.speechSince()}`, speech.words].filter((words) => words).join(' - ') : '';
+    if (!speech) {
+      return '';
+    }
+    const since = shipMomentSeenFrom(speech.since, this.generated() ?? '', this.zone() ?? '');
+    return [`speech ${speech.state} since ${since}`, speech.words].filter((words) => words).join(' - ');
   });
   protected readonly awayOffered = computed(() => this.mode() === 'present' || this.mode() === 'quiet');
   protected readonly awayOpen = signal(false);

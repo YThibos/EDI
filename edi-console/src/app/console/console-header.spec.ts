@@ -94,8 +94,8 @@ describe('ConsoleHeader', () => {
     await fixture.whenStable();
     const failed = header.querySelector('.sr-speech');
 
-    expect(offWords).toEqual(['speech off · 08:00 CEST', 'speech off since 08:00 CEST']);
-    expect(failed?.textContent?.trim()).toBe('speech error · 2026-10-14 23:15 CEST');
+    expect(offWords).toEqual(['speech off 08:00', 'speech off since 08:00 CEST']);
+    expect(failed?.textContent?.trim()).toBe('speech error 2026-10-14 23:15');
     expect(failed?.classList).toContain('sr-speech--error');
     expect(failed?.getAttribute('title')).toBe(
       'speech error since 2026-10-14 23:15 CEST - the speech program is not installed, so it is started again within a minute',

@@ -38,7 +38,7 @@
         }
         @if (speech(); as speech) {
           <span class="sr-speech sr-speech--{{ speech.state }}" [attr.title]="speechWords()">
-            speech {{ speech.state }}<span class="sr-speech__since"> · {{ speechSince() }}</span>
+            speech {{ speech.state }} <span class="sr-speech__since">{{ speechSince() }}</span>
           </span>
         }
         @if (showsSettings()) {
