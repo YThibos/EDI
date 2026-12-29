@@ -112,10 +112,6 @@
   flex: none;
 }
 
-.sr-entry--dealt .sr-entry__title {
-  color: var(--text);
-}
-
 .sr-entry__name {
   padding: 0;
   font: inherit;

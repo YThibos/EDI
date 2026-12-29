@@ -43,7 +43,6 @@ import io.github.ythibos.edi.adapter.store.AdoptionStore;
 import io.github.ythibos.edi.adapter.store.PrimaryTaskStore;
 import io.github.ythibos.edi.adapter.store.BaseMoveSteerStore;
 import io.github.ythibos.edi.adapter.store.BoardStore;
-import io.github.ythibos.edi.adapter.store.CallTickStore;
 import io.github.ythibos.edi.adapter.store.CaptainMessageStore;
 import io.github.ythibos.edi.adapter.store.CaptainWordStore;
 import io.github.ythibos.edi.adapter.store.CaptainsLookStore;
@@ -342,7 +341,6 @@ public final class TestHome {
     private final UnplannedShipStore unplannedShips;
     private final PipelineReviewStore reviews;
     private final BoardStore boards;
-    private final CallTickStore callTicks;
     private final CaptainWordStore captainWords;
     private final CaptainMessageStore captainMessages;
     private final SparkStore sparks;
@@ -397,7 +395,6 @@ public final class TestHome {
         this.unplannedShips = new UnplannedShipStore(jdbc);
         this.reviews = new PipelineReviewStore(jdbc);
         this.boards = new BoardStore(jdbc);
-        this.callTicks = new CallTickStore(jdbc);
         this.captainWords = new CaptainWordStore(jdbc);
         this.captainMessages = new CaptainMessageStore(jdbc);
         this.sparks = new SparkStore(jdbc);
@@ -1524,7 +1521,7 @@ public final class TestHome {
     }
 
     public TickACall tickACall() {
-        return new TickACall(decisions, boards, deliveries, stepsAfterLanding(), callTicks, events, clock, transaction);
+        return new TickACall(stepsAfterLanding());
     }
 
     public DeliveryNotesQuery deliveryNotes() {

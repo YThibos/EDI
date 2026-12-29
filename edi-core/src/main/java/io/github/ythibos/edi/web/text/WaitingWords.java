@@ -10,7 +10,6 @@ import java.util.stream.Stream;
 import io.github.ythibos.edi.application.fleet.ChangingRequest;
 import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
-import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.plan.PlanStandings;
@@ -26,10 +25,6 @@ public final class WaitingWords {
 
     public static String board(String task, int questions, String link) {
         return BoardWords.RESEARCH_WAITING_FOR_YOUR_ANSWERS + ": " + task + ", " + waiting(questions) + " at " + link;
-    }
-
-    public static String settledBoard(Board board) {
-        return board.isListening() ? "round answered" : "the board ended";
     }
 
     public static String review(String task, String address, String stackedOn, int stepsAfterLanding) {

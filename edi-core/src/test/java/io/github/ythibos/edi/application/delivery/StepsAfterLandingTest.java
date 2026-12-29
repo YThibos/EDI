@@ -163,7 +163,6 @@ class StepsAfterLandingTest {
             assertThat(merged.steps()).extracting(ConsoleSitrep.Step::call, ConsoleSitrep.Step::number, ConsoleSitrep.Step::done)
                     .containsExactly(tuple("step:fit-lamp:1", 1, false), tuple("step:fit-lamp:2", 2, false));
         });
-        assertThat(console.dealtWith().reviews()).isEmpty();
     }
 
     @Test
@@ -175,11 +174,10 @@ class StepsAfterLandingTest {
 
         assertThat(consoleSitrep().mergedDeliveries()).flatExtracting(ConsoleSitrep.MergedDelivery::steps)
                 .extracting(ConsoleSitrep.Step::number, ConsoleSitrep.Step::done).containsExactly(tuple(1, true), tuple(2, false));
-        assertThat(home.fleetSnapshot().snapshot().dealtWith().reviews()).extracting(settled -> settled.task().id()).containsExactly(LAMP);
     }
 
     @Test
-    void closesEveryOpenStepOfTheDeliveryWithTheCaptainsOneMessageAndTicksItsMergedRequestInTheSameAct() throws IOException {
+    void closesEveryOpenStepOfTheDeliveryWithTheCaptainsOneMessage() throws IOException {
         writeTheDeliveryNote(STEPS_NOTE_OF_THREE);
         theCaptainMerges();
         home.tickACall().tick(CallKey.parse("step:fit-lamp:2"), Actor.CAPTAIN, "");
@@ -189,20 +187,17 @@ class StepsAfterLandingTest {
         assertThat(closings()).extracting(StepAfterLandingClosed::step, StepAfterLandingClosed::verbatim)
                 .containsExactly(tuple(2, ""), tuple(1, "I did them all"), tuple(3, "I did them all"));
         assertThat(waitingSteps()).isEmpty();
-        assertThat(home.fleetSnapshot().snapshot().dealtWith().reviews()).isEmpty();
         assertThat(consoleSitrep().mergedDeliveries()).isEmpty();
-        assertThat(consoleSitrep().dealtWith().reviews()).isEmpty();
     }
 
     @Test
-    void ticksTheMergedRequestOnceTheCaptainTicksTheLastOpenStepOfItsDelivery() throws IOException {
+    void leavesTheListOnceTheCaptainTicksTheLastOpenStepOfItsDelivery() throws IOException {
         writeTheDeliveryNote(STEPS_NOTE);
         theCaptainMerges();
 
         home.tickACall().tick(CallKey.parse("step:fit-lamp:2"), Actor.CAPTAIN, "");
         home.tickACall().tick(CallKey.parse("step:fit-lamp:1"), Actor.CAPTAIN, "");
 
-        assertThat(home.fleetSnapshot().snapshot().dealtWith().reviews()).isEmpty();
         assertThat(consoleSitrep().mergedDeliveries()).isEmpty();
     }
 
@@ -367,7 +362,6 @@ class StepsAfterLandingTest {
 
         assertThat(console.mergedDeliveries()).isEmpty();
         assertThat(console.quietTickets()).isEmpty();
-        assertThat(console.dealtWith().reviews()).isEmpty();
         assertThat(console.tickets()).singleElement().satisfies(ticket -> {
             assertThat(ticket.call()).isEqualTo("ticket:HRN-3");
             assertThat(ticket.slices()).extracting(ConsoleSitrep.Slice::task, ConsoleSitrep.Slice::stillToBeMerged, ConsoleSitrep.Slice::notes)
@@ -429,7 +423,7 @@ class StepsAfterLandingTest {
     }
 
     @Test
-    void closesEveryOpenStepOfTheTicketWithOneMessageTicksItsMergedRequestAndLeavesAQuietLineWhileASliceIsStillToMerge() throws IOException {
+    void closesEveryOpenStepOfTheTicketWithOneMessageAndLeavesAQuietLineWhileASliceIsStillToMerge() throws IOException {
         home.storing(List.of(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3")));
         writeTheDeliveryNote(MARKED_NOTE);
         theCaptainMerges();
@@ -440,7 +434,6 @@ class StepsAfterLandingTest {
         assertThat(closings()).extracting(StepAfterLandingClosed::step, StepAfterLandingClosed::verbatim)
                 .containsExactly(tuple(1, ""), tuple(2, "I did all of HRN-3"));
         assertThat(waitingSteps()).isEmpty();
-        assertThat(home.fleetSnapshot().snapshot().dealtWith().reviews()).isEmpty();
         ConsoleSitrep console = consoleSitrep();
         assertThat(console.tickets()).isEmpty();
         assertThat(console.quietTickets()).singleElement().satisfies(quiet -> assertThat(quiet.slices()).filteredOn(ConsoleSitrep.Slice::stillToBeMerged)
@@ -452,18 +445,14 @@ class StepsAfterLandingTest {
 
     @ParameterizedTest
     @ValueSource(strings = { "ticket:HRN-3", "step:hang-lamp:1" })
-    void ticksTheMergedRequestOfASliceWhoseListingCarriesOnlyNotesOnceTheTicketBoxHasNothingOpen(String tick) throws IOException {
+    void leavesAQuietLineOnceTheTicketOfASliceWhoseListingCarriesOnlyNotesHasNothingOpen(String tick) throws IOException {
         home.storing(List.of(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3")));
         writeTheDeliveryNote(NOTES_ONLY_NOTE);
         theCaptainMerges();
         listed("hang-lamp", "Restart the gateway on the test server.");
 
-        assertThat(home.fleetSnapshot().snapshot().dealtWith().reviews()).extracting(settled -> settled.task().id()).containsExactly(LAMP);
-        assertThat(consoleSitrep().dealtWith().reviews()).isEmpty();
-
         home.tickACall().tick(CallKey.parse(tick), Actor.CAPTAIN, "");
 
-        assertThat(home.fleetSnapshot().snapshot().dealtWith().reviews()).isEmpty();
         assertThat(consoleSitrep().quietTickets()).singleElement().extracting(ConsoleSitrep.Ticket::call).isEqualTo("ticket:HRN-3");
     }
 
@@ -566,8 +555,7 @@ class StepsAfterLandingTest {
                 .containsExactlyInAnyOrder("step:paint-lamp:1", "step:light-harbour:1");
         assertThat(home.stepsAfterLanding().openBeside(new TaskId("light-harbour"))).extracting(StepAfterLanding::call).extracting(Object::toString)
                 .containsExactlyInAnyOrder("step:fit-lamp:1", "step:paint-lamp:1");
-        assertThat(home.stepsAfterLanding().closeEveryOpenStepOfTheTicket(WorkKey.parse("HRN-40"), "I did all of HRN-40", Actor.CAPTAIN))
-                .extracting(TaskId::value).containsExactlyInAnyOrder("fit-lamp", "paint-lamp", "light-harbour");
+        home.stepsAfterLanding().closeEveryOpenStepOfTheTicket(WorkKey.parse("HRN-40"), "I did all of HRN-40", Actor.CAPTAIN);
         assertThat(home.stepsAfterLanding().open()).isEmpty();
     }
 

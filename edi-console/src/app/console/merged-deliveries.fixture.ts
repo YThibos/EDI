@@ -18,7 +18,7 @@ const DELIVERIES: [task: string, title: string, project: string, steps: number][
 ];
 
 const BOARDS: WaitingBoard[] = ['lamp-research', 'bell-research', 'reef-research'].map((task, index) => ({
-  call: `board:${index + 1}`,
+  number: String(index + 1),
   task,
   title: `Research for ${task}`,
   projects: ['harness'],
@@ -32,7 +32,6 @@ export function listMeasuredOnTheEighthOfDecember(): Sitrep {
     decisions: [],
     boards: BOARDS,
     mergedDeliveries: DELIVERIES.map(([task, title, project, steps]) => mergedDelivery(task, title, project, steps)),
-    dealtWith: { decisions: [], boards: [], reviews: [] },
   });
 }
 

@@ -39,9 +39,7 @@ export class SitrepPage {
     return sitrep ? entriesOf(sitrep) : [];
   });
   protected readonly nothingListed = computed(() => this.entries().length === 0);
-  protected readonly listCount = computed(() =>
-    [`${this.reading.waiting()} waiting`, ...stepsOpenOn(this.reading.sitrep()), `${this.entries().filter((entry) => entry.dealtWith).length} dealt with`].join(' · '),
-  );
+  protected readonly listCount = computed(() => [`${this.reading.waiting()} waiting`, ...stepsOpenOn(this.reading.sitrep())].join(' · '));
   protected readonly needsTrack = computed(() => (this.nothingListed() ? STRIP : shareOfTheRow(this.columns.needsShare())));
   protected readonly chartedTrack = computed(() => (this.columns.chartedFolded() ? STRIP : shareOfTheRow(this.columns.chartedShare())));
   protected readonly chartedShown = computed(() => {

@@ -97,7 +97,7 @@ public class FleetSnapshotQuery {
             List<ChangingRequest> changing = changingAmong(inFlight);
             List<ReadyForReview> reviews = readyForReviewAmong(inFlight);
             List<Task> unheldInFlight = unheld(inFlight);
-            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, openWork, reviews, now), dealtWith(),
+            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, openWork, reviews, now),
                     ongoingAmong(unheldInFlight, changing), changing, finishingAmong(unheldInFlight), parkedAmong(openWork, openDecisions), unheld(queued),
                     landedSince(now.minus(LANDED_RECENTLY)), plans.underway(), now, lastMovesOf(inFlight));
         });
@@ -169,14 +169,6 @@ public class FleetSnapshotQuery {
     private static ErrorStoppedWorker errorStopped(Task task, Worker worker, Instant now) {
         Instant stoppedAt = worker.errorStop().endedAt();
         return new ErrorStoppedWorker(task, stoppedAt, Duration.between(stoppedAt, now));
-    }
-
-    private DealtWith dealtWith() {
-        return new DealtWith(
-                decisions.answeredAwaitingTheirTick().stream().map(decision -> new DealtWith.Answered(decision, tasks.get(decision.task()))).toList(),
-                boards.dealtWithAwaitingTheirTick().stream().map(board -> new DealtWith.SettledBoard(board, tasks.get(board.task()))).toList(),
-                deliveries.settledAwaitingTheirTick().stream().map(delivery -> new DealtWith.SettledRequest(tasks.get(delivery.task()), delivery))
-                        .toList());
     }
 
     private List<WorkerQuestion> questionsOfWorkersAmong(List<Task> inFlight, Instant now) {

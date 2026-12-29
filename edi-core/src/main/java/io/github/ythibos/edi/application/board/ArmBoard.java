@@ -178,7 +178,7 @@ public class ArmBoard {
             throw new Refusal(Rule.BOARD_FILE, listening.file() + " is already armed for " + listening.task() + ".");
         }
         Board posted = listening.posted(round);
-        boards.postRound(posted);
+        boards.update(posted);
         return posted;
     }
 
