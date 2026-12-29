@@ -277,12 +277,6 @@ public class SitrepConsolePresenter {
         return new StepCheckShown(outcome, check.command(), check.answer(), null, check.at());
     }
 
-    private CheckedStep checkedStep(StepCheckedForTheCaptain ticked, Map<TaskId, TaskLinks> links) {
-        Task task = ticked.task();
-        StepStanding standing = new TickedOnACheck(ticked.checked().check());
-        return new CheckedStep(task.intake().title(), projectsOf(task), step(ticked.checked().step(), standing, links.get(task.id())));
-    }
-
     private ConsoleSitrep.Ticket ticket(TicketWaiting waiting, Map<TaskId, TaskLinks> links) {
         StepsOfATicket steps = waiting.steps();
         Ticket ticket = steps.ticket();
@@ -492,6 +486,12 @@ public class SitrepConsolePresenter {
 
     private static String draftOf(Delivery delivery) {
         return delivery == null ? null : delivery.address().url();
+    }
+
+    private CheckedStep checkedStep(StepCheckedForTheCaptain ticked, Map<TaskId, TaskLinks> links) {
+        Task task = ticked.task();
+        StepStanding standing = new TickedOnACheck(ticked.checked().check());
+        return new CheckedStep(task.intake().title(), projectsOf(task), step(ticked.checked().step(), standing, links.get(task.id())));
     }
 
     private record ChartedTask(Task task, Charted row) {
