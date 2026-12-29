@@ -26,11 +26,13 @@ import io.github.ythibos.edi.application.memory.MemoryCheck;
 import io.github.ythibos.edi.application.primary.SessionAnchor;
 import io.github.ythibos.edi.application.primary.SessionStartDigest;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.exchange.ExchangeStanding;
 import io.github.ythibos.edi.domain.memory.WorkaroundCount;
 import io.github.ythibos.edi.domain.plan.PlanStandings;
 import io.github.ythibos.edi.domain.primary.PrimaryOutputStyle;
 import io.github.ythibos.edi.domain.primary.PrimarySession;
 import io.github.ythibos.edi.domain.primary.Standing;
+import io.github.ythibos.edi.web.exchange.ExchangeWords;
 import io.github.ythibos.edi.web.personality.PersonalityText;
 import io.github.ythibos.edi.web.presence.PresenceWords;
 import io.github.ythibos.edi.web.text.BoardWords;
@@ -84,6 +86,7 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         lines.add(workers.text(digest.workers()).stripTrailing());
         lines.addAll(chartedNext(digest.fleet()));
         lines.addAll(outage(digest));
+        digest.exchange().ifPresent(standing -> lines.addAll(exchangeLines(standing)));
         lines.add("Wakes not yet handled: " + digest.wakesWaiting() + "; the wake stream prints those this session has not seen.");
         lines.addAll(gardeningOf(digest));
         lines.addAll(waitAdvice(digest));
@@ -317,6 +320,25 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
             return List.of();
         }
         return List.of(Words.counted("Outage hold list", digest.outage().size()) + ": edi recover shows it; relaunch only the numbers the captain names.");
+    }
+
+    private List<String> exchangeLines(ExchangeStanding standing) {
+        return switch (standing) {
+            case ExchangeStanding.Known known -> knownExchangeLines(known);
+            case ExchangeStanding.Unreadable unreadable -> List.of("The exchange with the other instances is not checked: " + unreadable.reason());
+        };
+    }
+
+    private List<String> knownExchangeLines(ExchangeStanding.Known known) {
+        List<String> lines = new ArrayList<>();
+        known.outage().ifPresent(outage -> lines.add(ExchangeWords.outage(outage, moments) + " Tell the captain once."));
+        if (!known.unconfirmed().isEmpty()) {
+            lines.add(Words.counted("Messages from other instances not yet confirmed", known.unconfirmed().size()));
+            known.unconfirmed().forEach(message -> lines.add("  " + ExchangeWords.line(message, moments)));
+            lines.add("Each is " + ExchangeWords.NEVER_AN_ORDER + "; edi exchange shows them, and edi exchange confirm <name> confirms one once"
+                    + " you have read it.");
+        }
+        return lines;
     }
 
     private static List<String> gardeningOf(SessionStartDigest digest) {

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.github.ythibos.edi.application.decision.UndeliveredAnswersQuery;
+import io.github.ythibos.edi.application.exchange.CheckTheExchange;
 import io.github.ythibos.edi.application.primary.OpenTheSitrepAtSessionStart;
 import io.github.ythibos.edi.application.primary.PrimaryHooks;
 import io.github.ythibos.edi.application.primary.SessionStartDigest;
@@ -64,12 +65,14 @@ class HookController {
     private final SessionStartDigestText digestText;
     private final UndeliveredAnswersQuery undeliveredAnswers;
     private final SpeakFinishedReplies replies;
+    private final CheckTheExchange exchange;
     private final AfterTheAnswer afterTheAnswer;
     private final JsonMapper json;
 
     HookController(WorkerHooks workerHooks, ReportReview reviews, PrimaryHooks primaryHooks, GuardToolCall guard, MessageNotes notes,
             OpenTheSitrepAtSessionStart sitrep, SessionStartDigestQuery digests, SessionStartDigestText digestText,
-            UndeliveredAnswersQuery undeliveredAnswers, SpeakFinishedReplies replies, AfterTheAnswer afterTheAnswer, JsonMapper json) {
+            UndeliveredAnswersQuery undeliveredAnswers, SpeakFinishedReplies replies, CheckTheExchange exchange, AfterTheAnswer afterTheAnswer,
+            JsonMapper json) {
         this.workerHooks = workerHooks;
         this.reviews = reviews;
         this.primaryHooks = primaryHooks;
@@ -80,6 +83,7 @@ class HookController {
         this.digestText = digestText;
         this.undeliveredAnswers = undeliveredAnswers;
         this.replies = replies;
+        this.exchange = exchange;
         this.afterTheAnswer = afterTheAnswer;
         this.json = json;
     }
@@ -149,6 +153,7 @@ class HookController {
         SessionStart start = primaryHooks.sessionStarted(session, claudePid, source);
         SessionStartDigest digest = digests.digestFor(session, projectDirectory);
         SessionStartDigest told = sitrep.openFor(session, start, origin, console).map(digest::withSitrep).orElse(digest);
+        exchange.checkSoon();
         return asJson(additionalContext(HookEvent.SESSION_START, digestText.text(told)));
     }
 

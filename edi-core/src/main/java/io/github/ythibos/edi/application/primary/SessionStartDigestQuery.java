@@ -15,6 +15,7 @@ import io.github.ythibos.edi.adapter.home.HomeSetup;
 import io.github.ythibos.edi.adapter.store.OutageStore;
 import io.github.ythibos.edi.adapter.store.PrimarySessionStore;
 import io.github.ythibos.edi.adapter.store.WakeStore;
+import io.github.ythibos.edi.application.exchange.ExchangeQuery;
 import io.github.ythibos.edi.application.fleet.FleetSnapshotQuery;
 import io.github.ythibos.edi.application.memory.MemoryQuery;
 import io.github.ythibos.edi.application.personality.PersonalityQuery;
@@ -40,12 +41,13 @@ public class SessionStartDigestQuery {
     private final HomeSetup home;
     private final PersonalityQuery personality;
     private final ValidationServiceProxyGuard serviceProxies;
+    private final ExchangeQuery exchange;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public SessionStartDigestQuery(CheckTheSessionAnchor anchor, PrimarySessions roles, PrimarySessionStore sessions, FleetSnapshotQuery fleet,
             WorkerListQuery workers, OutageStore outages, WakeStore wakes, PresenceQuery presence, MemoryQuery memory, HomeSetup home,
-            PersonalityQuery personality, ValidationServiceProxyGuard serviceProxies, Clock clock, TransactionTemplate transaction) {
+            PersonalityQuery personality, ValidationServiceProxyGuard serviceProxies, ExchangeQuery exchange, Clock clock, TransactionTemplate transaction) {
         this.anchor = anchor;
         this.roles = roles;
         this.sessions = sessions;
@@ -58,6 +60,7 @@ public class SessionStartDigestQuery {
         this.home = home;
         this.personality = personality;
         this.serviceProxies = serviceProxies;
+        this.exchange = exchange;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -66,7 +69,8 @@ public class SessionStartDigestQuery {
         return new SessionStartDigest(anchor.forSessionStartedIn(projectDirectory), roles.standingOf(session), personality.current(),
                 transaction.execute(_ -> limitStopToTell(session)), fleet.snapshot(), workers.serving(), transaction.execute(_ -> outages.open()),
                 transaction.execute(_ -> wakes.unacknowledged().size()), presence.current(), memory.check(), memory.workarounds(),
-                WeeklyGardening.isDueAt(LocalDateTime.ofInstant(clock.now(), clock.zone())), home.missing(), serviceProxies.notice(), null);
+                WeeklyGardening.isDueAt(LocalDateTime.ofInstant(clock.now(), clock.zone())), home.missing(), serviceProxies.notice(),
+                exchange.standing(), null);
     }
 
     private PrimarySession limitStopToTell(UUID session) {

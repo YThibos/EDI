@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
+import io.github.ythibos.edi.adapter.git.ExchangeUnreachable;
 import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.adapter.registry.UnreadableRegistry;
 import io.github.ythibos.edi.adapter.tracker.TrackerUnavailable;
@@ -76,6 +77,11 @@ class ApiRefusals {
     @ExceptionHandler(TrackerUnavailable.class)
     ResponseEntity<String> unreachable(TrackerUnavailable unavailable) {
         return sentence(HttpStatus.SERVICE_UNAVAILABLE, unavailable.getMessage());
+    }
+
+    @ExceptionHandler(ExchangeUnreachable.class)
+    ResponseEntity<String> exchangeUnreachable(ExchangeUnreachable unreachable) {
+        return sentence(HttpStatus.SERVICE_UNAVAILABLE, "The exchange cannot be reached: " + unreachable.getMessage() + "; nothing was confirmed.");
     }
 
     @ExceptionHandler({UnreadableRegistry.class, ProgramFailure.class})

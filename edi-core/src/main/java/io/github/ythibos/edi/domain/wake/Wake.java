@@ -10,7 +10,9 @@ public record Wake(WakeKind kind, TaskId task, WorkerId worker, String detail, I
 
     public Wake {
         Objects.requireNonNull(kind, "A wake names what needs the primary.");
-        Objects.requireNonNull(task, () -> "A " + kind.word() + " wake names its task.");
+        if (kind.concernsATask()) {
+            Objects.requireNonNull(task, () -> "A " + kind.word() + " wake names its task.");
+        }
         detail = Objects.requireNonNullElse(detail, "").strip();
     }
 }

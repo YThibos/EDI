@@ -54,6 +54,7 @@ import picocli.CommandLine.Spec;
             BoardCommand.class,
             CaptainCommand.class,
             SparkCommand.class,
+            ExchangeCommand.class,
             WorktreeCommand.class,
             MemoryCommand.class,
             TrackerCommand.class,

@@ -42,6 +42,9 @@ import io.github.ythibos.edi.domain.event.DomainEvent.LostInOutage;
 import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeAccepted;
 import io.github.ythibos.edi.domain.event.DomainEvent.RecheckAsked;
 import io.github.ythibos.edi.domain.event.DomainEvent.RecoveryFailed;
+import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageArrived;
+import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageConfirmed;
+import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeOutageBegan;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceNotDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.StatusReported;
@@ -64,6 +67,10 @@ import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.DeathCause;
+import io.github.ythibos.edi.domain.exchange.ExchangeMessage;
+import io.github.ythibos.edi.domain.exchange.ExchangeOutage;
+import io.github.ythibos.edi.domain.exchange.InstanceName;
+import io.github.ythibos.edi.domain.exchange.MessageName;
 import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.UsageLimit;
 import io.github.ythibos.edi.domain.worker.WorkerId;
@@ -162,6 +169,19 @@ class WakeRuleTest {
                 .contains(new Wake(WakeKind.SLICE_DISPATCHED, TASK, WORKER, "2 of the HRN-40 plan", null));
         assertThat(WakeRule.wakeFor(new SliceNotDispatched(TASK, plan, 2, "The lamp has no brief."), Actor.CORE))
                 .contains(new Wake(WakeKind.SLICE_NOT_DISPATCHED, TASK, null, "2 of the HRN-40 plan: The lamp has no brief.", null));
+    }
+
+    @Test
+    void wakesThePrimaryWithoutATaskForAMessageFromAnotherInstanceAndForAnExchangeLostUntilItsConfirmation() {
+        MessageName name = new MessageName("20261222T193500Z-hall-lamp.md");
+        ExchangeMessage message = new ExchangeMessage(name, new InstanceName("laptop"), RESET, true, true);
+        ExchangeOutage outage = new ExchangeOutage(RESET, "fatal: Could not read from remote repository.");
+
+        assertThat(WakeRule.wakeFor(new ExchangeMessageArrived(message), Actor.CORE))
+                .contains(new Wake(WakeKind.EXCHANGE_MESSAGE, null, null, "20261222T193500Z-hall-lamp.md from laptop, which wants a reply", RESET));
+        assertThat(WakeRule.wakeFor(new ExchangeOutageBegan(outage), Actor.CORE))
+                .contains(new Wake(WakeKind.EXCHANGE_UNREACHABLE, null, null, "fatal: Could not read from remote repository.", RESET));
+        assertThat(WakeRule.wakeFor(new ExchangeMessageConfirmed(name), Actor.PRIMARY)).isEmpty();
     }
 
     @Test

@@ -13,6 +13,10 @@ public record LoggedEvent(long sequence, Instant at, Actor actor, String type, T
         return type.equals(kind.getSimpleName());
     }
 
+    public boolean concernsATask() {
+        return task != null;
+    }
+
     public String text(String field) {
         JsonNode value = payload.path(field);
         return value.isNull() || value.isMissingNode() ? null : value.asString();

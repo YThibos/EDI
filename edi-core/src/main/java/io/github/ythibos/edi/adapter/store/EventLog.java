@@ -35,6 +35,7 @@ import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent;
+import io.github.ythibos.edi.domain.exchange.ExchangeMessage;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswerRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardArmed;
@@ -61,6 +62,9 @@ import io.github.ythibos.edi.domain.event.DomainEvent.DeferredLaunchFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.DeliveryRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.DispatchDeferred;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftClosed;
+import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageArrived;
+import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageConfirmed;
+import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeOutageBegan;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftMerged;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftOpened;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftRecorded;
@@ -177,12 +181,12 @@ public class EventLog {
                 .param("at", Columns.text(at))
                 .param("actor", actor.name())
                 .param("type", event.getClass().getSimpleName())
-                .param("task", event.task().value())
+                .param("task", Columns.textOf(event.task()))
                 .param("payload", json.writeValueAsString(payloadOf(event)))
                 .query((row, _) -> row.getLong(1))
                 .single();
         WakeRule.wakeFor(event, actor).ifPresent(wake -> queue(sequence, wake, at));
-        if (actor.equals(Actor.PRIMARY)) {
+        if (actor.equals(Actor.PRIMARY) && event.task() != null) {
             wakes.acknowledgeActedOn(event.task(), at);
         }
         publisher.publishEvent(new EventRecorded(sequence));
@@ -504,7 +508,17 @@ public class EventLog {
             case TaskAdopted adopted -> payload.put("branch", adopted.branch().toString())
                     .put("oldCopy", adopted.oldCopy())
                     .put("session", Columns.textOf(adopted.session()));
+            case ExchangeMessageArrived arrived -> withMessage(payload, arrived.message());
+            case ExchangeOutageBegan began -> payload.put("since", Columns.text(began.outage().since())).put("cause", began.outage().cause());
+            case ExchangeMessageConfirmed confirmed -> payload.put("name", confirmed.name().value());
         };
+    }
+
+    private static ObjectNode withMessage(ObjectNode payload, ExchangeMessage message) {
+        return payload.put("name", message.name().value())
+                .put("sender", message.sender().value())
+                .put("sent", Columns.text(message.sent()))
+                .put("wantsAReply", message.wantsAReply());
     }
 
     private void queue(long sequence, Wake wake, Instant at) {
@@ -518,8 +532,12 @@ public class EventLog {
                 Columns.instant(row.getString("at")),
                 new Actor(row.getString("actor")),
                 row.getString("type"),
-                new TaskId(row.getString("task_id")),
+                taskOf(row.getString("task_id")),
                 json.readTree(row.getString("payload")));
+    }
+
+    private static TaskId taskOf(String written) {
+        return written == null ? null : new TaskId(written);
     }
 
     private StageReached stageReached(ResultSet row) throws SQLException {

@@ -32,7 +32,7 @@ public class NotifyTheCaptain {
 
     public void follow(LoggedEvent event) {
         Optional<CaptainNotice> notice = transaction.execute(_ -> presence.current()
-                .filter(captain -> keepsTheChatQuietSince(captain, event))
+                .filter(captain -> event.concernsATask() && keepsTheChatQuietSince(captain, event))
                 .flatMap(_ -> CaptainNotices.of(event, taskOf(event))));
         notice.ifPresent(toasts::show);
     }

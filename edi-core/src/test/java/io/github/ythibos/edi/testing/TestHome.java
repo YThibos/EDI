@@ -22,6 +22,7 @@ import io.github.ythibos.edi.adapter.build.ProjectBuild;
 import io.github.ythibos.edi.adapter.fork.ForkBacklogReader;
 import io.github.ythibos.edi.adapter.fork.ForkEnvironment;
 import io.github.ythibos.edi.adapter.fork.ForkRoutingRulesReader;
+import io.github.ythibos.edi.adapter.git.ExchangeClone;
 import io.github.ythibos.edi.adapter.git.Git;
 import io.github.ythibos.edi.adapter.git.WorkersClones;
 import io.github.ythibos.edi.adapter.git.WorkersCopies;
@@ -57,6 +58,7 @@ import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.EventCursorStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
+import io.github.ythibos.edi.adapter.store.ExchangeStore;
 import io.github.ythibos.edi.adapter.store.InboxStore;
 import io.github.ythibos.edi.adapter.store.MemoryCheckStore;
 import io.github.ythibos.edi.adapter.store.NoticeStore;
@@ -156,6 +158,9 @@ import io.github.ythibos.edi.application.dispatch.RewriteBrief;
 import io.github.ythibos.edi.application.dispatch.RoomForAWorker;
 import io.github.ythibos.edi.application.dispatch.TaskBranches;
 import io.github.ythibos.edi.application.dispatch.WorkerPlaces;
+import io.github.ythibos.edi.application.exchange.CheckTheExchange;
+import io.github.ythibos.edi.application.exchange.ConfirmExchangeMessage;
+import io.github.ythibos.edi.application.exchange.ExchangeQuery;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.fleet.FleetSnapshotQuery;
 import io.github.ythibos.edi.application.fleet.FleetViewQuery;
@@ -367,6 +372,7 @@ public final class TestHome {
     private MeetingCalendar meetingCalendar;
     private BoardListeners boardListeners;
     private NoticeHeavyRunsAtOnce heavyRunsAtOnce;
+    private CheckTheExchange exchangeCheck;
     private final Map<String, String> machineEnvironment = new HashMap<>();
 
     private TestHome(EdiHome home, DataSource store, FakeWorkerRuntime runtime, ManualClock clock) {
@@ -1386,7 +1392,30 @@ public final class TestHome {
 
     public SessionStartDigestQuery sessionStartDigest() {
         return new SessionStartDigestQuery(new CheckTheSessionAnchor(home, home.root().resolve("checkout")), primarySessions(), primarySessions, fleetSnapshot(), workerList(), outages,
-                wakes, presenceQuery(), memory(), new HomeSetup(home), personalityQuery(), validationServiceProxyGuard(), clock, transaction);
+                wakes, presenceQuery(), memory(), new HomeSetup(home), personalityQuery(), validationServiceProxyGuard(), exchangeQuery(), clock, transaction);
+    }
+
+    public ExchangeStore exchangeStore() {
+        return new ExchangeStore(jdbc);
+    }
+
+    public ExchangeClone exchangeClone() {
+        return new ExchangeClone(programs);
+    }
+
+    public synchronized CheckTheExchange checkTheExchange() {
+        if (exchangeCheck == null) {
+            exchangeCheck = new CheckTheExchange(machineProfile, exchangeClone(), exchangeStore(), events, wakes, primarySessions(), clock, transaction);
+        }
+        return exchangeCheck;
+    }
+
+    public ExchangeQuery exchangeQuery() {
+        return new ExchangeQuery(machineProfile, checkTheExchange(), exchangeClone(), exchangeStore(), transaction);
+    }
+
+    public ConfirmExchangeMessage confirmExchangeMessage() {
+        return new ConfirmExchangeMessage(machineProfile, checkTheExchange(), exchangeClone(), exchangeStore(), events, wakes, clock, transaction);
     }
 
     public PersonalityQuery personalityQuery() {

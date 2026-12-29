@@ -27,6 +27,7 @@ A call offers the stream every wake not yet acknowledged and not yet delivered t
 A wake counts delivered once its stream says it printed it.
 A stream makes one call at a time, so an offer its next call does not name as printed was never printed and goes back then; every offer to a retired stream goes back too, and an offer whose long poll expired is withdrawn.
 A wake is acknowledged when the primary records an event on its task after its delivery, when a later wake for its task is printed, or when the session it was delivered to ends cleanly through its `SessionEnd` hook; starting another wait never acknowledges anything.
+A wake of the exchange between the captain's instances names no task, and is acknowledged when its message is confirmed or its outage ends, besides a clean end of the session it was delivered to ([instance-exchange](instance-exchange.md)).
 A wake delivered to a session that crashed stays unacknowledged, so the next primary session is offered it again; the same session is never offered a wake it printed.
 A wait registers with `WakeSignal` before it looks for wakes, so a wake committed in between is delivered by that first look or by the fresh look the wake starts; the looks of one call run one at a time and stop once it is answered, and a stream that has ended is offered nothing.
 `edi wait` keeps its stream across a restart of the core: it asks again every two seconds for up to a minute, naming what it printed, and the restarted core finds the stream in the store.
@@ -94,3 +95,4 @@ When Claude Code's Monitor tool changes how it delivers lines or drops its timeo
 - 14/12/2026: the Stop hook stopped showing the turn report, so a turn no longer keeps an event mark or report moments, and the stop is held only for an undelivered answer and a missing wake stream (EDI-385).
 - 23/12/2026: the console's Fleet view shows whether the wait is live (EDI-61).
 - 23/12/2026: the stop began being held once, before the other reasons, for a reply to three asks or more numbered in rising order without its headings (EDI-266).
+- 29/12/2026: a wake may name no task, for a message from another instance and an exchange that cannot be reached (EDI-480).

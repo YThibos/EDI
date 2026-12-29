@@ -105,7 +105,7 @@ class LocalSpeechProgramTest {
         speech.keepToTheSwitch();
 
         assertThat(speech.state()).isEqualTo(SpeechState.off(MORNING));
-        assertThat(theStandIn()).isEmpty();
+        assertThat(aStandInRunning()).isEmpty();
     }
 
     @Test
@@ -150,7 +150,7 @@ class LocalSpeechProgramTest {
     }
 
     @Test
-    void endsTheProgramWhenSpeechIsSwitchedOffOrTheCoreStops() throws IOException {
+    void endsTheProgramWhenSpeechIsSwitchedOffOrTheCoreStops() throws IOException, InterruptedException {
         speech = speechRunning(LISTENS_UNTIL_THE_CORE_LETS_GO);
         switchSpeech(true);
         speech.keepToTheSwitch();
@@ -286,7 +286,7 @@ class LocalSpeechProgramTest {
     }
 
     @Test
-    void givesUpOnAProgramThatDoesNotAnswerWithinTwoMinutesOfItsStart() throws IOException {
+    void givesUpOnAProgramThatDoesNotAnswerWithinTwoMinutesOfItsStart() throws IOException, InterruptedException {
         speech = speechRunning(LISTENS_UNTIL_THE_CORE_LETS_GO);
         switchSpeech(true);
         speech.keepToTheSwitch();
@@ -354,7 +354,17 @@ class LocalSpeechProgramTest {
         Files.writeString(root.resolve("config/personal.yaml"), "speech:\n  enabled: " + on + "\n");
     }
 
-    private Optional<ProcessHandle> theStandIn() {
+    private Optional<ProcessHandle> theStandIn() throws InterruptedException {
+        long patience = System.nanoTime() + Patience.FOR_REAL_WORK.toNanos();
+        Optional<ProcessHandle> standIn = aStandInRunning();
+        while (standIn.isEmpty() && System.nanoTime() < patience) {
+            Thread.sleep(10);
+            standIn = aStandInRunning();
+        }
+        return standIn;
+    }
+
+    private Optional<ProcessHandle> aStandInRunning() {
         Optional<ProcessHandle> standIn = ProcessHandle.current().children()
                 .filter(child -> child.info().arguments().map(List::of).orElse(List.of()).contains(root.toString()))
                 .findFirst();

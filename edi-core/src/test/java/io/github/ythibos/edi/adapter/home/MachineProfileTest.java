@@ -21,6 +21,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.exchange.InstanceName;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.speech.SpeechDevice;
 import io.github.ythibos.edi.domain.speech.SpeechMachine;
@@ -79,6 +80,31 @@ class MachineProfileTest {
         for (String malformed : List.of("workers:\n  user: Edi Worker\n", "workers:\n  user: \"\"\n", "workers:\n  user: 1worker\n")) {
             assertThatThrownBy(profileOf(malformed)::workerAccount).isInstanceOf(InvalidConfiguration.class).hasMessageContaining("is not an account name");
         }
+    }
+
+    @Test
+    void namesNoExchangeWithoutItsSection() throws IOException {
+        assertThat(profileOf("machine: example\n").exchange()).isEmpty();
+    }
+
+    @Test
+    void namesTheExchangesCloneAndOwnBranchAndChecksItEveryFiveMinutesUnlessTheProfileSaysOtherwise() throws IOException {
+        assertThat(profileOf("exchange:\n  clone: /srv/instances\n  ownBranch: desktop\n").exchange())
+                .contains(new ExchangeSetup(Path.of("/srv/instances"), new InstanceName("desktop"), Duration.ofMinutes(5)));
+        assertThat(profileOf("exchange:\n  clone: ~/instances\n  ownBranch: laptop\n  checkEvery: PT1M\n").exchange())
+                .contains(new ExchangeSetup(Path.of(System.getProperty("user.home"), "instances"), new InstanceName("laptop"), Duration.ofMinutes(1)));
+    }
+
+    @Test
+    void refusesAnExchangeSectionThatLacksItsCloneOrOwnBranchOrHoldsNoDuration() throws IOException {
+        assertThatThrownBy(profileOf("exchange:\n  ownBranch: desktop\n")::exchange).isInstanceOf(InvalidConfiguration.class)
+                .hasMessageContaining("exchange names no clone");
+        assertThatThrownBy(profileOf("exchange:\n  clone: /srv/instances\n")::exchange).isInstanceOf(InvalidConfiguration.class)
+                .hasMessageContaining("exchange names no ownBranch");
+        assertThatThrownBy(profileOf("exchange:\n  clone: instances\n  ownBranch: desktop\n")::exchange).isInstanceOf(InvalidConfiguration.class)
+                .hasMessageContaining("neither an absolute path nor one under ~/");
+        assertThatThrownBy(profileOf("exchange:\n  clone: /srv/instances\n  ownBranch: desktop\n  checkEvery: often\n")::exchange)
+                .isInstanceOf(InvalidConfiguration.class).hasMessageContaining("not a duration such as PT5M");
     }
 
     @Test
