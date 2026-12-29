@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -14,20 +15,34 @@ public record MessageName(String value) {
     private static final DateTimeFormatter NAMED_TIME = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss");
 
     public MessageName {
-        if (value == null || !WRITTEN.matcher(value).matches()) {
+        if (!isTheFileNameOfAMessage(value)) {
             throw new IllegalArgumentException("\"" + value + "\" is not the file name of a message in the exchange, such as"
                     + " 20261222T193500Z-hand-over.md.");
         }
     }
 
     public static Optional<MessageName> ofFile(String fileName) {
-        return WRITTEN.matcher(fileName).matches() ? Optional.of(new MessageName(fileName)) : Optional.empty();
+        return isTheFileNameOfAMessage(fileName) ? Optional.of(new MessageName(fileName)) : Optional.empty();
     }
 
     public Instant namedTime() {
-        Matcher written = WRITTEN.matcher(value);
-        written.matches();
-        return LocalDateTime.parse(written.group(1), NAMED_TIME).toInstant(ZoneOffset.UTC);
+        return timeNamedIn(value).orElseThrow();
+    }
+
+    private static boolean isTheFileNameOfAMessage(String fileName) {
+        return fileName != null && timeNamedIn(fileName).isPresent();
+    }
+
+    private static Optional<Instant> timeNamedIn(String fileName) {
+        Matcher written = WRITTEN.matcher(fileName);
+        if (!written.matches()) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(LocalDateTime.parse(written.group(1), NAMED_TIME).toInstant(ZoneOffset.UTC));
+        } catch (DateTimeParseException impossible) {
+            return Optional.empty();
+        }
     }
 
     @Override

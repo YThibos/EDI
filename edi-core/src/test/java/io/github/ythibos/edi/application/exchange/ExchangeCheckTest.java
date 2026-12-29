@@ -87,6 +87,16 @@ class ExchangeCheckTest {
     }
 
     @Test
+    void passesOverAFileNamedWithAnImpossibleTimeAndStillRaisesTheMessageBesideIt() throws IOException {
+        exchange.sends("20261322T193500Z-hall-lamp.md", ExchangeFixture.OWN, true).sends(BELL_ROPE, ExchangeFixture.OWN, false);
+
+        ExchangeReading reading = checked(home);
+
+        assertThat(reading.unread()).extracting(message -> message.name().value()).containsExactly(BELL_ROPE);
+        assertThat(exchangeWakesOf(home)).extracting(Wake::detail).containsExactly(BELL_ROPE + " from laptop, which wants no reply");
+    }
+
+    @Test
     void raisesNothingForAMessageAddressedToAnotherInstance() throws IOException {
         exchange.sends(HALL_LAMP, "tablet", true);
 
