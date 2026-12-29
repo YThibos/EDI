@@ -182,7 +182,7 @@ public class AdoptForkTask {
     }
 
     private static boolean movedEarlier(Path copy, Path oldCopy) {
-        return !Files.exists(oldCopy.resolve(GIT_LINK), LinkOption.NOFOLLOW_LINKS) && Files.isDirectory(copy, LinkOption.NOFOLLOW_LINKS);
+        return !Files.exists(oldCopy, LinkOption.NOFOLLOW_LINKS) && Files.isDirectory(copy, LinkOption.NOFOLLOW_LINKS);
     }
 
     private Path prepared(ProjectEntry project, Task task, BranchName branch) {
@@ -225,8 +225,8 @@ public class AdoptForkTask {
         requireNoCopyAt(copy);
         copies.requireAClone(project);
         requireNoOtherWorkOn(branch, project, oldCopy);
-        copies.prepareWithoutFiles(project, task.id(), branch, baseOf(project, task), oldCopy);
         List<Path> files = workingFilesOf(oldCopy);
+        copies.prepareWithoutFiles(project, task.id(), branch, baseOf(project, task), oldCopy);
         bringOver(files, copy);
         deleteTheOldCopy(oldCopy, files);
         return copy;
@@ -300,7 +300,7 @@ public class AdoptForkTask {
 
     private static List<Path> workingFilesOf(Path copy) {
         try (Stream<Path> entries = Files.list(copy)) {
-            return entries.filter(entry -> !entry.getFileName().toString().equals(GIT_LINK)).toList();
+            return entries.filter(entry -> !entry.getFileName().toString().equals(GIT_LINK)).sorted().toList();
         } catch (IOException unreadable) {
             throw new UncheckedIOException(unreadable);
         }

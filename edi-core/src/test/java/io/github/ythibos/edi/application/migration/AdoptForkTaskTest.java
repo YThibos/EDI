@@ -125,12 +125,12 @@ class AdoptForkTaskTest {
     void takesOverACopyOnAnotherFileSystemWholeOrLeavesItAsItWas(@TempDir(factory = OnAnotherFileSystem.class) Path elsewhere) throws IOException {
         assumeTrue(OnAnotherFileSystem.holds(elsewhere, directory), "this machine offers the tests no second file system");
 
-        takesOverWholeOrNotAtAll(elsewhere.resolve("lighthouse"), "---------");
+        takesOverWholeOrNotAtAll(elsewhere.resolve("lighthouse"), "lamps", "---------");
     }
 
     @Test
     void takesOverACopyOnTheSameFileSystemWholeOrLeavesItAsItWas() throws IOException {
-        takesOverWholeOrNotAtAll(directory.resolve("pool/lighthouse"), "r-xr-xr-x");
+        takesOverWholeOrNotAtAll(directory.resolve("pool/lighthouse"), "lamps", "r-xr-xr-x");
     }
 
     @Test
@@ -142,22 +142,41 @@ class AdoptForkTaskTest {
         Files.setPosixFilePermissions(oldCopy.getParent(), PosixFilePermissions.fromString("r-xr-xr-x"));
 
         AdoptedTask adopted = home.adoptForkTask().adopt(LANTERN, oldHome, LANTERN_BRANCH, oldCopy, null, Actor.PRIMARY);
-        AdoptedTask again = home.adoptForkTask().adopt(LANTERN, oldHome, LANTERN_BRANCH, oldCopy, null, Actor.PRIMARY);
         Files.setPosixFilePermissions(oldCopy.getParent(), PosixFilePermissions.fromString("rwxr-xr-x"));
 
-        assertThat(List.of(adopted, again)).allMatch(AdoptedTask::moved).allMatch(AdoptedTask::leavesTheOldCopy);
+        assertThat(adopted.leavesTheOldCopy()).isTrue();
         assertThat(adopted.copy().resolve("lamps/tall.txt")).hasContent("taller");
+
+        Files.delete(oldCopy);
+        assertThat(home.adoptForkTask().adopt(LANTERN, oldHome, LANTERN_BRANCH, oldCopy, null, Actor.PRIMARY).leavesTheOldCopy()).isFalse();
     }
 
-    private void takesOverWholeOrNotAtAll(Path oldCopy, String permissionsThatStopIt) throws IOException {
+    @Test
+    void refusesAnotherDirectoryAsTheOldCopyOfATaskItAlreadyTookOver() throws IOException {
+        Path oldHome = copyOfTheOldHome();
+        TestHome home = TestHome.in(directory.resolve("edi-home")).registering(REGISTRY);
+        Path oldCopy = directory.resolve("pool/lighthouse");
+        oldCopyWithUncommittedWork(home, oldHome, oldCopy);
+        home.adoptForkTask().adopt(LANTERN, oldHome, LANTERN_BRANCH, oldCopy, null, Actor.PRIMARY);
+
+        assertThatThrownBy(() -> home.adoptForkTask().adopt(LANTERN, oldHome, LANTERN_BRANCH, oldCopy.getParent(), null, Actor.PRIMARY))
+                .isInstanceOf(Refusal.class).hasMessageContaining(oldCopy.getParent() + " is not a git copy");
+    }
+
+    @Test
+    void canTryAgainAfterAnOldCopyItCouldNotList() throws IOException {
+        takesOverWholeOrNotAtAll(directory.resolve("pool/lighthouse"), "", "-wx--x--x");
+    }
+
+    private void takesOverWholeOrNotAtAll(Path oldCopy, String stopping, String permissions) throws IOException {
         Path oldHome = copyOfTheOldHome();
         TestHome home = TestHome.in(directory.resolve("edi-home")).registering(REGISTRY);
         oldCopyWithUncommittedWork(home, oldHome, oldCopy);
-        Files.setPosixFilePermissions(oldCopy.resolve("lamps"), PosixFilePermissions.fromString(permissionsThatStopIt));
+        Files.setPosixFilePermissions(oldCopy.resolve(stopping), PosixFilePermissions.fromString(permissions));
 
         assertThatThrownBy(() -> home.adoptForkTask().adopt(LANTERN, oldHome, LANTERN_BRANCH, oldCopy, null, Actor.PRIMARY))
                 .isInstanceOf(UncheckedIOException.class);
-        Files.setPosixFilePermissions(oldCopy.resolve("lamps"), PosixFilePermissions.fromString("rwxr-xr-x"));
+        Files.setPosixFilePermissions(oldCopy.resolve(stopping), PosixFilePermissions.fromString("rwxr-xr-x"));
         assertThat(FixtureRepository.at(oldCopy).run("status", "--porcelain")).isEqualTo(UNCOMMITTED);
 
         AdoptedTask adopted = home.adoptForkTask().adopt(LANTERN, oldHome, LANTERN_BRANCH, oldCopy, null, Actor.PRIMARY);
