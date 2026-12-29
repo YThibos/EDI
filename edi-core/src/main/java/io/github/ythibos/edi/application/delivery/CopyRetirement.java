@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -77,9 +78,9 @@ public class CopyRetirement {
         }
     }
 
-    public void retireLanded(Workplace workplace) {
+    public void retireLanded(Workplace workplace, Consumer<LandedWork> requireLanded) {
         closeTheWindowsOf(workplace);
-        requireNothingLeftBehind(workplace);
+        requireLanded.accept(landedWork.of(workplace));
         remove(workplace);
     }
 
@@ -122,16 +123,9 @@ public class CopyRetirement {
         incarnationsOf(workplace).stream().filter(worker -> !worker.isRetired()).forEach(worker -> runtime.close(worker.window()));
     }
 
-    private void requireNothingLeftBehind(Workplace workplace) {
-        LandedWork left = landedWork.of(workplace);
-        if (!left.isLanded()) {
-            throw new Refusal(Rule.LANDED_BEFORE_DISCARD, "The isolated copy of " + workplace.task().id() + " is kept, because it holds work that is not landed: "
-                    + String.join("; ", left.findings()) + ".");
-        }
-    }
-
     private void remove(Workplace workplace) {
         TaskId task = workplace.task().id();
+        copies.keepTheStashesOf(workplace.copy());
         copies.delete(workplace.copy());
         FileTrees.delete(workersRoot.hooksOf(task));
         copies.forget(workplace.copy());

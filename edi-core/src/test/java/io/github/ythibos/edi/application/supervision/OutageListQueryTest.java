@@ -153,6 +153,13 @@ class OutageListQueryTest {
         assertThat(unpushedCommitsOfEveryEntry()).containsOnly(new NotVerified("the project registry cannot be read"));
     }
 
+    @Test
+    void saysACopyItCannotReadIsNotVerifiedInsteadOfNamingItsProjectUnregistered() throws IOException {
+        Files.move(copy.root().resolve(".git"), directory.resolve("moved-repository"));
+
+        assertThat(unpushedCommitsOfTheHorn()).isEqualTo(new NotVerified("git could not read its copy"));
+    }
+
     private void theCopyFetchedTheForgeAt(Instant fetched) throws IOException {
         Path record = Path.of(copy.run("rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD").strip());
         Files.writeString(record, copy.run("rev-parse", "HEAD").strip() + "\t\tbranch '" + branch + "' of https://github.com/example-owner/harness\n");

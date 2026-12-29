@@ -18,6 +18,7 @@ import io.github.ythibos.edi.adapter.fork.ForkHome;
 import io.github.ythibos.edi.adapter.git.Git;
 import io.github.ythibos.edi.adapter.git.WorkersCopies;
 import io.github.ythibos.edi.adapter.git.WorkersCopy;
+import io.github.ythibos.edi.adapter.home.FileTrees;
 import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.process.ProcessTable;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
@@ -267,14 +268,29 @@ public class AdoptForkTask {
     }
 
     private static void moveTheWorkingTree(Path oldCopy, Path copy) {
-        try (Stream<Path> entries = Files.list(oldCopy)) {
-            for (Path entry : entries.filter(entry -> !entry.getFileName().toString().equals(GIT_LINK)).toList()) {
-                Files.move(entry, copy.resolve(entry.getFileName().toString()));
-            }
+        try {
+            FileTrees.moveInto(copy, workingFilesOf(oldCopy));
             Files.delete(oldCopy.resolve(GIT_LINK));
             Files.delete(oldCopy);
         } catch (IOException unmoved) {
+            deleteWhileItHoldsNoFile(copy);
             throw new UncheckedIOException(unmoved);
+        }
+    }
+
+    private static void deleteWhileItHoldsNoFile(Path copy) {
+        try {
+            if (workingFilesOf(copy).isEmpty()) {
+                FileTrees.delete(copy);
+            }
+        } catch (IOException unreadable) {
+            throw new UncheckedIOException(unreadable);
+        }
+    }
+
+    private static List<Path> workingFilesOf(Path copy) throws IOException {
+        try (Stream<Path> entries = Files.list(copy)) {
+            return entries.filter(entry -> !entry.getFileName().toString().equals(GIT_LINK)).toList();
         }
     }
 

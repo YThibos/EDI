@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
@@ -80,6 +81,25 @@ class CleanUpTaskTest {
 
         assertThat(home.runtime().isRunning(dispatched.launched().worker().window())).isFalse();
         assertThat(home.tasks().get(LAMP).state()).isEqualTo(TaskState.DONE);
+    }
+
+    @Test
+    void keepsACopyWhoseWorkerWroteWhileItsWindowClosedAndRecordsTheRefusal() throws IOException {
+        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        MergeRequestView draft = WorkerFixtures.opensTheDraftOf(home, dispatched.launched().worker());
+        upstream.run("fetch", "--quiet", copy.root().toString(), "HEAD");
+        upstream.run("merge", "--quiet", "--squash", "FETCH_HEAD");
+        MergeRequestView merged = home.forge().merges(draft.address(), upstream.commit("Fit the lamp, squashed").head());
+        home.deliveries().save(Delivery.of(LAMP, merged, new BaseBranch("main"), home.clock().now()));
+        home.runtime().whileTheNextWindowCloses(() -> written(copy, "late.txt"));
+
+        assertThatThrownBy(() -> cleanUp("fit-lamp")).isInstanceOf(Refusal.class)
+                .hasMessageStartingWith("fit-lamp is not cleaned up, because its work is not landed: ").hasMessageContaining("late.txt");
+
+        assertThat(copy.root().resolve("late.txt")).hasContent("late");
+        assertThat(home.tasks().get(LAMP).state()).isEqualTo(TaskState.IN_FLIGHT);
+        assertThat(home.eventTypesOf(LAMP)).endsWith("CleanupRefused");
     }
 
     @Test
@@ -265,6 +285,14 @@ class CleanUpTaskTest {
         home.boardHost().awaitStopOfTheHeldPoll();
         assertThat(home.boards().listening()).isEmpty();
         assertThat(home.eventTypesOf(new TaskId("map-caves"))).contains("BoardRetired");
+    }
+
+    private static void written(FixtureRepository copy, String file) {
+        try {
+            copy.write(file, "late\n");
+        } catch (IOException unwritten) {
+            throw new UncheckedIOException(unwritten);
+        }
     }
 
     private void cleanUp(String task) {

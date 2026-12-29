@@ -11,6 +11,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
@@ -31,6 +33,7 @@ public class WorkersCopies {
     private static final String BRANCH_LINK = "ref: " + BRANCHES;
     private static final String ORIGIN = "origin";
     private static final List<String> PARTS_OF_A_REPOSITORY = List.of("HEAD", "config", "objects", "refs", "packed-refs");
+    private static final Pattern STASH_ENTRY = Pattern.compile("[0-9a-f]+ (?<commit>[0-9a-f]{40}|[0-9a-f]{64}) ");
     private static final int SHORT_COMMIT = 7;
 
     private final Git git;
@@ -111,6 +114,16 @@ public class WorkersCopies {
         return Files.exists(copy.directory(), LinkOption.NOFOLLOW_LINKS) || Files.exists(retired(copy), LinkOption.NOFOLLOW_LINKS);
     }
 
+    public void keepTheStashesOf(WorkersCopy copy) {
+        List<String> stashes = plainContentOf(copy.stashRecord()).stream().flatMap(String::lines).map(WorkersCopies::commitStashedBy)
+                .flatMap(Optional::stream).distinct().toList();
+        if (!stashes.isEmpty()) {
+            requireARepositoryOfItsOwn(copy);
+            git.git(copy.projectClone(), Stream.concat(Stream.of("fetch", "--quiet", "--no-tags", "--no-write-fetch-head", copy.directory().toString()),
+                    stashes.stream().map(stash -> "+" + stash + ":" + copy.keptStashesRef() + "/" + stash)).toArray(String[]::new));
+        }
+    }
+
     public void delete(WorkersCopy copy) {
         try {
             if (Files.exists(copy.directory(), LinkOption.NOFOLLOW_LINKS)) {
@@ -133,6 +146,11 @@ public class WorkersCopies {
 
     private static Path retired(WorkersCopy copy) {
         return copy.directory().resolveSibling("." + copy.task() + ".retired");
+    }
+
+    private static Optional<String> commitStashedBy(String entry) {
+        Matcher stashed = STASH_ENTRY.matcher(entry);
+        return stashed.lookingAt() ? Optional.of(stashed.group("commit")) : Optional.empty();
     }
 
     private static void requireARepositoryOfItsOwn(WorkersCopy copy) {

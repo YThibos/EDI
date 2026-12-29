@@ -11,7 +11,7 @@ public record WorkersCopy(Path projectClone, Path directory, TaskId task, Branch
     private static final String REFS = "refs/edi/copies/";
 
     public WorkersCopy {
-        Objects.requireNonNull(projectClone, "A copy's commits are read in the project's projectClone.");
+        Objects.requireNonNull(projectClone, "A copy's commits are read in the project's clone.");
         Objects.requireNonNull(directory, "A copy has a directory.");
         Objects.requireNonNull(task, "A copy belongs to a task.");
         Objects.requireNonNull(branch, "A copy is on its task's branch.");
@@ -39,6 +39,14 @@ public record WorkersCopy(Path projectClone, Path directory, TaskId task, Branch
 
     String stashRef() {
         return refs() + "/stash";
+    }
+
+    String keptStashesRef() {
+        return refs() + "/kept-stashes";
+    }
+
+    Path stashRecord() {
+        return gitDirectory().resolve("logs/refs/stash");
     }
 
     Path gitDirectory() {

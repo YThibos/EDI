@@ -108,7 +108,8 @@ class InternalVocabularyPushTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"HEAD~1..HEAD", "HEAD^..@", "@{upstream}..HEAD", "main~0..feature/HRN-3", "origin/main...HEAD"})
+    @ValueSource(strings = {"HEAD~1..HEAD", "HEAD^..@", "@{upstream}..HEAD", "main~0..feature/HRN-3", "origin/main...HEAD",
+        "refs/remotes/origin/main..refs/heads/feature/HRN-3"})
     void readsEveryWayToNameTheOutgoingCommitsInTheCopy(String range) throws IOException {
         FixtureRepository worktree = copyOf("fit-lamp", "harness", "HRN-3").write("lamp.txt", "brass\n")
                 .commit("HRN-3 Fit the lamp the Commander asked for");
@@ -117,6 +118,26 @@ class InternalVocabularyPushTest {
 
         assertThat(checked(worktree, new RevisionRange(range)).findings()).extracting(PublishFinding::location)
                 .containsExactly("message of commit " + shortHead(worktree));
+    }
+
+    @Test
+    void readsAShortenedCommitHashInTheCopy() throws IOException {
+        FixtureRepository worktree = copyOf("fit-lamp", "harness", "HRN-3").write("lamp.txt", "brass\n")
+                .commit("HRN-3 Fit the lamp the Commander asked for");
+
+        assertThat(checked(worktree, new RevisionRange("origin/main.." + shortHead(worktree))).findings()).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"origin/main..kept", "origin/main..refs/heads/feature/HRN-9", "origin/main..refs/tags/kept", "origin/main..:/Start"})
+    void refusesANameOnlyTheOwnersCloneHolds(String range) throws IOException {
+        FixtureRepository worktree = copyOf("fit-lamp", "harness", "HRN-3").write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
+        FixtureRepository clone = FixtureRepository.at(home.home().root().resolve("projects/harness"));
+        clone.run("tag", "kept");
+        clone.run("branch", "feature/HRN-9");
+
+        assertThatThrownBy(() -> checked(worktree, new RevisionRange(range))).isInstanceOf(Refusal.class)
+                .hasMessageStartingWith(range.substring("origin/main..".length()) + " names no commit I can read from ");
     }
 
     @Test

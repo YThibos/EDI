@@ -94,16 +94,22 @@ public class DropTask {
         retirement.requireNoWorkerAtWork(workplace, STOP_IT_FIRST);
         LandedWork landed = landedWork.of(workplace);
         if (landed.isLanded()) {
-            retirement.retireLanded(workplace);
+            retirement.retireLanded(workplace, left -> requireLanded(workplace, left));
             return List.of();
         }
         if (!discardingWork) {
+            requireLanded(workplace, landed);
+        }
+        retirement.retireDiscarding(workplace, word, landed);
+        return landed.findings();
+    }
+
+    private static void requireLanded(Workplace workplace, LandedWork landed) {
+        if (!landed.isLanded()) {
             throw new Refusal(Rule.LANDED_BEFORE_DISCARD, workplace.task().id() + " is not dropped, because its work is not landed: "
                     + String.join("; ", landed.findings())
                     + ". Drop it with --discard-work only on the captain's word to discard that work.");
         }
-        retirement.retireDiscarding(workplace, word, landed);
-        return landed.findings();
     }
 
     private DroppedTask dropped(Task task, Drop drop, Actor actor) {

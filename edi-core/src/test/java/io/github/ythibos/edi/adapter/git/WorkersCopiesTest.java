@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -107,5 +108,20 @@ class WorkersCopiesTest {
 
         assertThat(copies.isLeft(copy)).isFalse();
         assertThat(clone.run("for-each-ref", "refs/edi")).isBlank();
+    }
+
+    @Test
+    void keepsEveryStashOfACopyInTheCloneAfterTheCopyIsGone() throws IOException {
+        worked.write("README.md", "A brass lamp.\n").run("stash", "push", "--quiet");
+        worked.write("README.md", "A steel lamp.\n").run("stash", "push", "--quiet");
+        List<String> stashes = worked.run("stash", "list", "--format=%H").lines().toList();
+
+        copies.keepTheStashesOf(copy);
+        copies.delete(copy);
+        copies.forget(copy);
+
+        assertThat(stashes).hasSize(2);
+        assertThat(clone.run("for-each-ref", "--format=%(objectname)", "refs/edi/copies/fit-lamp/kept-stashes").lines()).containsExactlyInAnyOrderElementsOf(stashes);
+        assertThat(clone.run("show", stashes.getLast() + ":README.md")).isEqualTo("A brass lamp.\n");
     }
 }

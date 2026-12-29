@@ -42,22 +42,28 @@ public class PushedWorkCheck {
     }
 
     public CommitsOnTheForge commitsOf(ProjectName project, TaskId task, BranchName branch) {
+        ProjectEntry entry;
         try {
-            ProjectEntry entry = registry.entryOf(project);
-            return commitsOn(entry.forge(), project, copyOf(entry, task, branch));
+            entry = registry.entryOf(project);
         } catch (Refusal unregistered) {
             return new NotVerified(project.value() + " is not a registered project");
         } catch (UnreadableRegistry unreadable) {
             return new NotVerified("the project registry cannot be read");
         }
+        return commitsOn(entry.forge(), project, copyOf(entry, task, branch));
     }
 
     public boolean leavesChangesUncommitted(ProjectName project, TaskId task, BranchName branch) {
+        return registered(project).map(entry -> copyOf(entry, task, branch))
+                .filter(copy -> !copies.uncommittedWorkIn(copy, copies.headOf(copy)).isNone())
+                .isPresent();
+    }
+
+    private Optional<ProjectEntry> registered(ProjectName project) {
         try {
-            WorkersCopy copy = copyOf(registry.entryOf(project), task, branch);
-            return !copies.uncommittedWorkIn(copy, copies.headOf(copy)).isNone();
-        } catch (Refusal | UnreadableRegistry unknownClone) {
-            return false;
+            return Optional.of(registry.entryOf(project));
+        } catch (Refusal | UnreadableRegistry unknown) {
+            return Optional.empty();
         }
     }
 

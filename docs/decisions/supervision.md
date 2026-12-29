@@ -57,7 +57,7 @@ A worker waiting on its own pipeline is doing its job, and the reading comes fro
 - Typing a resume line straight into the pane, as after a usage limit - nothing would prove it arrived, while a steer is proved by the worker's own hook and raised when overdue.
 - Waiting for `StopFailure` or the `idle_prompt` notification on a full context - neither came reliably on Claude Code 2.1.308.
 - Typing `/compact` into a full context - loses the worker's reasoning without a plan, and EDI types only plain lines into an idle prompt.
-- `axi status --run <id>`, or the pipeline's logs - only the worker knows the run id, and the database already holds the counts.
+- The pipeline's logs - the database already holds the counts.
 
 ## Consequences
 
