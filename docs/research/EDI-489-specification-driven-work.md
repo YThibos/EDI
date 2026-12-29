@@ -225,7 +225,7 @@ EDI's frame today is the backlog item with its sections ([backlog item template]
 - That covers a command, an option or a flag, a setting or a configuration key, a page, a button, a column, a message or a wording a person reads, an output or a file format another tool or person reads, a changed default, and behaviour widened to a case the item does not name.
 - The test is one question: would a person who uses EDI or reads what it writes notice this without reading the code.
 - An addition is asked before it is built: the worker reports the question with options and a recommendation, and builds it only when the answer says so.
-- The worker does not wait: an addition is outside the item, so the item is built meanwhile, and an addition still unanswered when the item is done is left out and named in the delivery as asked and not built.
+- The worker does not wait: an addition is outside the item, so the item is built meanwhile, and an addition still unanswered when the item is done is left out; its question stays open with the captain, and a later yes becomes an item of its own.
 - A purely technical choice stays with the worker and is never asked: names, structure, helpers, the layout of data no person reads, the tests, and the handling of the item's own failure cases.
 - A technical extra the item does not need is not asked either; it is not built, and the review keeps removing what it finds, as it does now.
 - Something the item cannot be built without is not an addition but a gap in the item, and is asked as a question that does hold the work, as today.
@@ -280,6 +280,7 @@ Size M.
 - The definition of done of every ship names the section `## Added beyond the item` in the sentence that names `## After the merge`.
 - The delivery note is read for that section: the single line `Nothing.`, or one list line per addition that names an answered decision by its number.
 - A ship's done is refused without the section, with an empty section, with a line of another form, and with a decision that is not an answered decision of the task; each refusal names the line and the form.
+- A done is not refused for a question about an addition that is still open: the addition is then not in the change.
 - A scout's done is not affected.
 - The fixed text of the brief grows by one line at most, the limit stays 120, and a test holds both.
 - Where EDI composes the pull request's description the section appears in it with the delivery note.
@@ -327,6 +328,7 @@ Size M.
 Needs S3.
 
 - Before a ship is dispatched from an item, EDI's primary session reads the item against a fixed list of five points: what is left out, behaviour in the cases the criteria do not name, what a person will see, defaults, and what must not change.
+- A criterion about behaviour that names no trigger or no response a person can check becomes one of the questions.
 - It puts at most five questions to the captain in one round, each with lettered options and a recommendation, and none on a technical choice.
 - Each answer is written back into the item as a requirement, and the item is dispatched after the round is answered.
 - An item with no open point is dispatched at once, and the store records that the reading found none.
@@ -346,14 +348,14 @@ Needs S1.
 
 ## 6. Decisions for the captain
 
-The board asks these, each with a recommendation.
+The board asks these as its questions Q1 to Q6, each with a recommendation, and the last as its decision card.
 
 1. Whether a named addition must carry the number of an answered decision, which the core checks (recommended), or may be described in words only.
-2. Whether an addition still unanswered when the item is done is left out and named (recommended), or the delivery waits for the answer.
+2. Whether an addition still unanswered when the item is done is left out (recommended), the delivery waits for the answer, or the worker builds it on a branch of its own beside the delivery.
 3. Whether the statement covers only what a person would see or use (recommended), or also every technical extra.
-4. Whether the item gains "Left out" and numbered criteria for every new item from the slice on (recommended), or only for items above size S.
-5. Whether a behaviour criterion takes the when and if-then form as advice in the skill (recommended), as a rule the pickup refuses on, or not at all.
-6. Whether the questions before the build run for every item except mechanical and XS ones (recommended), as a trial of two weeks first, or not at all.
+4. Whether the item gains "Left out" and numbered criteria for every new item from the slice on (recommended), only for items of size M and L, or not at all.
+5. Whether a behaviour criterion takes the when and if-then form checked by the reading before the build, which turns one without a trigger into a question (recommended), as a pattern the pickup refuses on, or not at all.
+6. Whether the questions before the build run for every item except mechanical and XS ones (recommended), only for items of size M and L, or not at all.
 7. Whether the decision card's plan is built as six slices in the order above.
 
 ## 7. Limits
