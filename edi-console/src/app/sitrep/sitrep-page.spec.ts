@@ -126,12 +126,12 @@ describe('SitrepPage', () => {
     expect(page.textContent).not.toContain('card 1 of');
   });
 
-  it('shrinks the list to a strip that says so once nothing waits and every entry is ticked off, and gives ongoing the room', async () => {
+  it('shrinks the list to a strip that says so once nothing waits, and gives ongoing the room', async () => {
     const page = (await rendered(sitrepFixture({ decisions: [] }))).nativeElement as HTMLElement;
     const columns = page.querySelector<HTMLElement>('.sr-cols')!;
 
     expect(page.querySelector('.sr-needs')?.classList).toContain('sr-section--strip');
-    expect(text(page, '.sr-needs .sr-strip__words')).toBe('All ticked off · nothing needs you');
+    expect(text(page, '.sr-needs .sr-strip__words')).toBe('Nothing needs you');
     expect(page.querySelector('app-captains-list')).toBeNull();
     expect(columns.style.getPropertyValue('--needs-track')).toBe('52px');
     expect(page.querySelector('.sr-stat')?.classList).toContain('sr-stat--call');

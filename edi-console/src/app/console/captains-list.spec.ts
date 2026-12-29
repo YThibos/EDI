@@ -166,13 +166,12 @@ describe('CaptainsList', () => {
     expect(list.querySelector('.sr-row__error')).toBeNull();
   });
 
-  it('gives a decision, a board and a review no live tick, since each leaves the list by itself once it is dealt with', async () => {
+  it('draws no tick for a decision, a board or a review, since each leaves the list by itself once it is dealt with', async () => {
     const list = await listed(everything());
-    const ticks = Array.from(list.querySelectorAll<HTMLInputElement>('.sr-entry__tick'));
 
-    expect(ticks.map((tick) => tick.disabled)).toEqual([true, true, true, true, true, true]);
-    expect(ticks.map((tick) => tick.title)).toEqual(Array(6).fill('Leaves the list once dealt with'));
-    expect(ticks.map((tick) => tick.getAttribute('aria-label'))[3]).toBe('board:3 waits on you; it leaves the list once dealt with');
+    expect(list.querySelectorAll('.sr-entry')).toHaveLength(6);
+    expect(list.querySelectorAll('.sr-entry__tick')).toHaveLength(0);
+    expect(list.querySelectorAll('.sr-entry__tick-gap')).toHaveLength(6);
   });
 
   it('lists the steps of a merged delivery as one folded box after the reviews, which the captain ticks off whole', async () => {

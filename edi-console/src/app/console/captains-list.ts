@@ -4,7 +4,7 @@ import { Component, inject, input, linkedSignal, output, signal } from '@angular
 import { RouterLink } from '@angular/router';
 
 import { refusalOf } from './answer-sentence';
-import { ListEntry, callOf, canBeTicked, isQuiet, opensFurther, stopsAWorker } from './captains-list-entries';
+import { ListEntry, callOf, canBeTicked, hasATick, isQuiet, opensFurther, stopsAWorker } from './captains-list-entries';
 import { ConsoleApi } from './console-api';
 import { DecisionCardView } from './decision-card';
 import { stoppedOnAnErrorSince } from './error-stop';
@@ -42,6 +42,7 @@ export class CaptainsList {
   protected readonly waitsOnAWorker = WAITS_ON_A_WORKER;
   protected readonly opensFurther = opensFurther;
   protected readonly canBeTicked = canBeTicked;
+  protected readonly hasATick = hasATick;
   protected readonly isQuiet = isQuiet;
   protected readonly projectsOf = projectsOf;
   protected readonly kindsOf = kindsOf;
@@ -76,7 +77,7 @@ export class CaptainsList {
     if (isQuiet(entry)) {
       return `${entry.key} waits on slices still to merge; nothing of it is yours now`;
     }
-    return canBeTicked(entry) ? `Tick ${entry.key} off the list` : `${entry.key} waits on you; it leaves the list once dealt with`;
+    return `Tick ${entry.key} off the list`;
   }
 
   protected stopsAWorker(entry: ListEntry): boolean {

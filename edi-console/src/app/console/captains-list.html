@@ -9,16 +9,20 @@
       }
       <li class="sr-entry" [class.sr-entry--quiet]="isQuiet(entry)" [class.sr-entry--stops]="stopsAWorker(entry)" [class.sr-entry--tickable]="canBeTicked(entry)" [class.sr-entry--open]="expanded() === entry.key">
         <div class="sr-entry__line">
-          <input
-            class="sr-entry__tick sr-tick"
-            type="checkbox"
-            [checked]="ticking() === entry.key || isQuiet(entry)"
-            [indeterminate]="isPartlyDone(entry)"
-            [disabled]="!canBeTicked(entry) || ticking() !== null"
-            [attr.aria-label]="tickLabel(entry)"
-            [attr.title]="isQuiet(entry) ? 'Everything in it is ticked' : canBeTicked(entry) ? 'Tick it off the list' : 'Leaves the list once dealt with'"
-            (change)="tick(entry)"
-          />
+          @if (hasATick(entry)) {
+            <input
+              class="sr-entry__tick sr-tick"
+              type="checkbox"
+              [checked]="ticking() === entry.key || isQuiet(entry)"
+              [indeterminate]="isPartlyDone(entry)"
+              [disabled]="!canBeTicked(entry) || ticking() !== null"
+              [attr.aria-label]="tickLabel(entry)"
+              [attr.title]="isQuiet(entry) ? 'Everything in it is ticked' : 'Tick it off the list'"
+              (change)="tick(entry)"
+            />
+          } @else {
+            <span class="sr-entry__tick-gap" aria-hidden="true"></span>
+          }
           <div class="sr-entry__main">
             @if (entry.kind === 'decision') {
               <div class="sr-entry__title">

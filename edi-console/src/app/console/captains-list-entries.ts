@@ -44,6 +44,10 @@ export function canBeTicked(entry: ListEntry): boolean {
   return entry.kind === 'delivery' || entry.kind === 'ticket';
 }
 
+export function hasATick(entry: ListEntry): boolean {
+  return canBeTicked(entry) || isQuiet(entry);
+}
+
 export function isQuiet(entry: ListEntry): boolean {
   return entry.kind === 'quiet-ticket';
 }
