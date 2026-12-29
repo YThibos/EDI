@@ -688,9 +688,20 @@ describe('SitrepPage', () => {
         check: { outcome: 'passed', command: 'gateway health', answer: 'it runs', because: null, at: '2026-10-15T05:30:00Z' },
       },
     };
-    const nothingWaits = sitrepFixture({ decisions: [], checkedForYou: [checked] });
+    const nothingWaits = sitrepFixture({ decisions: [], checkedForYouTotal: 1 });
 
-    it('folds it under "Checked for you" with its evidence and its time, in no count, also when nothing waits', async () => {
+    async function unfolded(): Promise<ComponentFixture<SitrepPage>> {
+      const fixture = await rendered(nothingWaits);
+      const section = (fixture.nativeElement as HTMLElement).querySelector<HTMLDetailsElement>('.sr-checked')!;
+      section.open = true;
+      section.dispatchEvent(new Event('toggle'));
+      await fixture.whenStable();
+      http.expectOne('/api/checked-for-you').flush([checked]);
+      await fixture.whenStable();
+      return fixture;
+    }
+
+    it('folds it under "Checked for you", in no count, also when nothing waits, and reads its evidence only once unfolded', async () => {
       const page = (await rendered(nothingWaits)).nativeElement as HTMLElement;
 
       expect(text(page, '.sr-strip--clear .sr-strip__words')).toBe('Nothing needs you');
@@ -698,6 +709,12 @@ describe('SitrepPage', () => {
       expect(page.querySelector<HTMLDetailsElement>('.sr-checked')!.open).toBe(false);
       expect(text(page, '.sr-checked__summary .sr-sign')).toBe('Checked for you');
       expect(text(page, '.sr-checked__summary .sr-sub')).toBe('1 step, nothing to tick');
+      http.expectNone('/api/checked-for-you');
+    });
+
+    it('shows each with its evidence and its time once unfolded', async () => {
+      const page = (await unfolded()).nativeElement as HTMLElement;
+
       expect(texts(page, '.sr-checked__text')).toEqual(['Read the health of the gateway.']);
       expect(texts(page, '.sr-checked__from')).toEqual(['Fit the lamp · step 1 · harness']);
       expect(texts(page, '.sr-evidence__outcome')).toEqual(['I ran it and it passed · 07:30 CEST']);
@@ -712,7 +729,7 @@ describe('SitrepPage', () => {
     });
 
     it('puts it back on the list as the captain\'s and reads the page again', async () => {
-      const fixture = await rendered(nothingWaits);
+      const fixture = await unfolded();
       const page = fixture.nativeElement as HTMLElement;
 
       page.querySelector<HTMLButtonElement>('.sr-checked__back')!.click();
@@ -725,8 +742,35 @@ describe('SitrepPage', () => {
       expect(page.querySelector('.sr-checked')).toBeNull();
     });
 
-    it('says why it could not be put back', async () => {
+    it('reads what was checked again when the page is read again while unfolded', async () => {
+      const fixture = await unfolded();
+      const page = fixture.nativeElement as HTMLElement;
+
+      page.querySelector<HTMLButtonElement>('.sr-checked__back')!.click();
+      http.expectOne('/api/calls/step%3Afit-lamp%3A1/put-back').flush('Back.\n');
+      http.expectOne('/api/sitrep').flush({ ...nothingWaits, generated: '2026-10-15T06:20:00Z' });
+      await fixture.whenStable();
+      http.expectOne('/api/checked-for-you').flush([{ ...checked, title: 'Hang the bell' }]);
+      await fixture.whenStable();
+
+      expect(texts(page, '.sr-checked__from')).toEqual(['Hang the bell · step 1 · harness']);
+    });
+
+    it('says why it could not read what was checked', async () => {
       const fixture = await rendered(nothingWaits);
+      const page = fixture.nativeElement as HTMLElement;
+      const section = page.querySelector<HTMLDetailsElement>('.sr-checked')!;
+      section.open = true;
+      section.dispatchEvent(new Event('toggle'));
+      await fixture.whenStable();
+      http.expectOne('/api/checked-for-you').flush('The core is stopping.', { status: 503, statusText: 'Unavailable' });
+      await fixture.whenStable();
+
+      expect(text(page, '.sr-checked__refusal')).toBe('The core is stopping.');
+    });
+
+    it('says why it could not be put back', async () => {
+      const fixture = await unfolded();
       const page = fixture.nativeElement as HTMLElement;
 
       page.querySelector<HTMLButtonElement>('.sr-checked__back')!.click();

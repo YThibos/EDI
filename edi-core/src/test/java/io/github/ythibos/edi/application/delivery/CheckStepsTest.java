@@ -61,7 +61,8 @@ class CheckStepsTest {
         ConsoleSitrep page = page();
 
         assertThat(page.mergedDeliveries()).singleElement().satisfies(box -> assertThat(box.steps()).extracting(ConsoleSitrep.Step::number).containsExactly(2));
-        assertThat(page.checkedForYou()).singleElement().satisfies(checked -> {
+        assertThat(page.checkedForYouTotal()).isEqualTo(1);
+        assertThat(checkedForYou()).singleElement().satisfies(checked -> {
             assertThat(checked.title()).isEqualTo(home.tasks().get(LAMP).intake().title());
             assertThat(checked.projects()).containsExactly("harness");
             assertThat(checked.step().text()).isEqualTo("Read the gateway's health.");
@@ -76,7 +77,7 @@ class CheckStepsTest {
 
         assertThat(home.fleetSnapshot().snapshot().waiting().count()).isZero();
         assertThat(page().mergedDeliveries()).isEmpty();
-        assertThat(page().checkedForYou()).hasSize(2);
+        assertThat(checkedForYou()).hasSize(2);
     }
 
     @Test
@@ -88,7 +89,7 @@ class CheckStepsTest {
 
         passed(new CallKey.OfAStep(new TaskId("hang-bell"), 1));
 
-        assertThat(page().checkedForYou()).extracting(checked -> checked.step().text()).containsExactly("Ring the bell once.");
+        assertThat(checkedForYou()).extracting(checked -> checked.step().text()).containsExactly("Ring the bell once.");
         assertThat(home.stepsAfterLanding().openOf(new TaskId("hang-bell"))).isEmpty();
     }
 
@@ -98,11 +99,11 @@ class CheckStepsTest {
 
         assertThat(stepsInTheBox()).extracting(ConsoleSitrep.Step::done).containsExactly(false, false);
         assertThat(stepsInTheBox().getFirst().check()).isEqualTo(new StepCheckShown("failed", "gateway health", "it is down", null, home.clock().now()));
-        assertThat(page().checkedForYou()).isEmpty();
+        assertThat(checkedForYou()).isEmpty();
 
         passed(FIRST);
 
-        assertThat(page().checkedForYou()).hasSize(1);
+        assertThat(checkedForYou()).hasSize(1);
     }
 
     @Test
@@ -126,7 +127,7 @@ class CheckStepsTest {
         home.checkSteps().putBack(FIRST, Actor.CAPTAIN);
 
         assertThat(openNumbers()).containsExactly(1, 2);
-        assertThat(page().checkedForYou()).isEmpty();
+        assertThat(checkedForYou()).isEmpty();
         assertThat(stepsInTheBox().getFirst().check()).isEqualTo(new StepCheckShown("put-back", "gateway health", "it runs", null, checkedAt));
         assertThatThrownBy(() -> passed(FIRST))
                 .isInstanceOfSatisfying(Refusal.class, refusal -> assertThat(refusal.rule()).isEqualTo(Rule.STEP_EVIDENCE))
@@ -136,7 +137,7 @@ class CheckStepsTest {
         home.tickACall().tick(FIRST, Actor.CAPTAIN, "");
 
         assertThat(openNumbers()).containsExactly(2);
-        assertThat(page().checkedForYou()).isEmpty();
+        assertThat(checkedForYou()).isEmpty();
     }
 
     @Test
@@ -165,7 +166,7 @@ class CheckStepsTest {
         passed(SECOND);
         home.clock().advance(Duration.ofDays(400));
 
-        assertThat(page().checkedForYou()).extracting(checked -> checked.step().number()).containsExactly(2, 1);
+        assertThat(checkedForYou()).extracting(checked -> checked.step().number()).containsExactly(2, 1);
         assertThat(openNumbers()).isEmpty();
     }
 
@@ -179,6 +180,10 @@ class CheckStepsTest {
 
     private List<ConsoleSitrep.Step> stepsInTheBox() {
         return page().mergedDeliveries().getFirst().steps();
+    }
+
+    private List<ConsoleSitrep.CheckedStep> checkedForYou() {
+        return PresenterFixtures.sitrepConsolePresenter().checkedForYou(home.checkedForTheCaptain().latestFirst(), _ -> Map.of());
     }
 
     private ConsoleSitrep page() {

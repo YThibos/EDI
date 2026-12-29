@@ -151,6 +151,7 @@ import io.github.ythibos.edi.application.dispatch.RoomForAWorker;
 import io.github.ythibos.edi.application.dispatch.TaskBranches;
 import io.github.ythibos.edi.application.dispatch.WorkerPlaces;
 import io.github.ythibos.edi.application.dispatch.WorktreeHooks;
+import io.github.ythibos.edi.application.fleet.CheckedForTheCaptainQuery;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.fleet.FleetSnapshotQuery;
 import io.github.ythibos.edi.application.fleet.FleetViewQuery;
@@ -1519,6 +1520,10 @@ public final class TestHome {
 
     public AskForARecheck askForARecheck() {
         return new AskForARecheck(tasks, decisions, events, clock, transaction);
+    }
+
+    public CheckedForTheCaptainQuery checkedForTheCaptain() {
+        return new CheckedForTheCaptainQuery(tasks, stepsAfterLanding(), transaction);
     }
 
     public CheckSteps checkSteps() {

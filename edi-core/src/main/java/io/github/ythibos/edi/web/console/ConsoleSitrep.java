@@ -21,7 +21,7 @@ public record ConsoleSitrep(
         List<MergedDelivery> mergedDeliveries,
         List<Ticket> tickets,
         List<Ticket> quietTickets,
-        List<CheckedStep> checkedForYou,
+        int checkedForYouTotal,
         List<Question> workerQuestions,
         List<Ongoing> atWork,
         List<OngoingPlan> plansAtWork,
@@ -44,7 +44,6 @@ public record ConsoleSitrep(
         mergedDeliveries = List.copyOf(mergedDeliveries);
         tickets = List.copyOf(tickets);
         quietTickets = List.copyOf(quietTickets);
-        checkedForYou = List.copyOf(checkedForYou);
         workerQuestions = List.copyOf(workerQuestions);
         atWork = List.copyOf(atWork);
         plansAtWork = List.copyOf(plansAtWork);

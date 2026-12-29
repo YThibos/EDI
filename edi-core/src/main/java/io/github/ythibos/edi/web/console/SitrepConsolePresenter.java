@@ -138,7 +138,7 @@ public class SitrepConsolePresenter {
                 fleet.waiting().mergedDeliveries().stream().map(waiting -> mergedDelivery(waiting, links)).toList(),
                 fleet.waiting().tickets().stream().map(waiting -> ticket(waiting, links)).toList(),
                 fleet.waiting().quietTickets().stream().map(waiting -> ticket(waiting, links)).toList(),
-                fleet.checkedForTheCaptain().stream().map(checked -> checkedStep(checked, links)).toList(),
+                fleet.stepsCheckedForTheCaptain(),
                 fleet.waiting().workerQuestions().stream().map(SitrepConsolePresenter::workerQuestion).toList(),
                 fleet.atWork().stream().map(ongoing -> ongoing(ongoing, fleet)).toList(),
                 fleet.plansAtWork().stream().map(standings -> ongoingPlan(standings, fleet)).toList(),
@@ -151,6 +151,11 @@ public class SitrepConsolePresenter {
                 charted.stream().limit(CHARTED_SHOWN).toList(),
                 charted.size(),
                 linksShown(links));
+    }
+
+    public List<CheckedStep> checkedForYou(List<StepCheckedForTheCaptain> checked, Function<Collection<Task>, Map<TaskId, TaskLinks>> linksOf) {
+        Map<TaskId, TaskLinks> links = linksOf.apply(checked.stream().map(StepCheckedForTheCaptain::task).distinct().toList());
+        return checked.stream().map(ticked -> checkedStep(ticked, links)).toList();
     }
 
     private static List<TaskId> reviewedTasks(FleetSnapshot fleet) {
@@ -182,7 +187,6 @@ public class SitrepConsolePresenter {
                         fleet.waiting().mergedDeliveries().stream().map(MergedDeliveryWaiting::task),
                         Stream.concat(fleet.waiting().tickets().stream(), fleet.waiting().quietTickets().stream())
                                 .flatMap(waiting -> waiting.steps().ticket().slices().stream()),
-                        fleet.checkedForTheCaptain().stream().map(StepCheckedForTheCaptain::task),
                         fleet.ongoingOutsideThePlans().stream().map(OngoingTask::task),
                         fleet.waitingOnOthers().stream().map(ParkedTask::task),
                         fleet.finishing().stream().map(FinishingTask::task),

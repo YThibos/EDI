@@ -1,10 +1,10 @@
-<details class="sr-panel sr-checked">
+<details #section class="sr-panel sr-checked" (toggle)="unfolded.set(section.open)">
   <summary class="sr-checked__summary">
     <span class="sr-sign">Checked for you</span>
     <span class="sr-sub">{{ howMany() }}, nothing to tick</span>
     <svg class="sr-checked__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
   </summary>
-  @if (refusal(); as sentence) {
+  @if (unread() ?? refusal(); as sentence) {
     <p class="sr-checked__refusal" role="alert">{{ sentence }}</p>
   }
   <ul class="sr-checked__steps">

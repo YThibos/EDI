@@ -96,9 +96,9 @@
         </section>
         <router-outlet />
       </div>
-      @if (sitrep.checkedForYou.length > 0) {
+      @if (sitrep.checkedForYouTotal > 0) {
         <app-checked-for-you
-          [steps]="sitrep.checkedForYou"
+          [total]="sitrep.checkedForYouTotal"
           [zone]="sitrep.zone"
           [generated]="sitrep.generated"
           (settled)="reading.refresh()"

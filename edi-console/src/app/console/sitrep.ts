@@ -13,7 +13,7 @@ export interface Sitrep {
   mergedDeliveries: MergedDelivery[];
   tickets: Ticket[];
   quietTickets: Ticket[];
-  checkedForYou: CheckedStep[];
+  checkedForYouTotal: number;
   workerQuestions: WorkerQuestion[];
   atWork: OngoingTask[];
   plansAtWork: OngoingPlan[];

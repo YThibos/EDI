@@ -31,7 +31,6 @@ import io.github.ythibos.edi.application.ticket.TicketsQuery;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionsOfATask;
-import io.github.ythibos.edi.domain.delivery.CheckedStep;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
@@ -102,7 +101,7 @@ public class FleetSnapshotQuery {
             return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, boxesOfSteps(landings, openWork), reviews, now),
                     ongoingAmong(unheldInFlight, changing), changing, finishingAmong(unheldInFlight), parkedAmong(openWork, openDecisions), unheld(queued),
                     landedSince(now.minus(LANDED_RECENTLY)), plans.underway(), now, lastMovesOf(inFlight),
-                    checkedAmong(landings));
+                    stepsCheckedAmong(landings));
         });
     }
 
@@ -299,12 +298,8 @@ public class FleetSnapshotQuery {
                 .toList();
     }
 
-    private List<StepCheckedForTheCaptain> checkedAmong(List<StepsOfALanding> landings) {
-        return landings.stream()
-                .flatMap(landing -> landing.stepsTickedOnACheck().stream())
-                .sorted(Comparator.comparing((CheckedStep checked) -> checked.check().at()).reversed())
-                .map(checked -> new StepCheckedForTheCaptain(tasks.get(checked.step().task()), checked))
-                .toList();
+    private static int stepsCheckedAmong(List<StepsOfALanding> landings) {
+        return landings.stream().mapToInt(landing -> landing.stepsTickedOnACheck().size()).sum();
     }
 
     private static boolean isWork(Task task) {

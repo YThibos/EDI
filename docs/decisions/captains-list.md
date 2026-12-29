@@ -41,7 +41,8 @@ A tick on a step records `StepAfterLandingClosed` with his message; a box's tick
 The captain ticks on the page through `POST /api/calls/{call}/tick`; the primary ticks with `edi tick <call>` only with the captain's words cited, as an answer in the chat is.
 `FleetSnapshotQuery` reads the store with each snapshot, so the page, `edi sitrep` and every browser agree, and the boxed captain report draws the same entries ([captain-report](captain-report.md)).
 The primary ticks a step it checked itself with `edi step checked <step>`, which takes the command it ran, the answer it gave and a verdict, `passed` or `failed`, and is refused without all three (`StepCheck`, `delivery.step-evidence`); it records `StepAfterLandingChecked`, and any open step takes one, whatever its kind and however long ago it was listed.
-A check that passed takes the step out of its box and its counts and folds it under "Checked for you" (`CheckedForYou`, `checkedForYou` in `edi-sitrep.v1`), beneath the columns and also when nothing waits, with the command, the answer and the time; the section shows every such step, however long ago it was checked, the latest first, has no tick and is in no count.
+A check that passed takes the step out of its box and its counts and folds it under "Checked for you" (`CheckedForYou`), beneath the columns and also when nothing waits, with the command, the answer and the time; the section shows every such step, however long ago it was checked, the latest first, has no tick and is in no count.
+`edi-sitrep.v1` carries only how many there are (`checkedForYouTotal`), and the page reads the steps with their evidence from `GET /api/checked-for-you` (`CheckedForTheCaptainQuery`) when the captain unfolds the section, and again at each refresh while it is open.
 A check that failed ticks nothing: the step stays open in its box with the failed check under it, until a later check passes or the captain ticks it.
 `edi step not-checked <step> --because` records `StepAfterLandingNotChecked` for a step the primary could not check, which stays the captain's with the reason under it.
 "Put it back on my list" sends `POST /api/calls/{call}/put-back`, the captain's alone, and records `StepAfterLandingPutBack`: the step is open again in its box with the check he did not take and its time under it, and every later check of it is refused, so only his own tick closes it.
@@ -69,6 +70,7 @@ An entry that settles leaves at once, so the captain's tick only ever says that 
 - Letting the primary check again a step the captain put back - the same evidence would take it off his list against his word.
 - The core running a step's command itself - a worker's text would run on the captain's machine unread.
 - Showing a check for a number of days only - its evidence and the way to put the step back would leave the page unasked.
+- Carrying every checked step in `edi-sitrep.v1` - the document and the work of each read would grow for the life of the store, for a section that is mostly folded.
 
 ## Consequences
 
@@ -76,7 +78,7 @@ An entry that settles leaves at once, so the captain's tick only ever says that 
 - Bad: a merged request, an answer or a round the captain has not looked at yet is gone from the list, and only the Landed tab and the task panel hold it.
 - Good: the captain reads what was checked and how, and one press makes a step his again.
 - Bad: the primary's answer is its own words, so the evidence is as honest as the primary, and only the captain's reading of it catches a wrong one.
-- Bad: the section only grows, so it stays folded with the latest check first.
+- Bad: the section only grows, and so does what unfolding it reads, so it stays folded and the page document holds only its count.
 - Bad: a ship that joins a key while an earlier ship on it is still open joins that ship's round, so a follow-up keyed before the last step of the round is ticked shows in the same box.
 - Bad: a relative link opens nothing on the forge until the delivery's landed commit is recorded, so until then it shows as code.
 - Bad: a delivery note's headings are read by their words, so a note that names its steps differently shows none.
