@@ -9,12 +9,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goodToKnow, String landingOrder, boolean hasTheSectionAfterLanding,
-        List<String> linesOutsideTheStepsFormat, List<String> headingAnchors, String anchorOfTheSteps) {
+        List<String> linesOutsideTheStepsFormat, List<String> headingAnchors, String anchorOfTheSteps, AdditionsStatement additions) {
 
     public static final String AFTER_THE_MERGE_HEADING = "After the merge";
     public static final String GOOD_TO_KNOW_HEADING = "Good to know after the merge";
     public static final String NO_STEPS_LINE = "Nothing.";
-    public static final DeliveryNote BLANK = new DeliveryNote(List.of(), List.of(), null, false, List.of(), List.of(), null);
+    public static final DeliveryNote BLANK = new DeliveryNote(List.of(), List.of(), null, false, List.of(), List.of(), null, AdditionsStatement.UNWRITTEN);
 
     private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s(.*)$");
     private static final Pattern LIST_ITEM = Pattern.compile("^\\s{0,3}(?:[-*+]|\\d{1,3}[.)])\\s(.*)$");
@@ -23,6 +23,7 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
     private static final Set<String> STEPS_HEADINGS = Set.of(AFTER_THE_MERGE_HEADING.toLowerCase(Locale.ROOT), "steps that remain after the merge");
     private static final String GOOD_TO_KNOW_TITLE = GOOD_TO_KNOW_HEADING.toLowerCase(Locale.ROOT);
     private static final String ORDER_HEADING = "merge order";
+    private static final String ADDITIONS_TITLE = AdditionsStatement.HEADING.toLowerCase(Locale.ROOT);
 
     public DeliveryNote {
         stepsAfterLanding = List.copyOf(stepsAfterLanding);
@@ -38,7 +39,7 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
         StepsSection steps = StepsSection.read(saysNothing(content) ? List.of() : content);
         return new DeliveryNote(steps.steps(), itemsIn(withoutFences(sectionHeaded(sections, GOOD_TO_KNOW_TITLE::equals))),
                 landingOrderIn(withoutFences(sectionHeaded(sections, title -> title.contains(ORDER_HEADING)))), !content.isEmpty(), steps.linesOutsideTheFormat(),
-                anchorsOf(headings), anchorOfTheSteps(headings));
+                anchorsOf(headings), anchorOfTheSteps(headings), additionsIn(sections));
     }
 
     public boolean statesTheStepsAfterLanding() {
@@ -129,6 +130,11 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
 
     private static boolean headsTheSteps(NoteHeading heading) {
         return STEPS_HEADINGS.contains(heading.text().strip().toLowerCase(Locale.ROOT));
+    }
+
+    private static AdditionsStatement additionsIn(List<Section> sections) {
+        boolean written = sections.stream().anyMatch(section -> section.title().equals(ADDITIONS_TITLE));
+        return written ? AdditionsStatement.written(sectionHeaded(sections, ADDITIONS_TITLE::equals)) : AdditionsStatement.UNWRITTEN;
     }
 
     private record Section(String title, int level, List<String> body) {
