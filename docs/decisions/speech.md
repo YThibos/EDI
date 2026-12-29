@@ -14,7 +14,7 @@ The two machines differ: the desktop speaks from its graphics card at normal pri
 
 The port and its adapter:
 
-- `Speech` in `application.port` is the seventh port: `speak(SpokenReply)`, `stop()`, `state()`, which asks the program, `lastKnownState()`, which does not, and `switched()`, which never throw; a failure of speech only changes the state.
+- `Speech` in `application.port` is the seventh port: `speak(SpokenReply, Delivery)`, `stop()`, `state()`, which asks the program, `lastKnownState()`, which does not, and `switched()`, which never throw; a failure of speech only changes the state.
 - `adapter.speech.LocalSpeechProgram` implements it, owns `Program.SPEECH` and the choice of player, and is the one class that starts, ends and restarts the program; `SpeechConnection` carries its requests.
 - `SpeechState` holds a `SpeechCondition`, `OFF`, `STARTING`, `IDLE`, `SPEAKING`, `DROPPED` or `ERROR`, the time the core first saw it, and for a dropped text or an error the words that say why; the time stays while the condition and its words stay.
 
