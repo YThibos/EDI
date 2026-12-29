@@ -17,6 +17,9 @@ import io.github.ythibos.edi.speech.character.EffectCharacter;
 
 class SpeechSocketTest {
 
+    private static final String SETTLED_DELIVERY = "\"delivery\":{\"voice\":\"bf_emma\",\"speed\":0.9,\"melody\":1.7,\"pitch\":-2.0,\"effect\":1.5,"
+            + "\"character\":\"room\"}";
+
     @TempDir
     Path state;
 
@@ -51,7 +54,8 @@ class SpeechSocketTest {
     @Test
     void answersEachRequestWithTheSpeakersState() throws IOException {
         assertThat(answerTo("{\"command\":\"state\"}")).isEqualTo("{\"state\":\"idle\",\"words\":\"\",\"spoken\":0}");
-        assertThat(answerTo("{\"command\":\"speak\",\"text\":\"An invented reply.\"}")).isEqualTo("{\"state\":\"speaking\",\"words\":\"\",\"spoken\":0}");
+        assertThat(answerTo("{\"command\":\"speak\",\"text\":\"An invented reply.\"," + SETTLED_DELIVERY + "}"))
+                .isEqualTo("{\"state\":\"speaking\",\"words\":\"\",\"spoken\":0}");
         assertThat(answerTo("{\"command\":\"stop\"}")).isEqualTo("{\"state\":\"idle\",\"words\":\"\",\"spoken\":0}");
     }
 
@@ -64,10 +68,11 @@ class SpeechSocketTest {
     }
 
     @Test
-    void speaksATextThatCarriesNoDeliveryInTheSettledOne() throws IOException, InterruptedException {
-        answerTo("{\"command\":\"speak\",\"text\":\"An invented reply.\"}");
-
-        assertThat(engine.nextDeliveryAsked()).isEqualTo(SettledSpeech.DELIVERY);
+    void refusesToSpeakATextThatCarriesNoDelivery() throws IOException {
+        assertThat(answerTo("{\"command\":\"speak\",\"text\":\"An invented reply.\"}"))
+                .isEqualTo("{\"refused\":\"not a speech request: a speak request carries its delivery\"}");
+        assertThat(answerTo("{\"command\":\"state\"}")).isEqualTo("{\"state\":\"idle\",\"words\":\"\",\"spoken\":0}");
+        assertThat(engine.wasAskedAnotherSentence()).isFalse();
     }
 
     @Test

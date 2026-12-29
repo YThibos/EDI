@@ -4,12 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.ythibos.edi.speech.Deliveries;
 import io.github.ythibos.edi.speech.Delivery;
 import io.github.ythibos.edi.speech.InstalledSpeech;
 import io.github.ythibos.edi.speech.NeedsGraphicsCard;
 import io.github.ythibos.edi.speech.NeedsSpeechFiles;
 import io.github.ythibos.edi.speech.ParityFixtures;
-import io.github.ythibos.edi.speech.SettledSpeech;
 import io.github.ythibos.edi.speech.SpeechDevice;
 import io.github.ythibos.edi.speech.SpokenSentence;
 
@@ -33,7 +33,7 @@ class KokoroEngineTest {
     @Test
     @NeedsSpeechFiles
     void speaksInTheVoiceAndAtTheSpeedOfTheDeliveryItIsGiven() {
-        Delivery settled = SettledSpeech.DELIVERY;
+        Delivery settled = Deliveries.SETTLED;
         Delivery anotherVoice = new Delivery("bf_lily", settled.speed(), settled.melody(), settled.pitch(), settled.effect(), settled.character());
         Delivery faster = new Delivery(settled.voice(), 1.5f, settled.melody(), settled.pitch(), settled.effect(), settled.character());
 
@@ -51,7 +51,7 @@ class KokoroEngineTest {
         int recorded = ParityFixtures.floats("kokoro-created.f32").length;
 
         try (KokoroEngine kokoro = KokoroEngine.load(InstalledSpeech.files(), device, 4)) {
-            SpokenSentence spoken = kokoro.speak(RECORDED, SettledSpeech.DELIVERY);
+            SpokenSentence spoken = kokoro.speak(RECORDED, Deliveries.SETTLED);
 
             assertThat(spoken.sampleRate()).isEqualTo(KokoroEngine.SAMPLE_RATE);
             assertThat(spoken.samples().length).isBetween((int) (recorded * (1 - LENGTH_SPREAD)), (int) (recorded * (1 + LENGTH_SPREAD)));

@@ -69,7 +69,7 @@ The program's start and end:
 The socket:
 
 - The program listens on `state/speech.socket` in the home, removes a socket left behind before it binds, and makes it readable and writable by its owner alone, inside a state directory that is its owner's alone too ([machine-and-person-specifics](machine-and-person-specifics.md)).
-- One request per connection: a line of JSON, `{"command":"speak","text":"...","delivery":{"voice":"bf_emma","speed":0.9,"melody":1.7,"pitch":-2.0,"effect":1.5,"character":"room"}}`, `{"command":"stop"}` or `{"command":"state"}`, a speak request without a delivery spoken in the settled one, answered by one line, `{"state":"idle|speaking|dropped|failed","words":"...","spoken":<texts spoken to their end>}`; anything else is answered with `refused`.
+- One request per connection: a line of JSON, `{"command":"speak","text":"...","delivery":{"voice":"bf_emma","speed":0.9,"melody":1.7,"pitch":-2.0,"effect":1.5,"character":"room"}}`, `{"command":"stop"}` or `{"command":"state"}`, answered by one line, `{"state":"idle|speaking|dropped|failed","words":"...","spoken":<texts spoken to their end>}`; a speak request without its delivery, and anything else, is answered with `refused`.
 - `SpeechConnection` gives each exchange two seconds.
 - While the program loads and has not yet answered, the core holds the latest text it was given to speak, and hands it over at the program's first answer unless it has waited longer than the machine's `staleAfter`; a message the captain types, which stops speech, and switching speech off drop it.
 
@@ -146,6 +146,8 @@ Sending the delivery with every text keeps the core the one reader of the captai
 - Bad: the libraries sit in `EDI_BIN/lib`, a directory beside the executables.
 - Bad: the Windows player starts a Windows process for every sentence, which took 1.2 s for half a second of audio, and relies on `powershell.exe` being on the program's path.
 - Bad: WSLg's sound server reports no latency for its RDP sink, so what the link to Windows adds after a stop is only heard, not measured.
+- Good: the core and the program come from one build and one install, and `edi update` restarts the core, whose program ends with it, so the two never disagree on the format of a speak request.
+- Bad: an install that leaves an older core running could see that core start the newer program, which refuses its speak requests for want of a delivery, and the state shows the error until the core restarts.
 
 ## When to revisit
 

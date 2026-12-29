@@ -24,7 +24,7 @@ class SpeechInForceTextTest {
     private final SpeechInForceText text = new SpeechInForceText(PresenterFixtures.moments());
 
     @Test
-    void saysSpeechIsOffAndNothingMoreWhileItIsOff() {
+    void saysSpeechIsOffAndHowItWouldSoundWhileItIsOff() {
         assertThat(text.text(new SpeechInForce(new SpeechSettings(false, SpokenTurns.TYPED_TURNS, Delivery.SETTLED), SpeechState.off(PresenterFixtures.AT))))
                 .isEqualTo("Speech: off.\n" + SETTLED);
     }

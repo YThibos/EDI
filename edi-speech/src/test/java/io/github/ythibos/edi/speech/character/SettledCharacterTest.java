@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.ythibos.edi.speech.Deliveries;
 import io.github.ythibos.edi.speech.Delivery;
 import io.github.ythibos.edi.speech.InstalledSpeech;
 import io.github.ythibos.edi.speech.ParityFixtures;
@@ -23,7 +24,7 @@ class SettledCharacterTest {
         double[] expected = ParityFixtures.inDoublePrecision(ParityFixtures.floats("levelled.f32"));
 
         try (SpeechEngine settled = SettledSpeech.inCharacter(new RecordedEngine(), World.load(InstalledSpeech.libraries().world()))) {
-            SpokenSentence spoken = settled.speak("Yes, the build is green.", SettledSpeech.DELIVERY);
+            SpokenSentence spoken = settled.speak("Yes, the build is green.", Deliveries.SETTLED);
 
             assertThat(spoken.sampleRate()).isEqualTo(SAMPLE_RATE);
             assertThat(spoken.samples()).hasSameSizeAs(expected).containsExactly(expected, within(TOLERANCE));
@@ -33,7 +34,7 @@ class SettledCharacterTest {
     @Test
     void shapesEachSentenceInTheDeliveryItIsGiven() {
         try (SpeechEngine settled = SettledSpeech.inCharacter(new RecordedEngine(), World.load(InstalledSpeech.libraries().world()))) {
-            SpokenSentence inTheRoom = settled.speak("Yes, the build is green.", SettledSpeech.DELIVERY);
+            SpokenSentence inTheRoom = settled.speak("Yes, the build is green.", Deliveries.SETTLED);
             SpokenSentence even = settled.speak("Yes, the build is green.", new Delivery("bf_emma", 0.9f, 1.7, -2.0, 1.5, EffectCharacter.EVEN));
 
             assertThat(even.samples()).hasSameSizeAs(inTheRoom.samples()).isNotEqualTo(inTheRoom.samples());

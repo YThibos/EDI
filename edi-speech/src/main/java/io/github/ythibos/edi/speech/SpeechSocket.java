@@ -97,8 +97,8 @@ final class SpeechSocket implements AutoCloseable {
 
     private static Delivery deliveryIn(JsonNode request) {
         JsonNode delivery = request.path("delivery");
-        if (delivery.isMissingNode()) {
-            return SettledSpeech.DELIVERY;
+        if (!delivery.isObject()) {
+            throw new IllegalArgumentException("a speak request carries its delivery");
         }
         return new Delivery(wordOf(delivery, "voice"), (float) numberOf(delivery, "speed"), numberOf(delivery, "melody"), numberOf(delivery, "pitch"),
                 numberOf(delivery, "effect"), EffectCharacter.named(wordOf(delivery, "character")));
