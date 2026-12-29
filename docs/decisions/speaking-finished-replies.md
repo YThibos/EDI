@@ -22,7 +22,8 @@ After the answer:
 - `PrimaryHooks.stopping` returns the `TurnStop`, the turn's end with the session's standing, whether the captain typed the turn and the turn's answer, decided in the same transaction as the end.
 - `HookController` answers the Stop hook as before and hands `SpeakFinishedReplies.turnStopped` to `AfterTheAnswer`, a handler interceptor on `/api/hooks/**`, which flushes the answer in `afterCompletion` and only then runs the work on one virtual thread of its own, in the order it was handed.
 - `SpeakFinishedReplies` reads the switch, the presence and the clock there, makes the `SpokenReply` with the default cap, and hands it to `Speech.speak`, whose program stops the reply playing before it begins a new one.
-- A message the captain types stops the reply playing: the UserPromptSubmit hook hands `SpeakFinishedReplies.messageArrived` to `AfterTheAnswer` the same way, and a wake's message stops nothing.
+- Only a message the captain types or a new spoken reply stops the reply playing: the UserPromptSubmit hook hands `SpeakFinishedReplies.messageArrived` to `AfterTheAnswer` the same way, and a wake's message and a reply that is not spoken, such as a wake turn's or one in quiet, away or a demo, stop nothing, so news from a worker never cuts the answer the captain asked for.
+- This narrows the item's criterion that a new message or a new reply stops the one playing, by the captain's choice (D22).
 
 ## Why
 
@@ -38,6 +39,7 @@ One thread in order keeps a stop handed after a reply from overtaking it.
 - Speaking lines as the reply streams (A.4) - it speaks text a held stop redoes, and tool calls mid-reply cut the audio.
 - Speaking the last reply of a turn held for a wait or for answers - it is the line that closes the turn, such as the start of the wake stream, and the answer to what the captain typed would never be heard.
 - Speaking the reply of a held stop at once - the turn has not ended, and a later stop could still be held to write it again.
+- Every new message and every new reply of the primary stopping the reading - news from a worker would cut the answer the captain asked for.
 - Starting speech on a thread from inside the controller - the speech could begin before the answer left the core.
 - Speaking in a demo - the captain is presenting to others.
 
@@ -57,3 +59,4 @@ When the captain wants wake turns, news from workers or a quiet meeting heard di
 - 23/12/2026: the captain chose A.1 on the research board of EDI-418: only the primary's replies to what he typed, while he is present.
 - 28/12/2026: the core speaks a finished reply after it has answered the Stop hook, through the `Speech` port (EDI-465).
 - 29/12/2026: a turn held for a wait or for answers keeps its first held reply as its answer and speaks that when it ends, instead of the closing line (EDI-465).
+- 29/12/2026: the captain chose that only a message the captain types or a new spoken reply stops the reading, and news from a worker never does (D22, EDI-465).
