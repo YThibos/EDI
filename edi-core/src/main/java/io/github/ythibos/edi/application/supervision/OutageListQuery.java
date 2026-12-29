@@ -16,6 +16,7 @@ import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.delivery.PushedWorkCheck;
 import io.github.ythibos.edi.application.supervision.OutageList.UnpushedWork;
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.recovery.OutageEntry;
@@ -80,7 +81,7 @@ public class OutageListQuery {
         BranchName branch = transaction.execute(_ -> dispatches.of(task)).orElseThrow().branch();
         try {
             return new UnpushedWork(pushedWork.commitsOf(project, task, branch), pushedWork.leavesChangesUncommitted(project, task, branch));
-        } catch (ProgramFailure unreadable) {
+        } catch (ProgramFailure | Refusal unreadable) {
             return UnpushedWork.UNVERIFIED;
         }
     }

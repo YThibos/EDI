@@ -114,6 +114,7 @@ class NativeSmokeIT {
                 || variable.startsWith("CLAUDE"));
         launch.environment().put("PATH", binary("edi.cli.binary").getParent() + ":" + launch.environment().get("PATH"));
         launch.environment().put("EDI_HOME", home.toString());
+        launch.environment().put("EDI_WORKERS_DIRECTORY", home.resolve("workers").toString());
         launch.environment().put("SERVER_PORT", "0");
         core = processes.register(launch.start());
         port = awaitRecordedAddress(home.resolve("state/core.port")).port();
@@ -138,7 +139,9 @@ class NativeSmokeIT {
         Files.createDirectories(userHome.resolve(".edi/state"));
         Files.copy(home.resolve("state/core.port"), userHome.resolve(".edi/state/core.port"));
         Files.copy(home.resolve("state/core.token"), userHome.resolve(".edi/state/core.token"));
-        Path isolatedCopy = Files.createDirectories(userHome.resolve(".edi/worktrees/harness/made-up-task"));
+        Path isolatedCopy = Files.createDirectories(userHome.resolve(".edi-work/copies/harness/made-up-task"));
+        Files.createSymbolicLink(Files.createDirectories(userHome.resolve(".edi/data")).resolve("tasks"),
+                Files.createDirectories(userHome.resolve(".edi-work/tasks")));
         String tasksBefore = edi("", "task", "list").output();
 
         CommandRun refused = ediWithoutItsHome(isolatedCopy, userHome, "task", "add", "--kind", "captain", "--title", "A made-up task");
@@ -480,10 +483,10 @@ class NativeSmokeIT {
 
     @Test
     void theCommandReportsAPublishFindingAsJson() throws Exception {
-        Path repository = repositoryWithAPersonalFileOn("share");
+        Path repository = repositoryWithAPersonalFileOn("feature/HRN-90");
         assumeTrue(answersIn(repository, "gitleaks", "version"), "gitleaks is not installed");
 
-        CommandRun check = ediIn(repository, "", "publish-check", "--range", "main..share", "--json");
+        CommandRun check = ediIn(repository, "", "publish-check", "--range", "main..feature/HRN-90", "--json");
 
         assertThat(check.exitCode()).isOne();
         assertThat(check.output()).contains("\"path\":\"personal/notes.md\"", "\"rule\":\"PERSONAL_PATH\"");
@@ -501,7 +504,7 @@ class NativeSmokeIT {
         awaitOutput(List.of("worker", "peek", "native-worker"), "shows idle-prompt");
         edi("", "console");
         String fleet = send(withTheCookie("/api/fleet", cookieOf(signedInThroughTheLinkHandedToTheBrowser())).GET()).body();
-        Path worktree = home.resolve("worktrees/harness/native-worker");
+        Path worktree = home.resolve("workers/copies/harness/native-worker");
         CommandRun steered = edi("Look at the lamp again.", "steer", "native-worker");
         CommandRun acknowledged = awaitOutput(List.of("task", "show", "native-worker"), "steer acknowledged");
 
@@ -719,7 +722,7 @@ class NativeSmokeIT {
     }
 
     private static Path repositoryWithAPersonalFileOn(String branch) throws Exception {
-        Path repository = Files.createDirectories(home.resolve("worktrees/harness/native-share"));
+        Path repository = Files.createDirectories(home.resolve("workers/copies/harness/native-share"));
         git(repository, "init", "--quiet", "--initial-branch=main");
         git(repository, "commit", "--quiet", "--allow-empty", "--message", "Start");
         git(repository, "switch", "--quiet", "--create", branch);

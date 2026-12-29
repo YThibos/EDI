@@ -66,8 +66,8 @@ public class StartValidation {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public StartValidation(WorkerContext context, DeliveryStore deliveries, ValidationStore validations, EventLog events, Git git, WorkersCopies copies, WorkersRoot workersRoot,
-           
+    public StartValidation(WorkerContext context, DeliveryStore deliveries, ValidationStore validations, EventLog events, Git git,
+            WorkersCopies copies, WorkersRoot workersRoot, 
             ValidationQueue queue, ReviewScopes reviewScopes, FinishedStages finishedStages, TargetMoves targetMoves, HandoverStages handovers,
             Clock clock, TransactionTemplate transaction) {
         this.context = context;
@@ -99,6 +99,7 @@ public class StartValidation {
             return;
         }
         try {
+            copies.headOf(workplace.copy());
             validate(workplace, run.headCommit(), ValidationRole.SHADOW, Actor.CORE);
         } catch (RuntimeException refused) {
             LOG.warn("No shadow validation of {} at {}: {}", workplace.task().id(), run.headCommit(), refused.getMessage());

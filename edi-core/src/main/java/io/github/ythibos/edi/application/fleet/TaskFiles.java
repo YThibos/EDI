@@ -7,15 +7,18 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
+import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 @Service
 public class TaskFiles {
 
+    private final EdiHome home;
     private final WorkersRoot workersRoot;
 
-    public TaskFiles(WorkersRoot workersRoot) {
+    public TaskFiles(EdiHome home, WorkersRoot workersRoot) {
+        this.home = home;
         this.workersRoot = workersRoot;
     }
 
@@ -27,8 +30,13 @@ public class TaskFiles {
 
     public Optional<String> pathInTheDirectoryOf(TaskId task, Path onTheMachine) {
         Path directory = directoryOf(task);
-        Path file = onTheMachine.toAbsolutePath().normalize();
+        Path file = pastTheLinkOfTheHome(onTheMachine.toAbsolutePath().normalize());
         return staysInside(directory, file) ? Optional.of(directory.relativize(file).toString()) : Optional.empty();
+    }
+
+    private Path pastTheLinkOfTheHome(Path file) {
+        Path link = home.taskDirectories().toAbsolutePath().normalize();
+        return file.startsWith(link) ? workersRoot.taskDirectories().resolve(link.relativize(file)).toAbsolutePath().normalize() : file;
     }
 
     private Path directoryOf(TaskId task) {

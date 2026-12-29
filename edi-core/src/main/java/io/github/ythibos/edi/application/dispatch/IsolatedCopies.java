@@ -59,6 +59,7 @@ public class IsolatedCopies {
         requireAClone(project);
         workersRoot.requireItsPlace();
         WorkersCopy copy = copyOf(project, task, branch);
+        requireInsideTheCopies(copy.directory().getParent());
         copies.takeOver(oldCopy, copy);
         git.fetchOrigin(project.projectClone());
         clones.cloneWithoutFilesFrom(objectsOf(project), copy, copies.lastReadBranchOf(copy).orElseThrow());
@@ -72,7 +73,8 @@ public class IsolatedCopies {
             throw new Refusal(Rule.ISOLATED_COPY, directory + " is the project's own clone, not an isolated copy, so no worker is launched there.");
         }
         if (!clones.borrowsFrom(objectsOf(project), directory)) {
-            throw new Refusal(Rule.ISOLATED_COPY, directory + " is not an isolated copy I made of " + project.project().name() + ", so no worker is launched there.");
+            throw new Refusal(Rule.ISOLATED_COPY, directory + " is not an isolated copy I made of " + project.project().name()
+                    + ", so no worker is launched there.");
         }
     }
 
@@ -103,13 +105,15 @@ public class IsolatedCopies {
     }
 
     private void create(ProjectEntry project, WorkersCopy copy, BaseBranch base) {
+        requireInsideTheCopies(copy.directory().getParent());
         git.fetchOrigin(copy.projectClone());
         clones.cloneFrom(objectsOf(project), copy, startOf(copy, base));
         requireIsolated(copy.directory(), project);
     }
 
     private String startOf(WorkersCopy copy, BaseBranch base) {
-        return copies.lastReadBranchOf(copy).or(() -> git.commitAt(copy.projectClone(), "refs/heads/" + copy.branch())).orElseGet(() -> fetchedBaseIn(copy, base));
+        return copies.lastReadBranchOf(copy).or(() -> git.commitAt(copy.projectClone(), "refs/heads/" + copy.branch()))
+                .orElseGet(() -> fetchedBaseIn(copy, base));
     }
 
     private String fetchedBaseIn(WorkersCopy copy, BaseBranch base) {

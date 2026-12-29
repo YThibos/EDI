@@ -13,6 +13,7 @@ import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
+import io.github.ythibos.edi.adapter.home.FileTrees;
 import io.github.ythibos.edi.adapter.process.ProgramRun;
 
 @Component
@@ -92,7 +93,8 @@ public class WorkersClones {
             initialised(objects);
         }
         git.git(objects, "-c", "gc.autoDetach=false", "-c", "maintenance.autoDetach=false", "fetch", "--quiet", "--prune", "--no-write-fetch-head",
-                clone.toString(), "+" + ORIGIN_BRANCHES + "*:" + BRANCHES + "*", "^" + ORIGIN_HEAD, "+refs/tags/*:refs/tags/*");
+                clone.toString(), "+" + ORIGIN_BRANCHES + "*:" + BRANCHES + "*", "^" + ORIGIN_HEAD, "+refs/tags/*:refs/tags/*",
+                "+refs/edi/copies/*:refs/edi/copies/*");
         followTheDefaultBranchOf(clone, objects);
     }
 

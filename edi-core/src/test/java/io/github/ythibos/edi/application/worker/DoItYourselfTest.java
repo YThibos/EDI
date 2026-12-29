@@ -147,12 +147,12 @@ class DoItYourselfTest {
         CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
         saidToDoItself(session, LAMP, 1);
         taken(session, LAMP);
-        String doorsCopy = "worktrees/harness/" + DOOR.value() + "/door.txt";
+        String doorsCopy = "workers/copies/harness/" + DOOR.value() + "/door.txt";
 
         for (String home : List.of("$EDI_HOME/", "${EDI_HOME}/")) {
             assertThat(guarded(new ToolCall("Bash", "echo lit > " + home + doorsCopy, null, directory), session).reason()).as(home)
                     .startsWith(REFUSED + "the isolated copy of fit-door" + RULE);
-            assertThat(guarded(new ToolCall("Bash", "echo lit > " + home + "worktrees/harness/" + LAMP.value() + "/lamp.txt", null, directory), session))
+            assertThat(guarded(new ToolCall("Bash", "echo lit > " + home + "workers/copies/harness/" + LAMP.value() + "/lamp.txt", null, directory), session))
                     .as(home).isEqualTo(HookAnswer.PROCEED);
         }
     }

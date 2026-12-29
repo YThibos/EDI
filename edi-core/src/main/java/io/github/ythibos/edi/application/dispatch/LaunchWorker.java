@@ -107,11 +107,12 @@ public class LaunchWorker {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public LaunchWorker(EdiHome home, WorkersRoot workersRoot, TaskStore tasks, DispatchStore dispatches, WorkerStore workers, AdoptionStore adoptions, BoardStore boards,
-            LeaveTheOutageList outageList, EventLog events, ProjectRegistry registry, MachineProfile machine, DispatchRulesFile rulesFile,
-            IsolatedCopies copies, WorkerPlaces places, WorkerBriefs briefs, WrittenBriefs writtenBriefs, GatherBriefFacts briefFacts,
-            ResumeNotes resumeNotes, Handovers handovers, WorkerTokens tokens, WorkerRuntime runtime, Pipeline pipeline, ProcessTable processes,
-            MachineBoot boot, TaskStages stages, CoreMeters meters, Clock clock, TransactionTemplate transaction) {
+    public LaunchWorker(EdiHome home, WorkersRoot workersRoot, TaskStore tasks, DispatchStore dispatches, WorkerStore workers,
+            AdoptionStore adoptions, BoardStore boards, LeaveTheOutageList outageList, EventLog events, ProjectRegistry registry,
+            MachineProfile machine, DispatchRulesFile rulesFile, IsolatedCopies copies, WorkerPlaces places, WorkerBriefs briefs,
+            WrittenBriefs writtenBriefs, GatherBriefFacts briefFacts, ResumeNotes resumeNotes, Handovers handovers, WorkerTokens tokens,
+            WorkerRuntime runtime, Pipeline pipeline, ProcessTable processes, MachineBoot boot, TaskStages stages, CoreMeters meters, Clock clock,
+            TransactionTemplate transaction) {
         this.home = home;
         this.workersRoot = workersRoot;
         this.tasks = tasks;

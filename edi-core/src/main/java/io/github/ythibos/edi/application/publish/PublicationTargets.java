@@ -57,8 +57,8 @@ public class PublicationTargets {
     public void requireCheckable(Path repository, Optional<TaskId> workersOwnTask) {
         Path real = realPathOf(repository);
         ProjectName project = projectWithACopyAt(real).or(() -> projectWithItsCloneAt(real))
-                .orElseThrow(() -> new Refusal(Rule.CHECKABLE_TARGET, "The publish check runs only in a registered project's clone or a task's isolated copy under "
-                        + workersRoot.copies() + ", and " + repository + " is neither."));
+                .orElseThrow(() -> new Refusal(Rule.CHECKABLE_TARGET, "The publish check runs only in a registered project's clone"
+                        + " or a task's isolated copy under " + workersRoot.copies() + ", and " + repository + " is neither."));
         workersOwnTask.map(task -> workersRoot.copyOf(project, task)).filter(ownCopy -> !realPathOf(ownCopy).equals(real)).ifPresent(ownCopy -> {
             throw new Refusal(Rule.CHECKABLE_TARGET, "A worker runs the publish check only in its own isolated copy, " + ownCopy + ", and "
                     + repository + " is not it.");
@@ -91,8 +91,12 @@ public class PublicationTargets {
     }
 
     private BranchName branchCheckedOutIn(Path copy) {
-        return BranchName.parse(copies.branchCheckedOutIn(copy).orElseThrow(() -> new Refusal(Rule.CHECKABLE_TARGET, copy + " has no branch checked out, so"
-                + " nothing says which commits go out.")));
+        String branch = copies.branchCheckedOutIn(copy).orElse("no branch");
+        try {
+            return BranchName.parse(branch);
+        } catch (IllegalArgumentException notATasksBranch) {
+            throw new Refusal(Rule.CHECKABLE_TARGET, copy + " has " + branch + " checked out, not its task's branch, so nothing says which commits go out.");
+        }
     }
 
     private Optional<ProjectName> projectWithItsCloneAt(Path real) {

@@ -1,8 +1,7 @@
 package io.github.ythibos.edi.application.publish;
 
 import java.nio.file.Path;
-import java.util.Optional;
-import java.util.regex.MatchResult;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -11,15 +10,18 @@ import org.springframework.stereotype.Component;
 import io.github.ythibos.edi.adapter.git.Git;
 import io.github.ythibos.edi.adapter.git.WorkersCopies;
 import io.github.ythibos.edi.adapter.git.WorkersCopy;
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.publish.RevisionRange;
+import io.github.ythibos.edi.domain.rule.Rule;
 
 @Component
 public class ReadOutgoingWork {
 
-    private static final Pattern REVISION = Pattern.compile("(?:(?!\\.\\.).)+");
+    private static final Pattern REVISION = Pattern.compile("[^.]+(?:\\.(?!\\.)[^.]+)*");
+    private static final Pattern NAME_AND_STEPS = Pattern.compile("(?<negation>\\^?)(?<name>@\\{u(?:pstream)?}|@|[^~^:@]+)(?<steps>.*)");
     private static final Pattern COMMIT = Pattern.compile("[0-9a-f]{40}|[0-9a-f]{64}");
-    private static final String UPSTREAM = "@{upstream}";
-    private static final String HEAD = "HEAD";
+    private static final String UPSTREAM = "@{u";
+    private static final Set<String> HEADS = Set.of("HEAD", "@");
 
     private final Git git;
     private final WorkersCopies copies;
@@ -39,27 +41,28 @@ public class ReadOutgoingWork {
         git.fetchOrigin(copy.projectClone());
         String head = copies.headOf(copy);
         String expression = REVISION.matcher(outgoing.expression())
-                .replaceAll(revision -> Matcher.quoteReplacement(asReadInTheClone(copy, head, revision)));
+                .replaceAll(revision -> Matcher.quoteReplacement(asReadInTheClone(copy, head, revision.group())));
         return new OutgoingWork(copy.projectClone(),
                 new RevisionRange(expression, outgoing.exclusions().stream().map(excluded -> asReadInTheClone(copy, head, excluded)).toList()));
     }
 
-    private String asReadInTheClone(WorkersCopy copy, String head, MatchResult revision) {
-        return asReadInTheClone(copy, head, revision.group());
-    }
-
     private String asReadInTheClone(WorkersCopy copy, String head, String revision) {
-        if (COMMIT.matcher(revision).matches()) {
-            copies.bringOver(copy, revision);
-            return revision;
-        }
-        if (revision.startsWith(HEAD)) {
-            return head + revision.substring(HEAD.length());
-        }
-        return upstreamNamedBy(copy, revision).or(() -> copies.lastReadBranchOf(copy, revision)).orElse(revision);
+        Matcher named = NAME_AND_STEPS.matcher(revision);
+        return named.matches() ? named.group("negation") + commitNamed(copy, head, named.group("name")) + named.group("steps") : revision;
     }
 
-    private Optional<String> upstreamNamedBy(WorkersCopy copy, String revision) {
-        return revision.equals(UPSTREAM) ? copies.upstreamOf(copy) : Optional.empty();
+    private String commitNamed(WorkersCopy copy, String head, String name) {
+        if (HEADS.contains(name)) {
+            return head;
+        }
+        if (name.startsWith(UPSTREAM)) {
+            return copies.upstreamOf(copy).orElseThrow(() -> new Refusal(Rule.CHECKABLE_TARGET, copy.branch() + " follows no branch of the origin in "
+                    + copy.directory() + ", so " + name + " names no commit."));
+        }
+        if (COMMIT.matcher(name).matches()) {
+            copies.bringOver(copy, name);
+            return name;
+        }
+        return copies.lastReadBranchOf(copy, name).orElse(name);
     }
 }

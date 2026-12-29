@@ -92,7 +92,7 @@ public final class PresenterFixtures {
     }
 
     public static StepTextPresenter stepTextPresenter(EdiHome home, String systemsWslDistribution) {
-        return new StepTextPresenter(new TaskFiles(TestHome.workersRootIn(home)), fileAddresses(home, systemsWslDistribution));
+        return new StepTextPresenter(new TaskFiles(home, TestHome.workersRootIn(home)), fileAddresses(home, systemsWslDistribution));
     }
 
     public static FileAddresses fileAddresses(EdiHome home, String systemsWslDistribution) {

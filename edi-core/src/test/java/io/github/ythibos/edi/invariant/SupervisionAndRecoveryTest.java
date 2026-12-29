@@ -310,7 +310,7 @@ class SupervisionAndRecoveryTest {
             home.relaunchWorker().relaunch(task, Actor.PRIMARY);
 
             Launch relaunch = home.runtime().lastLaunch();
-            assertThat(relaunch.worktree()).isEqualTo(recordedCopy).isEqualTo(home.home().root().resolve("worktrees/harness/fit-lamp"));
+            assertThat(relaunch.worktree()).isEqualTo(recordedCopy).isEqualTo(home.workersRoot().copies().resolve("harness/fit-lamp"));
             assertThat(relaunch.session()).isEqualTo(lamp.session());
             assertThat(relaunch.resumesTheSession()).isTrue();
             assertThat(relaunch.firstPrompt()).startsWith("\u2063EDI_OP: resumed after its tmux server is gone: your copy is on feature/HRN-3 at ");

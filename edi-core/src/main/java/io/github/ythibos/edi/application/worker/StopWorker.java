@@ -43,8 +43,8 @@ public class StopWorker {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public StopWorker(WorkersRoot workersRoot, TaskStore tasks, WorkerStore workers, WorkerRuntime runtime, ProcessTable processes, EventLog events, Clock clock,
-            TransactionTemplate transaction) {
+    public StopWorker(WorkersRoot workersRoot, TaskStore tasks, WorkerStore workers, WorkerRuntime runtime, ProcessTable processes, EventLog events,
+            Clock clock, TransactionTemplate transaction) {
         this.workersRoot = workersRoot;
         this.tasks = tasks;
         this.workers = workers;

@@ -15,7 +15,12 @@ import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
+import io.github.ythibos.edi.adapter.home.FileTrees;
+import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.TaskId;
+import java.io.UncheckedIOException;
+import java.nio.file.StandardCopyOption;
 
 @Component
 public class WorkersCopies {
@@ -25,6 +30,7 @@ public class WorkersCopies {
     private static final String BRANCHES = "refs/heads/";
     private static final String BRANCH_LINK = "ref: " + BRANCHES;
     private static final String ORIGIN = "origin";
+    private static final List<String> PARTS_OF_A_REPOSITORY = List.of("HEAD", "config", "objects", "refs", "packed-refs");
     private static final int SHORT_COMMIT = 7;
 
     private final Git git;
@@ -39,6 +45,7 @@ public class WorkersCopies {
     }
 
     public String headOf(WorkersCopy copy) {
+        requireARepositoryOfItsOwn(copy);
         synchronized (readings.computeIfAbsent(copy.task(), _ -> new Object())) {
             git.git(copy.projectClone(), "fetch", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head", copy.directory().toString(),
                     "+HEAD:" + copy.headRef(),
@@ -47,10 +54,6 @@ public class WorkersCopies {
                     "+refs/stash*:" + copy.stashRef() + "*");
             return git.commitAt(copy.projectClone(), copy.headRef()).orElseThrow();
         }
-    }
-
-    public Optional<String> lastReadHeadOf(WorkersCopy copy) {
-        return git.commitAt(copy.projectClone(), copy.headRef());
     }
 
     public Optional<String> lastReadBranchOf(WorkersCopy copy) {
@@ -67,6 +70,10 @@ public class WorkersCopies {
                 .map(merged -> ORIGIN + "/" + merged.substring(BRANCHES.length()));
     }
 
+    public String pushUrlOf(WorkersCopy copy) {
+        return git.settingIn(copy.configuration(), "remote.origin.pushurl").or(() -> git.settingIn(copy.configuration(), "remote.origin.url")).orElse("");
+    }
+
     public void bringOver(WorkersCopy copy, String commit) {
         if (git.commitAt(copy.projectClone(), commit).isEmpty()) {
             git.git(copy.projectClone(), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", copy.directory().toString(), commit);
@@ -74,7 +81,8 @@ public class WorkersCopies {
     }
 
     public void takeOver(Path oldCopy, WorkersCopy copy) {
-        git.git(copy.projectClone(), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", oldCopy.toString(), BRANCHES + copy.branch() + ":" + copy.branchRef());
+        git.git(copy.projectClone(), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", oldCopy.toString(),
+                BRANCHES + copy.branch() + ":" + copy.branchRef());
     }
 
     public UncommittedWork uncommittedWorkIn(WorkersCopy copy, String head) {
@@ -99,12 +107,40 @@ public class WorkersCopies {
                 .map(head -> head.startsWith(BRANCH_LINK) ? head.substring(BRANCH_LINK.length()) : shortened(head));
     }
 
+    public boolean isLeft(WorkersCopy copy) {
+        return Files.exists(copy.directory(), LinkOption.NOFOLLOW_LINKS) || Files.exists(retired(copy), LinkOption.NOFOLLOW_LINKS);
+    }
+
+    public void delete(WorkersCopy copy) {
+        try {
+            if (Files.exists(copy.directory(), LinkOption.NOFOLLOW_LINKS)) {
+                FileTrees.delete(retired(copy));
+                Files.move(copy.directory(), retired(copy), StandardCopyOption.ATOMIC_MOVE);
+            }
+            FileTrees.delete(retired(copy));
+        } catch (IOException immovable) {
+            throw new UncheckedIOException(immovable);
+        }
+    }
+
     public void forget(WorkersCopy copy) {
         otherBranchesKeptOf(copy).stream().filter(ref -> isOnTheForge(copy, ref)).forEach(ref -> deleted(copy, ref));
         Stream.concat(Stream.of(copy.headRef(), copy.branchRef()), refsUnder(copy, copy.remotesRef()).stream())
                 .filter(ref -> git.hasRef(copy.projectClone(), ref))
                 .forEach(ref -> deleted(copy, ref));
         readings.remove(copy.task());
+    }
+
+    private static Path retired(WorkersCopy copy) {
+        return copy.directory().resolveSibling("." + copy.task() + ".retired");
+    }
+
+    private static void requireARepositoryOfItsOwn(WorkersCopy copy) {
+        Path repository = copy.gitDirectory();
+        if (!Files.isDirectory(repository, LinkOption.NOFOLLOW_LINKS) || Files.exists(repository.resolve("commondir"), LinkOption.NOFOLLOW_LINKS)
+                || PARTS_OF_A_REPOSITORY.stream().map(repository::resolve).anyMatch(Files::isSymbolicLink)) {
+            throw new Refusal(Rule.ISOLATED_COPY, copy.directory() + " no longer holds a repository of its own, so I read no commit from it.");
+        }
     }
 
     private List<String> otherBranchesKeptOf(WorkersCopy copy) {

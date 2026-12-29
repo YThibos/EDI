@@ -131,7 +131,7 @@ class WorkerBriefsTest {
     void runsThePipelineWithoutItsRebaseStepAndWithoutItsCiStepWhereTheProjectsCiDoesNotRun() {
         String intent = " --intent \"$(cat '/home/developer/.edi/data/tasks/fit-lamp/intent.md')\"";
 
-        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains("no-mistakes axi run --base-branch main --skip rebase" + intent);
+        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains("no-mistakes init --skip-user-skill && no-mistakes axi run --base-branch main --skip rebase" + intent);
         assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(false))).contains("no-mistakes axi run --base-branch main --skip rebase,ci" + intent);
     }
 

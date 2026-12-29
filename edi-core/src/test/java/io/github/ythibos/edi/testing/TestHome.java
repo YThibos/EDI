@@ -30,6 +30,7 @@ import io.github.ythibos.edi.adapter.home.DispatchRulesFile;
 import io.github.ythibos.edi.adapter.home.HomeSetup;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.home.MachineProxies;
+import io.github.ythibos.edi.adapter.home.TaskDirectories;
 import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.pipeline.ValidationServiceDefinition;
 import io.github.ythibos.edi.adapter.home.MemoryFiles;
@@ -444,7 +445,9 @@ public final class TestHome {
             Files.writeString(bootIdFile(directory), UUID.randomUUID().toString());
         }
         Files.createDirectories(systemdRuntimeIn(directory));
-        return new TestHome(new EdiHome(directory), store, runtime, clock);
+        EdiHome home = new EdiHome(directory);
+        new TaskDirectories(home, workersRootIn(home)).moveToTheWorkersRoot();
+        return new TestHome(home, store, runtime, clock);
     }
 
     private static Path systemdRuntimeIn(Path directory) {

@@ -50,6 +50,7 @@ import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.Stages;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.UndeletableCopy;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
 @Tag("adapter")
@@ -756,14 +757,13 @@ class FollowMergesTest {
         FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         DeliveryFixtures.deliveredAsADraft(home, dispatched);
         home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), squashedOntoMain(copy));
-        FixtureRepository clone = FixtureRepository.at(home.registry().entryOf(new ProjectName("harness")).projectClone());
-        clone.run("worktree", "lock", copy.root().toString());
+        UndeletableCopy undeletable = UndeletableCopy.of(copy);
 
         MergedWork stopped = home.followMerges().mergedSaysTheCaptain("fit-lamp", Actor.PRIMARY);
         assertThat(stopped.cleanUp().refusal()).startsWith("the clean-up stopped: ").endsWith("; the next round tries again");
         assertThat(home.tasks().get(LAMP).state()).isEqualTo(TaskState.IN_FLIGHT);
 
-        clone.run("worktree", "unlock", copy.root().toString());
+        undeletable.letGo();
         home.followMerges().finishEarlierMerges();
 
         assertThat(home.tasks().get(LAMP).state()).isEqualTo(TaskState.DONE);
@@ -1146,7 +1146,7 @@ class FollowMergesTest {
         home.recordStatus().report(dispatched.launched().worker().id(), StatusState.DONE, null, null, "Ready.");
         upstream.run("fetch", "--quiet", copy.root().toString(), "feature/HRN-3");
         upstream.run("merge", "--quiet", "--ff-only", "FETCH_HEAD");
-        FixtureRepository.at(home.registry().entryOf(new ProjectName("harness")).projectClone()).run("worktree", "lock", copy.root().toString());
+        UndeletableCopy.of(copy);
 
         MergedWork stopped = home.followMerges().mergedSaysTheCaptain("fit-lamp", Actor.PRIMARY);
 

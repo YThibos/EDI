@@ -176,7 +176,7 @@ class ConfirmationText implements TextPresenter<Confirmation> {
         if (!adopted.moved()) {
             return "Registered the old copy " + adopted.oldCopy() + " of " + adopted.task() + " in place as " + adopted.copy() + ", on "
                     + adopted.branch() + " at " + adopted.head() + "; a process still works there, so I launch no worker in it: adopt again once"
-                    + " that process has stopped, and the copy moves under my worktrees with its uncommitted work.";
+                    + " that process has stopped, and the copy moves among my isolated copies with its uncommitted work.";
         }
         return "Took over " + adopted.task() + ": the old copy " + adopted.oldCopy() + " moved to " + adopted.copy() + " with its uncommitted work, on "
                 + adopted.branch() + " at " + adopted.head() + ", and " + next + ".";

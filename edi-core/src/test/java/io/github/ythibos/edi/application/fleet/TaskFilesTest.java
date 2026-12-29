@@ -27,10 +27,11 @@ class TaskFilesTest {
 
     @BeforeEach
     void openAHomeWithATaskDirectory() throws IOException {
-        WorkersRoot workersRoot = TestHome.workersRootIn(new EdiHome(directory.resolve("home")));
+        EdiHome home = new EdiHome(directory.resolve("home"));
+        WorkersRoot workersRoot = TestHome.workersRootIn(home);
         taskDirectory = Files.createDirectories(workersRoot.taskDirectory(LAMP));
         Files.writeString(Files.createDirectories(taskDirectory.resolve("evidence")).resolve("lamp.txt"), "lit\n");
-        files = new TaskFiles(workersRoot);
+        files = new TaskFiles(home, workersRoot);
     }
 
     @Test

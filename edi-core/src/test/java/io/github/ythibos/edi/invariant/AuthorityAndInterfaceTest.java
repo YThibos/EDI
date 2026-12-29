@@ -37,7 +37,7 @@ import io.github.ythibos.edi.adapter.forge.ForgeCalls;
 import io.github.ythibos.edi.adapter.forge.ForgeCommand;
 import io.github.ythibos.edi.adapter.forge.GitHubForge;
 import io.github.ythibos.edi.adapter.forge.GitLabForge;
-import io.github.ythibos.edi.adapter.git.FileTrees;
+import io.github.ythibos.edi.adapter.home.FileTrees;
 import io.github.ythibos.edi.adapter.process.ExternalPrograms;
 import io.github.ythibos.edi.adapter.process.ProgramCall;
 import io.github.ythibos.edi.application.brief.WorkerBriefs;

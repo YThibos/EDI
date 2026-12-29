@@ -9,9 +9,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.EdiHome;
-import io.github.ythibos.edi.adapter.git.FileTrees;
 import io.github.ythibos.edi.adapter.git.WorkersCopies;
 import io.github.ythibos.edi.adapter.git.WorkersCopy;
+import io.github.ythibos.edi.adapter.home.FileTrees;
 import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.store.BoardStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
@@ -103,7 +103,7 @@ public class CopyRetirement {
 
     public Set<Leftover> leftoversOf(Workplace workplace) {
         Set<Leftover> leftovers = EnumSet.noneOf(Leftover.class);
-        if (copies.isThere(workplace.copy())) {
+        if (copies.isLeft(workplace.copy())) {
             leftovers.add(Leftover.COPY);
         }
         if (copies.lastReadBranchOf(workplace.copy()).isPresent()) {
@@ -132,7 +132,7 @@ public class CopyRetirement {
 
     private void remove(Workplace workplace) {
         TaskId task = workplace.task().id();
-        FileTrees.delete(workplace.worktree());
+        copies.delete(workplace.copy());
         FileTrees.delete(workersRoot.hooksOf(task));
         copies.forget(workplace.copy());
         incarnationsOf(workplace).forEach(worker -> FileTrees.delete(home.workerState(worker.id())));

@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.adapter.home.PrivateHome;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.dispatch.DispatchRequest;
@@ -47,21 +48,32 @@ import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.landing.LandedWork;
+import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.publish.RevisionRange;
 import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.statusline.ClaudeSessionStatus;
+import io.github.ythibos.edi.domain.statusline.SessionTokens;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.DoneCheck;
 import io.github.ythibos.edi.domain.worker.Worker;
+import io.github.ythibos.edi.testing.AnotherUser;
 import io.github.ythibos.edi.testing.ExampleHome;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.InstalledPrograms;
 import io.github.ythibos.edi.testing.Patience;
+import io.github.ythibos.edi.testing.PlantedCommand;
 import io.github.ythibos.edi.testing.PrePushHook;
 import io.github.ythibos.edi.testing.PrePushHook.HookRun;
+import io.github.ythibos.edi.testing.RecordingProjectBuild;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.TestProcesses;
 import io.github.ythibos.edi.testing.WorkerFixtures;
+import java.util.OptionalInt;
+import java.util.Optional;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.PosixFilePermission;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -70,6 +82,10 @@ class WorkIsolationAndGitHygieneTest {
 
     private static final MergeRequestAddress REQUEST =
             new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, "github.com", "example-owner/harness"), 1);
+
+    private static final String WORKER_USER = "edi-worker";
+    private static final ClaudeSessionStatus STATUS_OF_A_SESSION =
+            new ClaudeSessionStatus(Optional.empty(), Optional.empty(), OptionalInt.empty(), new SessionTokens(0, 0, 0), Optional.empty(), Optional.empty());
 
     @TempDir
     private Path directory;
@@ -103,6 +119,70 @@ class WorkIsolationAndGitHygieneTest {
             assertThatThrownBy(() -> dispatch(home, "fit-horn")).isInstanceOf(Refusal.class).hasMessageContaining("is the project's own clone, not an isolated copy");
             assertThat(directory.resolve("elsewhere")).isEmptyDirectory();
             assertThat(home.runtime().launches()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("AT-07c no program a copy's git configuration names runs while the core reads, checks, validates, lists and retires the copy")
+        @Tag("adapter")
+        void noProgramACopyNamesRunsAsTheOwner() throws IOException {
+            assumeTrue(InstalledPrograms.answers("gitleaks", "version"), "gitleaks is not installed");
+            TestHome home = WorkerFixtures.homeWithProjects(directory);
+            home.buildingWith(new RecordingProjectBuild(home.clock()));
+            WorkerFixtures.harnessWith(home, "validation: edi", "quickChecks: ./mvnw -B -ntp test -Pfast").queueingValidationsByHand();
+            Worker worker = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
+            TaskId lamp = worker.id().task();
+            FixtureRepository copy = FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), lamp));
+            String head = copy.write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp").head();
+            PlantedCommand planted = PlantedCommand.in(copy, directory.resolve("planted"));
+            copy.run("status", "--porcelain");
+            assertThat(planted.ran()).as("git status in the copy itself runs the planted program").isTrue();
+            planted.forgetThatItRan();
+
+            Workplace workplace = home.workerContext().of(lamp);
+            assertThat(home.landedWork().of(workplace).findings()).anyMatch(finding -> finding.contains(".gitattributes"));
+            assertThat(home.publishCheck().check(copy.root(), new RevisionRange("origin/main..HEAD")).allowsPush()).isTrue();
+            assertThat(home.drawStatusLine().forAWorker(worker.id(), STATUS_OF_A_SESSION, copy.root()).branch()).isPresent();
+            assertThat(home.startValidation().validateTheCopyOf(lamp, Actor.worker(worker.id())).head()).isEqualTo(head);
+            assertThatThrownBy(() -> home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Fitted.")).isInstanceOf(Refusal.class);
+            home.runtime().closeEveryWindow();
+            home.outageList().list();
+            home.copyRetirement().leftoversOf(workplace);
+            home.workersCopies().delete(workplace.copy());
+            home.workersCopies().forget(workplace.copy());
+
+            assertThat(copy.root()).doesNotExist();
+            assertThat(planted.ran()).as("a program the copy's configuration names ran as the owner").isFalse();
+        }
+
+        @Test
+        @DisplayName("AT-07d the worker user can neither read the EDI home nor write the project's clone or the objects its copies borrow")
+        @Tag("adapter")
+        void theWorkerUserReachesNeitherTheHomeNorTheClone() throws IOException {
+            Optional<AnotherUser> workerUser = AnotherUser.named(WORKER_USER);
+            assumeTrue(workerUser.isPresent(), "this machine has no worker user " + WORKER_USER + "; ops/install.sh sets it up");
+            Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("rwxr-xr-x"));
+            TestHome home = WorkerFixtures.homeWithProjects(directory);
+            WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
+            PrivateHome.createdForItsOwnerAlone(home.home().root());
+            Path clone = home.registry().entryOf(new ProjectName("harness")).projectClone();
+            Path inTheOpen = Files.setPosixFilePermissions(Files.writeString(directory.resolve("open.txt"), "open\n"), PosixFilePermissions.fromString("rw-r--r--"));
+
+            assertThat(workerUser.get().mayRead(inTheOpen)).as("a file open to all").isTrue();
+            assertThat(workerUser.get().mayRead(home.home().root())).as("the EDI home").isFalse();
+            assertThat(workerUser.get().mayRead(home.home().root().resolve("config/projects.yaml"))).as("a file of the EDI home").isFalse();
+            assertThat(everythingIn(clone)).allSatisfy(path -> assertThat(workerUser.get().mayWrite(path)).as(path.toString()).isFalse());
+        }
+
+        @Test
+        @DisplayName("AT-07e the members of the workers' group read the objects their copies borrow and never write them")
+        @Tag("adapter")
+        void theWorkersGroupReadsTheObjectsWithoutWritingThem() throws IOException {
+            TestHome home = WorkerFixtures.homeWithProjects(directory);
+            WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
+
+            assertThat(everythingIn(home.workersRoot().objectsOf(new ProjectName("harness")).resolve("objects"))).isNotEmpty()
+                    .allSatisfy(path -> assertThat(Files.getPosixFilePermissions(path)).as(path.toString())
+                            .contains(PosixFilePermission.GROUP_READ).doesNotContain(PosixFilePermission.GROUP_WRITE, PosixFilePermission.OTHERS_WRITE));
         }
 
         @Test
@@ -501,6 +581,12 @@ class WorkIsolationAndGitHygieneTest {
     private static DispatchOutcome dispatch(TestHome home, String task) {
         return home.dispatchTask().dispatch(TaskReference.parse(task),
                 new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), null), CallingSession.UNNAMED, Actor.PRIMARY);
+    }
+
+    private static List<Path> everythingIn(Path directory) throws IOException {
+        try (Stream<Path> entries = Files.walk(directory)) {
+            return entries.filter(entry -> !Files.isSymbolicLink(entry)).toList();
+        }
     }
 
     private static Map<Path, String> filesOf(Path checkout) throws IOException {

@@ -48,6 +48,7 @@ class EveryTestCoreReadsARecordingCalendarTest {
     @DynamicPropertySource
     static void useTheTemporaryHome(DynamicPropertyRegistry properties) {
         properties.add("edi.home", () -> home.toString());
+        properties.add("edi.workers.directory", () -> home.resolve("workers").toString());
         properties.add("edi.workers.socket", () -> "edi-test-" + UUID.randomUUID());
     }
 

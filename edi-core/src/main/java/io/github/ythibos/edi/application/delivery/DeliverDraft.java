@@ -88,7 +88,7 @@ public class DeliverDraft {
 
     private void requireACleanPublication(Workplace workplace, String head) {
         Path clone = workplace.project().projectClone();
-        publishCheck.requireACleanPush(clone, new RevisionRange(workplace.baseRef() + ".." + head), git.pushUrlOf(clone, ORIGIN),
+        publishCheck.requireACleanPush(clone, new RevisionRange(workplace.baseRef() + ".." + head), copies.pushUrlOf(workplace.copy()),
                 workplace.dispatch().branch().toString());
     }
 

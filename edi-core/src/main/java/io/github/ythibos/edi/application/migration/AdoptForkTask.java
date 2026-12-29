@@ -62,8 +62,8 @@ public class AdoptForkTask {
     private final TransactionTemplate transaction;
 
     public AdoptForkTask(WorkersRoot workersRoot, ForkMigrationPlanner planner, BacklogImport backlog, TaskStore tasks, ProjectRegistry registry,
-            IsolatedCopies copies, WorkersCopies workersCopies, AdoptionStore adoptions, ClaudeSessions sessions, EventLog events, Git git, ProcessTable processes, Clock clock,
-            TransactionTemplate transaction) {
+            IsolatedCopies copies, WorkersCopies workersCopies, AdoptionStore adoptions, ClaudeSessions sessions, EventLog events, Git git,
+            ProcessTable processes, Clock clock, TransactionTemplate transaction) {
         this.workersRoot = workersRoot;
         this.planner = planner;
         this.backlog = backlog;
@@ -89,10 +89,13 @@ public class AdoptForkTask {
         RegisteredCopy registered = registeredCopyOf(project, entry.task(), branch, oldCopy);
         transcript.ifPresent(found -> sessions.carryInto(found, registered.copy()));
         transaction.executeWithoutResult(_ -> recordedAdoption(entry, from, branch, oldCopy, session, actor));
-        return new AdoptedTask(id, branch, registered.copy(), summaryOf(project, entry.task(), branch, registered), oldCopy, registered.moved(), session);
+        return new AdoptedTask(id, branch, registered.copy(), headOf(project, entry.task(), branch, oldCopy, registered), oldCopy, registered.moved(), session);
     }
 
-    private String summaryOf(ProjectEntry project, Task task, BranchName branch, RegisteredCopy registered) {
+    private String headOf(ProjectEntry project, Task task, BranchName branch, Path oldCopy, RegisteredCopy registered) {
+        if (!registered.moved()) {
+            return git.summaryOf(oldCopy, "HEAD");
+        }
         WorkersCopy copy = new WorkersCopy(project.projectClone(), registered.copy(), task.id(), branch);
         return git.summaryOf(copy.projectClone(), workersCopies.headOf(copy));
     }

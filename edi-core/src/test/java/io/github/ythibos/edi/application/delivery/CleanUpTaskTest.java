@@ -228,7 +228,7 @@ class CleanUpTaskTest {
                 .hasMessageContaining("commit " + copy.head().substring(0, 12) + " the worker's words: \"HRN-5 Sketch the caves\" is not in origin/main")
                 .hasMessageNotContaining("captain's checkout");
         assertThat(copy.root()).isDirectory();
-        assertThat(clone.run("rev-parse", "refs/heads/" + branch).strip()).isEqualTo(copy.head());
+        assertThat(clone.run("rev-parse", "refs/edi/copies/map-caves/heads/" + branch).strip()).isEqualTo(copy.head());
         assertThat(home.tasks().get(new TaskId("map-caves")).state()).isNotEqualTo(TaskState.DONE);
     }
 

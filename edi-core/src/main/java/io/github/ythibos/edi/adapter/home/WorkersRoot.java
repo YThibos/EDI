@@ -19,6 +19,7 @@ import io.github.ythibos.edi.domain.validation.ValidationId;
 @Component
 public class WorkersRoot {
 
+    static final String COPIES = "copies";
     private static final String BESIDE_THE_HOME = "-work";
 
     private final EdiHome home;
@@ -47,19 +48,18 @@ public class WorkersRoot {
     }
 
     public void requireItsPlace() {
-        Path place = directory();
         if (machine.workersDirectory().isEmpty()) {
-            PrivateHome.createdForItsOwnerAlone(place);
+            PrivateHome.createdForItsOwnerAlone(directory());
         }
-        if (!Files.isDirectory(place) || !Files.isWritable(place)) {
-            throw new Refusal(Rule.ISOLATED_COPY, "The isolated copies and task directories belong in " + place + ", and "
-                    + (Files.isDirectory(place) ? "I cannot write in it" : "no such directory exists") + "; run ops/install.sh in a terminal and confirm its root steps,"
-                    + " or name another directory under workers.directory in the machine profile.");
-        }
+        requireToWriteIn(directory());
+    }
+
+    public void requireThePlaceTheProfileNames() {
+        machine.workersDirectory().ifPresent(WorkersRoot::requireToWriteIn);
     }
 
     public Path copies() {
-        return directory().resolve("copies");
+        return directory().resolve(COPIES);
     }
 
     public Path copyOf(ProjectName project, TaskId task) {
@@ -84,6 +84,14 @@ public class WorkersRoot {
 
     public Path hooksOf(TaskId task) {
         return directory().resolve("hooks").resolve(task.value());
+    }
+
+    private static void requireToWriteIn(Path place) {
+        if (!Files.isDirectory(place) || !Files.isWritable(place)) {
+            throw new Refusal(Rule.ISOLATED_COPY, "The isolated copies and task directories belong in " + place + ", and "
+                    + (Files.isDirectory(place) ? "I cannot write in it" : "no such directory exists") + "; run ops/install.sh in a terminal and confirm its root steps,"
+                    + " or name another directory under workers.directory in the machine profile.");
+        }
     }
 
     private Path besideTheHome() {

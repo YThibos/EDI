@@ -17,6 +17,7 @@ import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.Worker;
+import io.github.ythibos.edi.testing.MachineFixture;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 import tools.jackson.databind.json.JsonMapper;
@@ -116,6 +117,15 @@ class SecretPathsTest {
                 "gh pr create --body \"Covers crowd/**/*.java and {a,b}{c,d}\"", "cat '" + state + "/core.tok*'")) {
             assertThat(shell(command)).as(command).isEqualTo(HookAnswer.PROCEED);
         }
+    }
+
+    @Test
+    void refusesAWorkerTheKeysFileOfTheTrackerTooling() throws IOException {
+        Path keys = Files.writeString(directory.resolve("tracker-keys.properties"), "token=for-the-test-only\n");
+        home.writing("config/machine.yaml", MachineFixture.LAPTOP.profile().replace("/nonexistent/tracker-keys.yml", keys.toString()));
+
+        assertThat(shell("cat " + keys).reason()).contains("names a file that holds a secret");
+        assertThat(shell("cat " + directory + "/tracker-keys.*").reason()).contains("names a file that holds a secret");
     }
 
     @Test

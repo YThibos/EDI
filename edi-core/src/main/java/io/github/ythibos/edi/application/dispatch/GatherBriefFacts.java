@@ -33,7 +33,8 @@ public class GatherBriefFacts {
     private final WorkerRuntime runtime;
     private final StepsAfterLanding steps;
 
-    public GatherBriefFacts(EdiHome home, WorkersRoot workersRoot, MachineProfile machine, ResearchBeforeImplementation research, WorkerRuntime runtime, StepsAfterLanding steps) {
+    public GatherBriefFacts(EdiHome home, WorkersRoot workersRoot, MachineProfile machine, ResearchBeforeImplementation research,
+            WorkerRuntime runtime, StepsAfterLanding steps) {
         this.home = home;
         this.workersRoot = workersRoot;
         this.machine = machine;

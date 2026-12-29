@@ -474,7 +474,8 @@ class BeyondTheInvariantsTest {
     }
 
     private static List<String> uncommittedIn(TestHome home, TaskId task) {
-        WorkersCopy copy = home.workerContext().of(task).copy();
+        WorkersCopy copy = new WorkersCopy(home.home().root().resolve("projects/lighthouse"), home.workersRoot().copyOf(new ProjectName("lighthouse"), task),
+                task, BranchName.parse("feature/LHT-3"));
         return home.workersCopies().uncommittedWorkIn(copy, home.workersCopies().headOf(copy)).paths();
     }
 

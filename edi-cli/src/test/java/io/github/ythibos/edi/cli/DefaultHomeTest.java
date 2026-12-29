@@ -48,7 +48,7 @@ class DefaultHomeTest {
 
     @Test
     void refusesTheDefaultHomeInsideAWorkersIsolatedCopyBeforeReachingItsCore() throws IOException {
-        Path copy = Files.createDirectories(userHome.resolve(".edi/worktrees/harness/fit-lamp"));
+        Path copy = copyOfAWorker();
 
         int refused = edi(Map.of(), copy, "presence", "present");
 
@@ -70,7 +70,7 @@ class DefaultHomeTest {
 
     @Test
     void refusesEveryToolCallItsGuardCannotCheckWhileTheDefaultHomeIsRefusedAndRecordsNothingThere() throws IOException {
-        Path copy = Files.createDirectories(userHome.resolve(".edi/worktrees/harness/fit-lamp"));
+        Path copy = copyOfAWorker();
 
         int guarded = ediReading("{\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"ls\"}}", Map.of(), copy, "hook", "pre-tool-use");
 
@@ -82,7 +82,7 @@ class DefaultHomeTest {
 
     @Test
     void reachesTheCoreOfTheHomeItIsGivenWhereverItRuns(@TempDir Path throwawayHome) throws IOException {
-        Path copy = Files.createDirectories(userHome.resolve(".edi/worktrees/harness/fit-lamp"));
+        Path copy = copyOfAWorker();
         try (StubCore throwawayCore = StubCore.recordedIn(throwawayHome)) {
             int listed = edi(Map.of("EDI_HOME", throwawayHome.toString(), "EDI_TEST_RUN", "surefire"), copy, "task", "list");
 
@@ -105,6 +105,14 @@ class DefaultHomeTest {
         edi(Map.of("EDI_PRIMARY_LAUNCH_KEY", "launch-key-of-the-primary"), elsewhere(), "task", "list");
 
         assertThat(coreOfTheDefaultHome.received().primaryLaunchKey()).isEqualTo("launch-key-of-the-primary");
+    }
+
+    private Path copyOfAWorker() throws IOException {
+        Path root = userHome.resolve("work");
+        Files.createDirectories(root.resolve("tasks"));
+        Files.createDirectories(userHome.resolve(".edi/data"));
+        Files.createSymbolicLink(userHome.resolve(".edi/data/tasks"), root.resolve("tasks"));
+        return Files.createDirectories(root.resolve("copies/harness/fit-lamp")).toRealPath();
     }
 
     private Path elsewhere() throws IOException {

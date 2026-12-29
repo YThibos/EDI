@@ -132,7 +132,7 @@ class TmuxClaudeRuntimeTest {
                     .isEqualTo("'" + PrivateTmuxServer.STAND_IN_EDI + "' hook pre-tool-use");
             assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(settings))).isEqualTo("rw-------");
             JsonNode claudeConfig = new JsonMapper().readTree(Files.readString(claudeCodesHome.resolve(".claude.json")));
-            assertThat(claudeConfig.path("projects").path(projectClone().toString()).path("hasTrustDialogAccepted").asBoolean()).isTrue();
+            assertThat(claudeConfig.path("projects").path(worktree.toString()).path("hasTrustDialogAccepted").asBoolean()).isTrue();
             assertThat(claudeConfig.path("numStartups").asInt()).isEqualTo(3);
             assertThat(claudeConfig.path("projects").has("/elsewhere")).isTrue();
 
@@ -191,10 +191,10 @@ class TmuxClaudeRuntimeTest {
             assertThat(PrivateTmuxServer.awaitContent(home.root().resolve("paint-buoy.config-directory"), "\n").strip()).isEqualTo(secondLogin.toString());
             JsonNode defaultTrust = new JsonMapper().readTree(Files.readString(claudeCodesHome.resolve(".claude.json"))).path("projects");
             JsonNode secondTrust = new JsonMapper().readTree(Files.readString(secondLogin.resolve(".claude.json"))).path("projects");
-            assertThat(defaultTrust.path(projectClone().toString()).path("hasTrustDialogAccepted").asBoolean()).isTrue();
-            assertThat(defaultTrust.has(gardenClone.toString())).isFalse();
-            assertThat(secondTrust.path(gardenClone.toString()).path("hasTrustDialogAccepted").asBoolean()).isTrue();
-            assertThat(secondTrust.has(projectClone().toString())).isFalse();
+            assertThat(defaultTrust.path(worktree.toString()).path("hasTrustDialogAccepted").asBoolean()).isTrue();
+            assertThat(defaultTrust.has(gardenCopy.toString())).isFalse();
+            assertThat(secondTrust.path(gardenCopy.toString()).path("hasTrustDialogAccepted").asBoolean()).isTrue();
+            assertThat(secondTrust.has(worktree.toString())).isFalse();
         }
     }
 
@@ -207,7 +207,7 @@ class TmuxClaudeRuntimeTest {
             assertThatThrownBy(() -> runtime.launch(launchOn(new Login(new LoginName("empty"), emptyLogin), WorkerId.first(new TaskId("fit-lamp")), worktree,
                     projectClone())))
                     .isInstanceOf(Refusal.class).hasMessage("The Claude login empty has no global configuration " + emptyLogin.resolve(".claude.json")
-                            + " to record its trust in " + projectClone() + ".");
+                            + " to record its trust in " + worktree + ".");
         }
     }
 

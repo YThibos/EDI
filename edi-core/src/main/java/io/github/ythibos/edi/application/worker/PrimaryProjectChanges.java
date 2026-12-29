@@ -42,8 +42,8 @@ public class PrimaryProjectChanges {
     private final CaptainsWordEvidence captainsWord;
     private final TransactionTemplate transaction;
 
-    public PrimaryProjectChanges(EdiHome home, WorkersRoot workersRoot, ProjectRegistry registry, TaskStore tasks, PrimaryTaskStore primaryTasks, CaptainsWordEvidence captainsWord,
-            TransactionTemplate transaction) {
+    public PrimaryProjectChanges(EdiHome home, WorkersRoot workersRoot, ProjectRegistry registry, TaskStore tasks, PrimaryTaskStore primaryTasks,
+            CaptainsWordEvidence captainsWord, TransactionTemplate transaction) {
         this.home = home;
         this.workersRoot = workersRoot;
         this.registry = registry;
