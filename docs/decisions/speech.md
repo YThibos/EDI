@@ -102,6 +102,8 @@ The graphics card's memory:
 - ONNX Runtime's arena on the card grows with the longest sentence the program has spoken and never shrinks: about 760 MiB after short sentences and about 1,270 MiB after one of 3.6 s ([speech-program](speech-program.md)).
 - The program stays loaded while speech is on, so it holds the high-water mark of the longest sentence since its start, for as long as it runs; the memory comes back only when the program ends, when speech is switched off, the core stops, or the program is restarted.
 - A finished reply is cut at its cap, 600 characters by default, before it is spoken ([spoken-text](spoken-text.md)), and Kokoro speaks at most 510 tokens in one batch, so the arena has a ceiling; the desktop's use and the laptop's measurements (EDI-467) will show where it settles.
+- Measured on the desktop's card with a stand-in player (EDI-490), the program holds about 765 MiB after a short sentence, about 1,280 MiB after 10,000 characters of prose in 112 sentences, the longest of 146 characters, and about 2,300 MiB after a run of 1,000 characters or more with no sentence end, which is the ceiling: 10,000 such characters hold no more than 1,000.
+- Such a run is prepared whole before its first audio, which came after 9.6 s for 1,000 characters and 27 s for 3,000 on the card, so a run much past 1,000 characters is dropped at the desktop's ten seconds, whatever the cap.
 
 ## Why
 
@@ -160,3 +162,4 @@ When a second engine or player joins, when the card's memory held by a long-runn
 - 28/12/2026: `edi speech on`, `off` and `show` write and read the switch in `config/personal.yaml` and call the round at once, the port gained `keepToTheSwitch`, an error is logged once when it is entered, and the sitrep shows the state (EDI-465).
 - 29/12/2026: the port's `switched` replaced `keepToTheSwitch` and forgets past failures, so `edi speech on` starts speech again after it gave up; a text sent while the program loads is held until its first answer; and the sitrep reads `lastKnownState` without asking the program (EDI-465).
 - 29/12/2026: the captain's delivery, voice, speed, melody, pitch, effect strength and character, and the longest spoken length, joined the switch in `personal.yaml`, set through `edi speech set`, `/speech` and the console's Settings panel, and every speak request carries its delivery, so a change holds from the next reply without a restart (EDI-466).
+- 29/12/2026: the longest spoken length runs up to 10,000 characters, about ten minutes of speech, and the card's memory after such a text was measured (EDI-490).
