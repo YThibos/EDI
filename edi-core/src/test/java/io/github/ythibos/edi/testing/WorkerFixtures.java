@@ -169,7 +169,7 @@ public final class WorkerFixtures {
         TaskId task = worker.id().task();
         ProjectEntry project = home.registry().entryOf(home.tasks().get(task).intake().projects().getFirst());
         BranchName branch = home.dispatches().of(task).orElseThrow().branch();
-        String head = FixtureRepository.at(home.home().worktreeOf(project.project().name(), task)).head();
+        String head = FixtureRepository.at(home.workersRoot().copyOf(project.project().name(), task)).head();
         RegisteredForge forge = project.requireForge();
         return home.forge(forge.repository().kind()).opensADraft(forge, branch, project.requireBase(), head);
     }

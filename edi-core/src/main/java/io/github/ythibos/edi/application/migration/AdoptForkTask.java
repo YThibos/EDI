@@ -11,14 +11,18 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.fork.ForkHome;
 import io.github.ythibos.edi.adapter.git.Git;
+import io.github.ythibos.edi.adapter.git.WorkersCopies;
+import io.github.ythibos.edi.adapter.git.WorkersCopy;
+import io.github.ythibos.edi.adapter.home.FileTrees;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.process.ProcessTable;
-import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.runtime.ClaudeSessions;
@@ -43,14 +47,16 @@ import io.github.ythibos.edi.domain.task.TaskId;
 @Service
 public class AdoptForkTask {
 
+    private static final Logger LOG = LoggerFactory.getLogger(AdoptForkTask.class);
     private static final String GIT_LINK = ".git";
 
-    private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final ForkMigrationPlanner planner;
     private final BacklogImport backlog;
     private final TaskStore tasks;
     private final ProjectRegistry registry;
     private final IsolatedCopies copies;
+    private final WorkersCopies workersCopies;
     private final AdoptionStore adoptions;
     private final ClaudeSessions sessions;
     private final EventLog events;
@@ -59,15 +65,16 @@ public class AdoptForkTask {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public AdoptForkTask(EdiHome home, ForkMigrationPlanner planner, BacklogImport backlog, TaskStore tasks, ProjectRegistry registry,
-            IsolatedCopies copies, AdoptionStore adoptions, ClaudeSessions sessions, EventLog events, Git git, ProcessTable processes, Clock clock,
-            TransactionTemplate transaction) {
-        this.home = home;
+    public AdoptForkTask(WorkersRoot workersRoot, ForkMigrationPlanner planner, BacklogImport backlog, TaskStore tasks, ProjectRegistry registry,
+            IsolatedCopies copies, WorkersCopies workersCopies, AdoptionStore adoptions, ClaudeSessions sessions, EventLog events, Git git,
+            ProcessTable processes, Clock clock, TransactionTemplate transaction) {
+        this.workersRoot = workersRoot;
         this.planner = planner;
         this.backlog = backlog;
         this.tasks = tasks;
         this.registry = registry;
         this.copies = copies;
+        this.workersCopies = workersCopies;
         this.adoptions = adoptions;
         this.sessions = sessions;
         this.events = events;
@@ -86,7 +93,16 @@ public class AdoptForkTask {
         RegisteredCopy registered = registeredCopyOf(project, entry.task(), branch, oldCopy);
         transcript.ifPresent(found -> sessions.carryInto(found, registered.copy()));
         transaction.executeWithoutResult(_ -> recordedAdoption(entry, from, branch, oldCopy, session, actor));
-        return new AdoptedTask(id, branch, registered.copy(), git.headSummary(registered.copy()), oldCopy, registered.moved(), session);
+        return new AdoptedTask(id, branch, registered.copy(), headOf(project, entry.task(), branch, oldCopy, registered), oldCopy, registered.moved(),
+                registered.leavesTheOldCopy(), session);
+    }
+
+    private String headOf(ProjectEntry project, Task task, BranchName branch, Path oldCopy, RegisteredCopy registered) {
+        if (!registered.moved()) {
+            return git.summaryOf(oldCopy, "HEAD");
+        }
+        WorkersCopy copy = new WorkersCopy(project.projectClone(), registered.copy(), task.id(), branch);
+        return git.summaryOf(copy.projectClone(), workersCopies.headOf(copy));
     }
 
     private Path oldHomeHolding(Path oldCopy) {
@@ -133,18 +149,17 @@ public class AdoptForkTask {
                 + " exists on this machine, so I could not resume it; adopt without --session to start the next worker afresh.")));
     }
 
-    private RegisteredCopy registeredCopyOf(ProjectEntry project, Task task, BranchName branch, Path oldCopy) {
-        Path copy = home.worktreeOf(project.project().name(), task.id());
-        if (movedEarlier(copy, oldCopy)) {
-            return new RegisteredCopy(prepared(project, task, branch), true);
+    private RegisteredCopy registeredCopyOf(ProjectEntry project, Task task, BranchName branch, Path named) {
+        Path copy = workersRoot.copyOf(project.project().name(), task.id());
+        if (movedEarlier(copy, named)) {
+            return new RegisteredCopy(prepared(project, task, branch), true, false);
         }
-        requireTheBranchIn(oldCopy, branch);
+        Path oldCopy = oldCopyOn(branch, named);
         if (!processes.workingIn(oldCopy).isEmpty()) {
             linkInPlace(copy, oldCopy);
-            return new RegisteredCopy(copy, false);
+            return new RegisteredCopy(copy, false, true);
         }
-        moveUnderEdi(project, branch, oldCopy, copy);
-        return new RegisteredCopy(prepared(project, task, branch), true);
+        return moveUnderEdi(project, task, branch, oldCopy, copy);
     }
 
     private void recordedAdoption(MigratedEntry entry, Path oldHome, BranchName branch, Path oldCopy, UUID session, Actor actor) {
@@ -171,14 +186,26 @@ public class AdoptForkTask {
     }
 
     private Path prepared(ProjectEntry project, Task task, BranchName branch) {
-        BaseBranch base = task.intake().base() == null ? project.requireBase() : task.intake().base();
-        return copies.prepare(project, task.id(), branch, base);
+        return copies.prepare(project, task.id(), branch, baseOf(project, task));
     }
 
-    private void requireTheBranchIn(Path oldCopy, BranchName branch) {
-        if (!git.isRepository(oldCopy)) {
-            throw new Refusal(Rule.ADOPTABLE, oldCopy + " is not a git copy, so it holds no branch to take over.");
+    private static BaseBranch baseOf(ProjectEntry project, Task task) {
+        return task.intake().base() == null ? project.requireBase() : task.intake().base();
+    }
+
+    private Path oldCopyOn(BranchName branch, Path named) {
+        if (!git.isRepository(named)) {
+            throw new Refusal(Rule.ADOPTABLE, named + " is not a git copy, so it holds no branch to take over.");
         }
+        Path oldCopy = git.topLevel(named);
+        if (!oldCopy.equals(named)) {
+            throw new Refusal(Rule.ADOPTABLE, named + " is not the copy's own path; name " + oldCopy + " instead.");
+        }
+        requireAnIsolatedCopyOn(branch, oldCopy);
+        return oldCopy;
+    }
+
+    private void requireAnIsolatedCopyOn(BranchName branch, Path oldCopy) {
         if (git.gitDirectory(oldCopy).equals(git.commonDirectory(oldCopy))) {
             throw new Refusal(Rule.ADOPTABLE, oldCopy
                     + " is the primary directory of a clone, not an isolated copy; name the copy that holds the task's branch.");
@@ -202,15 +229,16 @@ public class AdoptForkTask {
         }
     }
 
-    private void moveUnderEdi(ProjectEntry project, BranchName branch, Path oldCopy, Path copy) {
+    private RegisteredCopy moveUnderEdi(ProjectEntry project, Task task, BranchName branch, Path oldCopy, Path copy) {
         unlinkTheRegistrationOf(copy, oldCopy);
         requireNoCopyAt(copy);
         copies.requireAClone(project);
-        fetchTheBranch(project, branch, oldCopy);
-        createParentOf(copy);
-        git.addWorktreeOnBranchWithoutCheckout(project.projectClone(), copy, branch);
-        moveTheWorkingTree(oldCopy, copy);
-        git.indexTheHeadKeepingTheWorkingTree(copy);
+        requireNoOtherWorkOn(branch, project, oldCopy);
+        List<Path> files = workingFilesOf(oldCopy);
+        copies.prepareWithoutFiles(project, task.id(), branch, baseOf(project, task), oldCopy);
+        bringOver(files, copy);
+        boolean deletedWhole = deleteTheOldCopy(oldCopy, files);
+        return new RegisteredCopy(copy, true, !deletedWhole);
     }
 
     private void keyedOnTheBranch(TaskId id, BranchName branch, Instant now, Actor actor) {
@@ -246,36 +274,49 @@ public class AdoptForkTask {
         }
     }
 
-    private void fetchTheBranch(ProjectEntry project, BranchName branch, Path oldCopy) {
-        try {
-            git.fetchBranchInto(project.projectClone(), oldCopy, branch);
-        } catch (ProgramFailure diverged) {
+    private void requireNoOtherWorkOn(BranchName branch, ProjectEntry project, Path oldCopy) {
+        Optional<String> held = git.commitAt(project.projectClone(), "refs/heads/" + branch);
+        if (held.isPresent() && !git.isAncestor(oldCopy, held.get(), "HEAD")) {
             throw new Refusal(Rule.ADOPTABLE, project.project().name() + "'s clone holds " + branch
-                    + " at a commit the old copy does not build on, so I cannot take it"
-                    + " over: " + diverged.getMessage());
+                    + " at a commit the old copy does not build on, so I cannot take it over.");
         }
     }
 
-    private static void createParentOf(Path copy) {
+    private static void bringOver(List<Path> files, Path copy) {
         try {
-            Files.createDirectories(copy.getParent());
-        } catch (IOException unwritable) {
-            throw new UncheckedIOException(unwritable);
-        }
-    }
-
-    private static void moveTheWorkingTree(Path oldCopy, Path copy) {
-        try (Stream<Path> entries = Files.list(oldCopy)) {
-            for (Path entry : entries.filter(entry -> !entry.getFileName().toString().equals(GIT_LINK)).toList()) {
-                Files.move(entry, copy.resolve(entry.getFileName().toString()));
-            }
-            Files.delete(oldCopy.resolve(GIT_LINK));
-            Files.delete(oldCopy);
+            FileTrees.bringInto(copy, files);
         } catch (IOException unmoved) {
+            deleteWhileItHoldsNoFile(copy);
             throw new UncheckedIOException(unmoved);
         }
     }
 
-    private record RegisteredCopy(Path copy, boolean moved) {
+    private static void deleteWhileItHoldsNoFile(Path copy) {
+        if (workingFilesOf(copy).isEmpty()) {
+            FileTrees.delete(copy);
+        }
+    }
+
+    private static boolean deleteTheOldCopy(Path oldCopy, List<Path> files) {
+        try {
+            Files.delete(oldCopy.resolve(GIT_LINK));
+            files.forEach(FileTrees::delete);
+            Files.delete(oldCopy);
+            return true;
+        } catch (IOException | UncheckedIOException undeletable) {
+            LOG.warn("The files of {} are all in the task's copy, but the old copy could not be deleted whole", oldCopy, undeletable);
+            return false;
+        }
+    }
+
+    private static List<Path> workingFilesOf(Path copy) {
+        try (Stream<Path> entries = Files.list(copy)) {
+            return entries.filter(entry -> !entry.getFileName().toString().equals(GIT_LINK)).sorted().toList();
+        } catch (IOException unreadable) {
+            throw new UncheckedIOException(unreadable);
+        }
+    }
+
+    private record RegisteredCopy(Path copy, boolean moved, boolean leavesTheOldCopy) {
     }
 }

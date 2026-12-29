@@ -26,7 +26,6 @@ import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.application.brief.WorkerBriefs;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.dispatch.DispatchRequest;
-import io.github.ythibos.edi.application.dispatch.WorktreeHooks;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.branch.BranchName;
@@ -285,7 +284,7 @@ class TwoMachinesTest {
             home.recordStatus().report(lamp.id(), StatusState.WORKING, null, null, "Fitting the brass lamp.");
             home.storing(List.of(WorkerFixtures.queued("choose-lamp", TaskKind.CAPTAIN, "harness", null)));
             home.raiseDecision().raise(new TaskReference.ById(new TaskId("choose-lamp")), Cards.card("Which lamp?"), Actor.PRIMARY);
-            Path board = Files.writeString(Files.createDirectories(home.home().taskDirectory(scout.id().task())).resolve("board.html"), "<!doctype html>\n");
+            Path board = Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(scout.id().task())).resolve("board.html"), "<!doctype html>\n");
             home.boardHost().holdsTheNextPollOpen();
             home.armBoard().arm(scout.id(), TaskReference.parse("survey-lamps"), board, BoardRounds.asking(2));
             List<String> everythingAWorkerOrTheOutsideReads = Stream.of(
@@ -341,7 +340,7 @@ class TwoMachinesTest {
             home.buildingWith(new RecordingProjectBuild(home.clock()));
             WorkerFixtures.harnessWith(home, "validation: edi", "quickChecks: ./mvnw -B -ntp test -Pfast").queueingValidationsByHand();
             Worker worker = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
-            FixtureRepository.at(home.home().worktreeOf(new ProjectName("harness"), new TaskId("fit-lamp")))
+            FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), new TaskId("fit-lamp")))
                     .write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
             FixtureRepository clone = FixtureRepository.at(home.registry().entryOf(new ProjectName("harness")).projectClone());
             clone.run("remote", "set-url", "--push", "origin", "https://github.com/someone-else/harness.git");
@@ -401,7 +400,7 @@ class TwoMachinesTest {
     }
 
     private static FixtureRepository copyOf(TestHome home, String task) {
-        return FixtureRepository.at(home.home().worktreeOf(new ProjectName("harness"), new TaskId(task)));
+        return FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), new TaskId(task)));
     }
 
     private static TestHome homeOfAnEmployersProjectAndEdi(Path directory) throws IOException {
@@ -422,10 +421,8 @@ class TwoMachinesTest {
     }
 
     private static FixtureRepository copyWithItsHooks(TestHome home, ProjectEntry project, BranchName branch) throws IOException {
-        Path copy = home.home().worktreeOf(project.project().name(), new TaskId(branch.workKey().toString().toLowerCase(Locale.ROOT)));
-        FixtureRepository.at(project.projectClone()).run("worktree", "add", "--quiet", "-b", branch.toString(), copy.toString(), "origin/main");
-        new WorktreeHooks(home.git()).installIn(project, copy, branch, project.requireBase());
-        return FixtureRepository.at(copy);
+        TaskId task = new TaskId(branch.workKey().toString().toLowerCase(Locale.ROOT));
+        return FixtureRepository.at(home.isolatedCopies().prepare(project, task, branch, project.requireBase()));
     }
 
     private static PublishVerdict publishCheckOfNotesIn(TestHome home, String project, String key, String notes) throws IOException {

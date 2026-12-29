@@ -10,7 +10,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
-import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.board.Board;
@@ -22,11 +22,11 @@ import io.github.ythibos.edi.domain.rule.Rule;
 @Component
 public class BoardDecisionNames {
 
-    private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final DecisionStore decisions;
 
-    public BoardDecisionNames(EdiHome home, DecisionStore decisions) {
-        this.home = home;
+    public BoardDecisionNames(WorkersRoot workersRoot, DecisionStore decisions) {
+        this.workersRoot = workersRoot;
         this.decisions = decisions;
     }
 
@@ -49,7 +49,7 @@ public class BoardDecisionNames {
     }
 
     private Path boardFileOf(Board board) {
-        Path taskDirectory = realPathOf(home.taskDirectory(board.task()));
+        Path taskDirectory = realPathOf(workersRoot.taskDirectory(board.task()));
         Path file = taskDirectory.resolve(board.file()).normalize();
         if (!file.startsWith(taskDirectory)) {
             throw new Refusal(Rule.BOARD_FILE, "A research board lives in its task's directory, " + taskDirectory + "; " + board.file() + " does not.");

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 
 import { MINUTE, Refusal, iso } from '../introspect/evidence.mjs';
 
@@ -63,10 +63,15 @@ function finding(kind, subject, standing, text) {
 
 function orphanedWorktrees(home, tasks) {
     const byId = new Map(tasks.map(task => [task.id, task]));
-    return directoriesIn(join(home, 'worktrees')).flatMap(directoriesIn)
+    return directoriesIn(copiesOf(home)).flatMap(directoriesIn)
         .map(copy => ({ copy: copy.split('/').slice(-2).join('/'), task: byId.get(basename(copy)) }))
         .filter(({ task }) => !task || isClosed(task) || hasMerged(task))
         .map(({ copy, task }) => task && hasMerged(task) ? copyACleanupRetires(task) : copyOfNoOpenTask(copy, task));
+}
+
+function copiesOf(home) {
+    const taskDirectories = join(home, 'data', 'tasks');
+    return join(dirname(existsSync(taskDirectories) ? realpathSync(taskDirectories) : taskDirectories), 'copies');
 }
 
 function isClosed(task) {

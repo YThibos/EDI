@@ -104,7 +104,7 @@ class CloseDecisionRoundsTest {
         DecisionNumber lamp = raise(FIT_LAMP, "Which lamp?");
         DecisionNumber paint = raise(PAINT_TOWER, "Which paint?");
         Worker scout = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queued("survey-lamps", TaskKind.SCOUT, "harness", "HRN-6"), CategoryId.RESEARCH);
-        Path board = Files.writeString(Files.createDirectories(home.home().taskDirectory(scout.id().task())).resolve("board.html"), "<!doctype html>\n");
+        Path board = Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(scout.id().task())).resolve("board.html"), "<!doctype html>\n");
         home.boardHost().holdsTheNextPollOpen();
         home.armBoard().arm(scout.id(), new TaskReference.ById(scout.id().task()), board, BoardRounds.binding(lamp));
         home.clock().advance(DecisionRound.WINDOW);

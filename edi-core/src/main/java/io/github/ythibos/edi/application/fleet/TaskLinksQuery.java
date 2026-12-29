@@ -9,7 +9,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.registry.UnreadableRegistry;
@@ -34,7 +34,7 @@ public class TaskLinksQuery {
     public static final String TASK_PAGES = "/api/tasks/";
     static final String REPORT = "report.md";
 
-    private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final ProjectRegistry registry;
     private final Trackers trackers;
     private final DispatchStore dispatches;
@@ -44,9 +44,9 @@ public class TaskLinksQuery {
     private final DecisionStore decisions;
     private final TransactionTemplate transaction;
 
-    public TaskLinksQuery(EdiHome home, ProjectRegistry registry, Trackers trackers, DispatchStore dispatches, DeliveryStore deliveries,
+    public TaskLinksQuery(WorkersRoot workersRoot, ProjectRegistry registry, Trackers trackers, DispatchStore dispatches, DeliveryStore deliveries,
             RunsOfRecord runsOfRecord, BoardStore boards, DecisionStore decisions, TransactionTemplate transaction) {
-        this.home = home;
+        this.workersRoot = workersRoot;
         this.registry = registry;
         this.trackers = trackers;
         this.dispatches = dispatches;
@@ -104,6 +104,6 @@ public class TaskLinksQuery {
     }
 
     private String pageOf(Task task, String file, String page) {
-        return Files.isRegularFile(home.taskDirectory(task.id()).resolve(file)) ? TASK_PAGES + task.id().value() + "/pages/" + page : null;
+        return Files.isRegularFile(workersRoot.taskDirectory(task.id()).resolve(file)) ? TASK_PAGES + task.id().value() + "/pages/" + page : null;
     }
 }

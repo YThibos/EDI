@@ -9,7 +9,7 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
 @Command(name = "adopt", description = "Takes over a task still open in a firstofficer home: imports it, registers its isolated copy, moved under"
-        + " EDI's worktrees with its uncommitted work when no process holds it, and records the Claude Code session its next dispatch resumes.")
+        + " EDI's isolated copies with its uncommitted work when no process holds it, and records the Claude Code session its next dispatch resumes.")
 final class TaskAdoptCommand implements Callable<Integer> {
 
     @Mixin

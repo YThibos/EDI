@@ -16,22 +16,36 @@ The daemon's process and its environment were inspected by variable name only, a
 | What `axi status` prints for the current branch | A `run:` block at the top level: `id`, `branch`, `status`, `head`, `head_sha`, `verification_plan`, `pr`, `findings`, then the tables `steps[n]{step,status,findings,duration_ms}` and `active_steps[n]{step,status,active_for,round_active_for,last_activity,agent_pid,round}`, indented by two spaces for fields and four for table rows. |
 | What it prints when the branch has no run | `current_branch`, `runs_on_current_branch: 0` and a `runs[n]{id,branch,status,head,pr}` table of other branches' runs, with no `run:` block. |
 | What `--run <id>` prints for another branch | An `other_branch_run:` block with the same fields, and for a finished run top-level `outcome:` and `error:` lines. |
+| What `--run <id>` prints outside any repository | A `run:` block; read in the source of 1.106.1 on 29/12/2026, not run. The run and its repository are looked up by the id alone, and the heading is `other_branch_run:` only when the working directory is on another branch. |
 | Status words seen | `running`, `completed`, `failed`; the database's default is `pending`. |
 | Quoting | Values that need it are double-quoted with backslash escapes, such as the `pr` URL and `last_activity`. |
 
 On 1.106.1, 17/11/2026, a completed run started with `--skip rebase,ci` showed both steps as `skipped` in its `steps` table and the outcome `passed`, and a failed or cancelled run marks the step it stopped in `failed` and every later step `pending`, with the reason on a top-level `error:` line, such as `daemon shutting down`, `daemon crashed during execution` or `ci monitor interrupted by daemon restart; PR remains open` when the pipeline's service stopped it.
-`AxiStatus` reads the `run:` block and the top-level `error:` line, taking a running run's step from its `active_steps` table and a finished run's from the first row of its `steps` table that neither completed nor was skipped, and reading an `error:` line that names the daemon shutting down, crashing or restarting as a stop of the pipeline's service, and its fixtures under `edi-core/src/test/resources/no-mistakes/` are these outputs with the repository renamed.
+EDI asks for a run by its id from the pipeline's own home, so `AxiStatus` takes either heading for the run it asked for and still checks the block's branch.
+`AxiStatus` reads that block and the top-level `error:` line, taking a running run's step from its `active_steps` table and a finished run's from the first row of its `steps` table that neither completed nor was skipped, and reading an `error:` line that names the daemon shutting down, crashing or restarting as a stop of the pipeline's service, and its fixtures under `edi-core/src/test/resources/no-mistakes/` are these outputs with the repository renamed.
 
 ## Spend
 
 The state database is `state.sqlite` in the pipeline's home.
 `repos.working_path` is the main checkout of the repository the run belongs to, and `runs` holds `repo_id` and `branch` for each run.
+For a run in an isolated copy, which is a clone of its own, that main checkout is the copy itself; `PipelineRunsTest` reads a store written that way, and no run in such a copy was observed yet.
 `agent_invocations` holds one row per agent call with `run_id`, `step_name`, `round`, `exit_status`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_creation_tokens` and the per-round deltas `delta_input_tokens`, `delta_output_tokens` and `delta_cache_read_tokens`; failed rounds have rows of their own.
 On the runs inspected, every delta equalled its total, because each round started a fresh agent session.
 
 On no-mistakes v1.106.1, read read-only on 09/11/2026, `agent_invocations` also holds `fresh_input_tokens`, and an invocation's input counts its cache reads and writes.
 On every one of the 466 invocations with a fresh input, `delta_input_tokens` was `delta_cache_read_tokens` plus `fresh_input_tokens`, and the fresh input held the cache writes, so the uncached input is the input less its cache reads, less its cache writes ([supervision](../decisions/supervision.md)).
 The 1,775 invocations from before the change hold no fresh input, and each one's input was below its cache reads and writes together, or it had none.
+
+## Registering a repository
+
+Read in the source and the command reference of no-mistakes 1.106.1, 29/12/2026; the command was not run.
+
+| Question | Result on 1.106.1 |
+|---|---|
+| What does `no-mistakes init` do in a repository it does not know? | It makes the gate repository in the pipeline's home, adds the `no-mistakes` remote, records the repository in the state database and makes sure the daemon runs. |
+| Can it run again? | Yes. A second run refreshes the same wiring and leaves the gate in place. |
+| What does `--skip-user-skill` leave out? | Only the installer of the `no-mistakes` skill in the user's own `~/.claude/skills` and `~/.agents/skills`, which it neither creates nor refreshes. |
+| Consequence for EDI | A pipeline brief runs `no-mistakes init --skip-user-skill` before the run, since each copy is a repository of its own ([isolated-copies](../decisions/isolated-copies.md)). |
 
 ## Agent route
 

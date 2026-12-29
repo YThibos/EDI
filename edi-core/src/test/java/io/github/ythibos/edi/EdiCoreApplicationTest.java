@@ -49,6 +49,7 @@ class EdiCoreApplicationTest {
     @DynamicPropertySource
     static void useTheTemporaryHome(DynamicPropertyRegistry properties) {
         properties.add("edi.home", () -> home.toString());
+        properties.add("edi.workers.directory", () -> home.resolve("workers").toString());
     }
 
     @Test

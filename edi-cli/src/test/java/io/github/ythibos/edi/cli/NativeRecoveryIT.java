@@ -126,7 +126,7 @@ class NativeRecoveryIT {
         dispatch("restart-gate", "HRN-17", "stub-run: edi status working -- the gate worker started");
         dispatch("restart-gong", "HRN-18", "stub-run: edi status working -- the gong worker started");
         awaitOutput(List.of("worker", "list"), "the gong worker started");
-        Path copy = home.resolve("worktrees/harness/restart-gate");
+        Path copy = home.resolve("workers/copies/harness/restart-gate");
         Path validation = Files.createDirectories(home.resolve("validation.git"));
         git(validation, "init", "--quiet", "--bare");
         Files.writeString(copy.resolve("gate.txt"), "latched\n");
@@ -134,7 +134,7 @@ class NativeRecoveryIT {
         git(copy, "commit", "--quiet", "--message", "HRN-17 Latch the gate");
         git(copy, "remote", "add", "no-mistakes", validation.toString());
         git(copy, "push", "--quiet", "--no-verify", "no-mistakes", "HEAD:refs/heads/restart-gate");
-        harnessRegistersItsForgeWithoutReachingIt(copy);
+        harnessRegistersItsForgeWithoutReachingIt();
 
         simulateAMachineRestart();
         CommandRun listed = edi(Map.of(), "", "recover");
@@ -163,7 +163,7 @@ class NativeRecoveryIT {
         assertThat(launches).hasSize(2);
         assertThat(sessionOf(launches.get(1))).isNotEqualTo(session);
         assertThat(launches.get(1)).doesNotContain("--resume")
-                .contains(" and session " + session + " left no transcript to resume: read the handover " + home.resolve("data/tasks/restart-buoy/handover.md"));
+                .contains(" and session " + session + " left no transcript to resume: read the handover " + home.resolve("workers/tasks/restart-buoy/handover.md"));
         assertThat(workers.output()).contains("restart-buoy#2").doesNotContain("restart-buoy#2  dead");
     }
 
@@ -184,7 +184,7 @@ class NativeRecoveryIT {
         CommandRun relaunched = edi(Map.of(), "", "worker", "relaunch", "fill-lamp");
         workerServer().ifPresent(server -> processes.register(server.pid()));
         List<String> launches = awaitLaunches("fill-lamp", 2);
-        Path handover = home.resolve("data/tasks/fill-lamp/handover.md");
+        Path handover = home.resolve("workers/tasks/fill-lamp/handover.md");
 
         assertThat(full.output()).contains("working, the worker's words: \"commit 1 of 2 done\"");
         assertThat(woken.output()).contains("edi worker stop fill-lamp, then edi worker relaunch fill-lamp starts a fresh session in its copy with a handover.");
@@ -243,6 +243,7 @@ class NativeRecoveryIT {
                 || variable.startsWith("CLAUDE"));
         launch.environment().put("PATH", binary("edi.cli.binary").getParent() + ":" + launch.environment().get("PATH"));
         launch.environment().put("EDI_HOME", home.toString());
+        launch.environment().put("EDI_WORKERS_DIRECTORY", home.resolve("workers").toString());
         launch.environment().put("SERVER_PORT", "0");
         Process started = processes.register(launch.start());
         long startUp = System.nanoTime();
@@ -258,10 +259,11 @@ class NativeRecoveryIT {
         core = startedCore();
     }
 
-    private static void harnessRegistersItsForgeWithoutReachingIt(Path copy) throws Exception {
+    private static void harnessRegistersItsForgeWithoutReachingIt() throws Exception {
         Files.writeString(home.resolve("config/projects.yaml"), REGISTRY + FORGE);
-        git(copy, "remote", "set-url", "origin", FORGE_ADDRESS);
-        git(copy, "config", "protocol.https.allow", "never");
+        Path clone = home.resolve("projects/harness");
+        git(clone, "remote", "set-url", "origin", FORGE_ADDRESS);
+        git(clone, "config", "protocol.https.allow", "never");
     }
 
     private static void deleteTheTranscriptOf(String session) throws IOException {

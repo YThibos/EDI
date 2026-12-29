@@ -111,6 +111,7 @@ class ConsoleApiTest {
     @DynamicPropertySource
     static void useTheTemporaryHome(DynamicPropertyRegistry properties) {
         properties.add("edi.home", () -> home.toString());
+        properties.add("edi.workers.directory", () -> home.resolve("workers").toString());
         properties.add("edi.workers.socket", () -> "edi-test-" + UUID.randomUUID());
         properties.add("edi.boards.lavish", () -> home.resolve("bin/lavish-axi").toString());
         properties.add("edi.boards.round", () -> "PT1H");
@@ -629,7 +630,7 @@ class ConsoleApiTest {
         assertThat(shown.body()).startsWith("{\"on\":false,\"delivery\":{\"voice\":\"bf_emma\",\"speed\":0.9,\"melody\":1.7,\"pitch\":-2.0,\"effect\":1.5,"
                 + "\"character\":\"room\",\"longestSpoken\":600},\"settled\":{\"voice\":\"bf_emma\",")
                 .contains("\"voices\":[\"bf_alice\",\"bf_emma\",", "\"characters\":[\"even\",\"circuitry\",\"room\"]",
-                        "\"pitch\":{\"lowest\":-6.0,\"highest\":6.0}", "\"longestSpoken\":{\"lowest\":100.0,\"highest\":3000.0}");
+                        "\"pitch\":{\"lowest\":-6.0,\"highest\":6.0}", "\"longestSpoken\":{\"lowest\":100.0,\"highest\":10000.0}");
         assertThat(withoutHeader.statusCode()).isEqualTo(403);
         assertThat(kept.statusCode()).isEqualTo(200);
         assertThat(kept.body()).contains("\"delivery\":{\"voice\":\"bf_emma\",\"speed\":0.9,\"melody\":1.7,\"pitch\":-1.5,\"effect\":1.5,"

@@ -80,13 +80,13 @@ class ResearchBeforeImplementationTest {
         assertThatThrownBy(() -> dispatch("fit-lamp", null, "", false)).isInstanceOf(Refusal.class)
                 .hasMessageStartingWith("The plan of plan-work-on-fit-lamp is not written yet:");
 
-        Files.writeString(home.home().taskDirectory(PLAN).resolve("report.md"), "1. Fit the brass lamp in the hall.\n2. Test that it lights.\n");
+        Files.writeString(home.workersRoot().taskDirectory(PLAN).resolve("report.md"), "1. Fit the brass lamp in the hall.\n2. Test that it lights.\n");
         DispatchOutcome ship = dispatch("fit-lamp", null, "", false);
 
         assertThat(ship.plansAShip()).isFalse();
         assertThat(ship.launched().worker().category()).isEqualTo(CategoryId.IMPLEMENTATION);
         assertThat(ship.launched().branch()).hasToString("feature/HRN-3");
-        assertThat(Files.readString(home.home().taskDirectory(LAMP).resolve("brief.md"))).contains("""
+        assertThat(Files.readString(home.workersRoot().taskDirectory(LAMP).resolve("brief.md"))).contains("""
                 Follow the plan that research task `plan-work-on-fit-lamp` settled; its report follows verbatim.
 
                 1. Fit the brass lamp in the hall.

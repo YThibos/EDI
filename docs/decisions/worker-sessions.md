@@ -28,17 +28,17 @@ A reviewer is launched through the same runtime as a `LaunchKind.REVIEW`, named 
 
 Hooks give structured state without pane scraping, a private tmux server isolates the fleet from the captain's own sessions, and the interactive pane keeps the captain able to step in.
 The brief travels as a file named in one line, so its size never reaches an argument list, and the appended system prompt makes the brief and the inbox first-party instructions without trusting anything else.
-One trust entry per project covers every copy, because Claude Code checks a linked worktree's trust on its main checkout.
+Each copy gets a trust entry of its own before its launch, because Claude Code checks trust on a repository's own directory and a copy is a repository of its own ([isolated-copies](isolated-copies.md)); a reviewer, which works in a git worktree of the project's clone, is covered by the clone's entry.
 Claude Code's Bash commands start from the environment Claude Code started with, and mise's shell hook never runs in them, so a worker launched with the core's own `JAVA_HOME` and `PATH` built with the machine's default JDK instead of the copy's pin; `mise exec` sets the copy's toolchain before Claude Code starts.
 mise 2026.10.20 documents two rules: `mise exec` trusts its active configuration automatically unless paranoid mode is on, and trusting a configuration in a repository's main checkout also trusts the same path in its git worktrees.
-So a copy, a git worktree of the clone, is trusted exactly when the clone is, and a `mise exec` in a copy of an untrusted clone would trust it by itself.
+A copy is a repository of its own, so it inherits no trust, and `mise exec` in it would trust it by itself; EDI therefore asks mise about the clone, and launches through `mise exec` only when the person trusted the clone.
 A trusted `mise.toml` can run commands when `mise exec` starts, before Claude Code and outside EDI's guard, so the captain chose that nothing of an untrusted project's `mise.toml` runs without the captain's say while its worker still starts, as `LocalHooks` refuses local hooks for the same reason.
 
 ## Alternatives rejected
 
 - Headless sessions streaming JSON - structured, but the captain could no longer attach; it stays a possible later `WorkerRuntime` adapter.
 - The whole brief as the first prompt - a long argument at every launch.
-- A trust entry per worktree, or one for the worktrees root - one entry per task, or not read by Claude Code at all.
+- One trust entry for the directory that holds the copies - Claude Code does not read it for a repository below it.
 - A configuration directory per worker - each worker would need a login of its own; one directory per Claude login, named by the project's registry entry, is the decision ([claude-logins](claude-logins.md)).
 - Trusting each copy's `mise.toml` for mise's shell hook - the hook never runs in Claude Code's Bash commands, so the inherited toolchain would still win.
 - A brief telling the worker to build through `mise exec` - every command would have to remember it, and a build tool started by another tool would not.
@@ -71,3 +71,4 @@ When Claude Code changes a hook, a flag or its trust check, or unattended headle
 - 18/11/2026: a made-up primary session from a validation's test reached the primary's hooks with the home token alone, so `HookController` routes only the home token with the primary's launch key to `PrimaryHooks` and answers the home token alone only at the tool guard (EDI-278).
 - 02/12/2026: a `Launch` names its task rather than a worker, so the runtime launches a validation's reviewer too, with only the reading tools (EDI-145).
 - 23/12/2026: a worker's settings run `edi statusline`, by the same absolute path as its hooks, and the Fleet view shows the last lines of each pane (EDI-61).
+- 29/12/2026: a copy is a repository of its own, so its trust is recorded per copy, and mise is asked about the clone (EDI-317).

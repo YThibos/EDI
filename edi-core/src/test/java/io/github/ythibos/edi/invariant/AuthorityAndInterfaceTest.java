@@ -37,13 +37,12 @@ import io.github.ythibos.edi.adapter.forge.ForgeCalls;
 import io.github.ythibos.edi.adapter.forge.ForgeCommand;
 import io.github.ythibos.edi.adapter.forge.GitHubForge;
 import io.github.ythibos.edi.adapter.forge.GitLabForge;
+import io.github.ythibos.edi.adapter.home.FileTrees;
 import io.github.ythibos.edi.adapter.process.ExternalPrograms;
 import io.github.ythibos.edi.adapter.process.ProgramCall;
 import io.github.ythibos.edi.application.brief.WorkerBriefs;
 import io.github.ythibos.edi.application.decision.GivenAnswer;
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
-import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
-import io.github.ythibos.edi.application.dispatch.DispatchRequest;
 import io.github.ythibos.edi.application.port.Forge;
 import io.github.ythibos.edi.application.task.PromotedScout;
 import io.github.ythibos.edi.application.worker.HookAnswer;
@@ -361,7 +360,7 @@ class AuthorityAndInterfaceTest {
         }
 
         private FixtureRepository committedIn(TestHome home, TaskId task, String key, String file) throws IOException {
-            return FixtureRepository.at(home.home().worktreeOf(new ProjectName("harness"), task)).write(file, "brass\n").commit(key + " Fit " + file);
+            return FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), task)).write(file, "brass\n").commit(key + " Fit " + file);
         }
 
         private String landedOnMain(FixtureRepository copy) throws IOException {
@@ -428,7 +427,7 @@ class AuthorityAndInterfaceTest {
         }
 
         private static Board armedCarryingTheCloseOutCard(TestHome home, Worker scout) throws IOException {
-            Path board = Files.writeString(Files.createDirectories(home.home().taskDirectory(scout.id().task())).resolve("board.html"),
+            Path board = Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(scout.id().task())).resolve("board.html"),
                     "<!doctype html>\n");
             home.boardHost().holdsTheNextPollOpen();
             return home.armBoard().arm(scout.id(), TaskReference.parse("survey-lamps"), board,
@@ -459,7 +458,8 @@ class AuthorityAndInterfaceTest {
             Path doorCopy = unlandedCopyOf(home, "fit-door", "HRN-6");
             Path hingeCopy = unlandedCopyOf(home, "fit-hinge", "HRN-7");
             FixtureRepository.at(hingeCopy).commit("HRN-7 Fit the hinge");
-            home.git().removeWorktree(home.home().root().resolve("projects/harness"), hingeCopy);
+            home.landedWork().headOf(home.workerContext().of(new TaskId("fit-hinge")));
+            FileTrees.delete(hingeCopy);
             home.runtime().closeEveryWindow();
             CallingSession earlier = primarySessionIn(home, "D58 A");
             answerOnTask(home, "fit-lamp", Cards.authorising("Discard the work on fit-lamp?", CaptainWordAct.DISCARD_WORK), "D58 A");
@@ -510,7 +510,7 @@ class AuthorityAndInterfaceTest {
 
         private static Path unlandedCopyOf(TestHome home, String task, String key) throws IOException {
             Worker worker = WorkerFixtures.dispatchedShip(home, task, key);
-            Path copy = home.home().worktreeOf(new ProjectName("harness"), worker.id().task());
+            Path copy = home.workersRoot().copyOf(new ProjectName("harness"), worker.id().task());
             FixtureRepository.at(copy).write(task.substring("fit-".length()) + ".txt", "brass\n");
             return copy;
         }

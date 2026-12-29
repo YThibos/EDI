@@ -58,7 +58,7 @@ class StopWorkerTest {
 
     @Test
     void alsoEndsWhatTheWorkerLeftRunningInItsCopyAndNothingOutsideIt() throws IOException {
-        Path copy = Files.createDirectories(home.home().worktreeOf(new ProjectName("harness"), new TaskId("fit-lamp")));
+        Path copy = Files.createDirectories(home.workersRoot().copyOf(new ProjectName("harness"), new TaskId("fit-lamp")));
         Process pane = processes.register(new ProcessBuilder("sleep", "30").start());
         WorkerFixtures.servingWorkerIn(home.runtime().openWindowOf(pane.pid(), ProcessHandle.current().pid()), home,
                 WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);

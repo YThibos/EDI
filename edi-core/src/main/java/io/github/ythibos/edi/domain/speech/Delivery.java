@@ -8,7 +8,7 @@ public record Delivery(SpeechVoice voice, double speed, double melody, double pi
     public static final SpeechRange MELODY = new SpeechRange("melody", 0, 3);
     public static final SpeechRange PITCH = new SpeechRange("pitch in semitones", -6, 6);
     public static final SpeechRange EFFECT = new SpeechRange("effect strength", 0, 2);
-    public static final SpeechRange LONGEST_SPOKEN = new SpeechRange("longest spoken length", 100, 3000);
+    public static final SpeechRange LONGEST_SPOKEN = new SpeechRange("longest spoken length", 100, 10_000);
     public static final Delivery SETTLED = new Delivery(SpeechVoice.BF_EMMA, 0.9, 1.7, -2, 1.5, EffectCharacter.ROOM, LongestSpoken.BY_DEFAULT);
 
     public Delivery {

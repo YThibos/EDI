@@ -11,7 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.testing.TestHome;
 
 class TaskFilesTest {
 
@@ -26,9 +28,10 @@ class TaskFilesTest {
     @BeforeEach
     void openAHomeWithATaskDirectory() throws IOException {
         EdiHome home = new EdiHome(directory.resolve("home"));
-        taskDirectory = Files.createDirectories(home.taskDirectory(LAMP));
+        WorkersRoot workersRoot = TestHome.workersRootIn(home);
+        taskDirectory = Files.createDirectories(workersRoot.taskDirectory(LAMP));
         Files.writeString(Files.createDirectories(taskDirectory.resolve("evidence")).resolve("lamp.txt"), "lit\n");
-        files = new TaskFiles(home);
+        files = new TaskFiles(home, workersRoot);
     }
 
     @Test

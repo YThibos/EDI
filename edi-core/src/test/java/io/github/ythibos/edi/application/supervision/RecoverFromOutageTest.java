@@ -60,7 +60,7 @@ class RecoverFromOutageTest {
         Launch fresh = home.runtime().lastLaunch();
         assertThat(fresh.kind()).isEqualTo(LaunchKind.FRESH);
         assertThat(fresh.session()).isNotEqualTo(lamp.session());
-        assertThat(fresh.worktree()).isEqualTo(home.home().root().resolve("worktrees/harness/fit-lamp"));
+        assertThat(fresh.worktree()).isEqualTo(home.workersRoot().copies().resolve("harness/fit-lamp"));
         assertThat(fresh.route()).hasToString("claude-sonnet-5-5 at medium");
         assertThat(fresh.firstPrompt()).contains("fresh start after its tmux server changed: read the handover ");
         assertThat(home.dispatches().of(new TaskId("fit-lamp")).orElseThrow().captainsOverride().reason())
@@ -137,7 +137,7 @@ class RecoverFromOutageTest {
 
     @Test
     void refusesToRelaunchACopyAProcessStillWorksIn() throws IOException {
-        Path copy = home.home().root().resolve("worktrees/harness/tune-horn");
+        Path copy = home.workersRoot().copies().resolve("harness/tune-horn");
         Process survivor = processes.register(new ProcessBuilder("sleep", "30").directory(copy.toFile()).start());
         int launches = home.runtime().launches().size();
 

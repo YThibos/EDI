@@ -1,6 +1,5 @@
 package io.github.ythibos.edi.application.dispatch;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -8,11 +7,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.git.Git;
+import io.github.ythibos.edi.adapter.git.WorkersCopies;
+import io.github.ythibos.edi.adapter.git.WorkersCopy;
 import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.InboxStore;
 import io.github.ythibos.edi.domain.OperationalText;
-import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -24,26 +24,28 @@ public class ResumeNotes {
     private static final int LONGEST_STATUS = 160;
 
     private final Git git;
+    private final WorkersCopies copies;
     private final InboxStore inbox;
     private final DecisionStore decisions;
     private final TransactionTemplate transaction;
 
-    public ResumeNotes(Git git, InboxStore inbox, DecisionStore decisions, TransactionTemplate transaction) {
+    public ResumeNotes(Git git, WorkersCopies copies, InboxStore inbox, DecisionStore decisions, TransactionTemplate transaction) {
         this.git = git;
+        this.copies = copies;
         this.inbox = inbox;
         this.decisions = decisions;
         this.transaction = transaction;
     }
 
-    public String noteFor(Worker earlier, Path worktree, BranchName branch, String because) {
+    public String noteFor(Worker earlier, WorkersCopy copy, String because) {
         TaskId task = earlier.id().task();
-        return OperationalText.marked("resumed after " + because + ": your copy is on " + branch + " at " + headOf(worktree) + "; your last status was "
+        return OperationalText.marked("resumed after " + because + ": your copy is on " + copy.branch() + " at " + headOf(copy) + "; your last status was "
                 + lastStatusOf(earlier) + "; answered since you started: " + answeredFor(task) + "; run edi inbox first, then carry on with the task");
     }
 
-    String headOf(Path worktree) {
+    String headOf(WorkersCopy copy) {
         try {
-            return git.headSummary(worktree);
+            return git.summaryOf(copy.projectClone(), copies.headOf(copy));
         } catch (ProgramFailure unreadable) {
             return "an unreadable head";
         }

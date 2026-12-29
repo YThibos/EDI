@@ -11,6 +11,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.git.Git;
+import io.github.ythibos.edi.adapter.git.WorkersCopies;
+import io.github.ythibos.edi.adapter.git.WorkersCopy;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.InboxStore;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
@@ -40,10 +42,9 @@ import io.github.ythibos.edi.domain.worker.WorkerId;
 @Component
 public class DoneClaims {
 
-    private static final String HEAD = "HEAD";
-
     private final WorkerContext context;
     private final Git git;
+    private final WorkersCopies copies;
     private final InboxStore inbox;
     private final DeliveryRecords records;
     private final LandedWorkCheck landedWork;
@@ -57,11 +58,12 @@ public class DoneClaims {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public DoneClaims(WorkerContext context, Git git, InboxStore inbox, DeliveryRecords records, LandedWorkCheck landedWork, Forges forges,
+    public DoneClaims(WorkerContext context, Git git, WorkersCopies copies, InboxStore inbox, DeliveryRecords records, LandedWorkCheck landedWork, Forges forges,
             PublishCheck publishCheck, ObservePipelines pipelines, RunsOfRecord runsOfRecord, DeliveryNotesQuery notes, StepsAfterLanding steps,
             EventLog events, Clock clock, TransactionTemplate transaction) {
         this.context = context;
         this.git = git;
+        this.copies = copies;
         this.inbox = inbox;
         this.records = records;
         this.landedWork = landedWork;
@@ -116,8 +118,10 @@ public class DoneClaims {
     }
 
     private List<String> snapshotVersionsIn(Workplace workplace) {
-        List<AddedLine> snapshots = SnapshotVersions.addedIn(git.buildFileLinesAddedSince(workplace.worktree(), workplace.baseRef()));
-        List<AddedLine> refused = snapshots.isEmpty() ? snapshots : SnapshotVersions.outsideTheReactor(snapshots, git.reactorAt(workplace.worktree(), HEAD));
+        Path clone = workplace.project().projectClone();
+        String head = copies.headOf(workplace.copy());
+        List<AddedLine> snapshots = SnapshotVersions.addedIn(git.buildFileLinesAddedSince(clone, workplace.baseRef(), head));
+        List<AddedLine> refused = snapshots.isEmpty() ? snapshots : SnapshotVersions.outsideTheReactor(snapshots, git.reactorAt(clone, head));
         return SnapshotVersions.locationsOf(refused);
     }
 
@@ -163,14 +167,14 @@ public class DoneClaims {
     }
 
     private List<String> gapsOfTheRequest(Workplace workplace, MergeRequestView request) {
-        List<String> gaps = new ArrayList<>(request.gapsAsTheHandOverOf(workplace.dispatch().branch(), workplace.base(), git.head(workplace.worktree())));
+        List<String> gaps = new ArrayList<>(request.gapsAsTheHandOverOf(workplace.dispatch().branch(), workplace.base(), copies.headOf(workplace.copy())));
         textGapOf(workplace, request).ifPresent(gaps::add);
         return gaps;
     }
 
     private Optional<String> textGapOf(Workplace workplace, MergeRequestView request) {
         RegisteredForge forge = workplace.project().requireForge();
-        TextVerdict verdict = publishCheck.checkText(workplace.worktree(), forges.serving(forge).textOf(forge, request.address()));
+        TextVerdict verdict = publishCheck.checkText(workplace.project().projectClone(), forges.serving(forge).textOf(forge, request.address()));
         return verdict.allowsPosting() ? Optional.empty() : Optional.of(verdict.asAGapOf(request.address().toString()));
     }
 
@@ -196,7 +200,8 @@ public class DoneClaims {
     }
 
     private List<String> uncommittedPathsIn(Workplace workplace) {
-        return Files.isDirectory(workplace.worktree()) ? git.uncommittedPaths(workplace.worktree()) : List.of();
+        WorkersCopy copy = workplace.copy();
+        return copies.isThere(copy) ? copies.uncommittedWorkIn(copy, copies.headOf(copy)).paths() : List.of();
     }
 
     private List<Integer> messagesWaitingFor(Workplace workplace) {

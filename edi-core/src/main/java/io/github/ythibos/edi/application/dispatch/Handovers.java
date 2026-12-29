@@ -11,6 +11,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.git.Git;
+import io.github.ythibos.edi.adapter.git.WorkersCopies;
+import io.github.ythibos.edi.adapter.git.WorkersCopy;
 import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.application.brief.BriefFacts;
 import io.github.ythibos.edi.application.delivery.RunsOfRecord;
@@ -22,7 +24,6 @@ import io.github.ythibos.edi.domain.worker.Worker;
 @Component
 public class Handovers {
 
-    private static final String HEAD = "HEAD";
     private static final List<String> CARRYING_ON = List.of(
             "## Carrying on",
             "",
@@ -32,14 +33,16 @@ public class Handovers {
             "Report `working` with the step you take over at.");
 
     private final Git git;
+    private final WorkersCopies copies;
     private final ResumeNotes resumeNotes;
     private final RunsOfRecord runsOfRecord;
     private final ResearchBeforeImplementation research;
     private final TransactionTemplate transaction;
 
-    public Handovers(Git git, ResumeNotes resumeNotes, RunsOfRecord runsOfRecord, ResearchBeforeImplementation research,
+    public Handovers(Git git, WorkersCopies copies, ResumeNotes resumeNotes, RunsOfRecord runsOfRecord, ResearchBeforeImplementation research,
             TransactionTemplate transaction) {
         this.git = git;
+        this.copies = copies;
         this.resumeNotes = resumeNotes;
         this.runsOfRecord = runsOfRecord;
         this.research = research;
@@ -60,12 +63,12 @@ public class Handovers {
     }
 
     private List<String> theBranch(BriefFacts fresh) {
-        Path worktree = fresh.worktree();
+        WorkersCopy copy = fresh.copy();
         String baseRef = "origin/" + fresh.base();
         List<String> lines = new ArrayList<>(List.of("## The branch", "",
-                "Your copy " + worktree + " is on " + fresh.dispatch().branch() + " at " + resumeNotes.headOf(worktree) + ".", ""));
-        lines.addAll(listed("Commits beyond " + baseRef + ", oldest first:", "No commits beyond " + baseRef + " yet.", commitsBeyond(worktree, baseRef)));
-        lines.addAll(listed("Uncommitted changes:", "No uncommitted changes.", uncommittedIn(worktree)));
+                "Your copy " + fresh.worktree() + " is on " + fresh.dispatch().branch() + " at " + resumeNotes.headOf(copy) + ".", ""));
+        lines.addAll(listed("Commits beyond " + baseRef + ", oldest first:", "No commits beyond " + baseRef + " yet.", commitsBeyond(copy, baseRef)));
+        lines.addAll(listed("Uncommitted changes:", "No uncommitted changes.", uncommittedIn(copy)));
         return lines;
     }
 
@@ -79,9 +82,9 @@ public class Handovers {
         return lines;
     }
 
-    private List<String> commitsBeyond(Path worktree, String baseRef) {
+    private List<String> commitsBeyond(WorkersCopy copy, String baseRef) {
         try {
-            return git.commitsBeyond(worktree, baseRef, HEAD).stream().map(Handovers::commitLine).toList();
+            return git.commitsBeyond(copy.projectClone(), baseRef, copies.headOf(copy)).stream().map(Handovers::commitLine).toList();
         } catch (ProgramFailure unreadable) {
             return List.of("They could not be read; run `git log " + baseRef + "..HEAD`.");
         }
@@ -91,9 +94,9 @@ public class Handovers {
         return commit.shortId() + " " + commit.subject();
     }
 
-    private List<String> uncommittedIn(Path worktree) {
+    private List<String> uncommittedIn(WorkersCopy copy) {
         try {
-            return git.uncommittedPaths(worktree);
+            return copies.uncommittedWorkIn(copy, copies.headOf(copy)).paths();
         } catch (ProgramFailure unreadable) {
             return List.of("They could not be read; run `git status`.");
         }

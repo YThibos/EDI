@@ -31,12 +31,14 @@ class InstallTest {
 
     private static final Path REPOSITORY = Path.of(System.getProperty("edi.repository.root", "..")).toAbsolutePath().normalize();
     private static final String MISE_TRUSTED_CONFIG_PATHS = "MISE_TRUSTED_CONFIG_PATHS";
-    private static final List<String> ROOT_STEP_VARIABLES = List.of("EDI_CONFIRM_ROOT_STEPS", "EDI_AS_ROOT", "EDI_SYSTEMD_UNITS");
+    private static final List<String> ROOT_STEP_VARIABLES = List.of("EDI_CONFIRM_ROOT_STEPS", "EDI_AS_ROOT", "EDI_SYSTEMD_UNITS", "EDI_WORK_DIRECTORY");
     private static final String MAVEN_NOTING_ITS_JAVA = """
             #!/bin/sh
             echo "$JAVA_HOME" > java-home-of-the-build
             mkdir -p edi-cli/target edi-core/target edi-speech/target/lib
             touch edi-cli/target/edi edi-core/target/edi-core edi-speech/target/edi-speech
+            printf '#!/bin/sh\\ntest "$1" != check-start || test ! -e "$EDI_HOME/refused" || { cat "$EDI_HOME/refused" >&2; exit 1; }\\n' > edi-core/target/edi-core
+            chmod +x edi-core/target/edi-core
             echo 'the vocoder' > edi-speech/target/lib/libworld.so
             echo 'the runtime' > edi-speech/target/lib/libonnxruntime.so
             """;
@@ -84,6 +86,10 @@ class InstallTest {
             #!/bin/sh
             echo "usermod $*" >> "$EDI_TEST_MACHINE/calls"
             echo "$3" >> "$EDI_TEST_MACHINE/members"
+            """;
+    private static final String CHOWN_OF_THE_STAND_IN_MACHINE = """
+            #!/bin/sh
+            echo "chown $*" >> "$EDI_TEST_MACHINE/calls"
             """;
     private static final String SYSTEMCTL_OF_THE_STAND_IN_MACHINE = """
             #!/bin/sh
@@ -238,21 +244,23 @@ class InstallTest {
         assertThat(first.output()).contains("Setting up the worker user needs root", "  1. create the group edi-work", "     groupadd --system edi-work",
                 "  2. create the user edi-worker, in the group edi-work, with a home of its own",
                 "     useradd --system --create-home --shell /bin/bash --gid edi-work edi-worker", "  3. put alice in the group edi-work",
-                "     usermod --append --groups edi-work alice", "  4. install the workers' service unit " + machine.units().resolve("edi-workers.service"),
-                "  5. enable the workers' service edi-workers.service and start it", "     systemctl enable edi-workers.service; systemctl restart edi-workers.service",
-                "The root steps are done.", "    user: edi-worker", "Log in again and then restart the core");
+                "     usermod --append --groups edi-work alice", "  4. create " + workDirectory() + " for the isolated copies and the task directories, owned by alice and shared with the group edi-work",
+                "  5. install the workers' service unit " + machine.units().resolve("edi-workers.service"),
+                "  6. enable the workers' service edi-workers.service and start it", "     systemctl enable edi-workers.service; systemctl restart edi-workers.service",
+                "The root steps are done.", "    user: edi-worker", "    directory: " + workDirectory(), "Log in again and then restart the core");
         assertThat(afterTheFirst).isEqualTo("""
                 root: bash -c
                 groupadd --system edi-work
                 useradd --system --create-home --shell /bin/bash --gid edi-work edi-worker
                 usermod --append --groups edi-work alice
+                chown alice:edi-work %s
                 systemctl daemon-reload
                 systemctl enable edi-workers.service
                 systemctl restart edi-workers.service
-                """);
+                """.formatted(workDirectory()));
         assertThat(machine.units().resolve("edi-workers.service")).hasSameTextualContentAs(checkout.resolve("ops/edi-workers.service"));
         assertThat(second.exitCode()).as(second.output()).isZero();
-        assertThat(second.output()).contains("The worker user edi-worker, its group edi-work and the workers' service are in place.")
+        assertThat(second.output()).contains("The worker user edi-worker, its group edi-work, " + workDirectory() + " and the workers' service are in place.")
                 .doesNotContain("Setting up the worker user needs root");
         assertThat(machine.calls()).isEqualTo(afterTheFirst);
     }
@@ -350,13 +358,14 @@ class InstallTest {
         assertThat(first.output()).contains("systemd is not running here, so the workers' service edi-workers.service is not installed.");
         assertThat(second.exitCode()).as(second.output()).isZero();
         assertThat(second.output()).contains("systemd is not running here, so the workers' service edi-workers.service is not installed.",
-                "The worker user edi-worker and its group edi-work are in place.").doesNotContain("Setting up the worker user needs root");
+                "The worker user edi-worker, its group edi-work and " + workDirectory() + " are in place.").doesNotContain("Setting up the worker user needs root");
         assertThat(machine.calls()).isEqualTo("""
                 root: bash -c
                 groupadd --system edi-work
                 useradd --system --create-home --shell /bin/bash --gid edi-work edi-worker
                 usermod --append --groups edi-work alice
-                """);
+                chown alice:edi-work %s
+                """.formatted(workDirectory()));
         assertThat(machine.units().resolve("edi-workers.service")).doesNotExist();
     }
 
@@ -378,13 +387,14 @@ class InstallTest {
         assertThat(first.output()).contains("needs tmux 3.2 or later installed system-wide as " + systemTmux()).doesNotContain("install the workers' service unit");
         assertThat(second.exitCode()).as(second.output()).isZero();
         assertThat(second.output()).contains("needs tmux 3.2 or later installed system-wide as " + systemTmux(),
-                "The worker user edi-worker and its group edi-work are in place.").doesNotContain("Setting up the worker user needs root");
+                "The worker user edi-worker, its group edi-work and " + workDirectory() + " are in place.").doesNotContain("Setting up the worker user needs root");
         assertThat(withoutTmux).isEqualTo("""
                 root: bash -c
                 groupadd --system edi-work
                 useradd --system --create-home --shell /bin/bash --gid edi-work edi-worker
                 usermod --append --groups edi-work alice
-                """);
+                chown alice:edi-work %s
+                """.formatted(workDirectory()));
         assertThat(withTmux.exitCode()).as(withTmux.output()).isZero();
         assertThat(machine.calls()).isEqualTo("""
                 root: bash -c
@@ -435,6 +445,21 @@ class InstallTest {
         assertThat(record).hasContent(FixtureRepository.at(checkout).head());
     }
 
+    @Test
+    void leavesTheInstalledProgramsAloneWhenTheCoreItBuiltWouldNotStartOnTheHome() throws IOException, InterruptedException {
+        Path checkout = checkoutPinning(PINNED_TOOLCHAIN);
+        Files.createDirectories(directory.resolve("home"));
+        Files.writeString(directory.resolve("home/refused"), "fit-lamp still has a copy in another place\n");
+
+        InstallRun refused = install(checkout, withMise("", 0));
+
+        assertThat(refused.exitCode()).as(refused.output()).isEqualTo(1);
+        assertThat(refused.output()).contains("fit-lamp still has a copy in another place",
+                "The core just built would not start on " + directory.resolve("home") + ", for the reason above; the installed EDI is unchanged.");
+        assertThat(directory.resolve("bin")).doesNotExist();
+        assertThat(directory.resolve("home/state/installed-build")).doesNotExist();
+    }
+
     private StandInMachine standInMachine() throws IOException {
         Path machine = Files.createDirectories(directory.resolve("stand-in-machine"));
         for (String database : List.of("group", "passwd", "members", "calls")) {
@@ -442,7 +467,7 @@ class InstallTest {
         }
         Files.writeString(machine.resolve("systemd"), "running\n");
         Path programs = machine.resolve("programs");
-        Map<String, String> scripts = Map.of("getent", GETENT_OF_THE_STAND_IN_MACHINE, "id", ID_OF_THE_STAND_IN_MACHINE, "groupadd",
+        Map<String, String> scripts = Map.of("chown", CHOWN_OF_THE_STAND_IN_MACHINE, "getent", GETENT_OF_THE_STAND_IN_MACHINE, "id", ID_OF_THE_STAND_IN_MACHINE, "groupadd",
                 GROUPADD_OF_THE_STAND_IN_MACHINE, "useradd", USERADD_OF_THE_STAND_IN_MACHINE, "usermod", USERMOD_OF_THE_STAND_IN_MACHINE, "systemctl",
                 SYSTEMCTL_OF_THE_STAND_IN_MACHINE, "root", ROOT_OF_THE_STAND_IN_MACHINE);
         for (Map.Entry<String, String> script : scripts.entrySet()) {
@@ -455,6 +480,10 @@ class InstallTest {
 
     private void installSystemTmux(String version) throws IOException {
         StandInScripts.installed(systemTmux(), TMUX_ANSWERING_ITS_VERSION.formatted(version));
+    }
+
+    private Path workDirectory() {
+        return directory.resolve("var/edi-work");
     }
 
     private Path systemTmux() {
@@ -508,6 +537,7 @@ class InstallTest {
         launch.environment().put("GIT_CONFIG_NOSYSTEM", "1");
         launch.environment().put(MISE_TRUSTED_CONFIG_PATHS, checkout.toString());
         launch.environment().keySet().removeAll(ROOT_STEP_VARIABLES);
+        launch.environment().put("EDI_WORK_DIRECTORY", workDirectory().toString());
         launch.environment().putAll(environment);
         Process install = processes.register(launch.start());
         install.getOutputStream().close();

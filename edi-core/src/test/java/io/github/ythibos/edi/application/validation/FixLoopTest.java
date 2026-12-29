@@ -303,11 +303,11 @@ class FixLoopTest {
 
     private String reviewBriefOnceLaunched(Validation validation) throws IOException {
         home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
-        return Files.readString(home.home().validationDirectory(LAMP, validation.id()).resolve("review.md"));
+        return Files.readString(home.workersRoot().validationDirectory(LAMP, validation.id()).resolve("review.md"));
     }
 
     private Path copy() {
-        return home.home().worktreeOf(HARNESS, LAMP);
+        return home.workersRoot().copyOf(HARNESS, LAMP);
     }
 
     private String committed(String file, String content, String subject) throws IOException {

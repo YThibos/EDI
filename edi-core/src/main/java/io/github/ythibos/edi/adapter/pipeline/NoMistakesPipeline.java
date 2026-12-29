@@ -11,8 +11,8 @@ import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.process.ExternalPrograms;
 import io.github.ythibos.edi.adapter.process.Program;
 import io.github.ythibos.edi.adapter.process.ProgramCall;
+import io.github.ythibos.edi.application.port.Pipeline.ValidatedBranch;
 import io.github.ythibos.edi.application.port.Pipeline;
-import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
 import io.github.ythibos.edi.domain.delivery.PipelineRun;
@@ -29,6 +29,7 @@ public class NoMistakesPipeline implements Pipeline {
     private final ExternalPrograms programs;
     private final JsonMapper json;
     private final String executable;
+    private final Path home;
     private final Path stateDatabase;
     private final Path globalConfiguration;
     private final EdiHome ediHome;
@@ -39,29 +40,31 @@ public class NoMistakesPipeline implements Pipeline {
         this.ediHome = ediHome;
         this.json = json;
         this.executable = executable;
+        this.home = home;
         this.stateDatabase = home.resolve(STATE_DATABASE);
         this.globalConfiguration = home.resolve(GLOBAL_CONFIGURATION);
     }
 
     @Override
-    public Optional<PipelineRun> latestRunOf(Path worktree, BranchName branch) {
-        String status = programs.run(ProgramCall.of(Program.NO_MISTAKES, executable, worktree, List.of("axi", "status"))).outputOfSuccess();
-        return AxiStatus.currentRunIn(status, branch.toString()).map(this::withItsChecksVerdict);
+    public Optional<PipelineRun> latestRunOf(ValidatedBranch branch) {
+        return PipelineRuns.latestRecordedIn(stateDatabase, branch)
+                .flatMap(run -> AxiStatus.currentRunIn(statusOf(run), branch.branch().toString()))
+                .map(this::withItsChecksVerdict);
     }
 
     @Override
-    public Optional<TokenUsage> tokensSpentOn(Path projectClone, BranchName branch) {
-        return PipelineSpend.recordedIn(stateDatabase, projectClone, branch);
+    public Optional<TokenUsage> tokensSpentOn(ValidatedBranch branch) {
+        return PipelineSpend.recordedIn(stateDatabase, branch);
     }
 
     @Override
-    public Optional<PipelineReview> reviewOf(Path projectClone, BranchName branch) {
-        return PipelineReviews.recordedIn(stateDatabase, projectClone, branch, json);
+    public Optional<PipelineReview> reviewOf(ValidatedBranch branch) {
+        return PipelineReviews.recordedIn(stateDatabase, branch, json);
     }
 
     @Override
-    public Optional<List<PipelineFinding>> reviewFindingsAt(Path projectClone, BranchName branch, String head) {
-        return PipelineReviews.findingsAt(stateDatabase, projectClone, branch, head, json);
+    public Optional<List<PipelineFinding>> reviewFindingsAt(ValidatedBranch branch, String head) {
+        return PipelineReviews.findingsAt(stateDatabase, branch, head, json);
     }
 
     @Override
@@ -72,6 +75,10 @@ public class NoMistakesPipeline implements Pipeline {
     @Override
     public synchronized void keyCommitsPushedTo(String remoteUrl) {
         CommitKeys.keyCommitsPushedTo(globalConfiguration, remoteUrl);
+    }
+
+    private String statusOf(String run) {
+        return programs.run(ProgramCall.of(Program.NO_MISTAKES, executable, home, List.of("axi", "status", "--run", run))).outputOfSuccess();
     }
 
     private PipelineRun withItsChecksVerdict(PipelineRun run) {

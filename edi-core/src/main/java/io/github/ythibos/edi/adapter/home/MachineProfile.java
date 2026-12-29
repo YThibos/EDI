@@ -87,6 +87,11 @@ public class MachineProfile {
         }
     }
 
+    public Optional<Path> workersDirectory() {
+        WorkersSection workers = Objects.requireNonNullElse(document().workers(), WorkersSection.NONE);
+        return Optional.ofNullable(workers.directory()).map(String::strip).filter(written -> !written.isEmpty()).map(this::absoluteWorkersDirectory);
+    }
+
     public ClaudeLogins claudeLogins() {
         ClaudeSection claude = Objects.requireNonNullElse(document().claude(), ClaudeSection.NONE);
         try {
@@ -229,6 +234,14 @@ public class MachineProfile {
         return document;
     }
 
+    private Path absoluteWorkersDirectory(String written) {
+        Path directory = HomeRelativePath.expanded(written);
+        if (!directory.isAbsolute()) {
+            throw new InvalidConfiguration(file, "workers.directory is \"" + written + "\", which is neither an absolute path nor one under ~/.");
+        }
+        return directory.normalize();
+    }
+
     private static ModelRoster roster(WorkersSection workers) {
         return new ModelRoster(Objects.requireNonNullElse(workers.models(), List.<ModelEntry>of()).stream()
                 .map(model -> new AllowedModel(new ModelId(model.id()), !Boolean.TRUE.equals(model.ignoresEffort())))
@@ -366,9 +379,9 @@ public class MachineProfile {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record WorkersSection(List<ModelEntry> models, List<String> disallowedTools, String permissionMode, String user) {
+    record WorkersSection(List<ModelEntry> models, List<String> disallowedTools, String permissionMode, String user, String directory) {
 
-        static final WorkersSection NONE = new WorkersSection(null, null, null, null);
+        static final WorkersSection NONE = new WorkersSection(null, null, null, null, null);
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

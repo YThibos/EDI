@@ -6,8 +6,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.domain.primary.PrimaryOutputStyle;
-import io.github.ythibos.edi.domain.project.ProjectName;
-import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
@@ -112,20 +110,12 @@ public final class EdiHome {
         return root.resolve("memory");
     }
 
-    public Path worktrees() {
+    public Path keptWorktrees() {
         return root.resolve("worktrees");
     }
 
-    public Path worktreeOf(ProjectName project, TaskId task) {
-        return worktrees().resolve(project.value()).resolve(task.value());
-    }
-
-    public Path taskDirectory(TaskId task) {
-        return root.resolve("data").resolve("tasks").resolve(task.value());
-    }
-
-    public Path validationDirectory(TaskId task, ValidationId validation) {
-        return taskDirectory(task).resolve("validations").resolve(String.valueOf(validation.value()));
+    public Path taskDirectories() {
+        return root.resolve("data").resolve("tasks");
     }
 
     public Path pinnedWorktreeOf(ValidationId validation) {

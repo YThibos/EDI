@@ -92,7 +92,7 @@ class PublishStageTest {
     @Test
     void pushesTheValidatedHeadToItsBranchAndOpensADraftWhoseDescriptionListsEachVerifyCommandWithItsResult() throws IOException {
         String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
-        Files.writeString(Files.createDirectories(home.home().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
+        Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
         Validation validation = validatedAndReviewed();
         home.forge().pushed(BRANCH, head);
 
@@ -124,7 +124,7 @@ class PublishStageTest {
         TaskId mast = new TaskId("fit-mast");
         Worker rigger = WorkerFixtures.dispatched(home, Task.queued(mast, new Intake(TaskKind.SHIP, "Fit the mast\nand the sail", List.of(HARNESS),
                 WorkKey.parse("HRN-4"), null, List.of(), null, null), "Fit the mast.", TestHome.START));
-        FixtureRepository.at(home.home().worktreeOf(HARNESS, mast)).write("mast.txt", "oak\n").commit("HRN-4 Fit the mast");
+        FixtureRepository.at(home.workersRoot().copyOf(HARNESS, mast)).write("mast.txt", "oak\n").commit("HRN-4 Fit the mast");
         Validation validation = home.startValidation().validateTheCopyOf(mast, Actor.worker(rigger.id()));
         home.verifyTheQueuedValidations();
         reviewedWithoutFindings();
@@ -159,7 +159,7 @@ class PublishStageTest {
     @Test
     void refusesADescriptionThatCarriesAnAttributionLineNamingTheLineAndPublishesNothing() throws IOException {
         committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
-        Files.writeString(Files.createDirectories(home.home().taskDirectory(LAMP)).resolve("report.md"),
+        Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"),
                 DELIVERY_NOTE + "\nGenerated with an assistant\n");
         Validation validation = validatedAndReviewed();
 
@@ -293,7 +293,7 @@ class PublishStageTest {
     }
 
     private Path copy() {
-        return home.home().worktreeOf(HARNESS, LAMP);
+        return home.workersRoot().copyOf(HARNESS, LAMP);
     }
 
     private Validation validatedAndReviewed() {

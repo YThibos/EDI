@@ -13,7 +13,8 @@ import io.github.ythibos.edi.web.text.TextPresenter;
 class WorkerUserReportText implements TextPresenter<WorkerUserReport> {
 
     private static final String WHAT_THE_INSTALL_SETS_UP = "ops/install.sh sets up the user edi-worker, the group " + WorkerAccount.GROUP
-            + " with you in it and, where systemd runs and /usr/bin/tmux is 3.2 or later, the workers' service.\n";
+            + " with you in it, the directory /var/lib/edi-work for the isolated copies and, where systemd runs and /usr/bin/tmux is 3.2 or later,"
+            + " the workers' service.\n";
 
     @Override
     public Class<WorkerUserReport> presents() {
@@ -22,7 +23,8 @@ class WorkerUserReportText implements TextPresenter<WorkerUserReport> {
 
     @Override
     public String text(WorkerUserReport report) {
-        return report.account().map(named -> accountOf(report.owner(), named) + launchOf(report.owner())).orElseGet(() -> unnamedFor(report.owner()));
+        return report.account().map(named -> accountOf(report.owner(), named) + launchOf(report.owner())).orElseGet(() -> unnamedFor(report.owner()))
+                + "Their isolated copies are in " + report.copies() + ", owned by " + report.owner() + ".\n";
     }
 
     private static String unnamedFor(String owner) {

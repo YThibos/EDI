@@ -24,10 +24,12 @@ A worker runs on the worker user's own Claude configuration directory, signed in
 
 The machine profile names the worker user under `workers.user` (`MachineProfile.workerAccount`, `WorkerAccount`), and the worker group is `edi-work` on every machine.
 Naming the user only prepares and reports the account until workers launch as it; it changes nothing about the launch.
+The isolated copies and the task directories already lie outside the EDI home, in the workers' root, each copy owned by the user its worker launches as ([isolated-copies](isolated-copies.md)).
+Until workers launch as the worker user that is the person's own user, so this layout protects no secret yet: the home token, the keys file and the Claude logins stay within a worker's reach.
 A machine whose profile names none keeps launching workers as the person's own user, and `edi health` says so (`WorkerUserReport`, `GET /api/workers/user`).
-A machine whose profile names one gets a report of the user, the group with the person in it, and the workers' service, installed and running or not (`OperatingSystemAccounts`, which reads the account files and looks for the unit file and the service's runtime directory without starting a program), and the report says that workers still launch as the person's user while it is the install that is built.
+A machine whose profile names one gets a report of the user, the group with the person in it, and the workers' service, installed and running or not (`OperatingSystemAccounts`, which reads the account files and looks for the unit file and the service's runtime directory without starting a program), and the report says where the isolated copies are and who owns them, and that workers still launch as the person's user while it is the install that is built.
 
-`ops/install.sh` creates, in one root step the person confirms, the group `edi-work`, the user `edi-worker` in that group with a home of its own, the person's membership of the group, and the workers' service unit `ops/edi-workers.service` in `/etc/systemd/system`, enabled and started.
+`ops/install.sh` creates, in one root step the person confirms, the group `edi-work`, the user `edi-worker` in that group with a home of its own, the person's membership of the group, the directory `/var/lib/edi-work` for the isolated copies and the task directories, owned by the person and shared with the group, and the workers' service unit `ops/edi-workers.service` in `/etc/systemd/system`, enabled and started.
 The unit runs a tmux server as the worker user on `/run/edi-workers/tmux.sock`, in a runtime directory the group may write.
 It starts `/usr/bin/tmux`, because the worker user cannot reach a tmux that lives in the person's own directories, so the service needs tmux installed system-wide, version 3.2 or later for `-D`.
 The install asks the tmux the unit names for its version, and where systemd is not running or that tmux is missing or older, it says so and leaves the service out.
@@ -38,7 +40,8 @@ A declined or failed root step leaves the installed build as it is and the profi
 The install records the commit it built only after the root step, so an install interrupted at the prompt leaves the build unrecorded and the next `helloedi` or `edi update` repeats it.
 The install keeps no record of a declined step, so each update names the steps and asks again.
 What it says afterwards follows the steps it planned: a step that was not run is named as still to be done, and a new login is asked for only by the run that put the person in the group.
-It does not edit the machine profile, which is the person's file; it prints the entry to add.
+It does not edit the machine profile, which is the person's file; it prints the entry to add, the user and the directory.
+Before it replaces the installed executables it asks the core it built whether it can start on this home, and leaves the installed build when it cannot ([isolated-copies](isolated-copies.md)).
 
 What the boundary leaves within a worker's reach:
 
@@ -90,3 +93,4 @@ When workers launch as the worker user and one worker's reach into another's bec
 
 - 23/11/2026: the captain chose, on the research board, that workers lose their reach through a separate worker user, built as slices S0 to S6, with the guard kept as a net (EDI-137).
 - 23/12/2026: slice S1 installs the user, the group and the workers' service from `ops/install.sh`, names the user in the machine profile, and reports them in `edi health` (EDI-316).
+- 29/12/2026: slice S2 moved the isolated copies and the task directories out of the EDI home into the workers' root, which the install makes at `/var/lib/edi-work`, and keeps the tracker's keys file from a worker's shell (EDI-317).

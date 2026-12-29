@@ -53,7 +53,7 @@ class ReportDeliveryTest {
         assertThat(dispatched.launched().worktree()).doesNotExist();
         assertThat(home.git().commitAt(home.home().root().resolve("projects/harness"), "refs/heads/" + dispatched.launched().branch())).isEmpty();
         assertThat(home.workers().get(dispatched.launched().worker().id()).orElseThrow().isRetired()).isTrue();
-        assertThat(home.home().taskDirectory(SHELF).resolve("report.md")).isRegularFile();
+        assertThat(home.workersRoot().taskDirectory(SHELF).resolve("report.md")).isRegularFile();
     }
 
     @Test
@@ -76,7 +76,7 @@ class ReportDeliveryTest {
         DispatchOutcome dispatched = reportDelivery();
 
         assertThatThrownBy(() -> done(dispatched)).isInstanceOf(Refusal.class)
-                .hasMessageContaining("the report " + home.home().taskDirectory(SHELF).resolve("report.md") + " does not exist");
+                .hasMessageContaining("the report " + home.workersRoot().taskDirectory(SHELF).resolve("report.md") + " does not exist");
         assertThat(home.tasks().get(SHELF).state()).isEqualTo(TaskState.IN_FLIGHT);
         assertThat(home.eventTypesOf(SHELF)).endsWith("DeliveryRefused");
     }
@@ -98,11 +98,11 @@ class ReportDeliveryTest {
     void briefsTheWorkerToDeliverItsReportAndCommitNothing() throws IOException {
         reportDelivery();
 
-        assertThat(Files.readString(home.home().taskDirectory(SHELF).resolve("brief.md")))
+        assertThat(Files.readString(home.workersRoot().taskDirectory(SHELF).resolve("brief.md")))
                 .contains("- Delivery: report", "This work is delivered by its report: commit nothing, push nothing",
                         "the copy holds no commit or change beyond `origin/main`, and then retires the task.")
                 .doesNotContain("no-mistakes axi run");
-        assertThat(home.home().taskDirectory(SHELF).resolve("intent.md")).doesNotExist();
+        assertThat(home.workersRoot().taskDirectory(SHELF).resolve("intent.md")).doesNotExist();
     }
 
     private DispatchOutcome reportDelivery() {
@@ -110,7 +110,7 @@ class ReportDeliveryTest {
     }
 
     private void writeTheReport() throws IOException {
-        Files.writeString(home.home().taskDirectory(SHELF).resolve("report.md"), "Moved the shelf; the shelf check passes.\n");
+        Files.writeString(home.workersRoot().taskDirectory(SHELF).resolve("report.md"), "Moved the shelf; the shelf check passes.\n");
     }
 
     private void done(DispatchOutcome dispatched) {

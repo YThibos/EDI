@@ -71,7 +71,7 @@ class ResearchBoardsTest {
     void prepareAScoutWithABoardAndADecision() throws IOException {
         home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
         scout = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queued(SCOUT.value(), TaskKind.SCOUT, "harness", "HRN-4"), CategoryId.RESEARCH);
-        boardFile = Files.writeString(Files.createDirectories(home.home().taskDirectory(SCOUT)).resolve("board.html"), "<!doctype html>\n");
+        boardFile = Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(SCOUT)).resolve("board.html"), "<!doctype html>\n");
         home.storing(List.of(WorkerFixtures.queued(LAMP_CHOICE.value(), TaskKind.CAPTAIN, "harness", null)));
         decision = home.raiseDecision().raise(new TaskReference.ById(LAMP_CHOICE), Cards.card("Which lamp?"), Actor.PRIMARY);
     }
@@ -144,7 +144,7 @@ class ResearchBoardsTest {
 
     @Test
     void refusesARoundOnAFileWhereNoBoardListens() throws IOException {
-        Path unarmed = Files.writeString(home.home().taskDirectory(SCOUT).resolve("other.html"), "<!doctype html>\n");
+        Path unarmed = Files.writeString(home.workersRoot().taskDirectory(SCOUT).resolve("other.html"), "<!doctype html>\n");
 
         assertThatThrownBy(() -> home.postBoardRound().post(unarmed, BoardRounds.LINK, 1, Actor.PRIMARY)).isInstanceOf(Refusal.class)
                 .hasMessage("No research board listens at " + unarmed + "; its scout arms it with edi board arm.");
@@ -176,7 +176,7 @@ class ResearchBoardsTest {
     @Test
     void handsTheBoardHostOnlyABoardInsideItsTasksDirectory() throws IOException, InterruptedException {
         Path outside = Files.writeString(directory.resolve("outside.html"), "<!doctype html>\n");
-        Path linked = Files.createSymbolicLink(home.home().taskDirectory(SCOUT).resolve("linked.html"), outside);
+        Path linked = Files.createSymbolicLink(home.workersRoot().taskDirectory(SCOUT).resolve("linked.html"), outside);
         var polled = home.boardHost().expectPolls(1);
 
         assertThatThrownBy(() -> arm(linked)).isInstanceOf(Refusal.class).hasMessageContaining("lives in its task's directory");
@@ -184,7 +184,7 @@ class ResearchBoardsTest {
         FakeBoardHost.await(polled);
 
         assertThat(home.boardHost().boards()).isNotEmpty()
-                .allSatisfy(board -> assertThat(board).startsWith(home.home().taskDirectory(SCOUT).toRealPath()));
+                .allSatisfy(board -> assertThat(board).startsWith(home.workersRoot().taskDirectory(SCOUT).toRealPath()));
     }
 
     @Test

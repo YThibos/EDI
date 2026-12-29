@@ -13,7 +13,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.store.BoardStore;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
@@ -39,7 +39,7 @@ public class ArmBoard {
 
     private static final String HTML = ".html";
 
-    private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final TaskStore tasks;
     private final DecisionStore decisions;
     private final BoardStore boards;
@@ -50,9 +50,9 @@ public class ArmBoard {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public ArmBoard(EdiHome home, TaskStore tasks, DecisionStore decisions, BoardStore boards, EventLog events, RaiseDecision raiseDecision,
+    public ArmBoard(WorkersRoot workersRoot, TaskStore tasks, DecisionStore decisions, BoardStore boards, EventLog events, RaiseDecision raiseDecision,
             BoardListeners listeners, BoardDecisionNames decisionNames, Clock clock, TransactionTemplate transaction) {
-        this.home = home;
+        this.workersRoot = workersRoot;
         this.tasks = tasks;
         this.decisions = decisions;
         this.boards = boards;
@@ -93,7 +93,7 @@ public class ArmBoard {
     }
 
     private Path boardFileOf(Task task, Path file) {
-        Path taskDirectory = home.taskDirectory(task.id());
+        Path taskDirectory = workersRoot.taskDirectory(task.id());
         if (!file.isAbsolute() || !file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(HTML) || !Files.isRegularFile(file)) {
             throw new Refusal(Rule.BOARD_FILE, "A research board is an HTML file that exists, named by its absolute path; " + file + " is not.");
         }
