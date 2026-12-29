@@ -214,7 +214,9 @@ class LocalSpeechProgramTest {
 
         assertThat(afterTheRound).isEqualTo(SpeechCondition.ERROR);
         assertThat(speech.state().condition()).isEqualTo(SpeechCondition.STARTING);
-        assertThat(theStandIn()).isPresent();
+        ProcessHandle restarted = theStandIn().orElseThrow();
+        speech.coreStopping();
+        assertThat(TestProcesses.awaitExit(restarted)).isTrue();
     }
 
     @Test
