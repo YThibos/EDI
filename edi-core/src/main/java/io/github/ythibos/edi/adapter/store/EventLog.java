@@ -51,7 +51,6 @@ import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.FollowUpHeldBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.CloneRefreshed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ContextLimitReached;
-import io.github.ythibos.edi.domain.event.DomainEvent.CallTicked;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionKeptOpen;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionMaybeOvertaken;
@@ -348,7 +347,6 @@ public class EventLog {
             case DecisionAnswered answered -> withAnswer(payload.put("number", answered.number().toString()), answered.answer());
             case DecisionRoundClosed closed -> payload.put("number", closed.number().toString()).put("title", closed.title())
                     .put("opened", Columns.text(closed.opened()));
-            case CallTicked ticked -> payload.put("call", ticked.call().toString());
             case TaskReleased released -> withEachHold(payload, released.released());
             case TaskDone _ -> payload;
             case StageChanged changed -> withChange(payload, changed.change());

@@ -7,18 +7,22 @@
       @if (isFirstQuiet(index)) {
         <li class="sr-list__quiet-head" aria-hidden="true">Nothing yours now · waits on slices still to merge</li>
       }
-      <li class="sr-entry" [class.sr-entry--quiet]="isQuiet(entry)" [class.sr-entry--stops]="stopsAWorker(entry)" [class.sr-entry--dealt]="entry.dealtWith" [class.sr-entry--tickable]="canBeTicked(entry)" [class.sr-entry--open]="expanded() === entry.key">
+      <li class="sr-entry" [class.sr-entry--quiet]="isQuiet(entry)" [class.sr-entry--stops]="stopsAWorker(entry)" [class.sr-entry--tickable]="canBeTicked(entry)" [class.sr-entry--open]="expanded() === entry.key">
         <div class="sr-entry__line">
-          <input
-            class="sr-entry__tick sr-tick"
-            type="checkbox"
-            [checked]="ticking() === entry.key || isQuiet(entry)"
-            [indeterminate]="isPartlyDone(entry)"
-            [disabled]="!canBeTicked(entry) || ticking() !== null"
-            [attr.aria-label]="tickLabel(entry)"
-            [attr.title]="isQuiet(entry) ? 'Everything in it is ticked' : canBeTicked(entry) ? 'Tick it off the list' : 'Ticks off once dealt with'"
-            (change)="tick(entry)"
-          />
+          @if (hasATick(entry)) {
+            <input
+              class="sr-entry__tick sr-tick"
+              type="checkbox"
+              [checked]="ticking() === entry.key || isQuiet(entry)"
+              [indeterminate]="isPartlyDone(entry)"
+              [disabled]="!canBeTicked(entry) || ticking() !== null"
+              [attr.aria-label]="tickLabel(entry)"
+              [attr.title]="isQuiet(entry) ? 'Everything in it is ticked' : 'Tick it off the list'"
+              (change)="tick(entry)"
+            />
+          } @else {
+            <span class="sr-entry__tick-gap" aria-hidden="true"></span>
+          }
           <div class="sr-entry__main">
             @if (entry.kind === 'decision') {
               <div class="sr-entry__title">
@@ -31,12 +35,6 @@
                 }
                 waiting {{ waited(entry.card.raisedAt) }} · {{ projectsOf(entry.card.projects, entry.card.task) }}
               </div>
-            } @else if (entry.kind === 'answered') {
-              <div class="sr-entry__title">
-                <span class="sr-row__key">{{ entry.answer.number }}</span>{{ ' ' }}
-                <button type="button" class="sr-entry__name" (click)="toggle(entry)">{{ entry.answer.title }}</button>
-              </div>
-              <div class="sr-entry__sub">answered {{ given(entry.answer) }} · {{ projectsOf(entry.answer.projects, entry.answer.task) }}</div>
             } @else if (entry.kind === 'board') {
               <div class="sr-entry__title"><a class="sr-row__open" [routerLink]="['/task', entry.board.task]">{{ entry.board.title }}</a></div>
               <div class="sr-entry__sub">Research waiting for your answers · {{ boardSummary(entry.board) }}</div>
@@ -49,9 +47,6 @@
                   }
                 </ul>
               }
-            } @else if (entry.kind === 'settled-board') {
-              <div class="sr-entry__title"><a class="sr-row__open" [routerLink]="['/task', entry.board.task]">Board for {{ entry.board.title }}</a></div>
-              <div class="sr-entry__sub">{{ entry.board.state }} · {{ projectsOf(entry.board.projects, entry.board.task) }}</div>
             } @else if (entry.kind === 'review') {
               <div class="sr-entry__title"><a class="sr-row__open" [routerLink]="['/task', entry.review.task]">{{ entry.review.title }}</a></div>
               <div class="sr-entry__sub">ready for your review · {{ projectsOf(entry.review.projects, entry.review.task) }}{{ targetOf(entry.review.stackedOn) }}</div>
@@ -87,10 +82,6 @@
                 <span class="sr-row__key">{{ entry.ticket.key }}</span>{{ ' ' }}<span>{{ sliceNamesOf(entry.ticket) }}</span>
               </div>
               <div class="sr-entry__sub">nothing yours now · {{ stillToBeMergedIn(entry.ticket) }} · {{ stepsTicked(entry.ticket) }} · not counted</div>
-            } @else if (entry.kind === 'settled-review') {
-              <div class="sr-entry__title"><a class="sr-row__open" [routerLink]="['/task', entry.review.task]">{{ entry.review.title }}</a></div>
-              <div class="sr-entry__sub">{{ entry.review.state }} · {{ projectsOf(entry.review.projects, entry.review.task) }}</div>
-              <a class="sr-entry__link" [href]="entry.review.url" target="_blank" rel="noopener">{{ entry.review.url }}</a>
             }
           </div>
           <app-waits-on [waitsOn]="isQuiet(entry) ? waitsOnAWorker : waitsOnYou" />
@@ -110,12 +101,6 @@
             <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>ticket</span>
           } @else if (entry.kind === 'quiet-ticket') {
             <span class="sr-badge sr-badge--neutral"><span class="sr-badge__dot"></span>waits on slices</span>
-          } @else if (entry.kind === 'settled-review') {
-            <span class="sr-badge sr-badge--online"><span class="sr-badge__dot"></span>{{ entry.review.state }}</span>
-          } @else if (entry.kind === 'answered') {
-            <span class="sr-badge sr-badge--online"><span class="sr-badge__dot"></span>answered</span>
-          } @else if (entry.kind === 'settled-board') {
-            <span class="sr-badge sr-badge--online"><span class="sr-badge__dot"></span>{{ badgeOf(entry.board) }}</span>
           }
           @if (opensFurther(entry)) {
             <button
@@ -135,18 +120,11 @@
           <div class="sr-entry__body">
             @if (entry.kind === 'decision') {
               <app-decision-card [card]="entry.card" [links]="links()[entry.card.task]" (settled)="settled.emit()" />
-            } @else if (entry.kind === 'answered') {
-              <div class="sr-ctx">
-                <div class="sr-ctx__row">
-                  <span class="sr-ctx__k">answer</span>
-                  <span class="sr-ctx__v">{{ entry.answer.verbatim }}</span>
-                </div>
-              </div>
             } @else if (entry.kind === 'delivery') {
               <app-steps-box [delivery]="entry.delivery" [links]="links()" [ticking]="ticking()" (tickStep)="tickStep($event)" />
             } @else if (entry.kind === 'ticket') {
               <app-steps-box [ticket]="entry.ticket" [links]="links()" [ticking]="ticking()" (tickStep)="tickStep($event)" />
-            } @else if (entry.kind === 'review' || entry.kind === 'settled-review') {
+            } @else if (entry.kind === 'review') {
               @if (entry.review.afterLanding.steps.length) {
                 <div class="sr-entry__k">Steps that remain after the merge</div>
                 <ol class="sr-entry__steps">

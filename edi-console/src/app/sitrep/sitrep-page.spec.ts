@@ -52,8 +52,8 @@ describe('SitrepPage', () => {
     expect(page.querySelector('.sr-stat')?.classList).toContain('sr-stat--hot');
     expect(page.querySelector('.sr-clock__sd')?.textContent).toBe('SD 2026.288 · 08:17 CEST');
     expect(page.querySelector('.sr-brand__wm')?.textContent).toBe('EDI');
-    expect(text(page, '.sr-needs .sr-sub')).toBe('1 waiting · 1 dealt with');
-    expect(texts(page, '.sr-entry__title')).toEqual(['D58 Which lamp?', 'D57 Which horn?']);
+    expect(text(page, '.sr-needs .sr-sub')).toBe('1 waiting');
+    expect(texts(page, '.sr-entry__title')).toEqual(['D58 Which lamp?']);
     expect(texts(page, '.sr-row__title')).toEqual(['EDI-31 Fit the lamp', 'Tune the horn', 'Scrub the deck']);
     expect(page.textContent).toContain('showing 2 of 23');
     expect(page.textContent).toContain('+21 more queued');
@@ -63,7 +63,6 @@ describe('SitrepPage', () => {
     const page = (await rendered(sitrepFixture({ zone: 'Europe/London' }))).nativeElement as HTMLElement;
 
     expect(page.querySelector('.sr-clock__sd')?.textContent).toBe('SD 2026.288 · 07:17 BST');
-    expect(text(page, '.sr-entry--dealt .sr-entry__sub')).toBe('answered option B, in the console at 06:40 BST · horn-choice');
     expect(text(page, '.sr-foot .sr-meta-mono')).toBe('edi-sitrep.v1 · 2026-10-15 07:17 BST');
   });
 
@@ -73,7 +72,7 @@ describe('SitrepPage', () => {
         sitrepFixture({
           boards: [
             {
-              call: 'board:3',
+              number: '3',
               task: 'lamp-research',
               title: 'Research the lamp',
               projects: ['harness'],
@@ -88,7 +87,7 @@ describe('SitrepPage', () => {
     ).nativeElement as HTMLElement;
 
     expect(texts(page, '.sr-stat__num')[0]).toBe('3');
-    expect(text(page, '.sr-needs .sr-sub')).toBe('3 waiting · 1 dealt with');
+    expect(text(page, '.sr-needs .sr-sub')).toBe('3 waiting');
     expect(texts(page, '.sr-entry__link')).toEqual(['http://127.0.0.1:4387/session/1a2b3c', 'https://github.com/example-owner/harness/pull/13']);
   });
 
@@ -100,7 +99,7 @@ describe('SitrepPage', () => {
           decisions: [lamp, { ...lamp, number: 'D59', task: 'bulb-choice', title: 'Which bulb?' }],
           boards: [
             {
-              call: 'board:4',
+              number: '4',
               task: 'bulb-research',
               title: 'Research the bulb',
               projects: ['harness'],
@@ -113,9 +112,9 @@ describe('SitrepPage', () => {
       )
     ).nativeElement as HTMLElement;
 
-    expect(texts(page, '.sr-entry__title')).toEqual(['D58 Which lamp?', 'Research the bulb', 'D57 Which horn?']);
+    expect(texts(page, '.sr-entry__title')).toEqual(['D58 Which lamp?', 'Research the bulb']);
     expect(texts(page, '.sr-entry__decision .sr-row__key')).toEqual(['D59']);
-    expect(text(page, '.sr-needs .sr-sub')).toBe('2 waiting · 1 dealt with');
+    expect(text(page, '.sr-needs .sr-sub')).toBe('2 waiting');
   });
 
   it('shows the captain\'s list in place of the deck, its card counter and the lines beneath it', async () => {
@@ -127,28 +126,15 @@ describe('SitrepPage', () => {
     expect(page.textContent).not.toContain('card 1 of');
   });
 
-  it('shrinks the list to a strip that says so once nothing waits and every entry is ticked off, and gives ongoing the room', async () => {
-    const page = (await rendered(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] } }))).nativeElement as HTMLElement;
+  it('shrinks the list to a strip that says so once nothing waits, and gives ongoing the room', async () => {
+    const page = (await rendered(sitrepFixture({ decisions: [] }))).nativeElement as HTMLElement;
     const columns = page.querySelector<HTMLElement>('.sr-cols')!;
 
     expect(page.querySelector('.sr-needs')?.classList).toContain('sr-section--strip');
-    expect(text(page, '.sr-needs .sr-strip__words')).toBe('All ticked off · nothing needs you');
+    expect(text(page, '.sr-needs .sr-strip__words')).toBe('Nothing needs you');
     expect(page.querySelector('app-captains-list')).toBeNull();
     expect(columns.style.getPropertyValue('--needs-track')).toBe('52px');
     expect(page.querySelector('.sr-stat')?.classList).toContain('sr-stat--call');
-  });
-
-  it('keeps an answered decision on the list until it is ticked off, and the strip once it is', async () => {
-    const fixture = await rendered(sitrepFixture({ decisions: [] }));
-    const page = fixture.nativeElement as HTMLElement;
-
-    expect(text(page, '.sr-needs .sr-sub')).toBe('0 waiting · 1 dealt with');
-    page.querySelector<HTMLInputElement>('.sr-entry__tick')!.click();
-    http.expectOne('/api/calls/D57/tick').flush('Ticked D57 off the captain\'s list.\n');
-    http.expectOne('/api/sitrep').flush(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] } }));
-    await fixture.whenStable();
-
-    expect(page.querySelector('.sr-needs')?.classList).toContain('sr-section--strip');
   });
 
   it('lists a request still changing under At work as coming back to the captain, never under what needs a decision', async () => {
@@ -156,7 +142,6 @@ describe('SitrepPage', () => {
       await rendered(
         sitrepFixture({
           decisions: [],
-          dealtWith: { decisions: [], boards: [], reviews: [] },
           atWork: [{ ...sitrepFixture().atWork[0], comingBack: 'pipeline review' }],
         }),
       )
@@ -250,7 +235,7 @@ describe('SitrepPage', () => {
   it('labels every card with who it waits on: the captain, a worker, someone outside or nobody', async () => {
     const page = (await rendered(sitrepFixture({ standingStill: [standingStill({})] }))).nativeElement as HTMLElement;
 
-    expect(texts(page, '.sr-needs .sr-waits')).toEqual(['on you', 'on you']);
+    expect(texts(page, '.sr-needs .sr-waits')).toEqual(['on you']);
     expect(texts(page, 'app-ongoing-list .sr-waits')).toEqual(['on a worker']);
     expect(texts(page, 'app-charted-list .sr-waits')).toEqual(['on you', 'on a worker']);
     expect(texts(page, 'app-standing-still-list .sr-waits')).toEqual(['on nobody']);
@@ -285,7 +270,6 @@ describe('SitrepPage', () => {
       await rendered(
         sitrepFixture({
           decisions: [],
-          dealtWith: { decisions: [], boards: [], reviews: [] },
           atWork: [{ ...sitrepFixture().atWork[0], state: 'with me', doing: 'I am settling a question' }],
           workerQuestions: [
             { task: 'fit-lamp', title: 'Fit the lamp', projects: ['harness'], question: 'Which socket does the lamp take?', askedAt: '2026-10-15T06:00:00Z' },
@@ -420,7 +404,7 @@ describe('SitrepPage', () => {
     http.expectOne('/api/sitrep').flush(sitrepFixture({ decisions: [] }));
     await fixture.whenStable();
 
-    expect(text(fixture.nativeElement, '.sr-needs .sr-sub')).toBe('0 waiting · 1 dealt with');
+    expect(fixture.nativeElement.querySelector('.sr-needs')?.classList).toContain('sr-section--strip');
     expect(text(fixture.nativeElement, '.sr-foot .sr-meta-mono:last-child')).toBe('live · answers go straight to me');
   });
 
@@ -588,7 +572,7 @@ describe('SitrepPage', () => {
 
       expect(page.querySelectorAll('.sr-entry')).toHaveLength(16);
       expect(boxes(page)).toHaveLength(13);
-      expect(text(page, '.sr-needs .sr-sub')).toBe('16 waiting · 50 steps open · 0 dealt with');
+      expect(text(page, '.sr-needs .sr-sub')).toBe('16 waiting · 50 steps open');
       expect(texts(page, '.sr-stat__num')[0]).toBe('16');
       expect(text(page, '.sr-view__count')).toBe('16');
       expect(page.querySelectorAll('.sr-box')).toHaveLength(0);
@@ -606,14 +590,14 @@ describe('SitrepPage', () => {
       expect(texts(page, '.sr-entry--open .sr-entry__title')).toEqual(['HRB-14 Fit the lamp on the north pier']);
       expect(page.querySelectorAll('.sr-entry--open .sr-box__step')).toHaveLength(11);
       expect(page.querySelectorAll('.sr-entry--open .sr-box__tick:not(:disabled)')).toHaveLength(11);
-      expect(text(page, '.sr-needs .sr-sub')).toBe('16 waiting · 50 steps open · 0 dealt with');
+      expect(text(page, '.sr-needs .sr-sub')).toBe('16 waiting · 50 steps open');
 
       box(page, 'steps:paint-buoy').querySelector<HTMLButtonElement>('.sr-entry__toggle')!.click();
       await fixture.whenStable();
 
       expect(texts(page, '.sr-entry--open .sr-entry__title')).toEqual(['HRB-15 Paint the buoys in the shipping colours']);
       expect(page.querySelectorAll('.sr-entry--open .sr-box__step')).toHaveLength(5);
-      expect(text(page, '.sr-needs .sr-sub')).toBe('16 waiting · 50 steps open · 0 dealt with');
+      expect(text(page, '.sr-needs .sr-sub')).toBe('16 waiting · 50 steps open');
       expect(texts(page, '.sr-stat__num')[0]).toBe('16');
     });
 
@@ -637,7 +621,7 @@ describe('SitrepPage', () => {
       expect(stepTick(page, 'step:fit-lamp:1').checked).toBe(true);
       expect(stepTick(page, 'step:fit-lamp:1').disabled).toBe(true);
       expect(boxTick(box(page, 'steps:paint-buoy')).indeterminate).toBe(false);
-      expect(text(page, '.sr-needs .sr-sub')).toBe('16 waiting · 49 steps open · 0 dealt with');
+      expect(text(page, '.sr-needs .sr-sub')).toBe('16 waiting · 49 steps open');
       expect(texts(page, '.sr-stat__num')[0]).toBe('16');
     });
 
@@ -652,7 +636,7 @@ describe('SitrepPage', () => {
 
       expect(boxes(page)).toHaveLength(12);
       expect(page.querySelector('.sr-entry__toggle[aria-label$=" steps:fit-lamp"]')).toBeNull();
-      expect(text(page, '.sr-needs .sr-sub')).toBe('15 waiting · 39 steps open · 0 dealt with');
+      expect(text(page, '.sr-needs .sr-sub')).toBe('15 waiting · 39 steps open');
       expect(texts(page, '.sr-stat__num')[0]).toBe('15');
       expect(text(page, '.sr-view__count')).toBe('15');
     });
@@ -666,7 +650,7 @@ describe('SitrepPage', () => {
     it('counts the ticket box as one in "need you" and in "n waiting", whatever the number of its slices', async () => {
       const page = (await rendered(withTheTicket)).nativeElement as HTMLElement;
 
-      expect(text(page, '.sr-needs .sr-sub')).toBe('6 waiting · 49 steps open · 0 dealt with');
+      expect(text(page, '.sr-needs .sr-sub')).toBe('6 waiting · 49 steps open');
       expect(texts(page, '.sr-stat__num')[0]).toBe('6');
       expect(text(page, '.sr-view__count')).toBe('6');
     });
@@ -680,7 +664,7 @@ describe('SitrepPage', () => {
       http.expectOne('/api/sitrep').flush({ ...withTheTicket, tickets: [], quietTickets: [quietTicket(ticket)] });
       await fixture.whenStable();
 
-      expect(text(page, '.sr-needs .sr-sub')).toBe('5 waiting · 27 steps open · 0 dealt with');
+      expect(text(page, '.sr-needs .sr-sub')).toBe('5 waiting · 27 steps open');
       expect(texts(page, '.sr-stat__num')[0]).toBe('5');
       expect(text(page, '.sr-view__count')).toBe('5');
       expect(texts(page, '.sr-entry--quiet .sr-entry__title .sr-row__key')).toEqual(['HRB-36']);

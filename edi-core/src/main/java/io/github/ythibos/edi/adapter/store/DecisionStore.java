@@ -124,14 +124,6 @@ public class DecisionStore {
         return decisions(store.sql(SELECT_DECISIONS + "where answered_at is null order by number"));
     }
 
-    public List<Decision> answeredAwaitingTheirTick() {
-        return decisions(store.sql(SELECT_DECISIONS + """
-                        where answered_at is not null
-                          and not (answer_channel = :board and number in (select decision_number from board_decision))
-                          and not exists (select 1 from call_tick where call = 'D' || decision.number)
-                        order by number""").param("board", AnswerChannel.BOARD.word()));
-    }
-
     public void keepOpenDespite(DecisionNumber open, DecisionNumber despite, Instant at) {
         store.sql("""
                         insert into decision_kept_open (decision_number, despite, kept_at) values (:open, :despite, :at)

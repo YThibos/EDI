@@ -57,7 +57,7 @@ public class PostBoardRound {
     private Board postedOn(Board listening, String link, int questions, Actor actor) {
         Board posted = listening.posted(new BoardRound(link, questions, listening.bindings()));
         decisionNames.requireEveryOpenDecisionItNamesBound(posted);
-        boards.postRound(posted);
+        boards.update(posted);
         events.record(new BoardRoundPosted(posted.task(), posted.id(), posted.link(), posted.openQuestions()), actor, clock.now());
         return posted;
     }

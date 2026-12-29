@@ -201,10 +201,9 @@ class DecisionsAndReportingTest {
 
             String waiting = "║  Research waiting for your answers: Work on survey-lamps, 3 questions waiting at " + BoardRounds.LINK + "\n";
             assertThat(posted).contains("NEEDS YOUR DECISION ══ 1 open", waiting);
-            assertThat(postedOnTheConsole).containsExactly(new ConsoleSitrep.Board("board:" + armed.id(), "survey-lamps", "Work on survey-lamps", List.of("harness"),
+            assertThat(postedOnTheConsole).containsExactly(new ConsoleSitrep.Board(armed.id().toString(), "survey-lamps", "Work on survey-lamps", List.of("harness"),
                     3, BoardRounds.LINK, List.of()));
-            assertThat(answered).contains("nothing open", "board:" + armed.id() + " Board for Work on survey-lamps - round answered")
-                    .doesNotContain("║  Research waiting");
+            assertThat(answered).contains("nothing open").doesNotContain("║  Research waiting", "round answered");
             assertThat(postedAgain).contains("NEEDS YOUR DECISION ══ 1 open", "║  Research waiting for your answers: Work on survey-lamps, 1 question waiting at " + BoardRounds.LINK)
                     .doesNotContain("round answered");
         }
@@ -645,7 +644,7 @@ class DecisionsAndReportingTest {
             assertThat(home.decisionList().open().decisions()).isEmpty();
             String report = captainReport(home);
             assertThat(onlyTheDecisionZoneOf(report)).doesNotContain(number.toString(), "Which lamp?").contains("nothing open");
-            assertThat(report).contains("DEALT WITH, WAITING FOR YOUR TICK  (1)", number + " Which lamp? - answered");
+            assertThat(report).doesNotContain("DEALT WITH", number + " Which lamp?");
         }
 
         @Test

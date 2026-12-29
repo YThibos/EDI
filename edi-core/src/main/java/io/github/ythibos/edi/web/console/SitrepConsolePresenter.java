@@ -10,14 +10,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
-import io.github.ythibos.edi.application.fleet.DealtWith;
-import io.github.ythibos.edi.application.fleet.DealtWith.SettledRequest;
 import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.application.fleet.LandedTask;
@@ -31,9 +28,6 @@ import io.github.ythibos.edi.application.fleet.TicketWaiting;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.application.fleet.WaitsOn;
 import io.github.ythibos.edi.application.fleet.WorkerQuestion;
-import io.github.ythibos.edi.domain.call.CallKey;
-import io.github.ythibos.edi.domain.decision.CaptainAnswer;
-import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionCard;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
@@ -59,12 +53,10 @@ import io.github.ythibos.edi.domain.ticket.Ticket;
 import io.github.ythibos.edi.domain.task.Wait;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.AfterLanding;
-import io.github.ythibos.edi.web.console.ConsoleSitrep.Answer;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Board;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.BoardDecision;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Card;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Charted;
-import io.github.ythibos.edi.web.console.ConsoleSitrep.DealtWithShown;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Landed;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.MergedDelivery;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.LimitStop;
@@ -79,8 +71,6 @@ import io.github.ythibos.edi.web.console.ConsoleSitrep.PresenceShown;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Recommendation;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.ResearchDone;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Review;
-import io.github.ythibos.edi.web.console.ConsoleSitrep.SettledBoard;
-import io.github.ythibos.edi.web.console.ConsoleSitrep.SettledReview;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Slice;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.SpeechShown;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.StandingStill;
@@ -138,7 +128,6 @@ public class SitrepConsolePresenter {
                 fleet.waiting().tickets().stream().map(waiting -> ticket(waiting, links)).toList(),
                 fleet.waiting().quietTickets().stream().map(waiting -> ticket(waiting, links)).toList(),
                 fleet.waiting().workerQuestions().stream().map(SitrepConsolePresenter::workerQuestion).toList(),
-                dealtWithShown(fleet.dealtWith(), fleet.waiting().tasksInBoxesOfSteps(), notes),
                 fleet.atWork().stream().map(ongoing -> ongoing(ongoing, fleet)).toList(),
                 fleet.plansAtWork().stream().map(standings -> ongoingPlan(standings, fleet)).toList(),
                 fleet.waitingOnOthers().stream().map(parked -> outsideWait(parked, fleet)).toList(),
@@ -153,9 +142,7 @@ public class SitrepConsolePresenter {
     }
 
     private static List<TaskId> reviewedTasks(FleetSnapshot fleet) {
-        return Stream.concat(fleet.waiting().reviews().stream().map(ReadyForReview::task), fleet.dealtWith().reviews().stream().map(SettledRequest::task))
-                .map(Task::id)
-                .toList();
+        return fleet.waiting().reviews().stream().map(ready -> ready.task().id()).toList();
     }
 
     private static LimitStop limitStopOf(List<OngoingTask> ongoing) {
@@ -183,9 +170,6 @@ public class SitrepConsolePresenter {
                         fleet.waiting().mergedDeliveries().stream().map(MergedDeliveryWaiting::task),
                         Stream.concat(fleet.waiting().tickets().stream(), fleet.waiting().quietTickets().stream())
                                 .flatMap(waiting -> waiting.steps().ticket().slices().stream()),
-                        fleet.dealtWith().decisions().stream().map(DealtWith.Answered::task),
-                        fleet.dealtWith().boards().stream().map(DealtWith.SettledBoard::task),
-                        fleet.dealtWith().reviews().stream().map(SettledRequest::task),
                         fleet.ongoingOutsideThePlans().stream().map(OngoingTask::task),
                         fleet.waitingOnOthers().stream().map(ParkedTask::task),
                         fleet.finishing().stream().map(FinishingTask::task),
@@ -230,7 +214,7 @@ public class SitrepConsolePresenter {
 
     private static Board board(WaitingBoard waiting) {
         Task task = waiting.task();
-        return new Board(new CallKey.OfABoard(waiting.board().id()).toString(), task.id().value(), task.intake().title(), projectsOf(task),
+        return new Board(waiting.board().id().toString(), task.id().value(), task.intake().title(), projectsOf(task),
                 waiting.board().openQuestions(), waiting.board().link(),
                 waiting.decisions().stream().map(SitrepConsolePresenter::boardDecision).toList());
     }
@@ -287,33 +271,6 @@ public class SitrepConsolePresenter {
     private static Question workerQuestion(WorkerQuestion waiting) {
         Task task = waiting.task();
         return new Question(task.id().value(), task.intake().title(), projectsOf(task), waiting.question(), waiting.worker().lastStatus().at());
-    }
-
-    private static DealtWithShown dealtWithShown(DealtWith dealtWith, Set<TaskId> tasksInABox, Map<TaskId, DeliveryNote> notes) {
-        return new DealtWithShown(dealtWith.decisions().stream().map(SitrepConsolePresenter::answer).toList(),
-                dealtWith.boards().stream().map(SitrepConsolePresenter::settledBoard).toList(),
-                dealtWith.reviews().stream().filter(settled -> !tasksInABox.contains(settled.task().id())).map(settled -> settledReview(settled, notes))
-                        .toList());
-    }
-
-    private static Answer answer(DealtWith.Answered answered) {
-        Decision decision = answered.decision();
-        CaptainAnswer answer = decision.answer();
-        return new Answer(new CallKey.OfADecision(decision.number()).toString(), decision.number().toString(), answered.task().id().value(),
-                projectsOf(answered.task()), decision.card().title(), answer.verbatim(), answer.choosesAnOption() ? answer.option().toString() : null,
-                answer.channel().word(), answer.answeredAt());
-    }
-
-    private static SettledBoard settledBoard(DealtWith.SettledBoard settled) {
-        Task task = settled.task();
-        return new SettledBoard(new CallKey.OfABoard(settled.board().id()).toString(), task.id().value(), task.intake().title(), projectsOf(task),
-                settled.board().link(), WaitingWords.settledBoard(settled.board()));
-    }
-
-    private static SettledReview settledReview(SettledRequest settled, Map<TaskId, DeliveryNote> notes) {
-        Task task = settled.task();
-        return new SettledReview(new CallKey.OfAReview(task.id()).toString(), task.id().value(), task.intake().title(), projectsOf(task),
-                settled.delivery().address().url(), settled.delivery().state().word(), afterLanding(task, notes));
     }
 
     private static Ongoing ongoing(OngoingTask ongoing, FleetSnapshot fleet) {

@@ -82,6 +82,11 @@
   margin-top: 2px;
 }
 
+.sr-entry__tick-gap {
+  flex: none;
+  width: 16px;
+}
+
 .sr-entry--tickable .sr-tick {
   border-color: rgba(62, 224, 161, 0.7);
   box-shadow: 0 0 8px rgba(62, 224, 161, 0.25);
@@ -110,10 +115,6 @@
 
 .sr-entry__title > .sr-row__key {
   flex: none;
-}
-
-.sr-entry--dealt .sr-entry__title {
-  color: var(--text);
 }
 
 .sr-entry__name {

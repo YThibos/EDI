@@ -124,20 +124,6 @@ public class StepsAfterLanding {
         return tickets.ticketsOf(List.of(task)).stream().filter(ticket -> ticket.holds(task.id())).findFirst();
     }
 
-    public List<TaskId> landingsDealtWithOnceClosed(TaskId task) {
-        return transaction.execute(_ -> {
-            if (!openOf(task).isEmpty()) {
-                return List.of();
-            }
-            return ticketOf(tasks.get(task)).map(ticket -> new StepsOfATicket(ticket, landings())).filter(box -> !box.waitsOnTheCaptain())
-                    .map(StepsAfterLanding::landedSlicesOf).orElse(List.of(task));
-        });
-    }
-
-    private static List<TaskId> landedSlicesOf(StepsOfATicket box) {
-        return box.landings().stream().map(StepsOfALanding::task).toList();
-    }
-
     public void close(TaskId task, int number, String verbatim, Actor actor) {
         transaction.executeWithoutResult(_ -> {
             List<StepAfterLanding> open = openOf(task);
@@ -159,8 +145,8 @@ public class StepsAfterLanding {
         });
     }
 
-    public List<TaskId> closeEveryOpenStepOfTheTicket(WorkKey key, String verbatim, Actor actor) {
-        return transaction.execute(_ -> {
+    public void closeEveryOpenStepOfTheTicket(WorkKey key, String verbatim, Actor actor) {
+        transaction.executeWithoutResult(_ -> {
             refuseAnEvergreenKey(key);
             Optional<StepsOfATicket> box = tickets.ticket(key).map(ticket -> new StepsOfATicket(ticket, landings()));
             List<StepAfterLanding> open = box.map(StepsOfATicket::open).orElse(List.of());
@@ -169,7 +155,6 @@ public class StepsAfterLanding {
             }
             Instant now = clock.now();
             open.forEach(step -> events.record(new StepAfterLandingClosed(step.task(), step.number(), verbatim), actor, now));
-            return landedSlicesOf(box.orElseThrow());
         });
     }
 

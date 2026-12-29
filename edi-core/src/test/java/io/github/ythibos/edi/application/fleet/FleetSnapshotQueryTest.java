@@ -737,7 +737,7 @@ class FleetSnapshotQueryTest {
     }
 
     @Test
-    void carriesWhatEachOngoingTaskIsDoingTheWorkThatLandedThisWeekAndEveryAnswerUntilTheCaptainTicksIt() {
+    void carriesWhatEachOngoingTaskIsDoingAndTheWorkThatLandedThisWeekAndNoAnswerOnTheCaptainsList() {
         add(ship("horn", "Tune the horn"));
         add(ship("lantern", "Rework the lantern"));
         add(ship("anchor", "Raise the anchor"));
@@ -759,15 +759,11 @@ class FleetSnapshotQueryTest {
             assertThat(horn.delivery()).isNull();
         });
         assertThat(fleet.landed()).extracting(landed -> landed.task().id()).containsExactly(new TaskId("lantern"));
-        assertThat(fleet.dealtWith().decisions()).singleElement().satisfies(answered -> {
-            assertThat(answered.decision().answer().verbatim()).isEqualTo("A: the simple way");
-            assertThat(answered.task().id()).isEqualTo(new TaskId("lamp-choice"));
-        });
+        assertThat(fleet.waiting().isEmpty()).isTrue();
 
         home.clock().advance(Duration.ofDays(3));
 
-        assertThat(home.fleetSnapshot().snapshot().dealtWith().decisions()).extracting(answered -> answered.decision().number())
-                .containsExactly(new DecisionNumber(58));
+        assertThat(home.fleetSnapshot().snapshot().waiting().isEmpty()).isTrue();
     }
 
     private static MergeRequestView requestIn(MergeRequestState state) {

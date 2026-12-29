@@ -14,7 +14,6 @@ export interface Sitrep {
   tickets: Ticket[];
   quietTickets: Ticket[];
   workerQuestions: WorkerQuestion[];
-  dealtWith: DealtWith;
   atWork: OngoingTask[];
   plansAtWork: OngoingPlan[];
   waitingOnOthers: OutsideWait[];
@@ -82,7 +81,7 @@ export interface Recommendation {
 }
 
 export interface WaitingBoard {
-  call: string;
+  number: string;
   task: string;
   title: string;
   projects: string[];
@@ -162,43 +161,6 @@ export interface WorkerQuestion {
   projects: string[];
   question: string;
   askedAt: string;
-}
-
-export interface DealtWith {
-  decisions: AnsweredDecision[];
-  boards: SettledBoard[];
-  reviews: SettledReview[];
-}
-
-export interface AnsweredDecision {
-  call: string;
-  number: string;
-  task: string;
-  projects: string[];
-  title: string;
-  verbatim: string;
-  option: string | null;
-  channel: string;
-  answeredAt: string;
-}
-
-export interface SettledBoard {
-  call: string;
-  task: string;
-  title: string;
-  projects: string[];
-  link: string | null;
-  state: 'round answered' | 'the board ended';
-}
-
-export interface SettledReview {
-  call: string;
-  task: string;
-  title: string;
-  projects: string[];
-  url: string;
-  state: string;
-  afterLanding: AfterLanding;
 }
 
 export type Party = 'captain' | 'worker' | 'outside' | 'nobody';
