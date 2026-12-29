@@ -37,9 +37,9 @@ The settings:
 | `pitch` | semitones, negative down, the formants kept | -6 to 6 | -2 |
 | `effect` | the effect's strength | 0 to 2 | 1.5 |
 | `character` | the effect's mix, `EffectCharacter` | `even`, `circuitry`, `room` | `room` |
-| `longestSpoken` | characters of a reply spoken before it is cut ([spoken-text](spoken-text.md)) | 100 to 3000 | 600 |
+| `longestSpoken` | characters of a reply spoken before it is cut ([spoken-text](spoken-text.md)) | 100 to 10000 | 600 |
 
-- The ranges are the program's: Kokoro speaks between half and twice its speed, WORLD shifts the pitch by half an octave either way with the formants kept, the effect's strength is the research's scale from none to twice its strong, the melody runs from flat to three times its spread within its held limits, and the cut stays between a sentence and about three minutes.
+- The ranges are the program's: Kokoro speaks between half and twice its speed, WORLD shifts the pitch by half an octave either way with the formants kept, the effect's strength is the research's scale from none to twice its strong, the melody runs from flat to three times its spread within its held limits, and the cut stays between a sentence and about ten minutes.
 - A value outside its range, or a voice or character not named, is refused with words that name the range, such as "Speech's speed runs from 0.5 to 2, not 3.", before anything is written (`SpeechRange`, `SpeechChange`); a hand edit outside its range makes the file unreadable to speech, as any other invalid value does, while `edi speech off` still writes the switch.
 - `edi speech set <setting> <value> ...`, the `/speech` skill and the console's Speech part post the change to `/api/speech`, and `PersonalConfiguration.changeSpeech` writes only the settings it names into the section, so a setting never changed stays out of the file and keeps following the settled voice.
 - `edi speech sample [<setting> <value> ...]` and the console's "Hear a sample" post to `/api/speech/sample`, where `SpeakTheSample` speaks one fixed invented sentence in the kept delivery with the given settings on top, without keeping them; it is refused while speech is off.

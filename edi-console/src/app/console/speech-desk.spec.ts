@@ -38,7 +38,7 @@ describe('SpeechDesk', () => {
       ['0', '2', '0.05', '1.5'],
     ]);
     expect(texts(desk, '.sr-slider__level')).toEqual(['0.9×', '1.7×', '-2 st', '1.5']);
-    expect([longest(desk).min, longest(desk).max, longest(desk).value]).toEqual(['100', '3000', '600']);
+    expect([longest(desk).min, longest(desk).max, longest(desk).value]).toEqual(['100', '10000', '600']);
     expect(button(desk, 'Keep').disabled).toBe(true);
     expect(button(desk, 'Undo').disabled).toBe(true);
     expect(button(desk, 'Settled voice').disabled).toBe(true);
@@ -52,15 +52,15 @@ describe('SpeechDesk', () => {
     slide(sliders(desk)[2], '-1');
     button(desk, 'even').click();
     choose(voice(desk), 'bf_lily');
-    type(longest(desk), '900');
+    type(longest(desk), '10000');
     await fixture.whenStable();
     expect(texts(desk, '.sr-slider__level')[2]).toBe('-1 st');
 
     button(desk, 'Keep').click();
     const kept = http.expectOne({ method: 'POST', url: '/api/speech' });
     expect(kept.request.headers.get('X-EDI-Console')).toBe('1');
-    expect(kept.request.body).toEqual({ change: ['voice', 'bf_lily', 'pitch', '-1', 'character', 'even', 'longestSpoken', '900'] });
-    kept.flush(speechFixture({ delivery: { ...SETTLED, voice: 'bf_lily', pitch: -1, character: 'even', longestSpoken: 900 } }));
+    expect(kept.request.body).toEqual({ change: ['voice', 'bf_lily', 'pitch', '-1', 'character', 'even', 'longestSpoken', '10000'] });
+    kept.flush(speechFixture({ delivery: { ...SETTLED, voice: 'bf_lily', pitch: -1, character: 'even', longestSpoken: 10000 } }));
     await fixture.whenStable();
 
     expect(text(desk, '.sr-queued')).toBe('kept');
@@ -140,13 +140,13 @@ describe('SpeechDesk', () => {
     type(longest(desk), '50');
     await fixture.whenStable();
     button(desk, 'Keep').click();
-    http.expectOne({ method: 'POST', url: '/api/speech' }).flush("Speech's longest spoken length runs from 100 to 3000, not 50.\n", {
+    http.expectOne({ method: 'POST', url: '/api/speech' }).flush("Speech's longest spoken length runs from 100 to 10000, not 50.\n", {
       status: 400,
       statusText: 'Bad Request',
     });
     await fixture.whenStable();
 
-    expect(text(desk, '.sr-desk__refusal')).toBe("Speech's longest spoken length runs from 100 to 3000, not 50.");
+    expect(text(desk, '.sr-desk__refusal')).toBe("Speech's longest spoken length runs from 100 to 10000, not 50.");
     expect(button(desk, 'Keep').disabled).toBe(false);
   });
 

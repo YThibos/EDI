@@ -155,9 +155,16 @@ class PersonalConfigurationTest {
     }
 
     @Test
+    void readsALongestSpokenUpToTenThousandCharacters() throws IOException {
+        assertThat(configurationOf("speech:\n  longestSpoken: 10000\n").speech().delivery().longest()).isEqualTo(new LongestSpoken(10_000));
+    }
+
+    @Test
     void refusesADeliveryOutsideWhatSpeechCanSpeakNamingTheRange() throws IOException {
         assertThatThrownBy(() -> configurationOf("speech:\n  speed: 3\n").speech())
                 .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("Speech's speed runs from 0.5 to 2, not 3.");
+        assertThatThrownBy(() -> configurationOf("speech:\n  longestSpoken: 10001\n").speech())
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("Speech's longest spoken length runs from 100 to 10000, not 10001.");
         assertThatThrownBy(() -> configurationOf("speech:\n  voice: af_heart\n").speech())
                 .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("Speech speaks in one of the British voices bf_alice, bf_emma, bf_isabella,"
                         + " bf_lily, bm_daniel, bm_fable, bm_george, bm_lewis, not \"af_heart\".");

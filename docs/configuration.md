@@ -121,7 +121,7 @@ speech:
   pitch: -2.0           # semitones, -6 to 6, the formants kept
   effect: 1.5           # the effect's strength, 0 to 2
   character: room       # even, circuitry or room, the effect's mix
-  longestSpoken: 600    # characters of a reply spoken before "The rest is on screen.", 100 to 3000
+  longestSpoken: 600    # characters of a reply spoken before "The rest is on screen.", 100 to 10000
 ```
 
 A value outside its range is refused with words that name the range, by the command and the panel before anything is written, and by the core when it reads a hand edit.
