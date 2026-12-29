@@ -43,6 +43,7 @@ import io.github.ythibos.edi.domain.plan.SliceWait;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.Task;
@@ -151,7 +152,7 @@ class StepsAfterLandingTest {
                 Presence.presentSince(TestHome.START), null, null));
         String digest = PresenterFixtures.sessionStartDigestText().text(home.sessionStartDigest().digestFor(UUID.randomUUID(), home.home().root()));
         ConsoleSitrep console = PresenterFixtures.sitrepConsolePresenter().present(fleet, TestHome.START, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT,
-                Presence.presentSince(TestHome.START), _ -> Map.of(), _ -> Map.of());
+                Presence.presentSince(TestHome.START), SpeechState.off(TestHome.START), _ -> Map.of(), _ -> Map.of());
 
         assertThat(boxed).contains("Yours after the merge: " + title + " - 2 steps open (steps:fit-lamp)\n").doesNotContain("step:fit-lamp:1", "step:fit-lamp:2");
         assertThat(digest).contains("Waiting on the captain (1)\n", "  steps  " + title + "  2 steps open  steps:fit-lamp\n")
@@ -620,7 +621,7 @@ class StepsAfterLandingTest {
 
     private ConsoleSitrep consoleSitrep() {
         return PresenterFixtures.sitrepConsolePresenter().present(home.fleetSnapshot().snapshot(), TestHome.START, ManualClock.UTC, "laptop",
-                CaptainAddress.DEFAULT, Presence.presentSince(TestHome.START), _ -> Map.of(), _ -> Map.of());
+                CaptainAddress.DEFAULT, Presence.presentSince(TestHome.START), SpeechState.off(TestHome.START), _ -> Map.of(), _ -> Map.of());
     }
 
     private List<StepAfterLandingWaiting> waitingSteps() {

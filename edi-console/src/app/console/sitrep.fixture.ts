@@ -11,6 +11,7 @@ export function sitrepFixture(changes: Partial<Sitrep> = {}): Sitrep {
     machine: 'laptop',
     address: 'Commander',
     presence: { mode: 'quiet', demo: false, words: 'quiet since 2026-10-15 08:00 CEST, after a stretch without a typed message' },
+    speech: { state: 'off', since: '2026-10-15T06:00:00Z', words: '' },
     usageLimit: null,
     decisions: [
       {

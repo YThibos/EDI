@@ -103,7 +103,18 @@ A machine on `cpu` needs no `cuda` directory from the bundle.
 
 `edi speech check` says which parts are ready, not installed, or have damaged or missing files, and whether the PulseAudio client `pacat` is installed; it names `sudo apt install pulseaudio-utils` when it is not, and exits 1 while anything is lacking.
 
-Speech stays off until `speech.enabled: true` in `config/personal.yaml` switches it on; the core then starts the installed speech program `edi-speech` and ends it when the switch goes off ([speech](decisions/speech.md)).
+Speech stays off until `edi speech on` switches it on, and `edi speech off` switches it off again; the core writes the switch as `speech.enabled` in `config/personal.yaml`, so it survives a restart, and a hand edit of the file counts as much as the command.
+While speech is on, the core starts the installed speech program `edi-speech` and ends it when the switch goes off ([speech](decisions/speech.md)).
+It reads aloud the primary's finished reply to what the captain typed, once the reply is on screen and only while the captain is present ([speaking-finished-replies](decisions/speaking-finished-replies.md)).
+
+```yaml
+# config/personal.yaml
+speech:
+  enabled: true
+  speaks: typed-turns   # or every-turn, which reads wake turns too
+```
+
+`edi speech show` says whether speech is on, which replies it reads, and its state: off, idle, speaking or error with its cause, which the sitrep page shows beside the presence too.
 
 ## Claude logins
 

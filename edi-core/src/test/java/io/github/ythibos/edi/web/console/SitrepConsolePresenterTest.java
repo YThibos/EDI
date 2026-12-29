@@ -50,6 +50,8 @@ import io.github.ythibos.edi.domain.plan.SliceStanding;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
+import io.github.ythibos.edi.domain.speech.SpeechCondition;
+import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
@@ -74,6 +76,7 @@ import io.github.ythibos.edi.testing.BoardRounds;
 import io.github.ythibos.edi.testing.ManualClock;
 import io.github.ythibos.edi.testing.PlanFixtures;
 import io.github.ythibos.edi.web.PresenterFixtures;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.SpeechShown;
 import tools.jackson.databind.json.JsonMapper;
 
 class SitrepConsolePresenterTest {
@@ -212,7 +215,7 @@ class SitrepConsolePresenterTest {
         List<TaskId> asked = new ArrayList<>();
 
         ConsoleSitrep sitrep = presenter.present(snapshot(waiting, settled, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), NOW,
-                ManualClock.UTC, "laptop", CaptainAddress.DEFAULT, Presence.presentSince(NOW), _ -> Map.of(), tasks -> {
+                ManualClock.UTC, "laptop", CaptainAddress.DEFAULT, Presence.presentSince(NOW), SpeechState.off(NOW), _ -> Map.of(), tasks -> {
                     asked.addAll(tasks);
                     return Map.of(lamp.id(), note);
                 });
@@ -381,7 +384,7 @@ class SitrepConsolePresenterTest {
         List<Task> asked = new ArrayList<>();
 
         ConsoleSitrep sitrep = presenter.present(snapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(new OngoingTask(horn, null, null, null, null)), List.of(), List.of(), List.of(), List.of(),
-                List.of(), List.of()), NOW, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT, Presence.presentSince(NOW), tasks -> {
+                List.of(), List.of()), NOW, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT, Presence.presentSince(NOW), SpeechState.off(NOW), tasks -> {
                     asked.addAll(tasks);
                     return Map.of(horn.id(), hornLinks);
                 }, _ -> Map.of());
@@ -397,7 +400,22 @@ class SitrepConsolePresenterTest {
         String json = new JsonMapper().writeValueAsString(sitrep);
 
         assertThat(json).contains("\"schema\":\"edi-sitrep.v1\"", "\"generated\":\"2026-10-15T10:30:00Z\"", "\"zone\":\"UTC\"", "\"number\":\"D58\"",
-                "\"recommended\":{\"key\":\"A\",\"why\":\"it is enough\"}", "\"boards\":[]", "\"reviews\":[]", "\"workerQuestions\":[]", "\"landedTotal\":0", "\"chartedTotal\":0");
+                "\"recommended\":{\"key\":\"A\",\"why\":\"it is enough\"}", "\"boards\":[]", "\"reviews\":[]", "\"workerQuestions\":[]", "\"landedTotal\":0", "\"chartedTotal\":0",
+                "\"speech\":{\"state\":\"off\",\"since\":\"2026-10-15T10:30:00Z\",\"words\":\"\"}");
+    }
+
+    @Test
+    void showsASpeechErrorWithItsCauseSinceTheCoreSawIt() {
+        SpeechState failed = new SpeechState(SpeechCondition.ERROR, PresenterFixtures.AT, "the speech program is not installed at /opt/edi/edi-speech");
+        SpeechState dropped = new SpeechState(SpeechCondition.DROPPED, NOW, "the reply was not ready within PT10S");
+
+        ConsoleSitrep failing = presenter.present(snapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of()), NOW, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT, Presence.presentSince(NOW), failed, _ -> Map.of(), _ -> Map.of());
+        ConsoleSitrep idle = presenter.present(snapshot(NOTHING_WAITING, DealtWith.NOTHING, List.of(), List.of(), List.of(), List.of(), List.of(),
+                List.of(), List.of()), NOW, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT, Presence.presentSince(NOW), dropped, _ -> Map.of(), _ -> Map.of());
+
+        assertThat(failing.speech()).isEqualTo(new SpeechShown("error", PresenterFixtures.AT, "the speech program is not installed at /opt/edi/edi-speech"));
+        assertThat(idle.speech()).isEqualTo(new SpeechShown("idle", NOW, "the reply was not ready within PT10S"));
     }
 
     @Test
@@ -512,7 +530,7 @@ class SitrepConsolePresenterTest {
     }
 
     private ConsoleSitrep presented(FleetSnapshot fleet) {
-        return presenter.present(fleet, NOW, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT, Presence.presentSince(NOW), _ -> Map.of(), _ -> Map.of());
+        return presenter.present(fleet, NOW, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT, Presence.presentSince(NOW), SpeechState.off(NOW), _ -> Map.of(), _ -> Map.of());
     }
 
     private static Task ship(String id, String title) {

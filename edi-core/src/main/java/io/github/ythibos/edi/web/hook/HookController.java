@@ -20,6 +20,7 @@ import io.github.ythibos.edi.application.primary.OpenTheSitrepAtSessionStart;
 import io.github.ythibos.edi.application.primary.PrimaryHooks;
 import io.github.ythibos.edi.application.primary.SessionStartDigest;
 import io.github.ythibos.edi.application.primary.SessionStartDigestQuery;
+import io.github.ythibos.edi.application.speech.SpeakFinishedReplies;
 import io.github.ythibos.edi.application.validation.ReportReview;
 import io.github.ythibos.edi.application.worker.GuardToolCall;
 import io.github.ythibos.edi.application.worker.HookAnswer;
@@ -30,6 +31,7 @@ import io.github.ythibos.edi.domain.primary.LaunchOrigin;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.SessionStart;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
+import io.github.ythibos.edi.domain.primary.TurnStop;
 import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.worker.WorkerId;
@@ -61,11 +63,13 @@ class HookController {
     private final SessionStartDigestQuery digests;
     private final SessionStartDigestText digestText;
     private final UndeliveredAnswersQuery undeliveredAnswers;
+    private final SpeakFinishedReplies replies;
+    private final AfterTheAnswer afterTheAnswer;
     private final JsonMapper json;
 
     HookController(WorkerHooks workerHooks, ReportReview reviews, PrimaryHooks primaryHooks, GuardToolCall guard, MessageNotes notes,
-            OpenTheSitrepAtSessionStart sitrep,
-            SessionStartDigestQuery digests, SessionStartDigestText digestText, UndeliveredAnswersQuery undeliveredAnswers, JsonMapper json) {
+            OpenTheSitrepAtSessionStart sitrep, SessionStartDigestQuery digests, SessionStartDigestText digestText,
+            UndeliveredAnswersQuery undeliveredAnswers, SpeakFinishedReplies replies, AfterTheAnswer afterTheAnswer, JsonMapper json) {
         this.workerHooks = workerHooks;
         this.reviews = reviews;
         this.primaryHooks = primaryHooks;
@@ -75,6 +79,8 @@ class HookController {
         this.digests = digests;
         this.digestText = digestText;
         this.undeliveredAnswers = undeliveredAnswers;
+        this.replies = replies;
+        this.afterTheAnswer = afterTheAnswer;
         this.json = json;
     }
 
@@ -88,7 +94,7 @@ class HookController {
             case Caller.WorkerCaller worker -> rendered(workerHook(hook, worker.worker(), payload));
             case Caller.ReviewerCaller reviewer -> rendered(reviewerHook(hook, reviewer.validation(), payload));
             case Caller.Primary _, Caller.Standby _ -> primaryHook(hook, payload,
-                    new PrimaryCall(claudePid, projectDirectory, ConsoleAddress.servedTo(request), originOf(launch)));
+                    new PrimaryCall(claudePid, projectDirectory, ConsoleAddress.servedTo(request), originOf(launch), request));
             case Caller.Terminal terminal -> rendered(guardedOutsideThePrimarySession(hook, payload, terminal));
             case Caller.Captain _ -> throw new NotPermitted("Hooks come from Claude Code sessions, never from the console.");
         };
@@ -128,10 +134,10 @@ class HookController {
         return switch (hook) {
             case SESSION_START -> sessionStarted(sessionIn(payload), projectDirectoryOf(call.projectDirectory(), payload), call.claudePid(), sourceOf(payload),
                     call.origin(), call.console());
-            case USER_PROMPT_SUBMIT -> promptSubmitted(sessionIn(payload), payload.path("prompt").asString(""));
+            case USER_PROMPT_SUBMIT -> promptSubmitted(sessionIn(payload), payload.path("prompt").asString(""), call.request());
             case PRE_TOOL_USE -> rendered(guard.checkForPrimary(toolCallIn(payload), callingSessionIn(payload)));
             case POST_TOOL_USE -> rendered(toolUsed(sessionIn(payload), payload));
-            case STOP -> rendered(turnEnded(sessionIn(payload), new Reply(textIn(payload, "last_assistant_message"))));
+            case STOP -> rendered(turnStopped(sessionIn(payload), new Reply(textIn(payload, "last_assistant_message")), call.request()));
             case STOP_FAILURE -> rendered(primaryHooks.stopFailed(sessionIn(payload), textIn(payload, "transcript_path")));
             case NOTIFICATION -> rendered(primaryHooks.notified(sessionIn(payload), textIn(payload, "notification_type")));
             case SESSION_END -> rendered(primaryHooks.sessionEnded(sessionIn(payload)));
@@ -146,15 +152,21 @@ class HookController {
         return asJson(additionalContext(HookEvent.SESSION_START, digestText.text(told)));
     }
 
-    private ResponseEntity<String> promptSubmitted(UUID session, String prompt) {
+    private ResponseEntity<String> promptSubmitted(UUID session, String prompt, HttpServletRequest request) {
         primaryHooks.promptSubmitted(session, prompt);
+        afterTheAnswer.hand(request, () -> replies.messageArrived(prompt));
         return notes.forTheCaptainsMessage(session, prompt)
                 .map(lines -> asJson(additionalContext(HookEvent.USER_PROMPT_SUBMIT, lines)))
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
-    private HookAnswer turnEnded(UUID session, Reply reply) {
-        TurnEnd end = primaryHooks.stopping(session, reply);
+    private HookAnswer turnStopped(UUID session, Reply reply, HttpServletRequest request) {
+        TurnStop stop = primaryHooks.stopping(session, reply);
+        afterTheAnswer.hand(request, () -> replies.turnStopped(stop));
+        return answerTo(stop.end());
+    }
+
+    private HookAnswer answerTo(TurnEnd end) {
         return switch (end) {
             case ENDS -> HookAnswer.PROCEED;
             case CARRIES_THE_ANSWERS -> HookAnswer.blockTheStop(end.instruction() + "\n" + UndeliveredAnswerText.lines(undeliveredAnswers.waiting()));
@@ -250,6 +262,6 @@ class HookController {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(output));
     }
 
-    private record PrimaryCall(Long claudePid, String projectDirectory, URI console, LaunchOrigin origin) {
+    private record PrimaryCall(Long claudePid, String projectDirectory, URI console, LaunchOrigin origin, HttpServletRequest request) {
     }
 }

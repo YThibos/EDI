@@ -4,8 +4,8 @@ import picocli.CommandLine.Command;
 
 @Command(
         name = "speech",
-        description = "Checks what speech needs on this machine.",
+        description = "Switches speech on or off, shows it, and checks what it needs on this machine.",
         synopsisSubcommandLabel = "COMMAND",
-        subcommands = SpeechCheckCommand.class)
+        subcommands = {SpeechOnCommand.class, SpeechOffCommand.class, SpeechShowCommand.class, SpeechCheckCommand.class})
 final class SpeechCommand extends CommandGroup {
 }

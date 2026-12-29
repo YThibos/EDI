@@ -28,6 +28,10 @@ public enum TurnEnd {
         return this != ENDS;
     }
 
+    public boolean rewritesTheReply() {
+        return this == LAYS_OUT_THE_REPLY;
+    }
+
     public String instruction() {
         return instruction;
     }

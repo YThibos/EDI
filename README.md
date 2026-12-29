@@ -74,6 +74,8 @@ edi console                # open the EDI console in the browser, signed in, fro
 edi health                 # check that the core answers and the primary's wake stream is live, and see which user workers launch as
 edi health --metrics       # add the core's own latencies and memory over the last week
 edi rules                  # how often each rule fired over the last week, and which never did
+edi speech on              # read the primary's finished replies to what you typed aloud, from the next reply; edi speech off ends it
+edi speech show            # whether speech is on, and its state: off, idle, speaking or error with its cause
 edi speech check           # which speech files are ready, missing or damaged, and whether the PulseAudio client is installed
 edi down                   # stop the core when no worker runs
 edi update                 # pull the repository, build, test and install it, restart the core, re-read the anchor

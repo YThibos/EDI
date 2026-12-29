@@ -10,4 +10,8 @@ public interface Speech {
     void stop();
 
     SpeechState state();
+
+    SpeechState lastKnownState();
+
+    void switched();
 }

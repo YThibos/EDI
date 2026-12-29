@@ -337,7 +337,7 @@ class BeyondTheInvariantsTest {
         home.primaryHooks().promptSubmitted(session, "<task-notification><status>completed</status></task-notification>");
         home.raiseDecision().raise(TaskReference.parse("fit-lamp"), Cards.card("Which lamp?"), Actor.PRIMARY);
         home.waitForWakes().heard(session, new StreamPoll(UUID.randomUUID(), home.processes().ownId(), true, List.of(), false));
-        TurnEnd quietStop = home.primaryHooks().stopping(session, new Reply("The lamp burns."));
+        TurnEnd quietStop = home.primaryHooks().stopping(session, new Reply("The lamp burns.")).end();
         home.eventFollowers().followTheLog();
         home.eventFollowers().followTheLog();
         Presence afterAMonth = followedAfter(home, Duration.ofDays(30));

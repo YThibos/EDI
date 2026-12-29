@@ -199,6 +199,23 @@ class ClaudeLayerCommandsTest {
     }
 
     @Test
+    void switchesAndShowsSpeechThroughTheCore() {
+        edi("", "speech", "on");
+        StubCore.Request on = core.received();
+        edi("", "speech", "off");
+        StubCore.Request off = core.received();
+        edi("", "speech", "show");
+        StubCore.Request shown = core.received();
+
+        assertThat(on.method()).isEqualTo("POST");
+        assertThat(on.target()).isEqualTo("/api/speech");
+        assertThat(on.body()).isEqualTo("{\"to\":\"on\"}");
+        assertThat(off.body()).isEqualTo("{\"to\":\"off\"}");
+        assertThat(shown.method()).isEqualTo("GET");
+        assertThat(shown.target()).isEqualTo("/api/speech");
+    }
+
+    @Test
     void showsAndSetsThePresence() {
         edi("", "presence");
         StubCore.Request shown = core.received();

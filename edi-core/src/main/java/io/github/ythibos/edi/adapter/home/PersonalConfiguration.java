@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
 
 import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
@@ -19,6 +20,8 @@ import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.home.PersonalitySection.Content;
 import io.github.ythibos.edi.domain.personality.CaptainsExamples;
 import io.github.ythibos.edi.domain.personality.CaptainsPersonality;
+import io.github.ythibos.edi.domain.speech.SpeechSettings;
+import io.github.ythibos.edi.domain.speech.SpokenTurns;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -29,6 +32,9 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 @RegisterReflectionForBinding({PersonalConfiguration.PersonalDocument.class, PersonalConfiguration.IdentitySection.class,
     PersonalConfiguration.PresenceSection.class, PersonalConfiguration.SpeechSection.class})
 public class PersonalConfiguration {
+
+    private static final String SPEECH = "speech";
+    private static final String ENABLED = "enabled";
 
     private final Path file;
     private final YAMLMapper yaml = new YAMLMapper();
@@ -61,8 +67,13 @@ public class PersonalConfiguration {
         return personalityIn(document());
     }
 
-    public boolean speechIsOn() {
-        return Boolean.TRUE.equals(document().speech().enabled());
+    public SpeechSettings speech() {
+        SpeechSection speech = document().speech();
+        try {
+            return new SpeechSettings(Boolean.TRUE.equals(speech.enabled()), spokenTurnsOf(speech.speaks()));
+        } catch (IllegalArgumentException invalid) {
+            throw new InvalidConfiguration(file, invalid.getMessage());
+        }
     }
 
     public CaptainsExamples examples() {
@@ -70,11 +81,16 @@ public class PersonalConfiguration {
     }
 
     public void choose(CaptainsPersonality personality) {
-        write(new Content(personality, examples()));
+        writePersonality(new Content(personality, examples()));
     }
 
     public void keep(CaptainsExamples examples) {
-        write(new Content(personality(), examples));
+        writePersonality(new Content(personality(), examples));
+    }
+
+    public void switchSpeech(boolean on) {
+        ObjectNode section = speechSectionSwitched(on);
+        write(new SectionChange(SPEECH, Optional.of(section), edited -> section.equals(yaml.readTree(edited).get(SPEECH))));
     }
 
     public String contentAddressing(CaptainAddress address) {
@@ -93,6 +109,10 @@ public class PersonalConfiguration {
         return written == null ? absent : Duration.parse(written.strip());
     }
 
+    private static SpokenTurns spokenTurnsOf(String written) {
+        return written == null ? SpokenTurns.UNNAMED : SpokenTurns.named(written.strip());
+    }
+
     private CaptainsPersonality personalityIn(PersonalDocument document) {
         try {
             return PersonalitySection.personalityIn(document.personality());
@@ -109,34 +129,48 @@ public class PersonalConfiguration {
         }
     }
 
-    private void write(Content content) {
-        String section = sectionWriting(content);
-        String written = ConfigurationFile.contentOf(file).map(existing -> writingIn(existing, section, content)).orElse(section);
+    private void writePersonality(Content content) {
+        write(new SectionChange(PersonalitySection.NAME, PersonalitySection.sectionOf(content, ConfigurationYaml.writer()),
+                edited -> contentIn(yaml.readValue(edited, PersonalDocument.class)).equals(content)));
+    }
+
+    private Content contentIn(PersonalDocument document) {
+        return new Content(personalityIn(document), examplesIn(document));
+    }
+
+    private ObjectNode speechSectionSwitched(boolean on) {
+        document();
+        JsonNode written = ConfigurationFile.contentOf(file).map(yaml::readTree).map(configuration -> configuration.get(SPEECH)).orElse(null);
+        ObjectNode section = written instanceof ObjectNode mapping ? mapping.deepCopy() : yaml.createObjectNode();
+        return section.put(ENABLED, on);
+    }
+
+    private void write(SectionChange change) {
+        String section = sectionWriting(change);
+        String written = ConfigurationFile.contentOf(file).map(existing -> writingIn(existing, section, change)).orElse(section);
         ConfigurationFile.replace(file, written);
     }
 
-    private String sectionWriting(Content content) {
+    private static String sectionWriting(SectionChange change) {
         YAMLMapper writer = ConfigurationYaml.writer();
         ObjectNode configuration = writer.createObjectNode();
-        return PersonalitySection.sectionOf(content, writer)
-                .map(section -> writer.writeValueAsString(configuration.set(PersonalitySection.NAME, section)))
-                .orElse("");
+        return change.section().map(section -> writer.writeValueAsString(configuration.set(change.name(), section))).orElse("");
     }
 
-    private String writingIn(String written, String section, Content content) {
-        return withTheSectionIn(written, section)
-                .filter(edited -> readsAsTheConfigurationHolding(edited, written, content))
-                .orElseGet(() -> rendered(written, content));
+    private String writingIn(String written, String section, SectionChange change) {
+        return withTheSectionIn(written, change.name(), section)
+                .filter(edited -> readsAsTheConfigurationHolding(edited, written, change))
+                .orElseGet(() -> rendered(written, change));
     }
 
-    private static Optional<String> withTheSectionIn(String written, String section) {
+    private static Optional<String> withTheSectionIn(String written, String name, String section) {
         List<String> lines = new ArrayList<>(written.lines().toList());
-        List<Integer> mentions = IntStream.range(0, lines.size()).filter(line -> lines.get(line).startsWith(PersonalitySection.NAME + ":")).boxed().toList();
+        List<Integer> mentions = IntStream.range(0, lines.size()).filter(line -> lines.get(line).startsWith(name + ":")).boxed().toList();
         if (mentions.isEmpty()) {
             return Optional.of(written + (written.endsWith("\n") ? "" : "\n") + section);
         }
         int start = mentions.getFirst();
-        if (mentions.size() > 1 || !lines.get(start).stripTrailing().equals(PersonalitySection.NAME + ":")) {
+        if (mentions.size() > 1 || !lines.get(start).stripTrailing().equals(name + ":")) {
             return Optional.empty();
         }
         lines.subList(start, endOfTheSection(lines, start)).clear();
@@ -155,29 +189,26 @@ public class PersonalConfiguration {
         return end;
     }
 
-    private boolean readsAsTheConfigurationHolding(String edited, String written, Content content) {
+    private boolean readsAsTheConfigurationHolding(String edited, String written, SectionChange change) {
         try {
-            PersonalDocument document = yaml.readValue(edited, PersonalDocument.class);
-            return new Content(personalityIn(document), examplesIn(document)).equals(content)
-                    && withoutTheSection(edited).equals(withoutTheSection(written));
+            return change.holdsTheSection().test(edited) && withoutTheSection(edited, change.name()).equals(withoutTheSection(written, change.name()));
         } catch (JacksonException | InvalidConfiguration unreadable) {
             return false;
         }
     }
 
-    private JsonNode withoutTheSection(String content) {
+    private JsonNode withoutTheSection(String content, String name) {
         JsonNode configuration = yaml.readTree(content);
         if (configuration instanceof ObjectNode object) {
-            object.remove(PersonalitySection.NAME);
+            object.remove(name);
         }
         return configuration;
     }
 
-    private String rendered(String written, Content content) {
+    private String rendered(String written, SectionChange change) {
         YAMLMapper writer = ConfigurationYaml.writer();
         ObjectNode configuration = (ObjectNode) yaml.readTree(written);
-        PersonalitySection.sectionOf(content, writer).ifPresentOrElse(section -> configuration.set(PersonalitySection.NAME, section),
-                () -> configuration.remove(PersonalitySection.NAME));
+        change.section().ifPresentOrElse(section -> configuration.set(change.name(), section), () -> configuration.remove(change.name()));
         return writer.writeValueAsString(configuration);
     }
 
@@ -197,12 +228,15 @@ public class PersonalConfiguration {
         PersonalDocument {
             identity = Objects.requireNonNullElse(identity, new IdentitySection(null));
             presence = Objects.requireNonNullElse(presence, new PresenceSection(null, null, null));
-            speech = Objects.requireNonNullElse(speech, new SpeechSection(null));
+            speech = Objects.requireNonNullElse(speech, new SpeechSection(null, null));
         }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record SpeechSection(Boolean enabled) {
+    record SpeechSection(Boolean enabled, String speaks) {
+    }
+
+    private record SectionChange(String name, Optional<ObjectNode> section, Predicate<String> holdsTheSection) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.BlockingQueue;
@@ -38,6 +39,7 @@ import io.github.ythibos.edi.adapter.process.ProcessTable;
 import io.github.ythibos.edi.domain.speech.SpeechCondition;
 import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.speech.SpokenReply;
+import io.github.ythibos.edi.testing.CapturedLogs;
 import io.github.ythibos.edi.testing.ManualClock;
 import io.github.ythibos.edi.testing.Patience;
 import io.github.ythibos.edi.testing.StandInScripts;
@@ -53,6 +55,9 @@ class LocalSpeechProgramTest {
             nice > "$2/started-at-niceness"
             while read -r _; do :; done
             """;
+    private static final String SPEAKING = "{\"state\":\"speaking\",\"words\":\"\",\"spoken\":0}";
+    private static final String STATE_ASKED = "{\"command\":\"state\"}";
+    private static final String LAMP_LIT = "The lamp is lit.";
     private static final String CRASHES = """
             #!/bin/sh
             printf '%s\\n' "$*" >> "$2/started-with"
@@ -68,6 +73,7 @@ class LocalSpeechProgramTest {
     private final ManualClock clock = new ManualClock(MORNING);
     private final ExternalPrograms programs = new ExternalPrograms();
     private final ProcessTable processTable = new ProcessTable();
+    private final List<Object> published = new ArrayList<>();
     private EdiHome home;
     private SpeechConnection connection;
     private LocalSpeechProgram speech;
@@ -117,7 +123,7 @@ class LocalSpeechProgramTest {
         speech = speechRunning(LISTENS_UNTIL_THE_CORE_LETS_GO);
         switchSpeech(true);
         speech.keepToTheSwitch();
-        try (StandInSocket program = StandInSocket.answering(home.speechSocket(), "{\"state\":\"speaking\",\"words\":\"\",\"spoken\":0}")) {
+        try (StandInSocket program = StandInSocket.answering(home.speechSocket(), SPEAKING)) {
             speech.speak(new SpokenReply("The build is green. Two workers wait."));
             speech.stop();
             SpeechState state = speech.state();
@@ -191,6 +197,67 @@ class LocalSpeechProgramTest {
     }
 
     @Test
+    void startsTheProgramAgainWhenSpeechIsSwitchedOnOnceMoreAfterItGaveUp() throws IOException, InterruptedException {
+        speech = speechRunning(CRASHES);
+        switchSpeech(true);
+        crashOnce();
+        clock.advance(Duration.ofMinutes(1));
+        crashOnce();
+        clock.advance(Duration.ofMinutes(1));
+        crashOnce();
+        StandInScripts.installed(root.resolve("bin/edi-speech"), LISTENS_UNTIL_THE_CORE_LETS_GO);
+        clock.advance(Duration.ofHours(1));
+        speech.keepToTheSwitch();
+        SpeechCondition afterTheRound = speech.state().condition();
+
+        speech.switched();
+
+        assertThat(afterTheRound).isEqualTo(SpeechCondition.ERROR);
+        assertThat(speech.state().condition()).isEqualTo(SpeechCondition.STARTING);
+        ProcessHandle restarted = theStandIn().orElseThrow();
+        speech.coreStopping();
+        assertThat(TestProcesses.awaitExit(restarted)).isTrue();
+    }
+
+    @Test
+    void handsATextSentWhileTheProgramLoadsOverAtItsFirstAnswer() throws IOException {
+        speakWhileTheProgramLoads();
+
+        assertThat(requestsOfTheFirstAnswer()).containsExactly(STATE_ASKED, "{\"command\":\"speak\",\"text\":\"The lamp is lit.\"}");
+    }
+
+    @Test
+    void dropsATextThatWaitedLongerThanTheMachineAllowsForTheProgramsFirstAnswer() throws IOException {
+        Files.writeString(root.resolve("config/machine.yaml"), "speech:\n  staleAfter: PT20S\n");
+        speakWhileTheProgramLoads();
+
+        clock.advance(Duration.ofSeconds(21));
+
+        assertThat(requestsOfTheFirstAnswer()).containsExactly(STATE_ASKED);
+    }
+
+    @Test
+    void dropsATextSentWhileTheProgramLoadsWhenTheCaptainTypesAMessage() throws IOException {
+        speakWhileTheProgramLoads();
+
+        speech.stop();
+
+        assertThat(requestsOfTheFirstAnswer()).containsExactly(STATE_ASKED);
+    }
+
+    @Test
+    void dropsATextSentWhileTheProgramLoadsWhenSpeechIsSwitchedOff() throws IOException {
+        speakWhileTheProgramLoads();
+
+        switchSpeech(false);
+        speech.switched();
+        switchSpeech(true);
+        speech.switched();
+
+        assertThat(requestsOfTheFirstAnswer()).containsExactly(STATE_ASKED);
+    }
+
+    @Test
     void startsTheFailureCountAgainWhenARoundSeesATextSpokenToItsEnd() throws IOException, InterruptedException {
         speech = speechRunning(CRASHES);
         switchSpeech(true);
@@ -201,7 +268,7 @@ class LocalSpeechProgramTest {
         clock.advance(Duration.ofMinutes(1));
         speech.keepToTheSwitch();
         ProcessHandle standIn = theStandIn().orElseThrow();
-        try (StandInSocket _ = StandInSocket.answering(home.speechSocket(), "{\"state\":\"speaking\",\"words\":\"\",\"spoken\":0}")) {
+        try (StandInSocket _ = StandInSocket.answering(home.speechSocket(), SPEAKING)) {
             speech.keepToTheSwitch();
         }
         try (StandInSocket _ = StandInSocket.answering(home.speechSocket(), "{\"state\":\"idle\",\"words\":\"\",\"spoken\":1}")) {
@@ -232,7 +299,7 @@ class LocalSpeechProgramTest {
     @Test
     void saysSoWhenTheProgramIsNotInstalledAndNeverFailsItsCaller() throws IOException {
         speech = new LocalSpeechProgram(new PersonalConfiguration(home), new MachineProfile(home), programs, processTable, connection, clock, home,
-                root.resolve("bin/edi-speech").toString());
+                published::add, root.resolve("bin/edi-speech").toString());
         switchSpeech(true);
 
         speech.keepToTheSwitch();
@@ -243,10 +310,41 @@ class LocalSpeechProgramTest {
         assertThatNoException().isThrownBy(speech::stop);
     }
 
+    @Test
+    void recordsAFailureOnceWithItsCauseAndAnnouncesEachChangeOfState() throws IOException {
+        speech = new LocalSpeechProgram(new PersonalConfiguration(home), new MachineProfile(home), programs, processTable, connection, clock, home,
+                published::add, root.resolve("bin/edi-speech").toString());
+        switchSpeech(true);
+
+        try (CapturedLogs logs = CapturedLogs.ofTheLoggersUnder(LocalSpeechProgram.class.getName())) {
+            speech.keepToTheSwitch();
+            speech.keepToTheSwitch();
+            speech.state();
+
+            assertThat(logs.lines()).filteredOn(line -> line.contains(root.toString())).singleElement().asString()
+                    .contains("Speech failed: the speech program is not installed at", "the speech program's log is " + home.speechLog());
+        }
+        assertThat(published).containsExactly(new SpeechChanged(SpeechCondition.ERROR));
+    }
+
     private LocalSpeechProgram speechRunning(String standIn) throws IOException {
         Path program = StandInScripts.installed(root.resolve("bin/edi-speech"), standIn);
         return new LocalSpeechProgram(new PersonalConfiguration(home), new MachineProfile(home), programs, processTable, connection, clock, home,
-                program.toString());
+                published::add, program.toString());
+    }
+
+    private void speakWhileTheProgramLoads() throws IOException {
+        speech = speechRunning(LISTENS_UNTIL_THE_CORE_LETS_GO);
+        switchSpeech(true);
+        speech.keepToTheSwitch();
+        speech.speak(new SpokenReply(LAMP_LIT));
+    }
+
+    private List<String> requestsOfTheFirstAnswer() throws IOException {
+        try (StandInSocket program = StandInSocket.answering(home.speechSocket(), SPEAKING)) {
+            speech.keepToTheSwitch();
+            return program.requests();
+        }
     }
 
     private void switchSpeech(boolean on) throws IOException {

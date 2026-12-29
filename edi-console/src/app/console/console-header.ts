@@ -1,7 +1,7 @@
 import { Component, computed, effect, input, output, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 
-import { PresenceChoice, PresenceShown } from './sitrep';
+import { PresenceChoice, PresenceShown, SpeechShown } from './sitrep';
 import { shipDay, shipTime } from './stardate';
 
 @Component({
@@ -16,6 +16,7 @@ export class ConsoleHeader {
   readonly zone = input<string | null>(null);
   readonly machine = input<string | null>(null);
   readonly presence = input<PresenceShown | null>(null);
+  readonly speech = input<SpeechShown | null>(null);
   readonly personalityOpen = input(false);
   readonly waiting = input(0);
   readonly landed = input(0);
@@ -32,6 +33,10 @@ export class ConsoleHeader {
       return null;
     }
     return presence.demo ? 'demo' : presence.mode;
+  });
+  protected readonly speaking = computed(() => {
+    const speech = this.speech();
+    return speech && speech.state !== 'off' ? speech : null;
   });
   protected readonly awayOffered = computed(() => this.mode() === 'present' || this.mode() === 'quiet');
   protected readonly awayOpen = signal(false);

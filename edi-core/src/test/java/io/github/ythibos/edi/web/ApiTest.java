@@ -1165,6 +1165,26 @@ class ApiTest {
     }
 
     @Test
+    void switchesSpeechInThePersonalConfigurationForThePrimaryAndToNoWorker() throws Exception {
+        HttpResponse<String> on = post("/api/speech", "{\"to\":\"on\"}", TEXT);
+        String switchedOn = Files.readString(home.resolve("config/personal.yaml"));
+        HttpResponse<String> off = post("/api/speech", "{\"to\":\"off\"}", TEXT);
+        HttpResponse<String> shown = get("/api/speech", TEXT);
+        HttpResponse<String> loud = post("/api/speech", "{\"to\":\"loud\"}", TEXT);
+        HttpResponse<String> byAWorker = send(as(workerTokenFor("api-speech-switch"), "/api/speech", TEXT).header("Content-Type", JSON)
+                .POST(BodyPublishers.ofString("{\"to\":\"on\"}")));
+
+        assertThat(on.statusCode()).isEqualTo(200);
+        assertThat(on.body()).startsWith("Speech: on, for the primary's replies to what the captain typed while the captain is present; error since ");
+        assertThat(switchedOn).contains("speech:\n  enabled: true\n");
+        assertThat(off.body()).isEqualTo("Speech: off.\n");
+        assertThat(shown.body()).isEqualTo("Speech: off.\n");
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).contains("speech:\n  enabled: false\n");
+        assertThat(loud.statusCode()).isEqualTo(400);
+        assertRefusal(byAWorker, 403, "edi speech on or off is the primary's to run; a worker reports through edi status and reads edi inbox.");
+    }
+
+    @Test
     void listsTheWorkersToThePrimaryAndToNoWorker() throws Exception {
         String worker = workerTokenFor("api-list");
 

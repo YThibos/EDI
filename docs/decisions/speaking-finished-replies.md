@@ -1,0 +1,62 @@
+# The primary's finished reply to a turn the captain typed is spoken after the Stop hook is answered, while the captain is present
+
+**Kind:** Design
+
+## Context
+
+EDI speaks its replies aloud through the `Speech` port and its program ([speech](speech.md)), in the words `SpokenReply` makes of a reply ([spoken-text](spoken-text.md)).
+The primary's Stop hook already hands the core the finished reply as `last_assistant_message`, and the core already knows whether the stop ends the turn, which session holds the primary role, whether the captain typed the turn, and his presence ([wakes-and-turn-end](wakes-and-turn-end.md), [primary-role](primary-role.md), [presence](presence.md)).
+Speech must never delay the text reply, nor speak a reply the primary is about to write again, nor talk to a captain who is in a meeting, away or presenting.
+
+## Decision
+
+The gate:
+
+- `SpeechSettings.speaksTheReplyOf` speaks a reply only when speech is on, the stop ends the turn (`TurnEnd.ENDS`) of the session that holds the primary role (`TurnStop.endsAReplyOfThePrimary`), the turn is one the spoken turns include, and the presence lets speech be heard (`Presence.hearsSpeechAt`: present, and no demo holding).
+- `speech.speaks` in `config/personal.yaml` names the turns spoken: `typed-turns`, the default, only the turns the captain typed (`PrimarySession.isInATurnTheCaptainTyped`), or `every-turn`, wake turns too (`SpokenTurns`).
+- The reply spoken is the turn's answer, `TurnStop.answer`: when a stop is held for a wait or for answers to carry (`STARTS_THE_WAIT`, `CARRIES_THE_ANSWERS`), the primary's next stop only closes the turn, so the turn keeps the first such held stop's reply as its answer (`PrimaryTurn.stopHeld`, stored as `primary_session.turn_answer`) and speaks it when the turn ends; a stop held to lay out headings (`LAYS_OUT_THE_REPLY`, `TurnEnd.rewritesTheReply`) is written again, so its reply is never kept and the reply written again is the one spoken or kept.
+- So a held stop, a standby session, a session the core does not know, a wake turn, quiet, away and a demo speak nothing; workers and reviewers answer their own hooks and never reach the gate, and a reply with no words left is spoken as nothing.
+
+After the answer:
+
+- `PrimaryHooks.stopping` returns the `TurnStop`, the turn's end with the session's standing, whether the captain typed the turn and the turn's answer, decided in the same transaction as the end.
+- `HookController` answers the Stop hook as before and hands `SpeakFinishedReplies.turnStopped` to `AfterTheAnswer`, a handler interceptor on `/api/hooks/**`, which flushes the answer in `afterCompletion` and only then runs the work on one virtual thread of its own, in the order it was handed.
+- `SpeakFinishedReplies` reads the switch, the presence and the clock there, makes the `SpokenReply` with the default cap, and hands it to `Speech.speak`, whose program stops the reply playing before it begins a new one.
+- Only a message the captain types or a new spoken reply stops the reply playing: the UserPromptSubmit hook hands `SpeakFinishedReplies.messageArrived` to `AfterTheAnswer` the same way, and a wake's message and a reply that is not spoken, such as a wake turn's or one in quiet, away or a demo, stop nothing, so news from a worker never cuts the answer the captain asked for.
+- This narrows the item's criterion that a new message or a new reply stops the one playing, by the captain's choice (D22).
+
+## Why
+
+The captain chose A.1 on the research board of EDI-418 and confirmed it on 23 December 2026: only the replies to what he typed are spoken, and every finished reply stays one configured value away.
+Deciding on the stop the core already receives needs no new hook and sees what a separate hook cannot: whether the stop is held, who holds the role, who typed the turn, and the presence.
+Handing the work over after the answer is flushed keeps the time the Stop hook takes to answer as it was, and keeps any failure of speech, including an unreadable switch, away from the text reply.
+One thread in order keeps a stop handed after a reply from overtaking it.
+
+## Alternatives rejected
+
+- Wake turns spoken too by default (A.2) - talk the captain did not ask for; it stays possible as `speech.speaks: every-turn`.
+- A second, asynchronous command hook on Stop (A.3) - it cannot see a held stop, so it would speak replies the primary then writes again.
+- Speaking lines as the reply streams (A.4) - it speaks text a held stop redoes, and tool calls mid-reply cut the audio.
+- Speaking the last reply of a turn held for a wait or for answers - it is the line that closes the turn, such as the start of the wake stream, and the answer to what the captain typed would never be heard.
+- Speaking the reply of a held stop at once - the turn has not ended, and a later stop could still be held to write it again.
+- Every new message and every new reply of the primary stopping the reading - news from a worker would cut the answer the captain asked for.
+- Starting speech on a thread from inside the controller - the speech could begin before the answer left the core.
+- Speaking in a demo - the captain is presenting to others.
+
+## Consequences
+
+- Good: the text reply is never later than before, and a failure of speech only shows in the speech state.
+- Good: each silent case is an acceptance test with a fake `Speech` (`SpeakFinishedRepliesTest`, `HookControllerTest`).
+- Bad: speech begins only when the whole turn ends, never while the reply is still being written.
+- Bad: a reply to a turn the captain typed keeps playing through a later wake turn's silent end, until the captain types or a spoken reply replaces it.
+
+## When to revisit
+
+When the captain wants wake turns, news from workers or a quiet meeting heard differently, or when the Stop hook carries the reply in another form.
+
+## How we got here
+
+- 23/12/2026: the captain chose A.1 on the research board of EDI-418: only the primary's replies to what he typed, while he is present.
+- 28/12/2026: the core speaks a finished reply after it has answered the Stop hook, through the `Speech` port (EDI-465).
+- 29/12/2026: a turn held for a wait or for answers keeps its first held reply as its answer and speaks that when it ends, instead of the closing line (EDI-465).
+- 29/12/2026: the captain chose that only a message the captain types or a new spoken reply stops the reading, and news from a worker never does (D22, EDI-465).

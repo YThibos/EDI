@@ -47,6 +47,7 @@ import io.github.ythibos.edi.domain.plan.PlanStandings;
 import io.github.ythibos.edi.domain.plan.SliceStanding;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.StatusState;
@@ -81,11 +82,13 @@ import io.github.ythibos.edi.web.console.ConsoleSitrep.Review;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.SettledBoard;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.SettledReview;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Slice;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.SpeechShown;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.StandingStill;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Step;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.WaitsOnShown;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Question;
 import io.github.ythibos.edi.web.presence.PresenceWords;
+import io.github.ythibos.edi.web.speech.SpeechWords;
 import io.github.ythibos.edi.web.text.BoardWords;
 import io.github.ythibos.edi.web.text.WaitingWords;
 import io.github.ythibos.edi.web.text.Words;
@@ -114,7 +117,7 @@ public class SitrepConsolePresenter {
     }
 
     public ConsoleSitrep present(FleetSnapshot fleet, Instant generated, ZoneId zone, String machine, CaptainAddress address, Presence presence,
-            Function<Collection<Task>, Map<TaskId, TaskLinks>> linksOf, Function<Collection<TaskId>, Map<TaskId, DeliveryNote>> notesOf) {
+            SpeechState speech, Function<Collection<Task>, Map<TaskId, TaskLinks>> linksOf, Function<Collection<TaskId>, Map<TaskId, DeliveryNote>> notesOf) {
         List<ChartedTask> chartedTasks = chartedTasksOf(fleet);
         List<Charted> charted = chartedTasks.stream().map(ChartedTask::row).toList();
         Map<TaskId, DeliveryNote> notes = notesOf.apply(reviewedTasks(fleet));
@@ -126,6 +129,7 @@ public class SitrepConsolePresenter {
                 machine,
                 address.word(),
                 presenceShown(presence, generated),
+                speechShown(speech),
                 limitStopOf(fleet.ongoing()),
                 fleet.waiting().decisions().stream().map(SitrepConsolePresenter::card).toList(),
                 fleet.waiting().boards().stream().map(SitrepConsolePresenter::board).toList(),
@@ -199,6 +203,10 @@ public class SitrepConsolePresenter {
 
     private PresenceShown presenceShown(Presence presence, Instant generated) {
         return new PresenceShown(presence.mode().word(), presence.demoHoldsAt(generated), presenceWords.of(presence));
+    }
+
+    private static SpeechShown speechShown(SpeechState speech) {
+        return new SpeechShown(SpeechWords.stateOf(speech), speech.since(), SpeechWords.wordsOf(speech));
     }
 
     private static List<ChartedTask> chartedTasksOf(FleetSnapshot fleet) {

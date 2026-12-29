@@ -29,6 +29,7 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.BaseBranch;
@@ -272,7 +273,7 @@ class ValidationOfRecordStagesTest {
     private ConsoleSitrep sitrep() {
         Instant now = home.clock().now();
         return PresenterFixtures.sitrepConsolePresenter().present(home.fleetSnapshot().snapshot(), now, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT,
-                Presence.presentSince(now), _ -> Map.of(), _ -> Map.of());
+                Presence.presentSince(now), SpeechState.off(now), _ -> Map.of(), _ -> Map.of());
     }
 
     private String taskShown() {

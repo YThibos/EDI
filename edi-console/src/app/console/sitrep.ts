@@ -5,6 +5,7 @@ export interface Sitrep {
   machine: string;
   address: string;
   presence: PresenceShown;
+  speech: SpeechShown;
   usageLimit: LimitStop | null;
   decisions: DecisionCard[];
   boards: WaitingBoard[];
@@ -45,6 +46,12 @@ export interface PresenceShown {
 }
 
 export type PresenceChoice = 'present' | 'quiet' | 'demo' | 'demo-off';
+
+export interface SpeechShown {
+  state: 'off' | 'idle' | 'speaking' | 'error';
+  since: string;
+  words: string;
+}
 
 export interface LimitStop {
   resetsAt: string | null;

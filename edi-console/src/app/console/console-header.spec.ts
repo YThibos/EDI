@@ -76,6 +76,27 @@ describe('ConsoleHeader', () => {
     expect(getComputedStyle(presenceBlock()).marginLeft).not.toBe('auto');
   });
 
+  it('shows speech beside the presence once it is on, an error with its cause, and nothing while it is off', async () => {
+    fixture.componentRef.setInput('presence', { mode: 'present', demo: false, words: 'present' });
+    fixture.componentRef.setInput('speech', { state: 'off', since: '2026-10-15T06:00:00Z', words: '' });
+    await fixture.whenStable();
+    const header: HTMLElement = fixture.nativeElement;
+    const off = header.querySelector('.sr-speech');
+
+    fixture.componentRef.setInput('speech', {
+      state: 'error',
+      since: '2026-10-15T06:00:00Z',
+      words: 'the speech program is not installed, so it is started again within a minute',
+    });
+    await fixture.whenStable();
+    const failed = header.querySelector('.sr-speech');
+
+    expect(off).toBeNull();
+    expect(failed?.textContent).toBe('speech error');
+    expect(failed?.classList).toContain('sr-speech--error');
+    expect(failed?.getAttribute('title')).toBe('the speech program is not installed, so it is started again within a minute');
+  });
+
   it('leaves the count out while nothing waits', async () => {
     await fixture.whenStable();
 

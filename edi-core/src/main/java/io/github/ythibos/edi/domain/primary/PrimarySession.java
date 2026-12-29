@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
+import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.worker.UsageLimit;
 
 public record PrimarySession(
@@ -44,8 +45,8 @@ public record PrimarySession(
                 prompt.isTypedByTheCaptain() ? at : typedAt, notification, notifiedAt, limit, limitReachedAt, endedAt, null);
     }
 
-    public PrimarySession stopBlocked() {
-        return withTurn(turn.stopBlocked());
+    public PrimarySession stopHeld(TurnEnd hold, Reply reply) {
+        return withTurn(turn.stopHeld(hold, reply));
     }
 
     public PrimarySession turnEnded() {
@@ -71,6 +72,10 @@ public record PrimarySession(
 
     public boolean isInATurnTheCaptainTyped() {
         return turn != null && typedAt != null && !typedAt.isBefore(turn.startedAt());
+    }
+
+    public Reply answerEndedBy(Reply last) {
+        return turn == null ? last : turn.answerEndedBy(last);
     }
 
     public boolean isEnded() {
