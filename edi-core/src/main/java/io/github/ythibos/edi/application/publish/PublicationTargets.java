@@ -67,8 +67,7 @@ public class PublicationTargets {
 
     Optional<WorkersCopy> copyAt(Path repository) {
         Path real = realPathOf(repository);
-        return projectWithACopyAt(real).map(registry::entryOf)
-                .map(project -> new WorkersCopy(project.projectClone(), real, new TaskId(real.getFileName().toString()), branchCheckedOutIn(real)));
+        return projectWithACopyAt(real).map(registry::entryOf).map(project -> copyMadeFor(project, real));
     }
 
     public OwnNames ownNamesOf(Path repository) {
@@ -88,6 +87,12 @@ public class PublicationTargets {
         }
         String project = everyCopy.relativize(real).getName(0).toString();
         return registry.entries().stream().map(entry -> entry.project().name()).filter(name -> name.value().equals(project)).findFirst();
+    }
+
+    private WorkersCopy copyMadeFor(ProjectEntry project, Path real) {
+        return workersRoot.copiesOf(project.project().name()).stream().map(PublicationTargets::realPathOf).filter(real::equals).findFirst()
+                .map(copy -> new WorkersCopy(project.projectClone(), copy, new TaskId(copy.getFileName().toString()), branchCheckedOutIn(copy)))
+                .orElseThrow(() -> new Refusal(Rule.CHECKABLE_TARGET, real + " holds no isolated copy, so there are no commits to check."));
     }
 
     private BranchName branchCheckedOutIn(Path copy) {

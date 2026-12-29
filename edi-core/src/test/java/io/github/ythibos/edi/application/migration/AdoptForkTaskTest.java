@@ -164,6 +164,20 @@ class AdoptForkTaskTest {
     }
 
     @Test
+    void refusesADirectoryInsideTheOldCopyAndLeavesTheCopyWhole() throws IOException {
+        Path oldHome = copyOfTheOldHome();
+        TestHome home = TestHome.in(directory.resolve("edi-home")).registering(REGISTRY);
+        Path oldCopy = directory.resolve("pool/lighthouse");
+        oldCopyWithUncommittedWork(home, oldHome, oldCopy);
+
+        assertThatThrownBy(() -> home.adoptForkTask().adopt(LANTERN, oldHome, LANTERN_BRANCH, oldCopy.resolve("lamps"), null, Actor.PRIMARY))
+                .isInstanceOf(Refusal.class)
+                .hasMessage(oldCopy.resolve("lamps") + " is a directory inside the copy " + oldCopy.toRealPath() + "; name the copy itself.");
+
+        assertThat(FixtureRepository.at(oldCopy).run("status", "--porcelain")).isEqualTo(UNCOMMITTED);
+    }
+
+    @Test
     void canTryAgainAfterAnOldCopyItCouldNotList() throws IOException {
         takesOverWholeOrNotAtAll(directory.resolve("pool/lighthouse"), "", "-wx--x--x");
     }

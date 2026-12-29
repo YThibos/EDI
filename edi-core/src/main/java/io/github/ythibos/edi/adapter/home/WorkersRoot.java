@@ -1,9 +1,13 @@
 package io.github.ythibos.edi.adapter.home;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -64,6 +68,18 @@ public class WorkersRoot {
 
     public Path copyOf(ProjectName project, TaskId task) {
         return copies().resolve(project.value()).resolve(task.value());
+    }
+
+    public List<Path> copiesOf(ProjectName project) {
+        Path copies = copies().resolve(project.value());
+        if (!Files.isDirectory(copies)) {
+            return List.of();
+        }
+        try (Stream<Path> made = Files.list(copies)) {
+            return made.toList();
+        } catch (IOException unlisted) {
+            throw new UncheckedIOException(unlisted);
+        }
     }
 
     public Path taskDirectories() {

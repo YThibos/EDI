@@ -141,6 +141,14 @@ class InternalVocabularyPushTest {
     }
 
     @Test
+    void refusesAPlaceAmongTheCopiesThatHoldsNone() throws IOException {
+        Path gone = copyOf("fit-lamp", "harness", "HRN-3").root().toRealPath().resolveSibling("tune-horn");
+
+        assertThatThrownBy(() -> PublishGuard.publishCheck(home.home().root(), home.workersRoot().directory().toString()).check(gone, OUTGOING)).isInstanceOf(Refusal.class)
+                .hasMessage(gone + " holds no isolated copy, so there are no commits to check.");
+    }
+
+    @Test
     void refusesARangeFromAnUpstreamTheBranchDoesNotFollow() throws IOException {
         FixtureRepository worktree = copyOf("fit-lamp", "harness", "HRN-3");
         worktree.run("branch", "--quiet", "--unset-upstream");

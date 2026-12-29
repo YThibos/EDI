@@ -94,7 +94,7 @@ public class AdoptForkTask {
         transcript.ifPresent(found -> sessions.carryInto(found, registered.copy()));
         transaction.executeWithoutResult(_ -> recordedAdoption(entry, from, branch, oldCopy, session, actor));
         return new AdoptedTask(id, branch, registered.copy(), headOf(project, entry.task(), branch, oldCopy, registered), oldCopy, registered.moved(),
-                registered.moved() && Files.exists(oldCopy, LinkOption.NOFOLLOW_LINKS), session);
+                registered.leavesTheOldCopy(), session);
     }
 
     private String headOf(ProjectEntry project, Task task, BranchName branch, Path oldCopy, RegisteredCopy registered) {
@@ -152,14 +152,14 @@ public class AdoptForkTask {
     private RegisteredCopy registeredCopyOf(ProjectEntry project, Task task, BranchName branch, Path oldCopy) {
         Path copy = workersRoot.copyOf(project.project().name(), task.id());
         if (movedEarlier(copy, oldCopy)) {
-            return new RegisteredCopy(prepared(project, task, branch), true);
+            return new RegisteredCopy(prepared(project, task, branch), true, false);
         }
         requireTheBranchIn(oldCopy, branch);
         if (!processes.workingIn(oldCopy).isEmpty()) {
             linkInPlace(copy, oldCopy);
-            return new RegisteredCopy(copy, false);
+            return new RegisteredCopy(copy, false, true);
         }
-        return new RegisteredCopy(moveUnderEdi(project, task, branch, oldCopy, copy), true);
+        return moveUnderEdi(project, task, branch, oldCopy, copy);
     }
 
     private void recordedAdoption(MigratedEntry entry, Path oldHome, BranchName branch, Path oldCopy, UUID session, Actor actor) {
@@ -197,6 +197,9 @@ public class AdoptForkTask {
         if (!git.isRepository(oldCopy)) {
             throw new Refusal(Rule.ADOPTABLE, oldCopy + " is not a git copy, so it holds no branch to take over.");
         }
+        if (!git.isTopLevel(oldCopy)) {
+            throw new Refusal(Rule.ADOPTABLE, oldCopy + " is a directory inside the copy " + git.topLevel(oldCopy) + "; name the copy itself.");
+        }
         if (git.gitDirectory(oldCopy).equals(git.commonDirectory(oldCopy))) {
             throw new Refusal(Rule.ADOPTABLE, oldCopy
                     + " is the primary directory of a clone, not an isolated copy; name the copy that holds the task's branch.");
@@ -220,16 +223,16 @@ public class AdoptForkTask {
         }
     }
 
-    private Path moveUnderEdi(ProjectEntry project, Task task, BranchName branch, Path oldCopy, Path copy) {
+    private RegisteredCopy moveUnderEdi(ProjectEntry project, Task task, BranchName branch, Path oldCopy, Path copy) {
         unlinkTheRegistrationOf(copy, oldCopy);
         requireNoCopyAt(copy);
         copies.requireAClone(project);
         requireNoOtherWorkOn(branch, project, oldCopy);
-        List<Path> files = workingFilesOf(oldCopy);
+        Path root = git.topLevel(oldCopy);
+        List<Path> files = workingFilesOf(root);
         copies.prepareWithoutFiles(project, task.id(), branch, baseOf(project, task), oldCopy);
         bringOver(files, copy);
-        deleteTheOldCopy(oldCopy, files);
-        return copy;
+        return new RegisteredCopy(copy, true, !isDeletedWhole(root, files));
     }
 
     private void keyedOnTheBranch(TaskId id, BranchName branch, Instant now, Actor actor) {
@@ -288,13 +291,15 @@ public class AdoptForkTask {
         }
     }
 
-    private static void deleteTheOldCopy(Path oldCopy, List<Path> files) {
+    private static boolean isDeletedWhole(Path oldCopy, List<Path> files) {
         try {
             Files.delete(oldCopy.resolve(GIT_LINK));
             files.forEach(FileTrees::delete);
             Files.delete(oldCopy);
+            return true;
         } catch (IOException | UncheckedIOException undeletable) {
             LOG.warn("The files of {} are all in the task's copy, but the old copy could not be deleted whole", oldCopy, undeletable);
+            return false;
         }
     }
 
@@ -306,6 +311,6 @@ public class AdoptForkTask {
         }
     }
 
-    private record RegisteredCopy(Path copy, boolean moved) {
+    private record RegisteredCopy(Path copy, boolean moved, boolean leavesTheOldCopy) {
     }
 }

@@ -55,6 +55,10 @@ public class Git {
         return Path.of(git(repository, "rev-parse", "--show-toplevel").strip());
     }
 
+    public boolean isTopLevel(Path directory) {
+        return git(directory, "rev-parse", "--show-prefix").isBlank();
+    }
+
     public Path gitDirectory(Path repository) {
         return Path.of(git(repository, "rev-parse", "--absolute-git-dir").strip());
     }
