@@ -37,6 +37,7 @@ final class ExchangeFixture {
         Path bare = directory.resolve("exchange.git");
         seed.run("clone", "--quiet", "--bare", seed.root().toString(), bare.toString());
         FixtureRepository exchange = FixtureRepository.at(bare);
+        exchange.run("symbolic-ref", "HEAD", "refs/heads/main");
         FixtureRepository other = exchange.clonedInto(directory.resolve("laptop-clone")).switchTo(OTHER);
         FixtureRepository own = exchange.clonedInto(directory.resolve("desktop-clone")).switchTo(OWN);
         return new ExchangeFixture(directory, exchange, other, own).withAnIsolatedCommitter();
@@ -55,10 +56,29 @@ final class ExchangeFixture {
     }
 
     ExchangeFixture sends(String name, String to, boolean wantsAReply) throws IOException {
-        other.write("messages/" + name, "---\nfrom: " + OTHER + "\nto: " + to + "\nsent: 2026-12-22T19:35:00Z\nanswers: -\nneeds-reply: "
-                + (wantsAReply ? "yes" : "no") + "\nfiles: -\n---\nThe lamp in the hall is fitted; the bell waits for its rope.\n")
-                .commit("Send " + name)
-                .run("push", "--quiet", "origin", OTHER);
+        other.write("messages/" + name, message(OTHER, to, wantsAReply)).commit("Send " + name).run("push", "--quiet", "origin", OTHER);
+        return this;
+    }
+
+    ExchangeFixture opensBranch(String branch, String from) throws IOException {
+        other.run("branch", branch, from);
+        other.run("push", "--quiet", "origin", branch);
+        return this;
+    }
+
+    ExchangeFixture leavesOn(String branch, String name) throws IOException {
+        other.switchTo(branch).write("messages/" + name, message(branch, OWN, true)).commit("Leave " + name).run("push", "--quiet", "origin", branch);
+        other.switchTo(OTHER);
+        return this;
+    }
+
+    ExchangeFixture withdraws(String name) throws IOException {
+        other.remove("messages/" + name).commit("Withdraw " + name).run("push", "--quiet", "origin", OTHER);
+        return this;
+    }
+
+    ExchangeFixture forgetsTheDefaultBranch() throws IOException {
+        own.configure("remote.origin.followRemoteHEAD", "never").run("remote", "set-head", "origin", "--delete");
         return this;
     }
 
@@ -66,6 +86,21 @@ final class ExchangeFixture {
         own.run("pull", "--quiet", "--ff-only", "origin", OWN);
         Files.writeString(own.root().resolve("read.txt"), name + "\n", StandardOpenOption.APPEND);
         own.commit("Confirm " + name).run("push", "--quiet", "origin", OWN);
+        return this;
+    }
+
+    ExchangeFixture sendsFromTheOwnCheckout(String name) throws IOException {
+        own.write("messages/" + name, message(OWN, OTHER, false)).commit("Send " + name).run("push", "--quiet", "origin", OWN);
+        return this;
+    }
+
+    ExchangeFixture changesReadTxtWithoutCommitting() throws IOException {
+        Files.writeString(own.root().resolve("read.txt"), "half a name\n", StandardOpenOption.APPEND);
+        return this;
+    }
+
+    ExchangeFixture switchesTheOwnCheckoutTo(String branch) throws IOException {
+        own.switchTo(branch);
         return this;
     }
 
@@ -103,6 +138,23 @@ final class ExchangeFixture {
 
     String parentOnTheExchange(String branch) throws IOException {
         return exchange.run("rev-parse", branch + "^").strip();
+    }
+
+    String ownBranchInTheClone() throws IOException {
+        return own.run("rev-parse", OWN).strip();
+    }
+
+    String readListInTheOwnCheckout() throws IOException {
+        return Files.readString(own.root().resolve("read.txt"));
+    }
+
+    String uncommittedInTheOwnCheckout() throws IOException {
+        return own.run("status", "--porcelain", "--untracked-files=all");
+    }
+
+    private static String message(String from, String to, boolean wantsAReply) {
+        return "---\nfrom: " + from + "\nto: " + to + "\nsent: 2026-12-22T19:35:00Z\nanswers: -\nneeds-reply: " + (wantsAReply ? "yes" : "no")
+                + "\nfiles: -\n---\nThe lamp in the hall is fitted; the bell waits for its rope.\n";
     }
 
     private ExchangeFixture withAnIsolatedCommitter() throws IOException {

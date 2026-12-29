@@ -174,7 +174,7 @@ class WakeRuleTest {
     @Test
     void wakesThePrimaryWithoutATaskForAMessageFromAnotherInstanceAndForAnExchangeLostUntilItsConfirmation() {
         MessageName name = new MessageName("20261222T193500Z-hall-lamp.md");
-        ExchangeMessage message = new ExchangeMessage(name, new InstanceName("laptop"), RESET, true);
+        ExchangeMessage message = new ExchangeMessage(name, new InstanceName("laptop"), RESET, true, true);
         ExchangeOutage outage = new ExchangeOutage(RESET, "fatal: Could not read from remote repository.");
 
         assertThat(WakeRule.wakeFor(new ExchangeMessageArrived(message), Actor.CORE))

@@ -27,7 +27,7 @@ class MessageHeaderTest {
                 """);
 
         assertThat(header.isAddressedTo(DESKTOP)).isTrue();
-        assertThat(header.message(NAME, LAPTOP)).isEqualTo(new ExchangeMessage(NAME, LAPTOP, Instant.parse("2026-12-22T19:36:10Z"), true));
+        assertThat(header.message(NAME, LAPTOP)).isEqualTo(new ExchangeMessage(NAME, LAPTOP, Instant.parse("2026-12-22T19:36:10Z"), true, true));
     }
 
     @Test

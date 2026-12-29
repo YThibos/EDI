@@ -97,6 +97,49 @@ class ExchangeCheckTest {
     }
 
     @Test
+    void takesTheSenderFromTheInstanceBranchAndNeverFromABranchNamedWithASlash() throws IOException {
+        exchange.sends(HALL_LAMP, ExchangeFixture.OWN, true).opensBranch("chore/EDI-288-tidy", ExchangeFixture.OTHER)
+                .leavesOn("chore/EDI-288-tidy", BELL_ROPE);
+
+        ExchangeReading reading = checked(home);
+
+        assertThat(reading.unread()).extracting(message -> message.name().value(), message -> message.sender().value())
+                .containsExactly(tuple(HALL_LAMP, ExchangeFixture.OTHER));
+        assertThat(exchangeWakesOf(home)).extracting(Wake::detail).containsExactly(HALL_LAMP + " from laptop, which wants a reply");
+    }
+
+    @Test
+    void raisesNothingForAMessageOnTheDefaultBranchOfTheExchange() throws IOException {
+        exchange.leavesOn("main", HALL_LAMP);
+
+        ExchangeReading reading = checked(home);
+
+        assertThat(reading.unread()).isEmpty();
+        assertThat(raisedExchangeWakes(home)).isZero();
+    }
+
+    @Test
+    void takesMasterForTheDefaultBranchWhenTheCloneKnowsNoneOfTheExchange() throws IOException {
+        exchange.opensBranch("master", "main").leavesOn("master", HALL_LAMP).forgetsTheDefaultBranch();
+
+        ExchangeReading reading = checked(home);
+
+        assertThat(reading.unread()).isEmpty();
+        assertThat(raisedExchangeWakes(home)).isZero();
+    }
+
+    @Test
+    void findsAMessageOnTheBranchOfAnInstanceThatHasConfirmedNothingYet() throws IOException {
+        exchange.opensBranch("tablet", "main").leavesOn("tablet", HALL_LAMP);
+
+        ExchangeReading reading = checked(home);
+
+        assertThat(reading.unread()).extracting(message -> message.name().value(), message -> message.sender().value())
+                .containsExactly(tuple(HALL_LAMP, "tablet"));
+        assertThat(raisedExchangeWakes(home)).isEqualTo(1);
+    }
+
+    @Test
     void raisesNothingForAMessageThisInstanceConfirmedAlready() throws IOException {
         exchange.sends(HALL_LAMP, ExchangeFixture.OWN, true).confirmsByHand(HALL_LAMP);
 
@@ -135,6 +178,27 @@ class ExchangeCheckTest {
     }
 
     @Test
+    void keepsListingAMessageNoLongerInTheExchangeWithItsWakeUntilItIsConfirmed() throws IOException {
+        exchange.sends(HALL_LAMP, ExchangeFixture.OWN, true);
+        checked(home);
+
+        exchange.withdraws(HALL_LAMP);
+        checked(home);
+
+        assertThat(digestOf(home)).contains("not yet confirmed (1)\n  " + HALL_LAMP
+                + "  from laptop  sent 2026-12-22 19:35 UTC  wants a reply  no longer in the exchange\n");
+        assertThat(home.exchangeQuery().unread()).isInstanceOfSatisfying(ExchangeView.Unread.class,
+                unread -> assertThat(unread.messages()).singleElement().satisfies(message -> assertThat(message.message().inTheExchange()).isFalse()));
+        assertThat(exchangeWakesOf(home)).hasSize(1);
+
+        home.confirmExchangeMessage().confirm(new MessageName(HALL_LAMP));
+
+        assertThat(exchange.readListOnTheExchange()).isEqualTo(HALL_LAMP + "\n");
+        assertThat(digestOf(home)).doesNotContain(HALL_LAMP);
+        assertThat(exchangeWakesOf(home)).isEmpty();
+    }
+
+    @Test
     void confirmingAddsTheNameToReadTxtOnTheOwnBranchAndPushesItAsOneNewCommit() throws IOException {
         exchange.sends(HALL_LAMP, ExchangeFixture.OWN, true);
         checked(home);
@@ -148,6 +212,47 @@ class ExchangeCheckTest {
         assertThat(exchange.headOnTheExchange(ExchangeFixture.OTHER)).isEqualTo(otherBranch);
         assertThat(exchangeWakesOf(home)).isEmpty();
         assertThat(eventsWithoutATask(home)).containsExactly("ExchangeMessageArrived by core", "ExchangeMessageConfirmed by primary");
+    }
+
+    @Test
+    void confirmingBringsTheCheckedOutOwnBranchUpToTheExchangeSoThatAMessageCommittedThereNextPushesWithoutAMerge() throws IOException {
+        exchange.sends(HALL_LAMP, ExchangeFixture.OWN, true);
+
+        home.confirmExchangeMessage().confirm(new MessageName(HALL_LAMP));
+        String confirmation = exchange.headOnTheExchange(ExchangeFixture.OWN);
+
+        assertThat(exchange.ownBranchInTheClone()).isEqualTo(confirmation);
+        assertThat(exchange.readListInTheOwnCheckout()).isEqualTo(HALL_LAMP + "\n");
+        assertThat(exchange.uncommittedInTheOwnCheckout()).isEmpty();
+
+        exchange.sendsFromTheOwnCheckout(BELL_ROPE);
+
+        assertThat(exchange.parentOnTheExchange(ExchangeFixture.OWN)).isEqualTo(confirmation);
+    }
+
+    @Test
+    void confirmingBringsTheOwnBranchUpToTheExchangeWithoutTouchingTheCheckoutOfAnotherBranch() throws IOException {
+        exchange.sends(HALL_LAMP, ExchangeFixture.OWN, true).switchesTheOwnCheckoutTo("main");
+
+        home.confirmExchangeMessage().confirm(new MessageName(HALL_LAMP));
+
+        assertThat(exchange.ownBranchInTheClone()).isEqualTo(exchange.headOnTheExchange(ExchangeFixture.OWN));
+        assertThat(exchange.uncommittedInTheOwnCheckout()).isEmpty();
+    }
+
+    @Test
+    void refusesToConfirmWhileTheOwnCheckoutHoldsAnUncommittedChangeToReadTxt() throws IOException {
+        exchange.sends(HALL_LAMP, ExchangeFixture.OWN, true).changesReadTxtWithoutCommitting();
+        String published = exchange.headOnTheExchange(ExchangeFixture.OWN);
+        String local = exchange.ownBranchInTheClone();
+
+        assertThatThrownBy(() -> home.confirmExchangeMessage().confirm(new MessageName(HALL_LAMP)))
+                .isInstanceOf(ProgramFailure.class)
+                .hasMessageContaining("has uncommitted changes to read.txt");
+        assertThat(exchange.headOnTheExchange(ExchangeFixture.OWN)).isEqualTo(published);
+        assertThat(exchange.ownBranchInTheClone()).isEqualTo(local);
+        assertThat(exchange.readListInTheOwnCheckout()).isEqualTo("half a name\n");
+        assertThat(home.exchangeStore().unconfirmed()).extracting(message -> message.name().value()).containsExactly(HALL_LAMP);
     }
 
     @Test

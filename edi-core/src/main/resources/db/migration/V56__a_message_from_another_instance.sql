@@ -28,12 +28,13 @@ create index wake_unacknowledged on wake (acknowledged_at, number);
 create index wake_by_task on wake (task_id, number);
 
 create table exchange_message (
-    name         text    not null primary key,
-    sender       text    not null,
-    sent         text    not null,
-    wants_reply  integer not null check (wants_reply in (0, 1)),
-    noticed_at   text    not null,
-    confirmed_at text
+    name            text    not null primary key,
+    sender          text    not null,
+    sent            text    not null,
+    wants_reply     integer not null check (wants_reply in (0, 1)),
+    in_the_exchange integer not null check (in_the_exchange in (0, 1)),
+    noticed_at      text    not null,
+    confirmed_at    text
 ) strict;
 
 create table exchange_outage (

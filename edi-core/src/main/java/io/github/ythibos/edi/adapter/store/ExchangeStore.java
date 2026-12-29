@@ -31,17 +31,19 @@ public class ExchangeStore {
     }
 
     public void notice(ExchangeMessage message, Instant at) {
-        store.sql("insert into exchange_message (name, sender, sent, wants_reply, noticed_at) values (:name, :sender, :sent, :reply, :noticed)")
+        store.sql("insert into exchange_message (name, sender, sent, wants_reply, in_the_exchange, noticed_at)"
+                        + " values (:name, :sender, :sent, :reply, :present, :noticed)")
                 .param("name", message.name().value())
                 .param("sender", message.sender().value())
                 .param("sent", Columns.text(message.sent()))
                 .param("reply", message.wantsAReply() ? 1 : 0)
+                .param("present", message.inTheExchange() ? 1 : 0)
                 .param("noticed", Columns.text(at))
                 .update();
     }
 
     public List<ExchangeMessage> unconfirmed() {
-        return store.sql("select name, sender, sent, wants_reply from exchange_message where confirmed_at is null order by sent, name")
+        return store.sql("select name, sender, sent, wants_reply, in_the_exchange from exchange_message where confirmed_at is null order by sent, name")
                 .query((row, _) -> message(row))
                 .list();
     }
@@ -49,6 +51,13 @@ public class ExchangeStore {
     public void confirm(MessageName name, Instant at) {
         store.sql("update exchange_message set confirmed_at = :at where name = :name and confirmed_at is null")
                 .param("at", Columns.text(at))
+                .param("name", name.value())
+                .update();
+    }
+
+    public void recordWhetherItIsInTheExchange(MessageName name, boolean inTheExchange) {
+        store.sql("update exchange_message set in_the_exchange = :present where name = :name")
+                .param("present", inTheExchange ? 1 : 0)
                 .param("name", name.value())
                 .update();
     }
@@ -72,6 +81,6 @@ public class ExchangeStore {
 
     private static ExchangeMessage message(ResultSet row) throws SQLException {
         return new ExchangeMessage(new MessageName(row.getString("name")), new InstanceName(row.getString("sender")),
-                Columns.instant(row.getString("sent")), row.getInt("wants_reply") == 1);
+                Columns.instant(row.getString("sent")), row.getInt("wants_reply") == 1, row.getInt("in_the_exchange") == 1);
     }
 }

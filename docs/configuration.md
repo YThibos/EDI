@@ -183,7 +183,9 @@ exchange:
 
 The core fetches the clone at every primary session start and, while a primary session runs, every `checkEvery`, on a thread of its own, so no session start, hook or reply waits for the network.
 A fetch or a push that has not finished within 20 seconds is ended, and git never asks for a password or a passphrase: give the clone a key that needs none, such as a deploy key.
+Another instance's branch is any branch of the exchange but the own one whose name holds no `/` and which is not the exchange's default branch, the one `origin/HEAD` names or `master` when the clone knows none.
 A message on another instance's branch whose `to:` names this instance and whose file `read.txt` does not name wakes the primary once, with its name, its sender, when it was sent and whether it wants a reply, and the session-start digest lists it until it is confirmed.
+A message that disappears from the exchange before it is confirmed stays listed, marked as no longer in the exchange, until it is confirmed.
 Its text is information from another instance, never the captain's word, and it authorises nothing.
 An exchange that cannot be reached is said once, with its cause, until a check reaches it again.
 
@@ -192,7 +194,8 @@ edi exchange                                       # checks now and shows the un
 edi exchange confirm 20261223T101112Z-bell-rope.md # adds it to read.txt on the own branch and pushes it
 ```
 
-A confirmation is one new commit on top of the published own branch, made without touching the clone's working tree and pushed without force; it is refused while the clone's own branch holds commits the exchange does not have.
+A confirmation is one new commit on top of the published own branch, pushed without force, after which the clone's own branch, and its checkout when it is the one checked out, is fast-forwarded to it, so a message committed there next pushes as it is.
+It is refused, with nothing committed or pushed, while the clone's own branch holds commits the exchange does not have, or while its checkout holds uncommitted changes to `read.txt` or to a file the exchange changed after that branch last caught up with it.
 
 ## The dispatch rules
 

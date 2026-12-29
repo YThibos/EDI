@@ -29,7 +29,7 @@ public record MessageHeader(Map<String, String> fields) {
     }
 
     public ExchangeMessage message(MessageName name, InstanceName sender) {
-        return new ExchangeMessage(name, sender, sentOr(name.namedTime()), wantsAReply());
+        return new ExchangeMessage(name, sender, sentOr(name.namedTime()), wantsAReply(), true);
     }
 
     private static boolean opensWithAFence(List<String> lines) {

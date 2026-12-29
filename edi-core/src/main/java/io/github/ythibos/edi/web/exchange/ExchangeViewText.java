@@ -48,7 +48,9 @@ class ExchangeViewText implements TextPresenter<ExchangeView> {
 
     private List<String> messageLines(UnreadMessage unread) {
         List<String> lines = new ArrayList<>(List.of("  " + ExchangeWords.line(unread.message(), moments)));
-        lines.add(Words.indented(unread.text().stripTrailing(), TEXT_INDENT));
+        if (!unread.text().isBlank()) {
+            lines.add(Words.indented(unread.text().stripTrailing(), TEXT_INDENT));
+        }
         return lines;
     }
 }

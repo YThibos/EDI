@@ -14,7 +14,7 @@ public final class ExchangeWords {
     }
 
     public static String line(ExchangeMessage message, Moments moments) {
-        return message.name() + "  from " + message.sender() + "  sent " + moments.minute(message.sent()) + "  " + replyWish(message);
+        return message.name() + "  from " + message.sender() + "  sent " + moments.minute(message.sent()) + "  " + replyWish(message) + whereabouts(message);
     }
 
     public static String outage(ExchangeOutage outage, Moments moments) {
@@ -24,5 +24,9 @@ public final class ExchangeWords {
 
     private static String replyWish(ExchangeMessage message) {
         return message.wantsAReply() ? "wants a reply" : "wants no reply";
+    }
+
+    private static String whereabouts(ExchangeMessage message) {
+        return message.inTheExchange() ? "" : "  no longer in the exchange";
     }
 }

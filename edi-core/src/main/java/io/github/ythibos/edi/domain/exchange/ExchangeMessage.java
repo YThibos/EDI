@@ -3,7 +3,7 @@ package io.github.ythibos.edi.domain.exchange;
 import java.time.Instant;
 import java.util.Objects;
 
-public record ExchangeMessage(MessageName name, InstanceName sender, Instant sent, boolean wantsAReply) {
+public record ExchangeMessage(MessageName name, InstanceName sender, Instant sent, boolean wantsAReply, boolean inTheExchange) {
 
     public ExchangeMessage {
         Objects.requireNonNull(name, "A message is known by its file name.");

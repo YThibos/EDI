@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -131,9 +132,9 @@ public class CheckTheExchange implements AutoCloseable {
         } catch (ExchangeUnreachable unreachable) {
             return transaction.execute(_ -> outageOf(unreachable.getMessage()));
         }
-        List<ExchangeMessage> unread = unreadIn(setup);
-        transaction.executeWithoutResult(_ -> takeIn(unread));
-        return new ExchangeReading.Reached(unread);
+        ReadList read = clone.readListOf(setup);
+        List<ExchangeMessage> found = unreadIn(setup, read);
+        return transaction.execute(_ -> takenIn(found, read));
     }
 
     private ExchangeReading outageOf(String cause) {
@@ -148,8 +149,7 @@ public class CheckTheExchange implements AutoCloseable {
         return outage;
     }
 
-    private List<ExchangeMessage> unreadIn(ExchangeSetup setup) {
-        ReadList read = clone.readListOf(setup);
+    private List<ExchangeMessage> unreadIn(ExchangeSetup setup, ReadList read) {
         return clone.messagesBesidesOwn(setup).stream()
                 .filter(file -> !read.confirms(file.name()))
                 .flatMap(file -> addressedToThisInstance(setup, file).stream())
@@ -163,11 +163,13 @@ public class CheckTheExchange implements AutoCloseable {
                 .map(header -> header.message(file.name(), file.branch()));
     }
 
-    private void takeIn(List<ExchangeMessage> unread) {
+    private ExchangeReading takenIn(List<ExchangeMessage> found, ReadList read) {
         Instant now = clock.now();
         endTheOutage(now);
-        settleWhatNoLongerWaits(unread, now);
-        unread.stream().filter(message -> !exchange.wasNoticed(message.name())).forEach(message -> noticed(message, now));
+        settleWhatIsConfirmed(read, now);
+        found.stream().filter(message -> !exchange.wasNoticed(message.name())).forEach(message -> noticed(message, now));
+        recordWhatIsStillInTheExchange(found);
+        return new ExchangeReading.Reached(Stream.concat(found.stream(), noLongerInTheExchange()).toList());
     }
 
     private void endTheOutage(Instant now) {
@@ -175,11 +177,10 @@ public class CheckTheExchange implements AutoCloseable {
         wakes.settleEvery(WakeKind.EXCHANGE_UNREACHABLE, now);
     }
 
-    private void settleWhatNoLongerWaits(List<ExchangeMessage> unread, Instant now) {
-        Set<MessageName> waiting = unread.stream().map(ExchangeMessage::name).collect(Collectors.toSet());
+    private void settleWhatIsConfirmed(ReadList read, Instant now) {
         exchange.unconfirmed().stream()
                 .map(ExchangeMessage::name)
-                .filter(name -> !waiting.contains(name))
+                .filter(read::confirms)
                 .forEach(confirmed -> settled(confirmed, now));
     }
 
@@ -191,5 +192,14 @@ public class CheckTheExchange implements AutoCloseable {
     private void noticed(ExchangeMessage message, Instant now) {
         exchange.notice(message, now);
         events.record(new ExchangeMessageArrived(message), Actor.CORE, now);
+    }
+
+    private void recordWhatIsStillInTheExchange(List<ExchangeMessage> found) {
+        Set<MessageName> present = found.stream().map(ExchangeMessage::name).collect(Collectors.toSet());
+        exchange.unconfirmed().forEach(stored -> exchange.recordWhetherItIsInTheExchange(stored.name(), present.contains(stored.name())));
+    }
+
+    private Stream<ExchangeMessage> noLongerInTheExchange() {
+        return exchange.unconfirmed().stream().filter(stored -> !stored.inTheExchange());
     }
 }
