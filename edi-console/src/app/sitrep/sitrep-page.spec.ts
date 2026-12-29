@@ -8,6 +8,7 @@ import { listMeasuredOnTheEighthOfDecember, quietTicket, ticketOfSevenSlicesInTw
 import { personalityFixture } from '../console/personality.fixture';
 import { StandingStill } from '../console/sitrep';
 import { ON_YOU, sitrepFixture } from '../console/sitrep.fixture';
+import { speechFixture } from '../console/speech.fixture';
 import { SitrepPage } from './sitrep-page';
 
 class FakeEventSource {
@@ -484,38 +485,42 @@ describe('SitrepPage', () => {
     expect(texts(page, 'app-ongoing-list .sr-chip')).toEqual(['feature/EDI-31']);
   });
 
-  it('opens the personality desk from the header and closes it again', async () => {
+  it('opens one settings panel from the header, the personality first and speech second, and closes it again', async () => {
     const fixture = await rendered();
     const page = fixture.nativeElement as HTMLElement;
     const latch = page.querySelector('.sr-latch') as HTMLButtonElement;
 
-    expect(page.querySelector('app-personality-desk')).toBeNull();
+    expect(latch.textContent?.trim()).toBe('Settings');
+    expect(page.querySelector('app-settings-panel')).toBeNull();
     expect(latch.getAttribute('aria-expanded')).toBe('false');
 
-    latch.click();
-    await fixture.whenStable();
-    http.expectOne('/api/personality').flush(personalityFixture());
-    await fixture.whenStable();
+    await openTheSettings(fixture);
 
     expect(latch.getAttribute('aria-expanded')).toBe('true');
-    expect(page.querySelector('.sr-main > app-personality-desk + .sr-glance')).not.toBeNull();
+    expect(page.querySelector('.sr-main > app-settings-panel + .sr-glance')).not.toBeNull();
+    expect(page.querySelectorAll('app-settings-panel')).toHaveLength(1);
+    expect(texts(page, 'app-settings-panel .sr-sign')).toEqual(['Personality', 'Speech']);
     expect(page.querySelectorAll('app-personality-desk .sr-slider')).toHaveLength(9);
+    expect(page.querySelectorAll('app-speech-desk .sr-slider')).toHaveLength(4);
 
+    (Array.from(page.querySelectorAll('app-speech-desk button')).find((button) => button.textContent?.trim() === 'Close') as HTMLButtonElement).click();
+    await fixture.whenStable();
+
+    expect(page.querySelector('app-settings-panel')).toBeNull();
+    expect(latch.getAttribute('aria-expanded')).toBe('false');
+
+    await openTheSettings(fixture);
     (Array.from(page.querySelectorAll('app-personality-desk button')).find((button) => button.textContent?.trim() === 'Close') as HTMLButtonElement).click();
     await fixture.whenStable();
 
-    expect(page.querySelector('app-personality-desk')).toBeNull();
-    expect(latch.getAttribute('aria-expanded')).toBe('false');
+    expect(page.querySelector('app-settings-panel')).toBeNull();
   });
 
-  it('tells the open desk a demo holds once the header has asked EDI for one', async () => {
+  it('tells the open personality part a demo holds once the header has asked EDI for one', async () => {
     const fixture = await rendered();
     const page = fixture.nativeElement as HTMLElement;
 
-    (page.querySelector('.sr-latch') as HTMLButtonElement).click();
-    await fixture.whenStable();
-    http.expectOne('/api/personality').flush(personalityFixture());
-    await fixture.whenStable();
+    await openTheSettings(fixture);
 
     expect(page.textContent).not.toContain('While the demo holds');
 
@@ -526,6 +531,14 @@ describe('SitrepPage', () => {
 
     expect(text(page, 'app-personality-desk .sr-desk__foot')).toContain("While the demo holds, I speak with the demo's levels on top of these.");
   });
+
+  async function openTheSettings(fixture: ComponentFixture<SitrepPage>): Promise<void> {
+    (fixture.nativeElement.querySelector('.sr-latch') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    http.expectOne('/api/personality').flush(personalityFixture());
+    http.expectOne('/api/speech').flush(speechFixture());
+    await fixture.whenStable();
+  }
 
   it('tells the core the captain looked when the page opens and when its window regains focus', async () => {
     const fixture = TestBed.createComponent(SitrepPage);

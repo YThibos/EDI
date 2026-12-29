@@ -27,6 +27,7 @@ import io.github.ythibos.edi.adapter.process.ProgramCall;
 import io.github.ythibos.edi.adapter.process.RunningProgram;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.Speech;
+import io.github.ythibos.edi.domain.speech.Delivery;
 import io.github.ythibos.edi.domain.speech.SpeechCondition;
 import io.github.ythibos.edi.domain.speech.SpeechMachine;
 import io.github.ythibos.edi.domain.speech.SpeechRestarts;
@@ -97,11 +98,11 @@ public class LocalSpeechProgram implements Speech {
     }
 
     @Override
-    public synchronized void speak(SpokenReply reply) {
+    public synchronized void speak(SpokenReply reply, Delivery delivery) {
         held = null;
-        exchange(() -> connection.speak(reply.words()));
+        exchange(() -> connection.speak(reply.words(), delivery));
         if (isStillLoading()) {
-            held = new HeldText(reply, clock.now());
+            held = new HeldText(reply, delivery, clock.now());
         }
     }
 
@@ -235,7 +236,7 @@ public class LocalSpeechProgram implements Speech {
         HeldText text = held;
         held = null;
         if (text != null && text.isFreshAt(clock.now(), machine.speechMachine().staleAfter())) {
-            ask(() -> connection.speak(text.reply().words()));
+            ask(() -> connection.speak(text.reply().words(), text.delivery()));
         }
     }
 
@@ -275,7 +276,7 @@ public class LocalSpeechProgram implements Speech {
         return running != null && !answered;
     }
 
-    private record HeldText(SpokenReply reply, Instant since) {
+    private record HeldText(SpokenReply reply, Delivery delivery, Instant since) {
 
         boolean isFreshAt(Instant now, Duration staleAfter) {
             return !now.isAfter(since.plus(staleAfter));

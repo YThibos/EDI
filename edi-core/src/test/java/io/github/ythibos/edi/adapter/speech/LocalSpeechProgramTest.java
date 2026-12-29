@@ -36,6 +36,7 @@ import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.home.PersonalConfiguration;
 import io.github.ythibos.edi.adapter.process.ExternalPrograms;
 import io.github.ythibos.edi.adapter.process.ProcessTable;
+import io.github.ythibos.edi.domain.speech.Delivery;
 import io.github.ythibos.edi.domain.speech.SpeechCondition;
 import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.speech.SpokenReply;
@@ -58,6 +59,8 @@ class LocalSpeechProgramTest {
     private static final String SPEAKING = "{\"state\":\"speaking\",\"words\":\"\",\"spoken\":0}";
     private static final String STATE_ASKED = "{\"command\":\"state\"}";
     private static final String LAMP_LIT = "The lamp is lit.";
+    private static final String SETTLED_DELIVERY = "\"delivery\":{\"voice\":\"bf_emma\",\"speed\":0.9,\"melody\":1.7,\"pitch\":-2.0,\"effect\":1.5,"
+            + "\"character\":\"room\"}";
     private static final String CRASHES = """
             #!/bin/sh
             printf '%s\\n' "$*" >> "$2/started-with"
@@ -124,11 +127,11 @@ class LocalSpeechProgramTest {
         switchSpeech(true);
         speech.keepToTheSwitch();
         try (StandInSocket program = StandInSocket.answering(home.speechSocket(), SPEAKING)) {
-            speech.speak(new SpokenReply("The build is green. Two workers wait."));
+            speech.speak(new SpokenReply("The build is green. Two workers wait."), Delivery.SETTLED);
             speech.stop();
             SpeechState state = speech.state();
 
-            assertThat(program.requests()).containsExactly("{\"command\":\"speak\",\"text\":\"The build is green. Two workers wait.\"}",
+            assertThat(program.requests()).containsExactly("{\"command\":\"speak\",\"text\":\"The build is green. Two workers wait.\"," + SETTLED_DELIVERY + "}",
                     "{\"command\":\"stop\"}", "{\"command\":\"state\"}");
             assertThat(state).isEqualTo(new SpeechState(SpeechCondition.SPEAKING, MORNING, ""));
         }
@@ -223,7 +226,7 @@ class LocalSpeechProgramTest {
     void handsATextSentWhileTheProgramLoadsOverAtItsFirstAnswer() throws IOException {
         speakWhileTheProgramLoads();
 
-        assertThat(requestsOfTheFirstAnswer()).containsExactly(STATE_ASKED, "{\"command\":\"speak\",\"text\":\"The lamp is lit.\"}");
+        assertThat(requestsOfTheFirstAnswer()).containsExactly(STATE_ASKED, "{\"command\":\"speak\",\"text\":\"The lamp is lit.\"," + SETTLED_DELIVERY + "}");
     }
 
     @Test
@@ -306,7 +309,7 @@ class LocalSpeechProgramTest {
 
         assertThat(speech.state().words()).isEqualTo("the speech program is not installed at " + root.resolve("bin/edi-speech")
                 + ", so it is started again within a minute");
-        assertThatNoException().isThrownBy(() -> speech.speak(new SpokenReply("Nobody hears this.")));
+        assertThatNoException().isThrownBy(() -> speech.speak(new SpokenReply("Nobody hears this."), Delivery.SETTLED));
         assertThatNoException().isThrownBy(speech::stop);
     }
 
@@ -337,7 +340,7 @@ class LocalSpeechProgramTest {
         speech = speechRunning(LISTENS_UNTIL_THE_CORE_LETS_GO);
         switchSpeech(true);
         speech.keepToTheSwitch();
-        speech.speak(new SpokenReply(LAMP_LIT));
+        speech.speak(new SpokenReply(LAMP_LIT), Delivery.SETTLED);
     }
 
     private List<String> requestsOfTheFirstAnswer() throws IOException {

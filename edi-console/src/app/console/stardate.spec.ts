@@ -1,4 +1,4 @@
-import { shipMoment, shipMomentSeenFrom, shipTime, stardate } from './stardate';
+import { shipMoment, shipMomentBesideTheClock, shipMomentSeenFrom, shipTime, stardate } from './stardate';
 
 const BRUSSELS = 'Europe/Brussels';
 
@@ -41,5 +41,12 @@ describe('stardate', () => {
     expect(shipMomentSeenFrom('2026-10-14T22:30:00Z', seenFrom, BRUSSELS)).toBe('00:30 CEST');
     expect(shipMomentSeenFrom('2026-10-14T21:30:00Z', seenFrom, BRUSSELS)).toBe('2026-10-14 23:30 CEST');
     expect(shipMomentSeenFrom('2026-10-19T08:00:00Z', seenFrom, BRUSSELS)).toBe('2026-10-19 10:00 CEST');
+  });
+
+  it('leaves the zone out of a moment shown beside the clock, which already names it', () => {
+    const seenFrom = '2026-10-15T06:17:35Z';
+
+    expect(shipMomentBesideTheClock('2026-10-15T05:40:00Z', seenFrom, BRUSSELS)).toBe('07:40');
+    expect(shipMomentBesideTheClock('2026-10-14T21:30:00Z', seenFrom, BRUSSELS)).toBe('2026-10-14 23:30');
   });
 });

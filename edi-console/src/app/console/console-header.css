@@ -151,6 +151,10 @@
   white-space: nowrap;
 }
 
+.sr-speech__since {
+  color: var(--text-faint);
+}
+
 .sr-speech--speaking {
   color: var(--green);
 }
@@ -259,7 +263,9 @@
   .sr-presence {
     order: 3;
     flex-basis: 100%;
+    flex-wrap: wrap;
     justify-content: flex-end;
+    row-gap: 6px;
   }
 
   .sr-brand__sub {

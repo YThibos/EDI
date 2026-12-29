@@ -73,6 +73,8 @@ import tools.jackson.databind.json.JsonMapper;
 @DirtiesContext(classMode = ClassMode.AFTER_CLASS)
 class ApiTest {
 
+    private static final String SETTLED_DELIVERY = "Delivery: voice bf_emma, speed 0.9, melody 1.7, pitch -2 semitones, effect 1.5 in the room"
+            + " character, at most 600 characters of a reply.\n";
     private static final String TEXT = "text/plain";
     private static final long ABOVE_THE_HIGHEST_LINUX_PID = 4_194_304L;
     private static final WorkerWindow WINDOW_OF_NO_PROCESS = new WorkerWindow("edi-test", ABOVE_THE_HIGHEST_LINUX_PID + 1,
@@ -1177,11 +1179,29 @@ class ApiTest {
         assertThat(on.statusCode()).isEqualTo(200);
         assertThat(on.body()).startsWith("Speech: on, for the primary's replies to what the captain typed while the captain is present; error since ");
         assertThat(switchedOn).contains("speech:\n  enabled: true\n");
-        assertThat(off.body()).isEqualTo("Speech: off.\n");
-        assertThat(shown.body()).isEqualTo("Speech: off.\n");
+        assertThat(off.body()).isEqualTo("Speech: off.\n" + SETTLED_DELIVERY);
+        assertThat(shown.body()).isEqualTo("Speech: off.\n" + SETTLED_DELIVERY);
         assertThat(Files.readString(home.resolve("config/personal.yaml"))).contains("speech:\n  enabled: false\n");
         assertThat(loud.statusCode()).isEqualTo(400);
-        assertRefusal(byAWorker, 403, "edi speech on or off is the primary's to run; a worker reports through edi status and reads edi inbox.");
+        assertRefusal(byAWorker, 403, "edi speech on, off or set is the primary's to run; a worker reports through edi status and reads edi inbox.");
+    }
+
+    @Test
+    void setsTheSpeechDeliveryInThePersonalConfigurationAndRefusesAValueOutsideItsRange() throws Exception {
+        Path personal = home.resolve("config/personal.yaml");
+        String before = Files.exists(personal) ? Files.readString(personal) : "";
+        HttpResponse<String> set = post("/api/speech", "{\"change\":[\"voice\",\"bm_daniel\",\"speed\",\"1.05\"]}", TEXT);
+        HttpResponse<String> tooSlow = post("/api/speech", "{\"change\":[\"speed\",\"0.2\"]}", TEXT);
+        HttpResponse<String> sampledWhileOff = post("/api/speech/sample", "{}", TEXT);
+        String kept = Files.readString(personal);
+        Files.writeString(personal, before);
+
+        assertThat(set.statusCode()).isEqualTo(200);
+        assertThat(set.body()).endsWith("Delivery: voice bm_daniel, speed 1.05, melody 1.7, pitch -2 semitones, effect 1.5 in the room character,"
+                + " at most 600 characters of a reply.\n");
+        assertThat(kept).contains("speech:\n", "  voice: bm_daniel\n  speed: 1.05\n");
+        assertRefusal(tooSlow, 400, "Speech's speed runs from 0.5 to 2, not 0.2.");
+        assertRefusal(sampledWhileOff, 400, "Speech is off, so the sample cannot be heard; switch speech on first.");
     }
 
     @Test

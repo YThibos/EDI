@@ -10,7 +10,7 @@ import { News, railChanges, sampleMessage } from './sample-message';
 @Component({
   selector: 'app-personality-desk',
   templateUrl: './personality-desk.html',
-  styleUrl: './personality-desk.css',
+  styleUrls: ['./desk.css', './personality-desk.css'],
 })
 export class PersonalityDesk {
   readonly demoHolds = input(false);

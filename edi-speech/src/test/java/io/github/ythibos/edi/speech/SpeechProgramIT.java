@@ -25,6 +25,8 @@ class SpeechProgramIT {
             #!/bin/sh
             exec cat >> "$EDI_TEST_HEARD"
             """;
+    private static final String SETTLED_DELIVERY = "\"delivery\":{\"voice\":\"bf_emma\",\"speed\":0.9,\"melody\":1.7,\"pitch\":-2.0,\"effect\":1.5,"
+            + "\"character\":\"room\"}";
 
     @TempDir
     Path home;
@@ -36,12 +38,14 @@ class SpeechProgramIT {
         Process speech = started(ediHome);
         awaitListening(speech, socket);
 
-        assertThat(SocketRequests.answerTo(socket, "{\"command\":\"speak\",\"text\":\"The overnight build is green. Nothing waits on you.\"}"))
+        assertThat(SocketRequests.answerTo(socket, "{\"command\":\"speak\",\"text\":\"The overnight build is green. Nothing waits on you.\","
+                + SETTLED_DELIVERY + "}"))
                 .isEqualTo("{\"state\":\"speaking\",\"words\":\"\",\"spoken\":0}");
         assertThat(awaitTheEndOfTheText(speech, socket)).isEqualTo("{\"state\":\"idle\",\"words\":\"\",\"spoken\":1}");
         assertThat(Files.size(home.resolve("heard.raw"))).as("bytes of audio heard").isGreaterThan(2L * BYTES_PER_SECOND);
 
-        SocketRequests.answerTo(socket, "{\"command\":\"speak\",\"text\":\"A long reply begins here. It goes on for a while. It is never finished.\"}");
+        SocketRequests.answerTo(socket, "{\"command\":\"speak\",\"text\":\"A long reply begins here. It goes on for a while. It is never finished.\","
+                + SETTLED_DELIVERY + "}");
         assertThat(SocketRequests.answerTo(socket, "{\"command\":\"stop\"}")).isEqualTo("{\"state\":\"idle\",\"words\":\"\",\"spoken\":1}");
 
         letGo(speech);

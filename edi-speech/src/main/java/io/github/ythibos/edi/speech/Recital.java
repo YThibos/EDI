@@ -15,6 +15,7 @@ final class Recital {
     private static final double PAUSE_BETWEEN_SENTENCES = 0.28;
 
     private final List<String> sentences;
+    private final Delivery delivery;
     private final SpeechEngine engine;
     private final Player player;
     private final Consumer<RecitalEnd> whenItEnds;
@@ -24,8 +25,9 @@ final class Recital {
     private boolean heard;
     private RecitalEnd end;
 
-    private Recital(List<String> sentences, SpeechEngine engine, Player player, Consumer<RecitalEnd> whenItEnds, RecitalEnd end) {
+    private Recital(List<String> sentences, Delivery delivery, SpeechEngine engine, Player player, Consumer<RecitalEnd> whenItEnds, RecitalEnd end) {
         this.sentences = List.copyOf(sentences);
+        this.delivery = delivery;
         this.engine = engine;
         this.player = player;
         this.whenItEnds = whenItEnds;
@@ -33,11 +35,11 @@ final class Recital {
     }
 
     static Recital silence() {
-        return new Recital(List.of(), null, null, _ -> { }, RecitalEnd.STOPPED);
+        return new Recital(List.of(), null, null, null, _ -> { }, RecitalEnd.STOPPED);
     }
 
-    static Recital begun(List<String> sentences, SpeechEngine engine, Player player, Consumer<RecitalEnd> whenItEnds) {
-        Recital recital = new Recital(sentences, engine, player, whenItEnds, null);
+    static Recital begun(List<String> sentences, Delivery delivery, SpeechEngine engine, Player player, Consumer<RecitalEnd> whenItEnds) {
+        Recital recital = new Recital(sentences, delivery, engine, player, whenItEnds, null);
         recital.begin();
         return recital;
     }
@@ -84,7 +86,7 @@ final class Recital {
 
     private Optional<SpokenSentence> spokenUnlessEnded(String sentence) {
         synchronized (engine) {
-            return end().isPresent() ? Optional.empty() : Optional.of(engine.speak(sentence));
+            return end().isPresent() ? Optional.empty() : Optional.of(engine.speak(sentence, delivery));
         }
     }
 

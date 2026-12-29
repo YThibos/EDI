@@ -1,0 +1,93 @@
+<section class="sr-section" aria-labelledby="sr-speech-sign">
+  <div class="sr-section__head">
+    <h2 class="sr-sign" id="sr-speech-sign">Speech</h2>
+    <span class="sr-sub">each change holds from the next reply</span>
+  </div>
+  <form class="sr-panel sr-desk" novalidate (submit)="keep($event)">
+    @if (kept(); as kept) {
+      @if (draft(); as draft) {
+        <div class="sr-chips" role="group" aria-label="Speech switch">
+          <button type="button" class="sr-chip" [attr.aria-pressed]="kept.on" [disabled]="sending()" (click)="switchTo(true)">On</button>
+          <button type="button" class="sr-chip" [attr.aria-pressed]="!kept.on" [disabled]="sending()" (click)="switchTo(false)">Off</button>
+        </div>
+        <div class="sr-desk__grid">
+          <div class="sr-desk__levels">
+            <label class="sr-speech-desk__field">
+              <span class="sr-slider__name">Voice</span>
+              <select class="sr-speech-desk__input" [value]="draft.voice" (change)="choose('voice', $any($event.target).value)">
+                @for (voice of kept.voices; track voice) {
+                  <option [value]="voice" [selected]="voice === draft.voice">{{ voice }}</option>
+                }
+              </select>
+            </label>
+            <div class="sr-speech-desk__field">
+              <span class="sr-slider__name" id="sr-speech-character">Character</span>
+              <div class="sr-chips" role="group" aria-labelledby="sr-speech-character">
+                @for (character of kept.characters; track character) {
+                  <button type="button" class="sr-chip" [attr.aria-pressed]="character === draft.character" (click)="choose('character', character)">
+                    {{ character }}
+                  </button>
+                }
+              </div>
+            </div>
+            <label class="sr-speech-desk__field">
+              <span class="sr-slider__name">Longest spoken</span>
+              <span class="sr-speech-desk__length">
+                <input
+                  type="number"
+                  class="sr-speech-desk__input"
+                  [min]="kept.ranges.longestSpoken.lowest"
+                  [max]="kept.ranges.longestSpoken.highest"
+                  step="50"
+                  [value]="draft.longestSpoken"
+                  (change)="slide('longestSpoken', $any($event.target).value)"
+                />
+                <span class="sr-desk__note">characters of a reply</span>
+              </span>
+            </label>
+          </div>
+          <div class="sr-sliders">
+            @for (entry of sliders; track entry.setting) {
+              <div class="sr-slider sr-speech-desk__slider">
+                <label class="sr-slider__name" [for]="'sr-speech-' + entry.setting">{{ entry.name }}</label>
+                <input
+                  type="range"
+                  [min]="kept.ranges[entry.setting].lowest"
+                  [max]="kept.ranges[entry.setting].highest"
+                  [step]="entry.step"
+                  [id]="'sr-speech-' + entry.setting"
+                  [value]="draft[entry.setting]"
+                  [style.--level]="shareOfTheRange(draft[entry.setting], kept.ranges[entry.setting])"
+                  (input)="slide(entry.setting, $any($event.target).value)"
+                />
+                <output class="sr-slider__level" [attr.for]="'sr-speech-' + entry.setting">{{ shownValue(draft[entry.setting], entry.unit) }}</output>
+              </div>
+            }
+          </div>
+        </div>
+        <div class="sr-desk__foot">
+          <button type="submit" class="sr-btn" [disabled]="!changed() || sending()">Keep</button>
+          <button type="button" class="sr-desk__quiet" [disabled]="!changed()" (click)="undo()">Undo</button>
+          <button type="button" class="sr-desk__quiet" [disabled]="settled()" (click)="backToTheSettledVoice()">Settled voice</button>
+          <button type="button" class="sr-desk__quiet" [disabled]="!kept.on || sending()" (click)="hearTheSample()">Hear a sample</button>
+          <button type="button" class="sr-desk__quiet" (click)="closed.emit()">Close</button>
+          @if (justKept()) {
+            <span class="sr-queued">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
+              kept
+            </span>
+          }
+          @if (sampleAsked()) {
+            <span class="sr-desk__note">The sample sentence is spoken{{ changed() ? ' as set here, not yet kept' : '' }}.</span>
+          }
+          @if (!kept.on) {
+            <span class="sr-desk__note">Speech is off, so nothing is spoken and the sample waits until it is on.</span>
+          }
+        </div>
+      }
+    }
+    @if (refusal(); as sentence) {
+      <p class="sr-desk__refusal" role="alert">{{ sentence }}</p>
+    }
+  </form>
+</section>

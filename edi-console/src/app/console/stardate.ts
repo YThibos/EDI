@@ -34,6 +34,15 @@ export function shipMomentSeenFrom(moment: string, seenFrom: string, zone: strin
   return shipDay(moment, zone) === shipDay(seenFrom, zone) ? shipTime(moment, zone) : shipMoment(moment, zone);
 }
 
+export function shipMomentBesideTheClock(moment: string, seenFrom: string, zone: string): string {
+  const clock = shipClockAt(moment, zone);
+  if (!clock) {
+    return moment;
+  }
+  const time = `${clock.hour}:${clock.minute}`;
+  return shipDay(moment, zone) === shipDay(seenFrom, zone) ? time : `${clock.year}-${clock.month}-${clock.day} ${time}`;
+}
+
 function shipClockAt(stamp: string, zone: string): ShipClock | null {
   if (!INSTANT.test(stamp)) {
     return null;

@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 
 import { Levels, PersonalityShown, personalityChange } from './personality';
 import { GivenAnswer, PresenceChoice, Sitrep } from './sitrep';
+import { SpeechSettingsShown } from './speech';
 import { AnsweredRounds, TaskDetail, TaskPageName, WorkerDetail } from './task-detail';
 import { Fleet } from '../fleet/fleet';
 import { WorkedWeek } from '../week/worked-week';
@@ -72,6 +73,22 @@ export class ConsoleApi {
 
   keepPersonality(levels: Levels): Observable<PersonalityShown> {
     return this.http.post<PersonalityShown>('/api/personality', { change: personalityChange(levels) }, { headers: CONSOLE_REQUEST });
+  }
+
+  speech(): Observable<SpeechSettingsShown> {
+    return this.http.get<SpeechSettingsShown>('/api/speech');
+  }
+
+  switchSpeech(on: boolean): Observable<SpeechSettingsShown> {
+    return this.http.post<SpeechSettingsShown>('/api/speech', { to: on ? 'on' : 'off' }, { headers: CONSOLE_REQUEST });
+  }
+
+  keepSpeech(change: string[]): Observable<SpeechSettingsShown> {
+    return this.http.post<SpeechSettingsShown>('/api/speech', { change }, { headers: CONSOLE_REQUEST });
+  }
+
+  hearSpeech(change: string[]): Observable<SpeechSettingsShown> {
+    return this.http.post<SpeechSettingsShown>('/api/speech/sample', { change }, { headers: CONSOLE_REQUEST });
   }
 
   signIn(token: string): Observable<unknown> {
