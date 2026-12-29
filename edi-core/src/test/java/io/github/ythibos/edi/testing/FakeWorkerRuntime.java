@@ -57,6 +57,8 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
     private TokenUsage tokensInTheTranscript = TokenUsage.NONE;
     private Runnable duringTheNextLaunch = () -> {
     };
+    private Runnable whileTheNextWindowCloses = () -> {
+    };
 
     @Override
     public String socket() {
@@ -149,8 +151,15 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
         }
     }
 
+    public synchronized void whileTheNextWindowCloses(Runnable action) {
+        whileTheNextWindowCloses = action;
+    }
+
     @Override
     public synchronized void close(WorkerWindow window) {
+        whileTheNextWindowCloses.run();
+        whileTheNextWindowCloses = () -> {
+        };
         openWindows.remove(window.windowId());
     }
 

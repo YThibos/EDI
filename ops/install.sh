@@ -12,6 +12,7 @@ worker_group="edi-work"
 workers_unit="edi-workers.service"
 workers_unit_source="${checkout}/ops/${workers_unit}"
 systemd_units="${EDI_SYSTEMD_UNITS:-/etc/systemd/system}"
+work_directory="${EDI_WORK_DIRECTORY:-/var/lib/edi-work}"
 root_runner="${EDI_AS_ROOT:-sudo}"
 root_step_descriptions=()
 root_step_commands=()
@@ -63,6 +64,12 @@ refuse() {
 
 build() {
   (cd "${checkout}" && mise exec -- ./mvnw -B -ntp -Pnative verify)
+}
+
+require_a_core_that_can_start() {
+  if ! EDI_HOME="${home}" "${checkout}/edi-core/target/edi-core" check-start; then
+    refuse "The core just built would not start on ${home}, for the reason above; the installed EDI is unchanged."
+  fi
 }
 
 install_the_executables() {
@@ -121,9 +128,9 @@ tmux_the_workers_unit_starts() {
 
 say_what_is_in_place() {
   if systemd_is_running && system_tmux_can_run_the_service; then
-    echo "The worker user ${worker_user}, its group ${worker_group} and the workers' service are in place."
+    echo "The worker user ${worker_user}, its group ${worker_group}, ${work_directory} and the workers' service are in place."
   else
-    echo "The worker user ${worker_user} and its group ${worker_group} are in place."
+    echo "The worker user ${worker_user}, its group ${worker_group} and ${work_directory} are in place."
   fi
 }
 
@@ -138,6 +145,10 @@ plan_the_root_steps() {
   if owner_is_outside_the_worker_group; then
     add_root_step "put ${owner} in the group ${worker_group}" "usermod --append --groups ${worker_group} $(quoted "${owner}")"
     owner_joins_the_worker_group=yes
+  fi
+  if work_directory_is_missing; then
+    add_root_step "create ${work_directory} for the isolated copies and the task directories, owned by ${owner} and shared with the group ${worker_group}" \
+      "mkdir -p $(quoted "${work_directory}")"$'\n'"chown $(quoted "${owner}"):${worker_group} $(quoted "${work_directory}")"$'\n'"chmod 2770 $(quoted "${work_directory}")"
   fi
   plan_the_workers_service
 }
@@ -171,6 +182,10 @@ worker_user_is_missing() {
 
 owner_is_outside_the_worker_group() {
   [[ " $(id -nG "${owner}") " != *" ${worker_group} "* ]]
+}
+
+work_directory_is_missing() {
+  [[ ! -d "${work_directory}" || ! -O "${work_directory}" || "$(stat -c %a "${work_directory}")" != "2770" ]]
 }
 
 systemd_is_running() {
@@ -238,9 +253,10 @@ root_script() {
 }
 
 name_the_profile_entry() {
-  echo "edi health reports the worker user once ${home}/config/machine.yaml names it:"
+  echo "EDI keeps the isolated copies and task directories in ${work_directory}, and edi health reports the worker user, once ${home}/config/machine.yaml names them:"
   echo "  workers:"
   echo "    user: ${worker_user}"
+  echo "    directory: ${work_directory}"
 }
 
 owner_joined_the_worker_group() {
@@ -264,9 +280,10 @@ record_the_installed_build() {
 
 require_the_pinned_toolchain
 build
+set_up_the_worker_user
+require_a_core_that_can_start
 install_the_executables
 keep_the_home_for_its_owner_alone
 link_the_skills
-set_up_the_worker_user
 record_the_installed_build
 echo "EDI is installed: ${bin}/edi, ${bin}/edi-core, ${bin}/edi-speech with its libraries in ${bin}/lib and ${bin}/helloedi, built from $(<"${installed_build_record}"), with the skills linked into ${skills}."

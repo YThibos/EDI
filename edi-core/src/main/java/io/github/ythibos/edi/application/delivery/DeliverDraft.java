@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.git.Git;
+import io.github.ythibos.edi.adapter.git.WorkersCopies;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.publish.PublishCheck;
 import io.github.ythibos.edi.application.worker.WorkerContext;
@@ -42,9 +44,10 @@ public class DeliverDraft {
     private final Forges forges;
     private final DeliveryRecords records;
     private final Git git;
+    private final WorkersCopies copies;
     private final TransactionTemplate transaction;
 
-    public DeliverDraft(TaskStore tasks, WorkerContext context, PublishCheck publishCheck, Forges forges, DeliveryRecords records, Git git,
+    public DeliverDraft(TaskStore tasks, WorkerContext context, PublishCheck publishCheck, Forges forges, DeliveryRecords records, Git git, WorkersCopies copies,
             TransactionTemplate transaction) {
         this.tasks = tasks;
         this.context = context;
@@ -52,6 +55,7 @@ public class DeliverDraft {
         this.forges = forges;
         this.records = records;
         this.git = git;
+        this.copies = copies;
         this.transaction = transaction;
     }
 
@@ -59,10 +63,10 @@ public class DeliverDraft {
         Workplace workplace = transaction.execute(_ -> context.of(tasks.get(reference).id()));
         RegisteredForge forge = requireADraftReviewShip(workplace);
         String head = requireTheCopy(workplace);
-        requireACleanPublication(workplace);
+        requireACleanPublication(workplace, head);
         Optional<MergeRequestView> open = records.openRequestFrom(workplace);
         MergeRequestView request = open.orElseGet(() -> forges.serving(forge).openDraft(forge, aCleanProposalFor(workplace)));
-        open.ifPresent(posted -> publishCheck.requireACleanText(workplace.worktree(), forges.serving(forge).textOf(forge, posted.address())));
+        open.ifPresent(posted -> publishCheck.requireACleanText(workplace.project().projectClone(), forges.serving(forge).textOf(forge, posted.address())));
         requireTheDeliveryOf(workplace, request, head);
         return recorded(workplace, request, open.isEmpty(), actor);
     }
@@ -79,18 +83,19 @@ public class DeliverDraft {
         if (!Files.isDirectory(workplace.worktree())) {
             throw new Refusal(Rule.DELIVERED_FROM_THE_COPY, "The isolated copy " + workplace.worktree() + " is gone, so there is no head to deliver.");
         }
-        return git.head(workplace.worktree());
+        return copies.headOf(workplace.copy());
     }
 
-    private void requireACleanPublication(Workplace workplace) {
-        publishCheck.requireACleanPush(workplace.worktree(), new RevisionRange(workplace.baseRef() + "..HEAD"),
-                git.pushUrlOf(workplace.worktree(), ORIGIN), workplace.dispatch().branch().toString());
+    private void requireACleanPublication(Workplace workplace, String head) {
+        Path clone = workplace.project().projectClone();
+        publishCheck.requireACleanPush(clone, new RevisionRange(workplace.baseRef() + ".." + head), copies.pushUrlOf(workplace.copy()),
+                workplace.dispatch().branch().toString());
     }
 
     private DraftProposal aCleanProposalFor(Workplace workplace) {
         DraftProposal proposal = DraftProposal.forWork(workplace.dispatch().branch(), workplace.base(), workplace.task().intake().title(),
                 deliveryNoteOf(workplace));
-        publishCheck.requireACleanText(workplace.worktree(), proposal.text());
+        publishCheck.requireACleanText(workplace.project().projectClone(), proposal.text());
         return proposal;
     }
 

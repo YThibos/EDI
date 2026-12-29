@@ -188,7 +188,7 @@ class DecisionsAndReportingTest {
         void aBoardWithQuestionsWaitsOnTheCaptain() throws IOException {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
             Worker scout = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queued("survey-lamps", TaskKind.SCOUT, "harness", "HRN-4"), CategoryId.RESEARCH);
-            Path board = Files.writeString(Files.createDirectories(home.home().taskDirectory(scout.id().task())).resolve("board.html"), "<!doctype html>\n");
+            Path board = Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(scout.id().task())).resolve("board.html"), "<!doctype html>\n");
             home.boardHost().holdsTheNextPollOpen();
 
             Board armed = home.armBoard().arm(scout.id(), TaskReference.parse("survey-lamps"), board, BoardRounds.asking(3));
@@ -217,7 +217,7 @@ class DecisionsAndReportingTest {
             Worker scout = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queued("survey-lamps", TaskKind.SCOUT, "harness", "HRN-4"), CategoryId.RESEARCH);
             home.addTask().add(captainItem("paint-choice", "Choose the paint"), Actor.PRIMARY);
             DecisionNumber paint = raise(home, "paint-choice", "Which paint?");
-            Path board = Files.writeString(Files.createDirectories(home.home().taskDirectory(scout.id().task())).resolve("board.html"), "<!doctype html>\n");
+            Path board = Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(scout.id().task())).resolve("board.html"), "<!doctype html>\n");
             home.boardHost().holdsTheNextPollOpen();
 
             home.armBoard().arm(scout.id(), TaskReference.parse("survey-lamps"), board,
@@ -264,7 +264,7 @@ class DecisionsAndReportingTest {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY).continuingDecisionsFrom(MIGRATED_DECISION_SEQUENCE);
             Worker scout = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queued("survey-lamps", TaskKind.SCOUT, "harness", "HRN-4"), CategoryId.RESEARCH);
             DecisionNumber lamp = raise(home, "survey-lamps", "Which lamp?");
-            Path board = Files.writeString(Files.createDirectories(home.home().taskDirectory(scout.id().task())).resolve("board.html"), "<!doctype html>\n");
+            Path board = Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(scout.id().task())).resolve("board.html"), "<!doctype html>\n");
             home.boardHost().holdsTheNextPollOpen();
 
             home.armBoard().arm(scout.id(), TaskReference.parse("survey-lamps"), board, BoardRounds.asking(0, lamp));
@@ -762,7 +762,7 @@ class DecisionsAndReportingTest {
 
     private static void armABoardWithItsCard(TestHome home, String task, String title) throws IOException {
         Worker scout = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queued(task, TaskKind.SCOUT, "harness", "HRN-4"), CategoryId.RESEARCH);
-        Path board = Files.writeString(Files.createDirectories(home.home().taskDirectory(scout.id().task())).resolve("board.html"), "<!doctype html>\n");
+        Path board = Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(scout.id().task())).resolve("board.html"), "<!doctype html>\n");
         home.boardHost().holdsTheNextPollOpen();
         home.armBoard().arm(scout.id(), TaskReference.parse(task), board, new BoardRound(BoardRounds.LINK, 1, List.of(), new BoardCard("pick", card(title))));
     }

@@ -43,7 +43,7 @@ A measured budget and a list of what to curate keep memory a map rather than a j
 
 - The memory in the digest - cut to a preview above 10,000 characters.
 - The anchor as `--append-system-prompt-file` alone - Claude Code dropped it when it relaunched the primary in its background service.
-- The anchor as a `CLAUDE.md` in the EDI home - Claude Code loads a `CLAUDE.md` from every directory above a session's, so every worker in the home's `worktrees` would load the primary's anchor too.
+- The anchor as a `CLAUDE.md` in the EDI home - Claude Code loads a `CLAUDE.md` from every directory above a session's, so any session in a directory of the home, such as one in a project's clone, would load the primary's anchor too.
 - The anchor as the session-start hook's `additionalContext` - it shares the 10,000-character limit with the digest, and is conversation context rather than system prompt.
 - Reading the Claude process's command line in the hook to see the anchor option - the relaunched session's process chain held no anchor option yet ran the same hook, and the option is gone.
 - Telling the primary to read the memory files, or to run `edi sitrep` at its start - nothing makes it, and the hook does.

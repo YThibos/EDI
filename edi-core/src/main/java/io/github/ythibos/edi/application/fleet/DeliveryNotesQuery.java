@@ -9,17 +9,17 @@ import java.util.Map;
 
 import org.springframework.stereotype.Service;
 
-import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 @Service
 public class DeliveryNotesQuery {
 
-    private final EdiHome home;
+    private final WorkersRoot workersRoot;
 
-    public DeliveryNotesQuery(EdiHome home) {
-        this.home = home;
+    public DeliveryNotesQuery(WorkersRoot workersRoot) {
+        this.workersRoot = workersRoot;
     }
 
     public Map<TaskId, DeliveryNote> notesOf(Collection<TaskId> tasks) {
@@ -41,7 +41,7 @@ public class DeliveryNotesQuery {
     }
 
     private Path noteFileOf(TaskId task) {
-        return home.taskDirectory(task).resolve(TaskLinksQuery.REPORT);
+        return workersRoot.taskDirectory(task).resolve(TaskLinksQuery.REPORT);
     }
 
     private static DeliveryNote noteReadFrom(String markdown) {

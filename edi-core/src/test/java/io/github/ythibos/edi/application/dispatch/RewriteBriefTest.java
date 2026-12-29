@@ -160,6 +160,6 @@ class RewriteBriefTest {
     }
 
     private Path taskDirectory(String task) {
-        return home.home().taskDirectory(new TaskId(task));
+        return home.workersRoot().taskDirectory(new TaskId(task));
     }
 }

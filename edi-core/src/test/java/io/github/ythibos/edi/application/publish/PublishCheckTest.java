@@ -234,7 +234,7 @@ class PublishCheckTest {
     }
 
     private PublishVerdict check(String outgoing, Path ediHome) {
-        return PublishGuard.publishCheck(ediHome).check(repository.root(), new RevisionRange(outgoing));
+        return PublishGuard.publishCheck(ediHome, "").check(repository.root(), new RevisionRange(outgoing));
     }
 
     private String shortHead() throws IOException {

@@ -37,6 +37,7 @@ class OutageListQueryTest {
     private Path directory;
 
     private TestHome home;
+    private FixtureRepository clone;
     private FixtureRepository copy;
     private String branch;
 
@@ -45,11 +46,12 @@ class OutageListQueryTest {
         home = WorkerFixtures.homeWithProjects(directory);
         WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
         Worker horn = WorkerFixtures.dispatchedShip(home, "tune-horn", "HRN-4");
-        copy = FixtureRepository.at(home.home().worktreeOf(new ProjectName("harness"), horn.id().task()));
+        copy = FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), horn.id().task()));
         copy.write("horn.txt", "brass\n").commit("HRN-4 Cast the horn");
         copy.write("horn.txt", "polished brass\n").commit("HRN-4 Polish the horn");
         branch = copy.run("symbolic-ref", "--short", "HEAD").strip();
-        copy.run("remote", "set-url", "origin", FORGE_ADDRESS);
+        clone = FixtureRepository.at(home.home().root().resolve("projects/harness"));
+        clone.run("remote", "set-url", "origin", FORGE_ADDRESS);
         theCopyFetchedTheForgeAt(home.clock().now());
         home.runtime().restartTheServer();
         home.judgeWorkers().judge();
@@ -84,16 +86,16 @@ class OutageListQueryTest {
     }
 
     @Test
-    void isNotVerifiedWhenNoRemoteOfTheCopyPushesToTheRegisteredForge() throws IOException {
-        copy.run("remote", "set-url", "origin", ANOTHER_ADDRESS);
+    void isNotVerifiedWhenNoRemoteOfTheClonePushesToTheRegisteredForge() throws IOException {
+        clone.run("remote", "set-url", "origin", ANOTHER_ADDRESS);
         pushedToTheValidationRepository();
 
-        assertThat(unpushedCommitsOfTheHorn()).isEqualTo(new NotVerified("no remote of its copy pushes to https://github.com/example-owner/harness"));
+        assertThat(unpushedCommitsOfTheHorn()).isEqualTo(new NotVerified("no remote of its project's clone pushes to https://github.com/example-owner/harness"));
     }
 
     @Test
     void isNotVerifiedWhenTwoRemotesBothPushToTheRegisteredForge() throws IOException {
-        copy.run("remote", "add", "mirror", FORGE_ADDRESS);
+        clone.run("remote", "add", "mirror", FORGE_ADDRESS);
 
         assertThat(unpushedCommitsOfTheHorn()).isEqualTo(
                 new NotVerified("its remotes mirror and origin cannot be told apart, as each pushes to https://github.com/example-owner/harness"));
@@ -101,7 +103,7 @@ class OutageListQueryTest {
 
     @Test
     void isNotVerifiedWhenTheForgeRemoteFetchesFromTheForgeButPushesElsewhere() throws IOException {
-        copy.run("remote", "set-url", "--push", "origin", ANOTHER_ADDRESS);
+        clone.run("remote", "set-url", "--push", "origin", ANOTHER_ADDRESS);
 
         assertThat(unpushedCommitsOfTheHorn()).isInstanceOf(NotVerified.class);
     }
@@ -149,6 +151,13 @@ class OutageListQueryTest {
         home.registering("projects: [\n");
 
         assertThat(unpushedCommitsOfEveryEntry()).containsOnly(new NotVerified("the project registry cannot be read"));
+    }
+
+    @Test
+    void saysACopyItCannotReadIsNotVerifiedInsteadOfNamingItsProjectUnregistered() throws IOException {
+        Files.move(copy.root().resolve(".git"), directory.resolve("moved-repository"));
+
+        assertThat(unpushedCommitsOfTheHorn()).isEqualTo(new NotVerified("git could not read its copy"));
     }
 
     private void theCopyFetchedTheForgeAt(Instant fetched) throws IOException {

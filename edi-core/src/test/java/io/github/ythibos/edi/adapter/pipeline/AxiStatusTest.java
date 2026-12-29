@@ -48,6 +48,14 @@ class AxiStatusTest {
     }
 
     @Test
+    void readsTheRunItAskedForWhenThePipelineLabelsItAnotherBranchs() throws IOException {
+        String asked = fixture("status-with-a-running-run.toon");
+
+        assertThat(AxiStatus.currentRunIn("current_branch: main\n" + asked.replaceFirst("(?m)^run:$", "other_branch_run:"), "feature/HRN-3"))
+                .isPresent().isEqualTo(AxiStatus.currentRunIn(asked, "feature/HRN-3"));
+    }
+
+    @Test
     void findsNoRunWhenTheBranchHasNoneOrTheBlockIsAnotherBranchs() throws IOException {
         assertThat(AxiStatus.currentRunIn(fixture("status-without-a-run.toon"), "feature/HRN-3")).isEmpty();
         assertThat(AxiStatus.currentRunIn(fixture("status-with-a-running-run.toon"), "feature/HRN-4")).isEmpty();

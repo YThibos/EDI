@@ -5,12 +5,15 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.build.ProjectBuild;
 import io.github.ythibos.edi.adapter.git.Git;
+import io.github.ythibos.edi.adapter.git.WorkersCopies;
+import io.github.ythibos.edi.adapter.git.WorkersCopy;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.RuleFirings;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
@@ -39,6 +42,7 @@ public class CheckMechanicalChange {
     private final WorkerStore workers;
     private final WorkerContext context;
     private final Git git;
+    private final WorkersCopies copies;
     private final ProjectBuild build;
     private final WorkerRuntime runtime;
     private final LaunchWorker launcher;
@@ -50,12 +54,13 @@ public class CheckMechanicalChange {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public CheckMechanicalChange(WorkerStore workers, WorkerContext context, Git git, ProjectBuild build, WorkerRuntime runtime,
+    public CheckMechanicalChange(WorkerStore workers, WorkerContext context, Git git, WorkersCopies copies, ProjectBuild build, WorkerRuntime runtime,
             LaunchWorker launcher, DeliverAcceptedWork acceptedWork, DoneClaims claims, EventLog events, HandoverStages handovers, RuleFirings firings,
             Clock clock, TransactionTemplate transaction) {
         this.workers = workers;
         this.context = context;
         this.git = git;
+        this.copies = copies;
         this.build = build;
         this.runtime = runtime;
         this.launcher = launcher;
@@ -91,7 +96,7 @@ public class CheckMechanicalChange {
 
     private Optional<String> refusalOfTheDiff(Workplace workplace) {
         ExpectedChange expected = workplace.dispatch().expectedChange();
-        Set<String> changed = git.changedFiles(workplace.worktree(), workplace.baseRef());
+        Set<String> changed = filesChangedIn(workplace);
         List<String> beyond = expected.filesBeyond(changed);
         if (!beyond.isEmpty()) {
             return Optional.of("the change touches " + beyond + ", which the brief did not name");
@@ -100,6 +105,14 @@ public class CheckMechanicalChange {
             return Optional.of("the change touches none of " + expected.files() + ", the files the brief named");
         }
         return Optional.empty();
+    }
+
+    private Set<String> filesChangedIn(Workplace workplace) {
+        WorkersCopy copy = workplace.copy();
+        String head = copies.headOf(copy);
+        Set<String> changed = new TreeSet<>(git.filesChangedSince(copy.projectClone(), workplace.baseRef(), head));
+        changed.addAll(copies.uncommittedWorkIn(copy, head).everyPath());
+        return changed;
     }
 
     private static Optional<String> refusalOfTheClaims(Workplace workplace, DoneReported done) {

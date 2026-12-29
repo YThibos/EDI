@@ -97,7 +97,7 @@ public class CleanUpTask {
         Landing landing = landingOf(workplace, actor);
         TaskCost cost = taskCosts.countFor(workplace);
         PipelineReview review = reviewOf(workplace);
-        retirement.retireLanded(workplace);
+        retirement.retireLanded(workplace, landed -> requireLanded(workplace, landed, actor));
         Task closed = closed(workplace, landing, cost, review, ownReason, actor);
         retirement.stopListeningFor(closed.id());
         return closed;

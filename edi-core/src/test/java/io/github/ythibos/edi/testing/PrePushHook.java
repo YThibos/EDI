@@ -7,6 +7,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.TimeUnit;
 
+import io.github.ythibos.edi.EdiHome;
+
 public final class PrePushHook {
 
     private static final String NO_REMOTE_COMMIT = "0".repeat(40);
@@ -47,10 +49,11 @@ public final class PrePushHook {
 
     private static RunningHook starts(String pushedHead, FixtureRepository worktree, Path ediHome, String branch, String remoteUrl,
             TestProcesses processes) throws IOException {
-        Path hook = Path.of(worktree.run("rev-parse", "--absolute-git-dir").strip()).resolve("edi-hooks/pre-push");
+        Path hook = Path.of(worktree.run("config", "core.hooksPath").strip()).resolve("pre-push");
         ProcessBuilder push = new ProcessBuilder("sh", hook.toString(), "origin", remoteUrl).directory(worktree.root().toFile()).redirectErrorStream(true);
         push.environment().put("PATH", ediCommandIn(ediHome.resolveSibling("edi-on-the-jvm")) + ":" + System.getenv("PATH"));
         push.environment().put("EDI_HOME", ediHome.toString());
+        push.environment().put("EDI_WORKERS_DIRECTORY", TestHome.workersRootIn(new EdiHome(ediHome)).directory().toString());
         Process process = processes.register(push.start());
         try (OutputStream refs = process.getOutputStream()) {
             refs.write(("refs/heads/" + branch + " " + worktree.head() + " refs/heads/" + branch + " " + pushedHead + "\n")

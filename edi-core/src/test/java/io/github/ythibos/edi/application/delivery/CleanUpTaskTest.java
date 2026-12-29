@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.CountDownLatch;
@@ -80,6 +81,25 @@ class CleanUpTaskTest {
 
         assertThat(home.runtime().isRunning(dispatched.launched().worker().window())).isFalse();
         assertThat(home.tasks().get(LAMP).state()).isEqualTo(TaskState.DONE);
+    }
+
+    @Test
+    void keepsACopyWhoseWorkerWroteWhileItsWindowClosedAndRecordsTheRefusal() throws IOException {
+        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        MergeRequestView draft = WorkerFixtures.opensTheDraftOf(home, dispatched.launched().worker());
+        upstream.run("fetch", "--quiet", copy.root().toString(), "HEAD");
+        upstream.run("merge", "--quiet", "--squash", "FETCH_HEAD");
+        MergeRequestView merged = home.forge().merges(draft.address(), upstream.commit("Fit the lamp, squashed").head());
+        home.deliveries().save(Delivery.of(LAMP, merged, new BaseBranch("main"), home.clock().now()));
+        home.runtime().whileTheNextWindowCloses(() -> written(copy, "late.txt"));
+
+        assertThatThrownBy(() -> cleanUp("fit-lamp")).isInstanceOf(Refusal.class)
+                .hasMessageStartingWith("fit-lamp is not cleaned up, because its work is not landed: ").hasMessageContaining("late.txt");
+
+        assertThat(copy.root().resolve("late.txt")).hasContent("late");
+        assertThat(home.tasks().get(LAMP).state()).isEqualTo(TaskState.IN_FLIGHT);
+        assertThat(home.eventTypesOf(LAMP)).endsWith("CleanupRefused");
     }
 
     @Test
@@ -189,7 +209,7 @@ class CleanUpTaskTest {
         Worker scout = dispatched.launched().worker();
         Path nested = Files.createDirectories(dispatched.launched().worktree().resolve("scratch/upstream-copy"));
         FixtureRepository.initialise(nested).write("a.txt", "a\n").commit("Start");
-        Path report = Files.writeString(home.home().taskDirectory(new TaskId("map-caves")).resolve("report.md"), "The caves run north.\n");
+        Path report = Files.writeString(home.workersRoot().taskDirectory(new TaskId("map-caves")).resolve("report.md"), "The caves run north.\n");
         home.recordStatus().report(scout.id(), StatusState.DONE, null, null, "The caves are mapped.");
         Files.delete(report);
 
@@ -228,7 +248,7 @@ class CleanUpTaskTest {
                 .hasMessageContaining("commit " + copy.head().substring(0, 12) + " the worker's words: \"HRN-5 Sketch the caves\" is not in origin/main")
                 .hasMessageNotContaining("captain's checkout");
         assertThat(copy.root()).isDirectory();
-        assertThat(clone.run("rev-parse", "refs/heads/" + branch).strip()).isEqualTo(copy.head());
+        assertThat(clone.run("rev-parse", "refs/edi/copies/map-caves/heads/" + branch).strip()).isEqualTo(copy.head());
         assertThat(home.tasks().get(new TaskId("map-caves")).state()).isNotEqualTo(TaskState.DONE);
     }
 
@@ -236,7 +256,7 @@ class CleanUpTaskTest {
     void refusesToCleanUpAScoutWhoseWorkerWorksAgainAfterItsDone() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queued("map-caves", TaskKind.SCOUT, "harness", "HRN-5"));
         Worker scout = dispatched.launched().worker();
-        Files.writeString(home.home().taskDirectory(new TaskId("map-caves")).resolve("report.md"), "The caves run north.\n");
+        Files.writeString(home.workersRoot().taskDirectory(new TaskId("map-caves")).resolve("report.md"), "The caves run north.\n");
         home.recordStatus().report(scout.id(), StatusState.DONE, null, null, "The caves are mapped.");
         home.recordStatus().report(scout.id(), StatusState.WORKING, null, null, "Mapping the east cave too.");
         home.runtime().close(scout.window());
@@ -251,7 +271,7 @@ class CleanUpTaskTest {
     void retiresTheResearchBoardOfACleanedUpScoutAndStopsItsListener() throws IOException, InterruptedException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queued("map-caves", TaskKind.SCOUT, "harness", "HRN-5"));
         Worker scout = dispatched.launched().worker();
-        Path taskDirectory = home.home().taskDirectory(new TaskId("map-caves"));
+        Path taskDirectory = home.workersRoot().taskDirectory(new TaskId("map-caves"));
         Path board = Files.writeString(Files.createDirectories(taskDirectory).resolve("board.html"), "<!doctype html>\n");
         home.boardHost().holdsTheNextPollOpen();
         CountDownLatch polled = home.boardHost().expectPolls(1);
@@ -265,6 +285,14 @@ class CleanUpTaskTest {
         home.boardHost().awaitStopOfTheHeldPoll();
         assertThat(home.boards().listening()).isEmpty();
         assertThat(home.eventTypesOf(new TaskId("map-caves"))).contains("BoardRetired");
+    }
+
+    private static void written(FixtureRepository copy, String file) {
+        try {
+            copy.write(file, "late\n");
+        } catch (IOException unwritten) {
+            throw new UncheckedIOException(unwritten);
+        }
     }
 
     private void cleanUp(String task) {
@@ -285,7 +313,7 @@ class CleanUpTaskTest {
 
     private DispatchOutcome deliveredScout() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queued("map-caves", TaskKind.SCOUT, "harness", "HRN-5"));
-        Files.writeString(home.home().taskDirectory(new TaskId("map-caves")).resolve("report.md"), "The caves run north.\n");
+        Files.writeString(home.workersRoot().taskDirectory(new TaskId("map-caves")).resolve("report.md"), "The caves run north.\n");
         home.recordStatus().report(dispatched.launched().worker().id(), StatusState.DONE, null, null, "The caves are mapped.");
         return dispatched;
     }

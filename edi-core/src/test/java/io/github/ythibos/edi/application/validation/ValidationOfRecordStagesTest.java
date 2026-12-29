@@ -107,7 +107,7 @@ class ValidationOfRecordStagesTest {
     void aDoneBeforeAnyValidationOfRecordIsHeldUntilEdiValidatePassesAndNamesNeitherThePipelineNorEdiDeliver() throws IOException {
         projectValidatedBy("edi");
         committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
-        Files.writeString(Files.createDirectories(home.home().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
+        Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
 
         assertThatThrownBy(() -> home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "https://github.com/example-owner/harness/pull/1"))
                 .isInstanceOf(Refusal.class)
@@ -122,7 +122,7 @@ class ValidationOfRecordStagesTest {
     void aTaskDeliveredBeforeTheCutOverIsNotReadyForReviewUntilAValidationOfRecordPasses() throws IOException {
         projectValidatedBy("no-mistakes");
         String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
-        Files.writeString(Files.createDirectories(home.home().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
+        Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
         MergeRequestView request = home.forge().opensADraft(home.registry().entryOf(HARNESS).requireForge(), BRANCH, new BaseBranch("main"), head);
         home.forge().pushed(BRANCH, head);
         reportedDone(request.address());
@@ -138,7 +138,7 @@ class ValidationOfRecordStagesTest {
     void aReadyTaskWhoseProjectMovesToEdiIsNoLongerReadyAndSaysNoValidationOfItsHeadHasPassed() throws IOException {
         projectValidatedBy("no-mistakes");
         String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
-        Files.writeString(Files.createDirectories(home.home().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
+        Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
         MergeRequestView request = home.forge().opensADraft(home.registry().entryOf(HARNESS).requireForge(), BRANCH, new BaseBranch("main"), head);
         home.forge().pushed(BRANCH, head);
         reportedDone(request.address());
@@ -205,7 +205,7 @@ class ValidationOfRecordStagesTest {
     void aShadowValidationMovesNoStageAndRefusesNoDone() throws IOException {
         projectValidatedBy("shadow");
         String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
-        Files.writeString(Files.createDirectories(home.home().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
+        Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
         MergeRequestView request = home.forge().opensADraft(home.registry().entryOf(HARNESS).requireForge(), BRANCH, new BaseBranch("main"), head);
         home.forge().pushed(BRANCH, head);
         reportedDone(request.address());
@@ -227,7 +227,7 @@ class ValidationOfRecordStagesTest {
     }
 
     private void validatedPublishedAndReady(String head) throws IOException {
-        Files.writeString(Files.createDirectories(home.home().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
+        Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
         home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
         home.verifyTheQueuedValidations();
         reviewedWithoutFindings();
@@ -238,7 +238,7 @@ class ValidationOfRecordStagesTest {
     }
 
     private String committed(String file, String content, String subject) throws IOException {
-        return FixtureRepository.at(home.home().worktreeOf(HARNESS, LAMP)).write(file, content).commit(subject).head();
+        return FixtureRepository.at(home.workersRoot().copyOf(HARNESS, LAMP)).write(file, content).commit(subject).head();
     }
 
     private void reviewedWithoutFindings() {
@@ -288,6 +288,6 @@ class ValidationOfRecordStagesTest {
         home.runtime().closeEveryWindow();
         home.runtime().leaveNoTranscriptOf(worker.session());
         home.relaunchWorker().relaunch(TASK, Actor.PRIMARY);
-        return Files.readString(home.home().taskDirectory(LAMP).resolve("handover.md"));
+        return Files.readString(home.workersRoot().taskDirectory(LAMP).resolve("handover.md"));
     }
 }

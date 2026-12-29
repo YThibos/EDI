@@ -5,6 +5,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import java.io.IOException;
+
+import java.nio.file.Files;
+
 record DefaultHome(Path userHome, Path workingDirectory) {
 
     static final String VARIABLE = "EDI_HOME";
@@ -21,13 +25,26 @@ record DefaultHome(Path userHome, Path workingDirectory) {
     }
 
     private Optional<String> whyTheFallbackIsRefused(Map<String, String> environment, Path home) {
-        if (workingDirectory.startsWith(home.resolve("worktrees"))) {
+        if (copiesOf(home).filter(realPathOf(workingDirectory)::startsWith).isPresent()) {
             return Optional.of("it runs inside a worker's isolated copy, " + workingDirectory);
         }
         if (workingDirectory.startsWith(validationHome())) {
             return Optional.of("it runs in a validation's working directory, " + workingDirectory);
         }
         return testRunnerMarkIn(environment).map(mark -> "it runs under a test runner, which sets " + mark);
+    }
+
+    private static Optional<Path> copiesOf(Path home) {
+        Path taskDirectories = home.resolve("data").resolve("tasks");
+        return Files.isSymbolicLink(taskDirectories) ? Optional.of(realPathOf(taskDirectories).resolveSibling("copies")) : Optional.empty();
+    }
+
+    private static Path realPathOf(Path path) {
+        try {
+            return path.toRealPath();
+        } catch (IOException absent) {
+            return path.toAbsolutePath().normalize();
+        }
     }
 
     private Path validationHome() {

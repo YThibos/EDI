@@ -1,6 +1,5 @@
 package io.github.ythibos.edi.application.validation;
 
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 
@@ -8,6 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.git.Git;
+import io.github.ythibos.edi.adapter.git.WorkersCopies;
+import io.github.ythibos.edi.adapter.git.WorkersCopy;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.application.port.Clock;
@@ -28,15 +29,17 @@ public class AnswerFindings {
     private final ValidationStore validations;
     private final WorkerContext context;
     private final Git git;
+    private final WorkersCopies copies;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public AnswerFindings(ValidationStore validations, WorkerContext context, Git git, EventLog events, Clock clock,
+    public AnswerFindings(ValidationStore validations, WorkerContext context, Git git, WorkersCopies copies, EventLog events, Clock clock,
             TransactionTemplate transaction) {
         this.validations = validations;
         this.context = context;
         this.git = git;
+        this.copies = copies;
         this.events = events;
         this.clock = clock;
         this.transaction = transaction;
@@ -45,7 +48,7 @@ public class AnswerFindings {
     public Validation answer(TaskId task, StageName stage, List<Integer> numbers, FindingAnswer answer, Actor actor) {
         Validation latest = transaction.execute(_ -> latestOfRecord(task));
         if (!answer.isADismissal()) {
-            requireAFixOnTopOf(latest, transaction.execute(_ -> context.of(task)).worktree());
+            requireAFixOnTopOf(latest, transaction.execute(_ -> context.of(task)).copy());
         }
         return transaction.execute(_ -> recorded(latestOfRecord(task), stage, numbers, answer, actor));
     }
@@ -55,9 +58,9 @@ public class AnswerFindings {
                 .orElseThrow(() -> new Refusal(Rule.VALIDATION_ANSWER, task + " has no validation of record, so it has no finding to answer."));
     }
 
-    private void requireAFixOnTopOf(Validation validation, Path copy) {
-        String head = git.head(copy);
-        if (validation.validates(head) || !git.isAncestor(copy, validation.head(), head)) {
+    private void requireAFixOnTopOf(Validation validation, WorkersCopy copy) {
+        String head = copies.headOf(copy);
+        if (validation.validates(head) || !git.isAncestor(copy.projectClone(), validation.head(), head)) {
             throw new Refusal(Rule.VALIDATION_ANSWER, "A finding is fixed by a commit on top of " + validation.head() + ", the head "
                     + validation.id() + " validated; commit the fix on top of it first, never by rewriting history.");
         }

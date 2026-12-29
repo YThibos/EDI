@@ -81,7 +81,7 @@ class RelaunchWorkerTest {
         Launched relaunched = home.relaunchWorker().relaunch(LAMP, Actor.PRIMARY);
 
         Launch fresh = home.runtime().lastLaunch();
-        Path handover = home.home().taskDirectory(lamp.id().task()).resolve("handover.md");
+        Path handover = home.workersRoot().taskDirectory(lamp.id().task()).resolve("handover.md");
         String because = "its window closed and session " + lamp.session() + " left no transcript to resume";
         assertThat(fresh.kind()).isEqualTo(LaunchKind.FRESH);
         assertThat(fresh.session()).isNotEqualTo(lamp.session());
@@ -168,7 +168,7 @@ class RelaunchWorkerTest {
     @Test
     void relaunchesAScoutHeldOnlyByTheDecisionItsOwnBoardAsksSoItServesThatBoardAgain() throws IOException {
         Worker scout = dispatchedScout();
-        Path board = Files.writeString(home.home().taskDirectory(scout.id().task()).resolve("board.html"), "<!doctype html>\n");
+        Path board = Files.writeString(home.workersRoot().taskDirectory(scout.id().task()).resolve("board.html"), "<!doctype html>\n");
         home.armBoard().arm(scout.id(), LIGHT, board, new BoardRound(BoardRounds.LINK, 0, List.of(), CLOSE_OUT));
         home.runtime().closeEveryWindow();
 

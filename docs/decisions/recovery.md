@@ -15,7 +15,7 @@ A session's transcript lives only under the configuration directory of the Claud
 
 ## Decision
 
-A worker is launched as a `dispatch`, a `resume` or a `fresh` start (`LaunchKind`); `LaunchWorker.relaunch` launches the next incarnation in `EdiHome.worktreeOf` with the route the rules give now and a captain's override when one is given.
+A worker is launched as a `dispatch`, a `resume` or a `fresh` start (`LaunchKind`); `LaunchWorker.relaunch` launches the next incarnation in the task's own copy, `WorkersRoot.copyOf`, with the route the rules give now and a captain's override when one is given.
 A resume passes `--resume` with the latest session id and a first line from `ResumeNotes` naming the branch, the head, the last status and the answers since; a fresh start draws a new session id and writes the brief again.
 `RelaunchWorker` refuses a worker that still runs and a held task, except a scout whose only holds are decisions its own boards bind, so it can serve those boards again (`Task.isHeldBeyondItsBoards`), and a copy in which `ProcessTable.workingIn` finds a process; a stopped or dead worker whose context is full is relaunched as a `fresh` start, `edi worker relaunch --fresh` starts one afresh on the captain's word, and `LaunchWorker` refuses to resume a full context whichever command asks.
 Every launch records its Claude login on the worker by name (`WorkerLaunch.login`, the store's `worker.claude_login`), and a worker launched before the login was recorded reads as `default`.

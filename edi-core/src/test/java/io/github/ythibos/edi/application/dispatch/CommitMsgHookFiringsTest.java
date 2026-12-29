@@ -59,7 +59,7 @@ class CommitMsgHookFiringsTest {
     @ParameterizedTest
     @EnumSource(AgentAttribution.class)
     void refusesACommitThatCarriesEachAttributionLineOfTheListUnderItsRule(AgentAttribution attribution) throws IOException, InterruptedException {
-        Path hook = StandInScripts.installed(directory.resolve("hooks/commit-msg"), WorktreeHooks.commitMsgHookFor(WorkKey.parse("HRN-3")));
+        Path hook = StandInScripts.installed(directory.resolve("hooks/commit-msg"), CopyHooks.commitMsgHookFor(WorkKey.parse("HRN-3")));
         Path calls = directory.resolve("edi-calls");
         Path stubs = StandInScripts.installed(directory.resolve("stubs/edi"), RECORDING_EDI).getParent();
 
@@ -74,7 +74,7 @@ class CommitMsgHookFiringsTest {
         home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3")));
         DispatchOutcome.Launched launched = home.dispatchTask().dispatch(TaskReference.parse("fit-lamp"),
                 new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), null), CallingSession.UNNAMED, Actor.PRIMARY).launched();
-        return Path.of(FixtureRepository.at(launched.worktree()).run("rev-parse", "--absolute-git-dir").strip()).resolve("edi-hooks/commit-msg");
+        return Path.of(FixtureRepository.at(launched.worktree()).run("config", "core.hooksPath").strip()).resolve("commit-msg");
     }
 
     private int run(Path hook, String message, Path stubs, Path calls) throws IOException, InterruptedException {

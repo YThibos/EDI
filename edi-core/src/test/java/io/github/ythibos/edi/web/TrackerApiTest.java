@@ -92,6 +92,7 @@ class TrackerApiTest {
     @DynamicPropertySource
     static void useTheTemporaryHome(DynamicPropertyRegistry properties) {
         properties.add("edi.home", () -> home.toString());
+        properties.add("edi.workers.directory", () -> home.resolve("workers").toString());
         properties.add("edi.checkout", () -> home.resolve("checkout").toString());
         properties.add("edi.workers.socket", () -> "edi-test-tracker");
         properties.add("edi.supervision.round", () -> "PT1H");

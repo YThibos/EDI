@@ -271,7 +271,7 @@ final class BriefSections {
 
     private static String validatedByNoMistakes(BriefFacts facts) {
         return "Commit on `" + facts.dispatch().branch() + "`, then validate and deliver through the no-mistakes pipeline from the isolated copy:\n\n"
-                + "```sh\nno-mistakes axi run --base-branch " + facts.base() + " --skip " + skippedSteps(facts) + " --intent \"$(cat '"
+                + "```sh\nno-mistakes init --skip-user-skill && no-mistakes axi run --base-branch " + facts.base() + " --skip " + skippedSteps(facts) + " --intent \"$(cat '"
                 + facts.intentPath() + "')\"\n```\n\n"
                 + catchingUpWithTheBase(facts, "run") + "\n"
                 + "EDI wrote that intent from the Captain's intent and Spec sections above" + craftRulesFollowing(facts)

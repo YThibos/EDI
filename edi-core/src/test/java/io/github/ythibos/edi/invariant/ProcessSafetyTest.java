@@ -59,7 +59,7 @@ class ProcessSafetyTest {
     }
 
     private HookAnswer forTheWorker(String command) {
-        return home.guardToolCall().checkForWorker(worker.id(), new ToolCall("Bash", command, null, home.home().worktreeOf(
+        return home.guardToolCall().checkForWorker(worker.id(), new ToolCall("Bash", command, null, home.workersRoot().copyOf(
                 new ProjectName("harness"), new TaskId("fit-lamp"))));
     }
 
@@ -95,7 +95,7 @@ class ProcessSafetyTest {
         @DisplayName("AT-30 the guard reads a Monitor command as it reads a Bash command, and the primary's edi wait runs alone")
         void theGuardReadsAMonitorCommandAsAShellCommand() throws IOException {
             prepareAWorker();
-            Path worktree = home.home().worktreeOf(new ProjectName("harness"), new TaskId("fit-lamp"));
+            Path worktree = home.workersRoot().copyOf(new ProjectName("harness"), new TaskId("fit-lamp"));
 
             assertDenied(home.guardToolCall().checkForWorker(worker.id(), new ToolCall("Monitor", "pkill -f surefire", null, worktree)),
                     "kill only a process id you started and captured (I-30)");
@@ -200,7 +200,7 @@ class ProcessSafetyTest {
         void aReadOfTheKeysFileIsRefused() throws IOException {
             prepareAWorker();
             Path keysFile = keysFileNamedInTheMachineProfile();
-            Path worktree = Files.createDirectories(home.home().worktreeOf(new ProjectName("harness"), new TaskId("fit-lamp")));
+            Path worktree = Files.createDirectories(home.workersRoot().copyOf(new ProjectName("harness"), new TaskId("fit-lamp")));
             Path linkedKeys = Files.createSymbolicLink(worktree.resolve("keys.yml"), keysFile);
             Path source = worktree.resolve("src/Lamp.java");
 

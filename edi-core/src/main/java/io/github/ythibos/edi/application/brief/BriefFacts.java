@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 
+import io.github.ythibos.edi.adapter.git.WorkersCopy;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
@@ -40,6 +41,10 @@ public record BriefFacts(
             throw new IllegalArgumentException(project.project().name() + " follows the craft rules, so its brief carries their text.");
         }
         openStepsBeside = List.copyOf(openStepsBeside);
+    }
+
+    public WorkersCopy copy() {
+        return new WorkersCopy(project.projectClone(), worktree, task.id(), dispatch.branch());
     }
 
     public Path reportPath() {

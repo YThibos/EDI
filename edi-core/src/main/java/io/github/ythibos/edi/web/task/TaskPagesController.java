@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
-import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.fleet.NoteHeadings;
 import io.github.ythibos.edi.application.fleet.TaskFiles;
@@ -51,12 +51,12 @@ class TaskPagesController {
             "svg", MediaType.valueOf("image/svg+xml"),
             "pdf", MediaType.APPLICATION_PDF);
 
-    private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final TaskStore tasks;
     private final TaskFiles files;
 
-    TaskPagesController(EdiHome home, TaskStore tasks, TaskFiles files) {
-        this.home = home;
+    TaskPagesController(WorkersRoot workersRoot, TaskStore tasks, TaskFiles files) {
+        this.workersRoot = workersRoot;
         this.tasks = tasks;
         this.files = files;
     }
@@ -89,7 +89,7 @@ class TaskPagesController {
     private ResponseEntity<String> page(String reference, String file, String what, Caller caller) {
         requireTheCaptainOrThePrimary(caller, "Reading a task's " + what);
         TaskId task = tasks.get(TaskReference.parse(reference)).id();
-        Path page = home.taskDirectory(task).resolve(file);
+        Path page = workersRoot.taskDirectory(task).resolve(file);
         if (!Files.isRegularFile(page)) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).contentType(TEXT).body(task + " has no " + what + " yet.\n");
         }

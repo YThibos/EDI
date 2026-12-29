@@ -11,6 +11,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 public class EdiCoreApplication {
 
     public static void main(String[] arguments) {
+        if (StartCheck.isAskedForBy(arguments)) {
+            System.exit(StartCheck.run());
+        }
         SpringApplication core = new SpringApplication(EdiCoreApplication.class);
         core.addListeners(new MoveIntoTheHome());
         core.run(arguments);

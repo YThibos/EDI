@@ -61,7 +61,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `dispatch.mechanical-shape` | `Dispatch`, `DispatchTask`, `ExpectedChange` | A mechanical task states its exact change and its project names the verify command it is checked by. |
 | `dispatch.protected-files` | `ExpectedChange` | A mechanical task never edits a protected file. |
 | `dispatch.branch-kind` | `TaskBranches` | A branch is of a kind its project takes. |
-| `dispatch.isolated-copy` | `IsolatedCopies` | A worker is launched only in an isolated copy of its project's clone, on its own branch. |
+| `dispatch.isolated-copy` | `CopiesOutsideTheHome`, `IsolatedCopies`, `TaskDirectories`, `WorkersCopies`, `WorkersRoot` | A worker is launched only in an isolated copy of its project's clone, on its own branch. |
 | `dispatch.away-worker-cap` | `AwayLimit` | While the captain is away no more workers run than when they left. |
 | `dispatch.research-first` | `ResearchBeforeImplementation` | Implementation after research waits for the research's written plan. |
 | `dispatch.craft-rules` | `GatherBriefFacts` | A project that follows the craft rules gets them in every brief. |
@@ -94,7 +94,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `delivery.request-followed` | `FollowMerges` | A merge is followed only in the registered repository, and only once the forge shows it merged into the base branch. |
 | `publish.outgoing-clean` | `PublishCheck`, `PublishCheckController` | Nothing outgoing carries a secret, a denied term, a personal path, a network address, a SNAPSHOT version or, for a project other than EDI, internal vocabulary. |
 | `publish.request-text-clean` | `PublishCheck`, `RequestTextWatch` | A merge request's title and description pass the publish check, as a commit does. |
-| `publish.checkable-target` | `PublicationTargets` | The publish check runs only in a registered clone or the caller's own isolated copy. |
+| `publish.checkable-target` | `PublicationTargets`, `ReadOutgoingWork` | The publish check runs only in a registered clone or the caller's own isolated copy. |
 | `publish.registered-forge` | `RegisteredForge` | Work is published only to the repository its project registers. |
 | `publish.workflow-scope` | `PublicationTargets` | A push that changes workflows goes only with the workflow scope the captain granted. |
 | `publish.check-reachable` | `PublishCheckCommand` | A push goes out only once the publish check could run. |

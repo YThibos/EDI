@@ -62,7 +62,7 @@ class DispatchTaskTest {
 
         DispatchOutcome outcome = dispatch("fit-lamp", "implementation");
 
-        Path worktree = home.home().root().resolve("worktrees/harness/fit-lamp");
+        Path worktree = home.workersRoot().copies().resolve("harness/fit-lamp");
         Launch launch = home.runtime().lastLaunch();
         assertThat(outcome.wasDeferred()).isFalse();
         assertThat(outcome.launched().worktree()).isEqualTo(worktree);
@@ -71,7 +71,7 @@ class DispatchTaskTest {
         assertThat(launch.worktree()).isEqualTo(worktree);
         assertThat(launch.route()).isEqualTo(new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.HIGH));
         assertThat(launch.environment()).containsEntry("EDI_ROLE", "worker").containsEntry("EDI_TASK_ID", "fit-lamp");
-        assertThat(launch.firstPrompt()).startsWith("\u2063EDI_OP: brief waiting: read ").endsWith("data/tasks/fit-lamp/brief.md and follow it");
+        assertThat(launch.firstPrompt()).startsWith("\u2063EDI_OP: brief waiting: read ").endsWith("workers/tasks/fit-lamp/brief.md and follow it");
         assertThat(Files.readString(home.home().root().resolve("data/tasks/fit-lamp/brief.md"))).contains("# Brief: fit-lamp", "feature/HRN-3");
         assertThat(home.tasks().get(new TaskId("fit-lamp")).state()).isEqualTo(TaskState.IN_FLIGHT);
         assertThat(home.eventTypesOf(new TaskId("fit-lamp"))).containsExactly("TaskDispatched", "StageChanged");
@@ -230,7 +230,7 @@ class DispatchTaskTest {
 
         assertThat(second.id()).isEqualTo(new WorkerId(new TaskId("fit-lamp"), 2));
         assertThat(home.workers().get(new WorkerId(new TaskId("fit-lamp"), 1)).orElseThrow().isRetired()).isTrue();
-        assertThat(home.runtime().lastLaunch().worktree()).isEqualTo(home.home().root().resolve("worktrees/harness/fit-lamp"));
+        assertThat(home.runtime().lastLaunch().worktree()).isEqualTo(home.workersRoot().copies().resolve("harness/fit-lamp"));
     }
 
     @Test
@@ -288,7 +288,7 @@ class DispatchTaskTest {
 
         Path clone = home.home().root().resolve("projects/harness");
         assertThat(home.runtime().launches()).isEmpty();
-        assertThat(home.home().root().resolve("worktrees/harness/fit-lamp")).doesNotExist();
+        assertThat(home.workersRoot().copies().resolve("harness/fit-lamp")).doesNotExist();
         assertThat(home.dispatches().of(new TaskId("fit-lamp"))).isEmpty();
         assertThat(FixtureRepository.at(clone).run("branch", "--list", "feature/HRN-3")).isBlank();
         assertThat(home.tasks().get(new TaskId("fit-lamp")).state()).isEqualTo(TaskState.QUEUED);

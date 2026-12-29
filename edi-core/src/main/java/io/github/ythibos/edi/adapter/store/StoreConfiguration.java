@@ -10,7 +10,7 @@ import org.springframework.context.annotation.DependsOn;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import io.github.ythibos.edi.CoreInstanceLock;
+import io.github.ythibos.edi.CopiesOutsideTheHome;
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.health.CoreMeters;
 
@@ -18,7 +18,7 @@ import io.github.ythibos.edi.adapter.health.CoreMeters;
 class StoreConfiguration {
 
     @Bean
-    @DependsOn(CoreInstanceLock.BEAN)
+    @DependsOn(CopiesOutsideTheHome.BEAN)
     DataSource store(EdiHome home) throws IOException {
         return StoreFile.openedAt(home.store());
     }

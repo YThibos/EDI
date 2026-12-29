@@ -66,7 +66,7 @@ public class HomeWriter {
         if (!Files.exists(target, LinkOption.NOFOLLOW_LINKS)) {
             return HomeChange.ADDED;
         }
-        return Files.isSymbolicLink(target) && linkTargetOf(target).equals(Path.of(link.target())) ? HomeChange.UNCHANGED : HomeChange.REPLACED;
+        return Files.isSymbolicLink(target) && linkTargetOf(target).equals(whereItPoints(link)) ? HomeChange.UNCHANGED : HomeChange.REPLACED;
     }
 
     private void written(HomeFile file) {
@@ -107,10 +107,14 @@ public class HomeWriter {
         }
         try {
             prepare(target, change);
-            Files.createSymbolicLink(target, Path.of(link.target()));
+            Files.createSymbolicLink(target, whereItPoints(link));
         } catch (IOException unlinked) {
             throw new UncheckedIOException(unlinked);
         }
+    }
+
+    private Path whereItPoints(FolderLink link) {
+        return home.root().resolve(link.target()).toAbsolutePath().normalize();
     }
 
     private static byte[] bytesIn(Path file) {

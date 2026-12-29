@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.application.brief.BriefFacts;
 import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
@@ -26,13 +27,16 @@ import io.github.ythibos.edi.domain.worker.WorkerId;
 public class GatherBriefFacts {
 
     private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final MachineProfile machine;
     private final ResearchBeforeImplementation research;
     private final WorkerRuntime runtime;
     private final StepsAfterLanding steps;
 
-    public GatherBriefFacts(EdiHome home, MachineProfile machine, ResearchBeforeImplementation research, WorkerRuntime runtime, StepsAfterLanding steps) {
+    public GatherBriefFacts(EdiHome home, WorkersRoot workersRoot, MachineProfile machine, ResearchBeforeImplementation research,
+            WorkerRuntime runtime, StepsAfterLanding steps) {
         this.home = home;
+        this.workersRoot = workersRoot;
         this.machine = machine;
         this.research = research;
         this.runtime = runtime;
@@ -40,8 +44,8 @@ public class GatherBriefFacts {
     }
 
     public BriefFacts factsFor(Task task, ProjectEntry project, Dispatch dispatch, ChosenRoute route, WorkerId worker) {
-        return new BriefFacts(task, worker, project, dispatch, route, baseOf(task, project), home.worktreeOf(project.project().name(), task.id()),
-                home.taskDirectory(task.id()), runtime.socket(), craftRulesFor(project), research.planFor(task.id()).orElse(null),
+        return new BriefFacts(task, worker, project, dispatch, route, baseOf(task, project), workersRoot.copyOf(project.project().name(), task.id()),
+                workersRoot.taskDirectory(task.id()), runtime.socket(), craftRulesFor(project), research.planFor(task.id()).orElse(null),
                 machine.time().requireWorkedLine(), steps.openBeside(task.id()));
     }
 

@@ -24,6 +24,7 @@ import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.MachineFixture;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.UndeletableCopy;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
 @Tag("adapter")
@@ -173,14 +174,13 @@ class StoryPushAfterMergeTest {
     @Test
     void pushesTheStoryOnlyOnceWhileARefusedCleanUpIsTriedAgain() throws IOException {
         FixtureRepository copy = mergedOnTheForge("SVC-40", "stories/SVC-40.md", STORY);
-        FixtureRepository clone = FixtureRepository.at(home.registry().entryOf(new ProjectName("harness")).projectClone());
-        clone.run("worktree", "lock", copy.root().toString());
+        UndeletableCopy undeletable = UndeletableCopy.of(copy);
         MergedWork stopped = home.followMerges().mergedSaysTheCaptain("fit-lamp", Actor.PRIMARY);
         assertThat(stopped.cleanUp().done()).isFalse();
         upstream.write("stories/SVC-40.md", STORY.replace("- [ ] Paint the mast", "- [x] Paint the mast")).commit("SVC-40 Paint the mast");
 
         home.followMerges().finishEarlierMerges();
-        clone.run("worktree", "unlock", copy.root().toString());
+        undeletable.letGo();
         home.followMerges().finishEarlierMerges();
 
         assertThat(home.tasks().get(LAMP).state()).isEqualTo(TaskState.DONE);
