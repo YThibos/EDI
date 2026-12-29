@@ -102,12 +102,14 @@ class WorkersCopiesTest {
     @Test
     void deletesACopyAndForgetsWhatItReadOfIt() throws IOException {
         copies.headOf(copy);
+        Path left = Files.createDirectories(clone.root().resolve(".git/edi-snapshots/fit-lamp/snapshot-1/files"));
 
         copies.delete(copy);
         copies.forget(copy);
 
         assertThat(copies.isLeft(copy)).isFalse();
         assertThat(clone.run("for-each-ref", "refs/edi")).isBlank();
+        assertThat(left).doesNotExist();
     }
 
     @Test

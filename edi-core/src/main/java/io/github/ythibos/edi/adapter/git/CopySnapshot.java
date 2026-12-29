@@ -41,13 +41,21 @@ final class CopySnapshot implements AutoCloseable {
 
     static CopySnapshot of(Git git, WorkersCopy copy, String head) {
         try {
-            Path snapshots = Files.createDirectories(git.commonDirectory(copy.projectClone()).resolve(SNAPSHOTS));
-            CopySnapshot snapshot = new CopySnapshot(git, copy, Files.createTempDirectory(snapshots, copy.task() + "-"));
+            Path place = Files.createTempDirectory(Files.createDirectories(snapshotsOf(git, copy)), "snapshot-");
+            CopySnapshot snapshot = new CopySnapshot(git, copy, place);
             snapshot.takenAt(head);
             return snapshot;
         } catch (IOException unreadable) {
             throw new UncheckedIOException(unreadable);
         }
+    }
+
+    static void deleteEveryOneOf(Git git, WorkersCopy copy) {
+        FileTrees.delete(snapshotsOf(git, copy));
+    }
+
+    private static Path snapshotsOf(Git git, WorkersCopy copy) {
+        return git.commonDirectory(copy.projectClone()).resolve(SNAPSHOTS).resolve(copy.task().toString());
     }
 
     UncommittedWork uncommittedWork() {

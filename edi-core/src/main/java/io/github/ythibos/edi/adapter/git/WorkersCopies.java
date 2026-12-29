@@ -139,6 +139,7 @@ public class WorkersCopies {
         Stream.concat(Stream.of(copy.headRef(), copy.branchRef()), refsUnder(copy, copy.remotesRef()).stream())
                 .filter(ref -> git.hasRef(copy.projectClone(), ref))
                 .forEach(ref -> deleted(copy, ref));
+        CopySnapshot.deleteEveryOneOf(git, copy);
         readings.remove(copy.task());
     }
 

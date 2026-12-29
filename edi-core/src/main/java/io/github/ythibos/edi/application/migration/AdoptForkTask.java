@@ -197,8 +197,8 @@ public class AdoptForkTask {
         if (!git.isRepository(oldCopy)) {
             throw new Refusal(Rule.ADOPTABLE, oldCopy + " is not a git copy, so it holds no branch to take over.");
         }
-        if (!git.isTopLevel(oldCopy)) {
-            throw new Refusal(Rule.ADOPTABLE, oldCopy + " is a directory inside the copy " + git.topLevel(oldCopy) + "; name the copy itself.");
+        if (!git.topLevel(oldCopy).equals(oldCopy)) {
+            throw new Refusal(Rule.ADOPTABLE, oldCopy + " is not the copy's own path; name " + git.topLevel(oldCopy) + " instead.");
         }
         if (git.gitDirectory(oldCopy).equals(git.commonDirectory(oldCopy))) {
             throw new Refusal(Rule.ADOPTABLE, oldCopy
@@ -232,7 +232,8 @@ public class AdoptForkTask {
         List<Path> files = workingFilesOf(root);
         copies.prepareWithoutFiles(project, task.id(), branch, baseOf(project, task), oldCopy);
         bringOver(files, copy);
-        return new RegisteredCopy(copy, true, !isDeletedWhole(root, files));
+        boolean deletedWhole = deleteTheOldCopy(root, files);
+        return new RegisteredCopy(copy, true, !deletedWhole);
     }
 
     private void keyedOnTheBranch(TaskId id, BranchName branch, Instant now, Actor actor) {
@@ -291,7 +292,7 @@ public class AdoptForkTask {
         }
     }
 
-    private static boolean isDeletedWhole(Path oldCopy, List<Path> files) {
+    private static boolean deleteTheOldCopy(Path oldCopy, List<Path> files) {
         try {
             Files.delete(oldCopy.resolve(GIT_LINK));
             files.forEach(FileTrees::delete);
