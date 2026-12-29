@@ -25,7 +25,7 @@ class SpeakerTest {
     void speaksEachSentenceInTurnWithAPauseBetweenThemAndThenFallsIdle() throws InterruptedException {
         StandInPlayer player = StandInPlayer.playingAtOnce();
         try (Speaker speaker = speaker(StandInEngine.speakingAtOnce(), player, NO_LIMIT_IN_SIGHT)) {
-            speaker.speak("The tests passed. Two workers wait.");
+            speaker.speak("The tests passed. Two workers wait.", SettledSpeech.DELIVERY);
 
             assertThat(nextEnd()).isEqualTo(RecitalEnd.FINISHED);
             assertThat(heardIn(player, 4)).containsExactly("start at 24000 Hz", "play 17 samples", "play " + (PAUSE + 17) + " samples", "finish");
@@ -38,7 +38,7 @@ class SpeakerTest {
         StandInEngine engine = StandInEngine.speakingAtOnce();
         StandInPlayer player = StandInPlayer.holdingEachSoundUntilStopped();
         try (Speaker speaker = speaker(engine, player, NO_LIMIT_IN_SIGHT)) {
-            speaker.speak("One is ready. Two is next. Three waits.");
+            speaker.speak("One is ready. Two is next. Three waits.", SettledSpeech.DELIVERY);
 
             assertThat(heardIn(player, 2)).containsExactly("start at 24000 Hz", "play 13 samples");
             assertThat(engine.nextSentenceAsked()).isEqualTo("One is ready.");
@@ -52,7 +52,7 @@ class SpeakerTest {
     void stopEndsThePlaybackAtOnceAndFallsIdle() throws InterruptedException {
         StandInPlayer player = StandInPlayer.holdingEachSoundUntilStopped();
         try (Speaker speaker = speaker(StandInEngine.speakingAtOnce(), player, NO_LIMIT_IN_SIGHT)) {
-            speaker.speak("A long reply begins.");
+            speaker.speak("A long reply begins.", SettledSpeech.DELIVERY);
             assertThat(heardIn(player, 2)).containsExactly("start at 24000 Hz", "play 20 samples");
 
             SpeakerReport stopped = speaker.stop();
@@ -67,10 +67,10 @@ class SpeakerTest {
     void aNewTextStopsTheOnePlaying() throws InterruptedException {
         StandInPlayer player = StandInPlayer.holdingEachSoundUntilStopped();
         try (Speaker speaker = speaker(StandInEngine.speakingAtOnce(), player, NO_LIMIT_IN_SIGHT)) {
-            speaker.speak("The first reply.");
+            speaker.speak("The first reply.", SettledSpeech.DELIVERY);
             assertThat(heardIn(player, 2)).containsExactly("start at 24000 Hz", "play 16 samples");
 
-            speaker.speak("The second reply.");
+            speaker.speak("The second reply.", SettledSpeech.DELIVERY);
 
             assertThat(nextEnd()).isEqualTo(RecitalEnd.STOPPED);
             assertThat(heardIn(player, 3)).containsExactly("stop", "start at 24000 Hz", "play 17 samples");
@@ -83,7 +83,7 @@ class SpeakerTest {
         StandInEngine engine = StandInEngine.holdingEverySentence();
         StandInPlayer player = StandInPlayer.playingAtOnce();
         try (Speaker speaker = speaker(engine, player, Duration.ofSeconds(1))) {
-            speaker.speak("This comes too late.");
+            speaker.speak("This comes too late.", SettledSpeech.DELIVERY);
 
             RecitalEnd dropped = nextEnd();
             engine.allowEverySentence();
@@ -97,7 +97,7 @@ class SpeakerTest {
     @Test
     void saysWhyATextFailed() throws InterruptedException {
         try (Speaker speaker = speaker(StandInEngine.failingWith("nothing to speak"), StandInPlayer.playingAtOnce(), NO_LIMIT_IN_SIGHT)) {
-            speaker.speak("An invented sentence.");
+            speaker.speak("An invented sentence.", SettledSpeech.DELIVERY);
 
             assertThat(nextEnd()).isEqualTo(new RecitalEnd(RecitalEnd.Kind.FAILED, "nothing to speak"));
             assertThat(speaker.report()).isEqualTo(new SpeakerReport(State.FAILED, "nothing to speak", 0));
@@ -107,9 +107,9 @@ class SpeakerTest {
     @Test
     void countsEveryTextSpokenToItsEnd() throws InterruptedException {
         try (Speaker speaker = speaker(StandInEngine.speakingAtOnce(), StandInPlayer.playingAtOnce(), NO_LIMIT_IN_SIGHT)) {
-            speaker.speak("The first reply.");
+            speaker.speak("The first reply.", SettledSpeech.DELIVERY);
             assertThat(nextEnd()).isEqualTo(RecitalEnd.FINISHED);
-            speaker.speak("The second reply.");
+            speaker.speak("The second reply.", SettledSpeech.DELIVERY);
             assertThat(nextEnd()).isEqualTo(RecitalEnd.FINISHED);
 
             assertThat(speaker.report().spoken()).isEqualTo(2);
@@ -120,10 +120,10 @@ class SpeakerTest {
     void aTextWithNothingToSayStopsTheOnePlayingAndStaysIdle() throws InterruptedException {
         StandInPlayer player = StandInPlayer.holdingEachSoundUntilStopped();
         try (Speaker speaker = speaker(StandInEngine.speakingAtOnce(), player, NO_LIMIT_IN_SIGHT)) {
-            speaker.speak("Something to say.");
+            speaker.speak("Something to say.", SettledSpeech.DELIVERY);
             assertThat(heardIn(player, 2)).hasSize(2);
 
-            assertThat(speaker.speak("  ")).isEqualTo(new SpeakerReport(State.IDLE, "", 0));
+            assertThat(speaker.speak("  ", SettledSpeech.DELIVERY)).isEqualTo(new SpeakerReport(State.IDLE, "", 0));
             assertThat(nextEnd()).isEqualTo(RecitalEnd.STOPPED);
         }
     }

@@ -12,6 +12,7 @@ final class StandInEngine implements SpeechEngine {
     static final int SAMPLE_RATE = 24_000;
 
     private final BlockingQueue<String> asked = new LinkedBlockingQueue<>();
+    private final BlockingQueue<Delivery> deliveries = new LinkedBlockingQueue<>();
     private final Semaphore sentencesAllowed;
     private volatile String failure;
 
@@ -41,13 +42,18 @@ final class StandInEngine implements SpeechEngine {
         return asked.poll(Patience.FOR_REAL_WORK.toMillis(), TimeUnit.MILLISECONDS);
     }
 
+    Delivery nextDeliveryAsked() throws InterruptedException {
+        return deliveries.poll(Patience.FOR_REAL_WORK.toMillis(), TimeUnit.MILLISECONDS);
+    }
+
     boolean wasAskedAnotherSentence() {
         return !asked.isEmpty();
     }
 
     @Override
-    public SpokenSentence speak(String sentence) {
+    public SpokenSentence speak(String sentence, Delivery delivery) {
         asked.add(sentence);
+        deliveries.add(delivery);
         if (failure != null) {
             throw new SpeechFailure(failure);
         }

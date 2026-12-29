@@ -22,7 +22,7 @@ class KokoroTokensTest {
 
     @BeforeAll
     static void loadKokoro() {
-        kokoro = KokoroEngine.load(InstalledSpeech.files(), SpeechDevice.CPU, 4, "bf_emma", 0.9f);
+        kokoro = KokoroEngine.load(InstalledSpeech.files(), SpeechDevice.CPU, 4);
     }
 
     @AfterAll

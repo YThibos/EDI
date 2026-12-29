@@ -8,6 +8,7 @@ import io.github.ythibos.edi.speech.InstalledSpeech;
 import io.github.ythibos.edi.speech.NeedsGraphicsCard;
 import io.github.ythibos.edi.speech.NeedsSpeechFiles;
 import io.github.ythibos.edi.speech.ParityFixtures;
+import io.github.ythibos.edi.speech.SettledSpeech;
 import io.github.ythibos.edi.speech.SpeechDevice;
 import io.github.ythibos.edi.speech.SpokenSentence;
 
@@ -31,8 +32,8 @@ class KokoroEngineTest {
     private static void assertSpokenAsLongAsTheRecording(SpeechDevice device) {
         int recorded = ParityFixtures.floats("kokoro-created.f32").length;
 
-        try (KokoroEngine kokoro = KokoroEngine.load(InstalledSpeech.files(), device, 4, "bf_emma", 0.9f)) {
-            SpokenSentence spoken = kokoro.speak(RECORDED);
+        try (KokoroEngine kokoro = KokoroEngine.load(InstalledSpeech.files(), device, 4)) {
+            SpokenSentence spoken = kokoro.speak(RECORDED, SettledSpeech.DELIVERY);
 
             assertThat(spoken.sampleRate()).isEqualTo(KokoroEngine.SAMPLE_RATE);
             assertThat(spoken.samples().length).isBetween((int) (recorded * (1 - LENGTH_SPREAD)), (int) (recorded * (1 + LENGTH_SPREAD)));

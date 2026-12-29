@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermissions;
 
+import io.github.ythibos.edi.speech.character.EffectCharacter;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -87,11 +88,36 @@ final class SpeechSocket implements AutoCloseable {
 
     private static SpeakerReport carriedOut(JsonNode request, Speaker speaker) {
         return switch (request.path("command").asString("")) {
-            case "speak" -> speaker.speak(request.path("text").asString(""));
+            case "speak" -> speaker.speak(request.path("text").asString(""), deliveryIn(request));
             case "stop" -> speaker.stop();
             case "state" -> speaker.report();
             default -> throw new IllegalArgumentException("the command is speak, stop or state");
         };
+    }
+
+    private static Delivery deliveryIn(JsonNode request) {
+        JsonNode delivery = request.path("delivery");
+        if (delivery.isMissingNode()) {
+            return SettledSpeech.DELIVERY;
+        }
+        return new Delivery(wordOf(delivery, "voice"), (float) numberOf(delivery, "speed"), numberOf(delivery, "melody"), numberOf(delivery, "pitch"),
+                numberOf(delivery, "effect"), EffectCharacter.named(wordOf(delivery, "character")));
+    }
+
+    private static String wordOf(JsonNode delivery, String setting) {
+        JsonNode value = delivery.path(setting);
+        if (!value.isString()) {
+            throw new IllegalArgumentException("the delivery names no " + setting);
+        }
+        return value.asString();
+    }
+
+    private static double numberOf(JsonNode delivery, String setting) {
+        JsonNode value = delivery.path(setting);
+        if (!value.isNumber()) {
+            throw new IllegalArgumentException("the delivery gives no number for its " + setting);
+        }
+        return value.asDouble();
     }
 
     private static String reported(SpeakerReport report) {

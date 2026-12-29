@@ -13,12 +13,15 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.speech.character.EffectCharacter;
+
 class SpeechSocketTest {
 
     @TempDir
     Path state;
 
     private Path file;
+    private StandInEngine engine;
     private Speaker speaker;
     private SpeechSocket socket;
     private Thread serving;
@@ -27,7 +30,8 @@ class SpeechSocketTest {
     void listen() throws IOException {
         file = state.resolve("speech.socket");
         Files.writeString(file, "left behind by a program that crashed");
-        speaker = new Speaker(StandInEngine.speakingAtOnce(), StandInPlayer.holdingEachSoundUntilStopped(), Duration.ofHours(1), _ -> { });
+        engine = StandInEngine.speakingAtOnce();
+        speaker = new Speaker(engine, StandInPlayer.holdingEachSoundUntilStopped(), Duration.ofHours(1), _ -> { });
         socket = SpeechSocket.openAt(file);
         serving = Thread.ofVirtual().start(() -> socket.serve(speaker));
     }
@@ -52,9 +56,33 @@ class SpeechSocketTest {
     }
 
     @Test
+    void speaksATextInTheDeliveryItCarries() throws IOException, InterruptedException {
+        answerTo("{\"command\":\"speak\",\"text\":\"An invented reply.\",\"delivery\":{\"voice\":\"bf_lily\",\"speed\":1.1,\"melody\":1.2,"
+                + "\"pitch\":-1.5,\"effect\":0.5,\"character\":\"circuitry\"}}");
+
+        assertThat(engine.nextDeliveryAsked()).isEqualTo(new Delivery("bf_lily", 1.1f, 1.2, -1.5, 0.5, EffectCharacter.CIRCUITRY));
+    }
+
+    @Test
+    void speaksATextThatCarriesNoDeliveryInTheSettledOne() throws IOException, InterruptedException {
+        answerTo("{\"command\":\"speak\",\"text\":\"An invented reply.\"}");
+
+        assertThat(engine.nextDeliveryAsked()).isEqualTo(SettledSpeech.DELIVERY);
+    }
+
+    @Test
     void refusesWhatIsNotASpeechRequest() throws IOException {
         assertThat(answerTo("{\"command\":\"shout\"}")).startsWith("{\"refused\":\"not a speech request: the command is speak, stop or state");
         assertThat(answerTo("speak")).startsWith("{\"refused\":\"not a speech request:");
+    }
+
+    @Test
+    void refusesADeliveryItCannotSpeak() throws IOException {
+        assertThat(answerTo("{\"command\":\"speak\",\"text\":\"An invented reply.\",\"delivery\":{\"voice\":\"bf_emma\",\"speed\":0.9,\"melody\":1.7,"
+                + "\"pitch\":-2,\"effect\":1.5,\"character\":\"cathedral\"}}"))
+                .isEqualTo("{\"refused\":\"not a speech request: the effect's character is even, circuitry or room, not cathedral\"}");
+        assertThat(answerTo("{\"command\":\"speak\",\"text\":\"An invented reply.\",\"delivery\":{\"voice\":\"bf_emma\"}}"))
+                .isEqualTo("{\"refused\":\"not a speech request: the delivery gives no number for its speed\"}");
     }
 
     @Test
