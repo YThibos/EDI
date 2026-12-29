@@ -34,7 +34,7 @@ A group attached to a word is part of that word even when it holds a blank, as z
 A group attached to a word that holds a quote, an escape or an expansion, such as `core.(tok|'')en`, or that is never closed, is refused as unreadable, and so is a group zsh reads as glob qualifiers that can run code: a group that ends the word and holds no `|` or `(`, or one that starts with `#q`, and that holds an `e` or a `+` before a name, such as `*(e:cmd:)` or `*(+fn)`.
 A worker's word whose braces or globs reach more than 1024 paths is refused, since the guard cannot tell which files it reaches.
 A worker's `Glob` is refused when its pattern, expanded and rooted at its path or the working directory, reaches a secret file on the written or the real paths, with its leading folders normalised and resolved to their real path (`SecretSearches`).
-`GuardToolCall` keeps the home token, the primary launch key and its hand-over file and every Claude login's credentials from a worker's shell, the home token, the primary launch key and its hand-over file, the tracker's keys file and every login's credentials from a worker's `Read` and `Glob`, and the home token, the primary launch key and its hand-over file, the tracker's keys file, every login's credentials and forge tokens from the primary unless the captain's word on the home, or a dialog answer for `touch-a-secret`, was given in that session.
+`GuardToolCall` keeps the home token, the primary launch key and its hand-over file, the tracker's keys file and every Claude login's credentials from a worker's shell, `Read` and `Glob`, and the home token, the primary launch key and its hand-over file, the tracker's keys file, every login's credentials and forge tokens from the primary unless the captain's word on the home, or a dialog answer for `touch-a-secret`, was given in that session.
 A login's credentials are matched by the file's name, `.credentials.json`, whichever directory holds it, so the rule holds for a configuration directory the machine profile does not name; a worker's `Glob` is matched against the credentials of every login the profile names, `default` included, at the paths the worker runtime gives for them (`WorkerRuntime.credentialsOf`).
 It refuses the primary an `AskUserQuestion` call that arrives with its answers or notes already filled in, because a dialog answer counts as the captain's word ([captains-word](captains-word.md)).
 `HookFeeds` refuses the primary's shell any `edi hook` command, whatever its event, because only Claude Code feeds EDI's hooks, and a typed message or a dialog answer fed from the primary's shell would let made-up text pass as the captain's words ([captains-word](captains-word.md)).
@@ -66,7 +66,7 @@ Matching a `Read` on its real path closes a link a worker can make in its own co
 
 - Regular expressions over the raw command - quoting and nesting defeat them in both directions.
 - Containing Bash writes by reading redirections and `cd` - a shell can write anywhere in too many ways; the brief states the rule and the file tools are contained.
-- Keeping the keys file from a worker's shell too - project tooling a worker runs gets its path by design, while a `Read` only ever shows the file to the model.
+- Leaving the keys file to a worker's shell for the project's own tracker tooling - the captain chose that a worker gets nothing for that tooling, and what needs the keys runs through the core or not at all ([worker-user](worker-user.md)).
 - Running the landed-work test inside the guard - it fetches, too slow for every command, while the task's state already says whether its work landed.
 
 ## Consequences
@@ -107,7 +107,7 @@ Matching a `Read` on its real path closes a link a worker can make in its own co
 
 ## When to revisit
 
-When the captain chooses one of the stronger options above, workers run as another user, or the captain wants workers kept from the keys file in their shell.
+When the captain chooses one of the stronger options above, or workers run as another user.
 
 ## How we got here
 
@@ -133,3 +133,4 @@ When the captain chooses one of the stronger options above, workers run as anoth
 - 02/12/2026: the reviewer of a validation only reads, so the guard lets its shell run only an allowlist of reading programs and refuses its writes, sharing with the settings guard the reading of the files a command writes (`FileWrites`) (EDI-145).
 - 02/12/2026: the guard keeps `state/primary-launch.key` and the `state/primary-launch.handover` that `edi up` writes for the session to take the key from out of a worker's shell, `Read` and `Glob` and from the primary, as the home token is, since the core hands the launch key to any holder of the home token (EDI-315).
 - 21/12/2026: the primary's file-writing tools reach the guard too, which refuses the primary a change to a project unless the captain's word lets it do that one task itself (EDI-433).
+- 29/12/2026: a worker's shell is refused the tracker's keys file too, since workers get nothing for a project's own tracker tooling (EDI-317).

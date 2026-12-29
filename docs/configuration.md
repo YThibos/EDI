@@ -14,8 +14,7 @@ Everything that differs between machines or people lives in the EDI home, never 
 | `config/publish-denylist` | the terms EDI never publishes |
 | `memory/` | the captain's memory and the craftsmanship rules |
 | `projects/<name>` | a project's clone, unless its registry entry names another |
-| `worktrees/<project>/<task-id>` | a task's isolated copy |
-| `data/tasks/<task-id>/` | a task's brief and report |
+| `data/tasks/<task-id>/` | a task's brief and report, through a link to the [workers' root](#the-workers-root) |
 | `speech/` | the files speech needs, which `ops/speech/install.sh` puts in place (see [Speech](#speech)) |
 | `state/` | the core's port, token, lock, logs and activity ledger, the speech program's socket, the visor the captain's terminal shows ([core-lifecycle](decisions/core-lifecycle.md)), and the commit the installed build was built from |
 | `.claude/skills/` | the skills `ops/install.sh` links in |
@@ -26,7 +25,7 @@ The session-start digest lists any of the machine profile, the personal configur
 
 `config/machine.yaml` describes this machine:
 
-- `workers` lists the models workers may run, strongest first, the tools they never get and their permission mode, and names the worker user under `workers.user` (see [The worker user](#the-worker-user)).
+- `workers` lists the models workers may run, strongest first, the tools they never get and their permission mode, names the worker user under `workers.user` (see [The worker user](#the-worker-user)), and names the place of the isolated copies and task directories under `workers.directory` (see [The workers' root](#the-workers-root)).
 - `claude.logins` names each Claude login a project's workers may run on, with its configuration directory (see [Claude logins](#claude-logins)).
 - `supervision.staleAfter` and `supervision.pauseResurface` tune the supervision round, PT20M and PT4H by default, and `supervision.questionReminder` sets how often a worker's unanswered question, its stop on an error or its silence since its launch is raised to the primary again, PT10M by default (see [Workers](workers.md)).
 - `tracker` says whether this machine reaches a JIRA instance or none, and `time` switches the activity ledger and the brief's `worked:` line (see [Trackers and time](trackers-and-time.md)).
@@ -70,19 +69,37 @@ Naming one only prepares the account and has `edi health` report it, until worke
 # config/machine.yaml
 workers:
   user: edi-worker
+  directory: /var/lib/edi-work
 ```
 
 `workers.user` is an account name: a lower-case letter or an underscore, then lower-case letters, digits, underscores and dashes, at most 32 characters.
-`ops/install.sh` creates the user `edi-worker`, the group `edi-work` with the person in it and the workers' service `ops/edi-workers.service`, in one root step it names before it runs and the person confirms; it repeats nothing on a second run.
+`ops/install.sh` creates the user `edi-worker`, the group `edi-work` with the person in it, the directory `/var/lib/edi-work` and the workers' service `ops/edi-workers.service`, in one root step it names before it runs and the person confirms; it repeats nothing on a second run.
 The service needs systemd and a tmux installed system-wide as `/usr/bin/tmux`, version 3.2 or later; where systemd does not run or that tmux is missing or older, the install says so and sets up the user and the group alone.
 It runs the step through `sudo` after a `y` at its prompt, or without a prompt when `EDI_CONFIRM_ROOT_STEPS=yes` is set, and it never asks without a terminal.
 It keeps no record of a declined step, so every `edi update` asks again until the step is done.
 It does not write the profile; add the entry it prints.
 When it has put the person in the group, log in again and restart the core with `edi down` and `edi up`, so that the person and the core hold the group.
 
-`edi health` says which user the workers launch as.
+`edi health` says which user the workers launch as, where their isolated copies are and who owns them.
 Without the entry it says they launch as the same user as the core.
 With it, it reports the user, the group with the person in it and whether the workers' service is installed and running, names what `ops/install.sh` sets up when a part is missing, and says that workers still launch as the core's user.
+
+## The workers' root
+
+The isolated copies and the task directories lie outside the EDI home ([isolated-copies](decisions/isolated-copies.md)):
+
+| Path in the workers' root | Holds |
+|---|---|
+| `copies/<project>/<task-id>` | a task's isolated copy, a clone of its own |
+| `tasks/<task-id>/` | a task's brief and report |
+| `objects/<project>.git` | the project's objects, kept once and borrowed by its copies |
+| `hooks/<task-id>/` | the git hooks of a task's copy |
+
+`workers.directory` names the root, which must exist and be writable by the person; `ops/install.sh` makes `/var/lib/edi-work` for it.
+Without the entry the root is a directory beside the home, `~/.edi-work` for the home `~/.edi`, which the core creates.
+At its start the core moves the task directories to the root the profile names.
+It refuses to start while an open task still has a copy in another place and names those tasks: finish each one and clean it up, or drop it, with the version that made its copy, and update again.
+`ops/install.sh` asks the core it built before it replaces the installed one, so a refused update leaves the running version in place.
 
 ## Speech
 
@@ -209,6 +226,8 @@ The publish check refuses outgoing commits that carry any of them (see [Delivery
 | `EDI_CORE` | `edi-core` next to `edi` | the core executable |
 | `EDI_BIN` | `~/.local/bin` | where `ops/install.sh` installs the executables |
 | `EDI_CONFIRM_ROOT_STEPS` | unset | `yes` is the person's confirmation of the install's root step where it has no terminal to ask in |
+| `EDI_WORK_DIRECTORY` | `/var/lib/edi-work` | the directory the install makes for the isolated copies and task directories |
+| `EDI_WORKERS_DIRECTORY` | beside the EDI home | the workers' root of a core whose machine profile names none, which a test sets |
 | `EDI_AS_ROOT` | `sudo` | the program that runs the install's root step, which a test replaces with a stand-in |
 | `EDI_SYSTEMD_UNITS` | `/etc/systemd/system` | where the install puts the workers' service unit |
 | `SERVER_PORT` | `5490` | the core's port |

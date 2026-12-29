@@ -64,7 +64,7 @@ Four modules keep the boundaries that matter without one module per layer, the s
 - Bad: every release needs an explicit version change.
 - Bad: the digest comes from the release that serves the archive, so it proves the download intact but not that the release is the one first published; Renovate's three-day minimum release age is the wait before a new release is proposed ([dependency-upkeep-and-scanners](dependency-upkeep-and-scanners.md)).
 - Bad: a release that names its archives another way fails to install until the patterns in `mise.toml` follow it.
-- Bad: mise sets `JAVA_HOME` only for a `mise.toml` it trusts, so a clone needs `mise trust` once, and a worker's copy inherits the clone's trust as its git worktree ([worker-sessions](worker-sessions.md)).
+- Bad: mise sets `JAVA_HOME` only for a `mise.toml` it trusts, so a clone needs `mise trust` once, and a worker is launched through `mise exec`, which trusts its copy, only when the clone is trusted ([worker-sessions](worker-sessions.md)).
 - Bad: Maven 4 is still a release candidate, and the build is Maven 4 only, so a Maven 3 on the `PATH` cannot build EDI; `./mvnw` always can.
 
 ## When to revisit
@@ -79,3 +79,4 @@ When GraalVM Community Edition publishes a build on a newer JDK line, which Spri
 - 23/11/2026: Renovate's update to GraalVM Community 25.5.5.0.3 failed every CI job at the tool install, since `mise.toml` still named the 25.4.4.1.1 archive and checksum under the new tag; GraalVM moved to mise's `github` backend, which finds each platform's archive by a pattern and verifies it against GitHub's digest, so an update installs as Renovate proposes it (EDI-1).
 - 02/12/2026: the captain read Spring Boot's system requirements on 28 October 2026: 4.1.2 supports Java up to and including 27, so GraalVM Community Edition alone holds EDI on the JDK 25 line, and the weekly upkeep reports when a newer line is possible (EDI-118).
 - 25/12/2026: the speech program became the fourth module, `edi-speech`, a native executable of its own, so ONNX Runtime and the card's memory stay out of the core (EDI-463).
+- 29/12/2026: a worker's copy is a repository of its own and takes mise's trust from its launch (EDI-317).

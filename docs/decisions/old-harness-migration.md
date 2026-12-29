@@ -25,7 +25,7 @@ AT-41 and AT-47 compare every entry of the old home but its access times before 
 
 One plan for both runs, and an import that only adds, let the captain import into the home the shadow run proved without losing either side.
 Generic routing rules keep tracked code person-agnostic, and taking only what the old home states keeps the captain in charge of every account and tracker.
-The copy the old worker used, with everything it left uncommitted, becomes the task's copy, and once under EDI's worktrees it passes every isolation check ([isolated-copies](isolated-copies.md)).
+The copy the old worker used, with everything it left uncommitted, becomes the task's copy, and once among EDI's copies it passes every isolation check ([isolated-copies](isolated-copies.md)).
 
 ## Alternatives rejected
 
@@ -33,7 +33,7 @@ The copy the old worker used, with everything it left uncommitted, becomes the t
 - Refusing any home with content, or replacing EDI's tasks on `--overwrite` - the cutover home always has content, and no flag should destroy work silently.
 - The memory tables as fixed lists of the captain's headings - would put personal headings into tracked files.
 - Guessing an account or tracker from the old prose - a wrong account sends forge calls under the wrong identity.
-- `git worktree move` for adoption - the copy would stay a worktree of the old clone and fail EDI's isolation check.
+- `git worktree move` for adoption - the copy would stay a worktree of the old clone, and EDI's copies are clones of their own.
 
 ## Consequences
 
@@ -48,3 +48,4 @@ When the old home is archived and the import is no longer needed; the reader and
 
 - 15/10/2026: slice S1 built the dry run of the backlog import.
 - 19/10/2026: slice S10 completed the import of the home and adoption, after the dry run on the captain's home found a key named only in a body, seventeen tasks of the old harness's own project and an internal label in a captain-facing line; a fixture's background git maintenance led to comparing every entry of the old home.
+- 29/12/2026: an adopted copy's files move into a clone of its own in the workers' root (EDI-317).

@@ -195,6 +195,22 @@ class NativeSmokeIT {
     }
 
     @Test
+    void theCoreSaysWhetherItCanStartOnAHomeWithoutStarting() throws Exception {
+        ProcessBuilder check = new ProcessBuilder(binary("edi.core.binary").toString(), "check-start").redirectErrorStream(true);
+        check.environment().put("EDI_HOME", home.toString());
+        check.environment().put("EDI_WORKERS_DIRECTORY", home.resolve("workers").toString());
+        CommandRun ready = run(check, "");
+        Path leftBehind = Files.createDirectories(home.resolve("worktrees/harness/left-behind"));
+        edi("", "task", "add", "--kind", "ship", "--project", "harness", "--id", "left-behind", "--title", "A copy in the old place", "--key", "HRN-91");
+        CommandRun refused = run(check, "");
+        Files.delete(leftBehind);
+
+        assertThat(ready.exitCode()).as(ready.output()).isZero();
+        assertThat(refused.exitCode()).isOne();
+        assertThat(refused.output()).contains("these open tasks still have a copy in another place: left-behind in " + leftBehind);
+    }
+
+    @Test
     void theCoreServesTheConsole() throws Exception {
         HttpResponse<String> console = get("/");
 

@@ -8,6 +8,7 @@ workers:
   disallowedTools: []
   permissionMode: bypass
   user: edi-worker
+  directory: /var/lib/edi-work
 claude:
   logins:
     hobby: { configDirectory: ~/.claude-hobby }
