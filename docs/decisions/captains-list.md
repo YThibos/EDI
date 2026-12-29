@@ -41,7 +41,7 @@ A tick on a step records `StepAfterLandingClosed` with his message; a box's tick
 The captain ticks on the page through `POST /api/calls/{call}/tick`; the primary ticks with `edi tick <call>` only with the captain's words cited, as an answer in the chat is.
 `FleetSnapshotQuery` reads the store with each snapshot, so the page, `edi sitrep` and every browser agree, and the boxed captain report draws the same entries ([captain-report](captain-report.md)).
 The primary ticks a step it checked itself with `edi step checked <step>`, which takes the command it ran, the answer it gave and a verdict, `passed` or `failed`, and is refused without all three (`StepCheck`, `delivery.step-evidence`); it records `StepAfterLandingChecked`, and any open step takes one, whatever its kind and however long ago it was listed.
-A check that passed takes the step out of its box and its counts and folds it under "Checked for you" (`CheckedForYou`, `checkedForYou` in `edi-sitrep.v1`), beneath the columns and also when nothing waits, with the command, the answer and the time; the section shows the checks of the last 14 days, the latest first, has no tick and is in no count.
+A check that passed takes the step out of its box and its counts and folds it under "Checked for you" (`CheckedForYou`, `checkedForYou` in `edi-sitrep.v1`), beneath the columns and also when nothing waits, with the command, the answer and the time; the section shows every such step, however long ago it was checked, the latest first, has no tick and is in no count.
 A check that failed ticks nothing: the step stays open in its box with the failed check under it, until a later check passes or the captain ticks it.
 `edi step not-checked <step> --because` records `StepAfterLandingNotChecked` for a step the primary could not check, which stays the captain's with the reason under it.
 "Put it back on my list" sends `POST /api/calls/{call}/put-back`, the captain's alone, and records `StepAfterLandingPutBack`: the step is open again in its box with the check he did not take and its time under it, and every later check of it is refused, so only his own tick closes it.
@@ -68,7 +68,7 @@ An entry that settles leaves at once, so the captain's tick only ever says that 
 - Ticking a step on a failed check, with the bug beside it - the step would leave the list although what it asks for does not hold.
 - Letting the primary check again a step the captain put back - the same evidence would take it off his list against his word.
 - The core running a step's command itself - a worker's text would run on the captain's machine unread.
-- Keeping every check on the page for good - the section would grow without end, and the recorded events keep the evidence.
+- Showing a check for a number of days only - its evidence and the way to put the step back would leave the page unasked.
 
 ## Consequences
 
@@ -76,7 +76,7 @@ An entry that settles leaves at once, so the captain's tick only ever says that 
 - Bad: a merged request, an answer or a round the captain has not looked at yet is gone from the list, and only the Landed tab and the task panel hold it.
 - Good: the captain reads what was checked and how, and one press makes a step his again.
 - Bad: the primary's answer is its own words, so the evidence is as honest as the primary, and only the captain's reading of it catches a wrong one.
-- Bad: a check older than 14 days is on no page, and only the event log holds it.
+- Bad: the section only grows, so it stays folded with the latest check first.
 - Bad: a ship that joins a key while an earlier ship on it is still open joins that ship's round, so a follow-up keyed before the last step of the round is ticked shows in the same box.
 - Bad: a relative link opens nothing on the forge until the delivery's landed commit is recorded, so until then it shows as code.
 - Bad: a delivery note's headings are read by their words, so a note that names its steps differently shows none.
@@ -101,4 +101,4 @@ When the list grows long enough to need grouping or search, or another kind of e
 - 21/12/2026: on 8 December one ticket had seven deliveries in two projects shown as seven groups, so the deliveries of one ticket gather into one box with the feature's tests before its to-dos, its own tick `ticket:<key>`, and a quiet line while a slice is still to merge; the grouping lives in the domain for the plans row to reuse, a ticket holds the ships that joined its key in its current round only, and an evergreen key never forms a ticket (EDI-397).
 - 22/12/2026: the captain report and the session-start digest listed every step on its own line, so both give one line per box, with its count of open steps and its call, and a ticket's quiet line is in neither; the report's full-once-then-one-line layout of the turn report went with the turn report (EDI-399).
 - 29/12/2026: 159 of the captain's ticks between 2 and 21 December only cleared a merged request, an answered decision or an answered board, so each leaves the list the moment its merge or closing is recorded, its answer is given or its round is answered, a board comes back when a later round asks something, the ticks for them and the table `call_tick`, dropped by migration V56, are gone with no setting to bring them back, and the counts hold only what waits; the steps after a merge keep their ticks until a later slice changes them (EDI-458).
-- 29/12/2026: 29 of the 77 steps open on 23 December were a machine's to check or the primary's to do, and the captain answered the board of EDI-458 that the primary ticks such a step only with the command, its answer and a verdict, so it does with `edi step checked`, the page folds those steps under "Checked for you" in no count, he puts one back with one press, and a step that failed its check or could not be checked stays his with what the primary found (EDI-458).
+- 29/12/2026: 29 of the 77 steps open on 23 December were a machine's to check or the primary's to do, and the captain answered the board of EDI-458 that the primary ticks such a step only with the command, its answer and a verdict, so it does with `edi step checked`, the page folds every one of those steps under "Checked for you" in no count, he puts one back with one press, and a step that failed its check or could not be checked stays his with what the primary found (EDI-458).

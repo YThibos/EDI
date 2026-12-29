@@ -51,7 +51,6 @@ import io.github.ythibos.edi.domain.worker.Worker;
 public class FleetSnapshotQuery {
 
     private static final Duration LANDED_RECENTLY = Duration.ofDays(7);
-    private static final Duration CHECKED_RECENTLY = Duration.ofDays(14);
     private static final Set<TaskStage> COMING_BACK = EnumSet.of(TaskStage.DELIVERED, TaskStage.CHANGING);
     private static final Set<TaskStage> CLEANING_UP = EnumSet.of(TaskStage.MERGED, TaskStage.LANDED);
 
@@ -103,7 +102,7 @@ public class FleetSnapshotQuery {
             return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, boxesOfSteps(landings, openWork), reviews, now),
                     ongoingAmong(unheldInFlight, changing), changing, finishingAmong(unheldInFlight), parkedAmong(openWork, openDecisions), unheld(queued),
                     landedSince(now.minus(LANDED_RECENTLY)), plans.underway(), now, lastMovesOf(inFlight),
-                    checkedAmong(landings, now.minus(CHECKED_RECENTLY)));
+                    checkedAmong(landings));
         });
     }
 
@@ -300,10 +299,9 @@ public class FleetSnapshotQuery {
                 .toList();
     }
 
-    private List<StepCheckedForTheCaptain> checkedAmong(List<StepsOfALanding> landings, Instant since) {
+    private List<StepCheckedForTheCaptain> checkedAmong(List<StepsOfALanding> landings) {
         return landings.stream()
                 .flatMap(landing -> landing.stepsTickedOnACheck().stream())
-                .filter(checked -> checked.check().at().isAfter(since))
                 .sorted(Comparator.comparing((CheckedStep checked) -> checked.check().at()).reversed())
                 .map(checked -> new StepCheckedForTheCaptain(tasks.get(checked.step().task()), checked))
                 .toList();

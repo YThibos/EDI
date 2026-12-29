@@ -159,16 +159,13 @@ class CheckStepsTest {
     }
 
     @Test
-    void showsTheChecksOfTheLastTwoWeeksTheLatestFirst() {
+    void keepsShowingEveryStepTickedOnACheckTheLatestFirstHoweverLongAgo() {
         passed(FIRST);
         home.clock().advance(Duration.ofDays(10));
         passed(SECOND);
+        home.clock().advance(Duration.ofDays(400));
 
         assertThat(page().checkedForYou()).extracting(checked -> checked.step().number()).containsExactly(2, 1);
-
-        home.clock().advance(Duration.ofDays(5));
-
-        assertThat(page().checkedForYou()).extracting(checked -> checked.step().number()).containsExactly(2);
         assertThat(openNumbers()).isEmpty();
     }
 
