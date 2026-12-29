@@ -7,7 +7,7 @@ const OUTCOME_WORDS: Record<StepCheck['outcome'], string> = {
   passed: 'I ran it and it passed',
   failed: 'I ran it and it failed',
   'not-checked': 'I could not check it',
-  'put-back': 'You put it back after my check passed',
+  'put-back': 'I ran it and it passed',
 };
 
 @Component({

@@ -337,11 +337,11 @@ describe('CaptainsList', () => {
     expect(texts(list, '.sr-evidence__outcome')).toEqual([
       'I ran it and it failed · 07:30 CEST',
       'I could not check it · 07:30 CEST',
-      'You put it back after my check passed · 07:30 CEST',
+      'I ran it and it passed · 07:30 CEST',
     ]);
     expect(texts(list, '.sr-evidence__command')).toEqual(['edi health', 'curl gateway']);
     expect(texts(list, '.sr-evidence__answer')).toEqual(['the core is stopped', '200']);
-    expect(texts(list, '.sr-evidence__because')).toEqual(['The gateway is behind your sign-in.']);
+    expect(texts(list, '.sr-evidence__because')).toEqual(['The gateway is behind your sign-in.', 'You put it back, so only your tick closes it.']);
     expect(texts(list, '.sr-entry__sub')).toEqual(['2 tests · 1 to-do · 0 of 3 done · harness']);
   });
 
