@@ -66,7 +66,7 @@ class HookControllerTest {
         afterTheAnswer = new AfterTheAnswer();
         controller = new HookController(home.workerHooks(), home.reportReview(), home.primaryHooks(), home.guardToolCall(), new MessageNotes(List.of(note)),
                 null, home.sessionStartDigest(), PresenterFixtures.sessionStartDigestText(), home.undeliveredAnswers(), home.speakFinishedReplies(speech),
-                afterTheAnswer, new JsonMapper());
+                home.checkTheExchange(), afterTheAnswer, new JsonMapper());
     }
 
     @AfterEach

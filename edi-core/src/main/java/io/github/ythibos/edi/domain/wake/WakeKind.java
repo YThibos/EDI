@@ -48,9 +48,12 @@ public enum WakeKind {
     BOARD_ANSWER_REFUSED,
     BOARD_RECEIPT_NOT_SENT,
     SLICE_DISPATCHED,
-    SLICE_NOT_DISPATCHED;
+    SLICE_NOT_DISPATCHED,
+    EXCHANGE_MESSAGE,
+    EXCHANGE_UNREACHABLE;
 
     private static final Set<WakeKind> SETTLED_BY_THE_PRIMARY = EnumSet.of(NEEDS_DECISION, BLOCKED, DONE);
+    private static final Set<WakeKind> OF_THE_EXCHANGE = EnumSet.of(EXCHANGE_MESSAGE, EXCHANGE_UNREACHABLE);
 
     public static WakeKind named(String word) {
         return Arrays.stream(values())
@@ -61,6 +64,10 @@ public enum WakeKind {
 
     public boolean isSettledByThePrimary() {
         return SETTLED_BY_THE_PRIMARY.contains(this);
+    }
+
+    public boolean concernsATask() {
+        return !OF_THE_EXCHANGE.contains(this);
     }
 
     public String word() {

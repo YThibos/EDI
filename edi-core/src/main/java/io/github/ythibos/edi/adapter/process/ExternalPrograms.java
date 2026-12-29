@@ -33,6 +33,10 @@ public class ExternalPrograms {
         return captured(call, process -> awaitCompletion(call.program(), process, PATIENCE));
     }
 
+    public ProgramRun runWithin(ProgramCall call, Duration patience) {
+        return captured(call, process -> awaitCompletion(call.program(), process, patience));
+    }
+
     public ProgramRun runUntilItEnds(ProgramCall call) {
         return captured(call, process -> awaitTheEnd(call.program(), process));
     }
@@ -130,13 +134,17 @@ public class ExternalPrograms {
         try {
             if (!process.waitFor(patience.toSeconds(), TimeUnit.SECONDS)) {
                 stop(process);
-                throw new ProgramFailure(program.executable() + " did not finish within " + patience.toMinutes() + " minutes.");
+                throw new ProgramFailure(program.executable() + " did not finish within " + wordsFor(patience) + ".");
             }
         } catch (InterruptedException interrupted) {
             stop(process);
             Thread.currentThread().interrupt();
             throw new ProgramFailure(program.executable() + " was interrupted.", interrupted);
         }
+    }
+
+    private static String wordsFor(Duration patience) {
+        return patience.toSeconds() < Duration.ofMinutes(1).toSeconds() ? patience.toSeconds() + " seconds" : patience.toMinutes() + " minutes";
     }
 
     private static void awaitTheEnd(Program program, Process process) {

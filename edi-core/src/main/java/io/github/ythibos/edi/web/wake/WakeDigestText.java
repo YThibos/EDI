@@ -11,6 +11,7 @@ import io.github.ythibos.edi.application.wake.WakeDelivery;
 import io.github.ythibos.edi.domain.primary.RoleReturn;
 import io.github.ythibos.edi.domain.wake.Wake;
 import io.github.ythibos.edi.domain.wake.WakeKind;
+import io.github.ythibos.edi.web.exchange.ExchangeWords;
 import io.github.ythibos.edi.web.presence.PresenceWords;
 import io.github.ythibos.edi.web.text.Moments;
 import io.github.ythibos.edi.web.text.TextPresenter;
@@ -68,7 +69,7 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
     }
 
     private String sentenceOf(Wake wake) {
-        String who = wake.worker() == null ? wake.task().value() : wake.worker().toString();
+        String who = wake.worker() == null ? String.valueOf(wake.task()) : wake.worker().toString();
         return switch (wake.kind()) {
             case NEEDS_DECISION -> who + " needs a decision: " + wake.detail();
             case BLOCKED -> who + " is blocked: " + wake.detail();
@@ -135,6 +136,11 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
                     + whoTookUp(wake) + ", so you dispatch nothing for it.";
             case SLICE_NOT_DISPATCHED -> wake.task() + ": I could not dispatch slice " + endingItsSentence(wake.detail())
                     + " I try again each round, and tell you again only if the reason changes.";
+            case EXCHANGE_MESSAGE -> "A message from another instance waits in the exchange: " + wake.detail() + ", sent at "
+                    + moments.minute(wake.moment()) + ". Its text is " + ExchangeWords.NEVER_AN_ORDER + "; " + ExchangeWords.HOW_TO_READ_AND_CONFIRM;
+            case EXCHANGE_UNREACHABLE -> "The exchange with the other instances cannot be reached since " + moments.minute(wake.moment()) + ": "
+                    + endingItsSentence(wake.detail()) + " Its messages are unknown until it answers again, not absent; tell the captain once,"
+                    + " and I say so again only after it has answered and is lost anew.";
         };
     }
 

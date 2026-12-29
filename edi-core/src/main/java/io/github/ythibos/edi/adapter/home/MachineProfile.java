@@ -22,6 +22,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.home.TrackerSettings.Credentials;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
+import io.github.ythibos.edi.domain.exchange.InstanceName;
 import io.github.ythibos.edi.domain.dispatch.ModelRoster;
 import io.github.ythibos.edi.domain.dispatch.ModelRoster.AllowedModel;
 import io.github.ythibos.edi.domain.project.WorkKey;
@@ -46,10 +47,10 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
     MachineProfile.SupervisionSection.class, MachineProfile.TrackerSection.class, MachineProfile.CredentialsSection.class,
     MachineProfile.TimeSection.class, MachineProfile.MemorySection.class, MachineProfile.NotifySection.class,
     MachineProfile.PresenceSection.class, MachineProfile.ConsoleSection.class, MachineProfile.ClaudeSection.class, MachineProfile.LoginEntry.class, MachineProfile.ProxySection.class,
-    MachineProfile.SpeechSection.class})
+    MachineProfile.SpeechSection.class, MachineProfile.ExchangeSection.class})
 public class MachineProfile {
 
-    private static final ProfileDocument EMPTY = new ProfileDocument(null, null, null, null, null, null, null, null, null, null, null, null);
+    private static final ProfileDocument EMPTY = new ProfileDocument(null, null, null, null, null, null, null, null, null, null, null, null, null);
     private static final String OUTLOOK = "outlook";
     private static final int STARTUP_MEMORY_BUDGET_TOKENS = 18_000;
     private static final String UNNAMED = "this machine";
@@ -180,6 +181,20 @@ public class MachineProfile {
         }
     }
 
+    public Optional<ExchangeSetup> exchange() {
+        ExchangeSection exchange = document().exchange();
+        if (exchange == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(new ExchangeSetup(cloneOf(exchange), ownBranchOf(exchange), durationOf(exchange.checkEvery(), ExchangeSetup.CHECK_EVERY)));
+        } catch (DateTimeParseException invalid) {
+            throw new InvalidConfiguration(file, "exchange.checkEvery holds \"" + invalid.getParsedString() + "\", which is not a duration such as PT5M.");
+        } catch (IllegalArgumentException invalid) {
+            throw new InvalidConfiguration(file, invalid.getMessage());
+        }
+    }
+
     public boolean namesATracker() {
         return document().tracker() != null;
     }
@@ -251,6 +266,20 @@ public class MachineProfile {
         return directory.normalize();
     }
 
+    private static Path cloneOf(ExchangeSection exchange) {
+        if (exchange.localClone() == null || exchange.localClone().isBlank()) {
+            throw new IllegalArgumentException("exchange names no clone, the local clone of the exchange between this captain's instances.");
+        }
+        return HomeRelativePath.expanded(exchange.localClone().strip()).normalize();
+    }
+
+    private static InstanceName ownBranchOf(ExchangeSection exchange) {
+        if (exchange.ownBranch() == null) {
+            throw new IllegalArgumentException("exchange names no ownBranch, the branch of the exchange this instance writes.");
+        }
+        return new InstanceName(exchange.ownBranch());
+    }
+
     private static Duration durationOf(String written, Duration absent) {
         return written == null ? absent : Duration.parse(written);
     }
@@ -307,7 +336,11 @@ public class MachineProfile {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ProfileDocument(String machine, WorkersSection workers, SupervisionSection supervision, TrackerSection tracker, TimeSection time,
             MemorySection memory, @JsonProperty("notify") NotifySection notifications, PresenceSection presence, ConsoleSection console,
-            ClaudeSection claude, ProxySection proxy, SpeechSection speech) {
+            ClaudeSection claude, ProxySection proxy, SpeechSection speech, ExchangeSection exchange) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record ExchangeSection(@JsonProperty("clone") String localClone, String ownBranch, String checkEvery) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

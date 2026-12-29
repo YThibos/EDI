@@ -12,6 +12,8 @@ import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.adapter.health.CoreMeters;
+import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageArrived;
+import io.github.ythibos.edi.domain.exchange.MessageName;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.wake.Wake;
 import io.github.ythibos.edi.domain.wake.WakeKind;
@@ -36,7 +38,7 @@ public class WakeStore {
                         values (:event, :kind, :task, :worker, :detail, :moment, :raised)""")
                 .param("event", eventSequence)
                 .param("kind", wake.kind().word())
-                .param("task", wake.task().value())
+                .param("task", Columns.textOf(wake.task()))
                 .param("worker", Columns.textOf(wake.worker()))
                 .param("detail", wake.detail())
                 .param("moment", Columns.text(wake.moment()))
@@ -111,6 +113,18 @@ public class WakeStore {
                 .update();
     }
 
+    public void settleTheArrivalOf(MessageName message, Instant at) {
+        store.sql("""
+                        update wake set acknowledged_at = :at, offered_to = null
+                        where acknowledged_at is null and kind = :kind
+                          and event_sequence in (select sequence from event where type = :arrived and json_extract(payload, '$.name') = :name)""")
+                .param("at", Columns.text(at))
+                .param("kind", WakeKind.EXCHANGE_MESSAGE.word())
+                .param("arrived", ExchangeMessageArrived.class.getSimpleName())
+                .param("name", message.value())
+                .update();
+    }
+
     public void acknowledgeDeliveredTo(UUID session, Instant at) {
         acknowledged(store.sql("update wake set acknowledged_at = :at where acknowledged_at is null and delivered_to = :session returning delivered_at")
                 .param("session", session.toString()), at);
@@ -139,7 +153,8 @@ public class WakeStore {
     private static QueuedWake queued(ResultSet row) throws SQLException {
         String worker = row.getString("worker_id");
         String deliveredTo = row.getString("delivered_to");
-        Wake wake = new Wake(WakeKind.named(row.getString("kind")), new TaskId(row.getString("task_id")),
+        String task = row.getString("task_id");
+        Wake wake = new Wake(WakeKind.named(row.getString("kind")), task == null ? null : new TaskId(task),
                 worker == null ? null : WorkerId.parse(worker), row.getString("detail"), Columns.instant(row.getString("moment")));
         return new QueuedWake(row.getLong("number"), wake, Columns.instant(row.getString("raised_at")),
                 deliveredTo == null ? null : UUID.fromString(deliveredTo));

@@ -30,6 +30,9 @@ import io.github.ythibos.edi.domain.event.DomainEvent.DeferredLaunchFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.DeliveryRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.DispatchDeferred;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftClosed;
+import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageArrived;
+import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageConfirmed;
+import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeOutageBegan;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftMerged;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
@@ -116,6 +119,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStillStoppedOnAnErro
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStoppedOnAnError;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerQuestionUnanswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerTurnEnded;
+import io.github.ythibos.edi.domain.exchange.ExchangeMessage;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.WorkerWords;
@@ -181,6 +185,10 @@ public final class WakeRule {
                     sliceOf(dispatched.number(), dispatched.plan()));
             case SliceNotDispatched refused -> wake(WakeKind.SLICE_NOT_DISPATCHED, refused, null,
                     sliceOf(refused.number(), refused.plan()) + ": " + refused.because());
+            case ExchangeMessageArrived arrived -> Optional.of(new Wake(WakeKind.EXCHANGE_MESSAGE, null, null, arrivalOf(arrived.message()),
+                    arrived.message().sent()));
+            case ExchangeOutageBegan began -> Optional.of(new Wake(WakeKind.EXCHANGE_UNREACHABLE, null, null, began.outage().cause(),
+                    began.outage().since()));
             case TaskAdded _, TaskNoted _, TaskRetitled _, TaskHeld _, TaskReleased _, TaskDone _, StageChanged _, DispatchDeferred _,
                     TaskDispatched _, WorkerStarted _, WorkerRetired _, SteerSent _, SteerReceived _, SteerAcknowledged _, SteerNotReceived _,
                     ToolCallRefused _, MechanicalChangeAccepted _, MechanicalChangeRefused _, BranchDeliveredToCaptain _, WorkerRelaunched _,
@@ -192,7 +200,8 @@ public final class WakeRule {
                     TicketCreated _, TicketChoiceRefused _, TicketAddedToSprint _, TicketLinked _, TicketTransitioned _, WorkBooked _,
                     StoryPushed _, StoryNotPushed _, ResearchQueuedFirst _,
                     ReviewCounted _, BoardArmed _, BoardRoundPosted _, BoardClosed _, BoardRetired _, CaptainSaid _, ScoutPromoted _, SlicePlanned _, TaskDropped _,
-                    WorkDiscarded _, TaskImported _, TaskAdopted _, StepsAfterLandingListed _, StepAfterLandingClosed _, DecisionKeptOpen _ -> Optional.empty();
+                    WorkDiscarded _, TaskImported _, TaskAdopted _, StepsAfterLandingListed _, StepAfterLandingClosed _, DecisionKeptOpen _,
+                    ExchangeMessageConfirmed _ -> Optional.empty();
         };
     }
 
@@ -255,6 +264,10 @@ public final class WakeRule {
 
     private static String sliceOf(int number, WorkKey plan) {
         return number + " of the " + plan + " plan";
+    }
+
+    private static String arrivalOf(ExchangeMessage message) {
+        return message.name() + " from " + message.sender() + (message.wantsAReply() ? ", which wants a reply" : ", which wants no reply");
     }
 
     private static Optional<Wake> statusWake(StatusReported reported) {

@@ -17,6 +17,9 @@ import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.Route;
+import io.github.ythibos.edi.domain.exchange.ExchangeMessage;
+import io.github.ythibos.edi.domain.exchange.ExchangeOutage;
+import io.github.ythibos.edi.domain.exchange.MessageName;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.plan.SliceWait;
 import io.github.ythibos.edi.domain.project.ProjectName;
@@ -479,5 +482,22 @@ public sealed interface DomainEvent {
     }
 
     record TaskAdopted(TaskId task, BranchName branch, String oldCopy, UUID session) implements DomainEvent {
+    }
+
+    sealed interface ExchangeEvent extends DomainEvent {
+
+        @Override
+        default TaskId task() {
+            return null;
+        }
+    }
+
+    record ExchangeMessageArrived(ExchangeMessage message) implements ExchangeEvent {
+    }
+
+    record ExchangeOutageBegan(ExchangeOutage outage) implements ExchangeEvent {
+    }
+
+    record ExchangeMessageConfirmed(MessageName name) implements ExchangeEvent {
     }
 }
