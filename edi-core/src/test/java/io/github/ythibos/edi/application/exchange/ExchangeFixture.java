@@ -94,8 +94,16 @@ final class ExchangeFixture {
         return this;
     }
 
-    ExchangeFixture changesReadTxtWithoutCommitting() throws IOException {
-        Files.writeString(own.root().resolve("read.txt"), "half a name\n", StandardOpenOption.APPEND);
+    ExchangeFixture renamesOnTheOwnBranchFromAnotherClone(String from, String to) throws IOException {
+        other.run("fetch", "--quiet", "origin");
+        other.switchTo(OWN).run("mv", "messages/" + from, "messages/" + to);
+        other.commit("Rename " + from).run("push", "--quiet", "origin", OWN);
+        other.switchTo(OTHER);
+        return this;
+    }
+
+    ExchangeFixture changesWithoutCommitting(String path) throws IOException {
+        Files.writeString(own.root().resolve(path), "half a name\n", StandardOpenOption.APPEND);
         return this;
     }
 

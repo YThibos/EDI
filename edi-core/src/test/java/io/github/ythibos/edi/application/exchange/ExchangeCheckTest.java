@@ -242,7 +242,7 @@ class ExchangeCheckTest {
 
     @Test
     void refusesToConfirmWhileTheOwnCheckoutHoldsAnUncommittedChangeToReadTxt() throws IOException {
-        exchange.sends(HALL_LAMP, ExchangeFixture.OWN, true).changesReadTxtWithoutCommitting();
+        exchange.sends(HALL_LAMP, ExchangeFixture.OWN, true).changesWithoutCommitting("read.txt");
         String published = exchange.headOnTheExchange(ExchangeFixture.OWN);
         String local = exchange.ownBranchInTheClone();
 
@@ -253,6 +253,20 @@ class ExchangeCheckTest {
         assertThat(exchange.ownBranchInTheClone()).isEqualTo(local);
         assertThat(exchange.readListInTheOwnCheckout()).isEqualTo("half a name\n");
         assertThat(home.exchangeStore().unconfirmed()).extracting(message -> message.name().value()).containsExactly(HALL_LAMP);
+    }
+
+    @Test
+    void refusesToConfirmWhileTheOwnCheckoutHoldsAnUncommittedChangeToAFileTheExchangeRenamedSince() throws IOException {
+        exchange.sendsFromTheOwnCheckout(BELL_ROPE).renamesOnTheOwnBranchFromAnotherClone(BELL_ROPE, "20261223T090000Z-bell-rope.md")
+                .changesWithoutCommitting("messages/" + BELL_ROPE).sends(HALL_LAMP, ExchangeFixture.OWN, true);
+        String published = exchange.headOnTheExchange(ExchangeFixture.OWN);
+        String local = exchange.ownBranchInTheClone();
+
+        assertThatThrownBy(() -> home.confirmExchangeMessage().confirm(new MessageName(HALL_LAMP)))
+                .isInstanceOf(ProgramFailure.class)
+                .hasMessageContaining("has uncommitted changes to messages/" + BELL_ROPE);
+        assertThat(exchange.headOnTheExchange(ExchangeFixture.OWN)).isEqualTo(published);
+        assertThat(exchange.ownBranchInTheClone()).isEqualTo(local);
     }
 
     @Test

@@ -191,7 +191,7 @@ public class ExchangeClone {
     }
 
     private List<String> filesTheConfirmationChanges(Path clone, String ownHead, String published) {
-        Stream<String> catchingUp = Stream.of(git(clone, "diff", "--name-only", "-z", ownHead, published).split(NUL)).filter(path -> !path.isEmpty());
+        Stream<String> catchingUp = Stream.of(git(clone, "diff", "--no-renames", "--name-only", "-z", ownHead, published).split(NUL)).filter(path -> !path.isEmpty());
         return Stream.concat(Stream.of(ReadList.FILE), catchingUp).distinct().toList();
     }
 
