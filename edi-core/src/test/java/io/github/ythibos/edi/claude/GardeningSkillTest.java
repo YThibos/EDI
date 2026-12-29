@@ -278,9 +278,9 @@ class GardeningSkillTest {
         home.putInFlight(new TaskId("fit-lamp"));
         hold("light-beacon", "Waits for a calmer sea", "2026-09-20T08:00:00Z");
         hold("fit-lamp", "Backlogged upstream as https://github.com/example/edi/issues/9", "2026-09-20T08:00:00Z");
-        Files.createDirectories(home.home().worktrees().resolve("harness/paint-hull"));
-        Files.createDirectories(home.home().worktrees().resolve("harness/sink-buoy"));
-        Files.createDirectories(home.home().worktrees().resolve("harness/fit-lamp"));
+        Files.createDirectories(home.workersRoot().copies().resolve("harness/paint-hull"));
+        Files.createDirectories(home.workersRoot().copies().resolve("harness/sink-buoy"));
+        Files.createDirectories(home.workersRoot().copies().resolve("harness/fit-lamp"));
         event("2026-10-15T09:31:00Z", "core", "TicketTransitioned", "fit-lamp", "{\"key\":\"HRN-3\",\"from\":\"To Do\",\"to\":\"Test in DEV\"}");
         home.jdbc().sql("insert into memory_check (checked_at, tokens, budget) values ('2026-10-19T08:00:00Z', 17000, 18000)").update();
         home.jdbc().sql("insert into spark (number, text, author, caught_at) values (1, 'Keep an anchor on the bow', 'captain', '2026-10-16T08:00:00Z')")

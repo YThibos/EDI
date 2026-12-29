@@ -45,7 +45,7 @@ class OutageListQueryTest {
         home = WorkerFixtures.homeWithProjects(directory);
         WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
         Worker horn = WorkerFixtures.dispatchedShip(home, "tune-horn", "HRN-4");
-        copy = FixtureRepository.at(home.home().worktreeOf(new ProjectName("harness"), horn.id().task()));
+        copy = FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), horn.id().task()));
         copy.write("horn.txt", "brass\n").commit("HRN-4 Cast the horn");
         copy.write("horn.txt", "polished brass\n").commit("HRN-4 Polish the horn");
         branch = copy.run("symbolic-ref", "--short", "HEAD").strip();

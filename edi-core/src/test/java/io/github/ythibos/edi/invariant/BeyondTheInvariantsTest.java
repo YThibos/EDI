@@ -42,6 +42,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.platform.testkit.engine.EngineTestKit;
 
+import io.github.ythibos.edi.adapter.git.WorkersClones;
+import io.github.ythibos.edi.adapter.git.WorkersCopy;
 import io.github.ythibos.edi.application.dispatch.DispatchRequest;
 import io.github.ythibos.edi.application.migration.AdoptedTask;
 import io.github.ythibos.edi.application.migration.ArchiveSurvey;
@@ -272,7 +274,7 @@ class BeyondTheInvariantsTest {
         Files.writeString(transcript, "{\"type\":\"user\"}\n");
         TaskId lantern = new TaskId("lantern-rework");
         BranchName branch = BranchName.parse("feature/LHT-3");
-        Path copy = home.home().worktreeOf(new ProjectName("lighthouse"), lantern);
+        Path copy = home.workersRoot().copyOf(new ProjectName("lighthouse"), lantern);
 
         assertThatThrownBy(() -> home.adoptForkTask().adopt(lantern, oldHome, BranchName.parse("feature/LHT-4"), oldCopy, session, Actor.PRIMARY))
                 .isInstanceOf(Refusal.class).hasMessageContaining("has feature/LHT-3 checked out, not feature/LHT-4");
@@ -296,9 +298,9 @@ class BeyondTheInvariantsTest {
         assertThat(FixtureRepository.at(copy).head()).isEqualTo(oldHead);
         assertThat(copy.resolve("lantern.txt")).hasContent("brightest");
         assertThat(copy.resolve("draft.txt")).hasContent("unsaved");
-        assertThat(home.git().uncommittedPaths(copy)).containsExactlyInAnyOrder("lantern.txt", "draft.txt");
+        assertThat(uncommittedIn(home, lantern)).containsExactlyInAnyOrder("lantern.txt", "draft.txt");
         assertThat(home.git().currentBranch(copy)).isEqualTo("feature/LHT-3");
-        assertThat(home.git().commonDirectory(copy).toRealPath()).isEqualTo(home.home().root().resolve("projects/lighthouse/.git").toRealPath());
+        assertThat(new WorkersClones(home.git()).borrowsFrom(home.workersRoot().objectsOf(new ProjectName("lighthouse")), copy)).isTrue();
         assertThat(home.tasks().get(lantern)).extracting(Task::state, task -> task.intake().workKey())
                 .containsExactly(TaskState.IN_FLIGHT, WorkKey.parse("LHT-3"));
         assertThat(home.claudeSessionFolders().resolve(claudeFolderOf(copy)).resolve(session + ".jsonl")).hasSameTextualContentAs(transcript);
@@ -469,6 +471,11 @@ class BeyondTheInvariantsTest {
             return "link to " + Files.readSymbolicLink(entry);
         }
         return attributes.isDirectory() ? "folder" : "file with SHA-256 " + sha256Of(Files.readAllBytes(entry));
+    }
+
+    private static List<String> uncommittedIn(TestHome home, TaskId task) {
+        WorkersCopy copy = home.workerContext().of(task).copy();
+        return home.workersCopies().uncommittedWorkIn(copy, home.workersCopies().headOf(copy)).paths();
     }
 
     private static String sha256Of(byte[] content) {

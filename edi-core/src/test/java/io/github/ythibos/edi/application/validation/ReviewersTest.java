@@ -411,7 +411,7 @@ class ReviewersTest {
     }
 
     private String committed(TaskId task, String file, String content, String subject) throws IOException {
-        return FixtureRepository.at(home.home().worktreeOf(HARNESS, task)).write(file, content).commit(subject).head();
+        return FixtureRepository.at(home.workersRoot().copyOf(HARNESS, task)).write(file, content).commit(subject).head();
     }
 
     private void pipelineValidates(TaskId task, String head) {

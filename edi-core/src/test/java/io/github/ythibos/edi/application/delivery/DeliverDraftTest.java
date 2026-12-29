@@ -61,7 +61,7 @@ class DeliverDraftTest {
     void opensTheDraftTitledByTheKeyWithTheDeliveryNoteAsItsBody() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         FixtureRepository copy = pushed(dispatched);
-        Files.writeString(home.home().taskDirectory(new TaskId("fit-lamp")).resolve("report.md"), "Fits the brass lamp in the hall.\n");
+        Files.writeString(home.workersRoot().taskDirectory(new TaskId("fit-lamp")).resolve("report.md"), "Fits the brass lamp in the hall.\n");
         home.forge().pushed(dispatched.launched().branch(), copy.head());
 
         DeliveredDraft delivered = home.deliverDraft().deliver(LAMP, Actor.PRIMARY);
@@ -83,7 +83,7 @@ class DeliverDraftTest {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         FixtureRepository copy = pushed(dispatched);
         home.forge().pushed(dispatched.launched().branch(), copy.head());
-        Path report = home.home().taskDirectory(new TaskId("fit-lamp")).resolve("report.md");
+        Path report = home.workersRoot().taskDirectory(new TaskId("fit-lamp")).resolve("report.md");
         String token = SyntheticSecrets.githubToken();
 
         for (String carried : List.of("Built on build.acme-corp.example.", "The forge token is " + token + ".", "Ran it from /home/jdoe/projects/harness.",

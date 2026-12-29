@@ -35,7 +35,7 @@ class SecretPathsTest {
     void serveAWorkerBesideTheHomeToken() throws IOException {
         home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
         worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
-        worktree = Files.createDirectories(home.home().worktreeOf(new ProjectName("harness"), new TaskId("fit-lamp")));
+        worktree = Files.createDirectories(home.workersRoot().copyOf(new ProjectName("harness"), new TaskId("fit-lamp")));
         Files.createDirectories(home.home().coreTokenFile().getParent());
         Files.writeString(home.home().coreTokenFile(), "home-token-for-the-test-only\n");
         state = home.home().coreTokenFile().getParent();

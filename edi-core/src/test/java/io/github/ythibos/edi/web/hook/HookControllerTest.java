@@ -95,7 +95,7 @@ class HookControllerTest {
     @Test
     void asksTheNotesNothingOfAReviewersPrompt() throws IOException {
         Worker worker = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
-        FixtureRepository.at(home.home().worktreeOf(new ProjectName("harness"), worker.id().task())).write("lamp.txt", "brass\n")
+        FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), worker.id().task())).write("lamp.txt", "brass\n")
                 .commit("HRN-3 Fit the lamp");
         home.startValidation().validateTheCopyOf(worker.id().task(), Actor.worker(worker.id()));
         Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
@@ -122,7 +122,7 @@ class HookControllerTest {
     void handsNothingToSpeechAfterTheStopOfAWorkerOrAReviewer() throws Exception {
         home.switchSpeech(speech).switchTo(true);
         Worker worker = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
-        FixtureRepository.at(home.home().worktreeOf(new ProjectName("harness"), worker.id().task())).write("lamp.txt", "brass\n")
+        FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), worker.id().task())).write("lamp.txt", "brass\n")
                 .commit("HRN-3 Fit the lamp");
         home.startValidation().validateTheCopyOf(worker.id().task(), Actor.worker(worker.id()));
         Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();

@@ -21,6 +21,7 @@ import io.github.ythibos.edi.adapter.git.Git;
 import io.github.ythibos.edi.adapter.home.DispatchRulesFile;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.home.WorkerSettings;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.machine.MachineBoot;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.store.EventLog;
@@ -67,6 +68,7 @@ public class ReviewerLaunches {
     private final Git git;
     private final ReviewScopes reviewScopes;
     private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final MachineBoot boot;
     private final EventLog events;
     private final Clock clock;
@@ -74,7 +76,7 @@ public class ReviewerLaunches {
 
     public ReviewerLaunches(ValidationStore validations, ReviewerStore reviewers, WorkerStore workers, WorkerContext context, PinnedWorktrees worktrees,
             EndReview endReview, MachineProfile machine, DispatchRulesFile rulesFile, WorkerTokens tokens, WorkerRuntime runtime, Git git,
-            ReviewScopes reviewScopes, EdiHome home, MachineBoot boot, EventLog events, Clock clock, TransactionTemplate transaction) {
+            ReviewScopes reviewScopes, EdiHome home, WorkersRoot workersRoot, MachineBoot boot, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.validations = validations;
         this.reviewers = reviewers;
         this.workers = workers;
@@ -88,6 +90,7 @@ public class ReviewerLaunches {
         this.git = git;
         this.reviewScopes = reviewScopes;
         this.home = home;
+        this.workersRoot = workersRoot;
         this.boot = boot;
         this.events = events;
         this.clock = clock;
@@ -156,7 +159,7 @@ public class ReviewerLaunches {
     }
 
     private Path writtenBrief(Validation validation, ReviewBrief brief) {
-        Path file = home.validationDirectory(validation.task(), validation.id()).resolve(BRIEF_FILE);
+        Path file = workersRoot.validationDirectory(validation.task(), validation.id()).resolve(BRIEF_FILE);
         try {
             Files.createDirectories(file.getParent());
             return Files.writeString(file, brief.text(), StandardCharsets.UTF_8);

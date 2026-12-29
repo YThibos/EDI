@@ -8,13 +8,16 @@ import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 
-import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.git.Git;
+import io.github.ythibos.edi.adapter.git.WorkersCopies;
+import io.github.ythibos.edi.adapter.git.WorkersCopy;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.application.delivery.Forges;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.publish.OutgoingChanges;
@@ -27,22 +30,24 @@ public class PublicationTargets {
 
     private static final int PROJECT_AND_TASK = 2;
 
-    private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final Git git;
+    private final WorkersCopies copies;
     private final ProjectRegistry registry;
     private final MachineProfile machine;
     private final Forges forges;
 
-    public PublicationTargets(EdiHome home, Git git, ProjectRegistry registry, MachineProfile machine, Forges forges) {
-        this.home = home;
+    public PublicationTargets(WorkersRoot workersRoot, Git git, WorkersCopies copies, ProjectRegistry registry, MachineProfile machine, Forges forges) {
+        this.workersRoot = workersRoot;
         this.git = git;
+        this.copies = copies;
         this.registry = registry;
         this.machine = machine;
         this.forges = forges;
     }
 
     public void requireRegistered(Path repository, String remoteUrl, OutgoingChanges changes) {
-        projectHeldIn(repository).ifPresent(project -> {
+        projectClonedTo(repository).ifPresent(project -> {
             RegisteredForge forge = project.requireForge();
             forge.requirePublicationAt(remoteUrl);
             requireTheWorkflowScope(forge, changes);
@@ -53,47 +58,45 @@ public class PublicationTargets {
         Path real = realPathOf(repository);
         ProjectName project = projectWithACopyAt(real).or(() -> projectWithItsCloneAt(real))
                 .orElseThrow(() -> new Refusal(Rule.CHECKABLE_TARGET, "The publish check runs only in a registered project's clone or a task's isolated copy under "
-                        + home.worktrees() + ", and " + repository + " is neither."));
-        workersOwnTask.map(task -> home.worktreeOf(project, task)).filter(ownCopy -> !realPathOf(ownCopy).equals(real)).ifPresent(ownCopy -> {
+                        + workersRoot.copies() + ", and " + repository + " is neither."));
+        workersOwnTask.map(task -> workersRoot.copyOf(project, task)).filter(ownCopy -> !realPathOf(ownCopy).equals(real)).ifPresent(ownCopy -> {
             throw new Refusal(Rule.CHECKABLE_TARGET, "A worker runs the publish check only in its own isolated copy, " + ownCopy + ", and "
                     + repository + " is not it.");
         });
     }
 
+    Optional<WorkersCopy> copyAt(Path repository) {
+        Path real = realPathOf(repository);
+        return projectWithACopyAt(real).map(registry::entryOf)
+                .map(project -> new WorkersCopy(project.projectClone(), real, new TaskId(real.getFileName().toString()), branchCheckedOutIn(real)));
+    }
+
     public OwnNames ownNamesOf(Path repository) {
-        return projectHeldIn(repository).map(this::ownNamesOf).orElseGet(OwnNames::none);
+        return projectClonedTo(repository).map(this::ownNamesOf).orElseGet(OwnNames::none);
     }
 
     public boolean publishesToAProjectsReaders(Path repository) {
-        return projectHeldIn(repository)
+        return projectClonedTo(repository)
                 .filter(project -> !project.project().name().isEdiItself())
                 .isPresent();
     }
 
-    private Optional<ProjectEntry> projectHeldIn(Path repository) {
-        return projectCopiedTo(repository).or(() -> projectClonedTo(repository));
-    }
-
     private Optional<ProjectName> projectWithACopyAt(Path real) {
-        Path copies = realPathOf(home.worktrees());
-        if (!real.startsWith(copies) || copies.relativize(real).getNameCount() != PROJECT_AND_TASK) {
+        Path everyCopy = realPathOf(workersRoot.copies());
+        if (!real.startsWith(everyCopy) || everyCopy.relativize(real).getNameCount() != PROJECT_AND_TASK) {
             return Optional.empty();
         }
-        String project = copies.relativize(real).getName(0).toString();
+        String project = everyCopy.relativize(real).getName(0).toString();
         return registry.entries().stream().map(entry -> entry.project().name()).filter(name -> name.value().equals(project)).findFirst();
+    }
+
+    private BranchName branchCheckedOutIn(Path copy) {
+        return BranchName.parse(copies.branchCheckedOutIn(copy).orElseThrow(() -> new Refusal(Rule.CHECKABLE_TARGET, copy + " has no branch checked out, so"
+                + " nothing says which commits go out.")));
     }
 
     private Optional<ProjectName> projectWithItsCloneAt(Path real) {
         return registry.entries().stream().filter(project -> realPathOf(project.projectClone()).equals(real)).map(entry -> entry.project().name()).findFirst();
-    }
-
-    private Optional<ProjectEntry> projectCopiedTo(Path repository) {
-        Path copies = realPathOf(home.worktrees());
-        Path copy = realPathOf(git.topLevel(repository));
-        if (!copy.startsWith(copies) || copies.relativize(copy).getNameCount() != PROJECT_AND_TASK) {
-            return Optional.empty();
-        }
-        return Optional.of(registry.entryOf(new ProjectName(copies.relativize(copy).getName(0).toString())));
     }
 
     private void requireTheWorkflowScope(RegisteredForge forge, OutgoingChanges changes) {

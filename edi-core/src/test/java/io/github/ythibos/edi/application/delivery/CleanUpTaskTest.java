@@ -189,7 +189,7 @@ class CleanUpTaskTest {
         Worker scout = dispatched.launched().worker();
         Path nested = Files.createDirectories(dispatched.launched().worktree().resolve("scratch/upstream-copy"));
         FixtureRepository.initialise(nested).write("a.txt", "a\n").commit("Start");
-        Path report = Files.writeString(home.home().taskDirectory(new TaskId("map-caves")).resolve("report.md"), "The caves run north.\n");
+        Path report = Files.writeString(home.workersRoot().taskDirectory(new TaskId("map-caves")).resolve("report.md"), "The caves run north.\n");
         home.recordStatus().report(scout.id(), StatusState.DONE, null, null, "The caves are mapped.");
         Files.delete(report);
 
@@ -236,7 +236,7 @@ class CleanUpTaskTest {
     void refusesToCleanUpAScoutWhoseWorkerWorksAgainAfterItsDone() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queued("map-caves", TaskKind.SCOUT, "harness", "HRN-5"));
         Worker scout = dispatched.launched().worker();
-        Files.writeString(home.home().taskDirectory(new TaskId("map-caves")).resolve("report.md"), "The caves run north.\n");
+        Files.writeString(home.workersRoot().taskDirectory(new TaskId("map-caves")).resolve("report.md"), "The caves run north.\n");
         home.recordStatus().report(scout.id(), StatusState.DONE, null, null, "The caves are mapped.");
         home.recordStatus().report(scout.id(), StatusState.WORKING, null, null, "Mapping the east cave too.");
         home.runtime().close(scout.window());
@@ -251,7 +251,7 @@ class CleanUpTaskTest {
     void retiresTheResearchBoardOfACleanedUpScoutAndStopsItsListener() throws IOException, InterruptedException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queued("map-caves", TaskKind.SCOUT, "harness", "HRN-5"));
         Worker scout = dispatched.launched().worker();
-        Path taskDirectory = home.home().taskDirectory(new TaskId("map-caves"));
+        Path taskDirectory = home.workersRoot().taskDirectory(new TaskId("map-caves"));
         Path board = Files.writeString(Files.createDirectories(taskDirectory).resolve("board.html"), "<!doctype html>\n");
         home.boardHost().holdsTheNextPollOpen();
         CountDownLatch polled = home.boardHost().expectPolls(1);
@@ -285,7 +285,7 @@ class CleanUpTaskTest {
 
     private DispatchOutcome deliveredScout() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queued("map-caves", TaskKind.SCOUT, "harness", "HRN-5"));
-        Files.writeString(home.home().taskDirectory(new TaskId("map-caves")).resolve("report.md"), "The caves run north.\n");
+        Files.writeString(home.workersRoot().taskDirectory(new TaskId("map-caves")).resolve("report.md"), "The caves run north.\n");
         home.recordStatus().report(dispatched.launched().worker().id(), StatusState.DONE, null, null, "The caves are mapped.");
         return dispatched;
     }

@@ -60,7 +60,7 @@ class LocalDeliveryTest {
         assertThat(Files.readString(checkout.root().resolve("horn.txt"))).isEqualTo("a horn\n");
         assertThat(checkout.head()).isEqualTo(headBefore);
         assertThat(checkout.run("status", "--porcelain")).isEqualTo(" M lamp.txt\n?? horn.txt\n");
-        assertThat(home.home().taskDirectory(LAMP).resolve("change.patch")).isRegularFile();
+        assertThat(home.workersRoot().taskDirectory(LAMP).resolve("change.patch")).isRegularFile();
         assertThat(home.eventTypesOf(LAMP)).endsWith("ChangeAppliedToCaptain");
         assertThat(copy.head()).isNotEqualTo(headBefore);
     }
@@ -79,7 +79,7 @@ class LocalDeliveryTest {
 
         assertThat(home.eventTypesOf(LAMP)).endsWith("ChangeAppliedToCaptain");
         assertThat(checkout.run("status", "--porcelain")).isEqualTo("?? horn.txt\n");
-        assertThat(Files.readString(home.home().taskDirectory(LAMP).resolve("change.patch"))).contains("horn.txt").doesNotContain("brass");
+        assertThat(Files.readString(home.workersRoot().taskDirectory(LAMP).resolve("change.patch"))).contains("horn.txt").doesNotContain("brass");
     }
 
     @Test
@@ -94,7 +94,7 @@ class LocalDeliveryTest {
         assertThat(home.eventTypesOf(LAMP)).endsWith("ChangeNotApplied");
         assertThat(home.wakes().unacknowledged()).filteredOn(queued -> queued.wake().kind() == WakeKind.DELIVERY_FAILED).singleElement()
                 .satisfies(queued -> assertThat(queued.wake().detail()).startsWith("the change deleted lamp.txt, which waits for the captain's own look")
-                        .endsWith(home.home().taskDirectory(LAMP).resolve("change.patch").toString()));
+                        .endsWith(home.workersRoot().taskDirectory(LAMP).resolve("change.patch").toString()));
     }
 
     @Test

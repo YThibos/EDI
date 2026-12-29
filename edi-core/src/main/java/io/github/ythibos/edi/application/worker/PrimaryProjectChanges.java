@@ -13,6 +13,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.home.InvalidConfiguration;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.registry.UnreadableRegistry;
@@ -34,15 +35,17 @@ import io.github.ythibos.edi.domain.task.TaskId;
 public class PrimaryProjectChanges {
 
     private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final ProjectRegistry registry;
     private final TaskStore tasks;
     private final PrimaryTaskStore primaryTasks;
     private final CaptainsWordEvidence captainsWord;
     private final TransactionTemplate transaction;
 
-    public PrimaryProjectChanges(EdiHome home, ProjectRegistry registry, TaskStore tasks, PrimaryTaskStore primaryTasks, CaptainsWordEvidence captainsWord,
+    public PrimaryProjectChanges(EdiHome home, WorkersRoot workersRoot, ProjectRegistry registry, TaskStore tasks, PrimaryTaskStore primaryTasks, CaptainsWordEvidence captainsWord,
             TransactionTemplate transaction) {
         this.home = home;
+        this.workersRoot = workersRoot;
         this.registry = registry;
         this.tasks = tasks;
         this.primaryTasks = primaryTasks;
@@ -97,7 +100,7 @@ public class PrimaryProjectChanges {
     }
 
     private Optional<ChangedPlace> copyHolding(Path file) {
-        return within(file, home.worktrees()).flatMap(inside -> projectNamed(inside.getName(0).toString()).map(project -> copyOrFolder(project, inside)));
+        return within(file, workersRoot.copies()).flatMap(inside -> projectNamed(inside.getName(0).toString()).map(project -> copyOrFolder(project, inside)));
     }
 
     private static Optional<Path> within(Path file, Path folder) {

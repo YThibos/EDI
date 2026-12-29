@@ -1,21 +1,18 @@
 package io.github.ythibos.edi.application.delivery;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Instant;
-import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.EdiHome;
-import io.github.ythibos.edi.adapter.git.Git;
+import io.github.ythibos.edi.adapter.git.FileTrees;
+import io.github.ythibos.edi.adapter.git.WorkersCopies;
+import io.github.ythibos.edi.adapter.git.WorkersCopy;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.store.BoardStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
@@ -37,25 +34,28 @@ import io.github.ythibos.edi.domain.worker.Worker;
 @Component
 public class CopyRetirement {
 
-    private static final String BRANCHES = "refs/heads/";
-
     private final EdiHome home;
     private final WorkerStore workers;
     private final BoardStore boards;
     private final EventLog events;
-    private final Git git;
+    private final WorkersRoot workersRoot;
+    private final WorkersCopies copies;
+    private final LandedWorkCheck landedWork;
     private final WorkerRuntime runtime;
     private final BoardListeners boardListeners;
     private final FollowUpCarriage followUps;
     private final TransactionTemplate transaction;
 
-    public CopyRetirement(EdiHome home, WorkerStore workers, BoardStore boards, EventLog events, Git git, WorkerRuntime runtime,
+    public CopyRetirement(EdiHome home, WorkerStore workers, BoardStore boards, EventLog events, WorkersRoot workersRoot,
+            WorkersCopies copies, LandedWorkCheck landedWork, WorkerRuntime runtime,
             BoardListeners boardListeners, FollowUpCarriage followUps, TransactionTemplate transaction) {
         this.home = home;
         this.workers = workers;
         this.boards = boards;
         this.events = events;
-        this.git = git;
+        this.workersRoot = workersRoot;
+        this.copies = copies;
+        this.landedWork = landedWork;
         this.runtime = runtime;
         this.boardListeners = boardListeners;
         this.followUps = followUps;
@@ -71,18 +71,22 @@ public class CopyRetirement {
     }
 
     public void removeNestedRepositories(Workplace workplace) {
-        if (Files.isDirectory(workplace.worktree())) {
-            git.nestedRepositories(workplace.worktree()).forEach(nested -> deleted(workplace.worktree().resolve(nested)));
+        WorkersCopy copy = workplace.copy();
+        if (copies.isThere(copy)) {
+            copies.uncommittedWorkIn(copy, copies.headOf(copy)).nestedRepositories().forEach(nested -> FileTrees.delete(copy.directory().resolve(nested)));
         }
     }
 
     public void retireLanded(Workplace workplace) {
-        retire(workplace, false);
+        closeTheWindowsOf(workplace);
+        requireNothingLeftBehind(workplace);
+        remove(workplace);
     }
 
     public void retireDiscarding(Workplace workplace, CaptainsWord word, LandedWork landed) {
         followUps.requireCarriedWhenFollowedUp(workplace, word, landed);
-        retire(workplace, true);
+        closeTheWindowsOf(workplace);
+        remove(workplace);
     }
 
     public void retireWorkers(TaskId task, String because, Instant now, Actor actor) {
@@ -99,10 +103,10 @@ public class CopyRetirement {
 
     public Set<Leftover> leftoversOf(Workplace workplace) {
         Set<Leftover> leftovers = EnumSet.noneOf(Leftover.class);
-        if (Files.isDirectory(workplace.worktree())) {
+        if (copies.isThere(workplace.copy())) {
             leftovers.add(Leftover.COPY);
         }
-        if (git.commitAt(workplace.project().projectClone(), BRANCHES + workplace.dispatch().branch()).isPresent()) {
+        if (copies.lastReadBranchOf(workplace.copy()).isPresent()) {
             leftovers.add(Leftover.BRANCH);
         }
         if (workers.allOf(workplace.task().id()).stream().anyMatch(worker -> !worker.isRetired())) {
@@ -114,17 +118,28 @@ public class CopyRetirement {
         return leftovers;
     }
 
-    private void retire(Workplace workplace, boolean discardingWork) {
-        List<Worker> incarnations = transaction.execute(_ -> workers.allOf(workplace.task().id()));
-        incarnations.stream().filter(worker -> !worker.isRetired()).forEach(worker -> runtime.close(worker.window()));
-        Path clone = workplace.project().projectClone();
-        if (Files.isDirectory(workplace.worktree())) {
-            removeTheCopy(clone, workplace.worktree(), discardingWork);
+    private void closeTheWindowsOf(Workplace workplace) {
+        incarnationsOf(workplace).stream().filter(worker -> !worker.isRetired()).forEach(worker -> runtime.close(worker.window()));
+    }
+
+    private void requireNothingLeftBehind(Workplace workplace) {
+        LandedWork left = landedWork.of(workplace);
+        if (!left.isLanded()) {
+            throw new Refusal(Rule.LANDED_BEFORE_DISCARD, "The isolated copy of " + workplace.task().id() + " is kept, because it holds work that is not landed: "
+                    + String.join("; ", left.findings()) + ".");
         }
-        if (git.commitAt(clone, BRANCHES + workplace.dispatch().branch()).isPresent()) {
-            git.deleteBranch(clone, workplace.dispatch().branch());
-        }
-        incarnations.forEach(worker -> deleted(home.workerState(worker.id())));
+    }
+
+    private void remove(Workplace workplace) {
+        TaskId task = workplace.task().id();
+        FileTrees.delete(workplace.worktree());
+        FileTrees.delete(workersRoot.hooksOf(task));
+        copies.forget(workplace.copy());
+        incarnationsOf(workplace).forEach(worker -> FileTrees.delete(home.workerState(worker.id())));
+    }
+
+    private List<Worker> incarnationsOf(Workplace workplace) {
+        return transaction.execute(_ -> workers.allOf(workplace.task().id()));
     }
 
     private void retired(Worker worker, String because, Instant now, Actor actor) {
@@ -135,26 +150,5 @@ public class CopyRetirement {
     private void retired(Board board, Instant now, Actor actor) {
         boards.update(board.retired(now));
         events.record(new BoardRetired(board.task(), board.id()), actor, now);
-    }
-
-    private void removeTheCopy(Path clone, Path copy, boolean discardingWork) {
-        if (discardingWork) {
-            git.discardWorktree(clone, copy);
-        } else {
-            git.removeWorktree(clone, copy);
-        }
-    }
-
-    private static void deleted(Path directory) {
-        if (!Files.exists(directory)) {
-            return;
-        }
-        try (Stream<Path> tree = Files.walk(directory)) {
-            for (Path path : tree.sorted(Comparator.reverseOrder()).toList()) {
-                Files.delete(path);
-            }
-        } catch (IOException undeletable) {
-            throw new UncheckedIOException(undeletable);
-        }
     }
 }

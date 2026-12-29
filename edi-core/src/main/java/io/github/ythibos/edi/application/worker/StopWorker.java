@@ -13,7 +13,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.process.ProcessTable;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.TaskStore;
@@ -34,7 +34,7 @@ public class StopWorker {
 
     static final Duration GRACE = Duration.ofSeconds(10);
 
-    private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final TaskStore tasks;
     private final WorkerStore workers;
     private final WorkerRuntime runtime;
@@ -43,9 +43,9 @@ public class StopWorker {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public StopWorker(EdiHome home, TaskStore tasks, WorkerStore workers, WorkerRuntime runtime, ProcessTable processes, EventLog events, Clock clock,
+    public StopWorker(WorkersRoot workersRoot, TaskStore tasks, WorkerStore workers, WorkerRuntime runtime, ProcessTable processes, EventLog events, Clock clock,
             TransactionTemplate transaction) {
-        this.home = home;
+        this.workersRoot = workersRoot;
         this.tasks = tasks;
         this.workers = workers;
         this.runtime = runtime;
@@ -67,7 +67,7 @@ public class StopWorker {
     }
 
     private Path copyOf(Task task) {
-        return home.worktreeOf(task.intake().projects().getFirst(), task.id());
+        return workersRoot.copyOf(task.intake().projects().getFirst(), task.id());
     }
 
     private List<Long> leftBehindIn(Path copy, List<Long> signalled, Worker stopping) {

@@ -137,7 +137,7 @@ class FullContextTest {
         home.relaunchWorker().relaunch(LAMP, Actor.PRIMARY);
 
         Launch fresh = home.runtime().lastLaunch();
-        Path taskDirectory = home.home().taskDirectory(lamp.id().task());
+        Path taskDirectory = home.workersRoot().taskDirectory(lamp.id().task());
         assertThat(fresh.kind()).isEqualTo(LaunchKind.FRESH);
         assertThat(fresh.session()).isNotEqualTo(lamp.session());
         assertThat(fresh.worktree()).isEqualTo(copy);

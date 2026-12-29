@@ -19,6 +19,7 @@ import io.github.ythibos.edi.adapter.health.CoreMeters;
 import io.github.ythibos.edi.adapter.home.DispatchRulesFile;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.home.WorkerSettings;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.machine.MachineBoot;
 import io.github.ythibos.edi.adapter.process.ProcessTable;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
@@ -78,6 +79,7 @@ public class LaunchWorker {
     private static final String HANDOVER_FILE = "handover.md";
 
     private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final TaskStore tasks;
     private final DispatchStore dispatches;
     private final WorkerStore workers;
@@ -105,12 +107,13 @@ public class LaunchWorker {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public LaunchWorker(EdiHome home, TaskStore tasks, DispatchStore dispatches, WorkerStore workers, AdoptionStore adoptions, BoardStore boards,
+    public LaunchWorker(EdiHome home, WorkersRoot workersRoot, TaskStore tasks, DispatchStore dispatches, WorkerStore workers, AdoptionStore adoptions, BoardStore boards,
             LeaveTheOutageList outageList, EventLog events, ProjectRegistry registry, MachineProfile machine, DispatchRulesFile rulesFile,
             IsolatedCopies copies, WorkerPlaces places, WorkerBriefs briefs, WrittenBriefs writtenBriefs, GatherBriefFacts briefFacts,
             ResumeNotes resumeNotes, Handovers handovers, WorkerTokens tokens, WorkerRuntime runtime, Pipeline pipeline, ProcessTable processes,
             MachineBoot boot, TaskStages stages, CoreMeters meters, Clock clock, TransactionTemplate transaction) {
         this.home = home;
+        this.workersRoot = workersRoot;
         this.tasks = tasks;
         this.dispatches = dispatches;
         this.workers = workers;
@@ -165,7 +168,7 @@ public class LaunchWorker {
     }
 
     private void requireAnEmptyCopy(TaskId task) {
-        Path worktree = home.worktreeOf(transaction.execute(_ -> tasks.get(task)).intake().projects().getFirst(), task);
+        Path worktree = workersRoot.copyOf(transaction.execute(_ -> tasks.get(task)).intake().projects().getFirst(), task);
         List<Long> holders = processes.workingIn(worktree);
         if (!holders.isEmpty()) {
             throw new Refusal(Rule.RELAUNCH_STOPPED_FIRST, "Processes " + holders + " still work in " + worktree
@@ -192,10 +195,10 @@ public class LaunchWorker {
         Optional<StageChange> start = transaction.execute(_ -> startOf(incarnation));
         Path worktree = copies.prepare(incarnation.project(), dispatch.task(), dispatch.branch(), incarnation.brief().base());
         copies.requireIsolated(worktree, incarnation.project());
-        Path taskDirectory = createdDirectory(home.taskDirectory(dispatch.task()));
+        Path taskDirectory = createdDirectory(workersRoot.taskDirectory(dispatch.task()));
         Path stateDirectory = createdDirectory(home.workerState(incarnation.worker()));
         String reason = reasonFor(incarnation, because);
-        String firstPrompt = firstPromptFor(incarnation, worktree, reason);
+        String firstPrompt = firstPromptFor(incarnation, reason);
         prepareThePipelineFor(incarnation);
         return tokens.launchedWithATokenIn(stateDirectory, token -> {
             WorkerWindow window = runtime.launch(launchOf(incarnation, worktree, taskDirectory, stateDirectory, token, firstPrompt));
@@ -301,10 +304,10 @@ public class LaunchWorker {
         return unresumed == null ? because : because + " and " + unresumed.sentence();
     }
 
-    private String firstPromptFor(Incarnation incarnation, Path worktree, String because) {
+    private String firstPromptFor(Incarnation incarnation, String because) {
         return switch (incarnation.kind()) {
             case DISPATCH -> briefPrompt(writtenBriefs.written(incarnation.brief()));
-            case RESUME -> resumeNotes.noteFor(incarnation.earlier(), worktree, incarnation.dispatch().branch(), because);
+            case RESUME -> resumeNotes.noteFor(incarnation.earlier(), incarnation.brief().copy(), because);
             case FRESH -> handoverPrompt(writtenHandover(incarnation.brief(), incarnation.earlier(), because), because);
             case REVIEW -> throw new IllegalArgumentException("A worker is never launched as a review; a reviewer is launched for its validation.");
         };

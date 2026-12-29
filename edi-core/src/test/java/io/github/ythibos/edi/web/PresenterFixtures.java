@@ -32,6 +32,7 @@ import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.testing.BoardRounds;
 import io.github.ythibos.edi.testing.Cards;
 import io.github.ythibos.edi.testing.ManualClock;
+import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.web.console.FileAddresses;
 import io.github.ythibos.edi.web.console.SitrepConsolePresenter;
 import io.github.ythibos.edi.web.console.StepTextPresenter;
@@ -91,7 +92,7 @@ public final class PresenterFixtures {
     }
 
     public static StepTextPresenter stepTextPresenter(EdiHome home, String systemsWslDistribution) {
-        return new StepTextPresenter(new TaskFiles(home), fileAddresses(home, systemsWslDistribution));
+        return new StepTextPresenter(new TaskFiles(TestHome.workersRootIn(home)), fileAddresses(home, systemsWslDistribution));
     }
 
     public static FileAddresses fileAddresses(EdiHome home, String systemsWslDistribution) {

@@ -8,7 +8,7 @@ import java.nio.file.Path;
 
 import org.springframework.stereotype.Component;
 
-import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 @Component
@@ -16,11 +16,11 @@ public class WrittenBriefs {
 
     private static final String BRIEF_FILE = "brief.md";
 
-    private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final WorkerBriefs briefs;
 
-    public WrittenBriefs(EdiHome home, WorkerBriefs briefs) {
-        this.home = home;
+    public WrittenBriefs(WorkersRoot workersRoot, WorkerBriefs briefs) {
+        this.workersRoot = workersRoot;
         this.briefs = briefs;
     }
 
@@ -32,7 +32,7 @@ public class WrittenBriefs {
     }
 
     public boolean isWrittenFor(TaskId task) {
-        return Files.exists(home.taskDirectory(task).resolve(BRIEF_FILE));
+        return Files.exists(workersRoot.taskDirectory(task).resolve(BRIEF_FILE));
     }
 
     private static Path written(Path file, String content) {

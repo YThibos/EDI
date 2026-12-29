@@ -9,7 +9,7 @@ import java.sql.SQLException;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteDataSource;
 
-import io.github.ythibos.edi.domain.branch.BranchName;
+import io.github.ythibos.edi.application.port.Pipeline.ValidatedBranch;
 
 final class PipelineState {
 
@@ -24,9 +24,10 @@ final class PipelineState {
         return database.getConnection();
     }
 
-    static void bindTheBranch(PreparedStatement query, Path projectClone, BranchName branch) throws SQLException {
-        query.setString(1, realPathOf(projectClone).toString());
-        query.setString(2, branch.toString());
+    static void bindTheBranch(PreparedStatement query, ValidatedBranch branch) throws SQLException {
+        query.setString(1, realPathOf(branch.copy()).toString());
+        query.setString(2, realPathOf(branch.projectClone()).toString());
+        query.setString(3, branch.branch().toString());
     }
 
     private static Path realPathOf(Path directory) {

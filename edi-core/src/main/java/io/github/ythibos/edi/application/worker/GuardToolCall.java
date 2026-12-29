@@ -204,8 +204,7 @@ public class GuardToolCall {
     }
 
     private Secrets secretsKeptFromAWorkersShell(ToolCall call) {
-        List<String> endings = Stream.of(Stream.of(homeTokenEnding()), launchKeyEndings().stream(), loginCredentialsEndings().stream()).flatMap(each -> each).toList();
-        return new Secrets(endings, false, pathsFrom(call));
+        return new Secrets(secretFileEndings(), false, pathsFrom(call));
     }
 
     private Secrets secretsKeptFromThePrimary() {

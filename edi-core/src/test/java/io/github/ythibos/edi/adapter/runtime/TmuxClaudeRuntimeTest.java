@@ -21,7 +21,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.EdiHome;
-import io.github.ythibos.edi.application.dispatch.WorktreeHooks;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
+import io.github.ythibos.edi.application.dispatch.CopyHooks;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Launch;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
 import io.github.ythibos.edi.domain.Refusal;
@@ -38,6 +39,7 @@ import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.domain.worker.WorkerWindow;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.StandInScripts;
+import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.TestProcesses;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -81,6 +83,7 @@ class TmuxClaudeRuntimeTest {
     private Path directory;
 
     private EdiHome home;
+    private WorkersRoot workersRoot;
     private Path worktree;
     private Path claudeCodesHome;
 
@@ -88,7 +91,8 @@ class TmuxClaudeRuntimeTest {
     void prepareAWorktreeAndAClaudeThatRecordsHowItStarted() throws IOException {
         assumeTrue(PrivateTmuxServer.isInstalled(), "tmux is not installed");
         home = new EdiHome(directory.resolve("home"));
-        worktree = Files.createDirectories(home.worktrees().resolve("harness/fit-lamp"));
+        workersRoot = TestHome.workersRootIn(home);
+        worktree = Files.createDirectories(workersRoot.copies().resolve("harness/fit-lamp"));
         claudeCodesHome = Files.createDirectories(directory.resolve("claude-home"));
         Files.writeString(claudeCodesHome.resolve(".claude.json"), "{\"numStartups\": 3, \"projects\": {\"/elsewhere\": {\"allowedTools\": []}}}");
         executable(directory.resolve("claude"), RECORDING_CLAUDE);
@@ -111,7 +115,7 @@ class TmuxClaudeRuntimeTest {
             Path settings = home.root().resolve("state/workers/fit-lamp-1/claude-settings.json");
             assertThat(arguments).containsExactly(
                     "--disallowedTools", "WebSearch", "Bash(git push:*)",
-                    "--add-dir", home.taskDirectory(new TaskId("fit-lamp")).toString(),
+                    "--add-dir", workersRoot.taskDirectory(new TaskId("fit-lamp")).toString(),
                     "--session-id", session.toString(),
                     "--model", "claude-opus-5-5", "--effort", "high",
                     "--name", "fit-lamp",
@@ -176,7 +180,7 @@ class TmuxClaudeRuntimeTest {
         Path secondLogin = Files.createDirectories(directory.resolve("logins/second"));
         Files.writeString(secondLogin.resolve(".claude.json"), "{\"hasCompletedOnboarding\": true}");
         Path gardenClone = Files.createDirectories(home.root().resolve("projects/garden"));
-        Path gardenCopy = Files.createDirectories(home.worktrees().resolve("garden/paint-buoy"));
+        Path gardenCopy = Files.createDirectories(workersRoot.copies().resolve("garden/paint-buoy"));
         try (PrivateTmuxServer server = PrivateTmuxServer.startedWith(processes, Map.of("CLAUDE_CONFIG_DIR", "/the/servers/login"))) {
             TmuxClaudeRuntime runtime = server.runtime(claudeCodesHome, directory.resolve("claude").toString(), mise());
 
@@ -229,7 +233,7 @@ class TmuxClaudeRuntimeTest {
             runtime.launch(launch(UUID.randomUUID(), List.of()));
 
             List<String> arguments = List.of(Files.readString(awaitFile(home.root().resolve("claude-was-started.arguments"))).split("\0"));
-            assertThat(arguments).startsWith("--add-dir", home.taskDirectory(new TaskId("fit-lamp")).toString());
+            assertThat(arguments).startsWith("--add-dir", workersRoot.taskDirectory(new TaskId("fit-lamp")).toString());
             assertThat(home.root().resolve("mise-was-entered")).doesNotExist();
         }
     }
@@ -296,7 +300,7 @@ class TmuxClaudeRuntimeTest {
 
     private Path hooksWithTheCommitMessageCheck() throws IOException {
         Path hooks = Files.createDirectories(directory.resolve("hooks"));
-        executable(hooks.resolve("commit-msg"), WorktreeHooks.commitMsgHookFor(WorkKey.parse("HRN-3")));
+        executable(hooks.resolve("commit-msg"), CopyHooks.commitMsgHookFor(WorkKey.parse("HRN-3")));
         return hooks;
     }
 
@@ -314,7 +318,7 @@ class TmuxClaudeRuntimeTest {
 
     private Launch launch(UUID session, List<String> disallowedTools, LaunchKind kind, Login login, WorkerId worker, Path copy, Path clone) {
         String task = worker.task().value();
-        return new Launch(worker.task(), kind, session, new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH), login, copy, clone, home.taskDirectory(worker.task()),
+        return new Launch(worker.task(), kind, session, new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH), login, copy, clone, workersRoot.taskDirectory(worker.task()),
                 home.workerState(worker), Map.of("EDI_HOME", home.root().toString(), "EDI_ROLE", "worker", "EDI_TASK_ID", task,
                         "EDI_WORKER", worker.toString(), "EDI_TOKEN_FILE", "/tokens/" + task + "-1"),
                 disallowedTools, PermissionMode.BYPASS, "\u2063EDI_OP: brief waiting: read the brief and follow it");

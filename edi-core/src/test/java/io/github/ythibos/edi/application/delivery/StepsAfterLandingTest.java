@@ -579,14 +579,14 @@ class StepsAfterLandingTest {
 
         DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3"));
 
-        assertThat(Files.readString(home.home().taskDirectory(new TaskId("hang-lamp")).resolve("brief.md"))).contains(
+        assertThat(Files.readString(home.workersRoot().taskDirectory(new TaskId("hang-lamp")).resolve("brief.md"))).contains(
                 "The captain's list already holds these open steps of other tasks on `HRN-3` or in its plan, and EDI refuses a step equal to one of them,"
                         + " so never repeat one:\n- `step:fit-lamp:2` Restart the gateway.\n")
                 .doesNotContain("step:fit-lamp:1");
     }
 
     private void writeTheDeliveryNote(String note) throws IOException {
-        Path directoryOfTheTask = home.home().taskDirectory(LAMP);
+        Path directoryOfTheTask = home.workersRoot().taskDirectory(LAMP);
         Files.createDirectories(directoryOfTheTask);
         Files.writeString(directoryOfTheTask.resolve("report.md"), note);
     }

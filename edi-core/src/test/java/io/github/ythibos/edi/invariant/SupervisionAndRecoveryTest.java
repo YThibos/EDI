@@ -240,7 +240,7 @@ class SupervisionAndRecoveryTest {
             Worker lamp = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
             WorkerFixtures.dispatchedShip(home, "tune-horn", "HRN-4");
             WorkerFixtures.dispatchedShip(home, "ring-bell", "HRN-5");
-            FixtureRepository copy = FixtureRepository.at(home.home().worktreeOf(new ProjectName("harness"), lamp.id().task()));
+            FixtureRepository copy = FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), lamp.id().task()));
             copy.write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
             MergeRequestView draft = WorkerFixtures.opensTheDraftOf(home, lamp);
             home.runtime().restartTheServer();
@@ -423,7 +423,7 @@ class SupervisionAndRecoveryTest {
             TestHome home = WorkerFixtures.homeWithProjects(directory);
             FixtureRepository upstream = FixtureRepository.at(directory.resolve("upstream/harness"));
             Worker lamp = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
-            FixtureRepository copy = FixtureRepository.at(home.home().worktreeOf(new ProjectName("harness"), new TaskId("fit-lamp")));
+            FixtureRepository copy = FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), new TaskId("fit-lamp")));
             copy.write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
             MergeRequestView draft = WorkerFixtures.opensTheDraftOf(home, lamp);
             home.recordStatus().report(lamp.id(), StatusState.DONE, null, null, draft.address().url());

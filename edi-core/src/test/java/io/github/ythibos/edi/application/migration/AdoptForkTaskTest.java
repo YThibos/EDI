@@ -86,7 +86,7 @@ class AdoptForkTaskTest {
 
         Launch launch = home.runtime().launches().getLast();
         assertThat(launch.kind()).isEqualTo(LaunchKind.DISPATCH);
-        assertThat(launch.worktree()).isEqualTo(home.home().worktreeOf(home.tasks().get(lantern).intake().projects().getFirst(), lantern));
+        assertThat(launch.worktree()).isEqualTo(home.workersRoot().copyOf(home.tasks().get(lantern).intake().projects().getFirst(), lantern));
     }
 
     @Test

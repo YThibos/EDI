@@ -79,15 +79,15 @@ class WorkIsolationAndGitHygieneTest {
     class WorkersStayInTheirWorktree {
 
         @Test
-        @DisplayName("AT-07a a worker launch refuses a worktree outside $EDI_HOME/worktrees/ or in the project clone's primary directory")
+        @DisplayName("AT-07a a worker launch refuses a copy outside the workers' root or in the project's own clone")
         @Tag("adapter")
-        void launchRefusesAWorktreeOutsideTheHome() throws IOException {
+        void launchRefusesACopyOutsideTheWorkersRoot() throws IOException {
             TestHome home = WorkerFixtures.homeWithProjects(directory);
             home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queuedShip("fit-horn", "EDI", "EDI-9")));
-            Files.createDirectories(home.home().worktrees());
-            Files.createSymbolicLink(home.home().worktrees().resolve("harness"), Files.createDirectories(directory.resolve("elsewhere")));
-            Path clonePlacedInTheWorktrees = home.home().worktrees().resolve("EDI/fit-horn");
-            FixtureRepository.at(home.home().root().resolve("projects/EDI")).clonedInto(clonePlacedInTheWorktrees);
+            Files.createDirectories(home.workersRoot().copies());
+            Files.createSymbolicLink(home.workersRoot().copies().resolve("harness"), Files.createDirectories(directory.resolve("elsewhere")));
+            Path clonePlacedAmongTheCopies = home.workersRoot().copies().resolve("EDI/fit-horn");
+            FixtureRepository.at(home.home().root().resolve("projects/EDI")).clonedInto(clonePlacedAmongTheCopies);
             home.registering("""
                     projects:
                       - name: harness
@@ -97,10 +97,10 @@ class WorkIsolationAndGitHygieneTest {
                         clone: %s
                         tracker: { kind: edi, projectKey: EDI }
                         base: main
-                    """.formatted(clonePlacedInTheWorktrees));
+                    """.formatted(clonePlacedAmongTheCopies));
 
-            assertThatThrownBy(() -> dispatch(home, "fit-lamp")).isInstanceOf(Refusal.class).hasMessageContaining("is outside " + home.home().worktrees());
-            assertThatThrownBy(() -> dispatch(home, "fit-horn")).isInstanceOf(Refusal.class).hasMessageContaining("is the primary directory of a clone");
+            assertThatThrownBy(() -> dispatch(home, "fit-lamp")).isInstanceOf(Refusal.class).hasMessageContaining("is outside " + home.workersRoot().copies());
+            assertThatThrownBy(() -> dispatch(home, "fit-horn")).isInstanceOf(Refusal.class).hasMessageContaining("is the project's own clone, not an isolated copy");
             assertThat(directory.resolve("elsewhere")).isEmptyDirectory();
             assertThat(home.runtime().launches()).isEmpty();
         }

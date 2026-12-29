@@ -110,13 +110,13 @@ class MemoryAndCraftTest {
             dispatchShip(home, "fit-lamp", spec);
             dispatchShip(home, "map-caves", spec);
 
-            Path flagged = home.home().taskDirectory(new TaskId("fit-lamp")).resolve("intent.md");
+            Path flagged = home.workersRoot().taskDirectory(new TaskId("fit-lamp")).resolve("intent.md");
             assertThat(Files.readString(flagged)).isEqualTo("## Captain's intent\n\nDo the work on fit-lamp.\n\n" + intent + "\n\n## Spec\n\n" + spec
                     + "\n\n" + keyedCommits("HRN-3") + "\n\n" + WorkerFixtures.CRAFT_RULES.strip());
             assertThat(Files.readString(flagged)).contains("Acceptance: AT-99 passes", "Offline verification is accepted", WorkerFixtures.CRAFT_RULES.strip());
-            assertThat(Files.readString(home.home().taskDirectory(new TaskId("fit-lamp")).resolve("brief.md")))
+            assertThat(Files.readString(home.workersRoot().taskDirectory(new TaskId("fit-lamp")).resolve("brief.md")))
                     .contains("no-mistakes axi run --base-branch main --skip rebase --intent \"$(cat '" + flagged + "')\"");
-            assertThat(Files.readString(home.home().taskDirectory(new TaskId("map-caves")).resolve("intent.md")))
+            assertThat(Files.readString(home.workersRoot().taskDirectory(new TaskId("map-caves")).resolve("intent.md")))
                     .isEqualTo("## Captain's intent\n\nDo the work on map-caves.\n\n" + intent + "\n\n## Spec\n\n" + spec + "\n\n" + keyedCommits("EDI-9"));
         }
 
@@ -181,12 +181,12 @@ class MemoryAndCraftTest {
 
             assertThatThrownBy(() -> dispatch(home, buildInstructions(specLinesWithinTheBudget + 1)))
                     .isInstanceOf(Refusal.class).hasMessageContaining("121 lines").hasMessageContaining("its longest section is Spec");
-            assertThat(home.home().worktreeOf(new ProjectName("harness"), new TaskId("fit-lamp"))).doesNotExist();
+            assertThat(home.workersRoot().copyOf(new ProjectName("harness"), new TaskId("fit-lamp"))).doesNotExist();
             assertThat(home.dispatches().of(new TaskId("fit-lamp"))).isEmpty();
 
             dispatch(home, buildInstructions(specLinesWithinTheBudget));
 
-            assertThat(Files.readAllLines(home.home().taskDirectory(new TaskId("fit-lamp")).resolve("brief.md"))).hasSize(120);
+            assertThat(Files.readAllLines(home.workersRoot().taskDirectory(new TaskId("fit-lamp")).resolve("brief.md"))).hasSize(120);
         }
 
         private static String previewedBrief(TestHome home, String spec) {

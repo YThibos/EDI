@@ -4,11 +4,13 @@ import java.nio.file.Path;
 
 import org.springframework.stereotype.Component;
 
-import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.git.WorkersCopy;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
+import io.github.ythibos.edi.application.port.Pipeline.ValidatedBranch;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
@@ -21,13 +23,13 @@ import io.github.ythibos.edi.domain.task.TaskKind;
 @Component
 public class WorkerContext {
 
-    private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final TaskStore tasks;
     private final DispatchStore dispatches;
     private final ProjectRegistry registry;
 
-    public WorkerContext(EdiHome home, TaskStore tasks, DispatchStore dispatches, ProjectRegistry registry) {
-        this.home = home;
+    public WorkerContext(WorkersRoot workersRoot, TaskStore tasks, DispatchStore dispatches, ProjectRegistry registry) {
+        this.workersRoot = workersRoot;
         this.tasks = tasks;
         this.dispatches = dispatches;
         this.registry = registry;
@@ -38,13 +40,21 @@ public class WorkerContext {
         ProjectEntry project = registry.entryOf(task.intake().projects().getFirst());
         Dispatch dispatch = dispatches.of(id).orElseThrow(() -> new Refusal(Rule.TASK_DISPATCHED, id + " was never dispatched."));
         BaseBranch base = task.intake().base() == null ? project.requireBase() : task.intake().base();
-        return new Workplace(task, project, dispatch, base, home.worktreeOf(project.project().name(), id), home.taskDirectory(id));
+        return new Workplace(task, project, dispatch, base, workersRoot.copyOf(project.project().name(), id), workersRoot.taskDirectory(id));
     }
 
     public record Workplace(Task task, ProjectEntry project, Dispatch dispatch, BaseBranch base, Path worktree, Path taskDirectory) {
 
         private static final String REPORT_FILE = "report.md";
         private static final String INTENT_FILE = "intent.md";
+
+        public WorkersCopy copy() {
+            return new WorkersCopy(project.projectClone(), worktree, task.id(), dispatch.branch());
+        }
+
+        public ValidatedBranch validatedBranch() {
+            return new ValidatedBranch(worktree, project.projectClone(), dispatch.branch());
+        }
 
         public String baseRef() {
             return "origin/" + base;

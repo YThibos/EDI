@@ -9,7 +9,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
-import io.github.ythibos.edi.domain.branch.BranchName;
+import io.github.ythibos.edi.application.port.Pipeline.ValidatedBranch;
 import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
 import tools.jackson.core.JacksonException;
@@ -24,43 +24,43 @@ final class PipelineReviews {
             join step_results step on step.id = review.step_result_id
             join runs run on run.id = step.run_id
             join repos repository on repository.id = run.repo_id
-            where repository.working_path = ? and run.branch = ? and step.step_name = 'review'""";
+            where repository.working_path in (?, ?) and run.branch = ? and step.step_name = 'review'""";
     private static final String REVIEW_FINDINGS_AT_A_HEAD = """
             select review.findings_json
             from step_rounds review
             join step_results step on step.id = review.step_result_id
             join runs run on run.id = step.run_id
             join repos repository on repository.id = run.repo_id
-            where repository.working_path = ? and run.branch = ? and step.step_name = 'review'
+            where repository.working_path in (?, ?) and run.branch = ? and step.step_name = 'review'
               and coalesce(review.reviewed_head_sha, run.head_sha) = ?
             order by review.created_at, review.round
             limit 1""";
     private static final int FIRST_ROUND = 1;
-    private static final int HEAD = 3;
+    private static final int HEAD = 4;
 
     private PipelineReviews() {
     }
 
-    static Optional<PipelineReview> recordedIn(Path stateDatabase, Path projectClone, BranchName branch, JsonMapper json) {
+    static Optional<PipelineReview> recordedIn(Path stateDatabase, ValidatedBranch branch, JsonMapper json) {
         if (!Files.isRegularFile(stateDatabase)) {
             return Optional.empty();
         }
         try (Connection database = PipelineState.readOnly(stateDatabase);
                 PreparedStatement query = database.prepareStatement(REVIEW_ROUNDS_OF_A_BRANCH)) {
-            PipelineState.bindTheBranch(query, projectClone, branch);
+            PipelineState.bindTheBranch(query, branch);
             return reviewOf(query, json);
         } catch (SQLException | JacksonException unreadable) {
             return Optional.empty();
         }
     }
 
-    static Optional<List<PipelineFinding>> findingsAt(Path stateDatabase, Path projectClone, BranchName branch, String head, JsonMapper json) {
+    static Optional<List<PipelineFinding>> findingsAt(Path stateDatabase, ValidatedBranch branch, String head, JsonMapper json) {
         if (!Files.isRegularFile(stateDatabase)) {
             return Optional.empty();
         }
         try (Connection database = PipelineState.readOnly(stateDatabase);
                 PreparedStatement query = database.prepareStatement(REVIEW_FINDINGS_AT_A_HEAD)) {
-            PipelineState.bindTheBranch(query, projectClone, branch);
+            PipelineState.bindTheBranch(query, branch);
             query.setString(HEAD, head);
             return findingsOf(query, json);
         } catch (SQLException | JacksonException unreadable) {

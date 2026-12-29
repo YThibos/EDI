@@ -664,7 +664,7 @@ class FollowMergesTest {
         FixtureRepository lampCopy = DeliveryFixtures.committedIn(lamp, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         DeliveryFixtures.deliveredAsADraft(home, lamp);
         DispatchOutcome caves = DeliveryFixtures.dispatched(home, WorkerFixtures.queued(CAVES.value(), TaskKind.SCOUT, "harness", "HRN-5"));
-        Files.writeString(home.home().taskDirectory(CAVES).resolve("report.md"), "The caves run north.\n");
+        Files.writeString(home.workersRoot().taskDirectory(CAVES).resolve("report.md"), "The caves run north.\n");
         Worker scout = home.recordStatus().report(caves.launched().worker().id(), StatusState.DONE, null, null, "The caves are mapped.");
         assertThat(home.tasks().get(CAVES).stage()).isEqualTo(TaskStage.DELIVERED);
 

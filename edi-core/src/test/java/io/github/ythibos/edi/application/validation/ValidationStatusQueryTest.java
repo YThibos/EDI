@@ -66,7 +66,7 @@ class ValidationStatusQueryTest {
     private Validation validated(TaskId task, String key, String file) throws IOException {
         Worker worker = WorkerFixtures.dispatchedShip(home, task.value(), key);
         String subject = key + " Change " + file;
-        FixtureRepository.at(home.home().worktreeOf(HARNESS, task)).write(file, subject + "\n").commit(subject);
+        FixtureRepository.at(home.workersRoot().copyOf(HARNESS, task)).write(file, subject + "\n").commit(subject);
         return home.startValidation().validateTheCopyOf(task, Actor.worker(worker.id()));
     }
 }

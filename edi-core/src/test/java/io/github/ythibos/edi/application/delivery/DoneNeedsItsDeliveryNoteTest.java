@@ -161,7 +161,7 @@ class DoneNeedsItsDeliveryNoteTest {
     }
 
     private Path noteFile() {
-        return home.home().taskDirectory(LAMP).resolve("report.md");
+        return home.workersRoot().taskDirectory(LAMP).resolve("report.md");
     }
 
     private void writeTheNote(String note) throws IOException {
