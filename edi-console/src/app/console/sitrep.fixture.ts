@@ -36,23 +36,6 @@ export function sitrepFixture(changes: Partial<Sitrep> = {}): Sitrep {
     tickets: [],
     quietTickets: [],
     workerQuestions: [],
-    dealtWith: {
-      decisions: [
-        {
-          call: 'D57',
-          number: 'D57',
-          task: 'horn-choice',
-          projects: [],
-          title: 'Which horn?',
-          verbatim: 'B, and tune it lower',
-          option: 'B',
-          channel: 'console',
-          answeredAt: '2026-10-15T05:40:00Z',
-        },
-      ],
-      boards: [],
-      reviews: [],
-    },
     atWork: [
       {
         task: 'fit-lamp',

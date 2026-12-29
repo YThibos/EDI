@@ -7,20 +7,17 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
-import io.github.ythibos.edi.application.fleet.DealtWith;
 import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.application.fleet.OngoingTask;
 import io.github.ythibos.edi.application.fleet.ParkedTask;
 import io.github.ythibos.edi.application.fleet.WaitsOn;
-import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.plan.PlanStandings;
 import io.github.ythibos.edi.domain.plan.SliceStanding;
@@ -55,7 +52,6 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
         int width = report.width().columns();
         List<String> lines = new ArrayList<>(presenceOf(report, width));
         lines.addAll(DecisionZone.lines(WaitingEntries.of(fleet.waiting()), width));
-        lines.addAll(dealtWithSection(fleet.dealtWith(), fleet.waiting().tasksInBoxesOfSteps(), width));
         lines.addAll(countedSection(heading(BoardWords.AT_WORK), atWorkItems(fleet), "Nothing running", width));
         lines.addAll(waitingOnOthersSection(fleet, width));
         lines.addAll(standingStillSection(fleet, width));
@@ -93,32 +89,6 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
 
     private static List<String> countedSection(String title, List<ReportItem> items, String placeholder, int width) {
         return afterABlankLine(ReportLines.countedSection(title, items, placeholder, width));
-    }
-
-    private static List<String> dealtWithSection(DealtWith dealtWith, Set<TaskId> tasksInABox, int width) {
-        List<ReportItem> items = Stream.of(
-                        dealtWith.decisions().stream().map(CaptainReportPresenter::answeredItem),
-                        dealtWith.boards().stream().map(CaptainReportPresenter::settledBoardItem),
-                        dealtWith.reviews().stream().filter(settled -> !tasksInABox.contains(settled.task().id()))
-                                .map(CaptainReportPresenter::settledRequestItem))
-                .flatMap(Function.identity())
-                .toList();
-        return items.isEmpty() ? List.of() : countedSection("DEALT WITH, WAITING FOR YOUR TICK", items, "", width);
-    }
-
-    private static ReportItem answeredItem(DealtWith.Answered answered) {
-        Decision decision = answered.decision();
-        return new ReportItem(ProjectSet.of(answered.task()), new CallKey.OfADecision(decision.number()) + " " + decision.card().title() + " - answered");
-    }
-
-    private static ReportItem settledBoardItem(DealtWith.SettledBoard settled) {
-        return new ReportItem(ProjectSet.of(settled.task()), new CallKey.OfABoard(settled.board().id()) + " Board for "
-                + settled.task().intake().title() + " - " + WaitingWords.settledBoard(settled.board()));
-    }
-
-    private static ReportItem settledRequestItem(DealtWith.SettledRequest settled) {
-        return new ReportItem(ProjectSet.of(settled.task()), new CallKey.OfAReview(settled.task().id()) + " " + settled.task().intake().title()
-                + " - " + settled.delivery().state().word() + " " + settled.delivery().address().url());
     }
 
     private static String heading(String group) {

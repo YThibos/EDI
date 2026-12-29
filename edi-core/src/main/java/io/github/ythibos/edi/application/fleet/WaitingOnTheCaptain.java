@@ -1,11 +1,8 @@
 package io.github.ythibos.edi.application.fleet;
 
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 public record WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoard> boards, List<ReadyForReview> reviews,
@@ -25,10 +22,6 @@ public record WaitingOnTheCaptain(List<OpenDecision> decisions, List<WaitingBoar
 
     public List<BoxOfStepsWaiting> boxesOfSteps() {
         return Stream.concat(mergedDeliveries.stream().map(MergedDeliveryWaiting::box), tickets.stream().map(TicketWaiting::box)).toList();
-    }
-
-    public Set<TaskId> tasksInBoxesOfSteps() {
-        return boxesOfSteps().stream().flatMap(box -> box.tasks().stream()).map(Task::id).collect(Collectors.toSet());
     }
 
     public boolean holdsSomethingOpenOf(TaskId task) {

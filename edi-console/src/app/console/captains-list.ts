@@ -4,14 +4,13 @@ import { Component, inject, input, linkedSignal, output, signal } from '@angular
 import { RouterLink } from '@angular/router';
 
 import { refusalOf } from './answer-sentence';
-import { ListEntry, callOf, canBeTicked, isQuiet, opensFurther, stopsAWorker } from './captains-list-entries';
+import { ListEntry, callOf, canBeTicked, hasATick, isQuiet, opensFurther, stopsAWorker } from './captains-list-entries';
 import { ConsoleApi } from './console-api';
 import { DecisionCardView } from './decision-card';
 import { stoppedOnAnErrorSince } from './error-stop';
 import { LinkChips } from './link-chips';
 import { projectsOf } from './projects';
-import { AnsweredDecision, SettledBoard, StepAfterLanding, TaskLinks, WaitingBoard } from './sitrep';
-import { shipTime } from './stardate';
+import { StepAfterLanding, TaskLinks, WaitingBoard } from './sitrep';
 import { waitedSince } from './waited';
 import { WAITS_ON_A_WORKER, WAITS_ON_YOU, WaitsOnLabel } from './waits-on';
 import { StepsBox } from './steps-box';
@@ -43,6 +42,7 @@ export class CaptainsList {
   protected readonly waitsOnAWorker = WAITS_ON_A_WORKER;
   protected readonly opensFurther = opensFurther;
   protected readonly canBeTicked = canBeTicked;
+  protected readonly hasATick = hasATick;
   protected readonly isQuiet = isQuiet;
   protected readonly projectsOf = projectsOf;
   protected readonly kindsOf = kindsOf;
@@ -77,7 +77,7 @@ export class CaptainsList {
     if (isQuiet(entry)) {
       return `${entry.key} waits on slices still to merge; nothing of it is yours now`;
     }
-    return canBeTicked(entry) ? `Tick ${entry.key} off the list` : `${entry.key} waits on you; it ticks off once dealt with`;
+    return `Tick ${entry.key} off the list`;
   }
 
   protected stopsAWorker(entry: ListEntry): boolean {
@@ -93,21 +93,12 @@ export class CaptainsList {
     return board.questions > 0 ? `${questionsWaiting(board.questions)} · ${projects}` : projects;
   }
 
-  protected badgeOf(board: SettledBoard): string {
-    return board.state === 'round answered' ? 'answered' : 'ended';
-  }
-
   protected targetOf(stackedOn: string | null | undefined): string {
     return stackedOn ? ` · targets ${stackedOn}, not the base: merging it does not land the work` : '';
   }
 
   protected stoppedSince(stoppedAt: string): string {
     return stoppedOnAnErrorSince(stoppedAt, this.zone());
-  }
-
-  protected given(answer: AnsweredDecision): string {
-    const option = answer.option ? `option ${answer.option}, ` : '';
-    return `${option}in the ${answer.channel} at ${shipTime(answer.answeredAt, this.zone())}`;
   }
 
   private tickOff(call: string | null): void {

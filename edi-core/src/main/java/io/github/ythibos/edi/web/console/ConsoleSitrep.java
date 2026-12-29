@@ -22,7 +22,6 @@ public record ConsoleSitrep(
         List<Ticket> tickets,
         List<Ticket> quietTickets,
         List<Question> workerQuestions,
-        DealtWithShown dealtWith,
         List<Ongoing> atWork,
         List<OngoingPlan> plansAtWork,
         List<OutsideWait> waitingOnOthers,
@@ -79,7 +78,7 @@ public record ConsoleSitrep(
     public record Recommendation(String key, String why) {
     }
 
-    public record Board(String call, String task, String title, List<String> projects, int questions, String link, List<BoardDecision> decisions) {
+    public record Board(String number, String task, String title, List<String> projects, int questions, String link, List<BoardDecision> decisions) {
 
         public Board {
             decisions = List.copyOf(decisions);
@@ -142,25 +141,6 @@ public record ConsoleSitrep(
     }
 
     public record Question(String task, String title, List<String> projects, String question, Instant askedAt) {
-    }
-
-    public record DealtWithShown(List<Answer> decisions, List<SettledBoard> boards, List<SettledReview> reviews) {
-
-        public DealtWithShown {
-            decisions = List.copyOf(decisions);
-            boards = List.copyOf(boards);
-            reviews = List.copyOf(reviews);
-        }
-    }
-
-    public record Answer(String call, String number, String task, List<String> projects, String title, String verbatim, String option, String channel,
-            Instant answeredAt) {
-    }
-
-    public record SettledBoard(String call, String task, String title, List<String> projects, String link, String state) {
-    }
-
-    public record SettledReview(String call, String task, String title, List<String> projects, String url, String state, AfterLanding afterLanding) {
     }
 
     public record WaitsOnShown(String party, String name, Instant since, boolean stale) {

@@ -199,8 +199,7 @@ class ConsoleApiTest {
         assertThat(answered.statusCode()).isEqualTo(200);
         assertThat(answered.body()).isEqualTo("Recorded the answer to " + number + " (option A); console-lamp is done.\n");
         assertThat(recorded).contains("\"verbatim\":\"A, and keep \\\"one\\\" oil lamp\\non the bridge\"", "\"channel\":\"console\"");
-        assertThat(send(withTheCookie("/api/sitrep", cookie, JSON).GET()).body())
-                .contains("{\"call\":\"" + number + "\",\"number\":\"" + number + "\"");
+        assertThat(send(withTheCookie("/api/sitrep", cookie, JSON).GET()).body()).doesNotContain("\"number\":\"" + number + "\"");
     }
 
     @Test
@@ -272,21 +271,24 @@ class ConsoleApiTest {
     }
 
     @Test
-    void ticksAnAnsweredDecisionOffTheListFromTheConsoleOnlyWithTheConsolesHeader() throws Exception {
+    void takesAnAnsweredDecisionOffTheListAtOnceAndTicksOnlyStepsFromTheConsoleWithTheConsolesHeader() throws Exception {
         String cookie = signedInCookie();
         String number = raisedDecision("console-bell");
+        String before = send(withTheCookie("/api/sitrep", cookie, JSON).GET()).body();
         send(withTheCookie("/api/decisions/" + number + "/answer", cookie).header(CONSOLE_HEADER, "1").header("Content-Type", JSON)
                 .POST(BodyPublishers.ofString("{\"option\":\"A\",\"text\":\"A\"}")));
 
-        HttpResponse<String> withoutHeader = send(withTheCookie("/api/calls/" + number + "/tick", cookie).POST(BodyPublishers.noBody()));
-        HttpResponse<String> ticked = send(withTheCookie("/api/calls/" + number + "/tick", cookie).header(CONSOLE_HEADER, "1").POST(BodyPublishers.noBody()));
-        HttpResponse<String> again = send(withTheCookie("/api/calls/board:41/tick", cookie).header(CONSOLE_HEADER, "1").POST(BodyPublishers.noBody()));
+        HttpResponse<String> withoutHeader = send(withTheCookie("/api/calls/steps:console-bell/tick", cookie).POST(BodyPublishers.noBody()));
+        HttpResponse<String> theDecision = send(withTheCookie("/api/calls/" + number + "/tick", cookie).header(CONSOLE_HEADER, "1").POST(BodyPublishers.noBody()));
+        HttpResponse<String> theBoard = send(withTheCookie("/api/calls/board:41/tick", cookie).header(CONSOLE_HEADER, "1").POST(BodyPublishers.noBody()));
+        HttpResponse<String> noStepOpen = send(withTheCookie("/api/calls/steps:console-bell/tick", cookie).header(CONSOLE_HEADER, "1").POST(BodyPublishers.noBody()));
 
         assertThat(withoutHeader.statusCode()).isEqualTo(403);
-        assertThat(ticked.statusCode()).isEqualTo(200);
-        assertThat(ticked.body()).isEqualTo("Ticked " + number + " off the captain's list; it leaves the sitrep page and the reports.\n");
-        assertThat(again.statusCode()).isEqualTo(404);
-        assertThat(send(withTheCookie("/api/sitrep", cookie, JSON).GET()).body()).doesNotContain("\"call\":\"" + number + "\"");
+        assertThat(theDecision.statusCode()).isEqualTo(400);
+        assertThat(theBoard.statusCode()).isEqualTo(400);
+        assertThat(noStepOpen.statusCode()).isEqualTo(409);
+        assertThat(before).contains("\"number\":\"" + number + "\"");
+        assertThat(send(withTheCookie("/api/sitrep", cookie, JSON).GET()).body()).doesNotContain("\"number\":\"" + number + "\"");
     }
 
     @Test

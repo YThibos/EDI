@@ -17,7 +17,7 @@ const LAMP = sitrepFixture().decisions[0];
 const STOPPER: DecisionCard = { ...LAMP, number: 'D60', task: 'fit-socket', title: 'Which socket?', stops: 'EDI-31 Fit the lamp', raisedAt: '2026-10-15T04:10:00Z' };
 const URGENT: DecisionCard = { ...LAMP, number: 'D61', task: 'storm-plan', title: 'Reef the sails?', urgent: true };
 const BOARD = {
-  call: 'board:3',
+  number: '3',
   task: 'lamp-research',
   title: 'Research the lamp',
   projects: ['harness'],
@@ -87,7 +87,7 @@ describe('CaptainsList', () => {
 
   afterEach(() => http.verify());
 
-  it('lists what stops a worker first and says which work it stops, then the other decisions, the boards, the reviews and what is dealt with', async () => {
+  it('lists what stops a worker first and says which work it stops, then the other decisions, the boards and the reviews', async () => {
     const list = await listed(everything());
 
     expect(texts(list, '.sr-entry__title')).toEqual([
@@ -97,11 +97,10 @@ describe('CaptainsList', () => {
       'Research the lamp',
       'Fit the lamp',
       'Paint the buoy',
-      'D57 Which horn?',
     ]);
     expect(texts(list, '.sr-entry__stops')).toEqual(['stops EDI-31 Fit the lamp']);
     expect(texts(list, '.sr-entry__sub')[0]).toBe('stops EDI-31 Fit the lamp · waiting 2 hours 7 minutes · harness');
-    expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['decision', 'decision', 'urgent', 'board', 'review', 'review', 'answered']);
+    expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['decision', 'decision', 'urgent', 'board', 'review', 'review']);
   });
 
   it('words a board with open questions as research waiting for the captain\'s answers, and labels every entry as waiting on him', async () => {
@@ -110,7 +109,7 @@ describe('CaptainsList', () => {
     expect(texts(list, '.sr-entry__sub').filter((sub) => sub.startsWith('Research'))).toEqual([
       expect.stringMatching(/^Research waiting for your answers · /),
     ]);
-    expect(texts(list, '.sr-entry__line > app-waits-on .sr-waits')).toEqual(Array(7).fill('on you'));
+    expect(texts(list, '.sr-entry__line > app-waits-on .sr-waits')).toEqual(Array(6).fill('on you'));
   });
 
   it('opens the first entry that stops a worker when the page opens, and only that one', async () => {
@@ -135,10 +134,6 @@ describe('CaptainsList', () => {
 
     await toggle(list, 'D58');
     expect(openEntries(list)).toEqual([]);
-
-    await toggle(list, 'D57');
-    expect(openEntries(list)).toEqual(['D57 Which horn?']);
-    expect(text(list, '.sr-entry__body .sr-ctx__v')).toBe('B, and tune it lower');
   });
 
   it('opens a review to the steps that remain after the merge and its merge order, and offers nothing to open on a review without them', async () => {
@@ -171,24 +166,16 @@ describe('CaptainsList', () => {
     expect(list.querySelector('.sr-row__error')).toBeNull();
   });
 
-  it('lets the captain tick only what is dealt with, and tells the page once the tick is stored', async () => {
+  it('draws no tick for a decision, a board or a review, since each leaves the list by itself once it is dealt with', async () => {
     const list = await listed(everything());
-    const ticks = Array.from(list.querySelectorAll<HTMLInputElement>('.sr-entry__tick'));
 
-    expect(ticks.map((tick) => tick.disabled)).toEqual([true, true, true, true, true, true, false]);
-
-    ticks[6].click();
-    await fixture.whenStable();
-    const tick = http.expectOne('/api/calls/D57/tick');
-    expect(tick.request.method).toBe('POST');
-    expect(tick.request.headers.get('X-EDI-Console')).toBe('1');
-    tick.flush('Ticked D57 off the captain\'s list.\n');
-
-    expect(settled).toBe(1);
+    expect(list.querySelectorAll('.sr-entry')).toHaveLength(6);
+    expect(list.querySelectorAll('.sr-entry__tick')).toHaveLength(0);
+    expect(list.querySelectorAll('.sr-entry__tick-gap')).toHaveLength(6);
   });
 
   it('lists the steps of a merged delivery as one folded box after the reviews, which the captain ticks off whole', async () => {
-    const list = await listed(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] }, mergedDeliveries: [LAMP_STEPS] }));
+    const list = await listed(sitrepFixture({ decisions: [], mergedDeliveries: [LAMP_STEPS] }));
     const ticks = Array.from(list.querySelectorAll<HTMLInputElement>('.sr-entry__tick'));
 
     expect(texts(list, '.sr-entry__title')).toEqual(['Fit the lamp']);
@@ -206,7 +193,7 @@ describe('CaptainsList', () => {
 
   it('unfolds a box to each step with its kind as a word, its checklist under it and its own tick, then the ticket, request, board and report chips of its task and its notes folded', async () => {
     fixture.componentRef.setInput('links', { 'fit-lamp': LAMP_LINKS });
-    const list = await listed(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] }, mergedDeliveries: [LAMP_STEPS] }));
+    const list = await listed(sitrepFixture({ decisions: [], mergedDeliveries: [LAMP_STEPS] }));
 
     await toggle(list, 'steps:fit-lamp');
 
@@ -229,7 +216,7 @@ describe('CaptainsList', () => {
 
   it('shows a partly ticked box with its tick half set, its done steps struck through and no tick left on them', async () => {
     const partly = { ...LAMP_STEPS, steps: [{ ...LAMP_STEPS.steps[0], done: true }, LAMP_STEPS.steps[1]] };
-    const list = await listed(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] }, mergedDeliveries: [partly] }));
+    const list = await listed(sitrepFixture({ decisions: [], mergedDeliveries: [partly] }));
 
     await toggle(list, 'steps:fit-lamp');
     const stepTicks = Array.from(list.querySelectorAll<HTMLInputElement>('.sr-box__tick'));
@@ -242,7 +229,7 @@ describe('CaptainsList', () => {
 
   it('gathers the slices of one ticket into one box titled by its key, naming its slices and the one still to merge', async () => {
     const ticket = ticketOfSevenSlicesInTwoProjects();
-    const list = await listed(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] }, mergedDeliveries: [LAMP_STEPS], tickets: [ticket] }));
+    const list = await listed(sitrepFixture({ decisions: [], mergedDeliveries: [LAMP_STEPS], tickets: [ticket] }));
 
     expect(texts(list, '.sr-entry__title .sr-row__key')).toEqual(['HRB-36']);
     expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['steps', 'ticket']);
@@ -258,7 +245,7 @@ describe('CaptainsList', () => {
 
   it('unfolds a ticket box to the tests of the feature, then its to-dos, each naming its slice and step, and one set of chips per slice', async () => {
     fixture.componentRef.setInput('links', { 'o1-quay': LAMP_LINKS, 'j7-pier': LAMP_LINKS });
-    const list = await listed(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] }, tickets: [ticketOfSevenSlicesInTwoProjects()] }));
+    const list = await listed(sitrepFixture({ decisions: [], tickets: [ticketOfSevenSlicesInTwoProjects()] }));
 
     await toggle(list, 'ticket:HRB-36');
 
@@ -290,7 +277,7 @@ describe('CaptainsList', () => {
       text: 'Read the old quay page.',
       pieces: [prose('Read the old quay page.')],
     };
-    const list = await listed(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] }, tickets: [{ ...ticket, steps: [...ticket.steps, unmarked] }] }));
+    const list = await listed(sitrepFixture({ decisions: [], tickets: [{ ...ticket, steps: [...ticket.steps, unmarked] }] }));
 
     await toggle(list, 'ticket:HRB-36');
 
@@ -316,49 +303,25 @@ describe('CaptainsList', () => {
 
   it('shows an unfolded ticket box that the captain ticks to a quiet line as a quiet line like any other, never as open', async () => {
     const ticket = ticketOfSevenSlicesInTwoProjects();
-    const list = await listed(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] }, tickets: [ticket] }));
+    const list = await listed(sitrepFixture({ decisions: [], tickets: [ticket] }));
     await toggle(list, 'ticket:HRB-36');
 
-    await listed(sitrepFixture({ decisions: [], dealtWith: { decisions: [], boards: [], reviews: [] }, quietTickets: [quietTicket(ticket)] }));
+    await listed(sitrepFixture({ decisions: [], quietTickets: [quietTicket(ticket)] }));
 
     expect(list.querySelector('.sr-entry--quiet')).not.toBeNull();
     expect(list.querySelectorAll('.sr-entry--open')).toHaveLength(0);
   });
 
   it('says why a tick did not land', async () => {
-    const list = await listed(everything());
+    const list = await listed(sitrepFixture({ decisions: [], mergedDeliveries: [LAMP_STEPS] }));
 
-    list.querySelectorAll<HTMLInputElement>('.sr-entry__tick')[6].click();
+    list.querySelector<HTMLInputElement>('.sr-entry__tick')!.click();
     await fixture.whenStable();
-    http.expectOne('/api/calls/D57/tick').flush('D57 still waits on the captain.\n', { status: 409, statusText: 'Conflict' });
+    http.expectOne('/api/calls/steps%3Afit-lamp/tick').flush('fit-lamp has no step after the merge waiting on the captain.\n', { status: 409, statusText: 'Conflict' });
     await fixture.whenStable();
 
-    expect(text(list, '.sr-list__refusal')).toBe('D57 still waits on the captain.');
+    expect(text(list, '.sr-list__refusal')).toBe('fit-lamp has no step after the merge waiting on the captain.');
     expect(settled).toBe(0);
-  });
-
-  it('lists an answered round, an ended board and a merged request as dealt with until the captain ticks them', async () => {
-    const list = await listed(
-      sitrepFixture({
-        decisions: [],
-        dealtWith: {
-          decisions: [],
-          boards: [
-            { call: 'board:2', task: 'bell-research', title: 'Research the bell', projects: ['harness'], link: null, state: 'round answered' },
-            { call: 'board:3', task: 'lamp-research', title: 'Research the lamp', projects: ['harness'], link: null, state: 'the board ended' },
-          ],
-          reviews: [{ ...REVIEW_WITH_STEPS, call: 'review:fit-lamp', state: 'merged' }],
-        },
-      }),
-    );
-
-    expect(texts(list, '.sr-entry__sub')).toEqual(['round answered · harness', 'the board ended · harness', 'merged · harness']);
-    expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['answered', 'ended', 'merged']);
-    expect(list.querySelectorAll('.sr-entry--dealt')).toHaveLength(3);
-
-    await toggle(list, 'review:fit-lamp');
-
-    expect(texts(list, '.sr-entry__steps li')).toEqual(['Run edi up.', 'Restart the desktop core.']);
   });
 
   function everything(): Sitrep {
