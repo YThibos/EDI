@@ -4,7 +4,7 @@ This report answers backlog item EDI-489 (issue 489).
 It measures EDI's own record first, then describes how specification-driven development with coding agents is done today, compares each practice with what EDI does, designs the rule on additions, and ends in a plan of six slices.
 It was written on 29 December 2026 from the store and the pipeline's record of the captain's two machines, read through read-only copies, and from outside sources fetched and read that day.
 It authorises nothing by itself: the plan is on a research board, and only the captain's answer to its decision card ships it.
-The scripts and the read-only copies live in the scout's task directory on the captain's machine and are not in this repository; the section "Queries" at the end gives each query in full.
+The scripts and the read-only copies live in the scout's task directory on the captain's machine and are not in this repository; the section "Queries" at the end names each query.
 Every figure covers the EDI project only.
 
 ## Summary
@@ -16,7 +16,7 @@ Every figure covers the EDI project only.
 - Review asks a question on 147 of the 178 branches, 420 questions in all, and a sentence in the item could have settled 233 of them (55.5%); 61 (14.5%) were purely technical.
 - More specification does not fix a missed criterion: for 129 of the 184 missed findings the item already said it clearly, so the cure there is a check at delivery, not more words.
 - The share of added, missed and misread findings did not fall from October to December (35.0%, 38.2%, 34.5%), so the rules in the brief did not move it.
-- Outside EDI the practice is young and its evidence is thin: the makers of Spec Kit and Kiro give no measurement, the one timed comparison is a single feature that took about ten times longer with Spec Kit, and the research that measures anything shows that asking helps and that a longer specification alone does not.
+- Outside EDI the practice is young and its evidence is thin: the makers of Spec Kit and Kiro give no measurement, the one timed comparison is a single small application that took about ten times longer with Spec Kit, and the research that measures anything shows that asking helps and that a longer specification alone does not.
 - What the sources agree on, makers and critics alike, is narrow and matches EDI's record: say what is out of scope, ask a few pointed questions before building, check every requirement at the end, and put a rule that has no exception in the harness instead of in the prompt.
 - EDI already has most of the frame: an item with acceptance criteria, a brief, a plan of slices, an independent read-only review and a done the core can refuse; it lacks a place that says what is left out, a rule on additions, an account of each criterion at delivery, and a round of questions before the build.
 - The rule on additions costs one line of the brief and no waiting: an addition is by definition outside the item, so the worker asks, keeps building the item, and leaves the addition out until the answer says to build it.
@@ -84,7 +84,7 @@ Every figure covers the EDI project only.
 | Something else | 9 | 0 |
 | All | 420 | 233 |
 
-- 233 of the 420 questions (55.5%) turn on what to build, and the share is the same on both machines: 35 of 63 on the desktop and 198 of 357 on the laptop ([Q4](#q4)).
+- A sentence in the item could have settled 233 of the 420 questions (55.5%), and the share is the same on both machines: 35 of 63 on the desktop and 198 of 357 on the laptop ([Q4](#q4)).
 - 61 questions (14.5%) are purely technical, and with the 35 questions about an addition no person would see that is 96 (22.9%) that need no person's word.
 - For a missed criterion the item is seldom at fault: 129 of the 184 missed findings concern something the item states clearly, and 55 could have been prevented by one more sentence.
 - For a misreading the item is at fault more often: 68 of 124 could have been settled by one more sentence.
@@ -96,7 +96,7 @@ Every figure covers the EDI project only.
 - A decision that goes to the captain costs more: 65 were raised on EDI tasks and 64 answered, at a median of 35 minutes and a third quartile of 112 minutes ([Q7](#q7)).
 - On a ship, a decision answered in the chat took a median of 25 minutes and one answered in the console 54 minutes; since 1 December the console's median is 75 minutes and its third quartile about 11 hours, most likely because a decision raised in the evening waits until morning.
 - A board round on a scout took a median of 95 minutes for its whole set of answers.
-- A review round is not free either: an EDI ship has a mean of 3.78 review rounds, and its pipeline costs a mean of 3.36M weighted tokens, so a round costs about 0.9M ([Q9](#q9)).
+- A review round is not free either: an EDI ship has a mean of 3.78 review rounds, and its pipeline costs a mean of 3.36M weighted tokens, so a round costs about 0.9M, the pipeline's other steps included ([Q9](#q9)).
 - Token totals are weighted as in [EDI-75](EDI-75-measurements.md): input times 1, cache read times 0.1, cache write times 1.25, output times 5.
 
 ### 1.7 The trial of one sentence
@@ -137,7 +137,7 @@ The list of sources at the end of this section says which were read in full.
 - EARS, the Easy Approach to Requirements Syntax, was published in 2009 from work at an aircraft engine maker, and has five patterns: always true, while a state holds, when an event happens, where a feature is present, and if an unwanted condition then a response ([S9](#s9)).
 - Kiro offers a check of the requirements for conflicts, ambiguity and gaps before design, a short path without approval gates for a feature that is well understood, and for a bug a third kind of criterion that names what must not change: "WHEN [condition] THEN the system SHALL CONTINUE TO [existing behavior]" ([S8](#s8)).
 - Reported to improve: clarity, testability, traceability and completeness of the requirements ([S7](#s7)), and for EARS a reduction of the usual faults of free-text requirements ([S9](#s9)).
-- Strength: maker's claim for Kiro; for EARS a published industrial case study from before coding agents, which measured requirements for people to read, not for an agent to build from.
+- Strength: maker's claim for Kiro; for EARS the account on its first author's page, which rests on a 2009 paper about requirements written for people to read, not read here and older than coding agents.
 
 ### 2.3 The makers of coding agents
 
@@ -160,8 +160,8 @@ The list of sources at the end of this section says which were read in full.
 
 ### 2.5 Criticism, and what the approach costs
 
-- A review of Kiro, Spec Kit and a third tool on martinfowler.com finds the workflow too heavy for a small problem, where a bug became four user stories with sixteen acceptance criteria; the author would "rather review code than all these markdown files" and saw agents ignore instructions or follow them too eagerly despite all the files, which she calls a false sense of control ([S15](#s15)).
-- A timed trial at Scott Logic built one feature both ways: with Spec Kit 33 minutes 30 seconds of agent time, 2,577 lines of Markdown for 689 lines of code and 3.5 hours of review, and still a bug; without it 8 minutes of agent time and about 24 minutes of review and testing; the author puts it at "around ten times faster" without ([S16](#s16)).
+- A review of Kiro, Spec Kit and a third tool on martinfowler.com finds the workflow too heavy for a small problem, where a bug became four user stories with sixteen acceptance criteria; the author would "rather review code than all these markdown files" and saw agents ignore instructions or follow them too eagerly despite all the files, and asks whether that is a false sense of control ([S15](#s15)).
+- A timed trial at Scott Logic built one small application both ways: with Spec Kit the first feature took 33 minutes 30 seconds of agent time, 2,577 lines of Markdown for 689 lines of code and 3.5 hours of review, with a bug on the first run, and the second 23 minutes 30 seconds, 2,262 lines of Markdown for about 300 lines of code and about 2 hours of review; without it the whole took 8 minutes of agent time, 15 minutes of review and 9 minutes of testing, with no bug; the author puts it at "around ten times faster" without ([S16](#s16)).
 - An essay at Marmelab calls it waterfall returned: the specification and the code are both reviewed, the specification gives false security, and the return falls on a large existing codebase; it argues for small increments instead ([S17](#s17)).
 - The Thoughtworks Technology Radar places the technique at "Assess", the level below trying it, and notes that handwritten detailed rules for a model may not scale ([S5](#s5)).
 - Strength: one case for the timed trial, opinion for the rest; no critic measured a team over weeks.
@@ -187,7 +187,7 @@ Every source was fetched on 29 December 2026 and read by the author of this repo
 | <a id="s11"></a>S11 | Claude platform documentation, [Prompting best practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-4-best-practices) | passages on overeagerness and scope |
 | <a id="s12"></a>S12 | OpenAI Cookbook, [GPT-5 prompting guide](https://cookbook.openai.com/examples/gpt-5/gpt-5_prompting_guide) | passages on agentic eagerness |
 | <a id="s13"></a>S13 | OpenAI Cookbook, [Using PLANS.md for multi-hour problem solving](https://cookbook.openai.com/articles/codex_exec_plans) | in full |
-| <a id="s14"></a>S14 | GitHub Docs, [Best practices for using the coding agent to work on tasks](https://docs.github.com/en/copilot/tutorials/coding-agent/get-the-best-results) | in full |
+| <a id="s14"></a>S14 | GitHub Docs, [Best practices for using GitHub Copilot to work on tasks](https://docs.github.com/en/copilot/tutorials/coding-agent/get-the-best-results) | in full |
 | <a id="s15"></a>S15 | martinfowler.com, 15 October 2025, [Understanding spec-driven development: Kiro, spec-kit and Tessl](https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html) | in full |
 | <a id="s16"></a>S16 | Scott Logic blog, 26 November 2025, [Putting Spec Kit through its paces: radical idea or reinvented waterfall?](https://blog.scottlogic.com/2025/11/26/putting-spec-kit-through-its-paces-radical-idea-or-reinvented-waterfall.html) | in full |
 | <a id="s17"></a>S17 | Marmelab blog, 12 November 2025, [Spec-driven development: the waterfall strikes back](https://marmelab.com/blog/2025/11/12/spec-driven-development-waterfall-strikes-back.html) | in full |
@@ -208,7 +208,7 @@ EDI's frame today is the backlog item with its sections ([backlog item template]
 | Criteria in the EARS form (Kiro) | Criteria are free sentences | Change, lightly | Only the when and the if-then pattern, and only for a criterion about behaviour: 184 questions were about behaviour in a case the item did not name; the full form on every criterion has no evidence and a known cost in length. |
 | A criterion for what must not change (Kiro's bug specification) | Not asked for | Add, as a line under "Left out" | It is the same boundary seen from the other side, and costs one line when it applies. |
 | Questions before the build, at most five, multiple choice, answers written back (Spec Kit's clarify, the Claude Code interview, Ambig-SWE) | Questions come during or after the build, one at a time, most of them from the review | Add | 233 of 420 questions could have been settled by a sentence; the store already carries decision rounds and the item is already updated when an answer changes it. |
-| Reasonable defaults written down as assumptions (Spec Kit, OpenAI) | A worker decides and says nothing, or asks | Change | It is the rule for technical choices: the worker decides, and the delivery says what it assumed where a person could notice. |
+| Reasonable defaults written down as assumptions (Spec Kit, OpenAI) | A worker decides and says nothing, or asks | Change | It becomes the line between the two halves of the rule: a technical default is the worker's and needs no note, and a default a person would notice is an addition and is asked. |
 | Requirements, design and tasks as three generated files approved in turn (Kiro, Spec Kit) | One item, one brief, one plan of slices on a board | Keep EDI's form | The cost evidence is against the heavy form, and EDI's captain already reads a board, not files. |
 | The specification as the source the code is generated from | Not done | Reject | No evidence, and the Radar's own caution. |
 | A consistency check across specification, plan and tasks (Spec Kit's analyze) | The independent review reads the change against the intent and the rules | Change | The useful half is coverage: every criterion accounted for and nothing built that no criterion asks for; 184 missed findings, 129 of them on a clear item, say the account is missing. |
@@ -241,7 +241,7 @@ EDI's frame today is the backlog item with its sections ([backlog item template]
 ### 4.3 What the core enforces
 
 - A ship's done is refused when the delivery note has no `## Added beyond the item` section, when the section is empty, or when a line in it is neither `Nothing.` nor a list line that names a decision.
-- It is refused when a named decision is not an answered decision of this task, or was answered with an option that does not allow the addition.
+- It is refused when a named decision is not an answered decision of this task; whether the answer allowed the addition is for the review to read.
 - The refusal names the section, the line and the form it must take, as the refusal for `## After the merge` does today (`DoneClaims`, `DeliveryNote`).
 - A scout builds nothing and is exempt; a mechanical task is not.
 - The independent review is given the statement with the intent and is told to check it against the change: something a person would see or use that neither the item nor the statement names is a finding for the captain, an addition the statement names with its decision is no finding, and a technical choice is never put to the captain (`ReviewBrief`, and the same sentences in `PipelineIntent` for a project the pipeline reviews).
@@ -249,7 +249,7 @@ EDI's frame today is the backlog item with its sections ([backlog item template]
 
 ### 4.4 How a brief stays under 120 lines
 
-- The 180 briefs of EDI ships have a median of 106 counted lines, with the intent counted as one, and a 90th percentile of 112; two were within three lines of the limit and one of those was over it ([Q10](#q10)).
+- The 180 briefs of EDI ships have a median of 106 counted lines, with the intent counted as one, and a 90th percentile of 112; two had 117 lines or more, and one of those was over the limit ([Q10](#q10)).
 - The rule takes one line: a bullet under "Hard rules" that carries the rule and the worker's freedom in one sentence.
 - The statement takes no line: the sentence of the definition of done that names `## After the merge` names the second section too.
 - So the fixed text grows by one line, and 178 of the 180 briefs on record would have held it with three lines to spare.
@@ -348,7 +348,7 @@ Needs S1.
 
 ## 6. Decisions for the captain
 
-The board asks these as its questions Q1 to Q6, each with a recommendation, and the last as its decision card.
+The board asks the first six as its own questions 1 to 6, each with a recommendation, and the last as its decision card.
 
 1. Whether a named addition must carry the number of an answered decision, which the core checks (recommended), or may be described in words only.
 2. Whether an addition still unanswered when the item is done is left out (recommended), the delivery waits for the answer, or the worker builds it on a branch of its own beside the delivery.
