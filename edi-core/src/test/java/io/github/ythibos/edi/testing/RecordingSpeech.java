@@ -3,7 +3,6 @@ package io.github.ythibos.edi.testing;
 import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import io.github.ythibos.edi.application.port.Speech;
 import io.github.ythibos.edi.domain.speech.SpeechState;
@@ -14,7 +13,6 @@ public final class RecordingSpeech implements Speech {
     public static final String STOPPED = "(stopped)";
 
     private final List<String> heard = new CopyOnWriteArrayList<>();
-    private final AtomicInteger rounds = new AtomicInteger();
     private final SpeechState state;
 
     public RecordingSpeech(Instant at) {
@@ -37,15 +35,15 @@ public final class RecordingSpeech implements Speech {
     }
 
     @Override
-    public void keepToTheSwitch() {
-        rounds.incrementAndGet();
+    public SpeechState lastKnownState() {
+        return state;
+    }
+
+    @Override
+    public void switched() {
     }
 
     public List<String> heard() {
         return List.copyOf(heard);
-    }
-
-    public int roundsAsked() {
-        return rounds.get();
     }
 }

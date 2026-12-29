@@ -18,7 +18,7 @@ public class SwitchSpeech {
 
     public SpeechInForce switchTo(boolean on) {
         personal.switchSpeech(on);
-        speech.keepToTheSwitch();
+        speech.switched();
         return inForce();
     }
 

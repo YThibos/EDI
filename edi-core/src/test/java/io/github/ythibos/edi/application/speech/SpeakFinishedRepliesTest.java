@@ -6,13 +6,17 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.application.wake.StreamPoll;
+import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
+import io.github.ythibos.edi.domain.primary.TurnEnd;
 import io.github.ythibos.edi.domain.primary.TurnStop;
 import io.github.ythibos.edi.domain.reply.HeadingFrame;
 import io.github.ythibos.edi.domain.reply.Reply;
@@ -20,6 +24,7 @@ import io.github.ythibos.edi.domain.speech.LongestSpoken;
 import io.github.ythibos.edi.domain.speech.SpokenReply;
 import io.github.ythibos.edi.testing.RecordingSpeech;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.WorkerFixtures;
 
 class SpeakFinishedRepliesTest {
 
@@ -28,6 +33,7 @@ class SpeakFinishedRepliesTest {
     private static final String SPOKEN = "The lamp burns bright. The wick is new.";
     private static final String THREE_NUMBERED_ASKS = "1. How is the lamp?\n2. Paint the wall.\n3. Who keeps the bell?";
     private static final Reply HEADED = new Reply(HeadingFrame.TOP + "\n║  1. THE LAMP\n" + HeadingFrame.BOTTOM + "\nIt burns.");
+    private static final Reply CLOSING_LINE = new Reply("Started the wake stream.");
     private static final String WAKE = "<task-notification>fit-lamp#1 is done</task-notification>";
 
     @TempDir
@@ -72,6 +78,33 @@ class SpeakFinishedRepliesTest {
         stopWith(primary, HEADED);
 
         assertThat(held.end().holdsTheStop()).isTrue();
+        assertThat(speech.heard()).containsExactly(SpokenReply.of(HEADED, LongestSpoken.BY_DEFAULT).words());
+    }
+
+    @Test
+    void speaksTheAnswerOfATurnHeldForTheWaitAndNotItsClosingLine() {
+        WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
+        UUID primary = primaryAsked(QUESTION);
+
+        TurnStop held = stopWith(primary, ANSWER);
+        followTheWakes(primary);
+        stopWith(primary, CLOSING_LINE);
+
+        assertThat(held.end()).isEqualTo(TurnEnd.STARTS_THE_WAIT);
+        assertThat(speech.heard()).containsExactly(SPOKEN);
+    }
+
+    @Test
+    void speaksTheReplyWrittenAgainWhenItsTurnIsThenHeldForTheWait() {
+        WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
+        UUID primary = primaryAsked(THREE_NUMBERED_ASKS);
+
+        TurnStop laidOut = stopWith(primary, ANSWER);
+        TurnStop waited = stopWith(primary, HEADED);
+        followTheWakes(primary);
+        stopWith(primary, CLOSING_LINE);
+
+        assertThat(List.of(laidOut.end(), waited.end())).containsExactly(TurnEnd.LAYS_OUT_THE_REPLY, TurnEnd.STARTS_THE_WAIT);
         assertThat(speech.heard()).containsExactly(SpokenReply.of(HEADED, LongestSpoken.BY_DEFAULT).words());
     }
 
@@ -149,8 +182,12 @@ class SpeakFinishedRepliesTest {
 
     private TurnStop stopWith(UUID session, Reply reply) {
         TurnStop stop = home.primaryHooks().stopping(session, reply);
-        replies.turnStopped(stop, reply);
+        replies.turnStopped(stop);
         return stop;
+    }
+
+    private void followTheWakes(UUID primary) {
+        home.waitForWakes().heard(primary, new StreamPoll(UUID.randomUUID(), home.processes().ownId(), true, List.of(), false));
     }
 
     private void speakEveryTurn() throws IOException {

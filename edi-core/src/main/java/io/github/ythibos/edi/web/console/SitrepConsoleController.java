@@ -40,7 +40,7 @@ class SitrepConsoleController {
 
     @GetMapping("/api/sitrep")
     ConsoleSitrep sitrep() {
-        return presenter.present(fleet.snapshot(), clock.now(), clock.zone(), machine.name(), personal.address(), presence.current(), speech.state(),
+        return presenter.present(fleet.snapshot(), clock.now(), clock.zone(), machine.name(), personal.address(), presence.current(), speech.lastKnownState(),
                 links::linksOf, notes::notesOf);
     }
 }

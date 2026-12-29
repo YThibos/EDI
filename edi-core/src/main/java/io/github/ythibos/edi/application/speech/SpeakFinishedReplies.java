@@ -27,9 +27,9 @@ public class SpeakFinishedReplies {
         this.clock = clock;
     }
 
-    public void turnStopped(TurnStop stop, Reply reply) {
+    public void turnStopped(TurnStop stop) {
         if (isHeardByTheCaptain(stop)) {
-            speakTheWordsOf(reply);
+            speakTheWordsOf(stop.answer());
         }
     }
 

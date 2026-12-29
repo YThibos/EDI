@@ -162,7 +162,7 @@ class HookController {
 
     private HookAnswer turnStopped(UUID session, Reply reply, HttpServletRequest request) {
         TurnStop stop = primaryHooks.stopping(session, reply);
-        afterTheAnswer.hand(request, () -> replies.turnStopped(stop, reply));
+        afterTheAnswer.hand(request, () -> replies.turnStopped(stop));
         return answerTo(stop.end());
     }
 

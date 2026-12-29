@@ -54,7 +54,8 @@ public class LocalSpeechProgram implements Speech {
     private boolean answered;
     private boolean switchedOn;
     private SpeechRestarts restarts = SpeechRestarts.afresh();
-    private SpeechState state;
+    private HeldText held;
+    private volatile SpeechState state;
 
     public LocalSpeechProgram(PersonalConfiguration personal, MachineProfile machine, ExternalPrograms programs, ProcessTable processes,
             SpeechConnection connection, Clock clock, EdiHome home, ApplicationEventPublisher publisher,
@@ -75,7 +76,6 @@ public class LocalSpeechProgram implements Speech {
         keepToTheSwitch();
     }
 
-    @Override
     @Scheduled(fixedDelayString = "${edi.speech.round:PT5S}", initialDelayString = "${edi.speech.round:PT5S}")
     public synchronized void keepToTheSwitch() {
         noticeAnEnd();
@@ -91,18 +91,34 @@ public class LocalSpeechProgram implements Speech {
     }
 
     @Override
+    public synchronized void switched() {
+        restarts = SpeechRestarts.afresh();
+        keepToTheSwitch();
+    }
+
+    @Override
     public synchronized void speak(SpokenReply reply) {
+        held = null;
         exchange(() -> connection.speak(reply.words()));
+        if (isStillLoading()) {
+            held = new HeldText(reply, clock.now());
+        }
     }
 
     @Override
     public synchronized void stop() {
+        held = null;
         exchange(connection::stop);
     }
 
     @Override
     public synchronized SpeechState state() {
         exchange(connection::state);
+        return state;
+    }
+
+    @Override
+    public SpeechState lastKnownState() {
         return state;
     }
 
@@ -204,11 +220,23 @@ public class LocalSpeechProgram implements Speech {
     }
 
     private void observe(ProgramAnswer answer) {
+        boolean firstAnswer = !answered;
         answered = true;
         if (answer.saysATextWasSpoken()) {
             restarts = restarts.spokeAText();
         }
         enter(answer.condition(), answer.words());
+        if (firstAnswer) {
+            handOverTheHeldText();
+        }
+    }
+
+    private void handOverTheHeldText() {
+        HeldText text = held;
+        held = null;
+        if (text != null && text.isFreshAt(clock.now(), machine.speechMachine().staleAfter())) {
+            ask(() -> connection.speak(text.reply().words()));
+        }
     }
 
     private void notAnswered(SpeechUnanswered unanswered) {
@@ -228,6 +256,7 @@ public class LocalSpeechProgram implements Speech {
     }
 
     private void keepSilent() {
+        held = null;
         if (running != null) {
             endTheProgram();
         }
@@ -239,6 +268,17 @@ public class LocalSpeechProgram implements Speech {
         noticeAnEnd();
         if (running != null) {
             ask(exchange);
+        }
+    }
+
+    private boolean isStillLoading() {
+        return running != null && !answered;
+    }
+
+    private record HeldText(SpokenReply reply, Instant since) {
+
+        boolean isFreshAt(Instant now, Duration staleAfter) {
+            return !now.isAfter(since.plus(staleAfter));
         }
     }
 }

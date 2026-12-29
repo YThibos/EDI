@@ -14,15 +14,16 @@ The two machines differ: the desktop speaks from its graphics card at normal pri
 
 The port and its adapter:
 
-- `Speech` in `application.port` is the seventh port: `speak(SpokenReply)`, `stop()`, `state()` and `keepToTheSwitch()`, which never throw; a failure of speech only changes the state.
+- `Speech` in `application.port` is the seventh port: `speak(SpokenReply)`, `stop()`, `state()`, which asks the program, `lastKnownState()`, which does not, and `switched()`, which never throw; a failure of speech only changes the state.
 - `adapter.speech.LocalSpeechProgram` implements it, owns `Program.SPEECH` and the choice of player, and is the one class that starts, ends and restarts the program; `SpeechConnection` carries its requests.
 - `SpeechState` holds a `SpeechCondition`, `OFF`, `STARTING`, `IDLE`, `SPEAKING`, `DROPPED` or `ERROR`, the time the core first saw it, and for a dropped text or an error the words that say why; the time stays while the condition and its words stay.
 
 The switch and the machine:
 
 - Speech is on only while `speech.enabled` is `true` in the home's `config/personal.yaml`, so it is off until something switches it on and an update changes nothing by itself; `PersonalConfiguration.speech` reads it, with the turns spoken ([speaking-finished-replies](speaking-finished-replies.md)), at every use.
-- The file is the switch's one source of truth: `edi speech on` and `off` post to `/api/speech`, where `SwitchSpeech` has `PersonalConfiguration.switchSpeech` write `speech.enabled` into the section where it stands, keeping the section's other keys and the rest of the file as written, and `edi speech show` reads the file and the state, so the command and the file never disagree and a hand edit counts as much as the command.
-- `LocalSpeechProgram.keepToTheSwitch` follows the switch when the core has started, every five seconds (`edi.speech.round`), and at once after `edi speech on` or `off`: it starts the program when speech is on, asks a running program for its state, and ends it when speech is off, and the core ends it when it stops.
+- The file is the switch's one source of truth: `edi speech on` and `off` post to `/api/speech`, where `SwitchSpeech` has `PersonalConfiguration.switchSpeech` write `speech.enabled` into the section where it stands, keeping the section's other keys and the rest of the file as written, though not the comments inside the section, and `edi speech show` reads the file and the state, so the command and the file never disagree and a hand edit counts as much as the command.
+- `LocalSpeechProgram.keepToTheSwitch` follows the switch when the core has started and every five seconds (`edi.speech.round`): it starts the program when speech is on, asks a running program for its state, and ends it when speech is off, and the core ends it when it stops.
+- `edi speech on` and `off` call `Speech.switched`, which forgets the failures counted so far and follows the switch at once, so `edi speech on` starts the program again even after speech gave up.
 - The machine profile's `speech` section says how the program runs, read as `MachineProfile.speechMachine` into `SpeechMachine`:
 
 | Setting | Means | When absent |
@@ -43,7 +44,8 @@ The socket:
 
 - The program listens on `state/speech.socket` in the home, removes a socket left behind before it binds, and makes it readable and writable by its owner alone, inside a state directory that is its owner's alone too ([machine-and-person-specifics](machine-and-person-specifics.md)).
 - One request per connection: a line of JSON, `{"command":"speak","text":"..."}`, `{"command":"stop"}` or `{"command":"state"}`, answered by one line, `{"state":"idle|speaking|dropped|failed","words":"...","spoken":<texts spoken to their end>}`; anything else is answered with `refused`.
-- `SpeechConnection` gives each exchange two seconds; a speak while the program is still loading is lost.
+- `SpeechConnection` gives each exchange two seconds.
+- While the program loads and has not yet answered, the core holds the latest text it was given to speak, and hands it over at the program's first answer unless it has waited longer than the machine's `staleAfter`; a message the captain types, which stops speech, and switching speech off drop it.
 
 Speaking:
 
@@ -60,8 +62,8 @@ Failures:
 - An end of the program the core did not ask for, a start that fails, a program not installed, and a program that does not answer within two minutes of its start, each count as a failure, and the state turns to `ERROR` with its words.
 - A running program that stops answering, and a switch the core cannot read, turn the state to `ERROR` too, without counting as a failure.
 - The core logs an error once, when the state enters it, with its words and the path of the program's log, however many rounds and questions see it again.
-- Every change of the state publishes `SpeechChanged`, on which the console stream signals the sitrep page to read again; `ConsoleSitrep.speech` shows the state as off, idle, speaking or error, `STARTING` and `DROPPED` as idle with their words (`SpeechWords`), and the header shows it beside the presence while speech is not off.
-- `SpeechRestarts` holds the rule: a start comes at most once a minute after the last, three failures in a row leave speech off until the switch goes off and on again, and a text spoken to its end, as the program's `spoken` count shows, starts the count again.
+- Every change of the state publishes `SpeechChanged`, on which the console stream signals the sitrep page to read again; the sitrep reads `lastKnownState`, the state the round and the last exchange saw, so a stalled program never holds it up, while `edi speech show` asks the program; `ConsoleSitrep.speech` shows the state as off, idle, speaking or error, `STARTING` and `DROPPED` as idle with their words (`SpeechWords`), and the header shows it beside the presence while speech is not off.
+- `SpeechRestarts` holds the rule: a start comes at most once a minute after the last, three failures in a row leave speech off until `edi speech on`, or a hand edit of the switch off and on again, and a text spoken to its end, as the program's `spoken` count shows, starts the count again.
 - The round notices an end within its five seconds, so every change to the adapter's state happens under its one lock.
 
 Installing:
@@ -108,7 +110,7 @@ The switch is the captain's taste, which the core writes from `edi speech` and w
 - Good: a crash, a stall or a missing program leaves the core and the text reply untouched, and the state says what happened.
 - Good: stop and a new text cut the audio at once: on a null sink of the desktop's sound server the server stopped feeding the sink within 7 ms of the stop over ten rounds, and the sink then held at most its 12.5 ms, while the stream's own 37.5 ms were dropped with the client; the laptop drops a text that comes too late instead of speaking it a minute later.
 - Bad: speech switched on by hand in the file starts up to five seconds later, and a hand edit off and on again within one round is not seen; `edi speech on` and `off` act at once.
-- Bad: a text sent while the program still loads is lost, and the state's time is when the core saw a condition, not when the program entered it.
+- Bad: a text sent while the program still loads waits for the round that sees its first answer, up to five seconds after the program is ready, and is dropped once it has waited longer than `staleAfter`; the state's time is when the core saw a condition, not when the program entered it.
 - Bad: the nice level is added to the core's own, which is 0 unless the core was started at another.
 - Bad: on the card, the program holds the memory of its longest sentence until it ends.
 - Bad: the libraries sit in `EDI_BIN/lib`, a directory beside the executables.
@@ -124,3 +126,4 @@ When a second engine or player joins, when the card's memory held by a long-runn
 - 23/12/2026: the research of EDI-418 chose a separate Java program started by the core, the socket, sentence-by-sentence playback through the PulseAudio client with the Windows player as a fallback, the per-machine priorities and the restart rule, and the captain promoted its plan.
 - 28/12/2026: the core starts, supervises and talks to the speech program through the seventh port, `Speech`, and the install puts the program and its libraries beside the other executables (EDI-464).
 - 28/12/2026: `edi speech on`, `off` and `show` write and read the switch in `config/personal.yaml` and call the round at once, the port gained `keepToTheSwitch`, an error is logged once when it is entered, and the sitrep shows the state (EDI-465).
+- 29/12/2026: the port's `switched` replaced `keepToTheSwitch` and forgets past failures, so `edi speech on` starts speech again after it gave up; a text sent while the program loads is held until its first answer; and the sitrep reads `lastKnownState` without asking the program (EDI-465).

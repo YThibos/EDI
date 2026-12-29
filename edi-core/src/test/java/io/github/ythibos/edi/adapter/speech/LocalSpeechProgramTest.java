@@ -55,6 +55,9 @@ class LocalSpeechProgramTest {
             nice > "$2/started-at-niceness"
             while read -r _; do :; done
             """;
+    private static final String SPEAKING = "{\"state\":\"speaking\",\"words\":\"\",\"spoken\":0}";
+    private static final String STATE_ASKED = "{\"command\":\"state\"}";
+    private static final String LAMP_LIT = "The lamp is lit.";
     private static final String CRASHES = """
             #!/bin/sh
             printf '%s\\n' "$*" >> "$2/started-with"
@@ -120,7 +123,7 @@ class LocalSpeechProgramTest {
         speech = speechRunning(LISTENS_UNTIL_THE_CORE_LETS_GO);
         switchSpeech(true);
         speech.keepToTheSwitch();
-        try (StandInSocket program = StandInSocket.answering(home.speechSocket(), "{\"state\":\"speaking\",\"words\":\"\",\"spoken\":0}")) {
+        try (StandInSocket program = StandInSocket.answering(home.speechSocket(), SPEAKING)) {
             speech.speak(new SpokenReply("The build is green. Two workers wait."));
             speech.stop();
             SpeechState state = speech.state();
@@ -194,6 +197,65 @@ class LocalSpeechProgramTest {
     }
 
     @Test
+    void startsTheProgramAgainWhenSpeechIsSwitchedOnOnceMoreAfterItGaveUp() throws IOException, InterruptedException {
+        speech = speechRunning(CRASHES);
+        switchSpeech(true);
+        crashOnce();
+        clock.advance(Duration.ofMinutes(1));
+        crashOnce();
+        clock.advance(Duration.ofMinutes(1));
+        crashOnce();
+        StandInScripts.installed(root.resolve("bin/edi-speech"), LISTENS_UNTIL_THE_CORE_LETS_GO);
+        clock.advance(Duration.ofHours(1));
+        speech.keepToTheSwitch();
+        SpeechCondition afterTheRound = speech.state().condition();
+
+        speech.switched();
+
+        assertThat(afterTheRound).isEqualTo(SpeechCondition.ERROR);
+        assertThat(speech.state().condition()).isEqualTo(SpeechCondition.STARTING);
+        assertThat(theStandIn()).isPresent();
+    }
+
+    @Test
+    void handsATextSentWhileTheProgramLoadsOverAtItsFirstAnswer() throws IOException {
+        speakWhileTheProgramLoads();
+
+        assertThat(requestsOfTheFirstAnswer()).containsExactly(STATE_ASKED, "{\"command\":\"speak\",\"text\":\"The lamp is lit.\"}");
+    }
+
+    @Test
+    void dropsATextThatWaitedLongerThanTheMachineAllowsForTheProgramsFirstAnswer() throws IOException {
+        Files.writeString(root.resolve("config/machine.yaml"), "speech:\n  staleAfter: PT20S\n");
+        speakWhileTheProgramLoads();
+
+        clock.advance(Duration.ofSeconds(21));
+
+        assertThat(requestsOfTheFirstAnswer()).containsExactly(STATE_ASKED);
+    }
+
+    @Test
+    void dropsATextSentWhileTheProgramLoadsWhenTheCaptainTypesAMessage() throws IOException {
+        speakWhileTheProgramLoads();
+
+        speech.stop();
+
+        assertThat(requestsOfTheFirstAnswer()).containsExactly(STATE_ASKED);
+    }
+
+    @Test
+    void dropsATextSentWhileTheProgramLoadsWhenSpeechIsSwitchedOff() throws IOException {
+        speakWhileTheProgramLoads();
+
+        switchSpeech(false);
+        speech.switched();
+        switchSpeech(true);
+        speech.switched();
+
+        assertThat(requestsOfTheFirstAnswer()).containsExactly(STATE_ASKED);
+    }
+
+    @Test
     void startsTheFailureCountAgainWhenARoundSeesATextSpokenToItsEnd() throws IOException, InterruptedException {
         speech = speechRunning(CRASHES);
         switchSpeech(true);
@@ -204,7 +266,7 @@ class LocalSpeechProgramTest {
         clock.advance(Duration.ofMinutes(1));
         speech.keepToTheSwitch();
         ProcessHandle standIn = theStandIn().orElseThrow();
-        try (StandInSocket _ = StandInSocket.answering(home.speechSocket(), "{\"state\":\"speaking\",\"words\":\"\",\"spoken\":0}")) {
+        try (StandInSocket _ = StandInSocket.answering(home.speechSocket(), SPEAKING)) {
             speech.keepToTheSwitch();
         }
         try (StandInSocket _ = StandInSocket.answering(home.speechSocket(), "{\"state\":\"idle\",\"words\":\"\",\"spoken\":1}")) {
@@ -267,6 +329,20 @@ class LocalSpeechProgramTest {
         Path program = StandInScripts.installed(root.resolve("bin/edi-speech"), standIn);
         return new LocalSpeechProgram(new PersonalConfiguration(home), new MachineProfile(home), programs, processTable, connection, clock, home,
                 published::add, program.toString());
+    }
+
+    private void speakWhileTheProgramLoads() throws IOException {
+        speech = speechRunning(LISTENS_UNTIL_THE_CORE_LETS_GO);
+        switchSpeech(true);
+        speech.keepToTheSwitch();
+        speech.speak(new SpokenReply(LAMP_LIT));
+    }
+
+    private List<String> requestsOfTheFirstAnswer() throws IOException {
+        try (StandInSocket program = StandInSocket.answering(home.speechSocket(), SPEAKING)) {
+            speech.keepToTheSwitch();
+            return program.requests();
+        }
     }
 
     private void switchSpeech(boolean on) throws IOException {

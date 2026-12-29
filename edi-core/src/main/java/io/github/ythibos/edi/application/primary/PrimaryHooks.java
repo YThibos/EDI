@@ -111,7 +111,7 @@ public class PrimaryHooks {
 
     public TurnStop stopping(UUID id, Reply reply) {
         TurnStop stop = transaction.execute(_ -> sessions.get(id).map(session -> answeredStop(session, reply))
-                .orElse(TurnStop.OF_AN_UNKNOWN_SESSION));
+                .orElseGet(() -> TurnStop.ofAnUnknownSession(reply)));
         TurnEnd end = stop.end();
         if (end.holdsTheStop()) {
             firedRules.record(new RuleFired(ruleHolding(end), RuleOutcome.REFUSED, Actor.PRIMARY, null, id, RuleReason.of(end.instruction())));
@@ -180,8 +180,8 @@ public class PrimaryHooks {
     private TurnStop answeredStop(PrimarySession session, Reply reply) {
         Standing standing = roles.role().standingOf(session.id());
         TurnEnd end = standing == Standing.PRIMARY ? endOf(session, reply) : TurnEnd.ENDS;
-        sessions.save(end.holdsTheStop() ? session.stopBlocked() : session.turnEnded());
-        return new TurnStop(end, standing, session.isInATurnTheCaptainTyped());
+        sessions.save(end.holdsTheStop() ? session.stopHeld(end, reply) : session.turnEnded());
+        return new TurnStop(end, standing, session.isInATurnTheCaptainTyped(), session.answerEndedBy(reply));
     }
 
     private TurnEnd endOf(PrimarySession session, Reply reply) {

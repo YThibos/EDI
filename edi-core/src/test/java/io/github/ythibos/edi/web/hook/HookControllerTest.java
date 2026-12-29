@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.AfterEach;
@@ -43,7 +44,6 @@ import tools.jackson.databind.json.JsonMapper;
 class HookControllerTest {
 
     private static final UUID SESSION = UUID.fromString("7f5e8c0a-3b1d-4c52-9a6e-2d4f8b1c0e93");
-    private static final String BRASS_REPLY = "{\"session_id\":\"" + SESSION + "\",\"last_assistant_message\":\"It is brass.\"}";
     private static final String WINKING_MESSAGE = "{\"session_id\":\"" + SESSION + "\",\"prompt\":\"That lamp is a marvel ;)\"}";
 
     @TempDir
@@ -112,14 +112,10 @@ class HookControllerTest {
         home.primaryHooks().sessionStarted(SESSION, null, SessionSource.LAUNCH);
         promptOf(new Caller.Primary(SESSION));
 
-        MockHttpServletRequest stop = stopRequest();
-        ResponseEntity<String> answered = stopOf(new Caller.Primary(SESSION), stop);
-        boolean heardBeforeTheAnswer = speech.heard.isDone();
-        afterTheAnswer.afterCompletion(stop, speech.answer, controller, null);
+        ResponseEntity<String> answered = answerAndFollow(new Caller.Primary(SESSION), "It is brass.");
 
         assertThat(answered.getStatusCode().value()).isEqualTo(204);
-        assertThat(heardBeforeTheAnswer).isFalse();
-        assertThat(speech.heard.get(Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS)).isEqualTo(new Heard("It is brass.", true));
+        assertThat(speech.heardOnceThePrimarySpoke()).containsExactly(new Heard("It is brass.", true));
     }
 
     @Test
@@ -134,25 +130,22 @@ class HookControllerTest {
         promptOf(new Caller.Primary(SESSION));
         home.waitForWakes().heard(SESSION, new StreamPoll(UUID.randomUUID(), home.processes().ownId(), true, List.of(), false));
 
-        answerAndFollow(new WorkerCaller(worker.id()));
-        answerAndFollow(new ReviewerCaller(reviewer.validation()));
-        answerAndFollow(new Caller.Primary(SESSION));
+        answerAndFollow(new WorkerCaller(worker.id()), "It is copper.");
+        answerAndFollow(new ReviewerCaller(reviewer.validation()), "It is tin.");
+        answerAndFollow(new Caller.Primary(SESSION), "It is brass.");
 
-        assertThat(speech.heard.get(Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS)).isEqualTo(new Heard("It is brass.", true));
+        assertThat(speech.heardOnceThePrimarySpoke()).containsExactly(new Heard("It is brass.", true));
     }
 
-    private void answerAndFollow(Caller caller) throws Exception {
-        MockHttpServletRequest stop = stopRequest();
-        stopOf(caller, stop);
+    private ResponseEntity<String> answerAndFollow(Caller caller, String reply) throws Exception {
+        MockHttpServletRequest stop = new MockHttpServletRequest("POST", "/api/hooks/stop");
+        ResponseEntity<String> answered = controller.hook("stop", new JsonMapper().readTree(stopCarrying(reply)), caller, null, null, null, stop);
         afterTheAnswer.afterCompletion(stop, speech.answer, controller, null);
+        return answered;
     }
 
-    private static MockHttpServletRequest stopRequest() {
-        return new MockHttpServletRequest("POST", "/api/hooks/stop");
-    }
-
-    private ResponseEntity<String> stopOf(Caller caller, MockHttpServletRequest request) throws IOException {
-        return controller.hook("stop", new JsonMapper().readTree(BRASS_REPLY), caller, null, null, null, request);
+    private static String stopCarrying(String reply) {
+        return "{\"session_id\":\"" + SESSION + "\",\"last_assistant_message\":\"" + reply + "\"}";
     }
 
     private ResponseEntity<String> promptOf(Caller caller) throws IOException {
@@ -165,12 +158,23 @@ class HookControllerTest {
 
     private static final class AnswerWitness implements Speech {
 
-        private final CompletableFuture<Heard> heard = new CompletableFuture<>();
+        private static final String THE_PRIMARYS_WORDS = "It is brass.";
+
+        private final List<Heard> heard = new CopyOnWriteArrayList<>();
+        private final CompletableFuture<Void> primarySpoke = new CompletableFuture<>();
         private final MockHttpServletResponse answer = new MockHttpServletResponse();
 
         @Override
         public void speak(SpokenReply reply) {
-            heard.complete(new Heard(reply.words(), answer.isCommitted()));
+            heard.add(new Heard(reply.words(), answer.isCommitted()));
+            if (reply.words().equals(THE_PRIMARYS_WORDS)) {
+                primarySpoke.complete(null);
+            }
+        }
+
+        List<Heard> heardOnceThePrimarySpoke() throws Exception {
+            primarySpoke.get(Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS);
+            return List.copyOf(heard);
         }
 
         @Override
@@ -183,7 +187,12 @@ class HookControllerTest {
         }
 
         @Override
-        public void keepToTheSwitch() {
+        public SpeechState lastKnownState() {
+            return SpeechState.off(TestHome.START);
+        }
+
+        @Override
+        public void switched() {
         }
     }
 

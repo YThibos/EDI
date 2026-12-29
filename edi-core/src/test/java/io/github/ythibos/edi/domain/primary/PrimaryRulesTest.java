@@ -9,11 +9,13 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.wake.WakeStream;
 
 class PrimaryRulesTest {
 
     private static final Instant START = Instant.parse("2026-10-16T09:00:00Z");
+    private static final Reply ANSWER = new Reply("The lamp burns bright.");
 
     @Test
     void tellsTheCaptainsTypedPromptsFromNoticesAndInjectedLines() {
@@ -78,7 +80,7 @@ class PrimaryRulesTest {
         assertThat(TurnEnd.of(turn, new TurnCircumstances(false, false, false, false))).isEqualTo(TurnEnd.ENDS);
         assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, false, false))).isEqualTo(TurnEnd.STARTS_THE_WAIT);
         assertThat(TurnEnd.of(turn, new TurnCircumstances(true, true, false, false))).isEqualTo(TurnEnd.ENDS);
-        assertThat(TurnEnd.of(turn.stopBlocked().stopBlocked().stopBlocked(), new TurnCircumstances(true, false, false, false))).isEqualTo(TurnEnd.ENDS);
+        assertThat(TurnEnd.of(heldThrice(turn), new TurnCircumstances(true, false, false, false))).isEqualTo(TurnEnd.ENDS);
         assertThat(TurnEnd.of(null, new TurnCircumstances(true, false, false, false))).isEqualTo(TurnEnd.ENDS);
     }
 
@@ -87,7 +89,7 @@ class PrimaryRulesTest {
         PrimaryTurn turn = PrimaryTurn.startedAt(START);
 
         assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, true, false))).isEqualTo(TurnEnd.CARRIES_THE_ANSWERS);
-        assertThat(TurnEnd.of(turn.stopBlocked().stopBlocked().stopBlocked(), new TurnCircumstances(false, false, true, false))).isEqualTo(TurnEnd.ENDS);
+        assertThat(TurnEnd.of(heldThrice(turn), new TurnCircumstances(false, false, true, false))).isEqualTo(TurnEnd.ENDS);
     }
 
     @Test
@@ -95,8 +97,20 @@ class PrimaryRulesTest {
         PrimaryTurn turn = PrimaryTurn.startedAt(START);
 
         assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, true, true))).isEqualTo(TurnEnd.LAYS_OUT_THE_REPLY);
-        assertThat(TurnEnd.of(turn.stopBlocked(), new TurnCircumstances(true, false, true, true))).isEqualTo(TurnEnd.CARRIES_THE_ANSWERS);
-        assertThat(TurnEnd.of(turn.stopBlocked(), new TurnCircumstances(false, false, false, true))).isEqualTo(TurnEnd.ENDS);
+        assertThat(TurnEnd.of(turn.stopHeld(TurnEnd.LAYS_OUT_THE_REPLY, ANSWER), new TurnCircumstances(true, false, true, true))).isEqualTo(TurnEnd.CARRIES_THE_ANSWERS);
+        assertThat(TurnEnd.of(turn.stopHeld(TurnEnd.LAYS_OUT_THE_REPLY, ANSWER), new TurnCircumstances(false, false, false, true))).isEqualTo(TurnEnd.ENDS);
+    }
+
+    @Test
+    void keepsTheReplyOfTheFirstStopHeldForAWaitOrForAnswersAsTheTurnsAnswer() {
+        PrimaryTurn turn = PrimaryTurn.startedAt(START);
+        Reply rewritten = new Reply("The lamp, laid out under its heading.");
+        Reply closing = new Reply("Started the wake stream.");
+
+        assertThat(turn.answerEndedBy(closing)).isEqualTo(closing);
+        assertThat(turn.stopHeld(TurnEnd.LAYS_OUT_THE_REPLY, ANSWER).answerEndedBy(closing)).isEqualTo(closing);
+        assertThat(turn.stopHeld(TurnEnd.LAYS_OUT_THE_REPLY, ANSWER).stopHeld(TurnEnd.STARTS_THE_WAIT, rewritten).answerEndedBy(closing)).isEqualTo(rewritten);
+        assertThat(turn.stopHeld(TurnEnd.CARRIES_THE_ANSWERS, ANSWER).stopHeld(TurnEnd.STARTS_THE_WAIT, closing).answerEndedBy(closing)).isEqualTo(ANSWER);
     }
 
     @Test
@@ -110,10 +124,10 @@ class PrimaryRulesTest {
     @Test
     void startsAFreshTurnAtEveryPrompt() {
         PrimarySession firstTurn = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp."), START);
-        PrimarySession blocked = firstTurn.stopBlocked();
+        PrimarySession blocked = firstTurn.stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER);
         PrimarySession secondTurn = blocked.promptSubmitted(new Prompt("<task-notification>"), START.plusSeconds(60));
 
-        assertThat(blocked.turn()).isEqualTo(new PrimaryTurn(START, 1));
+        assertThat(blocked.turn()).isEqualTo(new PrimaryTurn(START, 1, ANSWER));
         assertThat(secondTurn.turn()).isEqualTo(PrimaryTurn.startedAt(START.plusSeconds(60)));
         assertThat(secondTurn.typedAt()).isEqualTo(START);
     }
@@ -141,5 +155,9 @@ class PrimaryRulesTest {
         assertThat(PrimaryWait.of(Optional.empty(), Optional.empty(), 1).needsAWait()).isTrue();
         assertThat(PrimaryWait.of(Optional.of(claimed), Optional.empty(), 0).needsAWait()).isFalse();
         assertThat(PrimaryWait.of(Optional.of(claimed), Optional.of(live), 1).needsAWait()).isFalse();
+    }
+
+    private static PrimaryTurn heldThrice(PrimaryTurn turn) {
+        return turn.stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER).stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER).stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER);
     }
 }

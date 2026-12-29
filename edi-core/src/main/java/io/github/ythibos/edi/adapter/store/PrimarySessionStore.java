@@ -13,14 +13,15 @@ import org.springframework.stereotype.Component;
 import io.github.ythibos.edi.domain.primary.PrimarySession;
 import io.github.ythibos.edi.domain.primary.PrimaryTurn;
 import io.github.ythibos.edi.domain.primary.SessionProcess;
+import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.worker.UsageLimit;
 
 @Component
 public class PrimarySessionStore {
 
     private static final String SELECT_SESSIONS = """
-            select session_id, started_at, claude_pid, claude_start_tick, claimed_at, turn_started_at, stops_blocked, typed_at,
-                   notification, notified_at, limit_name, limit_resets_at, limit_reached_at, ended_at, sitrep_opened_at
+            select session_id, started_at, claude_pid, claude_start_tick, claimed_at, turn_started_at, stops_blocked, turn_answer,
+                   typed_at, notification, notified_at, limit_name, limit_resets_at, limit_reached_at, ended_at, sitrep_opened_at
             from primary_session
             """;
 
@@ -36,14 +37,15 @@ public class PrimarySessionStore {
         UsageLimit limit = session.limit();
         store.sql("""
                         insert into primary_session (session_id, started_at, claude_pid, claude_start_tick, claimed_at, turn_started_at,
-                                                     stops_blocked, typed_at, notification, notified_at, limit_name, limit_resets_at,
-                                                     limit_reached_at, ended_at, sitrep_opened_at)
-                        values (:session, :started, :pid, :startTick, :claimed, :turnStarted, :stopsBlocked, :typed, :notification,
-                                :notified, :limitName, :limitResets, :limitReached, :ended, :sitrepOpened)
+                                                     stops_blocked, turn_answer, typed_at, notification, notified_at, limit_name,
+                                                     limit_resets_at, limit_reached_at, ended_at, sitrep_opened_at)
+                        values (:session, :started, :pid, :startTick, :claimed, :turnStarted, :stopsBlocked, :turnAnswer, :typed,
+                                :notification, :notified, :limitName, :limitResets, :limitReached, :ended, :sitrepOpened)
                         on conflict (session_id) do update set
                             claude_pid = excluded.claude_pid, claude_start_tick = excluded.claude_start_tick,
                             claimed_at = excluded.claimed_at, turn_started_at = excluded.turn_started_at,
-                            stops_blocked = excluded.stops_blocked, typed_at = excluded.typed_at, notification = excluded.notification,
+                            stops_blocked = excluded.stops_blocked, turn_answer = excluded.turn_answer, typed_at = excluded.typed_at,
+                            notification = excluded.notification,
                             notified_at = excluded.notified_at, limit_name = excluded.limit_name, limit_resets_at = excluded.limit_resets_at,
                             limit_reached_at = excluded.limit_reached_at, ended_at = excluded.ended_at,
                             sitrep_opened_at = excluded.sitrep_opened_at""")
@@ -54,6 +56,7 @@ public class PrimarySessionStore {
                 .param("claimed", Columns.text(session.claimedAt()))
                 .param("turnStarted", turn == null ? null : Columns.text(turn.startedAt()))
                 .param("stopsBlocked", turn == null ? null : turn.stopsBlocked())
+                .param("turnAnswer", turn == null || turn.answer() == null ? null : turn.answer().text())
                 .param("typed", Columns.text(session.typedAt()))
                 .param("notification", session.notification())
                 .param("notified", Columns.text(session.notifiedAt()))
@@ -112,7 +115,12 @@ public class PrimarySessionStore {
         if (started == null) {
             return null;
         }
-        return new PrimaryTurn(Columns.instant(started), row.getInt("stops_blocked"));
+        return new PrimaryTurn(Columns.instant(started), row.getInt("stops_blocked"), answer(row));
+    }
+
+    private static Reply answer(ResultSet row) throws SQLException {
+        String answer = row.getString("turn_answer");
+        return answer == null ? null : new Reply(answer);
     }
 
     private static UsageLimit limit(ResultSet row) throws SQLException {

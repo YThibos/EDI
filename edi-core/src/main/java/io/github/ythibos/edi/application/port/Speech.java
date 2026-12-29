@@ -11,5 +11,7 @@ public interface Speech {
 
     SpeechState state();
 
-    void keepToTheSwitch();
+    SpeechState lastKnownState();
+
+    void switched();
 }
