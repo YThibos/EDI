@@ -261,6 +261,22 @@ class SpokenReplyTest {
     }
 
     @Test
+    void speaksAReplyOfTenThousandCharactersWholeWhenTheLongestSpokenIsAtItsHighest() {
+        String reply = "The lamp is lit. ".repeat(588) + "Yes.";
+
+        assertThat(reply).hasSize(10_000);
+        assertThat(SpokenReply.of(new Reply(reply), new LongestSpoken(10_000)).words()).isEqualTo(reply);
+    }
+
+    @Test
+    void endsAReplyOfTenThousandAndOneCharactersWhenTheLongestSpokenIsAtItsHighest() {
+        String reply = "The lamp is lit. ".repeat(588) + "Done.";
+
+        assertThat(reply).hasSize(10_001);
+        assertThat(SpokenReply.of(new Reply(reply), new LongestSpoken(10_000)).words()).isEqualTo("The lamp is lit. ".repeat(588) + "The rest is on screen.");
+    }
+
+    @Test
     void endsASentenceLongerThanTheLongestSpokenAtItsLastWholeWord() {
         assertThat(SpokenReply.of(new Reply("The lamp, the bell, the horn and the wall all stand."), new LongestSpoken(22)).words())
                 .isEqualTo("The lamp, the bell. The rest is on screen.");

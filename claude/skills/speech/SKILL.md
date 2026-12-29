@@ -32,7 +32,7 @@ Speech reads the primary's finished replies aloud; the console's Settings panel 
 
 ## The argument
 
-- The settings are `voice`, one of the British voices `edi speech show` can name, such as `bf_emma`; `speed`, 0.5 to 2; `melody`, 0 to 3; `pitch`, in semitones from -6 to 6; `effect`, its strength from 0 to 2; `character`, `even`, `circuitry` or `room`; and `longestSpoken`, 100 to 3000 characters of a reply.
+- The settings are `voice`, one of the British voices `edi speech show` can name, such as `bf_emma`; `speed`, 0.5 to 2; `melody`, 0 to 3; `pitch`, in semitones from -6 to 6; `effect`, its strength from 0 to 2; `character`, `even`, `circuitry` or `room`; and `longestSpoken`, 100 to 10000 characters of a reply.
 - The settled voice is `bf_emma`, speed 0.9, melody 1.7, pitch -2, effect 1.5 in the `room` character, 600 characters; name those values to go back to it.
 - Several settings change at once: `/speech voice bf_lily speed 1.0`.
 - When `edi speech` refuses the argument, say why in one line, with the range it names; nothing changed.

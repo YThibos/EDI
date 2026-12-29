@@ -14,7 +14,7 @@ export function speechFixture(changes: Partial<SpeechSettingsShown> = {}): Speec
       melody: { lowest: 0, highest: 3 },
       pitch: { lowest: -6, highest: 6 },
       effect: { lowest: 0, highest: 2 },
-      longestSpoken: { lowest: 100, highest: 3000 },
+      longestSpoken: { lowest: 100, highest: 10000 },
     },
     ...changes,
   };

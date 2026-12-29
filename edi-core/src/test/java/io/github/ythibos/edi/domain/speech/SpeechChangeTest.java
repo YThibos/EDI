@@ -25,10 +25,10 @@ class SpeechChangeTest {
     @Test
     void acceptsEachEndOfEveryRange() {
         SpeechChange lowest = SpeechChange.parse(Optional.empty(), List.of("speed", "0.5", "melody", "0", "pitch", "-6", "effect", "0", "longestSpoken", "100"));
-        SpeechChange highest = SpeechChange.parse(Optional.empty(), List.of("speed", "2", "melody", "3", "pitch", "6", "effect", "2", "longestSpoken", "3000"));
+        SpeechChange highest = SpeechChange.parse(Optional.empty(), List.of("speed", "2", "melody", "3", "pitch", "6", "effect", "2", "longestSpoken", "10000"));
 
         assertThat(lowest.appliedTo(Delivery.SETTLED)).isEqualTo(new Delivery(SpeechVoice.BF_EMMA, 0.5, 0, -6, 0, EffectCharacter.ROOM, new LongestSpoken(100)));
-        assertThat(highest.appliedTo(Delivery.SETTLED)).isEqualTo(new Delivery(SpeechVoice.BF_EMMA, 2, 3, 6, 2, EffectCharacter.ROOM, new LongestSpoken(3000)));
+        assertThat(highest.appliedTo(Delivery.SETTLED)).isEqualTo(new Delivery(SpeechVoice.BF_EMMA, 2, 3, 6, 2, EffectCharacter.ROOM, new LongestSpoken(10_000)));
     }
 
     @Test
@@ -38,9 +38,11 @@ class SpeechChangeTest {
         assertThatIllegalArgumentException().isThrownBy(() -> changed("pitch", "-7")).withMessage("Speech's pitch in semitones runs from -6 to 6, not -7.");
         assertThatIllegalArgumentException().isThrownBy(() -> changed("effect", "NaN")).withMessage("Speech's effect strength runs from 0 to 2, not NaN.");
         assertThatIllegalArgumentException().isThrownBy(() -> changed("longestSpoken", "50"))
-                .withMessage("Speech's longest spoken length runs from 100 to 3000, not 50.");
+                .withMessage("Speech's longest spoken length runs from 100 to 10000, not 50.");
+        assertThatIllegalArgumentException().isThrownBy(() -> changed("longestSpoken", "10001"))
+                .withMessage("Speech's longest spoken length runs from 100 to 10000, not 10001.");
         assertThatIllegalArgumentException().isThrownBy(() -> changed("longestSpoken", "600.5"))
-                .withMessage("Speech's longest spoken length runs from 100 to 3000 in whole characters, not \"600.5\".");
+                .withMessage("Speech's longest spoken length runs from 100 to 10000 in whole characters, not \"600.5\".");
         assertThatIllegalArgumentException().isThrownBy(() -> changed("speed", "brisk")).withMessage("Speech's speed runs from 0.5 to 2, not \"brisk\".");
         assertThatIllegalArgumentException().isThrownBy(() -> changed("character", "cathedral"))
                 .withMessage("The effect's character is even, circuitry, room, not \"cathedral\".");
