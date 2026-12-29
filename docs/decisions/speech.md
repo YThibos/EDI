@@ -20,10 +20,36 @@ The port and its adapter:
 
 The switch and the machine:
 
-- Speech is on only while `speech.enabled` is `true` in the home's `config/personal.yaml`, so it is off until something switches it on and an update changes nothing by itself; `PersonalConfiguration.speech` reads it, with the turns spoken ([speaking-finished-replies](speaking-finished-replies.md)), at every use.
-- The file is the switch's one source of truth: `edi speech on` and `off` post to `/api/speech`, where `SwitchSpeech` has `PersonalConfiguration.switchSpeech` write `speech.enabled` into the section where it stands, keeping the section's other keys and the rest of the file as written, though not the comments inside the section, and `edi speech show` reads the file and the state, so the command and the file never disagree and a hand edit counts as much as the command.
+- Speech is on only while `speech.enabled` is `true` in the home's `config/personal.yaml`, so it is off until something switches it on and an update changes nothing by itself; `PersonalConfiguration.speech` reads it, with the turns spoken ([speaking-finished-replies](speaking-finished-replies.md)) and the delivery, at every use.
+- The file is the switch's one source of truth: `edi speech on` and `off` post to `/api/speech`, where `ChangeSpeech` has `PersonalConfiguration.changeSpeech` write `speech.enabled` into the section where it stands, keeping the section's other keys and the rest of the file as written, though not the comments inside the section, and `edi speech show` reads the file and the state, so the command and the file never disagree and a hand edit counts as much as the command.
 - `LocalSpeechProgram.keepToTheSwitch` follows the switch when the core has started and every five seconds (`edi.speech.round`): it starts the program when speech is on, asks a running program for its state, and ends it when speech is off, and the core ends it when it stops.
 - `edi speech on` and `off` call `Speech.switched`, which forgets the failures counted so far and follows the switch at once, so `edi speech on` starts the program again even after speech gave up.
+
+The settings:
+
+- How speech sounds is the captain's taste, kept beside the switch in the same `speech` section, written by the core alone and read at every use; the domain's `Delivery` holds it, and `Delivery.SETTLED`, the voice the research settled ([speech-program](speech-program.md)), stands for every setting the file leaves out, so a home that sets nothing sounds as before.
+
+| Setting | Means | Range | Settled |
+|---|---|---|---|
+| `voice` | Kokoro's British voice, `SpeechVoice` | `bf_alice`, `bf_emma`, `bf_isabella`, `bf_lily`, `bm_daniel`, `bm_fable`, `bm_george`, `bm_lewis` | `bf_emma` |
+| `speed` | Kokoro's speed | 0.5 to 2 | 0.9 |
+| `melody` | how far the pitch moves around each sentence's middle | 0 to 3 | 1.7 |
+| `pitch` | semitones, negative down, the formants kept | -6 to 6 | -2 |
+| `effect` | the effect's strength | 0 to 2 | 1.5 |
+| `character` | the effect's mix, `EffectCharacter` | `even`, `circuitry`, `room` | `room` |
+| `longestSpoken` | characters of a reply spoken before it is cut ([spoken-text](spoken-text.md)) | 100 to 3000 | 600 |
+
+- The ranges are the program's: Kokoro speaks between half and twice its speed, WORLD shifts the pitch by half an octave either way with the formants kept, the effect's strength is the research's scale from none to twice its strong, the melody runs from flat to three times its spread within its held limits, and the cut stays between a sentence and about three minutes.
+- A value outside its range, or a voice or character not named, is refused with words that name the range, such as "Speech's speed runs from 0.5 to 2, not 3.", before anything is written (`SpeechRange`, `SpeechChange`); a hand edit outside its range makes the file unreadable to speech, as any other invalid value does, while `edi speech off` still writes the switch.
+- `edi speech set <setting> <value> ...`, the `/speech` skill and the console's Speech part post the change to `/api/speech`, and `PersonalConfiguration.changeSpeech` writes only the settings it names into the section, so a setting never changed stays out of the file and keeps following the settled voice.
+- `edi speech sample [<setting> <value> ...]` and the console's "Hear a sample" post to `/api/speech/sample`, where `SpeakTheSample` speaks one fixed invented sentence in the kept delivery with the given settings on top, without keeping them; it is refused while speech is off.
+
+A change reaching the program:
+
+- Every `speak` request carries its delivery, the voice, speed, melody, pitch, effect strength and character, and the program speaks that text in it; the longest spoken length is applied by the core before the text is sent.
+- So a changed setting holds from the next reply, read when the turn ends, and survives a restart of the core because it is in the file; it never restarts the program.
+- It costs nothing a reply would not pay: Kokoro's style for a voice not yet used is read once from the voices file, about half a megabyte, and kept for the program's life, and the speed is an input of every run of the model; the pitch, the melody and the effect are worked out afresh for every sentence anyway.
+- A text the program holds while it loads keeps the delivery it was sent with.
 - The machine profile's `speech` section says how the program runs, read as `MachineProfile.speechMachine` into `SpeechMachine`:
 
 | Setting | Means | When absent |
@@ -43,7 +69,7 @@ The program's start and end:
 The socket:
 
 - The program listens on `state/speech.socket` in the home, removes a socket left behind before it binds, and makes it readable and writable by its owner alone, inside a state directory that is its owner's alone too ([machine-and-person-specifics](machine-and-person-specifics.md)).
-- One request per connection: a line of JSON, `{"command":"speak","text":"..."}`, `{"command":"stop"}` or `{"command":"state"}`, answered by one line, `{"state":"idle|speaking|dropped|failed","words":"...","spoken":<texts spoken to their end>}`; anything else is answered with `refused`.
+- One request per connection: a line of JSON, `{"command":"speak","text":"...","delivery":{"voice":"bf_emma","speed":0.9,"melody":1.7,"pitch":-2.0,"effect":1.5,"character":"room"}}`, `{"command":"stop"}` or `{"command":"state"}`, a speak request without a delivery spoken in the settled one, answered by one line, `{"state":"idle|speaking|dropped|failed","words":"...","spoken":<texts spoken to their end>}`; anything else is answered with `refused`.
 - `SpeechConnection` gives each exchange two seconds.
 - While the program loads and has not yet answered, the core holds the latest text it was given to speak, and hands it over at the program's first answer unless it has waited longer than the machine's `staleAfter`; a message the captain types, which stops speech, and switching speech off drop it.
 
@@ -62,7 +88,7 @@ Failures:
 - An end of the program the core did not ask for, a start that fails, a program not installed, and a program that does not answer within two minutes of its start, each count as a failure, and the state turns to `ERROR` with its words.
 - A running program that stops answering, and a switch the core cannot read, turn the state to `ERROR` too, without counting as a failure.
 - The core logs an error once, when the state enters it, with its words and the path of the program's log, however many rounds and questions see it again.
-- Every change of the state publishes `SpeechChanged`, on which the console stream signals the sitrep page to read again; the sitrep reads `lastKnownState`, the state the round and the last exchange saw, so a stalled program never holds it up, while `edi speech show` asks the program; `ConsoleSitrep.speech` shows the state as off, idle, speaking or error, `STARTING` and `DROPPED` as idle with their words (`SpeechWords`), and the header shows it beside the presence while speech is not off.
+- Every change of the state publishes `SpeechChanged`, on which the console stream signals the sitrep page to read again; the sitrep reads `lastKnownState`, the state the round and the last exchange saw, so a stalled program never holds it up, while `edi speech show` asks the program; `ConsoleSitrep.speech` shows the state as off, idle, speaking or error, `STARTING` and `DROPPED` as idle with their words (`SpeechWords`), and the header shows it beside the presence with the time it was entered, and its words on hover.
 - `SpeechRestarts` holds the rule: a start comes at most once a minute after the last, three failures in a row leave speech off until `edi speech on`, or a hand edit of the switch off and on again, and a text spoken to its end, as the program's `spoken` count shows, starts the count again.
 - The round notices an end within its five seconds, so every change to the adapter's state happens under its one lock.
 
@@ -88,7 +114,8 @@ Killing the player is the only stop that is immediate: a player told to stop pol
 Restarting at most once a minute, and giving up after three failures in a row, keeps a program that crashes at load from spinning while one crash in an evening still heals itself.
 Closing the program's input when the core goes needs no polling and no process id to trust, and works however the core ends.
 `nice` sets the priority for every thread of the program before its first one starts, where Linux sets a nice level per thread once a program runs.
-The switch is the captain's taste, which the core writes from `edi speech` and will write from the settings (EDI-466), while the device, threads, priority, limit and player are facts of the machine, written by hand.
+The switch and the delivery are the captain's taste, which the core writes from `edi speech` and the console's settings, while the device, threads, priority, limit and player are facts of the machine, written by hand.
+Sending the delivery with every text keeps the core the one reader of the captain's taste and the program free of any file but its speech files, and lets a change hold from the next reply without a restart, which would cost the program's cold start, 1.4 to 1.8 s idle and up to a minute under load.
 
 ## Alternatives rejected
 
@@ -104,6 +131,9 @@ The switch is the captain's taste, which the core writes from `edi speech` and w
 - The switch in `machine.yaml` - the file is written by hand, and the switch is the captain's choice that the core writes.
 - The switch kept by the command in the store - the command and the file could disagree, and a hand edit would no longer count.
 - Installing the libraries in place - `install` would overwrite a library a running program has mapped.
+- The delivery as arguments of the program, restarted on a change - a cold start for every change, and a reply sent meanwhile held or dropped.
+- The program reading `personal.yaml` itself - a second reader of the captain's file, and a change seen only at its next read.
+- Writing every setting on a change - the file would freeze the settled voice in values the captain never chose.
 
 ## Consequences
 
@@ -127,3 +157,4 @@ When a second engine or player joins, when the card's memory held by a long-runn
 - 28/12/2026: the core starts, supervises and talks to the speech program through the seventh port, `Speech`, and the install puts the program and its libraries beside the other executables (EDI-464).
 - 28/12/2026: `edi speech on`, `off` and `show` write and read the switch in `config/personal.yaml` and call the round at once, the port gained `keepToTheSwitch`, an error is logged once when it is entered, and the sitrep shows the state (EDI-465).
 - 29/12/2026: the port's `switched` replaced `keepToTheSwitch` and forgets past failures, so `edi speech on` starts speech again after it gave up; a text sent while the program loads is held until its first answer; and the sitrep reads `lastKnownState` without asking the program (EDI-465).
+- 29/12/2026: the captain's delivery, voice, speed, melody, pitch, effect strength and character, and the longest spoken length, joined the switch in `personal.yaml`, set through `edi speech set`, `/speech` and the console's Settings panel, and every speak request carries its delivery, so a change holds from the next reply without a restart (EDI-466).

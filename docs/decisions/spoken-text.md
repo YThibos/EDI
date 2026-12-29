@@ -29,7 +29,7 @@ The speech engine reads about 19 characters a second at speed 1.0, so 600 charac
 | A fenced drawing: a block with no language or a plain-text one, and no diff, that holds no letter or digit, or more lines mostly of marks than lines mostly of letters and digits, box-drawing characters counting as marks and brackets, semicolons and commas counting as neither | dropped |
 
 Each line that does not end on a mark of its own ends as a sentence.
-When the words run past `LongestSpoken`, 600 characters by default, they end at the last sentence end within it, or at the last whole word when no sentence ends there, and "The rest is on screen." follows.
+When the words run past `LongestSpoken`, the captain's `speech.longestSpoken` from 100 to 3000 characters and 600 when it is not set ([speech](speech.md)), they end at the last sentence end within it, or at the last whole word when no sentence ends there, and "The rest is on screen." follows.
 A reply with no words left, such as an empty one or one of tool calls only, is spoken as nothing (`SpokenReply.isSilent`).
 
 ## Why
@@ -54,3 +54,4 @@ When the primary writes a new kind of block, or the captain finds a reply heard 
 ## How we got here
 
 - 23/12/2026: the captain chose D.1 on the research board of EDI-418, and `SpokenReply` carried it into the domain (EDI-462).
+- 29/12/2026: the cut became a speech setting, `speech.longestSpoken`, from 100 to 3000 characters with 600 the settled value (EDI-466).
