@@ -1,0 +1,9 @@
+:host {
+  display: block;
+}
+
+.sr-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}

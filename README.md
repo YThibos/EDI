@@ -75,7 +75,9 @@ edi health                 # check that the core answers and the primary's wake 
 edi health --metrics       # add the core's own latencies and memory over the last week
 edi rules                  # how often each rule fired over the last week, and which never did
 edi speech on              # read the primary's finished replies to what you typed aloud, from the next reply; edi speech off ends it
-edi speech show            # whether speech is on, and its state: off, idle, speaking or error with its cause
+edi speech set speed 1.0   # change how speech sounds from the next reply: voice, speed, melody, pitch, effect, character, longestSpoken
+edi speech sample          # speak a fixed sample sentence while speech is on, as the next reply would sound
+edi speech show            # whether speech is on, how it sounds, and its state: off, idle, speaking or error with its cause
 edi speech check           # which speech files are ready, missing or damaged, and whether the PulseAudio client is installed
 edi down                   # stop the core when no worker runs
 edi update                 # pull the repository, build, test and install it, restart the core, re-read the anchor
@@ -94,6 +96,7 @@ In the primary session the captain also types these commands, each a skill of th
 /stow                      curate the captain's memory within its startup budget
 /personality [settings]    show the personality EDI speaks with, or change it to a preset or new levels
 /personality keep          keep an exchange of the captain's as an example; examples lists them, forget <n> drops one
+/speech [on|off|settings]  show speech, switch it, or change how it sounds; sample speaks a sample sentence
 /update                    update EDI itself
 ```
 

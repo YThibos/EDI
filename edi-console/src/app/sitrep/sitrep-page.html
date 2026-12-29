@@ -5,18 +5,18 @@
   [machine]="reading.sitrep()?.machine ?? null"
   [presence]="reading.sitrep()?.presence ?? null"
   [speech]="reading.sitrep()?.speech ?? null"
-  [personalityOpen]="personalityOpen()"
+  [settingsOpen]="settingsOpen()"
   [waiting]="reading.waiting()"
   [landed]="reading.sitrep()?.landedTotal ?? 0"
   (presenceChosen)="reading.choosePresence($event)"
   (awayChosen)="reading.goAway($event)"
-  (personalityToggled)="personalityOpen.set(!personalityOpen())"
+  (settingsToggled)="settingsOpen.set(!settingsOpen())"
 />
 <main class="sr-main">
   <app-access-notice [access]="reading.access()" />
   @if (reading.sitrep(); as sitrep) {
-    @if (personalityOpen()) {
-      <app-personality-desk [demoHolds]="sitrep.presence.demo" (closed)="personalityOpen.set(false)" />
+    @if (settingsOpen()) {
+      <app-settings-panel [demoHolds]="sitrep.presence.demo" (closed)="settingsOpen.set(false)" />
     }
     @if (limitNotice(); as notice) {
       <div class="sr-panel sr-notice sr-limit-stop" role="status">

@@ -21,7 +21,7 @@ After the answer:
 
 - `PrimaryHooks.stopping` returns the `TurnStop`, the turn's end with the session's standing, whether the captain typed the turn and the turn's answer, decided in the same transaction as the end.
 - `HookController` answers the Stop hook as before and hands `SpeakFinishedReplies.turnStopped` to `AfterTheAnswer`, a handler interceptor on `/api/hooks/**`, which flushes the answer in `afterCompletion` and only then runs the work on one virtual thread of its own, in the order it was handed.
-- `SpeakFinishedReplies` reads the switch, the presence and the clock there, makes the `SpokenReply` with the default cap, and hands it to `Speech.speak`, whose program stops the reply playing before it begins a new one.
+- `SpeakFinishedReplies` reads the speech settings, the presence and the clock there, makes the `SpokenReply` cut at the settings' longest spoken length, and hands it with the settings' `Delivery` to `Speech.speak`, whose program stops the reply playing before it begins a new one ([speech](speech.md)).
 - Only a message the captain types or a new spoken reply stops the reply playing: the UserPromptSubmit hook hands `SpeakFinishedReplies.messageArrived` to `AfterTheAnswer` the same way, and a wake's message and a reply that is not spoken, such as a wake turn's or one in quiet, away or a demo, stop nothing, so news from a worker never cuts the answer the captain asked for.
 - This narrows the item's criterion that a new message or a new reply stops the one playing, by the captain's choice (D22).
 
@@ -60,3 +60,4 @@ When the captain wants wake turns, news from workers or a quiet meeting heard di
 - 28/12/2026: the core speaks a finished reply after it has answered the Stop hook, through the `Speech` port (EDI-465).
 - 29/12/2026: a turn held for a wait or for answers keeps its first held reply as its answer and speaks that when it ends, instead of the closing line (EDI-465).
 - 29/12/2026: the captain chose that only a message the captain types or a new spoken reply stops the reading, and news from a worker never does (D22, EDI-465).
+- 29/12/2026: the reply is cut at the captain's longest spoken length and spoken in the delivery the speech settings hold at the turn's end (EDI-466).

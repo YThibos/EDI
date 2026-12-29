@@ -9,8 +9,8 @@ import { ConsoleHeader } from '../console/console-header';
 import { HudStrip } from '../console/hud-strip';
 import { OngoingList } from '../console/ongoing-list';
 import { PageLook } from '../console/page-look';
-import { PersonalityDesk } from '../console/personality-desk';
 import { ResearchDoneList } from '../console/research-done-list';
+import { SettingsPanel } from '../console/settings-panel';
 import { LimitStop, Sitrep } from '../console/sitrep';
 import { SitrepReading } from '../console/sitrep-reading';
 import { shipMoment, shipTime } from '../console/stardate';
@@ -24,14 +24,14 @@ const STRIP = '52px';
 
 @Component({
   selector: 'app-sitrep-page',
-  imports: [RouterOutlet, AccessNotice, ConsoleHeader, PersonalityDesk, HudStrip, CaptainsList, OngoingList, ChartedList, ResearchDoneList, WaitingOnOthersList, StandingStillList, ColumnBorderHandle],
+  imports: [RouterOutlet, AccessNotice, ConsoleHeader, SettingsPanel, HudStrip, CaptainsList, OngoingList, ChartedList, ResearchDoneList, WaitingOnOthersList, StandingStillList, ColumnBorderHandle],
   templateUrl: './sitrep-page.html',
   styleUrl: './sitrep-page.css',
   providers: [SitrepReading, PageLook],
 })
 export class SitrepPage {
   protected readonly reading = inject(SitrepReading);
-  protected readonly personalityOpen = signal(false);
+  protected readonly settingsOpen = signal(false);
   protected readonly columns = new ColumnLayout();
   protected readonly shipMoment = shipMoment;
   protected readonly entries = computed(() => {

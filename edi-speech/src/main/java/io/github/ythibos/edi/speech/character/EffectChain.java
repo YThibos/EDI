@@ -2,7 +2,7 @@ package io.github.ythibos.edi.speech.character;
 
 import java.util.Arrays;
 
-public final class EffectChain {
+final class EffectChain {
 
     private static final double FLANGER_MIX = 0.45;
     private static final double FLANGER_DELAY = 0.006;
@@ -21,13 +21,13 @@ public final class EffectChain {
     private final double lowCutHz;
     private final EffectCharacter character;
 
-    public EffectChain(double strength, double lowCutHz, EffectCharacter character) {
+    EffectChain(double strength, double lowCutHz, EffectCharacter character) {
         this.strength = strength;
         this.lowCutHz = lowCutHz;
         this.character = character;
     }
 
-    public double[] applied(double[] voice, int sampleRate) {
+    double[] applied(double[] voice, int sampleRate) {
         double[] shaped = HighPass.butterworth(lowCutHz, sampleRate).filtered(voice);
         shaped = mixed(shaped, 1, strength * character.flanger() * FLANGER_MIX, flanged(shaped, sampleRate));
         shaped = mixed(shaped, 1, strength * character.comb() * COMB_MIX, delayed(shaped, sampleRate, COMB_DELAY));

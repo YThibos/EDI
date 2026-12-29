@@ -76,25 +76,46 @@ describe('ConsoleHeader', () => {
     expect(getComputedStyle(presenceBlock()).marginLeft).not.toBe('auto');
   });
 
-  it('shows speech beside the presence once it is on, an error with its cause, and nothing while it is off', async () => {
+  it('shows the speech state beside the presence with its time, and an error with its words, off included', async () => {
+    fixture.componentRef.setInput('generated', '2026-10-15T09:30:00Z');
+    fixture.componentRef.setInput('zone', 'Europe/Brussels');
     fixture.componentRef.setInput('presence', { mode: 'present', demo: false, words: 'present' });
     fixture.componentRef.setInput('speech', { state: 'off', since: '2026-10-15T06:00:00Z', words: '' });
     await fixture.whenStable();
     const header: HTMLElement = fixture.nativeElement;
     const off = header.querySelector('.sr-speech');
+    const offWords = [off?.textContent?.trim(), off?.getAttribute('title')];
 
     fixture.componentRef.setInput('speech', {
       state: 'error',
-      since: '2026-10-15T06:00:00Z',
+      since: '2026-10-14T21:15:00Z',
       words: 'the speech program is not installed, so it is started again within a minute',
     });
     await fixture.whenStable();
     const failed = header.querySelector('.sr-speech');
 
-    expect(off).toBeNull();
-    expect(failed?.textContent).toBe('speech error');
+    expect(offWords).toEqual(['speech off 08:00', 'speech off since 08:00 CEST']);
+    expect(failed?.textContent?.trim()).toBe('speech error 2026-10-14 23:15');
     expect(failed?.classList).toContain('sr-speech--error');
-    expect(failed?.getAttribute('title')).toBe('the speech program is not installed, so it is started again within a minute');
+    expect(failed?.getAttribute('title')).toBe(
+      'speech error since 2026-10-14 23:15 CEST - the speech program is not installed, so it is started again within a minute',
+    );
+  });
+
+  it('opens the one settings panel from its Settings latch', async () => {
+    fixture.componentRef.setInput('presence', { mode: 'present', demo: false, words: 'present' });
+    let toggled = 0;
+    fixture.componentInstance.settingsToggled.subscribe(() => toggled++);
+    await fixture.whenStable();
+    const latch = (fixture.nativeElement as HTMLElement).querySelector('.sr-latch') as HTMLButtonElement;
+
+    latch.click();
+    fixture.componentRef.setInput('settingsOpen', true);
+    await fixture.whenStable();
+
+    expect(latch.textContent?.trim()).toBe('Settings');
+    expect(latch.getAttribute('aria-expanded')).toBe('true');
+    expect(toggled).toBe(1);
   });
 
   it('leaves the count out while nothing waits', async () => {

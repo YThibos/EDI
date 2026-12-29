@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -20,7 +21,11 @@ import io.github.ythibos.edi.domain.primary.TurnEnd;
 import io.github.ythibos.edi.domain.primary.TurnStop;
 import io.github.ythibos.edi.domain.reply.HeadingFrame;
 import io.github.ythibos.edi.domain.reply.Reply;
+import io.github.ythibos.edi.domain.speech.Delivery;
+import io.github.ythibos.edi.domain.speech.EffectCharacter;
 import io.github.ythibos.edi.domain.speech.LongestSpoken;
+import io.github.ythibos.edi.domain.speech.SpeechChange;
+import io.github.ythibos.edi.domain.speech.SpeechVoice;
 import io.github.ythibos.edi.domain.speech.SpokenReply;
 import io.github.ythibos.edi.testing.RecordingSpeech;
 import io.github.ythibos.edi.testing.TestHome;
@@ -48,7 +53,7 @@ class SpeakFinishedRepliesTest {
         home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
         speech = new RecordingSpeech(TestHome.START);
         replies = home.speakFinishedReplies(speech);
-        home.switchSpeech(speech).switchTo(true);
+        home.changeSpeech(speech).change(SpeechChange.switchingTo(true));
     }
 
     @Test
@@ -58,11 +63,24 @@ class SpeakFinishedRepliesTest {
         stopWith(primary, ANSWER);
 
         assertThat(speech.heard()).containsExactly(SPOKEN);
+        assertThat(speech.deliveries()).containsExactly(Delivery.SETTLED);
+    }
+
+    @Test
+    void speaksTheNextReplyInTheDeliveryLastKept() {
+        home.changeSpeech(speech).change(SpeechChange.parse(Optional.empty(), List.of("voice", "bf_lily", "speed", "1.1", "longestSpoken", "100")));
+        UUID primary = primaryAsked(QUESTION);
+
+        stopWith(primary, ANSWER);
+
+        Delivery kept = new Delivery(SpeechVoice.BF_LILY, 1.1, 1.7, -2, 1.5, EffectCharacter.ROOM, new LongestSpoken(100));
+        assertThat(speech.deliveries()).containsExactly(kept);
+        assertThat(speech.heard()).containsExactly(SpokenReply.of(ANSWER, kept.longest()).words());
     }
 
     @Test
     void speaksNothingWhileSpeechIsOff() {
-        home.switchSpeech(speech).switchTo(false);
+        home.changeSpeech(speech).change(SpeechChange.switchingTo(false));
         UUID primary = primaryAsked(QUESTION);
 
         stopWith(primary, ANSWER);

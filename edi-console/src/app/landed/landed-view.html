@@ -6,7 +6,7 @@
   [presence]="reading.sitrep()?.presence ?? null"
   [waiting]="reading.waiting()"
   [landed]="reading.sitrep()?.landedTotal ?? 0"
-  [showsPersonality]="false"
+  [showsSettings]="false"
   (presenceChosen)="reading.choosePresence($event)"
   (awayChosen)="reading.goAway($event)"
 />

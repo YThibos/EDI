@@ -27,7 +27,12 @@ import io.github.ythibos.edi.domain.personality.Personality;
 import io.github.ythibos.edi.domain.personality.PersonalityOverride;
 import io.github.ythibos.edi.domain.personality.Preset;
 import io.github.ythibos.edi.domain.personality.Scale;
+import io.github.ythibos.edi.domain.speech.Delivery;
+import io.github.ythibos.edi.domain.speech.EffectCharacter;
+import io.github.ythibos.edi.domain.speech.LongestSpoken;
+import io.github.ythibos.edi.domain.speech.SpeechChange;
 import io.github.ythibos.edi.domain.speech.SpeechSettings;
+import io.github.ythibos.edi.domain.speech.SpeechVoice;
 import io.github.ythibos.edi.domain.speech.SpokenTurns;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.testing.ExampleHome;
@@ -116,7 +121,7 @@ class PersonalConfigurationTest {
     void switchesSpeechIntoAHomeWithoutAConfiguration() throws IOException {
         PersonalConfiguration absent = new PersonalConfiguration(new EdiHome(home));
 
-        absent.switchSpeech(true);
+        absent.changeSpeech(SpeechChange.switchingTo(true));
 
         assertThat(Files.readString(home.resolve("config/personal.yaml"))).isEqualTo("speech:\n  enabled: true\n");
         assertThat(absent.speech().on()).isTrue();
@@ -128,17 +133,72 @@ class PersonalConfigurationTest {
         String after = "\n# Presence follows\npresence:\n  quietBatch: PT10M\n";
         PersonalConfiguration configuration = configurationOf(before + "speech:\n  enabled: true\n  speaks: every-turn\n" + after);
 
-        configuration.switchSpeech(false);
+        configuration.changeSpeech(SpeechChange.switchingTo(false));
 
         assertThat(Files.readString(home.resolve("config/personal.yaml"))).isEqualTo(before + "speech:\n  enabled: false\n  speaks: every-turn\n" + after);
-        assertThat(configuration.speech()).isEqualTo(new SpeechSettings(false, SpokenTurns.EVERY_TURN));
+        assertThat(configuration.speech()).isEqualTo(new SpeechSettings(false, SpokenTurns.EVERY_TURN, Delivery.SETTLED));
+    }
+
+    @Test
+    void speaksInTheSettledDeliveryWhereNothingElseIsSet() throws IOException {
+        assertThat(configurationOf("speech:\n  enabled: true\n").speech().delivery()).isEqualTo(Delivery.SETTLED);
+        assertThat(new PersonalConfiguration(new EdiHome(home)).speech().delivery()).isEqualTo(Delivery.SETTLED);
+    }
+
+    @Test
+    void readsEachSettingOfTheDeliveryThatIsWritten() throws IOException {
+        PersonalConfiguration configuration = configurationOf("speech:\n  voice: bm_george\n  speed: 1.2\n  melody: 1\n  pitch: 1.5\n  effect: 0\n"
+                + "  character: circuitry\n  longestSpoken: 900\n");
+
+        assertThat(configuration.speech().delivery())
+                .isEqualTo(new Delivery(SpeechVoice.BM_GEORGE, 1.2, 1, 1.5, 0, EffectCharacter.CIRCUITRY, new LongestSpoken(900)));
+    }
+
+    @Test
+    void refusesADeliveryOutsideWhatSpeechCanSpeakNamingTheRange() throws IOException {
+        assertThatThrownBy(() -> configurationOf("speech:\n  speed: 3\n").speech())
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("Speech's speed runs from 0.5 to 2, not 3.");
+        assertThatThrownBy(() -> configurationOf("speech:\n  voice: af_heart\n").speech())
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("Speech speaks in one of the British voices bf_alice, bf_emma, bf_isabella,"
+                        + " bf_lily, bm_daniel, bm_fable, bm_george, bm_lewis, not \"af_heart\".");
+    }
+
+    @Test
+    void keepsOnlyTheSettingsChangedBesideTheRestOfTheSection() throws IOException {
+        PersonalConfiguration configuration = configurationOf("identity:\n  address: Skipper\nspeech:\n  enabled: true\n  speaks: every-turn\n");
+
+        configuration.changeSpeech(SpeechChange.parse(Optional.empty(), List.of("pitch", "-1", "character", "even", "longestSpoken", "800")));
+
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).isEqualTo("identity:\n  address: Skipper\nspeech:\n  enabled: true\n"
+                + "  speaks: every-turn\n  pitch: -1.0\n  character: even\n  longestSpoken: 800\n");
+        assertThat(configuration.speech())
+                .isEqualTo(new SpeechSettings(true, SpokenTurns.EVERY_TURN, new Delivery(SpeechVoice.BF_EMMA, 0.9, 1.7, -1, 1.5, EffectCharacter.EVEN,
+                        new LongestSpoken(800))));
+    }
+
+    @Test
+    void refusesAChangeOutsideWhatSpeechCanSpeakAndKeepsTheFileAsItWas() throws IOException {
+        PersonalConfiguration configuration = configurationOf("speech:\n  enabled: true\n");
+
+        assertThatThrownBy(() -> configuration.changeSpeech(SpeechChange.parse(Optional.of(false), List.of("effect", "2.5"))))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("Speech's effect strength runs from 0 to 2, not 2.5.");
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).isEqualTo("speech:\n  enabled: true\n");
+    }
+
+    @Test
+    void switchesSpeechOffEvenWhenASettingWrittenByHandIsOutOfRange() throws IOException {
+        PersonalConfiguration configuration = configurationOf("speech:\n  enabled: true\n  speed: 9\n");
+
+        configuration.changeSpeech(SpeechChange.switchingTo(false));
+
+        assertThat(Files.readString(home.resolve("config/personal.yaml"))).isEqualTo("speech:\n  enabled: false\n  speed: 9\n");
     }
 
     @Test
     void refusesToSwitchSpeechInAConfigurationItCannotRead() throws IOException {
         PersonalConfiguration configuration = configurationOf("speech: loud\n");
 
-        assertThatThrownBy(() -> configuration.switchSpeech(true)).isInstanceOf(InvalidConfiguration.class);
+        assertThatThrownBy(() -> configuration.changeSpeech(SpeechChange.switchingTo(true))).isInstanceOf(InvalidConfiguration.class);
         assertThat(Files.readString(home.resolve("config/personal.yaml"))).isEqualTo("speech: loud\n");
     }
 

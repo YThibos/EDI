@@ -609,6 +609,36 @@ class ConsoleApiTest {
     }
 
     @Test
+    void showsAndKeepsTheSpeechSettingsFromTheConsoleThroughTheSameCoreAsEdiSpeech() throws Exception {
+        String cookie = signedInCookie();
+        String change = "{\"change\":[\"pitch\",\"-1.5\",\"character\",\"circuitry\"]}";
+
+        HttpResponse<String> shown = send(withTheCookie("/api/speech", cookie, JSON).GET());
+        HttpResponse<String> withoutHeader = send(withTheCookie("/api/speech", cookie, JSON).header("Content-Type", JSON)
+                .POST(BodyPublishers.ofString(change)));
+        HttpResponse<String> kept = send(withTheCookie("/api/speech", cookie, JSON).header(CONSOLE_HEADER, "1").header("Content-Type", JSON)
+                .POST(BodyPublishers.ofString(change)));
+        HttpResponse<String> refused = send(withTheCookie("/api/speech", cookie, JSON).header(CONSOLE_HEADER, "1").header("Content-Type", JSON)
+                .POST(BodyPublishers.ofString("{\"change\":[\"pitch\",\"-9\"]}")));
+        HttpResponse<String> told = send(withTheHomeToken("/api/speech", TEXT).GET());
+        send(withTheCookie("/api/speech", cookie, JSON).header(CONSOLE_HEADER, "1").header("Content-Type", JSON)
+                .POST(BodyPublishers.ofString("{\"change\":[\"pitch\",\"-2\",\"character\",\"room\"]}")));
+
+        assertThat(shown.statusCode()).isEqualTo(200);
+        assertThat(shown.body()).startsWith("{\"on\":false,\"delivery\":{\"voice\":\"bf_emma\",\"speed\":0.9,\"melody\":1.7,\"pitch\":-2.0,\"effect\":1.5,"
+                + "\"character\":\"room\",\"longestSpoken\":600},\"settled\":{\"voice\":\"bf_emma\",")
+                .contains("\"voices\":[\"bf_alice\",\"bf_emma\",", "\"characters\":[\"even\",\"circuitry\",\"room\"]",
+                        "\"pitch\":{\"lowest\":-6.0,\"highest\":6.0}", "\"longestSpoken\":{\"lowest\":100.0,\"highest\":3000.0}");
+        assertThat(withoutHeader.statusCode()).isEqualTo(403);
+        assertThat(kept.statusCode()).isEqualTo(200);
+        assertThat(kept.body()).contains("\"delivery\":{\"voice\":\"bf_emma\",\"speed\":0.9,\"melody\":1.7,\"pitch\":-1.5,\"effect\":1.5,"
+                + "\"character\":\"circuitry\"");
+        assertThat(refused.statusCode()).isEqualTo(400);
+        assertThat(refused.body()).isEqualTo("Speech's pitch in semitones runs from -6 to 6, not -9.\n");
+        assertThat(told.body()).contains("Delivery: voice bf_emma, speed 0.9, melody 1.7, pitch -1.5 semitones, effect 1.5 in the circuitry character");
+    }
+
+    @Test
     void showsAndKeepsThePersonalityFromTheConsoleThroughTheSameCoreAsEdiPersonality() throws Exception {
         String cookie = signedInCookie();
         String change = "{\"change\":[\"humour\",\"2\",\"formality\",\"5\"]}";

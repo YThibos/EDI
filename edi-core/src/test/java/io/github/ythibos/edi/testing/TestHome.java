@@ -150,7 +150,7 @@ import io.github.ythibos.edi.application.dispatch.ResumeNotes;
 import io.github.ythibos.edi.application.port.Speech;
 import io.github.ythibos.edi.application.publish.ReadOutgoingWork;
 import io.github.ythibos.edi.application.speech.SpeakFinishedReplies;
-import io.github.ythibos.edi.application.speech.SwitchSpeech;
+import io.github.ythibos.edi.application.speech.ChangeSpeech;
 import io.github.ythibos.edi.application.statusline.BranchesOnTheStatusLine;
 import io.github.ythibos.edi.application.validation.ValidationServiceProxyGuard;
 import io.github.ythibos.edi.application.dispatch.RewriteBrief;
@@ -1354,8 +1354,8 @@ public final class TestHome {
         return new SpeakFinishedReplies(speech, new PersonalConfiguration(home), presenceQuery(), clock);
     }
 
-    public SwitchSpeech switchSpeech(Speech speech) {
-        return new SwitchSpeech(new PersonalConfiguration(home), speech);
+    public ChangeSpeech changeSpeech(Speech speech) {
+        return new ChangeSpeech(new PersonalConfiguration(home), speech);
     }
 
     public CaptainsLookStore captainsLooks() {

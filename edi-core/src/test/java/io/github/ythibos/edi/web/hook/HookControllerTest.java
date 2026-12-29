@@ -26,6 +26,8 @@ import io.github.ythibos.edi.application.wake.StreamPoll;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.speech.Delivery;
+import io.github.ythibos.edi.domain.speech.SpeechChange;
 import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.speech.SpokenReply;
 import io.github.ythibos.edi.domain.validation.Reviewer;
@@ -108,7 +110,7 @@ class HookControllerTest {
 
     @Test
     void handsTheFinishedReplyToSpeechOnlyOnceTheStopHookIsAnswered() throws Exception {
-        home.switchSpeech(speech).switchTo(true);
+        home.changeSpeech(speech).change(SpeechChange.switchingTo(true));
         home.primaryHooks().sessionStarted(SESSION, null, SessionSource.LAUNCH);
         promptOf(new Caller.Primary(SESSION));
 
@@ -120,7 +122,7 @@ class HookControllerTest {
 
     @Test
     void handsNothingToSpeechAfterTheStopOfAWorkerOrAReviewer() throws Exception {
-        home.switchSpeech(speech).switchTo(true);
+        home.changeSpeech(speech).change(SpeechChange.switchingTo(true));
         Worker worker = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
         FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), worker.id().task())).write("lamp.txt", "brass\n")
                 .commit("HRN-3 Fit the lamp");
@@ -165,7 +167,7 @@ class HookControllerTest {
         private final MockHttpServletResponse answer = new MockHttpServletResponse();
 
         @Override
-        public void speak(SpokenReply reply) {
+        public void speak(SpokenReply reply, Delivery delivery) {
             heard.add(new Heard(reply.words(), answer.isCommitted()));
             if (reply.words().equals(THE_PRIMARYS_WORDS)) {
                 primarySpoke.complete(null);

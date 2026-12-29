@@ -1,0 +1,42 @@
+.sr-speech-desk__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--fs-sm);
+}
+
+.sr-speech-desk__input {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--text-hi);
+  background: var(--panel-sunk);
+  border: 1px solid var(--line-bright);
+  border-radius: var(--radius-xs);
+  padding: 7px 10px;
+  max-width: 220px;
+}
+
+.sr-speech-desk__input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.sr-speech-desk__length {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sr-speech-desk__length .sr-speech-desk__input {
+  width: 96px;
+}
+
+.sr-speech-desk__slider {
+  grid-template-columns: 124px minmax(0, 1fr) 48px;
+}
+
+@media (max-width: 760px) {
+  .sr-speech-desk__slider {
+    grid-template-columns: 108px minmax(0, 1fr) 48px;
+  }
+}
