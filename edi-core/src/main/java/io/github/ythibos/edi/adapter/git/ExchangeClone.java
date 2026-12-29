@@ -9,12 +9,12 @@ import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
+import io.github.ythibos.edi.adapter.home.ExchangeSetup;
 import io.github.ythibos.edi.adapter.process.ExternalPrograms;
 import io.github.ythibos.edi.adapter.process.Program;
 import io.github.ythibos.edi.adapter.process.ProgramCall;
 import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.adapter.process.ProgramRun;
-import io.github.ythibos.edi.adapter.home.ExchangeSetup;
 import io.github.ythibos.edi.domain.exchange.InstanceName;
 import io.github.ythibos.edi.domain.exchange.MessageFile;
 import io.github.ythibos.edi.domain.exchange.MessageName;

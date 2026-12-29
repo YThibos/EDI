@@ -11,7 +11,6 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.access.OpenConsole.ConsoleOpening;
-import io.github.ythibos.edi.domain.exchange.ExchangeStanding;
 import io.github.ythibos.edi.application.fleet.BoxOfStepsWaiting;
 import io.github.ythibos.edi.application.fleet.ChangingRequest;
 import io.github.ythibos.edi.application.fleet.FinishingTask;
@@ -27,6 +26,7 @@ import io.github.ythibos.edi.application.memory.MemoryCheck;
 import io.github.ythibos.edi.application.primary.SessionAnchor;
 import io.github.ythibos.edi.application.primary.SessionStartDigest;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.exchange.ExchangeStanding;
 import io.github.ythibos.edi.domain.memory.WorkaroundCount;
 import io.github.ythibos.edi.domain.plan.PlanStandings;
 import io.github.ythibos.edi.domain.primary.PrimaryOutputStyle;

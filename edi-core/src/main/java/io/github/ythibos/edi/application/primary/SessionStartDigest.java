@@ -4,11 +4,11 @@ import java.util.List;
 import java.util.Optional;
 
 import io.github.ythibos.edi.application.access.OpenConsole.ConsoleOpening;
-import io.github.ythibos.edi.domain.exchange.ExchangeStanding;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.application.memory.MemoryCheck;
 import io.github.ythibos.edi.application.personality.PersonalityInForce;
 import io.github.ythibos.edi.application.worker.WorkerList;
+import io.github.ythibos.edi.domain.exchange.ExchangeStanding;
 import io.github.ythibos.edi.domain.memory.WorkaroundCount;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.primary.PrimarySession;

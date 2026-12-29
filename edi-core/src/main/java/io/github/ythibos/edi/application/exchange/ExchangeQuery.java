@@ -6,16 +6,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.git.ExchangeClone;
+import io.github.ythibos.edi.adapter.home.ExchangeSetup;
 import io.github.ythibos.edi.adapter.home.InvalidConfiguration;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.store.ExchangeStore;
-import io.github.ythibos.edi.domain.exchange.ExchangeView.UnreadMessage;
-import io.github.ythibos.edi.domain.exchange.ExchangeView;
-import io.github.ythibos.edi.domain.exchange.ExchangeStanding;
-import io.github.ythibos.edi.domain.exchange.ExchangeReading;
 import io.github.ythibos.edi.domain.exchange.ExchangeMessage;
 import io.github.ythibos.edi.domain.exchange.ExchangeOutage;
-import io.github.ythibos.edi.adapter.home.ExchangeSetup;
+import io.github.ythibos.edi.domain.exchange.ExchangeReading;
+import io.github.ythibos.edi.domain.exchange.ExchangeStanding;
+import io.github.ythibos.edi.domain.exchange.ExchangeView;
+import io.github.ythibos.edi.domain.exchange.ExchangeView.UnreadMessage;
 import io.github.ythibos.edi.domain.exchange.MessageFile;
 
 @Service

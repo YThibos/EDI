@@ -7,6 +7,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.git.ExchangeClone;
 import io.github.ythibos.edi.adapter.git.ExchangeUnreachable;
+import io.github.ythibos.edi.adapter.home.ExchangeSetup;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.ExchangeStore;
@@ -15,9 +16,8 @@ import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageConfirmed;
-import io.github.ythibos.edi.domain.exchange.ExchangeReading;
 import io.github.ythibos.edi.domain.exchange.ExchangeMessage;
-import io.github.ythibos.edi.adapter.home.ExchangeSetup;
+import io.github.ythibos.edi.domain.exchange.ExchangeReading;
 import io.github.ythibos.edi.domain.exchange.MessageName;
 import io.github.ythibos.edi.domain.rule.Rule;
 
