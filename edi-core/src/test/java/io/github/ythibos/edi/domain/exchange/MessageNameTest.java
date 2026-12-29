@@ -13,12 +13,12 @@ class MessageNameTest {
 
     @Test
     void readsTheTimeItsFileNameCarries() {
-        assertThat(new MessageName("20261222T202739Z-visor-received.md").namedTime()).isEqualTo(Instant.parse("2026-12-22T20:27:39Z"));
+        assertThat(new MessageName("20261223T101112Z-bell-rope.md").namedTime()).isEqualTo(Instant.parse("2026-12-23T10:11:12Z"));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"read.txt", "hall-lamp.md", "20261222T202739Z-.md", "20261222T202739Z-a.md\nevil.md", "../20261222T202739Z-a.md",
-        "20261222T202739Z-a b.md"})
+    @ValueSource(strings = {"read.txt", "hall-lamp.md", "20261223T101112Z-.md", "20261223T101112Z-a.md\nevil.md", "../20261223T101112Z-a.md",
+        "20261223T101112Z-a b.md"})
     void refusesAnythingButTheFileNameOfAMessage(String written) {
         assertThat(MessageName.ofFile(written)).isEmpty();
         assertThatThrownBy(() -> new MessageName(written)).isInstanceOf(IllegalArgumentException.class);

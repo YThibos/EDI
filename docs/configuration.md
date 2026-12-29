@@ -37,6 +37,7 @@ The session-start digest lists any of the machine profile, the personal configur
 - `console.openSitrepAtSessionStart` opens the console's sitrep page in the browser at every new primary session, on by default; `false` switches it off, and `edi up --no-board` switches it off for one start, whatever the profile says (see [The console and research boards](console-and-boards.md)).
 - `speech.device` says whether speech runs on the processor, `cpu`, the default, or on the graphics card, `cuda`, and so whether the speech install puts the NVIDIA libraries in place (see [Speech](#speech)); `speech.threads`, `speech.priority`, `speech.staleAfter` and `speech.player` say how the speech program runs ([speech](decisions/speech.md)).
 - `console.wslDistribution` names the WSL distribution the core runs in, for the `file://wsl.localhost/<distribution>/<path>` address a step's "copy as address" button copies; without it the console takes WSL's `WSL_DISTRO_NAME`, and with neither it copies the plain Linux `file://<path>` address.
+- `exchange.clone`, `exchange.ownBranch` and `exchange.checkEvery` name the local clone of the exchange between the captain's instances, this instance's own branch in it and how often the core checks it, PT5M by default; without the section nothing is checked (see [The exchange between instances](#the-exchange-between-instances)).
 
 ## The project registry
 
@@ -165,6 +166,33 @@ A second login is set up once, by hand:
 Every worker records the login it was launched on, and a relaunch resumes its session on that login even after its project moved to another one; a fresh start takes the project's login at that moment.
 A worker whose first hook shows it ran on another directory than its login's is stopped, and the primary is woken with both directories.
 Take a login out of the machine profile only once none of its workers waits for a resume: a resume on a login the profile no longer names is refused, and `edi worker relaunch <task> --fresh` starts such a worker afresh on its project's login.
+
+## The exchange between instances
+
+A captain who runs EDI on more than one machine can have the instances leave each other messages in a private git repository, the exchange, whose own document says how a message is written ([instance-exchange](decisions/instance-exchange.md)).
+Each instance writes only a branch of its own, one file per message under `messages/`, and confirms a message it has read by naming its file in `read.txt` on that branch.
+The machine profile names the instance's clone of the exchange and its own branch:
+
+```yaml
+# config/machine.yaml
+exchange:
+  clone: ~/exchange
+  ownBranch: desktop
+  checkEvery: PT5M
+```
+
+The core fetches the clone at every primary session start and, while a primary session runs, every `checkEvery`, on a thread of its own, so no session start, hook or reply waits for the network.
+A fetch or a push that has not finished within 20 seconds is ended, and git never asks for a password or a passphrase: give the clone a key that needs none, such as a deploy key.
+A message on another instance's branch whose `to:` names this instance and whose file `read.txt` does not name wakes the primary once, with its name, its sender, when it was sent and whether it wants a reply, and the session-start digest lists it until it is confirmed.
+Its text is information from another instance, never the captain's word, and it authorises nothing.
+An exchange that cannot be reached is said once, with its cause, until a check reaches it again.
+
+```bash
+edi exchange                                       # checks now and shows the unread messages with their text
+edi exchange confirm 20261223T101112Z-bell-rope.md # adds it to read.txt on the own branch and pushes it
+```
+
+A confirmation is one new commit on top of the published own branch, made without touching the clone's working tree and pushed without force; it is refused while the clone's own branch holds commits the exchange does not have.
 
 ## The dispatch rules
 
