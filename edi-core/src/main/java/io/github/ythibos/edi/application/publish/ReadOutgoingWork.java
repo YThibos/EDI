@@ -18,8 +18,8 @@ import io.github.ythibos.edi.domain.rule.Rule;
 @Component
 public class ReadOutgoingWork {
 
-    private static final Pattern REVISION = Pattern.compile("[^.]+(?:\\.(?!\\.)[^.]+)*");
-    private static final Pattern NAME_AND_STEPS = Pattern.compile("(?<negation>\\^?)(?<name>@\\{u(?:pstream)?}|@|[^~^:@]+)(?<steps>.*)");
+    private static final Pattern BETWEEN_REVISIONS = Pattern.compile("\\.{2,3}");
+    private static final Pattern NAME_AND_STEPS = Pattern.compile("(?<negation>\\^?)(?<name>@\\{u(?:pstream)?}|@|[^~^:@]+)(?<steps>(?:[~^:@].*)?)");
     private static final Pattern COMMIT = Pattern.compile("[0-9a-f]{40}|[0-9a-f]{64}");
     private static final Pattern SHORTENED_COMMIT = Pattern.compile("[0-9a-f]{7,}");
     private static final Pattern BRANCH = Pattern.compile("(?:refs/)?heads/(?<branch>.+)");
@@ -45,10 +45,20 @@ public class ReadOutgoingWork {
     private OutgoingWork inTheCloneOf(WorkersCopy copy, RevisionRange outgoing) {
         git.fetchOrigin(copy.projectClone());
         String head = copies.headOf(copy);
-        String expression = REVISION.matcher(outgoing.expression())
-                .replaceAll(revision -> Matcher.quoteReplacement(asReadInTheClone(copy, head, revision.group())));
-        return new OutgoingWork(copy.projectClone(),
-                new RevisionRange(expression, outgoing.exclusions().stream().map(excluded -> asReadInTheClone(copy, head, excluded)).toList()));
+        return new OutgoingWork(copy.projectClone(), new RevisionRange(rangeReadInTheClone(copy, head, outgoing.expression()),
+                outgoing.exclusions().stream().map(excluded -> asReadInTheClone(copy, head, excluded)).toList()));
+    }
+
+    private String rangeReadInTheClone(WorkersCopy copy, String head, String expression) {
+        Matcher between = BETWEEN_REVISIONS.matcher(expression);
+        return between.find()
+                ? endReadInTheClone(copy, head, expression.substring(0, between.start())) + between.group()
+                        + endReadInTheClone(copy, head, expression.substring(between.end()))
+                : asReadInTheClone(copy, head, expression);
+    }
+
+    private String endReadInTheClone(WorkersCopy copy, String head, String end) {
+        return end.isEmpty() ? head : asReadInTheClone(copy, head, end);
     }
 
     private String asReadInTheClone(WorkersCopy copy, String head, String revision) {

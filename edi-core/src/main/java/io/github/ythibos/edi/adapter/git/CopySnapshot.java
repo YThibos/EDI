@@ -19,6 +19,7 @@ import io.github.ythibos.edi.adapter.process.ProgramRun;
 
 final class CopySnapshot implements AutoCloseable {
 
+    private static final String SNAPSHOTS = "edi-snapshots";
     private static final String GIT_ENTRY = ".git";
     private static final String IGNORE_RULES = ".gitignore";
     private static final String NUL = "\0";
@@ -40,7 +41,8 @@ final class CopySnapshot implements AutoCloseable {
 
     static CopySnapshot of(Git git, WorkersCopy copy, String head) {
         try {
-            CopySnapshot snapshot = new CopySnapshot(git, copy, Files.createTempDirectory("edi-copy-"));
+            Path snapshots = Files.createDirectories(git.commonDirectory(copy.projectClone()).resolve(SNAPSHOTS));
+            CopySnapshot snapshot = new CopySnapshot(git, copy, Files.createTempDirectory(snapshots, copy.task() + "-"));
             snapshot.takenAt(head);
             return snapshot;
         } catch (IOException unreadable) {

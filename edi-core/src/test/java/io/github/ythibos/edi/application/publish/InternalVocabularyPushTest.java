@@ -109,7 +109,7 @@ class InternalVocabularyPushTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"HEAD~1..HEAD", "HEAD^..@", "@{upstream}..HEAD", "main~0..feature/HRN-3", "origin/main...HEAD",
-        "refs/remotes/origin/main..refs/heads/feature/HRN-3"})
+        "refs/remotes/origin/main..refs/heads/feature/HRN-3", "origin/main.."})
     void readsEveryWayToNameTheOutgoingCommitsInTheCopy(String range) throws IOException {
         FixtureRepository worktree = copyOf("fit-lamp", "harness", "HRN-3").write("lamp.txt", "brass\n")
                 .commit("HRN-3 Fit the lamp the Commander asked for");
@@ -129,7 +129,7 @@ class InternalVocabularyPushTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"origin/main..kept", "origin/main..refs/heads/feature/HRN-9", "origin/main..refs/tags/kept", "origin/main..:/Start"})
+    @ValueSource(strings = {"origin/main..kept", "origin/main..refs/heads/feature/HRN-9", "origin/main..refs/tags/kept", "origin/main..:/Start", "origin/main..HEAD..kept"})
     void refusesANameOnlyTheOwnersCloneHolds(String range) throws IOException {
         FixtureRepository worktree = copyOf("fit-lamp", "harness", "HRN-3").write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
         FixtureRepository clone = FixtureRepository.at(home.home().root().resolve("projects/harness"));
@@ -138,6 +138,7 @@ class InternalVocabularyPushTest {
 
         assertThatThrownBy(() -> checked(worktree, new RevisionRange(range))).isInstanceOf(Refusal.class)
                 .hasMessageStartingWith(range.substring("origin/main..".length()) + " names no commit I can read from ");
+        assertThat(checked(worktree).allowsPush()).isTrue();
     }
 
     @Test
