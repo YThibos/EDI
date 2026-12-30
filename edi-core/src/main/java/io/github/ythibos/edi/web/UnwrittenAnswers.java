@@ -51,17 +51,17 @@ public class UnwrittenAnswers {
                 .map(UnwrittenAnswers::recentOf);
     }
 
+    private static String reasonOf(Object answer, Throwable unwritten) {
+        return "The answer " + answer.getClass().getSimpleName() + " could not be written as JSON: " + unwritten.getClass().getSimpleName() + ": "
+                + unwritten.getMessage();
+    }
+
     private static Optional<HttpServletRequest> theCallAnswered() {
         return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes call ? Optional.of(call.getRequest()) : Optional.empty();
     }
 
     private static RuleFired theCoresRefusal(String reason) {
         return new RuleFired(Rule.ANSWER_WRITTEN, RuleOutcome.REFUSED, Actor.CORE, null, null, RuleReason.of(reason));
-    }
-
-    private static String reasonOf(Object answer, Throwable unwritten) {
-        return "The answer " + answer.getClass().getSimpleName() + " could not be written as JSON: " + unwritten.getClass().getSimpleName() + ": "
-                + unwritten.getMessage();
     }
 
     private static Recent recentOf(FiredRule fired) {
