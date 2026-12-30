@@ -42,7 +42,7 @@ class GitleaksTest {
     private static final String WORDS = "the core keeps plain words ";
     private static final int LONGER_THAN_TWO_FILES = 210_000;
     private static final String FILLER = "the core keeps this string in plain words, 48 b.";
-    private static final int STRINGS_FILLING_A_FILE = Gitleaks.BYTES_READ_WHOLE / (FILLER.length() + 2);
+    private static final int STRINGS_FILLING_A_FILE = Gitleaks.BYTES_READ_WHOLE / (FILLER.length() + StringBatch.BETWEEN_PIECES.length());
 
     private final Gitleaks gitleaks = new Gitleaks(new ExternalPrograms(), new JsonMapper());
 
@@ -147,6 +147,15 @@ class GitleaksTest {
         assertThat(gitleaks.secretsIn(List.of(HandOutFile.read("edi-core", binaryHolding(strings.toArray(String[]::new))))))
                 .extracting(TextFinding::place)
                 .containsExactly("string " + (STRINGS_FILLING_A_FILE - 9) + " of edi-core");
+    }
+
+    @Test
+    void findsNoSecretWhereOneStringEndsInAKeywordAndTheNextLooksLikeAValue() {
+        List<HandOutFile> build = List.of(HandOutFile.read("edi-core", binaryHolding(
+                "SunTls12MasterSecret>", "SunTls12KeyMaterial", "SupportedKeyClasses:", "Signature.SHA3-384withRSA",
+                "SupportedKeyFormats.>", "Alg.Alias.Cipher.OID.2.16.840.1.101.3.4.1.43")));
+
+        assertThat(gitleaks.secretsIn(build)).isEmpty();
     }
 
     @Test

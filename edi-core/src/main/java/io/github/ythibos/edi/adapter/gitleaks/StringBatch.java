@@ -15,7 +15,7 @@ record StringBatch(HandOutFile file, List<StringBatch.Piece> pieces) {
 
     static final int LONGEST_PIECE = 50_000;
     static final int OVERLAP = 25_000;
-    private static final String BETWEEN_PIECES = "\n\n";
+    static final String BETWEEN_PIECES = "\n#\n";
     private static final int LINES_PER_PIECE = 2;
 
     StringBatch {
