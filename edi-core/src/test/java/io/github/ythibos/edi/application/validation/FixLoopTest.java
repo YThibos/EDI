@@ -279,7 +279,7 @@ class FixLoopTest {
     private static MergeRequestView mergedInto(String target, String landed) {
         MergeRequestAddress address = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 9);
         return new MergeRequestView(address, MergeRequestState.MERGED, false, "feature/HRN-9", target, landed, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, landed,
-                TestHome.START);
+                TestHome.START, List.of());
     }
 
     private Actor byTheWorker() {

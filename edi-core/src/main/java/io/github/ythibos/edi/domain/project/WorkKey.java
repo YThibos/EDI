@@ -10,6 +10,7 @@ public record WorkKey(ProjectKey project, int number) {
 
     private static final char SEPARATOR = '-';
     private static final int MOST_DIGITS = 9;
+    private static final String AFTER_A_LEADING_KEY = "\\b[\\s:|-]*";
     private static final Pattern LEADING_KEY = Pattern.compile(
             "[A-Z][A-Z0-9]{0," + (ProjectKey.LONGEST - 1) + "}-[1-9][0-9]{0," + (MOST_DIGITS - 1) + "}(?![0-9A-Za-z])");
 
@@ -31,6 +32,10 @@ public record WorkKey(ProjectKey project, int number) {
     public static Optional<WorkKey> opening(String text) {
         Matcher leading = LEADING_KEY.matcher(text);
         return leading.lookingAt() ? Optional.of(parse(leading.group())) : Optional.empty();
+    }
+
+    public String leftOutOfTheOpeningOf(String title) {
+        return Pattern.compile("^(?:" + Pattern.quote(toString()) + AFTER_A_LEADING_KEY + ")+", Pattern.CASE_INSENSITIVE).matcher(title).replaceFirst("");
     }
 
     @Override

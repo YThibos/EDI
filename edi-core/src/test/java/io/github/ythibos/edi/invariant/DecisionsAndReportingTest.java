@@ -535,7 +535,7 @@ class DecisionsAndReportingTest {
 
         private static MergeRequestView anotherRequestMergedIntoMain() {
             MergeRequestAddress address = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 9);
-            return new MergeRequestView(address, MergeRequestState.MERGED, false, "feature/HRN-9", "main", "fed987", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "fed987", TestHome.START);
+            return new MergeRequestView(address, MergeRequestState.MERGED, false, "feature/HRN-9", "main", "fed987", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "fed987", TestHome.START, List.of());
         }
 
         private static void reportDone(TestHome home, Worker worker) {
@@ -577,7 +577,7 @@ class DecisionsAndReportingTest {
         private static MergeRequestView request(MergeRequestState state, String target) {
             MergeRequestAddress address = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 7);
             boolean merged = state == MergeRequestState.MERGED;
-            return new MergeRequestView(address, state, false, "feature/HRN-3", target, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, merged ? "def456" : null, merged ? TestHome.START : null);
+            return new MergeRequestView(address, state, false, "feature/HRN-3", target, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, merged ? "def456" : null, merged ? TestHome.START : null, List.of());
         }
 
         private static CallingSession captainSays(TestHome home, String words, String task) {

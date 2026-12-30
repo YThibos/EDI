@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -221,7 +222,7 @@ class SitrepConsolePresenterTest {
         Task lamp = ship("fit-lamp", "Fit the lamp");
         Task horn = ship("horn", "Tune the horn");
         Validation running = ValidationFixtures.readingItsChecks(lamp.id(), 1, "abc123");
-        ChangingRequest changing = new ChangingRequest(lamp, delivery(lamp), "a steer was sent", running, List.of(2));
+        ChangingRequest changing = new ChangingRequest(lamp, delivery(lamp), "a steer was sent", running, Optional.empty(), List.of(2));
 
         ConsoleSitrep sitrep = presented(snapshot(NOTHING_WAITING, List.of(
                 new OngoingTask(lamp, doneOn(lamp), running, delivery(lamp), null), new OngoingTask(horn, doneOn(horn), null, null, null)),

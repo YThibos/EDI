@@ -38,13 +38,13 @@ class DeliveryClaimsTest {
     void findsNoGapInARequestOfTheBranchAtItsHeadWhetherADraftReadyForReviewOrMerged() {
         assertThat(view(MergeRequestState.OPEN, true, "feature/HRN-3", "main", HEAD).gapsAsTheDeliveryOf(BRANCH, MAIN, HEAD)).isEmpty();
         assertThat(view(MergeRequestState.OPEN, false, "feature/HRN-3", "main", HEAD).gapsAsTheDeliveryOf(BRANCH, MAIN, HEAD)).isEmpty();
-        assertThat(new MergeRequestView(ADDRESS, MergeRequestState.MERGED, false, "feature/HRN-3", "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "3333", MERGED_AT)
+        assertThat(new MergeRequestView(ADDRESS, MergeRequestState.MERGED, false, "feature/HRN-3", "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "3333", MERGED_AT, List.of())
                 .gapsAsTheDeliveryOf(BRANCH, MAIN, HEAD)).isEmpty();
     }
 
     @Test
     void namesEveryGapBetweenAMergeRequestAndTheDeliveryItShouldBe() {
-        MergeRequestView wrong = new MergeRequestView(ADDRESS, MergeRequestState.CLOSED, false, "feature/HRN-4", "develop", "2222222222222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
+        MergeRequestView wrong = new MergeRequestView(ADDRESS, MergeRequestState.CLOSED, false, "feature/HRN-4", "develop", "2222222222222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null, List.of());
 
         assertThat(wrong.gapsAsTheDeliveryOf(BRANCH, MAIN, HEAD)).containsExactly(
                 ADDRESS + " is closed without a merge",
@@ -69,7 +69,7 @@ class DeliveryClaimsTest {
     @Test
     void handsOverAMergedRequestWhoseChecksFailedOrThatTheForgeStillShowsConflictingSinceNoNewCommitCouldMendIt() {
         MergeRequestView merged = new MergeRequestView(ADDRESS, MergeRequestState.MERGED, false, "feature/HRN-3", "main", HEAD, HeadChecks.FAILED,
-                Mergeability.CONFLICTING, "3333", MERGED_AT);
+                Mergeability.CONFLICTING, "3333", MERGED_AT, List.of());
 
         assertThat(merged.gapsAsTheHandOverOf(BRANCH, MAIN, HEAD)).isEmpty();
     }
@@ -82,10 +82,10 @@ class DeliveryClaimsTest {
     @Test
     void takesTheOpenRequestOfABranchAsItsDeliveryAndOtherwiseItsLatestMerge() {
         MergeRequestView closed = new MergeRequestView(new MergeRequestAddress(REPOSITORY, 9), MergeRequestState.CLOSED, true, "feature/HRN-3",
-                "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
+                "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null, List.of());
         MergeRequestView open = view(MergeRequestState.OPEN, false, "feature/HRN-3", "main", HEAD);
         MergeRequestView merged = new MergeRequestView(new MergeRequestAddress(REPOSITORY, 8), MergeRequestState.MERGED, false, "feature/HRN-3",
-                "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "3333", MERGED_AT);
+                "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "3333", MERGED_AT, List.of());
 
         assertThat(MergeRequestView.deliveryAmong(List.of(closed, merged, open), request -> true)).contains(open);
         assertThat(MergeRequestView.deliveryAmong(List.of(closed, merged), request -> true)).contains(merged);
@@ -95,11 +95,11 @@ class DeliveryClaimsTest {
     @Test
     void takesTheLatestOwnedMergeWhateverOrderTheForgeListsThemIn() {
         MergeRequestView earlier = new MergeRequestView(new MergeRequestAddress(REPOSITORY, 4), MergeRequestState.MERGED, false, "feature/HRN-3",
-                "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "2222", MERGED_AT.minusSeconds(3600));
+                "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "2222", MERGED_AT.minusSeconds(3600), List.of());
         MergeRequestView own = new MergeRequestView(new MergeRequestAddress(REPOSITORY, 8), MergeRequestState.MERGED, false, "feature/HRN-3",
-                "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "3333", MERGED_AT);
+                "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "3333", MERGED_AT, List.of());
         MergeRequestView later = new MergeRequestView(new MergeRequestAddress(REPOSITORY, 9), MergeRequestState.MERGED, false, "feature/HRN-3",
-                "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "4444", MERGED_AT.plusSeconds(3600));
+                "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "4444", MERGED_AT.plusSeconds(3600), List.of());
 
         assertThat(MergeRequestView.deliveryAmong(List.of(earlier, own), request -> request.mergedSince(MERGED_AT))).contains(own);
         assertThat(MergeRequestView.deliveryAmong(List.of(earlier, own, later), request -> true)).contains(later);
@@ -116,12 +116,12 @@ class DeliveryClaimsTest {
     @Test
     void needsTheMomentOfAMerge() {
         assertThatIllegalArgumentException().isThrownBy(() -> new MergeRequestView(ADDRESS, MergeRequestState.MERGED, false, "feature/HRN-3", "main",
-                HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "3333", null)).withMessageContaining("names when it was merged");
+                HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "3333", null, List.of())).withMessageContaining("names when it was merged");
     }
 
     @Test
     void tellsAMergeSinceAMomentFromAnEarlierOne() {
-        MergeRequestView merged = new MergeRequestView(ADDRESS, MergeRequestState.MERGED, false, "feature/HRN-3", "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "3333", MERGED_AT);
+        MergeRequestView merged = new MergeRequestView(ADDRESS, MergeRequestState.MERGED, false, "feature/HRN-3", "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "3333", MERGED_AT, List.of());
 
         assertThat(merged.mergedSince(MERGED_AT.minusSeconds(60))).isTrue();
         assertThat(merged.mergedSince(MERGED_AT)).isTrue();
@@ -133,7 +133,7 @@ class DeliveryClaimsTest {
     void recordsADeliveryAndFollowsItsState() {
         Instant recorded = Instant.parse("2026-10-16T09:00:00Z");
         Delivery delivery = Delivery.of(new TaskId("fit-lamp"), view(MergeRequestState.OPEN, true, "feature/HRN-3", "main", HEAD), new BaseBranch("main"), recorded);
-        MergeRequestView merged = new MergeRequestView(ADDRESS, MergeRequestState.MERGED, true, "feature/HRN-3", "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "3333", MERGED_AT);
+        MergeRequestView merged = new MergeRequestView(ADDRESS, MergeRequestState.MERGED, true, "feature/HRN-3", "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, "3333", MERGED_AT, List.of());
 
         Delivery observed = delivery.observed(merged, new BaseBranch("main"), recorded.plusSeconds(600));
 
@@ -143,16 +143,16 @@ class DeliveryClaimsTest {
         assertThat(observed.landedCommit()).isEqualTo("3333");
         assertThat(observed.recordedAt()).isEqualTo(recorded);
         assertThatIllegalArgumentException().isThrownBy(() -> delivery.observed(new MergeRequestView(new MergeRequestAddress(REPOSITORY, 8),
-                MergeRequestState.OPEN, true, "feature/HRN-3", "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null), new BaseBranch("main"), recorded));
+                MergeRequestState.OPEN, true, "feature/HRN-3", "main", HEAD, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null, List.of()), new BaseBranch("main"), recorded));
     }
 
     @Test
     void aMergeIntoAnotherBranchThanTheBaseIsNeverLanded() {
         Instant recorded = Instant.parse("2026-10-16T09:00:00Z");
         MergeRequestView stackedMerge = new MergeRequestView(ADDRESS, MergeRequestState.MERGED, false, "feature/HRN-3", "slice/lamps", HEAD, HeadChecks.PASSED, Mergeability.UNDECIDED,
-                "3333", MERGED_AT);
+                "3333", MERGED_AT, List.of());
         MergeRequestView baseMerge = new MergeRequestView(ADDRESS, MergeRequestState.MERGED, false, "feature/HRN-3", "main", HEAD, HeadChecks.PASSED, Mergeability.UNDECIDED, "3333",
-                MERGED_AT);
+                MERGED_AT, List.of());
 
         Delivery stacked = Delivery.of(new TaskId("fit-lamp"), stackedMerge, MAIN, recorded);
         Delivery landed = Delivery.of(new TaskId("fit-lamp"), baseMerge, MAIN, recorded);
@@ -240,6 +240,7 @@ class DeliveryClaimsTest {
         "HRN-3 Fit the lamp | HRN-3 Fit the lamp",
         "HRN-3: Fit the lamp | HRN-3 Fit the lamp",
         "HRN-3 - Fit the lamp | HRN-3 Fit the lamp",
+        "'HRN-3 | Fit the lamp' | HRN-3 Fit the lamp",
         "HRN-3 HRN-3 Fit the lamp | HRN-3 Fit the lamp",
         "HRN-3 S3: fit the lamp | HRN-3 S3: fit the lamp",
         "HRN-31 is the lamp before | HRN-3 HRN-31 is the lamp before"})
@@ -299,7 +300,7 @@ class DeliveryClaimsTest {
     }
 
     private static MergeRequestView view(MergeRequestState state, boolean draft, String source, String target, String head) {
-        return new MergeRequestView(ADDRESS, state, draft, source, target, head, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
+        return new MergeRequestView(ADDRESS, state, draft, source, target, head, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null, List.of());
     }
 
     private static OutgoingCommit commitAdding(String id, AddedLine... lines) {
@@ -307,6 +308,6 @@ class DeliveryClaimsTest {
     }
 
     private static MergeRequestView handedOver(boolean draft, HeadChecks checks, Mergeability mergeability) {
-        return new MergeRequestView(ADDRESS, MergeRequestState.OPEN, draft, "feature/HRN-3", "main", HEAD, checks, mergeability, null, null);
+        return new MergeRequestView(ADDRESS, MergeRequestState.OPEN, draft, "feature/HRN-3", "main", HEAD, checks, mergeability, null, null, List.of());
     }
 }

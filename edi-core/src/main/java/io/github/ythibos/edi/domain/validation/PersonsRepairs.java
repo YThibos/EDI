@@ -23,6 +23,6 @@ public record PersonsRepairs(Optional<Publication> lastPublished) {
     }
 
     private boolean keepsTheLabel(String composed, List<String> carried) {
-        return !carried.isEmpty() && lastPublished.flatMap(Publication::releaseLabel).filter(last -> !last.equals(composed)).isEmpty();
+        return !carried.isEmpty() && lastPublished.filter(last -> last.releaseLabel().map(composed::equals).orElse(true)).isPresent();
     }
 }

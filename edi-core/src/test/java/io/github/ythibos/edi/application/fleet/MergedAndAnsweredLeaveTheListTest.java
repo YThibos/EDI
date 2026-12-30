@@ -183,6 +183,6 @@ class MergedAndAnsweredLeaveTheListTest {
     private static MergeRequestView request(MergeRequestState state) {
         boolean merged = state == MergeRequestState.MERGED;
         return new MergeRequestView(REQUEST, state, false, "feature/HRN-3", "main", "abc123", HeadChecks.PASSED, Mergeability.UNDECIDED, merged ? "def456" : null,
-                merged ? TestHome.START : null);
+                merged ? TestHome.START : null, List.of());
     }
 }

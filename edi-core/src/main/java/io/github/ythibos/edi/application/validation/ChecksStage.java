@@ -104,18 +104,6 @@ public class ChecksStage {
         }
     }
 
-    private boolean waitedTooLong(Validation validation) {
-        Instant published = transaction.execute(_ -> events.finishOf(validation, StageName.PUBLISH)).orElse(validation.started());
-        return Duration.between(published, clock.now()).compareTo(longestWait) > 0;
-    }
-
-    private void sentBackAfterItsWait(ValidationId id, String awaited) {
-        Validation asItStands = transaction.execute(_ -> validations.get(id));
-        if (asItStands.isReadingItsChecks()) {
-            sentBack(asItStands, Finding.ofAWaitThatRanOut(StageName.CHECKS, longestWait, awaited));
-        }
-    }
-
     private Optional<String> read(Validation validation) {
         Task task = transaction.execute(_ -> tasks.get(validation.task()));
         if (task.isClosed()) {
@@ -150,6 +138,24 @@ public class ChecksStage {
         };
     }
 
+    private Optional<String> sentBackWithItsConflict(Workplace workplace, Validation validation, Delivery request) {
+        String targetRef = "origin/" + validation.target();
+        Optional<String> moved = movedTargetOf(workplace.project().projectClone(), targetRef, validation.head());
+        moved.ifPresent(targetCommit -> sentBackBehindTheTarget(workplace, validation, request, targetRef, targetCommit));
+        return moved.isPresent() ? Optional.empty()
+                : Optional.of(request.address() + " to settle its conflict with " + targetRef + ", which " + validation.head() + " already holds or the origin lacks");
+    }
+
+    private Optional<String> movedTargetOf(Path clone, String targetRef, String head) {
+        git.fetchOrigin(clone);
+        return git.commitAt(clone, targetRef).filter(tip -> !git.isAncestor(clone, tip, head));
+    }
+
+    private void sentBackBehindTheTarget(Workplace workplace, Validation validation, Delivery request, String targetRef, String targetCommit) {
+        finished(validation, validation.checks().failedOnTheRequest(Finding.ofAConflictWithTheTarget(request.address(), targetRef, targetCommit)));
+        targetMoves.steerTheWorkerOf(workplace, validation.target(), targetCommit, Actor.CORE);
+    }
+
     private static Optional<String> settled(Runnable ending) {
         ending.run();
         return Optional.empty();
@@ -177,15 +183,6 @@ public class ChecksStage {
         told(validation, () -> steering.checksFailOn(validation.task(), request.address(), validation.head(), Actor.CORE));
     }
 
-    private static Finding missingLabelOf(Workplace workplace, Delivery request) {
-        return Finding.ofAMissingReleaseLabel(request.address(), workplace.project().labelsForItsRelease().orElseThrow());
-    }
-
-    private void sentBack(Validation validation, Finding finding) {
-        finished(validation, validation.checks().failedOnTheRequest(finding));
-        told(validation, () -> steering.requestHeldBack(validation.task(), finding.description(), Actor.CORE));
-    }
-
     private void told(Validation validation, Supplier<Optional<StoredSteer>> steer) {
         try {
             transaction.execute(_ -> steer.get()).ifPresent(steering::announced);
@@ -194,26 +191,29 @@ public class ChecksStage {
         }
     }
 
-    private Optional<String> sentBackWithItsConflict(Workplace workplace, Validation validation, Delivery request) {
-        String targetRef = "origin/" + validation.target();
-        Optional<String> moved = movedTargetOf(workplace.project().projectClone(), targetRef, validation.head());
-        moved.ifPresent(targetCommit -> sentBackBehindTheTarget(workplace, validation, request, targetRef, targetCommit));
-        return moved.isPresent() ? Optional.empty()
-                : Optional.of(request.address() + " to settle its conflict with " + targetRef + ", which " + validation.head() + " already holds or the origin lacks");
+    private void sentBack(Validation validation, Finding finding) {
+        finished(validation, validation.checks().failedOnTheRequest(finding));
+        told(validation, () -> steering.requestHeldBack(validation.task(), finding.description(), Actor.CORE));
     }
 
-    private Optional<String> movedTargetOf(Path clone, String targetRef, String head) {
-        git.fetchOrigin(clone);
-        return git.commitAt(clone, targetRef).filter(tip -> !git.isAncestor(clone, tip, head));
-    }
-
-    private void sentBackBehindTheTarget(Workplace workplace, Validation validation, Delivery request, String targetRef, String targetCommit) {
-        finished(validation, validation.checks().failedOnTheRequest(Finding.ofAConflictWithTheTarget(request.address(), targetRef, targetCommit)));
-        targetMoves.steerTheWorkerOf(workplace, validation.target(), targetCommit, Actor.CORE);
+    private static Finding missingLabelOf(Workplace workplace, Delivery request) {
+        return Finding.ofAMissingReleaseLabel(request.address(), workplace.project().labelsForItsRelease().orElseThrow());
     }
 
     private static String noLongerOpen(Delivery request) {
         return request.address() + " is " + request.state().word() + ", so its checks are no longer read";
+    }
+
+    private boolean waitedTooLong(Validation validation) {
+        Instant published = transaction.execute(_ -> events.finishOf(validation, StageName.PUBLISH)).orElse(validation.started());
+        return Duration.between(published, clock.now()).compareTo(longestWait) > 0;
+    }
+
+    private void sentBackAfterItsWait(ValidationId id, String awaited) {
+        Validation asItStands = transaction.execute(_ -> validations.get(id));
+        if (asItStands.isReadingItsChecks()) {
+            sentBack(asItStands, Finding.ofAWaitThatRanOut(StageName.CHECKS, longestWait, awaited));
+        }
     }
 
     private void finished(Validation read, ValidationStage checks) {

@@ -39,11 +39,6 @@ public record MergeRequestView(
         }
     }
 
-    public MergeRequestView(MergeRequestAddress address, MergeRequestState state, boolean draft, String sourceBranch, String targetBranch,
-            String headCommit, HeadChecks checks, Mergeability mergeability, String landedCommit, Instant mergedAt) {
-        this(address, state, draft, sourceBranch, targetBranch, headCommit, checks, mergeability, landedCommit, mergedAt, List.of());
-    }
-
     public static Optional<MergeRequestView> deliveryAmong(List<MergeRequestView> fromOneBranch, Predicate<MergeRequestView> ownedMerge) {
         return openAmong(fromOneBranch).or(() -> latestMergeAmong(fromOneBranch, ownedMerge));
     }

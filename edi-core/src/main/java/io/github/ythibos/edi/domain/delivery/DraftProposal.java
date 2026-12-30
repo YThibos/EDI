@@ -2,7 +2,6 @@ package io.github.ythibos.edi.domain.delivery;
 
 import java.util.Objects;
 import java.util.Optional;
-import java.util.regex.Pattern;
 
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.publish.AgentAttribution;
@@ -30,7 +29,7 @@ public record DraftProposal(BranchName branch, BaseBranch base, String title, St
     }
 
     public static String titleOf(BranchName branch, String taskTitle) {
-        return branch.workKey() + " " + withoutItsLeadingKey(branch, taskTitle.strip());
+        return branch.workKey() + " " + branch.workKey().leftOutOfTheOpeningOf(taskTitle.strip());
     }
 
     public DraftProposal carrying(Optional<String> label) {
@@ -39,10 +38,5 @@ public record DraftProposal(BranchName branch, BaseBranch base, String title, St
 
     public RequestText text() {
         return new RequestText(title, description);
-    }
-
-    private static String withoutItsLeadingKey(BranchName branch, String taskTitle) {
-        return Pattern.compile("^(?:" + Pattern.quote(branch.workKey().toString()) + "(?!\\w)[\\s:-]*)+", Pattern.CASE_INSENSITIVE)
-                .matcher(taskTitle).replaceFirst("");
     }
 }

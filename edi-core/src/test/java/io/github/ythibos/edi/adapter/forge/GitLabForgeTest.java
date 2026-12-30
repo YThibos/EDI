@@ -71,7 +71,7 @@ class GitLabForgeTest {
                 .answering("mr-view", withAHeadPipeline(REQUEST.formatted("opened", "null", "null", "null"), "success"));
 
         assertThat(forge.mergeRequestsFrom(FORGE, BRANCH)).containsExactly(new MergeRequestView(new MergeRequestAddress(FORGE.repository(), 5), MergeRequestState.OPEN, true,
-                "feature/HRN-3", "main", "2222", HeadChecks.PASSED, Mergeability.UNDECIDED, null, null));
+                "feature/HRN-3", "main", "2222", HeadChecks.PASSED, Mergeability.UNDECIDED, null, null, List.of()));
         assertThat(standIns.calls()).containsExactly("mr list -R https://forge.example.org/team/harness --source-branch feature/HRN-3 --all -F json",
                 "mr view 5 -R https://forge.example.org/team/harness -F json");
     }
@@ -231,7 +231,7 @@ class GitLabForgeTest {
 
     private static MergeRequestView openRequest(boolean draft) {
         return new MergeRequestView(new MergeRequestAddress(FORGE.repository(), 5), MergeRequestState.OPEN, draft, "feature/HRN-3", "main", "2222",
-                HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
+                HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null, List.of());
     }
 
     @Test

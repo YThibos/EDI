@@ -104,6 +104,6 @@ class ChecksVerdictTest {
 
     private static MergeRequestView view(MergeRequestState state, String head, HeadChecks checks, Mergeability mergeability) {
         MergeRequestAddress address = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 7);
-        return new MergeRequestView(address, state, true, "feature/HRN-3", "main", head, checks, mergeability, null, null);
+        return new MergeRequestView(address, state, true, "feature/HRN-3", "main", head, checks, mergeability, null, null, List.of());
     }
 }

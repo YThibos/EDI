@@ -18,6 +18,7 @@ import io.github.ythibos.edi.adapter.home.ClaudeLogins;
 import io.github.ythibos.edi.adapter.home.ConfigurationYaml;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.project.Project;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -83,6 +84,10 @@ public class ProjectRegistry {
         } catch (IllegalArgumentException unreadable) {
             throw new UnreadableRegistry(registry, unreadable);
         }
+    }
+
+    public Optional<ReleaseLabels> releaseLabelsOf(ProjectName name) {
+        return entries().stream().filter(entry -> entry.project().name().equals(name)).findFirst().flatMap(ProjectEntry::labelsForItsRelease);
     }
 
     public String contentWith(List<NewProject> additions) {

@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.BoardStore;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.DeliveryStore;
@@ -65,12 +66,13 @@ public class FleetSnapshotQuery {
     private final StepsAfterLanding stepsAfterLanding;
     private final PlanQuery plans;
     private final TicketsQuery tickets;
+    private final ProjectRegistry registry;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public FleetSnapshotQuery(TaskStore tasks, DecisionStore decisions, WorkerStore workers, RunsOfRecord runsOfRecord, DeliveryStore deliveries,
             InboxStore inbox, BoardStore boards, EventLog events, DeliveryNotesQuery notes, StepsAfterLanding stepsAfterLanding, PlanQuery plans,
-            TicketsQuery tickets, Clock clock, TransactionTemplate transaction) {
+            TicketsQuery tickets, ProjectRegistry registry, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.decisions = decisions;
         this.workers = workers;
@@ -83,6 +85,7 @@ public class FleetSnapshotQuery {
         this.stepsAfterLanding = stepsAfterLanding;
         this.plans = plans;
         this.tickets = tickets;
+        this.registry = registry;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -126,7 +129,8 @@ public class FleetSnapshotQuery {
     }
 
     private ChangingRequest changing(Task task, Delivery delivery) {
-        return new ChangingRequest(task, delivery, whatMoved(task), runsOfRecord.latestOf(task.id()).orElse(null), unacknowledgedSteersOf(task));
+        return new ChangingRequest(task, delivery, whatMoved(task), runsOfRecord.latestOf(task.id()).orElse(null),
+                registry.releaseLabelsOf(task.intake().projects().getFirst()), unacknowledgedSteersOf(task));
     }
 
     private String whatMoved(Task task) {

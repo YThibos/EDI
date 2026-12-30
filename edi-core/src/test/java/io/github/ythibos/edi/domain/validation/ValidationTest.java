@@ -195,7 +195,7 @@ class ValidationTest {
     private static Delivery requestAt(String head) {
         MergeRequestAddress address = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 7);
         MergeRequestView view = new MergeRequestView(address, MergeRequestState.OPEN, false, "feature/HRN-3", "main", head, HeadChecks.PASSED,
-                Mergeability.MERGEABLE, null, null);
+                Mergeability.MERGEABLE, null, null, List.of());
         return Delivery.of(new TaskId("fit-lamp"), view, new BaseBranch("main"), START);
     }
 

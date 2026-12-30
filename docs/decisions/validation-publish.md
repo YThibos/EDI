@@ -15,7 +15,7 @@ A validation publishes only when its task follows a request, a `draft-review` sh
 Once every other stage of a validation that publishes has passed, `Validation.afterAStageFinished` starts its `Publish` stage, and `SupervisionRound` hands every validation whose Publish stage runs to `PublishStage` in each round, so a stop of the core resumes it.
 `PublishStage` composes the request's text first (`RequestDescription`):
 
-- the title is the work key once and the task's title, so a key the task's title already opens with, with or without a colon or a dash after it, is not written again (`DraftProposal.titleOf`);
+- the title is the work key once and the task's title, so a key the task's title already opens with, with or without a colon or a dash after it, is not written again (`DraftProposal.titleOf`, `WorkKey.leftOutOfTheOpeningOf`, the rule the console's titles follow too);
 - the description holds the acceptance criteria, the body under the first "Acceptance criteria" heading of the task's notes or else of its dispatch's spec (`AcceptanceCriteria`);
 - then each check Verify ran, in plain words such as "the project's quick checks" (`VerifyCheck.forTheRequestsReaders`), with its result and duration, at the validated head, and never its command, a commit range or the harness's name;
 - then the worker's delivery note, the task directory's `report.md`, when it holds one;
@@ -33,7 +33,7 @@ The pushed head is recorded on the validation as its published head, and EDI ope
 What a person repaired on the forge since the last publication is kept, judged against the task's last published validation of record (`PersonsRepairs`, `ValidationStore.lastPublishedOf`):
 
 - the title on the forge is kept when the composed title is the one composed last time, and it is checked like the composed one before anything is pushed; a composed title that changed, or a first publication, replaces it, and GitLab's draft mark is no part of a title (`GitLabForge.textOf`);
-- a release label on the forge is kept when the composed label is the one published last time or none was published yet; a composed label that changed replaces the project's other release labels, a request that carries none gets the composed one, and a label that is no release label is never touched;
+- a release label on the forge is kept when the composed label is the one published last time, or when the last publication set none; a composed label that changed, or a first publication, replaces the project's other release labels, a request that carries none gets the composed one, and a label that is no release label is never touched;
 - the draft state is never changed by a publication: a request a person took out of draft stays out, and one put back to draft after it was seen out of draft stays a draft ([validation-checks](validation-checks.md));
 - the description is always replaced by the composed one, since it carries the evidence of the head it is published with, so a change to it belongs in the delivery note.
 

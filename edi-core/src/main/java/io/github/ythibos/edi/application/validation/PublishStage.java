@@ -115,8 +115,8 @@ public class PublishStage {
                 composed.releaseLabel());
         publishCheck.requireACleanPush(clone, new RevisionRange(validation.outgoing()), git.pushUrlOf(clone, ORIGIN), validation.head());
         requireTheBoundAccountOf(workplace);
-        Optional<OpenRequest> open = records.openRequestFrom(workplace).map(request -> repairedBefore(workplace, request, text));
-        open.map(OpenRequest::text).filter(kept -> !kept.equals(text)).ifPresent(kept -> publishCheck.requireACleanText(clone, kept));
+        Optional<OpenRequest> open = records.openRequestFrom(workplace).map(request -> asAPersonLeftIt(workplace, request, text));
+        open.ifPresent(request -> publishCheck.requireACleanText(clone, request.text()));
         git.publishHead(clone, validation.head(), proposal.branch());
         recorded(validation, composed.pushedAt(validation.head()));
         delivered(workplace, proposal, open);
@@ -126,16 +126,6 @@ public class PublishStage {
         RequestDescription description = new RequestDescription(acceptanceCriteriaOf(workplace), validation,
                 deliveryNoteOf(workplace).map(note -> asItsReadersSeeIt(workplace, note)));
         return new RequestText(DraftProposal.titleOf(workplace.dispatch().branch(), workplace.task().intake().title()), description.text());
-    }
-
-    private static Optional<String> releaseLabelOf(Workplace workplace) {
-        return workplace.project().labelsForItsRelease().map(labels -> labels.chosenBy(deliveryNoteOf(workplace).orElse("")));
-    }
-
-    private OpenRequest repairedBefore(Workplace workplace, MergeRequestView request, RequestText composed) {
-        RegisteredForge forge = workplace.project().requireForge();
-        PersonsRepairs repairs = new PersonsRepairs(transaction.execute(_ -> validations.lastPublishedOf(workplace.task().id())));
-        return new OpenRequest(request, repairs.keptIn(composed, forges.serving(forge).textOf(forge, request.address())), repairs);
     }
 
     private static Optional<AcceptanceCriteria> acceptanceCriteriaOf(Workplace workplace) {
@@ -156,6 +146,10 @@ public class PublishStage {
         return workplace.project().project().name().isEdiItself() ? note : DeliveryNote.withTheAdditionsInPlainWords(note);
     }
 
+    private static Optional<String> releaseLabelOf(Workplace workplace) {
+        return workplace.project().labelsForItsRelease().map(labels -> labels.chosenBy(deliveryNoteOf(workplace).orElse("")));
+    }
+
     private Publication recorded(Validation validation, Publication publication) {
         transaction.executeWithoutResult(_ -> validations.savePublication(validation.id(), publication));
         return publication;
@@ -164,6 +158,12 @@ public class PublishStage {
     private void requireTheBoundAccountOf(Workplace workplace) {
         RegisteredForge forge = workplace.project().requireForge();
         forges.serving(forge).requireTheBoundAccount(forge);
+    }
+
+    private OpenRequest asAPersonLeftIt(Workplace workplace, MergeRequestView request, RequestText composed) {
+        RegisteredForge forge = workplace.project().requireForge();
+        PersonsRepairs repairs = new PersonsRepairs(transaction.execute(_ -> validations.lastPublishedOf(workplace.task().id())));
+        return new OpenRequest(request, repairs.keptIn(composed, forges.serving(forge).textOf(forge, request.address())), repairs);
     }
 
     private void delivered(Workplace workplace, DraftProposal proposal, Optional<OpenRequest> open) {
@@ -178,11 +178,14 @@ public class PublishStage {
 
     private static MergeRequestView updated(Workplace workplace, Forge serving, OpenRequest open, Optional<String> releaseLabel) {
         RegisteredForge forge = workplace.project().requireForge();
-        MergeRequestView request = open.request();
-        serving.update(forge, request, open.text(), workplace.project().labelsForItsRelease()
-                .flatMap(labels -> releaseLabel.map(composed -> open.repairs().labelChange(labels, composed, request.labels())))
-                .orElse(LabelChange.NONE));
-        return serving.view(forge, request.address());
+        serving.update(forge, open.request(), open.text(), labelChangeOn(workplace, open, releaseLabel));
+        return serving.view(forge, open.request().address());
+    }
+
+    private static LabelChange labelChangeOn(Workplace workplace, OpenRequest open, Optional<String> releaseLabel) {
+        return workplace.project().labelsForItsRelease()
+                .flatMap(labels -> releaseLabel.map(composed -> open.repairs().labelChange(labels, composed, open.request().labels())))
+                .orElse(LabelChange.NONE);
     }
 
     private void finished(Validation validation, ValidationStage published) {

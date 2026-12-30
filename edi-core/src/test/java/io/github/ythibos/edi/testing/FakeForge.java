@@ -246,7 +246,7 @@ public final class FakeForge implements Forge {
         MergeRequestAddress address = MergeRequestView.openAmong(mergeRequestsFrom(forge, branch))
                 .map(MergeRequestView::address)
                 .orElseGet(() -> new MergeRequestAddress(forge.repository(), ++lastNumber));
-        MergeRequestView request = new MergeRequestView(address, MergeRequestState.OPEN, draft, branch.toString(), base.name(), head, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
+        MergeRequestView request = new MergeRequestView(address, MergeRequestState.OPEN, draft, branch.toString(), base.name(), head, HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null, List.of());
         mergeRequests.put(address.number(), request);
         return request;
     }

@@ -709,7 +709,7 @@ public final class TestHome {
 
     public FleetSnapshotQuery fleetSnapshot() {
         return new FleetSnapshotQuery(tasks, decisions, workers, runsOfRecord(), deliveries, inbox, boards, events, deliveryNotes(), stepsAfterLanding(), planQuery(),
-                ticketsQuery(), clock, transaction);
+                ticketsQuery(), registry(), clock, transaction);
     }
 
     public ForkMigrationPlanner forkMigrationPlanner() {

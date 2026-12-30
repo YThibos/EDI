@@ -59,7 +59,7 @@ class GitHubForgeTest {
         standIns.answering("pr-list", "[" + OPEN_DRAFT + "]");
 
         assertThat(forge.mergeRequestsFrom(FORGE, BRANCH)).containsExactly(new MergeRequestView(new MergeRequestAddress(FORGE.repository(), 7), MergeRequestState.OPEN, true,
-                "feature/HRN-3", "main", "1111111111111111111111111111111111111111", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null));
+                "feature/HRN-3", "main", "1111111111111111111111111111111111111111", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null, List.of()));
         assertThat(standIns.calls()).containsExactly(
                 "auth token --hostname github.com --user example-owner",
                 "pr list --repo github.com/example-owner/harness --head feature/HRN-3 --state all --json "
@@ -227,7 +227,7 @@ class GitHubForgeTest {
     @Test
     void updatesTheTitleAndDescriptionOfAPullRequestUnderTheBoundAccountWithItsBodyOnStandardInput() throws IOException {
         MergeRequestView open = new MergeRequestView(new MergeRequestAddress(FORGE.repository(), 7), MergeRequestState.OPEN, true, "feature/HRN-3", "main",
-                "1111111111111111111111111111111111111111", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
+                "1111111111111111111111111111111111111111", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null, List.of());
 
         forge.update(FORGE, open, new RequestText("HRN-3 Fit the lamp", "The brass lamp.\nAt the bow."), LabelChange.NONE);
 

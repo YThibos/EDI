@@ -17,12 +17,14 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import io.github.ythibos.edi.application.fleet.ChangingRequest;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
@@ -30,6 +32,7 @@ import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -154,6 +157,8 @@ class RequestReadyAsItStandsTest {
         home.followMerges().watchTheOpenDrafts();
 
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.DELIVERED);
+        assertThat(home.fleetSnapshot().snapshot().changing()).extracting(ChangingRequest::whyChanging)
+                .containsExactly("without one of the labels " + NAMED_LABELS);
     }
 
     @ParameterizedTest
@@ -295,6 +300,18 @@ class RequestReadyAsItStandsTest {
         published("polished brass\n", NOTE + "\nRelease label: release::minor\n");
 
         assertThat(forge.labelsOf(request())).containsExactly("lamps", "release::minor");
+    }
+
+    @ParameterizedTest
+    @EnumSource(ForgeKind.class)
+    void setsTheLabelTheNoteNamesOnADraftOpenedWithAnotherBeforeAnyPublication(ForgeKind kind) throws IOException {
+        dispatched(kind, "Fit the lamp", RELEASE_LABELS);
+        MergeRequestView open = forge.opensADraft(home.registry().entryOf(HARNESS).requireForge(), BRANCH, new BaseBranch("main"), "1111");
+        forge.carries(open.address(), List.of("release::patch"));
+
+        published("brass\n", NOTE + "\nRelease label: release::minor\n");
+
+        assertThat(forge.labelsOf(open.address())).containsExactly("release::minor");
     }
 
     @ParameterizedTest
