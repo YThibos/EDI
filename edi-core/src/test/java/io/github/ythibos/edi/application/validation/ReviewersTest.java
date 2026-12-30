@@ -35,6 +35,7 @@ import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.Finding;
 import io.github.ythibos.edi.domain.validation.FindingAction;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.ShadowValidation;
 import io.github.ythibos.edi.domain.validation.StageState;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
@@ -42,6 +43,7 @@ import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.LimitStop;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 import io.github.ythibos.edi.domain.worker.UsageLimit;
+import io.github.ythibos.edi.domain.worker.WindowCheck;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.TestHome;
@@ -223,6 +225,24 @@ class ReviewersTest {
         assertThat(home.runtime().launches()).filteredOn(launch -> launch.session().equals(worker.session()))
                 .allSatisfy(launch -> assertThat(launch.kind()).isNotEqualTo(LaunchKind.REVIEW));
         assertThat(home.eventTypesOf(LAMP)).containsSubsequence("ReviewerLaunched", "ReviewerParked", "ReviewerResumed");
+    }
+
+    @Test
+    void closesTheReviewerAndDiscardsTheWorktreeOfAShadowValidationLeftUnderWay() throws IOException {
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
+        WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
+        validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
+        Path worktree = home.home().pinnedWorktreeOf(reviewer.validation());
+        home.leaveInShadow(home.validations().get(reviewer.validation()));
+        assertThat(worktree).isDirectory();
+
+        home.superviseReviewers().supervise();
+
+        assertThat(worktree).doesNotExist();
+        assertThat(home.runtime().check(reviewer.window())).isEqualTo(WindowCheck.WINDOW_CLOSED);
+        assertThat(home.reviewers().reviewingInShadow()).isEmpty();
+        assertThat(home.validations().inShadowOf(LAMP)).extracting(ShadowValidation::outcomeInWords).containsExactly("abandoned");
     }
 
     @Test

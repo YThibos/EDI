@@ -160,8 +160,8 @@ class TaskValidationsTextTest {
     @Test
     void listsEachShadowValidationInTheStoreBeforeTheValidationsOfRecordWithARunningOneAsAbandoned() {
         Validation ofRecord = validation(3, "4444", ValidationStage.verifying(List.of()).finished()).afterAStageFinished();
-        List<ShadowValidation> inShadow = List.of(new ShadowValidation(new ValidationId(1), "2222", ValidationOutcome.FAILED),
-                new ShadowValidation(new ValidationId(2), "3333", ValidationOutcome.RUNNING));
+        List<ShadowValidation> inShadow = List.of(new ShadowValidation(new ValidationId(1), LAMP, "2222", ValidationOutcome.FAILED),
+                new ShadowValidation(new ValidationId(2), LAMP, "3333", ValidationOutcome.RUNNING));
 
         String printed = text.text(new TaskValidations(LAMP, inShadow, List.of(Reading.unreviewed(ofRecord))));
 

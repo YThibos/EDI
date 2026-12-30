@@ -122,7 +122,7 @@ class ValidationStoreTest {
         List<ValidationId> verifying = home.transaction().execute(_ -> validations.verifying());
         Optional<Validation> latest = home.transaction().execute(_ -> validations.latestOf(LAMP));
         assertThat(ofRecord).extracting(Validation::id).containsExactly(new ValidationId(1));
-        assertThat(inShadow).containsExactly(new ShadowValidation(new ValidationId(2), "3333", ValidationOutcome.RUNNING));
+        assertThat(inShadow).containsExactly(new ShadowValidation(new ValidationId(2), LAMP, "3333", ValidationOutcome.RUNNING));
         assertThat(inShadow.getFirst().outcomeInWords()).isEqualTo("abandoned");
         assertThat(verifying).isEmpty();
         assertThat(latest).map(Validation::id).contains(new ValidationId(1));

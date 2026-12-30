@@ -23,7 +23,7 @@ Its done counts only once its merge request is at the copy's head and either mer
 
 ## EDI's own validation
 
-Every project is validated by EDI: a ship's worker runs `edi validate` once its change is ready, and every project's registry entry says `validation: edi`; an entry without it, or with any other value, is refused, naming the line to change ([validations](decisions/validations.md)).
+Every project is validated by EDI: a ship's worker runs `edi validate` once its change is ready, and every project's registry entry says `validation: edi`; an entry without it, or with any other value, is refused, naming the line to add or change ([validations](decisions/validations.md)).
 Each validation runs its Verify stage in a worktree pinned at the head: the project's `quickChecks` and the publish check where its CI runs, and its `verify` command, its `nativeBuild` and the publish check where it does not.
 Beside Verify, a reviewer that EDI launches and supervises reads the change in the same worktree and judges it against the intent and the project's review rules ([validation-reviewer](decisions/validation-reviewer.md)).
 It only reads, takes the validation pipeline's model and effort, runs one at a time on the machine and never while a worker stands on the usage limit, and resumes at the reset when it hits the limit itself.

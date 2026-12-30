@@ -31,17 +31,19 @@ public class SuperviseReviewers {
     private final ReviewerStore reviewers;
     private final ValidationStore validations;
     private final EndReview endReview;
+    private final PinnedWorktrees worktrees;
     private final WorkerRuntime runtime;
     private final MachineBoot boot;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public SuperviseReviewers(ReviewerStore reviewers, ValidationStore validations, EndReview endReview, WorkerRuntime runtime, MachineBoot boot,
-            EventLog events, Clock clock, TransactionTemplate transaction) {
+    public SuperviseReviewers(ReviewerStore reviewers, ValidationStore validations, EndReview endReview, PinnedWorktrees worktrees, WorkerRuntime runtime,
+            MachineBoot boot, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.reviewers = reviewers;
         this.validations = validations;
         this.endReview = endReview;
+        this.worktrees = worktrees;
         this.runtime = runtime;
         this.boot = boot;
         this.events = events;
@@ -50,7 +52,13 @@ public class SuperviseReviewers {
     }
 
     public void supervise() {
+        endTheShadowsLeftUnderWay();
         transaction.execute(_ -> reviewers.reviewing()).forEach(this::supervised);
+    }
+
+    private void endTheShadowsLeftUnderWay() {
+        transaction.execute(_ -> reviewers.reviewingInShadow()).forEach(endReview::closeTheShadowReviewer);
+        transaction.execute(_ -> validations.underWayInShadow()).forEach(worktrees::discardTheShadow);
     }
 
     private void supervised(Reviewer reviewer) {

@@ -1130,7 +1130,7 @@ public final class TestHome {
     }
 
     public SuperviseReviewers superviseReviewers() {
-        return new SuperviseReviewers(reviewers, validations, endReview(), runtime, machineBoot(), events, clock, transaction);
+        return new SuperviseReviewers(reviewers, validations, endReview(), pinnedWorktrees(), runtime, machineBoot(), events, clock, transaction);
     }
 
     public ReportReview reportReview() {

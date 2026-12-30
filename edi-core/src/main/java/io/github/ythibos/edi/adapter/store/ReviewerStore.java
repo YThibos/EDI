@@ -24,12 +24,13 @@ import io.github.ythibos.edi.domain.worker.WorkerWindow;
 @Component
 public class ReviewerStore {
 
-    private static final String SELECT_REVIEWERS = """
+    private static final String REVIEWER_COLUMNS = """
             select validation_id, round, session_id, login, tmux_socket, server_pid, server_started_at, window_id, pane_pid, launched_at, boot_id,
                    rules_commit, transcript, limit_name, limit_resets_at, limit_parked_at, resumed_at, input_tokens, cache_read_tokens, cache_write_tokens,
                    output_tokens, refused_stops, reported_at, ended_at
-            from validation_reviewer
-            where exists (select 1 from validation where validation.id = validation_reviewer.validation_id and validation.role = 'record')\s""";
+            from validation_reviewer\s""";
+    private static final String SELECT_REVIEWERS = REVIEWER_COLUMNS
+            + "where exists (select 1 from validation where validation.id = validation_reviewer.validation_id and validation.role = 'record') ";
 
     private final JdbcClient store;
 
@@ -101,6 +102,15 @@ public class ReviewerStore {
 
     public List<Reviewer> reviewing() {
         return store.sql(SELECT_REVIEWERS + "and ended_at is null order by validation_id")
+                .query((row, _) -> reviewerOf(row))
+                .list();
+    }
+
+    public List<Reviewer> reviewingInShadow() {
+        return store.sql(REVIEWER_COLUMNS + """
+                        where ended_at is null
+                          and exists (select 1 from validation where validation.id = validation_reviewer.validation_id and validation.role = 'shadow')
+                        order by validation_id""")
                 .query((row, _) -> reviewerOf(row))
                 .list();
     }

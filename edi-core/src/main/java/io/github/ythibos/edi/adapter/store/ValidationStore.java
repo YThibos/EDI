@@ -3,6 +3,7 @@ package io.github.ythibos.edi.adapter.store;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -80,12 +81,24 @@ public class ValidationStore {
     }
 
     public List<ShadowValidation> inShadowOf(TaskId task) {
-        return store.sql("select id, head_commit, outcome from validation where role = :shadow and task_id = :task order by id")
+        return store.sql("select id, task_id, head_commit, outcome from validation where role = :shadow and task_id = :task order by id")
                 .param("shadow", IN_SHADOW)
                 .param("task", task.value())
-                .query((row, _) -> new ShadowValidation(new ValidationId(row.getLong("id")), row.getString("head_commit"),
-                        ValidationOutcome.named(row.getString("outcome"))))
+                .query((row, _) -> shadowOf(row))
                 .list();
+    }
+
+    public List<ShadowValidation> underWayInShadow() {
+        return store.sql("select id, task_id, head_commit, outcome from validation where role = :shadow and outcome in (:underWay) order by id")
+                .param("shadow", IN_SHADOW)
+                .param("underWay", Arrays.stream(ValidationOutcome.values()).filter(ValidationOutcome::isUnderWay).map(ValidationOutcome::words).toList())
+                .query((row, _) -> shadowOf(row))
+                .list();
+    }
+
+    private static ShadowValidation shadowOf(ResultSet row) throws SQLException {
+        return new ShadowValidation(new ValidationId(row.getLong("id")), new TaskId(row.getString("task_id")), row.getString("head_commit"),
+                ValidationOutcome.named(row.getString("outcome")));
     }
 
     public List<ValidationId> verifying() {
