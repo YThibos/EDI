@@ -14,11 +14,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 import io.github.ythibos.edi.adapter.process.ProgramFailure;
+import io.github.ythibos.edi.domain.primary.PromptId;
+import io.github.ythibos.edi.domain.primary.RecordedSource;
 import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.LimitStop;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
@@ -36,6 +40,12 @@ final class ClaudeTranscript {
     private static final String STOP_HOOK_SUMMARY = "stop_hook_summary";
     private static final String TURN_END = "turn_duration";
     private static final String UNKNOWN_ERROR = "unknown";
+    private static final String SCHEDULED_MARK = "scheduled";
+    private static final String SCHEDULED_ORIGIN = "scheduled";
+    private static final Set<String> TYPED_SOURCES = Set.of("typed", "queued");
+    private static final String HUMAN = "human";
+    private static final Pattern COMMAND_NAME = Pattern.compile("<command-name>\\s*([^<\\s]+)\\s*</command-name>");
+    private static final Pattern COMMAND_ARGUMENTS = Pattern.compile("<command-args>(.*?)</command-args>", Pattern.DOTALL);
 
     private final JsonMapper json;
 
@@ -89,6 +99,102 @@ final class ClaudeTranscript {
         } catch (IOException | UncheckedIOException unreadable) {
             throw new ProgramFailure("The transcript " + transcript + " cannot be read: " + unreadable.getMessage(), unreadable);
         }
+    }
+
+    RecordedSource sourceRecorded(Path transcript, PromptId prompt, String text) {
+        List<JsonNode> entries = prompt.isNamed() ? entriesNamed(transcript, prompt, text) : latestSayingTheSame(promptEntriesIn(tailOf(transcript)), text);
+        return entries.stream().map(ClaudeTranscript::sourceOf).reduce(RecordedSource::orTheMoreDoubtful).orElse(RecordedSource.NOT_RECORDED);
+    }
+
+    Optional<List<String>> scheduledPrompts(Path transcript) {
+        try (Stream<String> lines = Files.lines(transcript, StandardCharsets.UTF_8)) {
+            return Optional.of(lines.filter(line -> line.contains(SCHEDULED_MARK))
+                    .map(this::parsed)
+                    .flatMap(Optional::stream)
+                    .filter(ClaudeTranscript::isAPrompt)
+                    .filter(ClaudeTranscript::isScheduled)
+                    .map(ClaudeTranscript::promptTextOf)
+                    .distinct()
+                    .toList());
+        } catch (IOException | UncheckedIOException unreadable) {
+            return Optional.empty();
+        }
+    }
+
+    private List<JsonNode> entriesNamed(Path transcript, PromptId prompt, String text) {
+        try (Stream<String> lines = Files.lines(transcript, StandardCharsets.UTF_8)) {
+            return promptEntriesIn(lines.filter(line -> line.contains(prompt.value())))
+                    .stream()
+                    .filter(entry -> prompt.value().equals(entry.path("promptId").asString("")))
+                    .filter(entry -> says(entry, text))
+                    .toList();
+        } catch (IOException | UncheckedIOException unreadable) {
+            return List.of();
+        }
+    }
+
+    private List<JsonNode> promptEntriesIn(List<String> lines) {
+        return promptEntriesIn(lines.stream());
+    }
+
+    private List<JsonNode> promptEntriesIn(Stream<String> lines) {
+        return lines.map(this::parsed).flatMap(Optional::stream).filter(ClaudeTranscript::isAPrompt).filter(entry -> !isALineOfClaudeCodesOwn(entry)).toList();
+    }
+
+    private static List<JsonNode> latestSayingTheSame(List<JsonNode> entries, String text) {
+        return entries.stream().filter(entry -> says(entry, text)).reduce((earlier, later) -> later).stream().toList();
+    }
+
+    private static boolean says(JsonNode entry, String text) {
+        String words = text.strip();
+        return promptTextOf(entry).equals(words) || slashCommandOf(entry).equals(words);
+    }
+
+    private static String slashCommandOf(JsonNode entry) {
+        String text = promptTextOf(entry);
+        Matcher name = COMMAND_NAME.matcher(text);
+        if (!name.find()) {
+            return "";
+        }
+        Matcher arguments = COMMAND_ARGUMENTS.matcher(text);
+        String command = name.group(1).startsWith("/") ? name.group(1) : "/" + name.group(1);
+        return arguments.find() && !arguments.group(1).isBlank() ? command + " " + arguments.group(1).strip() : command;
+    }
+
+    private static boolean isAPrompt(JsonNode record) {
+        return record.path("type").asString("").equals("user") && !promptTextOf(record).isEmpty();
+    }
+
+    private static String promptTextOf(JsonNode record) {
+        return textOf(record.path("message").path("content")).strip();
+    }
+
+    private static RecordedSource sourceOf(JsonNode entry) {
+        if (isScheduled(entry)) {
+            return RecordedSource.SCHEDULED_TASK;
+        }
+        if (isTypedByAPerson(entry)) {
+            return RecordedSource.TYPED_BY_A_PERSON;
+        }
+        return namesAnOrigin(entry) ? RecordedSource.ANOTHER_SOURCE : RecordedSource.NOT_RECORDED;
+    }
+
+    private static boolean isALineOfClaudeCodesOwn(JsonNode entry) {
+        return entry.path("isMeta").asBoolean(false) && !namesAnOrigin(entry);
+    }
+
+    private static boolean isScheduled(JsonNode entry) {
+        return entry.path("turnOrigin").asString("").equals(SCHEDULED_ORIGIN) || entry.hasNonNull("scheduledTaskId") || entry.hasNonNull("wakeupSource");
+    }
+
+    private static boolean isTypedByAPerson(JsonNode entry) {
+        String source = entry.path("promptSource").asString("");
+        return TYPED_SOURCES.contains(source) || source.isEmpty() && entry.path("origin").path("kind").asString("").equals(HUMAN);
+    }
+
+    private static boolean namesAnOrigin(JsonNode entry) {
+        return !entry.path("promptSource").asString("").isEmpty() || !entry.path("turnOrigin").asString("").isEmpty()
+                || !entry.path("origin").path("kind").asString("").isEmpty();
     }
 
     private Optional<JsonNode> lastConversationalRecord(Path transcript) {

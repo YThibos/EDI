@@ -44,6 +44,7 @@ public record CaptainMessages(List<CaptainMessage> messages) {
     }
 
     private static CitedWords wholeOf(CaptainMessage message) {
+        requireTyped(message);
         if (message.holdsPastedContent()) {
             throw new Refusal(Rule.TYPED_WORDS, "Message " + message.number() + " holds pasted content, which is never the captain's word;"
                     + " cite one line the captain typed with --line.");
@@ -52,6 +53,7 @@ public record CaptainMessages(List<CaptainMessage> messages) {
     }
 
     private static CitedWords lineOf(CaptainMessage message, int number) {
+        requireTyped(message);
         MessageLine line = message.lines().stream()
                 .filter(candidate -> candidate.number() == number)
                 .findFirst()
@@ -65,11 +67,28 @@ public record CaptainMessages(List<CaptainMessage> messages) {
 
     private CitedWords matching(String words) {
         return messages.stream()
+                .filter(message -> !(message instanceof NotTypedMessage))
                 .flatMap(CaptainMessages::citableWordsOf)
                 .filter(saying(words))
                 .max(typedBeforeDialogAnswersThenLatest())
-                .orElseThrow(() -> new Refusal(Rule.TYPED_WORDS, "The captain did not type \"" + words.strip() + "\" in this session; cite their message with"
+                .orElseThrow(() -> refusalToCiteWords(words));
+    }
+
+    private Refusal refusalToCiteWords(String words) {
+        return messages.stream()
+                .filter(NotTypedMessage.class::isInstance)
+                .map(NotTypedMessage.class::cast)
+                .filter(message -> citableWordsOf(message).anyMatch(saying(words)))
+                .max(Comparator.comparingInt(NotTypedMessage::number))
+                .map(NotTypedMessage::refusalToCite)
+                .orElseGet(() -> new Refusal(Rule.TYPED_WORDS, "The captain did not type \"" + words.strip() + "\" in this session; cite their message with"
                         + " --message <n>, or one line of it with --line, as edi captain messages lists them."));
+    }
+
+    private static void requireTyped(CaptainMessage message) {
+        if (message instanceof NotTypedMessage notTyped) {
+            throw notTyped.refusalToCite();
+        }
     }
 
     private static Stream<CitedWords> citableWordsOf(CaptainMessage message) {

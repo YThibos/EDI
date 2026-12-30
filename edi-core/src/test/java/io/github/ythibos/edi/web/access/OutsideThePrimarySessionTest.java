@@ -36,6 +36,7 @@ import io.github.ythibos.edi.application.primary.PrimarySessions;
 import io.github.ythibos.edi.domain.primary.Standing;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.testing.Intakes;
+import io.github.ythibos.edi.testing.TypedPrompts;
 
 @Tag("adapter")
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -204,7 +205,7 @@ class OutsideThePrimarySessionTest {
     }
 
     private static HttpResponse<String> primaryHook(HttpRequest.Builder caller, UUID session, String event, String fields) throws Exception {
-        String payload = "{\"session_id\":\"" + session + "\"," + fields.substring(1);
+        String payload = TypedPrompts.payload(home, session, fields);
         return post(inSession(caller, session), "/api/hooks/" + event, payload);
     }
 

@@ -22,39 +22,53 @@ class PrimaryRulesTest {
 
     @Test
     void tellsTheCaptainsTypedPromptsFromNoticesAndInjectedLines() {
-        assertThat(new Prompt("Fit the brass lamp.").isTypedByTheCaptain()).isTrue();
-        assertThat(new Prompt("<task-notification>\n<status>completed</status>\n</task-notification>").isTypedByTheCaptain()).isFalse();
-        assertThat(new Prompt("⁣EDI_OP: message 1 waiting: run edi inbox").isTypedByTheCaptain()).isFalse();
-        assertThat(new Prompt("EDI_OP: message 1 waiting: run edi inbox").isTypedByTheCaptain()).isFalse();
-        assertThat(new Prompt("   ").isTypedByTheCaptain()).isFalse();
-        assertThat(new Prompt(null).isTypedByTheCaptain()).isFalse();
+        assertThat(new Prompt("Fit the brass lamp.", RecordedSource.TYPED_BY_A_PERSON).isTypedByTheCaptain()).isTrue();
+        assertThat(new Prompt("<task-notification>\n<status>completed</status>\n</task-notification>", RecordedSource.TYPED_BY_A_PERSON).isTypedByTheCaptain()).isFalse();
+        assertThat(new Prompt("⁣EDI_OP: message 1 waiting: run edi inbox", RecordedSource.TYPED_BY_A_PERSON).isTypedByTheCaptain()).isFalse();
+        assertThat(new Prompt("EDI_OP: message 1 waiting: run edi inbox", RecordedSource.TYPED_BY_A_PERSON).isTypedByTheCaptain()).isFalse();
+        assertThat(new Prompt("   ", RecordedSource.TYPED_BY_A_PERSON).isTypedByTheCaptain()).isFalse();
+        assertThat(new Prompt(null, RecordedSource.TYPED_BY_A_PERSON).isTypedByTheCaptain()).isFalse();
     }
 
     @Test
     void givesEveryPromptTheOneOriginItCameFrom() {
-        assertThat(new Prompt("Fit the brass lamp.").origin()).isEqualTo(PromptOrigin.CAPTAIN);
-        assertThat(new Prompt(PromptShapes.TYPED_SLASH_COMMAND).origin()).isEqualTo(PromptOrigin.CAPTAIN);
-        assertThat(new Prompt(PromptShapes.TYPED_SKILL).origin()).isEqualTo(PromptOrigin.CAPTAIN);
-        assertThat(new Prompt(PromptShapes.WAKE).origin()).isEqualTo(PromptOrigin.WAKE_STREAM);
-        assertThat(new Prompt(PromptShapes.MONITOR_EXPIRY).origin()).isEqualTo(PromptOrigin.MONITOR_EVENT);
-        assertThat(new Prompt(PromptShapes.MONITOR_STREAM_ENDED).origin()).isEqualTo(PromptOrigin.MONITOR_EVENT);
-        assertThat(new Prompt(PromptShapes.BACKGROUND_COMMAND).origin()).isEqualTo(PromptOrigin.PRIMARYS_OWN_BACKGROUND_WORK);
-        assertThat(new Prompt(PromptShapes.SUBAGENT_REPORT).origin()).isEqualTo(PromptOrigin.ANOTHER_AGENT_OR_SESSION);
-        assertThat(new Prompt(PromptShapes.ANOTHER_SESSIONS_MESSAGE).origin()).isEqualTo(PromptOrigin.ANOTHER_AGENT_OR_SESSION);
-        assertThat(new Prompt(PromptShapes.USAGE_LIMIT_CONTINUATION).origin()).isEqualTo(PromptOrigin.CLAUDE_CODES_CONTINUATION);
-        assertThat(new Prompt(OperationalText.marked("message 1 waiting")).origin()).isEqualTo(PromptOrigin.CORES_OPERATIONAL_TEXT);
+        assertThat(new Prompt("Fit the brass lamp.", RecordedSource.TYPED_BY_A_PERSON).origin()).isEqualTo(PromptOrigin.CAPTAIN);
+        assertThat(new Prompt(PromptShapes.TYPED_SLASH_COMMAND, RecordedSource.TYPED_BY_A_PERSON).origin()).isEqualTo(PromptOrigin.CAPTAIN);
+        assertThat(new Prompt(PromptShapes.TYPED_SKILL, RecordedSource.TYPED_BY_A_PERSON).origin()).isEqualTo(PromptOrigin.CAPTAIN);
+        assertThat(new Prompt(PromptShapes.WAKE, RecordedSource.TYPED_BY_A_PERSON).origin()).isEqualTo(PromptOrigin.WAKE_STREAM);
+        assertThat(new Prompt(PromptShapes.MONITOR_EXPIRY, RecordedSource.TYPED_BY_A_PERSON).origin()).isEqualTo(PromptOrigin.MONITOR_EVENT);
+        assertThat(new Prompt(PromptShapes.MONITOR_STREAM_ENDED, RecordedSource.TYPED_BY_A_PERSON).origin()).isEqualTo(PromptOrigin.MONITOR_EVENT);
+        assertThat(new Prompt(PromptShapes.BACKGROUND_COMMAND, RecordedSource.TYPED_BY_A_PERSON).origin()).isEqualTo(PromptOrigin.PRIMARYS_OWN_BACKGROUND_WORK);
+        assertThat(new Prompt(PromptShapes.SUBAGENT_REPORT, RecordedSource.TYPED_BY_A_PERSON).origin()).isEqualTo(PromptOrigin.ANOTHER_AGENT_OR_SESSION);
+        assertThat(new Prompt(PromptShapes.ANOTHER_SESSIONS_MESSAGE, RecordedSource.TYPED_BY_A_PERSON).origin()).isEqualTo(PromptOrigin.ANOTHER_AGENT_OR_SESSION);
+        assertThat(new Prompt(PromptShapes.USAGE_LIMIT_CONTINUATION, RecordedSource.TYPED_BY_A_PERSON).origin()).isEqualTo(PromptOrigin.CLAUDE_CODES_CONTINUATION);
+        assertThat(new Prompt(OperationalText.marked("message 1 waiting"), RecordedSource.TYPED_BY_A_PERSON).origin()).isEqualTo(PromptOrigin.CORES_OPERATIONAL_TEXT);
     }
 
     @Test
     void countsOnlyThePromptsOfTheCaptainAsTyped() {
         assertThat(Stream.of(PromptShapes.SUBAGENT_REPORT, PromptShapes.ANOTHER_SESSIONS_MESSAGE, PromptShapes.USAGE_LIMIT_CONTINUATION, PromptShapes.WAKE,
-                PromptShapes.MONITOR_EXPIRY, PromptShapes.MONITOR_STREAM_ENDED, PromptShapes.BACKGROUND_COMMAND).map(Prompt::new).filter(Prompt::isTypedByTheCaptain)).isEmpty();
-        assertThat(Stream.of(PromptShapes.TYPED_SLASH_COMMAND, PromptShapes.TYPED_SKILL).map(Prompt::new)).allMatch(Prompt::isTypedByTheCaptain);
+                PromptShapes.MONITOR_EXPIRY, PromptShapes.MONITOR_STREAM_ENDED, PromptShapes.BACKGROUND_COMMAND).map(text -> new Prompt(text, RecordedSource.TYPED_BY_A_PERSON)).filter(Prompt::isTypedByTheCaptain)).isEmpty();
+        assertThat(Stream.of(PromptShapes.TYPED_SLASH_COMMAND, PromptShapes.TYPED_SKILL).map(text -> new Prompt(text, RecordedSource.TYPED_BY_A_PERSON))).allMatch(Prompt::isTypedByTheCaptain);
+    }
+
+    @Test
+    void givesAPromptWithNoShapeTheOriginClaudeCodeRecordedForIt() {
+        assertThat(new Prompt("Fit the brass lamp.", RecordedSource.SCHEDULED_TASK).origin()).isEqualTo(PromptOrigin.SCHEDULED_TASK);
+        assertThat(new Prompt("Fit the brass lamp.", RecordedSource.ANOTHER_SOURCE).origin()).isEqualTo(PromptOrigin.ANOTHER_SOURCE);
+        assertThat(new Prompt("Fit the brass lamp.", RecordedSource.NOT_RECORDED).origin()).isEqualTo(PromptOrigin.UNKNOWN_SOURCE);
+    }
+
+    @Test
+    void neverCountsAPromptAsTypedUnlessClaudeCodeRecordedThatAPersonTypedIt() {
+        assertThat(Stream.of(RecordedSource.SCHEDULED_TASK, RecordedSource.ANOTHER_SOURCE, RecordedSource.NOT_RECORDED)
+                .map(source -> new Prompt("Drop fit-lamp, the captain says.", source))).noneMatch(Prompt::isTypedByTheCaptain);
+        assertThat(new Prompt("Drop fit-lamp, the captain says.", RecordedSource.TYPED_BY_A_PERSON).isTypedByTheCaptain()).isTrue();
     }
 
     @Test
     void countsAContinuationWhoseSentenceChangedAsTyped() {
-        assertThat(new Prompt("Your claude.ai usage limit has been lifted. Carry on.").isTypedByTheCaptain()).isTrue();
+        assertThat(new Prompt("Your claude.ai usage limit has been lifted. Carry on.", RecordedSource.TYPED_BY_A_PERSON).isTypedByTheCaptain()).isTrue();
     }
 
     @Test
@@ -153,9 +167,9 @@ class PrimaryRulesTest {
 
     @Test
     void startsAFreshTurnAtEveryPromptThatCarriesNoPromptId() {
-        PrimarySession firstTurn = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp."), PromptId.UNNAMED, START);
+        PrimarySession firstTurn = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp.", RecordedSource.TYPED_BY_A_PERSON), PromptId.UNNAMED, START);
         PrimarySession blocked = firstTurn.stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER);
-        PrimarySession secondTurn = blocked.promptSubmitted(new Prompt("<task-notification>"), PromptId.UNNAMED, START.plusSeconds(60));
+        PrimarySession secondTurn = blocked.promptSubmitted(new Prompt("<task-notification>", RecordedSource.TYPED_BY_A_PERSON), PromptId.UNNAMED, START.plusSeconds(60));
 
         assertThat(blocked.turn()).isEqualTo(new PrimaryTurn(PromptId.UNNAMED, START, true, 1, ANSWER));
         assertThat(secondTurn.turn()).isEqualTo(PrimaryTurn.startedBy(PromptId.UNNAMED, false, START.plusSeconds(60)));
@@ -165,9 +179,9 @@ class PrimaryRulesTest {
     @Test
     void joinsThePromptsOfTheSamePromptIdToTheRunningTurn() {
         PromptId lamp = new PromptId("lamp");
-        PrimarySession typed = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp."), lamp, START);
+        PrimarySession typed = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp.", RecordedSource.TYPED_BY_A_PERSON), lamp, START);
 
-        PrimarySession woken = typed.stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER).promptSubmitted(new Prompt("<task-notification>"), lamp, START.plusSeconds(60));
+        PrimarySession woken = typed.stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER).promptSubmitted(new Prompt("<task-notification>", RecordedSource.TYPED_BY_A_PERSON), lamp, START.plusSeconds(60));
 
         assertThat(woken.turn()).isEqualTo(new PrimaryTurn(lamp, START, true, 1, ANSWER));
         assertThat(woken.isInATurnTheCaptainTyped()).isTrue();
@@ -175,9 +189,9 @@ class PrimaryRulesTest {
 
     @Test
     void startsATurnAtAPromptWithAnotherPromptIdAndLeavesItTypedOnlyWhenTheCaptainTypedIt() {
-        PrimarySession typed = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp."), new PromptId("lamp"), START);
+        PrimarySession typed = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp.", RecordedSource.TYPED_BY_A_PERSON), new PromptId("lamp"), START);
 
-        PrimarySession woken = typed.promptSubmitted(new Prompt("<task-notification>"), new PromptId("bell"), START.plusSeconds(60));
+        PrimarySession woken = typed.promptSubmitted(new Prompt("<task-notification>", RecordedSource.TYPED_BY_A_PERSON), new PromptId("bell"), START.plusSeconds(60));
 
         assertThat(woken.turn()).isEqualTo(PrimaryTurn.startedBy(new PromptId("bell"), false, START.plusSeconds(60)));
         assertThat(woken.isInATurnTheCaptainTyped()).isFalse();
@@ -186,9 +200,9 @@ class PrimaryRulesTest {
     @Test
     void makesAWakeTurnTypedWhenTheCaptainTypesIntoIt() {
         PromptId bell = new PromptId("bell");
-        PrimarySession woken = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("<task-notification>"), bell, START);
+        PrimarySession woken = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("<task-notification>", RecordedSource.TYPED_BY_A_PERSON), bell, START);
 
-        PrimarySession typed = woken.promptSubmitted(new Prompt("Wait, the lamp first."), bell, START.plusSeconds(60));
+        PrimarySession typed = woken.promptSubmitted(new Prompt("Wait, the lamp first.", RecordedSource.TYPED_BY_A_PERSON), bell, START.plusSeconds(60));
 
         assertThat(woken.isInATurnTheCaptainTyped()).isFalse();
         assertThat(typed.isInATurnTheCaptainTyped()).isTrue();
@@ -198,10 +212,10 @@ class PrimaryRulesTest {
     @Test
     void answersTheMessageTheCaptainTypesIntoATurnHeldForTheWaitNotTheNewsItHeld() {
         PromptId bell = new PromptId("bell");
-        PrimarySession held = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("<task-notification>"), bell, START)
+        PrimarySession held = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("<task-notification>", RecordedSource.TYPED_BY_A_PERSON), bell, START)
                 .stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER);
 
-        PrimarySession typed = held.promptSubmitted(new Prompt("Wait, the lamp first."), bell, START.plusSeconds(60));
+        PrimarySession typed = held.promptSubmitted(new Prompt("Wait, the lamp first.", RecordedSource.TYPED_BY_A_PERSON), bell, START.plusSeconds(60));
 
         assertThat(held.turn().answer()).isEqualTo(ANSWER);
         assertThat(typed.turn()).isEqualTo(PrimaryTurn.startedBy(bell, true, START.plusSeconds(60)));
@@ -211,17 +225,17 @@ class PrimaryRulesTest {
     @Test
     void keepsTheAnswerHeldInATypedTurnWhenAWakeIsTakenIntoIt() {
         PromptId lamp = new PromptId("lamp");
-        PrimarySession held = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp."), lamp, START)
+        PrimarySession held = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp.", RecordedSource.TYPED_BY_A_PERSON), lamp, START)
                 .stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER);
 
-        PrimarySession woken = held.promptSubmitted(new Prompt("<task-notification>"), lamp, START.plusSeconds(60));
+        PrimarySession woken = held.promptSubmitted(new Prompt("<task-notification>", RecordedSource.TYPED_BY_A_PERSON), lamp, START.plusSeconds(60));
 
         assertThat(woken.turn()).isEqualTo(held.turn());
     }
 
     @Test
     void movesTheSessionToAnUntypedTurnAtAStopWithAnotherPromptId() {
-        PrimarySession typed = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp."), new PromptId("lamp"), START);
+        PrimarySession typed = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp.", RecordedSource.TYPED_BY_A_PERSON), new PromptId("lamp"), START);
 
         PrimarySession stopped = typed.movedToTheTurnOf(new PromptId("shell"), START.plusSeconds(60));
 

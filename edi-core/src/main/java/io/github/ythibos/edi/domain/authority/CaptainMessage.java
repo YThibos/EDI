@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-public sealed interface CaptainMessage permits TypedMessage, DialogAnswer {
+public sealed interface CaptainMessage permits TypedMessage, DialogAnswer, NotTypedMessage {
 
     UUID session();
 

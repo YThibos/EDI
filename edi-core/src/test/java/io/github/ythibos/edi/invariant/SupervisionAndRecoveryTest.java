@@ -279,7 +279,7 @@ class SupervisionAndRecoveryTest {
         private static CallingSession captainSays(TestHome home, String words, String task) {
             UUID session = UUID.randomUUID();
             home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-            home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, words);
+            home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, words, null);
             CallingSession calling = new CallingSession(session);
             home.captainsWord().record(calling, new Citation.Verbatim(words), TaskReference.parse(task), null, null, Actor.PRIMARY);
             return calling;

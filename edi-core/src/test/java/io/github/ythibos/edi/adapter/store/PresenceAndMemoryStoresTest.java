@@ -63,7 +63,7 @@ class PresenceAndMemoryStoresTest {
                 TestHome.START.plusSeconds(60));
         TypedMessage elsewhere = home.captainMessages().recordTyped(other, "Fit the door.", TestHome.START);
         Authorisation word = new Authorisation(session, new TaskId("fit-lamp"), null, null, "Drop the lamp.", TestHome.START);
-        home.captainWords().save(word);
+        home.captainWords().save(word, 1);
 
         assertThat(home.captainMessages().sentIn(session).messages()).containsExactly(typed, chosen);
         assertThat(List.of(typed.number(), chosen.number(), elsewhere.number())).containsExactly(1, 2, 1);
