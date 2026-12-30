@@ -282,7 +282,8 @@ Read from `claude --help` on Claude Code 2.1.334 on WSL2 Ubuntu 24.04, 02/12/202
 ## A turn and its prompt id, on 2.1.358
 
 Observed with Claude Code 2.1.358 on WSL2 Ubuntu 24.04, 30/12/2026, for the primary's turns ([speaking-finished-replies](../decisions/speaking-finished-replies.md), [wakes-and-turn-end](../decisions/wakes-and-turn-end.md)).
-A headless session (`claude -p --input-format stream-json`, `claude-haiku-5-5`) with its hooks posting to a built core in a throwaway EDI home covered each case; its payload records hold no reply or message text, and sit outside the repository with the research of EDI-505.
+The five cases below come from a headless session (`claude -p --input-format stream-json`, `claude-haiku-5-5`) with a hook that wrote every payload to a file, run for the research of EDI-505; its payloads hold the prompts and replies, so they stay outside the repository.
+A second run, with the hooks posting to a built core in a throwaway EDI home, covered the first two cases and showed the core joining a monitor event to the typed turn by its `prompt_id`; the core's hooks do not include `Interrupt`, so the last case rests on the first run alone.
 
 | Case | What Claude Code called |
 |---|---|
