@@ -106,13 +106,13 @@ public class ReviewerStore {
                 .list();
     }
 
-    public List<Reviewer> reviewingInShadow() {
+    public Optional<Reviewer> reviewingInShadowOf(ValidationId validation) {
         return store.sql(REVIEWER_COLUMNS + """
-                        where ended_at is null
-                          and exists (select 1 from validation where validation.id = validation_reviewer.validation_id and validation.role = 'shadow')
-                        order by validation_id""")
+                        where validation_id = :validation and ended_at is null
+                          and exists (select 1 from validation where validation.id = validation_reviewer.validation_id and validation.role = 'shadow')""")
+                .param("validation", validation.value())
                 .query((row, _) -> reviewerOf(row))
-                .list();
+                .optional();
     }
 
     public Optional<Reviewer> reviewingWithToken(String tokenDigest) {

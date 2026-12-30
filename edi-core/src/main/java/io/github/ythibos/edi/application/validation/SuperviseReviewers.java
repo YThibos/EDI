@@ -2,7 +2,11 @@ package io.github.ythibos.edi.application.validation;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -17,7 +21,9 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerResumed;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.ShadowValidation;
 import io.github.ythibos.edi.domain.validation.Validation;
+import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.worker.Keystroke;
 import io.github.ythibos.edi.domain.worker.LimitStop;
 import io.github.ythibos.edi.domain.worker.PaneState;
@@ -27,6 +33,7 @@ public class SuperviseReviewers {
 
     static final String RESUME = OperationalText.typed("Continue the review from where you stopped, and report it with edi review report");
     static final String SESSION_LOST = "the reviewer's session ended before it reported";
+    private static final Logger LOG = LoggerFactory.getLogger(SuperviseReviewers.class);
 
     private final ReviewerStore reviewers;
     private final ValidationStore validations;
@@ -37,6 +44,7 @@ public class SuperviseReviewers {
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
+    private final Set<ValidationId> shadowsEnded = ConcurrentHashMap.newKeySet();
 
     public SuperviseReviewers(ReviewerStore reviewers, ValidationStore validations, EndReview endReview, PinnedWorktrees worktrees, WorkerRuntime runtime,
             MachineBoot boot, EventLog events, Clock clock, TransactionTemplate transaction) {
@@ -52,12 +60,20 @@ public class SuperviseReviewers {
     }
 
     public void endTheShadowsLeftUnderWay() {
-        transaction.execute(_ -> reviewers.reviewingInShadow()).forEach(endReview::closeTheShadowReviewer);
-        transaction.execute(_ -> validations.underWayInShadow()).forEach(worktrees::discardTheShadow);
+        transaction.execute(_ -> validations.underWayInShadow()).stream().filter(shadow -> shadowsEnded.add(shadow.id())).forEach(this::endTheShadow);
     }
 
     public void supervise() {
         transaction.execute(_ -> reviewers.reviewing()).forEach(this::supervised);
+    }
+
+    private void endTheShadow(ShadowValidation shadow) {
+        try {
+            transaction.execute(_ -> reviewers.reviewingInShadowOf(shadow.id())).ifPresent(endReview::closeTheShadowReviewer);
+            worktrees.discardTheShadow(shadow);
+        } catch (RuntimeException failed) {
+            LOG.warn("Shadow validation {} could not be ended, and the next start of the core tries again: {}", shadow.id().value(), failed.getMessage());
+        }
     }
 
     private void supervised(Reviewer reviewer) {
