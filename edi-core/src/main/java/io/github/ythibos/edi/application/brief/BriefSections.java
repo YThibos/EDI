@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import io.github.ythibos.edi.domain.delivery.AdditionsStatement;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.mechanical.ExpectedChange;
@@ -21,6 +22,13 @@ final class BriefSections {
             + " \"briefs\", which names a worker's instructions, and never carries an internal decision or question code such as D103 or Q10 A:"
             + " write \"developer\" instead, say what the change does instead of naming a brief, and say a question and its answer in plain"
             + " words; the publish check refuses all three.";
+
+    private static final String NOTHING_BEYOND_THE_ITEM = "- Nothing a person would see or use beyond the item, such as a command, an option, a"
+            + " setting, a page, a wording or a default, is built before you ask it with `needs-decision` and it is answered: build the item"
+            + " meanwhile without stopping, leave out an addition still unanswered at your done, and make every technical choice yourself.";
+
+    private static final String WHAT_WAS_ADDED = "`## " + AdditionsStatement.HEADING + "` the single line `" + AdditionsStatement.NOTHING_ADDED_LINE
+            + "` or one line `" + AdditionsStatement.ADDITION_FORM + "` per addition, naming the answered decision that allowed it";
 
     private static final String STEPS_STAND_ON_THEIR_OWN = "Each step opens with `" + StepKind.TEST.marker() + "` when the captain checks something or `"
             + StepKind.DO.marker() + "` when the captain acts, and stands on its own, since EDI refuses the done otherwise: four words or more outside code"
@@ -66,6 +74,10 @@ final class BriefSections {
         }
         String bullets = rules.stream().map(rule -> "- " + rule).collect(Collectors.joining("\n"));
         return facts.project().craftRules() ? bullets + "\n\n" + craftRulesBlock(facts) : bullets;
+    }
+
+    static String additions(BriefFacts facts) {
+        return isAShip(facts) ? NOTHING_BEYOND_THE_ITEM : "";
     }
 
     static String largeBuilds(BriefFacts facts) {
@@ -252,8 +264,8 @@ final class BriefSections {
             case DRAFT_REVIEW -> "Your last validation passed at your last commit and EDI marked its merge request ready for review, and `" + facts.reportPath()
                     + "` holds a short delivery note.\n"
                     + "In that note, put the steps that remain after the merge under `## " + DeliveryNote.AFTER_THE_MERGE_HEADING
-                    + "`, one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "` when there is none; EDI refuses a done"
-                    + " without that section, and lists each step to the captain when the merge is recorded.\n"
+                    + "`, one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "` when there is none, and under "
+                    + WHAT_WAS_ADDED + "; EDI refuses a done without either section, and lists each step to the captain when the merge is recorded.\n"
                     + STEPS_STAND_ON_THEIR_OWN + "\n"
                     + openStepsBeside(facts)
                     + "Put any order the merge must keep under `## Merge order`; the sitrep page shows it with the review.\n"
@@ -262,9 +274,9 @@ final class BriefSections {
                     + "` is open, as a draft or ready for review, or merged, at your last commit, while no validation of it runs, "
                     + "and the branch adds no `-SNAPSHOT` version.";
             case LOCAL_BRANCH, LOCAL_APPLY -> "Your last commit is on `" + facts.dispatch().branch() + "`, the project's tests pass, and `"
-                    + facts.reportPath() + "` holds a short delivery note.\n"
+                    + facts.reportPath() + "` holds a short delivery note that puts under " + WHAT_WAS_ADDED + ", or EDI refuses the done.\n"
                     + "Then run `edi status done -- <the head commit>`.";
-            case REPORT -> "`" + facts.reportPath() + "` records each change and the check that verified it.\n"
+            case REPORT -> "`" + facts.reportPath() + "` records each change and the check that verified it, and under " + WHAT_WAS_ADDED + ".\n"
                     + "Then run `edi status done -- <a one-line summary>`.\n"
                     + "EDI accepts it only when the report exists and the copy holds no commit or change beyond `origin/" + facts.base()
                     + "`, and then retires the task.";

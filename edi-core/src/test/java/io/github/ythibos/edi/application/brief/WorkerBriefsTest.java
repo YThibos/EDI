@@ -14,11 +14,18 @@ import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
+import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.testing.BriefFixtures;
 
 class WorkerBriefsTest {
 
+    private static final String NOTHING_BEYOND_THE_ITEM = "- Nothing a person would see or use beyond the item, such as a command, an option, a"
+            + " setting, a page, a wording or a default, is built before you ask it with `needs-decision` and it is answered: build the item"
+            + " meanwhile without stopping, leave out an addition still unanswered at your done, and make every technical choice yourself.\n";
+    private static final String WHAT_WAS_ADDED = "`## Added beyond the item` the single line `Nothing.` or one line `- D<n>: <what a person sees or uses>`"
+            + " per addition, naming the answered decision that allowed it";
+    private static final int LINES_OF_A_SHIP_BRIEF_BEFORE_THE_RULE_ON_ADDITIONS = 114;
     private static final String PLAN = "Follow the plan that research task `plan-lamp` settled; its report follows verbatim.\n\n1. Fit the brass lamp.";
 
     private final WorkerBriefs briefs = new WorkerBriefs();
@@ -162,10 +169,38 @@ class WorkerBriefsTest {
     }
 
     @Test
-    void asksADraftReviewShipForItsAfterTheMergeSectionAsNumberedStepsOrTheSingleNothingLine() {
+    void asksADraftReviewShipForItsAfterTheMergeSectionAndWhatItAddedBeyondTheItemInOneSentence() {
         assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains("In that note, put the steps that remain after the merge under `## After the merge`,"
-                + " one numbered step per line, or the single line `Nothing.` when there is none; EDI refuses a done without that section,"
-                + " and lists each step to the captain when the merge is recorded.\n");
+                + " one numbered step per line, or the single line `Nothing.` when there is none, and under " + WHAT_WAS_ADDED + "; EDI refuses a done"
+                + " without either section, and lists each step to the captain when the merge is recorded.\n");
+    }
+
+    @Test
+    void asksEveryOtherShipForWhatItAddedBeyondTheItemInTheSentenceThatNamesItsNote() {
+        String report = "`/home/developer/.edi/data/tasks/fit-lamp/report.md`";
+
+        assertThat(briefs.briefFor(BriefFixtures.shipBuildingANativeImage(DeliveryMode.LOCAL_BRANCH)))
+                .contains("the project's tests pass, and " + report + " holds a short delivery note that puts under " + WHAT_WAS_ADDED
+                        + ", or EDI refuses the done.\n");
+        assertThat(briefs.briefFor(BriefFixtures.shipBuildingANativeImage(DeliveryMode.REPORT)))
+                .contains("## Definition of done\n\n" + report + " records each change and the check that verified it, and under " + WHAT_WAS_ADDED + ".\n");
+    }
+
+    @Test
+    void givesEveryShipTheRuleOnAdditionsAsOneBulletUnderItsHardRulesAndAScoutNone() {
+        assertThat(BriefFixtures.everyKindOfBrief().filter(WorkerBriefsTest::isAShip).map(briefs::briefFor))
+                .hasSize(3)
+                .allSatisfy(brief -> assertThat(brief).contains("never force-push, and never merge into one.\n" + NOTHING_BEYOND_THE_ITEM));
+        assertThat(briefs.briefFor(BriefFixtures.scout())).doesNotContain("beyond the item");
+    }
+
+    @Test
+    void growsTheFixedTextOfAShipsBriefByTheOneLineOfTheRuleOnAdditionsWithinTheLimitOf120() {
+        String brief = briefs.briefFor(BriefFixtures.largestShip("Fit the lamp.", "Fit it in the hall."));
+
+        assertThat(brief.lines().count()).isEqualTo(LINES_OF_A_SHIP_BRIEF_BEFORE_THE_RULE_ON_ADDITIONS + 1L).isLessThanOrEqualTo(120);
+        assertThatThrownBy(() -> briefs.requireWithinItsLength(BriefFixtures.largestShip("Fit the lamp.", buildInstructions(121 - brief.lines().count() + 1))))
+                .isInstanceOf(Refusal.class).hasMessageContaining("would run to 121 lines, over the 120 a brief holds");
     }
 
     @Test
@@ -260,11 +295,15 @@ class WorkerBriefsTest {
                 .isInstanceOf(Refusal.class).hasMessageContaining("its longest section is Spec, at 205 lines");
     }
 
+    private static boolean isAShip(BriefFacts facts) {
+        return facts.task().intake().kind() == TaskKind.SHIP;
+    }
+
     private int specLinesThatFillTheBudget() {
         return 120 - (int) briefs.briefFor(BriefFixtures.shipFollowing(null, buildInstructions(1), false)).lines().count() + 1;
     }
 
-    private static String buildInstructions(int lines) {
-        return "Build instruction.\n".repeat(lines).strip();
+    private static String buildInstructions(long lines) {
+        return "Build instruction.\n".repeat((int) lines).strip();
     }
 }

@@ -41,6 +41,7 @@ public enum Rule {
             + " keeps edi up, edi health, edi down and the reads."),
     WORKER_TOKEN_FILE(RuleArea.ACCESS, "A worker's window calls the core with its own token, never the home token."),
     REQUEST_VALID(RuleArea.REQUEST, "A request to the core carries every value it needs, well formed."),
+    ANSWER_WRITTEN(RuleArea.REQUEST, "Every answer of the core is written whole, and one it cannot write is recorded and shown in the sitrep, never only logged."),
     CAPTAINS_WORD(RuleArea.AUTHORITY, "Destructive and irreversible acts wait for the captain's word (I-06)."),
     TYPED_WORDS(RuleArea.AUTHORITY, "Only words the captain typed in a known primary session count as the captain's word."),
     TASK_STAGE(RuleArea.TASK, "A task moves only along the stages its kind allows."),

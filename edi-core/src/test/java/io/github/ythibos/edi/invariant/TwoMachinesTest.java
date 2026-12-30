@@ -370,7 +370,7 @@ class TwoMachinesTest {
 
     private static String captainReportOf(TestHome home) {
         return PresenterFixtures.captainReportPresenter().text(new CaptainReport(home.fleetSnapshot().snapshot(), ReportWidth.standard(),
-                Presence.presentSince(TestHome.START), null, null));
+                Presence.presentSince(TestHome.START), null, null, null));
     }
 
     private static TestHome homeWithTheDenyList(Path directory) throws IOException {

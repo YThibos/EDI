@@ -6,10 +6,10 @@ import java.util.List;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.worker.WorkerDetail;
-import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.WorkerWords;
+import io.github.ythibos.edi.domain.validation.RunOfRecord;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.web.text.Moments;
 import io.github.ythibos.edi.web.text.TextPresenter;

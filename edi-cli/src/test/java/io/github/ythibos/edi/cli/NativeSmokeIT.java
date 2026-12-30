@@ -14,6 +14,9 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +41,8 @@ import io.github.ythibos.edi.testing.Patience;
 import io.github.ythibos.edi.testing.StandInScripts;
 import io.github.ythibos.edi.testing.TestProcesses;
 import jdk.jfr.consumer.RecordingFile;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Isolated
 @DisplayName("AT-44 the native core starts on a fresh store, answers its health and passes the command's contract")
@@ -46,6 +51,7 @@ class NativeSmokeIT {
     private static final RoundTripBudget ROUND_TRIP_BUDGET = new RoundTripBudget(200);
     private static final RoundTripBudget PROOF_BUDGET = new RoundTripBudget(50);
     private static final Duration MACHINE_SLOWDOWN = Duration.ofMillis(60);
+    private static final JsonMapper JSON = new JsonMapper();
     private static final Pattern ADDED_TASK_ID = Pattern.compile("\"added\":\\{\"id\":\"([^\"]+)\"");
     private static final String REGISTRY = """
             projects:
@@ -55,7 +61,14 @@ class NativeSmokeIT {
                 base: main
                 delivery: local-branch
                 captainCheckout: %s
+              - name: beacon
+                tracker: { kind: edi, projectKey: BCN }
+                base: main
+                validation: edi
             """;
+    private static final String VALIDATION = """
+            insert into validation (id, task_id, head_commit, target_branch, base_commit, intent, role, outcome, started_at)
+            values (4770, 'native-validation', 'feedface', 'main', 'cafebabe', 'Fit the native lamp.', 'record', 'failed', '2026-12-30T09:00:00Z')""";
     private static final String MACHINE_PROFILE = """
             workers:
               models:
@@ -68,6 +81,9 @@ class NativeSmokeIT {
                 default: { configDirectory: %s }
             speech:
               device: cuda
+            exchange:
+              clone: %s
+              ownBranch: laptop
             """;
     private static final String FIRST_RUN_FINISHED = "{\"hasCompletedOnboarding\": true}";
     private static final String STUB_SPEC = """
@@ -75,6 +91,7 @@ class NativeSmokeIT {
             stub-run: printf '{"cwd":"%s","context_window":{"used_percentage":84}}' "$PWD" | edi statusline
             stub-run: printf 'stub\\n' > stub.txt && git add stub.txt && git -c user.name=Stub -c user.email=stub@example.org commit -q -m 'HRN-7 Add the stub file'
             stub-run: pkill -f a-pattern-the-guard-refuses
+            stub-run: printf '## Added beyond the item\\n\\nNothing.\\n' > ../../../tasks/native-worker/report.md
             stub-run: edi status done -- the stub worker finished
             """;
     private static final String WORKER_SOCKET = "edi-smoke-" + UUID.randomUUID();
@@ -92,11 +109,13 @@ class NativeSmokeIT {
     static void startTheNativeCore() throws Exception {
         Files.createDirectories(home.resolve("config"));
         Files.writeString(home.resolve("config/projects.yaml"), REGISTRY.formatted(home.resolve("checkouts/harness")));
-        Files.writeString(home.resolve("config/machine.yaml"), MACHINE_PROFILE.formatted(claudeLogin()));
+        Files.writeString(home.resolve("config/machine.yaml"), MACHINE_PROFILE.formatted(claudeLogin(), home.resolve("exchange")));
         Files.writeString(claudeLogin().resolve(".claude.json"), FIRST_RUN_FINISHED);
         Files.copy(Path.of(System.getProperty("edi.repository.root"), "examples/edi-home/config/dispatch-rules.json"),
                 home.resolve("config/dispatch-rules.json"));
         cloneAProjectInto(home.resolve("projects/harness"));
+        git(home, "clone", "--quiet", home.resolve("upstream/harness").toString(), home.resolve("projects/beacon").toString());
+        cloneAnExchangeInto(home.resolve("exchange"));
         git(home, "clone", "--quiet", home.resolve("upstream/harness").toString(), home.resolve("checkouts/harness").toString());
         ProcessBuilder launch = new ProcessBuilder(binary("edi.core.binary").toString(),
                 "--edi.workers.socket=" + WORKER_SOCKET,
@@ -304,6 +323,29 @@ class NativeSmokeIT {
         assertThat(added.exitCode()).isZero();
         assertThat(addedTask.find()).as(added.output()).isTrue();
         assertThat(edi("", "task", "show", addedTask.group(1), "--json").output()).contains("\"workKey\":\"HRN-4\"", "\"title\":\"Native beacon\"");
+    }
+
+    @Test
+    void theCommandShowsInJsonATasksRunOfRecordOfEachKind() throws Exception {
+        edi("", "task", "add", "--kind", "ship", "--project", "beacon", "--id", "native-validation", "--title", "Native validation", "--key", "BCN-1");
+        JsonNode beforeItsValidation = runOfRecordOf("native-validation");
+        recordInTheStore(VALIDATION);
+        JsonNode validation = runOfRecordOf("native-validation");
+
+        assertThat(beforeItsValidation.path("task").asString()).isEqualTo("native-validation");
+        assertThat(validation.path("head").asString()).isEqualTo("feedface");
+        assertThat(validation.path("target").asString()).isEqualTo("main");
+    }
+
+    @Test
+    void theCommandShowsInJsonAnExchangeWithNoUnreadMessage() throws Exception {
+        CommandRun shown = edi("", "exchange", "--json");
+
+        assertThat(shown.exitCode()).as(shown.output()).isZero();
+        JsonNode unread = JSON.readTree(shown.output());
+        assertThat(unread.path("own").toString()).contains("laptop");
+        assertThat(unread.path("messages").isArray()).isTrue();
+        assertThat(unread.path("messages")).isEmpty();
     }
 
     @Test
@@ -625,6 +667,28 @@ class NativeSmokeIT {
         git(upstream, "commit", "--quiet", "--message", "Start harness");
         Files.createDirectories(clone.getParent());
         git(clone.getParent(), "clone", "--quiet", upstream.toString(), clone.toString());
+    }
+
+    private static void cloneAnExchangeInto(Path clone) throws Exception {
+        Path upstream = Files.createDirectories(home.resolve("upstream/exchange"));
+        git(upstream, "init", "--quiet", "--initial-branch=main");
+        git(upstream, "commit", "--quiet", "--allow-empty", "--message", "Start the exchange");
+        git(home, "clone", "--quiet", upstream.toString(), clone.toString());
+    }
+
+    private static JsonNode runOfRecordOf(String task) throws Exception {
+        CommandRun shown = edi("", "task", "show", task, "--json");
+        assertThat(shown.exitCode()).as(shown.output()).isZero();
+        return JSON.readTree(shown.output()).path("runOfRecord");
+    }
+
+    private static void recordInTheStore(String... rows) throws Exception {
+        try (Connection store = DriverManager.getConnection("jdbc:sqlite:" + home.resolve("data/edi.db")); Statement statement = store.createStatement()) {
+            statement.execute("pragma busy_timeout = " + Patience.FOR_REAL_WORK.toMillis());
+            for (String row : rows) {
+                statement.execute(row);
+            }
+        }
     }
 
     private static Process followedIn(Map<String, String> primary) throws Exception {

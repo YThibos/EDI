@@ -3,6 +3,7 @@ package io.github.ythibos.edi.web;
 import java.nio.file.Path;
 import java.util.function.Function;
 
+import org.springframework.boot.http.converter.autoconfigure.ServerHttpMessageConvertersCustomizer;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -44,6 +45,7 @@ import io.github.ythibos.edi.domain.worker.WorkerActivity;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.module.SimpleModule;
 import tools.jackson.databind.ser.std.StdSerializer;
 import tools.jackson.databind.ser.std.ToStringSerializer;
@@ -54,6 +56,11 @@ class JsonConfiguration {
     @Bean
     JsonMapperBuilderCustomizer domainValuesAsText() {
         return builder -> builder.addModule(domainValues());
+    }
+
+    @Bean
+    ServerHttpMessageConvertersCustomizer answersRecordedWhenUnwritten(JsonMapper json, UnwrittenAnswers unwritten) {
+        return converters -> converters.withJsonConverter(new JsonAnswers(json, unwritten));
     }
 
     private static SimpleModule domainValues() {

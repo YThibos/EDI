@@ -24,8 +24,10 @@ import io.github.ythibos.edi.domain.plan.SliceStanding;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.HeavyRuns;
+import io.github.ythibos.edi.web.UnwrittenAnswers;
 import io.github.ythibos.edi.web.presence.PresenceWords;
 import io.github.ythibos.edi.web.text.BoardWords;
+import io.github.ythibos.edi.web.text.Moments;
 import io.github.ythibos.edi.web.text.TextPresenter;
 import io.github.ythibos.edi.web.text.WaitingWords;
 
@@ -36,9 +38,11 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
     private static final Comparator<Task> NEWEST_FILED_FIRST = Comparator.comparing(CaptainReportPresenter::filedOn).reversed();
 
     private final PresenceWords presenceWords;
+    private final Moments moments;
 
-    public CaptainReportPresenter(PresenceWords presenceWords) {
+    public CaptainReportPresenter(PresenceWords presenceWords, Moments moments) {
         this.presenceWords = presenceWords;
+        this.moments = moments;
     }
 
     @Override
@@ -71,6 +75,9 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
         if (report.showsTheHeavyRunsAtOnce()) {
             lines.addAll(ReportLines.standing("Builds: " + heavyRunsOf(report.heavyRunsAtOnce()), width));
         }
+        if (report.showsTheUnwrittenAnswers()) {
+            lines.addAll(ReportLines.standing("Answers: " + unwrittenAnswersOf(report.unwrittenAnswers()), width));
+        }
         if (!lines.isEmpty()) {
             lines.add("");
         }
@@ -81,6 +88,12 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
         List<String> runs = atOnce.runs().stream().map(run -> run.worker().task() + "'s " + run.run().words()).toList();
         return String.join(", ", runs.subList(0, runs.size() - 1)) + " and " + runs.getLast()
                 + " run at once; I cap none of them, so each is slower until they finish.";
+    }
+
+    private String unwrittenAnswersOf(UnwrittenAnswers.Recent unwritten) {
+        String answers = unwritten.answers() == 1 ? "1 answer" : unwritten.answers() + " answers";
+        return "I could not write " + answers + " as JSON in the last day, the last at " + moments.minute(unwritten.last())
+                + "; edi rules counts them, and my log says why.";
     }
 
     private static LocalDate filedOn(Task task) {

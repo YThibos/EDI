@@ -1,5 +1,7 @@
 package io.github.ythibos.edi.application.delivery;
 
+import static java.util.function.Predicate.not;
+
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -13,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import io.github.ythibos.edi.adapter.git.Git;
 import io.github.ythibos.edi.adapter.git.WorkersCopies;
 import io.github.ythibos.edi.adapter.git.WorkersCopy;
+import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.InboxStore;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
@@ -21,10 +24,11 @@ import io.github.ythibos.edi.application.publish.PublishCheck;
 import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.decision.Decision;
+import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
-import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.delivery.SnapshotVersions;
 import io.github.ythibos.edi.domain.delivery.StepGap;
 import io.github.ythibos.edi.domain.delivery.StepTextRules;
@@ -37,6 +41,7 @@ import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.StageTrigger.DoneReported;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.validation.RunOfRecord;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
 @Component
@@ -53,13 +58,14 @@ public class DoneClaims {
     private final RunsOfRecord runsOfRecord;
     private final DeliveryNotesQuery notes;
     private final StepsAfterLanding steps;
+    private final DecisionStore decisions;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public DoneClaims(WorkerContext context, Git git, WorkersCopies copies, InboxStore inbox, DeliveryRecords records, LandedWorkCheck landedWork, Forges forges,
             PublishCheck publishCheck, RunsOfRecord runsOfRecord, DeliveryNotesQuery notes, StepsAfterLanding steps,
-            EventLog events, Clock clock, TransactionTemplate transaction) {
+            DecisionStore decisions, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.context = context;
         this.git = git;
         this.copies = copies;
@@ -71,6 +77,7 @@ public class DoneClaims {
         this.runsOfRecord = runsOfRecord;
         this.notes = notes;
         this.steps = steps;
+        this.decisions = decisions;
         this.events = events;
         this.clock = clock;
         this.transaction = transaction;
@@ -102,7 +109,7 @@ public class DoneClaims {
     private ClaimedDone claimedByTheShip(Workplace workplace) {
         requireTheCopy(workplace);
         Optional<MergeRequestView> request = requestOf(workplace);
-        return new ClaimedDone(doneReportedIn(workplace, snapshotVersionsIn(workplace), deliveryGapsOf(workplace, request)), request);
+        return new ClaimedDone(doneReportedIn(workplace, snapshotVersionsIn(workplace), handOverGapsOf(workplace, request)), request);
     }
 
     private static void requireTheCopy(Workplace workplace) {
@@ -123,16 +130,20 @@ public class DoneClaims {
         return SnapshotVersions.locationsOf(refused);
     }
 
-    private List<String> deliveryGapsOf(Workplace workplace, Optional<MergeRequestView> request) {
+    private List<String> handOverGapsOf(Workplace workplace, Optional<MergeRequestView> request) {
+        DeliveryNote note = notes.noteOf(workplace.task().id());
+        return Stream.concat(deliveryGapsOf(workplace, request, note).stream(), additionGapsOf(workplace, note).stream()).toList();
+    }
+
+    private List<String> deliveryGapsOf(Workplace workplace, Optional<MergeRequestView> request, DeliveryNote note) {
         return switch (workplace.delivery()) {
-            case DRAFT_REVIEW -> Stream.concat(requestGapsOf(workplace, request).stream(), noteGapsOf(workplace).stream()).toList();
+            case DRAFT_REVIEW -> Stream.concat(requestGapsOf(workplace, request).stream(), noteGapsOf(workplace, note).stream()).toList();
             case LOCAL_BRANCH, LOCAL_APPLY -> List.of();
             case REPORT -> reportGapsOf(workplace);
         };
     }
 
-    private List<String> noteGapsOf(Workplace workplace) {
-        DeliveryNote note = notes.noteOf(workplace.task().id());
+    private List<String> noteGapsOf(Workplace workplace, DeliveryNote note) {
         if (!note.hasTheSectionAfterLanding()) {
             return List.of("the delivery note " + workplace.report() + " has no `## " + DeliveryNote.AFTER_THE_MERGE_HEADING
                     + "` section holding one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "`");
@@ -184,6 +195,14 @@ public class DoneClaims {
 
     private static boolean isFiled(Path report) {
         return Files.isRegularFile(report);
+    }
+
+    private List<String> additionGapsOf(Workplace workplace, DeliveryNote note) {
+        return note.additions().gapsIn(workplace.report().toString(), answeredDecisionsOf(workplace.task().id()));
+    }
+
+    private List<DecisionNumber> answeredDecisionsOf(TaskId task) {
+        return transaction.execute(_ -> decisions.everyOneOfTask(task)).stream().filter(not(Decision::isOpen)).map(Decision::number).toList();
     }
 
     private DoneReported doneReportedIn(Workplace workplace, List<String> snapshotVersions, List<String> handOverGaps) {

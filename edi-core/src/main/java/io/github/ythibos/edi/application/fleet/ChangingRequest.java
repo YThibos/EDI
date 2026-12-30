@@ -6,9 +6,9 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import io.github.ythibos.edi.domain.delivery.Delivery;
-import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.RunOfRecord;
 
 public record ChangingRequest(Task task, Delivery delivery, String whatMovedIt, RunOfRecord latestRun, List<Integer> unacknowledgedSteers) {
 

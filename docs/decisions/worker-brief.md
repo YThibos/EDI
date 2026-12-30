@@ -23,6 +23,9 @@ Where the project's CI does not run, the brief has the worker run the local nati
 A `draft-review` ship's brief gives `edi validate`, has the worker merge the base before each validation, says that EDI reviews, verifies, pushes the validated head, opens the draft with a text it composes and marks it ready, that the worker never pushes or touches the request itself, and how to answer the findings each inbox message carries; the worker writes its delivery note before it validates, since the description carries it, and its done needs the validation passed at its last commit ([validations](validations.md), [validation-checks](validation-checks.md)).
 The pipeline intent is written for it, since EDI's reviewer judges the change against it.
 A `draft-review` ship's definition of done asks its delivery note for a section headed `After the merge` with one numbered step per line, or the single line `Nothing.`, and for a `Merge order` section when the merge must keep an order ([delivery](delivery.md)).
+Every ship's brief carries one bullet under Hard rules: nothing a person would see or use beyond the item is built before it is asked with `needs-decision` and answered, the item is built meanwhile without stopping, an addition still unanswered at the done is left out, and every technical choice is the worker's; a scout's brief has none (`BriefSections.additions`).
+Every ship's definition of done names the `Added beyond the item` section, the single line `Nothing.` or one line per addition naming the answered decision that allowed it, in the sentence that names `After the merge`, or for a `local-branch`, `local-apply` or `report` delivery in the sentence that names its note ([delivery](delivery.md)).
+The rule takes one line and the statement none, so the fixed text of a ship's brief grew by one line, the limit stays 120, and a test holds both.
 It states the rule each step keeps, with one step that passes and one that is refused, and lists the open steps of the other slices of its ticket, or on an evergreen key of the other tasks on that key (`StepsAfterLanding.openBeside`), so the worker sees what the captain is already asked and does not ask it again ([merge-following](merge-following.md)).
 A project with `craftRules: true` and no `memory/craft-rules.md` is refused at launch, and the definition of done asks for the `worked:` line only while the machine profile's `time.requireWorkedLine` is true.
 Every brief for a project other than EDI carries the rule that text bound for the project or its tracker, a commit, a merge request's title and body, a story file or a decision record, never says "captain" or "commander", never uses the word "brief" or "briefs", which names a worker's instructions, and never carries an internal decision or question code: the worker writes "developer", says what the change does instead of naming a brief, and says a question and its answer in plain words, which the publish guard enforces ([publish-guard](publish-guard.md)).
@@ -39,6 +42,7 @@ A relaunch or a rewrite after a note is never refused.
 The wording of the brief can be read and reviewed in one Markdown file, and the code decides only which parts apply.
 The worker no longer assembles the intent by hand, so the rules block cannot be paraphrased or forgotten, and the reviewer judges the change against what the worker was actually asked for.
 Turning the worked line off is one edit of the profile, with no change to the harness.
+An addition asked before the build costs a question, while one found by the review costs its build and, on the record, a review round in six cases of ten; a rule in the brief alone is soft, so the done makes the statement exist, and the worker's freedom over technical choices keeps the questions few ([EDI-489-specification-driven-work](../research/EDI-489-specification-driven-work.md)).
 CI's run on the merge request's last commit is stronger evidence than a local run on the worker's machine, and a merge request is ready for review only once that run is green, so leaving the full build to it lowers no quality bar while freeing the shared machine.
 
 ## Alternatives rejected
@@ -48,12 +52,14 @@ CI's run on the merge request's last commit is stronger evidence than a local ru
 - An `edi intent` command the worker calls, or rewriting from an event follower - a new endpoint for what one file already does, or an intent that changes after the pipeline started.
 - Counting the captain's intent - notes only grow, so a task could become impossible to dispatch, and refusing it would refuse the captain's words.
 - Keeping the full local verification beside CI - it doubles the heaviest run on the machine every worker shares, for evidence CI gives on the merge request's last commit.
+- A section of its own in the brief for the rule on additions - a heading and a sentence of its own cost lines that most briefs have to spare by three at most.
 
 ## Consequences
 
 - Good: the template leaves room within the 120 lines AT-35 counts, a spec that would push a brief past them is refused when it is written rather than found by a test, and AT-34 reads the very file the worker passes.
 - Bad: a note recorded after a pipeline run started does not reach that run, and the intent travels as one argument, fine for a task's spec but not for fleet-sized data.
 - Bad: a written brief can still run past 120 lines on the captain's intent or a research plan, which the count leaves out.
+- Bad: a ship's spec has one line less within the 120.
 - Bad: a failure the targeted checks miss is found by CI, a push later than a local full build would have found it.
 
 ## When to revisit
@@ -79,3 +85,4 @@ When the pipeline reads its intent from a file or standard input, or lets a runn
 - 15/12/2026: steps after the merge pointed elsewhere or repeated a step another delivery of the same ticket had named, so the brief states the rule each step keeps and lists the open steps of the tasks beside it, outside the count of its length (EDI-395).
 - 21/12/2026: the deliveries of one ticket gather into one box, so the brief lists the open steps of the other slices of its ticket, or on an evergreen key of the other tasks on that key, which leaves out a dropped task and a task that is no ship, and takes in a task on the plan's own key or on a slice's own key ([captains-list](captains-list.md), EDI-397).
 - 29/12/2026: no-mistakes was removed, so every `draft-review` brief gives `edi validate` and none gives the pipeline call (EDI-350).
+- 29/12/2026: reviews found changes that built what nobody had asked for, so every ship's brief has an addition a person would see or use asked before it is built, and its definition of done asks the note to say what was added beyond the item ([delivery](delivery.md), EDI-496).

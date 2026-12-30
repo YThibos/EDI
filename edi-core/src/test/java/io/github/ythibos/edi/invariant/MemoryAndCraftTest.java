@@ -170,7 +170,7 @@ class MemoryAndCraftTest {
         @Tag("adapter")
         @DisplayName("AT-35 a dispatch whose brief would run past 120 lines is refused, naming its longest section, before anything is saved or copied")
         void aDispatchRefusesABriefPastItsBudget() throws IOException {
-            TestHome home = WorkerFixtures.homeWithProjects(directory);
+            TestHome home = WorkerFixtures.harnessWithoutCi(WorkerFixtures.homeWithProjects(directory));
             home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3")));
             int specLinesWithinTheBudget = 120 - previewedBrief(home, buildInstructions(1)).lines().toList().size() + 1;
 

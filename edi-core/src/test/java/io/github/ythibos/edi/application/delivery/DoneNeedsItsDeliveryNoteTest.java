@@ -15,12 +15,18 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.decision.AnswerChannel;
+import io.github.ythibos.edi.domain.decision.CaptainAnswer;
+import io.github.ythibos.edi.domain.decision.Decision;
+import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.Worker;
+import io.github.ythibos.edi.testing.Cards;
 import io.github.ythibos.edi.testing.MachineFixture;
 import io.github.ythibos.edi.testing.Stages;
 import io.github.ythibos.edi.testing.TestHome;
@@ -31,7 +37,13 @@ class DoneNeedsItsDeliveryNoteTest {
 
     private static final TaskId LAMP = new TaskId("fit-lamp");
     private static final String MISSING_SECTION = "This done is accepted once its claims hold: the delivery note %s has no `## After the merge` section"
-            + " holding one numbered step per line, or the single line `Nothing.`.";
+            + " holding one numbered step per line, or the single line `Nothing.`; the delivery note %1$s has no `## Added beyond the item` section"
+            + " holding the single line `Nothing.`, or one line `- D<n>: <what a person sees or uses>` per addition that names the answered decision"
+            + " allowing it.";
+    private static final String NOTHING_AFTER_THE_MERGE = "## After the merge\n\nNothing.\n";
+    private static final String NOTHING_ADDED = "\n## Added beyond the item\n\nNothing.\n";
+    private static final String ADDITIONS = "the `## Added beyond the item` section of the delivery note %s ";
+    private static final TaskId HOOK = new TaskId("hang-lamp");
 
     @TempDir
     private Path directory;
@@ -63,7 +75,8 @@ class DoneNeedsItsDeliveryNoteTest {
 
     @Test
     void acceptsADoneWhoseNoteNumbersItsStepsAfterTheMerge() throws IOException {
-        writeTheNote("## After the merge\n\n1. Do: Run the simulator script on the test server.\n2. Test: Restart the gateway and check that it answers.\n");
+        writeTheNote("## After the merge\n\n1. Do: Run the simulator script on the test server.\n2. Test: Restart the gateway and check that it answers.\n"
+                + NOTHING_ADDED);
 
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");
 
@@ -72,7 +85,7 @@ class DoneNeedsItsDeliveryNoteTest {
 
     @Test
     void acceptsADoneWhoseNoteSaysNothingFollowsTheMerge() throws IOException {
-        writeTheNote("## After the merge\n\nNothing.\n");
+        writeTheNote(NOTHING_AFTER_THE_MERGE + NOTHING_ADDED);
 
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");
 
@@ -137,7 +150,7 @@ class DoneNeedsItsDeliveryNoteTest {
                 ## Good to know after the merge
 
                 - The laptop needs nothing, since the theme ships with the core.
-                """);
+                """ + NOTHING_ADDED);
 
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");
 
@@ -156,12 +169,90 @@ class DoneNeedsItsDeliveryNoteTest {
                 "step 1 after the merge repeats the open step `step:hang-lamp:1` of another slice of its ticket, or on an evergreen key another task on that key");
     }
 
+    @Test
+    void refusesADoneWhoseNoteDoesNotSayWhatItAddedBeyondTheItemNamingTheSectionAndItsForm() throws IOException {
+        writeTheNote(NOTHING_AFTER_THE_MERGE);
+
+        assertThat(report()).isInstanceOf(Refusal.class).hasMessage("This done is accepted once its claims hold: the delivery note " + noteFile()
+                + " has no `## Added beyond the item` section holding the single line `Nothing.`, or one line `- D<n>: <what a person sees or uses>`"
+                + " per addition that names the answered decision allowing it.");
+        assertThat(home.eventTypesOf(LAMP)).endsWith("DeliveryRefused");
+    }
+
+    @Test
+    void refusesADoneWhoseAdditionsSectionIsEmpty() throws IOException {
+        writeTheNote(NOTHING_AFTER_THE_MERGE + "\n## Added beyond the item\n\n## What changed\n\n- The lamp is fitted.\n");
+
+        assertThat(report()).isInstanceOf(Refusal.class).hasMessageContaining(ADDITIONS.formatted(noteFile()) + "is empty, so write in it the single line"
+                + " `Nothing.`, or one line `- D<n>: <what a person sees or uses>` per addition");
+    }
+
+    @Test
+    void refusesADoneWhoseAdditionsSectionHoldsALineOfAnotherFormNamingTheLineAndTheForm() throws IOException {
+        DecisionNumber dimmer = answeredOn(LAMP);
+        writeTheNote(NOTHING_AFTER_THE_MERGE + "\n## Added beyond the item\n\n- A dimmer on the hall switch, as " + dimmer + " allowed.\n");
+
+        assertThat(report()).isInstanceOf(Refusal.class).hasMessageContaining(ADDITIONS.formatted(noteFile()) + "holds the line `- A dimmer on the hall"
+                + " switch, as " + dimmer + " allowed.`, which is neither the single line `Nothing.` nor a line `- D<n>: <what a person sees or uses>`");
+    }
+
+    @Test
+    void refusesADoneNamingADecisionThatIsNoAnsweredDecisionOfItsTaskNamingEachLine() throws IOException {
+        DecisionNumber open = raisedOn(LAMP);
+        home.storing(List.of(WorkerFixtures.queuedShip(HOOK.value(), "harness", "HRN-4")));
+        DecisionNumber another = answeredOn(HOOK);
+        writeTheNote(NOTHING_AFTER_THE_MERGE + "\n## Added beyond the item\n\n- " + open + ": a dimmer on the hall switch\n- " + another
+                + ": a brass hook under the lamp\n- D999: a second bulb\n");
+
+        assertThat(report()).isInstanceOf(Refusal.class).hasMessageContainingAll(
+                ADDITIONS.formatted(noteFile()) + "holds the line `- " + open + ": a dimmer on the hall switch`, whose " + open + " is no answered"
+                        + " decision of this task, while a line `- D<n>: <what a person sees or uses>` names one; an addition whose question is still"
+                        + " open stays out of the change and out of the section",
+                "holds the line `- " + another + ": a brass hook under the lamp`, whose " + another + " is no answered decision of this task",
+                "holds the line `- D999: a second bulb`, whose D999 is no answered decision of this task");
+    }
+
+    @Test
+    void acceptsADoneWhoseAdditionsEachNameAnAnsweredDecisionOfItsTask() throws IOException {
+        DecisionNumber dimmer = answeredOn(LAMP);
+        DecisionNumber colour = answeredOn(LAMP);
+        writeTheNote(NOTHING_AFTER_THE_MERGE + "\n## Added beyond the item\n\n- " + dimmer + ": a dimmer on the hall switch\n* " + colour
+                + ": the lamp's colour in the hall page\n");
+
+        home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");
+
+        assertThat(home.deliveries().of(LAMP)).isPresent();
+    }
+
+    @Test
+    void acceptsADoneThatAddedNothingWhileTheQuestionAboutAnAdditionIsStillOpen() throws IOException {
+        raisedOn(LAMP);
+        writeTheNote(NOTHING_AFTER_THE_MERGE + NOTHING_ADDED);
+
+        home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");
+
+        assertThat(home.deliveries().of(LAMP)).isPresent();
+    }
+
     private Throwable report() {
         return catchThrowable(() -> home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered."));
     }
 
     private Path noteFile() {
         return home.workersRoot().taskDirectory(LAMP).resolve("report.md");
+    }
+
+    private DecisionNumber raisedOn(TaskId task) {
+        DecisionNumber number = home.decisions().nextNumber();
+        home.decisions().save(Decision.raised(number, task, Cards.card("Add a dimmer to the lamp?"), home.clock().now()));
+        return number;
+    }
+
+    private DecisionNumber answeredOn(TaskId task) {
+        DecisionNumber number = raisedOn(task);
+        CaptainAnswer answer = new CaptainAnswer("A", new OptionKey('A'), "", home.clock().now(), AnswerChannel.CHAT);
+        home.decisions().save(home.decisions().get(number).answered(answer));
+        return number;
     }
 
     private void writeTheNote(String note) throws IOException {

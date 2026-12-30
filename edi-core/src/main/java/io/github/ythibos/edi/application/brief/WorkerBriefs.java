@@ -40,6 +40,7 @@ public class WorkerBriefs {
                 Map.entry("intent", BriefSections.intent(facts)),
                 Map.entry("spec", BriefSections.spec(facts)),
                 Map.entry("projectRules", BriefSections.projectRules(facts)),
+                Map.entry("additions", BriefSections.additions(facts)),
                 Map.entry("largeBuilds", BriefSections.largeBuilds(facts)),
                 Map.entry("delivery", BriefSections.delivery(facts)),
                 Map.entry("definitionOfDone", BriefSections.definitionOfDone(facts)));

@@ -14,6 +14,7 @@ The catalogue lives in `edi-core`'s test package `invariant`, one class per grou
 A test whose behaviour does not exist yet calls `Pending.until(Slice.Sn)`, which aborts it so JUnit reports it as skipped; a slice makes it pass by replacing that call with the real test.
 A test whose subject may already exist states its real check and skips by assumption while the subject is absent.
 Acceptance tests that need the native executables are real tests in `edi-cli` instead, such as AT-39 and AT-44 ([native-smoke-test](native-smoke-test.md)), as are AT-45 (`PortInventoryTest`) and the guard half of AT-38 (`PublishCheckTest`).
+An invariant added after the specification takes the next I number and its acceptance tests the next free AT number, and the primary's anchor lists it with the others ([primary-anchor-and-skills](primary-anchor-and-skills.md)).
 CI writes the count of pending tests per slice to the build summary (`ops/catalogue-summary.sh`).
 
 ## Why
@@ -37,3 +38,4 @@ When the catalogue holds no pending test and a new specification wants a differe
 ## How we got here
 
 - 15/10/2026: slice S0 created the whole catalogue as pending tests, and slices S1 to S11 made them pass.
+- 29/12/2026: the catalogue gained I-40, a delivery says what it added beyond the item, pinned by AT-49 (EDI-496).

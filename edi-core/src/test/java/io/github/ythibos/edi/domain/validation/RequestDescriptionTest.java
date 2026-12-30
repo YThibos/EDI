@@ -64,6 +64,16 @@ class RequestDescriptionTest {
     }
 
     @Test
+    void carriesWhatTheDeliveryAddedBeyondTheItemWithItsNote() {
+        String note = "Fitted and lit.\n\n## After the merge\n\nNothing.\n\n## Added beyond the item\n\n- D212: a dimmer on the hall switch\n";
+
+        String text = new RequestDescription(Optional.empty(), verified(), Optional.of(note)).text();
+
+        assertThat(text).endsWith("## Delivery note\n\nFitted and lit.\n\n## After the merge\n\nNothing.\n\n## Added beyond the item\n\n"
+                + "- D212: a dimmer on the hall switch");
+    }
+
+    @Test
     void leavesOutWhatTheTasksRecordDoesNotHoldAndNeverTheWorkersInstructions() {
         RequestDescription description = new RequestDescription(AcceptanceCriteria.inTheTasksRecord("Fit the lamp.", "Drill two holes."), verified(),
                 Optional.of("  \n"));

@@ -115,7 +115,7 @@ final class ReportGoldenCases {
 
     private static String rendered(TestHome home, Shown shown) {
         return PresenterFixtures.captainReportPresenter().text(new CaptainReport(home.fleetSnapshot().snapshot(), shown.width(),
-                Presence.presentSince(TestHome.START), shown.calendar(), null));
+                Presence.presentSince(TestHome.START), shown.calendar(), null, null));
     }
 
     static Shown queuedBacklog(TestHome home, int tasks, int noteWords) {

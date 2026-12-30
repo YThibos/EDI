@@ -61,8 +61,8 @@ public record Delivery(
         return deliveredHead != null && !isAtItsDeliveredHead();
     }
 
-    public ForgeObserved asTheForgeShowsIt(Optional<? extends RunOfRecord> latestRun) {
-        return new ForgeObserved(draft, latestRun.flatMap(run -> run.whatHoldsTheReview(this)), checksFailed(), isAtItsDeliveredHead(), textRefused);
+    public ForgeObserved asTheForgeShowsIt(Optional<String> whatHoldsTheReview) {
+        return new ForgeObserved(draft, whatHoldsTheReview, checksFailed(), isAtItsDeliveredHead(), textRefused);
     }
 
     private boolean isAtItsDeliveredHead() {
