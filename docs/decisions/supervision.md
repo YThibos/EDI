@@ -1,4 +1,4 @@
-# One supervision round keeps every time-based rule, and worker health is derived from hooks, tmux, the boot and the pipeline
+# One supervision round keeps every time-based rule, and worker health is derived from hooks, tmux, the boot and the validation
 
 **Kind:** Design
 
@@ -6,8 +6,8 @@
 
 Several rules follow the clock rather than a commit: an unreceived steer, a launch that sent no hook, deferred dispatches, worker health, usage-limit resets, holds whose date arrived, presence and the calendar.
 Workers are judged by structured state, never by shell liveness or their last status line (I-26); twice the old harness reported a fleet "alive" after the machine had restarted.
-A worker that drives the validation pipeline idles while the pipeline reviews and tests, often for longer than twenty minutes.
-The validation pipeline (no-mistakes) is an external tool the worker drives; EDI observes its runs and sets nothing but the route its agent runs on ([pipeline-agent](pipeline-agent.md)), the work key in front of its commits and titles ([pipeline-commit-keys](pipeline-commit-keys.md)), and the steps every run skips ([pipeline-steps](pipeline-steps.md)).
+A worker whose change is being validated idles while EDI's validation reviews and verifies it, often for longer than twenty minutes.
+The validation is EDI's own, started by the worker with `edi validate` and recorded in the store ([validations](validations.md)), so EDI reads where it stands without asking another tool.
 A worker's hooks fail while the core is down: Claude Code ends the turn anyway, writes the failure into the transcript as a `stop_hook_summary` record with `hookErrors` followed by a `turn_duration` record, and fires no hook again until something is typed ([docs/verification/claude-code.md](../verification/claude-code.md)).
 When a worker's conversation fills up with auto-compact off, Claude Code fires no `Stop`, `StopFailure` or reliable `Notification`, while its transcript records each failed prompt as an assistant API error opening with "Prompt is too long" ([docs/verification/claude-code.md](../verification/claude-code.md)).
 
@@ -20,7 +20,7 @@ Each rule is a use case that tests call directly with a controllable clock.
 `MachineBoot` reads the kernel's boot id once at the core's start, every launch records it, and a worker launched in another boot is dead before tmux is asked at all.
 `TmuxClaudeRuntime.check` reads the server's pid and start time from tmux and tells `SERVER_GONE`, `SERVER_CHANGED`, `WINDOW_CLOSED` and `OPEN` apart.
 `noticeDue` names the one condition worth a wake, keyed by the moment it began: stale after `supervision.staleAfter` idle (PT20M), busy past three hours, a pause past its `until`, or died; `worker_notice` records each once, and a new activity or status starts a new condition.
-A worker waiting on the primary, on a message it has not received, or on its task's running pipeline run or validation of record, its run of record ([task-lifecycle](task-lifecycle.md)), is never stale (`Awaited`, `RunsOfRecord`); no validation of record yet is not a run at work, so a worker that has not validated is judged as any other.
+A worker waiting on the primary, on a message it has not received, or on its task's running validation of record, its run of record ([task-lifecycle](task-lifecycle.md)), is never stale (`Awaited`, `RunsOfRecord`); no validation of record yet is not a run at work, so a worker that has not validated is judged as any other.
 `RemindOfUnansweredQuestions`, after the workers are judged, records `WorkerQuestionUnanswered` for each serving worker whose last status is a `needs-decision` or `blocked` once `supervision.questionReminder` (PT10M) has passed since the question or since its last reminder, read from the event log, so a restart loses none; it wakes the primary with the worker, the key and the question, and the wake says how long it has waited.
 The reminders stop once a steer that resolves the key is recorded, even before the worker acknowledges it, and once the worker reports another state; while the captain is away they pause, and the next round after the return raises the one that is due, while quiet still reminds, since the primary answers workers in quiet.
 `edi health` lists each open question, with its worker, key and age, from `GET /api/workers/questions` (`OpenWorkerQuestionsQuery`), which answers the EDI home's own token and refuses a worker's, until the resolving steer is acknowledged.
@@ -35,17 +35,14 @@ The silence rule covers a first launch only, a worker launched by a dispatch (`W
 `NoticeMissedStops` also reads each busy worker's transcript through `ClaudeTranscript.usageLimitStop` since its turn began, as a usage limit hit while the core was down fails the `StopFailure` hook; it finds a `LimitStop`, the limit with the time of the record that names it, parks such a worker on its limit (`Worker.parkedOn`) unless a newer prompt arrived, records `UsageLimitReached` as the hook would have but dated when the limit stopped the turn, and sends it no message, so `ResumeAfterUsageLimits` resumes it at the reset ([recovery](recovery.md)).
 It then reads, through `ClaudeTranscript.errorStop`, a turn whose last turn records are an API error followed by `turn_duration`, and counts it only once `NoticeMissedStops.HOOK_GRACE` (two minutes) has passed since the turn ended, so it never races a live `StopFailure` hook; it ends the turn at that moment unless a newer prompt arrived, records `WorkerStoppedOnAnError` as the hook would have, dated when it finds the stop so its reminders count from then, while the stop's own time stays in the event, where its wake and the task's worked time read it, and types no message, so `edi worker stop` then `edi worker relaunch` is the only remedy.
 `WorkerHooks` records a session's transcript path from `UserPromptSubmit` as well as `SessionStart`, so a worker whose session start was missed can still be read.
-`ObservePipelines` reads, every `edi.delivery.pipelines` (PT60S), the latest run of each `draft-review` ship a worker still serves on a project no-mistakes validates, by itself or in shadow, before and after its done ([fleet-snapshot](fleet-snapshot.md)), through `NoMistakesPipeline.latestRunOf`, which finds the branch's latest run in the pipeline's `state.sqlite` (`PipelineRuns`), runs `no-mistakes axi status --run <id>` in the pipeline's own home, never in the copy, and reads its `run:` block (`AxiStatus`), then reads from the pipeline's `state.sqlite` whether the run records its CI checks as passed (`runs.ci_ready_at`, `PassedChecks`), which the status never prints; `PipelineRunStore` keeps the latest reading, and every status but the finished ones (completed, failed, cancelled, aborted, checks_passed, handed_off and ci_monitor_interrupted) counts as running.
-It reads the same run once more at each done, so the done's guard sees the run as it stands, and a run it sees for the first time after a done moves the task to CHANGING ([task-lifecycle](task-lifecycle.md)).
-`NoMistakesPipeline.tokensSpentOn` opens the pipeline's `state.sqlite` read-only and sums each invocation's token deltas for the branch, or keeps the spend unknown ([cleanup](cleanup.md)).
-An invocation whose input is at least its cache reads and writes together counts them in its input, as the pipeline has since 2 November 2026; its uncached input is then its fresh input, the input less its cache reads, less its cache writes, so each token lands in one column of the task's cost (`PipelineSpend`).
+The pipeline's spend on a task is the tokens its reviewers of record reported, which the task's cost reads from the store (`PipelineReadings`, [cleanup](cleanup.md)).
 Every round also supervises the reviewers of validations, parking one on its usage limit and resuming it at the reset, and launches the next reviewer in turn ([validation-reviewer](validation-reviewer.md)).
 
 ## Why
 
 Rules kept as state in the store make a restart only a delay, and one small round replaces the old harness's watcher.
 Health computed from tmux, the kernel and the hooks cannot outlive the machine the way a stored "alive" flag can, and the boot id is the one fact a restart always changes.
-A worker waiting on its own pipeline is doing its job, and the reading comes from the pipeline, not from the worker's word.
+A worker waiting on its own validation is doing its job, and the reading comes from the validation's record, not from the worker's word.
 
 ## Alternatives rejected
 
@@ -57,7 +54,7 @@ A worker waiting on its own pipeline is doing its job, and the reading comes fro
 - Typing a resume line straight into the pane, as after a usage limit - nothing would prove it arrived, while a steer is proved by the worker's own hook and raised when overdue.
 - Waiting for `StopFailure` or the `idle_prompt` notification on a full context - neither came reliably on Claude Code 2.1.308.
 - Typing `/compact` into a full context - loses the worker's reasoning without a plan, and EDI types only plain lines into an idle prompt.
-- The pipeline's logs - the database already holds the counts.
+- Asking an external pipeline for its runs and spend - EDI's own validation records both in the store, and reading another tool's database broke with its schema.
 
 ## Consequences
 
@@ -67,12 +64,11 @@ A worker waiting on its own pipeline is doing its job, and the reading comes fro
 - Good: a full context is raised within one round instead of at the three-hour busy ceiling, and `edi worker list` shows `context full since <time>`.
 - Good: a worker that can do nothing and cannot report, because its turn ended on an error or it never got going, is raised by the core within one round and every ten minutes after, and no listing shows it as idle.
 - Bad: a dispatched worker that works through its first turn for ten minutes without reporting a status is raised as silent, though its brief asks it to report first.
-- Bad: the spend read depends on the pipeline's internal tables; a schema change makes it unknown, never wrong.
 - Bad: each round reads up to 256 KB of every busy or idle worker's transcript, a busy one four times.
 
 ## When to revisit
 
-When the round's tmux calls show up in its time, Claude Code reports a pending permission prompt as a state of its own, the pipeline reports progress or spend through `axi`, or Claude Code fires a hook when the context fills or retries a hook that failed.
+When the round's tmux calls show up in its time, Claude Code reports a pending permission prompt as a state of its own, or Claude Code fires a hook when the context fills or retries a hook that failed.
 
 ## How we got here
 
@@ -100,3 +96,4 @@ When the round's tmux calls show up in its time, Claude Code reports a pending p
 - 22/12/2026: a worker stopped on an error is not at work, so its task leaves the report's AT WORK, and the zone's failure line stays its only line there (EDI-276).
 - 22/12/2026: the report left a task stopped on an error out of STANDING STILL while the page and the digest listed it there, so the captain decided it stands still on every surface while the page and the digest have no place for it among what needs him, and the report keeps its failure line too (EDI-276).
 - 29/12/2026: a run is found in the pipeline's store and read from the pipeline's home, so no program runs in a worker's copy (EDI-317).
+- 29/12/2026: no-mistakes was removed, so `ObservePipelines` and its `edi.delivery.pipelines` reading went, a worker waits only on its validation of record, and the pipeline's spend comes from EDI's reviewers (EDI-350).

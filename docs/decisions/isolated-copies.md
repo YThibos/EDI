@@ -42,7 +42,7 @@ A task works on one project; the project's clone and the copy each get a credent
 At its start the core moves the task directories to `tasks/` and leaves a link at `data/tasks` in the home, so every path written through the home still opens (`TaskDirectories`).
 It moves them again when the machine profile names another place, and refuses to choose when both places hold some.
 The core does not start while an open task still has a copy under the home's `worktrees/` or in a place the task directories have left, and names each of those tasks with its copy (`CopiesOutsideTheHome`, `OpenTasks`).
-`edi-core check-start` answers the same question without starting or moving anything (`StartCheck`), and `ops/install.sh` asks it of the core it built before it replaces the installed one, so a refused update leaves the running version in place.
+`edi-core check-start` answers the same question without starting or moving anything (`StartCheck`), and also refuses while the project registry names a validation other than `edi` ([validations](validations.md)); `ops/install.sh` asks it of the core it built before it replaces the installed one, so a refused update leaves the running version in place.
 
 ## Why
 
@@ -78,7 +78,6 @@ The hooks lie outside the copy, nothing in the working tree carries them, and a 
 - Bad: Claude Code's global configuration keeps the trust entry of every copy after the copy is gone.
 - Bad: a submodule in a copy counts as a nested repository, so the landed-work test names it.
 - Bad: a worker's status line names its branch without marking uncommitted changes, which only a git command in the copy could tell.
-- Bad: no-mistakes knows a copy as a repository of its own, so its brief runs `no-mistakes init` first and each copy leaves a gate repository in the pipeline's home.
 - Bad: Claude Code keeps its own project memory per repository, so what it noted in one copy is not read in the next; what must last belongs in EDI's memory or the project's files.
 
 ## When to revisit
@@ -91,3 +90,4 @@ When workers launch as the worker user, a task needs copies of several projects 
 - 16/10/2026: slice S3 built the copies, their checks and the hooks through worktree configuration.
 - 27/10/2026: the `pre-push` hook judges only the commits new to both the remote branch and the base, so neither a merged base nor a tightened rule strands a push (EDI-78).
 - 29/12/2026: a copy became a clone of its own in the workers' root outside the home, with the task directories beside it, and the core reads it by fetching and keeps its stashes in the project's clone when it goes; the captain chose to build the layout before workers launch as the worker user, and to have the core refuse to start over open copies in the old place (EDI-317).
+- 29/12/2026: `edi-core check-start` also refuses a registry that names a validation other than `edi`, and with no-mistakes removed no copy leaves a gate repository behind (EDI-350).

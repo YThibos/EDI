@@ -2,7 +2,7 @@
   "milestones": [
     {"title": "Lifecycle on stored stages", "due": "2026-12-18", "description": "The task's stage is stored, and plans, waits, landing and the report read it: the EDI-74 plan."},
     {"title": "The console, week one", "due": "2026-12-04", "description": "The console's panels and views and the first week of use: the EDI-52 plan."},
-    {"title": "Validation in EDI's own flow", "due": null, "description": "EDI's own validation pipeline replaces no-mistakes: EDI-105 and its slices."},
+    {"title": "Validation in EDI's own flow", "due": null, "description": "EDI's own validation pipeline replaces the external one: EDI-105 and its slices."},
     {"title": "Weekly gardening", "due": "2026-11-13", "description": "Slips, rules and sparks are measured and sorted at a weekly gardening round."},
     {"title": "EDI 1.0, public and isolated", "due": null, "description": "The repository is made public, and workers reach none of the captain's secrets."}
   ],

@@ -26,7 +26,7 @@ The why behind every rule is in [docs/decisions](docs/decisions/README.md); read
 
 - No explanatory comments; only licence headers, suppression justifications, and TODO or FIXME lines that carry an EDI key ([decision-log](docs/decisions/decision-log.md)).
 - Names carry the domain's language; methods are short and do one thing; public methods read as a sequence of named steps, with private helpers below their callers in order of first use.
-- Exactly seven ports live in `application.port`; an eighth needs its decision recorded first ([ports-and-architecture-rules](docs/decisions/ports-and-architecture-rules.md)).
+- Exactly six ports live in `application.port`; a seventh needs its decision recorded first ([ports-and-architecture-rules](docs/decisions/ports-and-architecture-rules.md)).
 - The architecture rules in `ArchitectureRulesTest` are not to be bent: the domain stays free of Spring, input, output and processes; only `adapter.process` starts programs, each program only from its owning adapter; every time read goes through the `Clock` port ([ports-and-architecture-rules](docs/decisions/ports-and-architecture-rules.md)).
 - Machine differences come from the machine profile at runtime, never from `@Profile` or `@ConditionalOnProperty` ([machine-and-person-specifics](docs/decisions/machine-and-person-specifics.md)).
 - A preview feature, used for the first time, is recorded with its JEP ([java-toolchain-and-build](docs/decisions/java-toolchain-and-build.md)).

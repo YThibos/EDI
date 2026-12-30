@@ -22,7 +22,7 @@ Renovate runs nightly in the EDI repository and opens every upgrade as a draft p
    Tell the captain each line, the JDK upgrade with both JDK lines and the GraalVM Community and Spring Boot versions it names, and say which pin an open Renovate pull request already proposes.
    A JDK upgrade or a pin no Renovate pull request proposes waits for the captain's word before it becomes an EDI ship, as step 4 adds one.
    An error from the script is a check that did not run, never a clean one: report it.
-6. Report the versions of the tools you drive against their latest releases: Claude Code, no-mistakes, `glab`, `gh`, Lavish and tmux.
+6. Report the versions of the tools you drive against their latest releases: Claude Code, `glab`, `gh`, Lavish and tmux.
 7. For machine tools, point the captain at their own `/laptop-update` skill; you install no machine tools yourself.
 
 ## Reporting

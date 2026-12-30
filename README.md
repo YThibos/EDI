@@ -39,7 +39,6 @@ EDI runs on Linux and is developed on WSL2 Ubuntu.
   The optional workers' service starts `/usr/bin/tmux`, so it needs tmux installed system-wide, for example from the `tmux` package, version 3.2 or later.
 - [Claude Code](https://github.com/anthropics/claude-code), signed in.
 - The GitHub command `gh`, or the GitLab command `glab`, logged in to each account a project's forge names.
-- [no-mistakes](https://github.com/kunchenguid/no-mistakes), the validation pipeline that opens a ship's draft.
 - Optionally, [lavish-axi](https://github.com/kunchenguid/lavish-axi) for research boards, and on WSL, Windows PowerShell for notifications and the Outlook calendar.
 
 [Tools EDI drives](docs/tooling.md) says what each tool is used for and on which version it was verified.
@@ -165,7 +164,6 @@ EDI stands on the ideas and the work of others.
 
 - [Claude Code](https://github.com/anthropics/claude-code), for the primary session and every worker.
 - [mise](https://mise.jdx.dev), which starts the workers of a project whose clone it trusts on the toolchain their copy pins.
-- [no-mistakes](https://github.com/kunchenguid/no-mistakes), the validation pipeline every ship runs before its draft opens.
 - [Lavish](https://github.com/kunchenguid/lavish-axi), the research boards scouts share with the captain.
 - [gh-axi](https://github.com/kunchenguid/gh-axi), which the upkeep skill reads the open Renovate pull requests with.
 - [git](https://git-scm.com), [tmux](https://github.com/tmux/tmux), the [GitHub CLI](https://cli.github.com) and the GitLab CLI `glab`.

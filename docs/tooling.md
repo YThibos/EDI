@@ -11,7 +11,6 @@ Each program is started only from the adapter that owns it ([ports-and-architect
 | `mise` | whether it trusts a project's clone, and then starting the project's workers through `mise exec` on the toolchain their copy pins ([worker-sessions](decisions/worker-sessions.md)) | - |
 | `gh` | drafts, merges and checks on GitHub, under the project's bound account | [gh.md](verification/gh.md) |
 | `glab` | the same on GitLab | [glab.md](verification/glab.md) |
-| `no-mistakes` | the validation pipeline a ship's worker runs before its draft opens; EDI reads its state and sets its agent's model and effort, the work key of its commits and titles, and the steps its runs skip | [no-mistakes.md](verification/no-mistakes.md) |
 | `lavish-axi` | research boards, read through `lavish-axi poll` | [lavish.md](verification/lavish.md) |
 | `gitleaks` | the publish check's secret scan | - |
 | `curl`, `unzip` | the speech install, which fetches the pinned speech files and takes espeak-ng and the NVIDIA libraries out of their wheels ([speech-install](decisions/speech-install.md)) | - |
