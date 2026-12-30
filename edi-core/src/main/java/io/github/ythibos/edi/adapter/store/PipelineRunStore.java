@@ -6,8 +6,8 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.PipelineRun;
 
 @Component
 public class PipelineRunStore {

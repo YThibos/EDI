@@ -7,8 +7,8 @@ import java.util.Optional;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.Route;
+import io.github.ythibos.edi.domain.validation.PipelineRun;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 
 public interface Pipeline {

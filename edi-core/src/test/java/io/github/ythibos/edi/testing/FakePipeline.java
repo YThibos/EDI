@@ -11,8 +11,8 @@ import io.github.ythibos.edi.application.port.Pipeline;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.Route;
+import io.github.ythibos.edi.domain.validation.PipelineRun;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 
 public final class FakePipeline implements Pipeline {

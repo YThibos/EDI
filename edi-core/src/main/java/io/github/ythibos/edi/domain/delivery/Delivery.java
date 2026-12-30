@@ -8,6 +8,7 @@ import io.github.ythibos.edi.domain.publish.TextVerdict;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.StageTrigger.ForgeObserved;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.RunOfRecord;
 
 public record Delivery(
         TaskId task,

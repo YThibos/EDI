@@ -1,8 +1,10 @@
-package io.github.ythibos.edi.domain.delivery;
+package io.github.ythibos.edi.domain.validation;
 
 import java.util.Optional;
 
-public interface RunOfRecord {
+import io.github.ythibos.edi.domain.delivery.Delivery;
+
+public sealed interface RunOfRecord permits PipelineRun, Validation, NoValidationYet {
 
     boolean isRunning();
 
