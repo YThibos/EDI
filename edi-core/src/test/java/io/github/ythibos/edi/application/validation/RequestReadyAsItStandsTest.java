@@ -163,7 +163,7 @@ class RequestReadyAsItStandsTest {
 
     @ParameterizedTest
     @EnumSource(ForgeKind.class)
-    void showsTheFleetWithoutThatReasonWhileTheRegistryCannotBeRead(ForgeKind kind) throws IOException {
+    void saysThatTheLabelIsNotCheckedWhileTheRegistryCannotBeRead(ForgeKind kind) throws IOException {
         dispatched(kind, "Fit the lamp", RELEASE_LABELS);
         published("brass\n", NOTE);
         checksEndIn(HeadChecks.PASSED);
@@ -173,7 +173,8 @@ class RequestReadyAsItStandsTest {
 
         home.registering("projects: [ { name: harness");
 
-        assertThat(home.fleetSnapshot().snapshot().changing()).extracting(changing -> changing.task().id()).containsExactly(LAMP);
+        assertThat(home.fleetSnapshot().snapshot().changing()).extracting(ChangingRequest::whyChanging)
+                .containsExactly("its release label not checked, since its project's registry entry cannot be read");
     }
 
     @ParameterizedTest
