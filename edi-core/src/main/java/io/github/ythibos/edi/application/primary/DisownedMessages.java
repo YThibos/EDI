@@ -44,7 +44,7 @@ public class DisownedMessages {
 
     public void timerMessagesRecordedAsTypedIn(UUID session, String transcript) {
         if (transcript != null && transaction.execute(_ -> messages.holdsTypedMessagesNotYetChecked(session))) {
-            runtime.scheduledPromptsIn(transcript).ifPresent(scheduled -> takenBack(session, scheduled));
+            runtime.scheduledPromptsIn(transcript).ifPresentOrElse(scheduled -> takenBack(session, scheduled), () -> unreadable(session));
         }
     }
 
@@ -64,10 +64,14 @@ public class DisownedMessages {
     private void attemptedInItsOwnTranscript(UUID session) {
         try {
             Optional<String> transcript = runtime.transcriptOnTheDefaultLoginOf(session);
-            transcript.ifPresent(path -> timerMessagesRecordedAsTypedIn(session, path));
+            transcript.ifPresentOrElse(path -> timerMessagesRecordedAsTypedIn(session, path), () -> unreadable(session));
         } catch (RuntimeException unreadable) {
             LOG.warn("The messages of session {} were not checked against its transcript: {}", session, unreadable.getMessage());
         }
+    }
+
+    private void unreadable(UUID session) {
+        LOG.warn("The messages of session {} were not checked against its transcript, which was not found or could not be read.", session);
     }
 
     private void takenBack(UUID session, List<String> scheduled) {

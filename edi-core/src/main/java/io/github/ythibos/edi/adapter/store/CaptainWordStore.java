@@ -26,10 +26,6 @@ public class CaptainWordStore {
         this.store = store;
     }
 
-    public void save(Authorisation word) {
-        save(word, null);
-    }
-
     public void save(Authorisation word, Integer message) {
         store.sql("insert into captain_word (session_id, task_id, plan_key, act, verbatim, said_at, message_number)"
                         + " values (:session, :task, :plan, :act, :verbatim, :said, :message)")

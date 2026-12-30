@@ -38,8 +38,8 @@ class DoItYourselfMigrationTest {
         Flyway.configure().dataSource(store).load().migrate();
         CaptainWordStore words = new CaptainWordStore(jdbc);
         Instant now = Instant.parse("2026-12-21T09:00:00Z");
-        words.save(new Authorisation(SESSION, LAMP, null, CaptainWordAct.DO_IT_YOURSELF, "Fit the lamp yourself.", now));
-        words.save(new Authorisation(SESSION, null, null, CaptainWordAct.DO_IT_YOURSELF, "Tidy my shell profile yourself.", now));
+        words.save(new Authorisation(SESSION, LAMP, null, CaptainWordAct.DO_IT_YOURSELF, "Fit the lamp yourself.", now), 1);
+        words.save(new Authorisation(SESSION, null, null, CaptainWordAct.DO_IT_YOURSELF, "Tidy my shell profile yourself.", now), 2);
         PrimaryTaskStore primaryTasks = new PrimaryTaskStore(jdbc);
         primaryTasks.taken(LAMP, now);
 

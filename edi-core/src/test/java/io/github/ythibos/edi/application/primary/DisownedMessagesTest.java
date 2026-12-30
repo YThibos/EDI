@@ -163,19 +163,21 @@ class DisownedMessagesTest {
     }
 
     @Test
-    void startsTheCoreAndTakesBackNothingWhenTheLookupOfATranscriptFails() {
+    void goesOnToTheNextSessionWhenTheLookupOfATranscriptFails() {
         UUID other = UUID.randomUUID();
         home.primaryHooks().sessionStarted(other, null, SessionSource.LAUNCH);
         home.primaryHooks().promptSubmitted(other, PromptId.UNNAMED, TIMERS_WORDS, null);
         home.jdbc().sql("update captain_message set checked_against_transcript = 0").update();
         home.runtime().sessionHasTranscript(session, TRANSCRIPT);
         home.runtime().sessionHasTranscript(other, TRANSCRIPT);
-        home.runtime().transcriptLookupFails(true);
+        UUID failing = session.toString().compareTo(other.toString()) < 0 ? session : other;
+        UUID checked = failing.equals(session) ? other : session;
+        home.runtime().transcriptLookupFailsFor(failing);
 
         home.disownedMessages().timerMessagesRecordedAsTypedInEverySession();
 
-        assertThat(home.captainMessages().sentIn(session).messages().get(0)).isInstanceOf(TypedMessage.class);
-        assertThat(home.captainMessages().sentIn(other).messages().get(0)).isInstanceOf(TypedMessage.class);
+        assertThat(home.captainMessages().sentIn(failing).messages().get(0)).isInstanceOf(TypedMessage.class);
+        assertThat(home.captainMessages().sentIn(checked).messages().get(0)).isInstanceOf(NotTypedMessage.class);
     }
 
     @Test
