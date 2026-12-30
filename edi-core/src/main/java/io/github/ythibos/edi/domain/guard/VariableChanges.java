@@ -45,7 +45,7 @@ final class VariableChanges {
     private Set<String> named(ShellCommand command) {
         try {
             return watchedAmong(command.arguments().stream().filter(word -> !word.redirectionTarget()).flatMap(VariableChanges::namesIn).toList());
-        } catch (UntraceablePaths tooManyNames) {
+        } catch (UntraceablePaths unknownNames) {
             return EVERY_VARIABLE;
         }
     }

@@ -151,8 +151,8 @@ final class CommandWrappers {
     private static List<ShellWord> spreadByTheirBraces(List<ShellWord> words) {
         try {
             return words.stream().flatMap(word -> word.spreadByItsBraces().stream()).toList();
-        } catch (UntraceablePaths tooManyWords) {
-            throw new UnreadableCommand("The command spreads its braces over more words than the guard reads.");
+        } catch (UntraceablePaths untraceable) {
+            throw new UnreadableCommand("The guard cannot tell which words the command holds: " + untraceable.getMessage() + ".");
         }
     }
 

@@ -22,6 +22,7 @@ class EndToEndCommandsTest {
         "git -c remote.origin.pushurl=/tmp/evil push origin HEAD",
         "git -C {.,push,origin,HEAD:x} show",
         "git -C $X show",
+        "git -C {,show} push origin HEAD",
         "git diff {--output=lamp.txt,HEAD}",
         "git grep {-Oless,lamp}",
         "find . {-exec,git,push,\\;}",
@@ -166,6 +167,13 @@ class EndToEndCommandsTest {
         "env LANG=`echo C git` push origin HEAD",
         "env LANG=$X push origin HEAD",
         "env LANG=\"$@\" push origin HEAD",
+        "env LANG=\"${words[@]}\" push origin HEAD",
+        "env LANG=\"$words[@]\" push origin HEAD",
+        "env LANG=\"${(z)X}\" push origin HEAD",
+        "env LANG=\"${=X}\" push origin HEAD",
+        "env LANG=\"$=X\" push origin HEAD",
+        "env LANG=\"${!X}\" push origin HEAD",
+        "env LANG=\"${X:-$words[@]}\" push origin HEAD",
         "env -u\\{}$X push",
         "env -u {LANG,git} push",
         "timeout {5,git} push origin HEAD",
@@ -261,6 +269,9 @@ class EndToEndCommandsTest {
         "timeout 60 curl -s \"http://127.0.0.1:$PORT/lamps\"",
         "find \"$PWD\" -name '*.java' -exec wc -l {} +",
         "find src/{main,test} -name '*.java'",
+        "find . -name lamp{,.old}.json",
+        "env MAIL=\"${MAIL:-lamp@example.com}\" ./gradlew run",
+        "git -C \"${DIR%@*}\" show",
         "find . -exec cp {} lamps/{brass,copper} \\;",
         "git log --oneline -- src/{main,test}",
         "export LAMPS={1..2000}",
@@ -287,7 +298,8 @@ class EndToEndCommandsTest {
     void leavesWhatItCannotReadToTheShellGuard() {
         ShellGuard shellGuard = new ShellGuard("edi", Set.of("main"));
 
-        assertThat(List.of("env -S \"$(command -v git) push origin HEAD\"", "env -S\"$GIT push\" origin HEAD", "env -S '$TOOL push'", "env -S 'git\\qpush'", "eval $'gh\\0x' pr create", "eval $'gh\\x{}x' pr create",
+        assertThat(List.of("env -S \"$(command -v git) push origin HEAD\"", "env -S\"$GIT push\" origin HEAD", "env -S '$TOOL push'", "env -S 'git\\qpush'",
+                "find . -exec {,git} push \\;", "find . -name {1..2000}", "eval $'gh\\0x' pr create", "eval $'gh\\x{}x' pr create",
                 "bash -c $'\\x{67}it push'", "git $'\\commit' -m x", "git push origin $'main\\x{}'", "git push origin $'main\\u'"))
                 .allSatisfy(command -> assertThat(shellGuard.check(command, "Bash")).map(GuardRefusal::rule).contains(Rule.UNREADABLE_COMMAND));
     }

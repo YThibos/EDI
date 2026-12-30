@@ -18,7 +18,8 @@ final class ShellParser {
     private static final String EXTENDED_GLOB_OPENERS = "?*+@!";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
     private static final String EMPTY_GROUP = "()";
-    private static final char EVERY_ELEMENT = '@';
+    private static final Pattern SEVERAL_WORDS_IN_DOUBLE_QUOTES = Pattern.compile("\\$(?:@|[~^]*=|[A-Za-z_][A-Za-z0-9_]*\\[@"
+            + "|\\{(?:[~^]*[@(=!]|[^}]*(?:\\[@\\]|\\$@|\\$[~^]*=|\\$\\{[~^]*[@(=!])))");
     private static final String EXPLICIT_QUALIFIERS = "#q";
     private static final Pattern CODE_RUNNING_QUALIFIER = Pattern.compile("\\+[A-Za-z_]");
     private static final Pattern FILE_DESCRIPTOR = Pattern.compile("[0-9]+|\\{[A-Za-z_][A-Za-z0-9_]*\\}");
@@ -349,6 +350,7 @@ final class ShellParser {
 
     private void readExpandedPart(WrittenWord written, List<ShellCommand> substitutions, String escapable) {
         char character = current();
+        written.splitWhen(character == '$' && SEVERAL_WORDS_IN_DOUBLE_QUOTES.matcher(text).region(position, text.length()).lookingAt());
         if (character == '\\' && position + 1 < text.length() && escapable.indexOf(peek(1)) >= 0) {
             position++;
             if (current() != '\n') {
@@ -365,7 +367,6 @@ final class ShellParser {
         } else if (character == '`') {
             readBacktickSubstitution(written, substitutions);
         } else if (character == '$') {
-            written.splitWhen(peek(1) == EVERY_ELEMENT);
             written.open(character);
             position++;
         } else {
@@ -377,7 +378,6 @@ final class ShellParser {
     private void readParameter(WrittenWord written) {
         int closing = text.indexOf('}', position);
         int stop = closing < 0 ? text.length() : closing + 1;
-        written.splitWhen(text.substring(position, stop).indexOf(EVERY_ELEMENT) >= 0);
         text.substring(position, stop).chars().forEach(character -> written.open((char) character));
         position = stop;
     }

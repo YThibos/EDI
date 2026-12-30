@@ -33,7 +33,7 @@ final class GitReads {
     static boolean areMadeBy(ShellCommand git) {
         try {
             return areMadeWith(git.argumentsSpreadByTheirBraces());
-        } catch (UntraceablePaths tooManyWords) {
+        } catch (UntraceablePaths unknownWords) {
             return false;
         }
     }

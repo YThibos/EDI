@@ -43,7 +43,13 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
 
     List<ShellWord> spreadByItsBraces() {
         List<String> patterns = redirectionTarget() ? List.of(pattern) : BraceExpansion.of(pattern, MOST_WORDS);
-        return patterns.size() == 1 ? List.of(this) : patterns.stream().map(this::spreadAs).toList();
+        if (patterns.size() == 1) {
+            return List.of(this);
+        }
+        if (patterns.contains("")) {
+            throw new UntraceablePaths("its braces make an empty word, which bash drops and zsh keeps");
+        }
+        return patterns.stream().map(this::spreadAs).toList();
     }
 
     private ShellWord spreadAs(String spread) {
