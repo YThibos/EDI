@@ -57,12 +57,12 @@ Leaving the JVM tests to the JVM job removes the duplicate run that made up abou
 
 - Good: an update of a commit with a green run takes the download, the checks and the install, a few minutes, and the local build remains for every other case.
 - Good: CI's native job no longer repeats the JVM tests, and every pull request proves the hand-out passes the scans that need no secret.
-- Bad: a build not yet checked against the deny-list is downloadable by any signed-in GitHub user from its upload until the deny-list scan ends, about two minutes; on 30 December 2026 the captain accepted this window, and no more than this, once the deny-list secret is filled.
-- Bad: `edi-linux-x64-not-cleared` stays downloadable after the scan ends until `hand-out-withdrawal` deletes it, a job that starts once the scan job is done, about half a minute more: after a clean scan it holds the bytes the scan cleared, and after a refusal the bytes it refused.
+- Bad: `edi-linux-x64-not-cleared` is downloadable by any signed-in GitHub user from its upload until `hand-out-withdrawal` deletes it; on 30 December 2026 the captain approved the list of files on a question that gave the build as public for about two minutes, estimated, and deleted when the scan fails, once the deny-list secret is filled, and that question did not name the 20 to 30 seconds the deletion takes to start.
+- Bad: the times, all estimates until a run on `main` shows them, from the upload of `edi-linux-x64-not-cleared`: about 2 to 3 minutes until a clean build is cleared, as the scan job sets up and builds `edi-core` like the publish-guard job, which takes about a minute, downloads 306 MB and scans for about 25 seconds; about 30 seconds more until a refused build is deleted, as the withdrawal job starts once the scan job is done; and after a run cancelled by hand before the withdrawal, at most one day, the retention the native job sets, after which GitHub no longer serves it.
 - Bad: a commit whose run is still going, was cancelled or is older than 30 days is built locally; the update never waits for CI.
 - Bad: the proof trusts GitHub's answer alone, with no signature the machine checks itself.
 - Bad: pushes to `main` in quick succession run CI in turn instead of cancelling, which costs runner time.
-- Bad: a run cancelled by hand before the withdrawal runs leaves `edi-linux-x64-not-cleared` until it expires, at most one day, scanned only by the checks that need no secret; the update never takes it.
+- Bad: a run cancelled by hand before the withdrawal runs leaves `edi-linux-x64-not-cleared` scanned only by the checks that need no secret until it expires; the update never takes it.
 - Bad: the fetch needs `gh` signed in and `unzip`; without them the machine builds locally.
 
 ## When to revisit
@@ -71,4 +71,4 @@ When the repository becomes private, when the captain's machines need a build fo
 
 ## How we got here
 
-- 30/12/2026: an update installs the build CI made and tested for its commit, checked against GitHub's record, which the captain chose over an attestation, and CI's native job leaves the JVM tests to the JVM job; the captain approved the list of files and the two-minute window, and a build is handed out under its own name only once the deny-list scan cleared it (EDI-494).
+- 30/12/2026: an update installs the build CI made and tested for its commit, checked against GitHub's record, which the captain chose over an attestation, and CI's native job leaves the JVM tests to the JVM job; the captain approved the list of files on a question that gave a build as public for about two minutes, estimated, and a build is handed out under its own name only once the deny-list scan cleared it (EDI-494).
