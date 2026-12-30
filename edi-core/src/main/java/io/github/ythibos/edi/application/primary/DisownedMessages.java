@@ -3,10 +3,10 @@ package io.github.ythibos.edi.application.primary;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -21,7 +21,8 @@ import io.github.ythibos.edi.domain.authority.NotTypedMessage;
 @Service
 public class DisownedMessages {
 
-    private final Set<UUID> sessionsChecked = ConcurrentHashMap.newKeySet();
+    private static final Logger LOG = LoggerFactory.getLogger(DisownedMessages.class);
+
     private final CaptainMessageStore messages;
     private final CaptainWordStore words;
     private final WorkerRuntime runtime;
@@ -38,11 +39,11 @@ public class DisownedMessages {
 
     @EventListener(ApplicationReadyEvent.class)
     public void timerMessagesRecordedAsTypedInEverySession() {
-        transaction.execute(_ -> messages.sessionsHoldingTypedMessagesWithoutAnEntryRead()).forEach(this::timerMessagesRecordedAsTypedInItsOwnTranscript);
+        sessionsToCheck().forEach(this::attemptedInItsOwnTranscript);
     }
 
     public void timerMessagesRecordedAsTypedIn(UUID session, String transcript) {
-        if (transcript != null && !sessionsChecked.contains(session)) {
+        if (transcript != null && transaction.execute(_ -> messages.holdsTypedMessagesNotYetChecked(session))) {
             runtime.scheduledPromptsIn(transcript).ifPresent(scheduled -> takenBack(session, scheduled));
         }
     }
@@ -51,14 +52,26 @@ public class DisownedMessages {
         return transaction.execute(_ -> toldAt(clock.now()));
     }
 
-    private void timerMessagesRecordedAsTypedInItsOwnTranscript(UUID session) {
-        Optional<String> transcript = runtime.transcriptOnTheDefaultLoginOf(session);
-        transcript.ifPresent(path -> timerMessagesRecordedAsTypedIn(session, path));
+    private List<UUID> sessionsToCheck() {
+        try {
+            return transaction.execute(_ -> messages.sessionsHoldingTypedMessagesNotYetChecked());
+        } catch (RuntimeException unreadable) {
+            LOG.warn("The sessions whose messages a timer may have submitted could not be listed: {}", unreadable.getMessage());
+            return List.of();
+        }
+    }
+
+    private void attemptedInItsOwnTranscript(UUID session) {
+        try {
+            Optional<String> transcript = runtime.transcriptOnTheDefaultLoginOf(session);
+            transcript.ifPresent(path -> timerMessagesRecordedAsTypedIn(session, path));
+        } catch (RuntimeException unreadable) {
+            LOG.warn("The messages of session {} were not checked against its transcript: {}", session, unreadable.getMessage());
+        }
     }
 
     private void takenBack(UUID session, List<String> scheduled) {
         transaction.executeWithoutResult(_ -> disowned(session, scheduled, clock.now()));
-        sessionsChecked.add(session);
     }
 
     private void disowned(UUID session, List<String> scheduled, Instant at) {

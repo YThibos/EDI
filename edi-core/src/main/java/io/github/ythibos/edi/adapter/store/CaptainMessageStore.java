@@ -32,7 +32,7 @@ public class CaptainMessageStore {
 
     public TypedMessage recordTyped(UUID session, String text, Instant sentAt) {
         TypedMessage message = new TypedMessage(session, nextNumberIn(session), text, sentAt);
-        store.sql("insert into captain_message (session_id, number, kind, text, sent_at, read_from_transcript) values (:session, :number, :kind, :text, :sent, 1)")
+        store.sql("insert into captain_message (session_id, number, kind, text, sent_at, checked_against_transcript) values (:session, :number, :kind, :text, :sent, 1)")
                 .param("session", session.toString())
                 .param("number", message.number())
                 .param("kind", TYPED)
@@ -44,7 +44,7 @@ public class CaptainMessageStore {
 
     public NotTypedMessage recordNotTyped(UUID session, String text, NotTypedReason reason, Instant receivedAt) {
         NotTypedMessage message = new NotTypedMessage(session, nextNumberIn(session), text, reason, receivedAt);
-        store.sql("insert into captain_message (session_id, number, kind, text, sent_at, told_at, read_from_transcript)"
+        store.sql("insert into captain_message (session_id, number, kind, text, sent_at, told_at, checked_against_transcript)"
                         + " values (:session, :number, :kind, :text, :sent, :sent, 1)")
                 .param("session", session.toString())
                 .param("number", message.number())
@@ -56,18 +56,26 @@ public class CaptainMessageStore {
     }
 
     public List<NotTypedMessage> disownedAsScheduled(UUID session, List<String> scheduledTexts) {
-        List<NotTypedMessage> disowned = typedWithoutAnEntryReadIn(session).stream().filter(message -> scheduledTexts.contains(message.wholeText()))
+        List<NotTypedMessage> disowned = typedNotYetCheckedIn(session).stream().filter(message -> scheduledTexts.contains(message.wholeText()))
                 .map(this::asScheduled).toList();
         disowned.forEach(message -> store.sql("update captain_message set kind = :kind, told_at = null where session_id = :session and number = :number")
                 .param("kind", SCHEDULED)
                 .param("session", session.toString())
                 .param("number", message.number())
                 .update());
+        checked(session);
         return disowned;
     }
 
-    public List<UUID> sessionsHoldingTypedMessagesWithoutAnEntryRead() {
-        return store.sql("select distinct session_id from captain_message where kind = 'typed' and read_from_transcript = 0 order by session_id")
+    public boolean holdsTypedMessagesNotYetChecked(UUID session) {
+        return store.sql("select count(*) from captain_message where session_id = :session and kind = 'typed' and checked_against_transcript = 0")
+                .param("session", session.toString())
+                .query(Integer.class)
+                .single() > 0;
+    }
+
+    public List<UUID> sessionsHoldingTypedMessagesNotYetChecked() {
+        return store.sql("select distinct session_id from captain_message where kind = 'typed' and checked_against_transcript = 0 order by session_id")
                 .query((row, _) -> UUID.fromString(row.getString(1)))
                 .list();
     }
@@ -117,9 +125,15 @@ public class CaptainMessageStore {
                 .single();
     }
 
-    private List<TypedMessage> typedWithoutAnEntryReadIn(UUID session) {
+    private void checked(UUID session) {
+        store.sql("update captain_message set checked_against_transcript = 1 where session_id = :session and kind = 'typed'")
+                .param("session", session.toString())
+                .update();
+    }
+
+    private List<TypedMessage> typedNotYetCheckedIn(UUID session) {
         return store.sql("select session_id, number, kind, text, question, chosen, notes, sent_at from captain_message"
-                        + " where session_id = :session and kind = 'typed' and read_from_transcript = 0 order by number")
+                        + " where session_id = :session and kind = 'typed' and checked_against_transcript = 0 order by number")
                 .param("session", session.toString())
                 .query((row, _) -> (TypedMessage) message(row))
                 .list();

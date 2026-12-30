@@ -63,6 +63,7 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
     private final List<String> scheduledInTheTranscript = new ArrayList<>();
     private final Map<UUID, String> transcriptsOfSessions = new HashMap<>();
     private boolean transcriptUnreadable;
+    private boolean transcriptLookupFails;
     private Runnable duringTheNextLaunch = () -> {
     };
     private Runnable whileTheNextWindowCloses = () -> {
@@ -228,11 +229,18 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
 
     @Override
     public synchronized Optional<String> transcriptOnTheDefaultLoginOf(UUID session) {
+        if (transcriptLookupFails) {
+            throw new IllegalStateException("The machine profile cannot be read.");
+        }
         return Optional.ofNullable(transcriptsOfSessions.get(session));
     }
 
     public synchronized void sessionHasTranscript(UUID session, String transcript) {
         transcriptsOfSessions.put(session, transcript);
+    }
+
+    public synchronized void transcriptLookupFails(boolean fails) {
+        transcriptLookupFails = fails;
     }
 
     public synchronized void transcriptCannotBeRead(boolean unreadable) {

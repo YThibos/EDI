@@ -27,21 +27,29 @@ public class CaptainWordStore {
     }
 
     public void save(Authorisation word) {
-        store.sql("insert into captain_word (session_id, task_id, plan_key, act, verbatim, said_at) values (:session, :task, :plan, :act, :verbatim, :said)")
+        save(word, null);
+    }
+
+    public void save(Authorisation word, Integer message) {
+        store.sql("insert into captain_word (session_id, task_id, plan_key, act, verbatim, said_at, message_number)"
+                        + " values (:session, :task, :plan, :act, :verbatim, :said, :message)")
                 .param("session", word.session().toString())
                 .param("task", Columns.textOf(word.task()))
                 .param("plan", Columns.textOf(word.plan()))
                 .param("act", word.isGeneral() ? null : word.act().word())
                 .param("verbatim", word.verbatim())
                 .param("said", Columns.text(word.saidAt()))
+                .param("message", message)
                 .update();
     }
 
     public void voidWordsCited(UUID session, List<NotTypedMessage> messages, Instant at) {
         messages.forEach(message -> store.sql("update captain_word set voided_at = :at where session_id = :session and voided_at is null"
-                        + " and (verbatim = :whole or instr(char(10) || :whole || char(10), char(10) || verbatim || char(10)) > 0)")
+                        + " and (message_number = :number or message_number is null"
+                        + " and (verbatim = :whole or instr(char(10) || :whole || char(10), char(10) || verbatim || char(10)) > 0))")
                 .param("at", Columns.text(at))
                 .param("session", session.toString())
+                .param("number", message.number())
                 .param("whole", message.wholeText())
                 .update());
     }

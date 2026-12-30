@@ -50,7 +50,7 @@ class DisownedMessagesTest {
         said(TIMERS_WORDS, "choose-lamp");
         said(CAPTAINS_WORDS, "choose-horn");
         home.runtime().transcriptHoldsScheduledPrompt(TIMERS_WORDS);
-        home.jdbc().sql("update captain_message set read_from_transcript = 0").update();
+        home.jdbc().sql("update captain_message set checked_against_transcript = 0").update();
     }
 
     @Test
@@ -127,6 +127,55 @@ class DisownedMessagesTest {
         afterACoreRestart().timerMessagesRecordedAsTypedInEverySession();
 
         assertThat(home.captainMessages().sentIn(session).messages().get(3)).isInstanceOf(TypedMessage.class);
+    }
+
+    @Test
+    void keepsTheWordGivenOnALaterMessageWhoseOwnEntryProvedItTypedWhenAnEarlierOneWithTheSameWordsIsTakenBack() {
+        typedBeforeTheTranscriptIsKnown(TIMERS_WORDS);
+        home.jdbc().sql("update captain_message set checked_against_transcript = 1 where number = 3").update();
+        said(TIMERS_WORDS, "choose-lamp");
+
+        typed("Is the lamp lit?");
+
+        assertThat(home.captainMessages().sentIn(session).messages().get(2)).isInstanceOf(TypedMessage.class);
+        assertThat(home.captainWords().heardIn(session)).extracting(word -> word.task()).hasSize(2);
+    }
+
+    @Test
+    void voidsAWordRecordedBeforeWordsKnewTheirMessageByItsTextAlone() {
+        home.jdbc().sql("update captain_word set message_number = null").update();
+
+        typed("Is the lamp lit?");
+
+        assertThatThrownBy(() -> home.dropTask().drop(TaskReference.parse("choose-lamp"), false, new CallingSession(session), Actor.PRIMARY))
+                .isInstanceOf(Refusal.class);
+    }
+
+    @Test
+    void readsTheTranscriptOfASessionAtMostOnceWhateverTheNumberOfCoreStarts() {
+        home.runtime().sessionHasTranscript(session, TRANSCRIPT);
+        home.disownedMessages().timerMessagesRecordedAsTypedInEverySession();
+        home.runtime().transcriptHoldsScheduledPrompt(CAPTAINS_WORDS);
+
+        afterACoreRestart().timerMessagesRecordedAsTypedInEverySession();
+
+        assertThat(home.captainMessages().sentIn(session).messages().get(1)).isInstanceOf(TypedMessage.class);
+    }
+
+    @Test
+    void startsTheCoreAndTakesBackNothingWhenTheLookupOfATranscriptFails() {
+        UUID other = UUID.randomUUID();
+        home.primaryHooks().sessionStarted(other, null, SessionSource.LAUNCH);
+        home.primaryHooks().promptSubmitted(other, PromptId.UNNAMED, TIMERS_WORDS, null);
+        home.jdbc().sql("update captain_message set checked_against_transcript = 0").update();
+        home.runtime().sessionHasTranscript(session, TRANSCRIPT);
+        home.runtime().sessionHasTranscript(other, TRANSCRIPT);
+        home.runtime().transcriptLookupFails(true);
+
+        home.disownedMessages().timerMessagesRecordedAsTypedInEverySession();
+
+        assertThat(home.captainMessages().sentIn(session).messages().get(0)).isInstanceOf(TypedMessage.class);
+        assertThat(home.captainMessages().sentIn(other).messages().get(0)).isInstanceOf(TypedMessage.class);
     }
 
     @Test
