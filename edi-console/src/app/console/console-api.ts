@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { Levels, PersonalityShown, personalityChange } from './personality';
-import { GivenAnswer, PresenceChoice, Sitrep } from './sitrep';
+import { CheckedStep, GivenAnswer, PresenceChoice, Sitrep } from './sitrep';
 import { SpeechSettingsShown } from './speech';
 import { AnsweredRounds, TaskDetail, TaskPageName, WorkerDetail } from './task-detail';
 import { Fleet } from '../fleet/fleet';
@@ -53,6 +53,14 @@ export class ConsoleApi {
 
   tick(call: string): Observable<string> {
     return this.http.post(`/api/calls/${encodeURIComponent(call)}/tick`, null, { headers: CONSOLE_REQUEST, responseType: 'text' });
+  }
+
+  checkedForYou(): Observable<CheckedStep[]> {
+    return this.http.get<CheckedStep[]>('/api/checked-for-you');
+  }
+
+  putBack(step: string): Observable<string> {
+    return this.http.post(`/api/calls/${encodeURIComponent(step)}/put-back`, null, { headers: CONSOLE_REQUEST, responseType: 'text' });
   }
 
   choosePresence(mode: PresenceChoice): Observable<string> {

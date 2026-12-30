@@ -35,6 +35,7 @@ import picocli.CommandLine.Spec;
             HoldCommand.class,
             ReleaseCommand.class,
             TickCommand.class,
+            StepCommand.class,
             DecisionCommand.class,
             ProjectCommand.class,
             DispatchCommand.class,

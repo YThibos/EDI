@@ -487,6 +487,33 @@ class StepsAfterLandingTest {
     }
 
     @Test
+    void bringsAStepPutBackAfterItsRoundEndedToTheBoxOfItsOwnDeliveryAndLeavesTheNextRoundAsItIs() throws IOException {
+        home.storing(List.of(Stages.retired(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3"), TestHome.START)));
+        writeTheDeliveryNote(STEPS_NOTE);
+        theCaptainMerges();
+        CallKey.OfAStep restart = new CallKey.OfAStep(LAMP, 2);
+        home.stepsAfterLanding().close(LAMP, 1, "I ran the script", Actor.CAPTAIN);
+        home.checkSteps().checked(restart, "gateway health", "it runs", "passed", Actor.PRIMARY);
+        home.clock().advance(Duration.ofDays(30));
+        Task filedLater = WorkerFixtures.queuedShip("paint-lamp", "harness", "HRN-3");
+        home.storing(List.of(Stages.retired(Task.queued(filedLater.id(), filedLater.intake(), filedLater.notes(), home.clock().now()), home.clock().now())));
+        listed("paint-lamp", "Look at the paint on the lamp from the quay.");
+        home.clock().advance(Duration.ofDays(1));
+
+        home.checkSteps().putBack(restart, Actor.CAPTAIN);
+
+        assertThat(consoleSitrep().mergedDeliveries()).extracting(ConsoleSitrep.MergedDelivery::call)
+                .containsExactlyInAnyOrder("steps:fit-lamp", "steps:paint-lamp");
+        assertThat(consoleSitrep().tickets()).isEmpty();
+        assertThat(home.stepsAfterLanding().openBeside(filedLater.id())).extracting(StepAfterLanding::call).containsExactly(restart);
+
+        home.tickACall().tick(restart, Actor.CAPTAIN, "");
+
+        assertThat(consoleSitrep().mergedDeliveries()).extracting(ConsoleSitrep.MergedDelivery::call).containsExactly("steps:paint-lamp");
+        assertThat(consoleSitrep().tickets()).isEmpty();
+    }
+
+    @Test
     void startsTheNextRoundWithAnOlderTaskKeyedOntoAKeyWhoseSlicesAreAllMergedAndTicked() throws IOException {
         home.storing(List.of(Stages.retired(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3"), TestHome.START)));
         writeTheDeliveryNote(STEPS_NOTE);

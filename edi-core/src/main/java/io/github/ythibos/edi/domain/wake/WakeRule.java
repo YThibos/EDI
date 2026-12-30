@@ -34,7 +34,10 @@ import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageArrived;
 import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageConfirmed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeOutageBegan;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftMerged;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftOpened;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftRecorded;
@@ -200,8 +203,8 @@ public final class WakeRule {
                     TicketCreated _, TicketChoiceRefused _, TicketAddedToSprint _, TicketLinked _, TicketTransitioned _, WorkBooked _,
                     StoryPushed _, StoryNotPushed _, ResearchQueuedFirst _,
                     ReviewCounted _, BoardArmed _, BoardRoundPosted _, BoardClosed _, BoardRetired _, CaptainSaid _, ScoutPromoted _, SlicePlanned _, TaskDropped _,
-                    WorkDiscarded _, TaskImported _, TaskAdopted _, StepsAfterLandingListed _, StepAfterLandingClosed _, DecisionKeptOpen _,
-                    ExchangeMessageConfirmed _ -> Optional.empty();
+                    WorkDiscarded _, TaskImported _, TaskAdopted _, StepsAfterLandingListed _, StepAfterLandingClosed _, StepAfterLandingChecked _,
+                    StepAfterLandingNotChecked _, StepAfterLandingPutBack _, DecisionKeptOpen _, ExchangeMessageConfirmed _ -> Optional.empty();
         };
     }
 

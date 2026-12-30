@@ -135,6 +135,7 @@ import io.github.ythibos.edi.application.delivery.RetireFinishedWork;
 import io.github.ythibos.edi.application.delivery.RequestStages;
 import io.github.ythibos.edi.application.delivery.RunsOfRecord;
 import io.github.ythibos.edi.application.delivery.RequestTextWatch;
+import io.github.ythibos.edi.application.delivery.CheckSteps;
 import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
 import io.github.ythibos.edi.application.delivery.TaskCosts;
 import io.github.ythibos.edi.application.dispatch.AwayLimit;
@@ -161,6 +162,7 @@ import io.github.ythibos.edi.application.dispatch.WorkerPlaces;
 import io.github.ythibos.edi.application.exchange.CheckTheExchange;
 import io.github.ythibos.edi.application.exchange.ConfirmExchangeMessage;
 import io.github.ythibos.edi.application.exchange.ExchangeQuery;
+import io.github.ythibos.edi.application.fleet.CheckedForTheCaptainQuery;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.fleet.FleetSnapshotQuery;
 import io.github.ythibos.edi.application.fleet.FleetViewQuery;
@@ -1576,6 +1578,14 @@ public final class TestHome {
 
     public AskForARecheck askForARecheck() {
         return new AskForARecheck(tasks, decisions, events, clock, transaction);
+    }
+
+    public CheckedForTheCaptainQuery checkedForTheCaptain() {
+        return new CheckedForTheCaptainQuery(tasks, stepsAfterLanding(), transaction);
+    }
+
+    public CheckSteps checkSteps() {
+        return new CheckSteps(stepsAfterLanding(), events, clock, transaction);
     }
 
     public TickACall tickACall() {

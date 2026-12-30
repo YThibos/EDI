@@ -10,6 +10,8 @@ import java.util.stream.IntStream;
 
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepKind;
+import io.github.ythibos.edi.domain.delivery.StepStanding;
+import io.github.ythibos.edi.domain.delivery.StepStanding.TickedByTheCaptain;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.project.ProjectName;
@@ -24,7 +26,7 @@ import io.github.ythibos.edi.domain.task.TaskStage;
 final class TicketFixtures {
 
     static final Instant MORNING = Instant.parse("2026-12-08T08:00:00Z");
-    static final SliceMoments NOTHING_COMPLETE = new SliceMoments(Map.of(), _ -> Optional.empty());
+    static final SliceMoments NOTHING_COMPLETE = new SliceMoments(Map.of(), (_, _) -> false);
     static final Set<WorkKey> NO_EVERGREEN = Set.of();
 
     private TicketFixtures() {
@@ -41,7 +43,8 @@ final class TicketFixtures {
     static SliceMoments keyedAndCompletedAtMinutes(Map<String, Integer> minuteEachShipJoinedItsKey, Map<String, Integer> minuteEachShipCompleted) {
         Map<TaskId, Instant> keyings = minuteEachShipJoinedItsKey.entrySet().stream()
                 .collect(Collectors.toMap(keying -> new TaskId(keying.getKey()), keying -> atMinute(keying.getValue())));
-        return new SliceMoments(keyings, ship -> Optional.ofNullable(minuteEachShipCompleted.get(ship.id().value())).map(TicketFixtures::atMinute));
+        return new SliceMoments(keyings, (ship, moment) -> Optional.ofNullable(minuteEachShipCompleted.get(ship.id().value()))
+                .map(TicketFixtures::atMinute).filter(moment::isAfter).isPresent());
     }
 
     static Task merged(String id, String key, String project, int minute) {
@@ -63,7 +66,8 @@ final class TicketFixtures {
         TaskId id = new TaskId(task);
         List<StepAfterLanding> numbered = IntStream.range(0, steps.length)
                 .mapToObj(index -> new StepAfterLanding(id, index + 1, steps[index])).toList();
-        return new StepsOfALanding(id, numbered, closed, List.of());
+        Map<Integer, StepStanding> standings = closed.stream().collect(Collectors.toMap(number -> number, _ -> new TickedByTheCaptain()));
+        return new StepsOfALanding(id, numbered, standings, List.of());
     }
 
     static WrittenStep test(String text) {

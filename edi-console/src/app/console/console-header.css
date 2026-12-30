@@ -143,10 +143,14 @@
   color: var(--ion);
 }
 
-.sr-speech {
+.sr-speech,
+.sr-away__label {
   font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   letter-spacing: 0.08em;
+}
+
+.sr-speech {
   color: var(--text-dim);
   white-space: nowrap;
 }
@@ -206,9 +210,6 @@
 }
 
 .sr-away__label {
-  font-family: var(--font-mono);
-  font-size: var(--fs-2xs);
-  letter-spacing: 0.08em;
   color: var(--ion);
 }
 

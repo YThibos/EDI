@@ -3,6 +3,7 @@ import { Component, computed, input, output } from '@angular/core';
 
 import { LinkChips } from './link-chips';
 import { MergedDelivery, StepAfterLanding, TaskLinks, Ticket } from './sitrep';
+import { StepEvidence } from './step-evidence';
 import { StepText } from './step-text';
 import { StepGroup, kindWordOf, sliceNameOf, stepGroupsOf } from './steps-box-words';
 
@@ -13,7 +14,7 @@ interface NotesOfASlice {
 
 @Component({
   selector: 'app-steps-box',
-  imports: [LinkChips, NgTemplateOutlet, StepText],
+  imports: [LinkChips, NgTemplateOutlet, StepEvidence, StepText],
   templateUrl: './steps-box.html',
   styleUrl: './steps-box.css',
 })
@@ -21,6 +22,8 @@ export class StepsBox {
   readonly delivery = input<MergedDelivery | null>(null);
   readonly ticket = input<Ticket | null>(null);
   readonly links = input<Record<string, TaskLinks>>({});
+  readonly zone = input.required<string>();
+  readonly generated = input.required<string>();
   readonly ticking = input<string | null>(null);
   readonly tickStep = output<StepAfterLanding>();
 

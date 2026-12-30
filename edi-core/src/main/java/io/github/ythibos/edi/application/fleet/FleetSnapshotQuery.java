@@ -97,9 +97,11 @@ public class FleetSnapshotQuery {
             List<ChangingRequest> changing = changingAmong(inFlight);
             List<ReadyForReview> reviews = readyForReviewAmong(inFlight);
             List<Task> unheldInFlight = unheld(inFlight);
-            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, openWork, reviews, now),
+            List<StepsOfALanding> landings = stepsAfterLanding.landings();
+            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, boxesOfSteps(landings, openWork), reviews, now),
                     ongoingAmong(unheldInFlight, changing), changing, finishingAmong(unheldInFlight), parkedAmong(openWork, openDecisions), unheld(queued),
-                    landedSince(now.minus(LANDED_RECENTLY)), plans.underway(), now, lastMovesOf(inFlight));
+                    landedSince(now.minus(LANDED_RECENTLY)), plans.underway(), now, lastMovesOf(inFlight),
+                    stepsCheckedAmong(landings));
         });
     }
 
@@ -135,18 +137,16 @@ public class FleetSnapshotQuery {
         return inbox.unacknowledgedOf(task.id()).stream().map(InboxMessage::number).toList();
     }
 
-    private WaitingOnTheCaptain waitingOnTheCaptain(List<Decision> openDecisions, List<Task> inFlight, List<Task> openWork, List<ReadyForReview> reviews,
+    private WaitingOnTheCaptain waitingOnTheCaptain(List<Decision> openDecisions, List<Task> inFlight, BoxesOfSteps boxes, List<ReadyForReview> reviews,
             Instant now) {
         List<OpenDecision> open = decisionsOf(openDecisions);
         List<WaitingBoard> waitingBoards = waitingBoards(open);
-        BoxesOfSteps boxes = boxesOfSteps(openWork);
         return new WaitingOnTheCaptain(boundToNoWaitingBoard(open, waitingBoards), waitingBoards, reviews, questionsOfWorkersAmong(inFlight, now),
                 mergedDeliveriesIn(boxes), boxes.tickets().stream().map(TicketWaiting::new).toList(), boxes.quietTickets().stream().map(TicketWaiting::new).toList(),
                 errorStoppedAmong(inFlight, now));
     }
 
-    private BoxesOfSteps boxesOfSteps(List<Task> openWork) {
-        List<StepsOfALanding> landings = stepsAfterLanding.landings();
+    private BoxesOfSteps boxesOfSteps(List<StepsOfALanding> landings, List<Task> openWork) {
         return BoxesOfSteps.of(landings, tickets.ticketsOf(seedsOfTickets(landings, openWork)));
     }
 
@@ -296,6 +296,10 @@ public class FleetSnapshotQuery {
                 .filter(FleetSnapshotQuery::isWork)
                 .map(task -> new LandedTask(task, deliveries.of(task.id()).orElse(null)))
                 .toList();
+    }
+
+    private static int stepsCheckedAmong(List<StepsOfALanding> landings) {
+        return landings.stream().mapToInt(landing -> landing.stepsTickedOnACheck().size()).sum();
     }
 
     private static boolean isWork(Task task) {
