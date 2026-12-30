@@ -10,6 +10,7 @@ import io.github.ythibos.edi.domain.authority.CaptainMessage;
 import io.github.ythibos.edi.domain.authority.CaptainMessages;
 import io.github.ythibos.edi.domain.authority.DialogAnswer;
 import io.github.ythibos.edi.domain.authority.MessageLine;
+import io.github.ythibos.edi.domain.authority.NotTypedMessage;
 import io.github.ythibos.edi.domain.authority.TypedMessage;
 import io.github.ythibos.edi.web.text.Moments;
 import io.github.ythibos.edi.web.text.Table;
@@ -46,6 +47,7 @@ class CaptainMessagesText implements TextPresenter<CaptainMessages> {
         return switch (message) {
             case TypedMessage _ -> "typed";
             case DialogAnswer _ -> "dialog answer";
+            case NotTypedMessage notTyped -> "not typed: " + notTyped.reason().listed();
         };
     }
 
@@ -53,6 +55,7 @@ class CaptainMessagesText implements TextPresenter<CaptainMessages> {
         return switch (message) {
             case TypedMessage typed -> glimpse(firstOwnLineOf(typed)) + linesOf(typed);
             case DialogAnswer answer -> glimpse(answer.answer().chosen()) + notesOf(answer) + " - to: " + glimpse(answer.answer().question());
+            case NotTypedMessage notTyped -> glimpse(notTyped.wholeText());
         };
     }
 

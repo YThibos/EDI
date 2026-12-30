@@ -14,7 +14,6 @@ import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.event.Actor;
-import io.github.ythibos.edi.domain.primary.Prompt;
 import io.github.ythibos.edi.domain.project.Project;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -49,9 +48,6 @@ public class CatchSpark {
     }
 
     public Optional<Spark> fromTheCaptainsMessage(UUID session, String message) {
-        if (!new Prompt(message).isTypedByTheCaptain()) {
-            return Optional.empty();
-        }
         return SparkMessage.ideaIn(message)
                 .map(idea -> transaction.execute(_ -> recorded(idea, SparkAuthor.CAPTAIN, session, focusOfTheWork())));
     }

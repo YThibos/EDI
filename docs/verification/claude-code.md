@@ -302,9 +302,35 @@ A second run, with the hooks posting to a built core in a throwaway EDI home, co
 
 Read on 30/12/2026 from the primary's session transcripts, which record a prompt's origin beside its text, from the core's store of the prompts its hook received, and from a recorded trial on 2.1.358; each fact names the releases it was recorded on, first and last, and not every release between them ([captains-word](../decisions/captains-word.md)).
 
-- On 2.1.358 the prompt hook's payload held `prompt`, `prompt_id`, `session_id`, `transcript_path`, `cwd`, `permission_mode` and `hook_event_name`, and nothing that names where the prompt came from, so a prompt's origin is read from its text.
+- On 2.1.358 the prompt hook's payload held `prompt`, `prompt_id`, `session_id`, `transcript_path`, `cwd`, `permission_mode` and `hook_event_name`, and nothing that names where the prompt came from, so a prompt's origin is read from its text, and from its entry in the transcript where the text has no shape of its own (the next section).
 - A monitor's event was recorded from 2.1.312 to 2.1.358 as a `<task-notification>` whose summary opens `Monitor event`, with the core's own `EDI wake: N waiting.` line in `<event>` for a wake; on 2.1.358 the trial's expiry of a monitor was the same shape with an event opening `[Monitor expired`.
 - A monitor that ended was recorded from 2.1.312 to 2.1.355 with a summary opening `Monitor` and not `Monitor event`, and the words `stream ended` or `script failed`.
 - A background command was recorded from 2.1.306 to 2.1.358 with a summary opening `Background command`.
 - The final report of a subagent was recorded from 2.1.311 to 2.1.358 in the transcripts as a prompt of origin `peer`, shown there after the line `Another Claude session sent a message:`; the prompt the hook received opened with `<agent-message from=`, as the core's store holds it for five prompts from 17/11/2026 to 29/12/2026; every one of them is a subagent's report, and no message from another session was recorded, so that it opens with the same tag is not verified.
 - The prompt "Your claude.ai usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete." was recorded from 2.1.322 to 2.1.353 with the origin `auto-continuation`, which the hook's payload does not carry.
+
+## Where a prompt came from, in its transcript entry, on 2.1.270 to 2.1.358
+
+Read on 30/12/2026 from the 5658 session transcripts on this machine, the newest from 30/12/2026, primary and worker sessions alike, with every word of their text masked, for the prompt entries (`type` `user`, a `promptId` and text) of 2.1.270 to 2.1.358 ([captains-word](../decisions/captains-word.md)).
+
+| Prompt | `promptSource` | `turnOrigin` | `origin.kind` | Other fields | Releases |
+|---|---|---|---|---|---|
+| Typed by a person | `typed` | none until 2.1.296, then `human` | `human` | | 2.1.270 to 2.1.358, 404 entries |
+| Typed while a turn ran | `queued` | `human` | `human` | | 2.1.308 to 2.1.311, 3 entries |
+| A slash command | none | `human` | `human` | the text opens `<command-message>` | 2.1.303, 1 entry |
+| A fired timer | `system` | `scheduled` | none | `isMeta` true, `scheduledTaskId`, `scheduledFireId` | 2.1.306 to 2.1.308, 3 entries |
+| A loop wake-up | `system` | `scheduled` | none | `wakeupSource` `loop_wakeup` | 2.1.310 to 2.1.327, 5 entries |
+| A dynamic wake-up | `system` | `scheduled` | none | `wakeupSource` `schedule_wakeup` | 2.1.358, 1 entry |
+| Given by the caller, as an argument or on standard input | `sdk` | `sdk` from 2.1.278, none before | none | | 2.1.270 to 2.1.358, 1117 entries |
+| A background job or monitor notice | `system` | `task_notification` from 2.1.285, none before | `task-notification` | | 2.1.272 to 2.1.358, 524 entries |
+| Claude Code's continuation | `system` | `auto_continuation` from 2.1.308 | `auto-continuation` | | 2.1.272 to 2.1.347, 22 entries |
+
+- A fired timer's entry follows a system entry with the subtype `scheduled_task_fire`, which holds the `taskId`, the `cron`, the timer's own `prompt` and its `taskKind`, and the two share the entry's `scheduledFireId`.
+- The compaction summary ("This session is being continued from a previous conversation") has `turnOrigin` `human` and no `promptSource` or `origin`, which is why a prompt counts as typed by a person only when `promptSource` is `typed` or `queued`, or when it names none and `origin.kind` is `human`.
+- Every entry of a prompt a person typed names its origin; the 163 entries that name none are lines Claude Code adds to a turn itself, all marked `isMeta` but one "[Request interrupted by user]": stop-hook feedback, image notes, structured-output notes, usage-limit notes and skill base directories, and they share the prompt id of the turn they belong to.
+- The entry of a prompt was written before the prompt's `UserPromptSubmit` hook started on each of the 13 hooks of 2.1.306, 2.1.308, 2.1.310, 2.1.312, 2.1.325, 2.1.329, 2.1.348 and 2.1.358 whose recorded duration allowed the comparison.
+- The `UserPromptSubmit` payload of a fired one-off timer was recorded on another machine on 2.1.358: it held exactly the fields of a typed prompt's payload, `session_id`, `transcript_path`, `cwd`, `scratchpad_dir`, `prompt_id`, `permission_mode`, `hook_event_name` and `prompt`, and nothing in it says the prompt was scheduled, so the origin is read from the transcript.
+- The `Stop` payload before that firing listed the timer in `session_crons` (`id`, `schedule`, `recurring`, `prompt`, `next_fire_at`), and the `Stop` payload after it held an empty list; that may serve as a second sign and never as the only one, since a typed message may hold the same text.
+- The timer fired up to 90 seconds before its planned minute, so a timer is never matched on its planned time alone.
+- Not recorded: the payload of a recurring timer and of a dynamic wake-up, and the order of a timer's entry and its hook on its own, beyond what the comparison of the 13 hooks above holds, so a prompt whose entry is missing counts as one whose source the core could not tell.
+- Not verified: whether a message typed while a timer's turn runs carries the turn's prompt id in the entry as it does in the payload.

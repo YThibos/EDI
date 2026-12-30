@@ -23,7 +23,7 @@ final class TheCaptainsWords {
     }
 
     static List<TypedWord> in(String message) {
-        if (!new Prompt(message).isTypedByTheCaptain()) {
+        if (!Prompt.isShapedLikeATypedMessage(message)) {
             return List.of();
         }
         return typedProse(message).stream().map(TheCaptainsWords::withCodeAndLinksSetAside).flatMap(TheCaptainsWords::wordsOf).toList();

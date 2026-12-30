@@ -12,9 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import io.github.ythibos.edi.domain.OperationalText;
 import io.github.ythibos.edi.domain.primary.PromptId;
-import io.github.ythibos.edi.testing.PromptShapes;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.web.hook.MessageNotePlace;
 
@@ -82,19 +80,6 @@ class CaptainsExampleNoteTest {
     }
 
     @Test
-    void staysSilentOnANoticeOfABackgroundJobAndOnAnOperationalNote() {
-        assertThat(note.lineFor(SESSION, "<task-notification>The lamp is fitted ;)</task-notification>")).isEmpty();
-        assertThat(note.lineFor(SESSION, OperationalText.marked("A worker asks for you ;)"))).isEmpty();
-    }
-
-    @Test
-    void staysSilentOnASubagentsReportAnotherSessionsMessageAndAContinuationAfterAUsageLimit() {
-        assertThat(note.lineFor(SESSION, PromptShapes.SUBAGENT_REPORT + " ;)")).isEmpty();
-        assertThat(note.lineFor(SESSION, PromptShapes.ANOTHER_SESSIONS_MESSAGE + " ;)")).isEmpty();
-        assertThat(note.lineFor(SESSION, PromptShapes.USAGE_LIMIT_CONTINUATION + " ;)")).isEmpty();
-    }
-
-    @Test
     void namesTheRefusalWhenTheExamplesCannotBeRead() throws IOException {
         home.writing("config/personal.yaml", "edi-personality:\n  humour: 4\n  examples: the lamp\n");
 
@@ -104,7 +89,7 @@ class CaptainsExampleNoteTest {
     }
 
     private Optional<String> noteOnTheCaptainsMessage(String message) {
-        home.primaryHooks().promptSubmitted(SESSION, PromptId.UNNAMED, message);
+        home.primaryHooks().promptSubmitted(SESSION, PromptId.UNNAMED, message, null);
         return note.lineFor(SESSION, message);
     }
 }

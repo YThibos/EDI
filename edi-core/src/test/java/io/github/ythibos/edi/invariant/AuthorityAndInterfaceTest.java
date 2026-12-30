@@ -154,14 +154,14 @@ class AuthorityAndInterfaceTest {
             UUID first = UUID.randomUUID();
             UUID second = UUID.randomUUID();
             home.primaryHooks().sessionStarted(first, null, SessionSource.LAUNCH);
-            home.primaryHooks().promptSubmitted(first, PromptId.UNNAMED, "What is waiting on me?");
+            home.primaryHooks().promptSubmitted(first, PromptId.UNNAMED, "What is waiting on me?", null);
             home.primaryHooks().sessionStarted(second, null, SessionSource.LAUNCH);
 
             assertThat(standingOf(home, first)).isEqualTo(Standing.PRIMARY);
             assertThat(standingOf(home, second)).isEqualTo(Standing.STANDBY);
 
-            home.primaryHooks().promptSubmitted(second, PromptId.UNNAMED, "Fit the brass lamp.");
-            home.primaryHooks().promptSubmitted(first, PromptId.UNNAMED, "<task-notification><status>completed</status></task-notification>");
+            home.primaryHooks().promptSubmitted(second, PromptId.UNNAMED, "Fit the brass lamp.", null);
+            home.primaryHooks().promptSubmitted(first, PromptId.UNNAMED, "<task-notification><status>completed</status></task-notification>", null);
 
             assertThat(standingOf(home, second)).isEqualTo(Standing.PRIMARY);
             assertThat(standingOf(home, first)).isEqualTo(Standing.STANDBY);
@@ -516,7 +516,7 @@ class AuthorityAndInterfaceTest {
     private static CallingSession primarySessionIn(TestHome home, String typed) {
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, typed);
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, typed, null);
         return new CallingSession(session);
     }
 

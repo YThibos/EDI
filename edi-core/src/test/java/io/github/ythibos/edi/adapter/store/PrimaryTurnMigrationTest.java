@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import io.github.ythibos.edi.domain.primary.PrimarySession;
 import io.github.ythibos.edi.domain.primary.PrimaryTurn;
 import io.github.ythibos.edi.domain.primary.Prompt;
+import io.github.ythibos.edi.domain.primary.RecordedSource;
 import io.github.ythibos.edi.domain.primary.PromptId;
 
 class PrimaryTurnMigrationTest {
@@ -49,7 +50,7 @@ class PrimaryTurnMigrationTest {
         DataSource store = StoreFile.openedAt(directory.resolve("edi.db"));
         Flyway.configure().dataSource(store).load().migrate();
         PrimarySessionStore sessions = new PrimarySessionStore(JdbcClient.create(store));
-        PrimarySession typed = PrimarySession.started(TYPED, null, STARTED).promptSubmitted(new Prompt("How is the lamp?"), new PromptId("lamp"), TURN);
+        PrimarySession typed = PrimarySession.started(TYPED, null, STARTED).promptSubmitted(new Prompt("How is the lamp?", RecordedSource.TYPED_BY_A_PERSON), new PromptId("lamp"), TURN);
 
         sessions.save(typed);
 

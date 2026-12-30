@@ -23,6 +23,7 @@ import io.github.ythibos.edi.application.rule.FiredRules;
 import io.github.ythibos.edi.application.wake.WakeStreams;
 import io.github.ythibos.edi.application.worker.HookAnswer;
 import io.github.ythibos.edi.domain.authority.AnsweredQuestion;
+import io.github.ythibos.edi.domain.authority.NotTypedReason;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.PrimarySession;
 import io.github.ythibos.edi.domain.primary.Prompt;
@@ -49,6 +50,7 @@ public class PrimaryHooks {
     private final PrimarySessionStore sessions;
     private final PrimarySessions roles;
     private final CaptainMessageStore captainMessages;
+    private final DisownedMessages disowned;
     private final ChangePresence presence;
     private final TaskStore tasks;
     private final ProcessTable processes;
@@ -62,13 +64,14 @@ public class PrimaryHooks {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public PrimaryHooks(PrimarySessionStore sessions, PrimarySessions roles, CaptainMessageStore captainMessages, ChangePresence presence, TaskStore tasks,
+    public PrimaryHooks(PrimarySessionStore sessions, PrimarySessions roles, CaptainMessageStore captainMessages, DisownedMessages disowned, ChangePresence presence, TaskStore tasks,
             ProcessTable processes, WakeStreams streams, WakeStore wakes, WorkerRuntime runtime, FiredRules firedRules,
             UndeliveredAnswersQuery undeliveredAnswers, OvertakenDecisions overtaken, RecordTheCaptainsLook captainsLook, Clock clock,
             TransactionTemplate transaction) {
         this.sessions = sessions;
         this.roles = roles;
         this.captainMessages = captainMessages;
+        this.disowned = disowned;
         this.presence = presence;
         this.tasks = tasks;
         this.processes = processes;
@@ -89,16 +92,16 @@ public class PrimaryHooks {
         return start;
     }
 
-    public void promptSubmitted(UUID id, PromptId promptId, String text) {
+    public Prompt promptSubmitted(UUID id, PromptId promptId, String text, String transcript) {
+        disowned.timerMessagesRecordedAsTypedIn(id, transcript);
+        Prompt prompt = new Prompt(text, runtime.sourceRecordedOf(transcript, promptId, text));
         transaction.executeWithoutResult(_ -> {
             Instant now = clock.now();
-            Prompt prompt = new Prompt(text);
             PrimarySession session = registered(id, now).promptSubmitted(prompt, promptId, now);
             sessions.save(session);
-            if (prompt.isTypedByTheCaptain()) {
-                captainTyped(session, prompt, now);
-            }
+            recorded(session, prompt, now);
         });
+        return prompt;
     }
 
     public HookAnswer dialogAnswered(UUID id, List<AnsweredQuestion> answers) {
@@ -170,6 +173,23 @@ public class PrimaryHooks {
 
     private PrimarySession registered(UUID id, Instant now) {
         return sessions.get(id).orElseGet(() -> PrimarySession.started(id, null, now));
+    }
+
+    private void recorded(PrimarySession session, Prompt prompt, Instant at) {
+        if (prompt.text().isBlank()) {
+            return;
+        }
+        switch (prompt.origin()) {
+            case CAPTAIN -> captainTyped(session, prompt, at);
+            case SCHEDULED_TASK -> notTyped(session, prompt, NotTypedReason.SCHEDULED_TASK, at);
+            case UNKNOWN_SOURCE -> notTyped(session, prompt, NotTypedReason.UNKNOWN_SOURCE, at);
+            default -> {
+            }
+        }
+    }
+
+    private void notTyped(PrimarySession session, Prompt prompt, NotTypedReason reason, Instant at) {
+        captainMessages.recordNotTyped(session.id(), prompt.text(), reason, at);
     }
 
     private void captainTyped(PrimarySession session, Prompt prompt, Instant at) {

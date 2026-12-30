@@ -29,6 +29,7 @@ import io.github.ythibos.edi.application.worker.ToolCall;
 import io.github.ythibos.edi.application.worker.WorkerHooks;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.primary.LaunchOrigin;
+import io.github.ythibos.edi.domain.primary.Prompt;
 import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.SessionStart;
@@ -141,7 +142,8 @@ class HookController {
         return switch (hook) {
             case SESSION_START -> sessionStarted(sessionIn(payload), projectDirectoryOf(call.projectDirectory(), payload), call.claudePid(), sourceOf(payload),
                     call.origin(), call.console());
-            case USER_PROMPT_SUBMIT -> promptSubmitted(sessionIn(payload), promptIdIn(payload), payload.path("prompt").asString(""), call.request());
+            case USER_PROMPT_SUBMIT -> promptSubmitted(sessionIn(payload), promptIdIn(payload), payload.path("prompt").asString(""),
+                    textIn(payload, "transcript_path"), call.request());
             case PRE_TOOL_USE -> rendered(guard.checkForPrimary(toolCallIn(payload), callingSessionIn(payload)));
             case POST_TOOL_USE -> rendered(toolUsed(sessionIn(payload), payload));
             case STOP -> rendered(turnStopped(sessionIn(payload), promptIdIn(payload), new Reply(textIn(payload, "last_assistant_message")), call.request()));
@@ -160,8 +162,8 @@ class HookController {
         return asJson(additionalContext(HookEvent.SESSION_START, digestText.text(told)));
     }
 
-    private ResponseEntity<String> promptSubmitted(UUID session, PromptId promptId, String prompt, HttpServletRequest request) {
-        primaryHooks.promptSubmitted(session, promptId, prompt);
+    private ResponseEntity<String> promptSubmitted(UUID session, PromptId promptId, String text, String transcript, HttpServletRequest request) {
+        Prompt prompt = primaryHooks.promptSubmitted(session, promptId, text, transcript);
         afterTheAnswer.hand(request, () -> replies.messageArrived(prompt));
         return notes.forTheCaptainsMessage(session, prompt)
                 .map(lines -> asJson(additionalContext(HookEvent.USER_PROMPT_SUBMIT, lines)))

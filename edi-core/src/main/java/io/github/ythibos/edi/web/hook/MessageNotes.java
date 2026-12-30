@@ -7,6 +7,8 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
+import io.github.ythibos.edi.domain.primary.Prompt;
+
 @Component
 class MessageNotes {
 
@@ -18,8 +20,11 @@ class MessageNotes {
         this.inPlace = notes.stream().sorted(Comparator.comparingInt(MessageNote::place)).toList();
     }
 
-    Optional<String> forTheCaptainsMessage(UUID session, String message) {
-        List<String> lines = inPlace.stream().flatMap(note -> note.lineFor(session, message).stream()).toList();
+    Optional<String> forTheCaptainsMessage(UUID session, Prompt prompt) {
+        if (!prompt.isTypedByTheCaptain()) {
+            return Optional.empty();
+        }
+        List<String> lines = inPlace.stream().flatMap(note -> note.lineFor(session, prompt.text()).stream()).toList();
         return lines.isEmpty() ? Optional.empty() : Optional.of(String.join(BETWEEN_NOTES, lines));
     }
 }
