@@ -26,6 +26,7 @@ The sitrep, `edi sitrep`, heads its report with an `Answers:` line while that ru
 ## Why
 
 A walk that follows sealed types reaches every implementation the compiler knows, so a new kind of an answer's part is bound the moment it is permitted, and an interface that is not sealed fails the build before it ships.
+The walk follows a record's components but not a plain class's properties, so whatever a class that is neither a record nor an enum holds would go unbound, and such a class fails the build too.
 Recording at the converter is the one place every JSON answer passes, and it sees the failure whatever its type, the native image's `Error` included.
 
 ## Alternatives rejected
@@ -49,4 +50,4 @@ When a controller answers through something other than its declared return type,
 ## How we got here
 
 - 30/12/2026: `edi task show --json` failed on the native core for tasks with a run of record, so every type an answer reaches is bound through its sealed types, an interface that is not sealed fails the build, and an answer the core cannot write is recorded and shown in the sitrep (EDI-477).
-- 30/12/2026: `edi exchange --json` failed on the native core for the sealed `ExchangeView`'s `Unread`, so the build also fails on an answer part that is a class neither a record nor an enum, and the smoke test shows the exchange (EDI-477).
+- 30/12/2026: `edi exchange --json` failed on the native core for the sealed `ExchangeView`'s `Unread`, which the walk through sealed types now binds, so the binding test covers every record an answer reaches and the smoke test shows the exchange; the build also fails on an answer part that is a class neither a record nor an enum, whose properties the walk does not follow (EDI-477).
