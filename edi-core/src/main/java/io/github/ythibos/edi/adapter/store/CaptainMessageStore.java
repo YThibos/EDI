@@ -63,7 +63,7 @@ public class CaptainMessageStore {
                 .param("session", session.toString())
                 .param("number", message.number())
                 .update());
-        markedChecked(session);
+        checked(session);
         return disowned;
     }
 
@@ -72,12 +72,6 @@ public class CaptainMessageStore {
                 .param("session", session.toString())
                 .query(Integer.class)
                 .single() > 0;
-    }
-
-    public void markedChecked(UUID session) {
-        store.sql("update captain_message set checked_against_transcript = 1 where session_id = :session and kind = 'typed'")
-                .param("session", session.toString())
-                .update();
     }
 
     public List<UUID> sessionsHoldingTypedMessagesNotYetChecked() {
@@ -129,6 +123,12 @@ public class CaptainMessageStore {
                 .param("kind", TYPED)
                 .query((row, _) -> row.getInt(1))
                 .single();
+    }
+
+    private void checked(UUID session) {
+        store.sql("update captain_message set checked_against_transcript = 1 where session_id = :session and kind = 'typed'")
+                .param("session", session.toString())
+                .update();
     }
 
     private List<TypedMessage> typedNotYetCheckedIn(UUID session) {

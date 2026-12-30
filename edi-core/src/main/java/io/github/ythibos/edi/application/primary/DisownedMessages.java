@@ -64,15 +64,14 @@ public class DisownedMessages {
     private void attemptedInItsOwnTranscript(UUID session) {
         try {
             Optional<String> transcript = runtime.transcriptOnTheDefaultLoginOf(session);
-            transcript.ifPresentOrElse(path -> timerMessagesRecordedAsTypedIn(session, path), () -> neverToBeChecked(session));
+            transcript.ifPresentOrElse(path -> timerMessagesRecordedAsTypedIn(session, path), () -> notFound(session));
         } catch (RuntimeException failure) {
             LOG.warn("The messages of session {} were not checked against its transcript: {}", session, failure.getMessage());
         }
     }
 
-    private void neverToBeChecked(UUID session) {
-        transaction.executeWithoutResult(_ -> messages.markedChecked(session));
-        leftUnchecked(session, "was not found");
+    private void notFound(UUID session) {
+        LOG.info("The messages of session {} were not checked against its transcript, which was not found on the default login.", session);
     }
 
     private void leftUnchecked(UUID session, String why) {
