@@ -5,6 +5,7 @@ import java.util.List;
 
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepStanding;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 
 public record StepsOfATicket(Ticket ticket, List<StepsOfALanding> landings) {
@@ -20,19 +21,19 @@ public record StepsOfATicket(Ticket ticket, List<StepsOfALanding> landings) {
     }
 
     public List<StepAfterLanding> inOrderOfKind() {
-        return landings.stream().flatMap(landing -> landing.steps().stream()).sorted(Comparator.comparing(step -> step.written().kind())).toList();
+        return landings.stream().flatMap(landing -> landing.stepsOfTheCaptain().stream()).sorted(Comparator.comparing(step -> step.written().kind())).toList();
     }
 
     public List<StepAfterLanding> open() {
         return landings.stream().flatMap(landing -> landing.open().stream()).toList();
     }
 
-    public boolean isClosed(StepAfterLanding step) {
-        return landings.stream().filter(landing -> landing.task().equals(step.task())).anyMatch(landing -> landing.isClosed(step));
+    public StepStanding standingOf(StepAfterLanding step) {
+        return landings.stream().filter(landing -> landing.task().equals(step.task())).findFirst().orElseThrow().standingOf(step);
     }
 
-    public boolean listsAnyStep() {
-        return landings.stream().anyMatch(StepsOfALanding::listsAnyStep);
+    public boolean listsAStepOfTheCaptain() {
+        return landings.stream().anyMatch(StepsOfALanding::listsAStepOfTheCaptain);
     }
 
     public boolean waitsOnTheCaptain() {
@@ -40,6 +41,6 @@ public record StepsOfATicket(Ticket ticket, List<StepsOfALanding> landings) {
     }
 
     public boolean waitsOnASlice() {
-        return listsAnyStep() && !waitsOnTheCaptain() && !ticket.stillToBeMerged().isEmpty();
+        return listsAStepOfTheCaptain() && !waitsOnTheCaptain() && !ticket.stillToBeMerged().isEmpty();
     }
 }

@@ -2,6 +2,7 @@ package io.github.ythibos.edi.domain.ticket;
 
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.NOTHING_COMPLETE;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.NO_EVERGREEN;
+import static io.github.ythibos.edi.domain.ticket.TicketFixtures.atMinute;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.completedAtMinutes;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.keyedAndCompletedAtMinutes;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.landing;
@@ -21,7 +22,9 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepCheck;
 import io.github.ythibos.edi.domain.delivery.StepKind;
+import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnACheck;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.project.WorkKey;
@@ -159,8 +162,20 @@ class BoxesOfStepsTest {
         assertThat(boxes.deliveries()).isEmpty();
         assertThat(boxes.tickets()).singleElement().satisfies(ticket -> {
             assertThat(ticket.inOrderOfKind()).extracting(step -> step.call().toString()).containsExactly("step:fit-lamp:1", "step:hang-bell:1");
-            assertThat(ticket.inOrderOfKind()).extracting(ticket::isClosed).containsExactly(true, false);
+            assertThat(ticket.inOrderOfKind()).extracting(step -> ticket.standingOf(step).isOpen()).containsExactly(false, true);
         });
+    }
+
+    @Test
+    void showsNoBoxAndNoQuietLineForATicketWhoseStepsWereAllCheckedForTheCaptain() {
+        List<Task> slices = List.of(merged("fit-lamp", "HRB-40", "harbour", 1), working("hang-bell", "HRB-40", "harbour", 2));
+        StepCheck passed = StepCheck.reported("lamp --test", "it burns", "passed", atMinute(3));
+        StepsOfALanding listed = landing("fit-lamp", Set.of(), todo("Read the lamp's health."));
+        StepsOfALanding checked = new StepsOfALanding(listed.task(), listed.steps(), Map.of(1, new TickedOnACheck(passed)), List.of());
+
+        BoxesOfSteps boxes = BoxesOfSteps.of(List.of(checked), Tickets.gather(slices, List.of(), NOTHING_COMPLETE, NO_EVERGREEN));
+
+        assertThat(boxes).isEqualTo(new BoxesOfSteps(List.of(), List.of(), List.of()));
     }
 
     @Test

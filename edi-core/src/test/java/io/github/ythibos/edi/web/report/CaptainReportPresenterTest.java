@@ -419,6 +419,6 @@ class CaptainReportPresenterTest {
 
     private static FleetSnapshot snapshot(WaitingOnTheCaptain waiting, List<OngoingTask> ongoing, List<ChangingRequest> changing,
             List<FinishingTask> finishing, List<ParkedTask> parked, List<Task> queued, List<LandedTask> landed, List<PlanStandings> plans) {
-        return new FleetSnapshot(waiting, ongoing, changing, finishing, parked, queued, landed, plans, PresenterFixtures.AT, Map.of());
+        return new FleetSnapshot(waiting, ongoing, changing, finishing, parked, queued, landed, plans, PresenterFixtures.AT, Map.of(), 0);
     }
 }
