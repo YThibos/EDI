@@ -21,6 +21,7 @@ import io.github.ythibos.edi.domain.decision.AnswerChannel;
 import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.StageReached;
@@ -131,7 +132,7 @@ class StoredStageTest {
     private CallingSession session(String typed) {
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, typed);
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, typed);
         return new CallingSession(session);
     }
 }

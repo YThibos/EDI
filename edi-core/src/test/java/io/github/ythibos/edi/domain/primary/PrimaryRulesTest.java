@@ -105,7 +105,7 @@ class PrimaryRulesTest {
 
     @Test
     void asksForAWaitWhileWorkIsInFlightAndNoWakeStreamIsLive() {
-        PrimaryTurn turn = PrimaryTurn.startedAt(START);
+        PrimaryTurn turn = PrimaryTurn.startedBy(PromptId.UNNAMED, false, START);
 
         assertThat(TurnEnd.of(turn, new TurnCircumstances(false, false, false, false))).isEqualTo(TurnEnd.ENDS);
         assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, false, false))).isEqualTo(TurnEnd.STARTS_THE_WAIT);
@@ -116,7 +116,7 @@ class PrimaryRulesTest {
 
     @Test
     void holdsATurnForAnAnsweredDecisionWhoseWorkerStillWaitsOnItsQuestion() {
-        PrimaryTurn turn = PrimaryTurn.startedAt(START);
+        PrimaryTurn turn = PrimaryTurn.startedBy(PromptId.UNNAMED, false, START);
 
         assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, true, false))).isEqualTo(TurnEnd.CARRIES_THE_ANSWERS);
         assertThat(TurnEnd.of(heldThrice(turn), new TurnCircumstances(false, false, true, false))).isEqualTo(TurnEnd.ENDS);
@@ -124,7 +124,7 @@ class PrimaryRulesTest {
 
     @Test
     void asksForTheReplysHeadingsAtItsFirstStopOnlyAndBeforeAnythingElse() {
-        PrimaryTurn turn = PrimaryTurn.startedAt(START);
+        PrimaryTurn turn = PrimaryTurn.startedBy(PromptId.UNNAMED, false, START);
 
         assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, true, true))).isEqualTo(TurnEnd.LAYS_OUT_THE_REPLY);
         assertThat(TurnEnd.of(turn.stopHeld(TurnEnd.LAYS_OUT_THE_REPLY, ANSWER), new TurnCircumstances(true, false, true, true))).isEqualTo(TurnEnd.CARRIES_THE_ANSWERS);
@@ -133,7 +133,7 @@ class PrimaryRulesTest {
 
     @Test
     void keepsTheReplyOfTheFirstStopHeldForAWaitOrForAnswersAsTheTurnsAnswer() {
-        PrimaryTurn turn = PrimaryTurn.startedAt(START);
+        PrimaryTurn turn = PrimaryTurn.startedBy(PromptId.UNNAMED, false, START);
         Reply rewritten = new Reply("The lamp, laid out under its heading.");
         Reply closing = new Reply("Started the wake stream.");
 
@@ -152,14 +152,83 @@ class PrimaryRulesTest {
     }
 
     @Test
-    void startsAFreshTurnAtEveryPrompt() {
-        PrimarySession firstTurn = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp."), START);
+    void startsAFreshTurnAtEveryPromptThatCarriesNoPromptId() {
+        PrimarySession firstTurn = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp."), PromptId.UNNAMED, START);
         PrimarySession blocked = firstTurn.stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER);
-        PrimarySession secondTurn = blocked.promptSubmitted(new Prompt("<task-notification>"), START.plusSeconds(60));
+        PrimarySession secondTurn = blocked.promptSubmitted(new Prompt("<task-notification>"), PromptId.UNNAMED, START.plusSeconds(60));
 
-        assertThat(blocked.turn()).isEqualTo(new PrimaryTurn(START, 1, ANSWER));
-        assertThat(secondTurn.turn()).isEqualTo(PrimaryTurn.startedAt(START.plusSeconds(60)));
+        assertThat(blocked.turn()).isEqualTo(new PrimaryTurn(PromptId.UNNAMED, START, true, 1, ANSWER));
+        assertThat(secondTurn.turn()).isEqualTo(PrimaryTurn.startedBy(PromptId.UNNAMED, false, START.plusSeconds(60)));
         assertThat(secondTurn.typedAt()).isEqualTo(START);
+    }
+
+    @Test
+    void joinsThePromptsOfTheSamePromptIdToTheRunningTurn() {
+        PromptId lamp = new PromptId("lamp");
+        PrimarySession typed = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp."), lamp, START);
+
+        PrimarySession woken = typed.stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER).promptSubmitted(new Prompt("<task-notification>"), lamp, START.plusSeconds(60));
+
+        assertThat(woken.turn()).isEqualTo(new PrimaryTurn(lamp, START, true, 1, ANSWER));
+        assertThat(woken.isInATurnTheCaptainTyped()).isTrue();
+    }
+
+    @Test
+    void startsATurnAtAPromptWithAnotherPromptIdAndLeavesItTypedOnlyWhenTheCaptainTypedIt() {
+        PrimarySession typed = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp."), new PromptId("lamp"), START);
+
+        PrimarySession woken = typed.promptSubmitted(new Prompt("<task-notification>"), new PromptId("bell"), START.plusSeconds(60));
+
+        assertThat(woken.turn()).isEqualTo(PrimaryTurn.startedBy(new PromptId("bell"), false, START.plusSeconds(60)));
+        assertThat(woken.isInATurnTheCaptainTyped()).isFalse();
+    }
+
+    @Test
+    void makesAWakeTurnTypedWhenTheCaptainTypesIntoIt() {
+        PromptId bell = new PromptId("bell");
+        PrimarySession woken = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("<task-notification>"), bell, START);
+
+        PrimarySession typed = woken.promptSubmitted(new Prompt("Wait, the lamp first."), bell, START.plusSeconds(60));
+
+        assertThat(woken.isInATurnTheCaptainTyped()).isFalse();
+        assertThat(typed.isInATurnTheCaptainTyped()).isTrue();
+        assertThat(typed.turn()).isEqualTo(PrimaryTurn.startedBy(bell, true, START.plusSeconds(60)));
+    }
+
+    @Test
+    void answersTheMessageTheCaptainTypesIntoATurnHeldForTheWaitNotTheNewsItHeld() {
+        PromptId bell = new PromptId("bell");
+        PrimarySession held = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("<task-notification>"), bell, START)
+                .stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER);
+
+        PrimarySession typed = held.promptSubmitted(new Prompt("Wait, the lamp first."), bell, START.plusSeconds(60));
+
+        assertThat(held.turn().answer()).isEqualTo(ANSWER);
+        assertThat(typed.turn()).isEqualTo(PrimaryTurn.startedBy(bell, true, START.plusSeconds(60)));
+        assertThat(typed.turn().isAtItsFirstStop()).isTrue();
+    }
+
+    @Test
+    void keepsTheAnswerHeldInATypedTurnWhenAWakeIsTakenIntoIt() {
+        PromptId lamp = new PromptId("lamp");
+        PrimarySession held = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp."), lamp, START)
+                .stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER);
+
+        PrimarySession woken = held.promptSubmitted(new Prompt("<task-notification>"), lamp, START.plusSeconds(60));
+
+        assertThat(woken.turn()).isEqualTo(held.turn());
+    }
+
+    @Test
+    void movesTheSessionToAnUntypedTurnAtAStopWithAnotherPromptId() {
+        PrimarySession typed = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp."), new PromptId("lamp"), START);
+
+        PrimarySession stopped = typed.movedToTheTurnOf(new PromptId("shell"), START.plusSeconds(60));
+
+        assertThat(typed.movedToTheTurnOf(new PromptId("lamp"), START.plusSeconds(60))).isEqualTo(typed);
+        assertThat(typed.movedToTheTurnOf(PromptId.UNNAMED, START.plusSeconds(60))).isEqualTo(typed);
+        assertThat(stopped.turn()).isEqualTo(PrimaryTurn.startedBy(new PromptId("shell"), false, START.plusSeconds(60)));
+        assertThat(stopped.isInATurnTheCaptainTyped()).isFalse();
     }
 
     @Test

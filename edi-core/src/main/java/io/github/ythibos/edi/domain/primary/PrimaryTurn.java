@@ -5,17 +5,26 @@ import java.util.Objects;
 
 import io.github.ythibos.edi.domain.reply.Reply;
 
-public record PrimaryTurn(Instant startedAt, int stopsBlocked, Reply answer) {
+public record PrimaryTurn(PromptId promptId, Instant startedAt, boolean typedByTheCaptain, int stopsBlocked, Reply answer) {
 
     public PrimaryTurn {
+        Objects.requireNonNull(promptId, "A turn records the prompt id of the prompt that started it, unnamed when Claude Code gave none.");
         Objects.requireNonNull(startedAt, "A turn records when its prompt arrived.");
         if (stopsBlocked < 0) {
             throw new IllegalArgumentException("A turn's count of blocked stops is never negative.");
         }
     }
 
-    public static PrimaryTurn startedAt(Instant at) {
-        return new PrimaryTurn(at, 0, null);
+    public static PrimaryTurn startedBy(PromptId promptId, boolean typedByTheCaptain, Instant at) {
+        return new PrimaryTurn(promptId, at, typedByTheCaptain, 0, null);
+    }
+
+    public boolean runsOn(PromptId id) {
+        return promptId.namesTheSameTurnAs(id);
+    }
+
+    public boolean isNotTheTurnOf(PromptId id) {
+        return promptId.namesAnotherTurnThan(id);
     }
 
     public boolean isAtItsFirstStop() {
@@ -23,7 +32,7 @@ public record PrimaryTurn(Instant startedAt, int stopsBlocked, Reply answer) {
     }
 
     public PrimaryTurn stopHeld(TurnEnd hold, Reply reply) {
-        return new PrimaryTurn(startedAt, stopsBlocked + 1, keepsAsItsAnswer(hold) ? reply : answer);
+        return new PrimaryTurn(promptId, startedAt, typedByTheCaptain, stopsBlocked + 1, keepsAsItsAnswer(hold) ? reply : answer);
     }
 
     public Reply answerEndedBy(Reply last) {

@@ -75,6 +75,7 @@ import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.Standing;
 import io.github.ythibos.edi.domain.project.ProjectName;
@@ -153,14 +154,14 @@ class AuthorityAndInterfaceTest {
             UUID first = UUID.randomUUID();
             UUID second = UUID.randomUUID();
             home.primaryHooks().sessionStarted(first, null, SessionSource.LAUNCH);
-            home.primaryHooks().promptSubmitted(first, "What is waiting on me?");
+            home.primaryHooks().promptSubmitted(first, PromptId.UNNAMED, "What is waiting on me?");
             home.primaryHooks().sessionStarted(second, null, SessionSource.LAUNCH);
 
             assertThat(standingOf(home, first)).isEqualTo(Standing.PRIMARY);
             assertThat(standingOf(home, second)).isEqualTo(Standing.STANDBY);
 
-            home.primaryHooks().promptSubmitted(second, "Fit the brass lamp.");
-            home.primaryHooks().promptSubmitted(first, "<task-notification><status>completed</status></task-notification>");
+            home.primaryHooks().promptSubmitted(second, PromptId.UNNAMED, "Fit the brass lamp.");
+            home.primaryHooks().promptSubmitted(first, PromptId.UNNAMED, "<task-notification><status>completed</status></task-notification>");
 
             assertThat(standingOf(home, second)).isEqualTo(Standing.PRIMARY);
             assertThat(standingOf(home, first)).isEqualTo(Standing.STANDBY);
@@ -537,7 +538,7 @@ class AuthorityAndInterfaceTest {
     private static CallingSession primarySessionIn(TestHome home, String typed) {
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, typed);
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, typed);
         return new CallingSession(session);
     }
 

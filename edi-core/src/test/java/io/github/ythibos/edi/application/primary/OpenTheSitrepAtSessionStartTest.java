@@ -17,6 +17,7 @@ import io.github.ythibos.edi.adapter.browser.CaptainsBrowser;
 import io.github.ythibos.edi.adapter.process.ExternalPrograms;
 import io.github.ythibos.edi.application.access.OpenConsole.ConsoleOpening;
 import io.github.ythibos.edi.domain.primary.LaunchOrigin;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.SessionStart;
 import io.github.ythibos.edi.domain.primary.Standing;
@@ -124,7 +125,7 @@ class OpenTheSitrepAtSessionStartTest {
         UUID primary = UUID.randomUUID();
 
         sitrep.openFor(primary, started(primary, LAUNCHED), ELSEWHERE, CONSOLE);
-        home.primaryHooks().promptSubmitted(primary, CAPTAINS_FIRST_PROMPT);
+        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, CAPTAINS_FIRST_PROMPT);
         ConsoleOpening firstTurn = console.openFor(Optional.of(primary), CONSOLE);
 
         assertThat(firstTurn.opened()).isTrue();
@@ -157,7 +158,7 @@ class OpenTheSitrepAtSessionStartTest {
         UUID primary = UUID.randomUUID();
 
         sitrep.openFor(primary, started(primary, LAUNCHED), ELSEWHERE, CONSOLE);
-        home.primaryHooks().promptSubmitted(primary, CAPTAINS_FIRST_PROMPT);
+        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, CAPTAINS_FIRST_PROMPT);
         ConsoleOpening fromTheSession = console.openFor(Optional.of(primary), CONSOLE);
         ConsoleOpening fromATerminal = console.openFor(Optional.empty(), CONSOLE);
 

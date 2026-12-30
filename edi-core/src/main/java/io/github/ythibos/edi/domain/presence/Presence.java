@@ -76,10 +76,6 @@ public record Presence(PresenceMode mode, Instant since, PresenceCause cause, Ma
         return mode == PresenceMode.PRESENT;
     }
 
-    public boolean hearsSpeechAt(Instant now) {
-        return isPresent() && !demoHoldsAt(now);
-    }
-
     public boolean keepsTheChatQuiet() {
         return !isPresent();
     }

@@ -7,7 +7,7 @@
 Wakes must survive a crash between printing and handling, and routine events never wake the primary.
 A turn must not end while work is in flight and nothing would tell the primary what needs it.
 In quiet and away a routine wake turn ends with no chat text at all, and wakes are batched ([presence](presence.md)).
-Claude Code opens every turn with `UserPromptSubmit` and keeps calling the Stop hook while it blocks.
+Claude Code opens a turn with `UserPromptSubmit`, except the reply after a shell command the captain ran in the chat, and keeps calling the Stop hook while it blocks.
 Its Monitor tool runs a command in the background and turns each line the command prints into a notification for the session, until the command ends or the monitor's timeout kills it.
 In the week of 26 October 2026, 502 of the primary's 2,484 tool calls went on restarting a one-shot `edi wait` after every wake and reading its output file.
 On 2 November 2026 a second `edi wait`, started with `&` and its output sent to `/dev/null`, took a worker's question, printed it nowhere, and the question waited an hour.
@@ -33,7 +33,7 @@ A wait registers with `WakeSignal` before it looks for wakes, so a wake committe
 `edi wait` keeps its stream across a restart of the core: it asks again every two seconds for up to a minute, naming what it printed, and the restarted core finds the stream in the store.
 Whenever the stream ends, by a refusal, a minute without the core or the session leaving the primary role, it says why on its standard output, so the Monitor's notification carries the reason; a stream that cannot print exits at once.
 While the captain keeps the chat quiet, `WaitForWakes` delivers at once the wakes the primary settles without the captain, a worker's `needs-decision`, `blocked` or `done`, pipeline gates included (`WakeKind.isSettledByThePrimary`), and holds every other wake until the oldest of them has waited `presence.quietBatch`, then delivers all that wait in one batch; `WakeDigestText` tells the primary to end each such turn without text.
-Each prompt starts a turn, with no stop held yet.
+A prompt starts a turn, with no stop held yet, unless it is not the captain's and carries the running turn's `prompt_id`, which Claude Code gives a wake it takes into a running turn, and then it joins that turn and leaves its held stops as they are; a prompt without a `prompt_id` starts a turn ([speaking-finished-replies](speaking-finished-replies.md)).
 `TurnEnd.of` holds the primary's stop, at the turn's first stop only, for a reply to three asks or more numbered in rising order that lacks its headings ([reply-layout](reply-layout.md)).
 It holds the stop, next, while an answered decision leaves the question its task's worker asked no later than the decision was raised without a steer that resolves its key, and the hook names `edi steer <task> --resolves <key>` for each (`UndeliveredAnswersQuery`).
 It holds the stop, last, when a task is in flight and the core knows no live wake stream of the session, naming the Monitor tool and `edi wait --follow`.
@@ -96,3 +96,4 @@ When Claude Code's Monitor tool changes how it delivers lines or drops its timeo
 - 23/12/2026: the console's Fleet view shows whether the wait is live (EDI-61).
 - 23/12/2026: the stop began being held once, before the other reasons, for a reply to three asks or more numbered in rising order without its headings (EDI-266).
 - 29/12/2026: a wake may name no task, for a message from another instance and an exchange that cannot be reached (EDI-480).
+- 30/12/2026: a prompt the captain did not type that carries the running turn's `prompt_id` joins the turn instead of starting one, and a prompt the captain typed starts it afresh, because Claude Code calls the prompt hook for a wake it takes into a running turn (EDI-505).
