@@ -87,8 +87,13 @@ public class ValidationStore {
                 .list();
     }
 
-    public List<ShadowValidation> underWayInShadow() {
-        return store.sql("select id, task_id, head_commit, outcome from validation where role = :shadow and outcome in (:underWay) order by id")
+    public List<ShadowValidation> leftOpenInShadow() {
+        return store.sql("""
+                        select id, task_id, head_commit, outcome from validation
+                        where role = :shadow
+                          and (outcome in (:underWay)
+                               or exists (select 1 from validation_reviewer where validation_id = validation.id and ended_at is null))
+                        order by id""")
                 .param("shadow", IN_SHADOW)
                 .param("underWay", ValidationOutcome.wordsUnderWay())
                 .query((row, _) -> shadowOf(row))

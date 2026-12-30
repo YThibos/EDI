@@ -59,8 +59,8 @@ public class SuperviseReviewers {
         this.transaction = transaction;
     }
 
-    public void endTheShadowsLeftUnderWay() {
-        transaction.execute(_ -> validations.underWayInShadow()).stream().filter(shadow -> shadowsEnded.add(shadow.id())).forEach(this::endTheShadow);
+    public void endTheShadowsLeftOpen() {
+        transaction.execute(_ -> validations.leftOpenInShadow()).stream().filter(shadow -> shadowsEnded.add(shadow.id())).forEach(this::endTheShadow);
     }
 
     public void supervise() {

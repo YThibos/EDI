@@ -293,6 +293,8 @@ import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.validation.Validation;
+import io.github.ythibos.edi.domain.validation.ValidationId;
+import io.github.ythibos.edi.domain.validation.ValidationOutcome;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -1079,6 +1081,10 @@ public final class TestHome {
             validationQueue = new ValidationQueue(verifyStage(), validations, transaction);
         }
         return validationQueue;
+    }
+
+    public void settleInShadow(ValidationId validation, ValidationOutcome outcome) {
+        jdbc().sql("update validation set outcome = :outcome where id = :id").param("outcome", outcome.words()).param("id", validation.value()).update();
     }
 
     public void leaveInShadow(Validation validation) {
