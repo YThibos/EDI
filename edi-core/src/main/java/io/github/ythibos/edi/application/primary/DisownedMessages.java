@@ -44,7 +44,7 @@ public class DisownedMessages {
 
     public void timerMessagesRecordedAsTypedIn(UUID session, String transcript) {
         if (transcript != null && transaction.execute(_ -> messages.holdsTypedMessagesNotYetChecked(session))) {
-            runtime.scheduledPromptsIn(transcript).ifPresentOrElse(scheduled -> takenBack(session, scheduled), () -> unreadable(session));
+            runtime.scheduledPromptsIn(transcript).ifPresentOrElse(scheduled -> takenBack(session, scheduled), () -> leftUnchecked(session, "could not be read"));
         }
     }
 
@@ -55,8 +55,8 @@ public class DisownedMessages {
     private List<UUID> sessionsToCheck() {
         try {
             return transaction.execute(_ -> messages.sessionsHoldingTypedMessagesNotYetChecked());
-        } catch (RuntimeException unreadable) {
-            LOG.warn("The sessions whose messages a timer may have submitted could not be listed: {}", unreadable.getMessage());
+        } catch (RuntimeException failure) {
+            LOG.warn("The sessions whose messages a timer may have submitted could not be listed: {}", failure.getMessage());
             return List.of();
         }
     }
@@ -64,14 +64,19 @@ public class DisownedMessages {
     private void attemptedInItsOwnTranscript(UUID session) {
         try {
             Optional<String> transcript = runtime.transcriptOnTheDefaultLoginOf(session);
-            transcript.ifPresentOrElse(path -> timerMessagesRecordedAsTypedIn(session, path), () -> unreadable(session));
-        } catch (RuntimeException unreadable) {
-            LOG.warn("The messages of session {} were not checked against its transcript: {}", session, unreadable.getMessage());
+            transcript.ifPresentOrElse(path -> timerMessagesRecordedAsTypedIn(session, path), () -> neverToBeChecked(session));
+        } catch (RuntimeException failure) {
+            LOG.warn("The messages of session {} were not checked against its transcript: {}", session, failure.getMessage());
         }
     }
 
-    private void unreadable(UUID session) {
-        LOG.warn("The messages of session {} were not checked against its transcript, which was not found or could not be read.", session);
+    private void neverToBeChecked(UUID session) {
+        transaction.executeWithoutResult(_ -> messages.markedChecked(session));
+        leftUnchecked(session, "was not found");
+    }
+
+    private void leftUnchecked(UUID session, String why) {
+        LOG.warn("The messages of session {} were not checked against its transcript, which {}.", session, why);
     }
 
     private void takenBack(UUID session, List<String> scheduled) {

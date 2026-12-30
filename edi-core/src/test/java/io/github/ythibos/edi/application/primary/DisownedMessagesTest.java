@@ -5,12 +5,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+
+import org.slf4j.LoggerFactory;
+
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
@@ -36,6 +44,7 @@ class DisownedMessagesTest {
     @TempDir
     private Path directory;
 
+    private final List<Runnable> loggers = new ArrayList<>();
     private TestHome home;
     private UUID session;
 
@@ -51,6 +60,11 @@ class DisownedMessagesTest {
         said(CAPTAINS_WORDS, "choose-horn");
         home.runtime().transcriptHoldsScheduledPrompt(TIMERS_WORDS);
         home.jdbc().sql("update captain_message set checked_against_transcript = 0").update();
+    }
+
+    @AfterEach
+    void detachTheLogAppenders() {
+        loggers.forEach(Runnable::run);
     }
 
     @Test
@@ -197,6 +211,39 @@ class DisownedMessagesTest {
         home.disownedMessages().timerMessagesRecordedAsTypedInEverySession();
 
         assertThat(home.disownedMessages().toTell()).singleElement().satisfies(message -> assertThat(message.session()).isEqualTo(session));
+    }
+
+    @Test
+    void saysWhichSessionWasLeftUncheckedAndNeverAsksAgainWhenItsTranscriptWasNotFound() {
+        ListAppender<ILoggingEvent> logged = loggedByTheCheck();
+
+        home.disownedMessages().timerMessagesRecordedAsTypedInEverySession();
+        home.disownedMessages().timerMessagesRecordedAsTypedInEverySession();
+
+        assertThat(logged.list).singleElement().satisfies(event -> assertThat(event.getFormattedMessage())
+                .isEqualTo("The messages of session " + session + " were not checked against its transcript, which was not found."));
+        assertThat(home.captainMessages().sessionsHoldingTypedMessagesNotYetChecked()).isEmpty();
+    }
+
+    @Test
+    void saysWhichSessionWasLeftUncheckedAndAsksAgainWhenItsTranscriptCouldNotBeRead() {
+        ListAppender<ILoggingEvent> logged = loggedByTheCheck();
+        home.runtime().transcriptCannotBeRead(true);
+
+        typed("Is the lamp lit?");
+
+        assertThat(logged.list).singleElement().satisfies(event -> assertThat(event.getFormattedMessage())
+                .isEqualTo("The messages of session " + session + " were not checked against its transcript, which could not be read."));
+        assertThat(home.captainMessages().sessionsHoldingTypedMessagesNotYetChecked()).containsExactly(session);
+    }
+
+    private ListAppender<ILoggingEvent> loggedByTheCheck() {
+        Logger logger = (Logger) LoggerFactory.getLogger(DisownedMessages.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        loggers.add(() -> logger.detachAppender(appender));
+        return appender;
     }
 
     private DisownedMessages afterACoreRestart() {
