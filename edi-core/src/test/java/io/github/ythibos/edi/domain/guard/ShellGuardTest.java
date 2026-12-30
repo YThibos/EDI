@@ -241,6 +241,13 @@ class ShellGuardTest {
     @ValueSource(strings = {
         "git push origin main",
         "git push origin HEAD:main",
+        "env -S 'git push origin main'",
+        "eval $'\\x67it push origin main'",
+        "eval $'\\547it push origin main'",
+        "echo x | xargs -en git push origin main",
+        "echo x | xargs -iword git push origin main",
+        "echo x | xargs -0n 1 git push origin main",
+        "sudo --user lamps git push origin main",
         "git push origin feature/EDI-5:refs/heads/main",
         "git push origin :main",
         "git push origin feature/EDI-4",

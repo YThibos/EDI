@@ -1,18 +1,18 @@
 package io.github.ythibos.edi.domain.guard;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 final class EnvOptions {
 
-    private static final List<String> LONG_OPTIONS = List.of("ignore-environment", "null", "unset", "chdir", "split-string", "block-signal",
-            "default-signal", "ignore-signal", "list-signal-handling", "debug", "help", "version", "argv0");
-    private static final Set<String> LONG_OPTIONS_WITH_VALUES = Set.of("unset", "chdir", "split-string", "argv0");
-    private static final String SHORT_OPTIONS_WITH_VALUES = "uCSa";
+    private static final OptionGrammar GRAMMAR = new OptionGrammar("uCSa", "", Set.of("unset", "chdir", "split-string", "argv0"),
+            Set.of("ignore-environment", "null", "block-signal", "default-signal", "ignore-signal", "list-signal-handling", "debug", "help", "version"));
+    private static final String CLEARING_DASH = "-";
     private static final String ESCAPED_SEPARATOR = "\\_";
+    private static final Pattern ESCAPE_THE_SHELL_READS_OTHERWISE = Pattern.compile("\\\\[^_$\"'\\\\#]");
 
     private final int nesting;
     private final Set<String> changed = new TreeSet<>();
@@ -52,84 +52,48 @@ final class EnvOptions {
     }
 
     private void readUpToTheCommand() {
-        while (reachesItsCommand() && readsAsAnOptionOrAnAssignment(remaining.getFirst().text())) {
-            readOne(remaining.getFirst().text());
+        while (reachesItsCommand() && isAnOptionOrAnAssignment(remaining.getFirst().text())) {
+            if (remaining.getFirst().text().startsWith("-")) {
+                readAnOption();
+            } else {
+                readAnAssignment();
+            }
         }
     }
 
-    private static boolean readsAsAnOptionOrAnAssignment(String argument) {
+    private static boolean isAnOptionOrAnAssignment(String argument) {
         return argument.startsWith("-") || CommandWrappers.assignedVariable(argument).isPresent();
     }
 
-    private void readOne(String argument) {
-        skip(1);
-        if (argument.equals("-")) {
-            clears = true;
-        } else if (argument.startsWith("--")) {
-            readLongOption(argument.substring(2));
-        } else if (argument.startsWith("-")) {
-            readShortOptions(argument);
-        } else {
-            CommandWrappers.assignedVariable(argument).ifPresent(changed::add);
-        }
+    private void readAnOption() {
+        clears |= remaining.getFirst().text().equals(CLEARING_DASH);
+        OptionGrammar.Reading read = GRAMMAR.readOne(remaining);
+        remaining = read.rest();
+        read.options().forEach(this::apply);
     }
 
-    private void readLongOption(String argument) {
-        int equals = argument.indexOf('=');
-        String written = equals < 0 ? argument : argument.substring(0, equals);
-        longOptionNamed(written).ifPresent(option -> {
-            if (!LONG_OPTIONS_WITH_VALUES.contains(option)) {
-                apply(option, "");
-            } else {
-                apply(option, equals < 0 ? takenValue() : argument.substring(equals + 1));
-            }
-        });
+    private void readAnAssignment() {
+        CommandWrappers.assignedVariable(remaining.getFirst().text()).ifPresent(changed::add);
+        remaining = remaining.subList(1, remaining.size());
     }
 
-    private void readShortOptions(String cluster) {
-        for (int position = 1; position < cluster.length(); position++) {
-            String option = String.valueOf(cluster.charAt(position));
-            if (SHORT_OPTIONS_WITH_VALUES.contains(option)) {
-                String joined = cluster.substring(position + 1);
-                apply(option, joined.isEmpty() ? takenValue() : joined);
-                return;
-            }
-            apply(option, "");
-        }
-    }
-
-    private void apply(String option, String value) {
-        switch (option) {
+    private void apply(OptionGrammar.Option option) {
+        switch (option.name()) {
             case "i", "ignore-environment" -> clears = true;
             case "u", "unset" -> {
                 unsets = true;
-                changed.add(value);
+                changed.add(option.value());
             }
-            case "S", "split-string" -> remaining = Stream.concat(splitWords(value).stream(), remaining.stream()).toList();
+            case "S", "split-string" -> remaining = Stream.concat(splitWords(option.value()).stream(), remaining.stream()).toList();
             default -> {
             }
         }
     }
 
     private List<ShellWord> splitWords(String value) {
-        return ShellParser.simpleCommandsIn(value.replace(ESCAPED_SEPARATOR, " "), nesting + 1).stream().flatMap(List::stream).toList();
-    }
-
-    private static Optional<String> longOptionNamed(String written) {
-        if (LONG_OPTIONS.contains(written)) {
-            return Optional.of(written);
+        if (ESCAPE_THE_SHELL_READS_OTHERWISE.matcher(value).find()) {
+            throw new UnreadableCommand("The string env -S splits holds an escape the shell reads otherwise, so the guard cannot tell what env runs.");
         }
-        List<String> candidates = LONG_OPTIONS.stream().filter(option -> option.startsWith(written)).toList();
-        return candidates.size() == 1 ? Optional.of(candidates.getFirst()) : Optional.empty();
-    }
-
-    private String takenValue() {
-        String value = reachesItsCommand() ? remaining.getFirst().text() : "";
-        skip(1);
-        return value;
-    }
-
-    private void skip(int words) {
-        remaining = remaining.subList(Math.min(words, remaining.size()), remaining.size());
+        return ShellParser.simpleCommandsIn(value.replace(ESCAPED_SEPARATOR, " "), nesting + 1).stream().flatMap(List::stream).toList();
     }
 }

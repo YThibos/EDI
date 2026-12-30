@@ -136,4 +136,4 @@ When the captain chooses one of the stronger options above, or workers run as an
 - 21/12/2026: the primary's file-writing tools reach the guard too, which refuses the primary a change to a project unless the captain's word lets it do that one task itself (EDI-433).
 - 29/12/2026: a worker's shell is refused the tracker's keys file too, since workers get nothing for a project's own tracker tooling (EDI-317).
 - 30/12/2026: an end-to-end session runs any program a worker may and is refused everything that publishes (D222 A, EDI-380).
-- 30/12/2026: the guard reads what `env -S` runs and what a `$'...'` word spells, and sees a variable changed by `read`, `printf -v`, `mapfile` or a `for` loop (EDI-380).
+- 30/12/2026: the guard reads what `env -S` runs and what a `$'...'` word spells, and sees a variable changed by `read`, `printf -v`, `mapfile` or a `for` loop; it finds the command after a wrapper's options through one `OptionGrammar`, abbreviated, clustered and joined as the wrapper reads them (EDI-380).

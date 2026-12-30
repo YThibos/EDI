@@ -310,10 +310,12 @@ final class ShellParser {
 
     private void readAnsiQuoted(WrittenWord written) {
         position++;
+        int start = position;
         while (!atEnd() && current() != '\'') {
             if (current() == '\\' && position + 1 < text.length()) {
                 AnsiCEscape escape = AnsiCEscape.after(text, position + 1);
-                written.quotedAnsiC(escape.characters());
+                requireNothingBeside(escape, start);
+                written.quotedAnsiC(escape.endsTheString() ? "" : escape.characters());
                 position = escape.end();
             } else {
                 written.quotedAnsiC(String.valueOf(current()));
@@ -321,6 +323,13 @@ final class ShellParser {
             }
         }
         position = Math.min(position + 1, text.length());
+    }
+
+    private void requireNothingBeside(AnsiCEscape escape, int start) {
+        boolean standsAlone = position == start && (escape.end() >= text.length() || text.charAt(escape.end()) == '\'');
+        if (escape.endsTheString() && !standsAlone) {
+            throw new UnreadableCommand("The command spells the end of a string inside a $'...' word, so the guard cannot tell which part of it runs.");
+        }
     }
 
     private void readDoubleQuoted(WrittenWord written, List<ShellCommand> substitutions) {

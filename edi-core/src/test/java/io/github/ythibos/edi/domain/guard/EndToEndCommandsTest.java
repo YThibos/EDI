@@ -2,6 +2,9 @@ package io.github.ythibos.edi.domain.guard;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -60,6 +63,17 @@ class EndToEndCommandsTest {
         "env LANG=C -S 'git push'",
         "bash -c $'\\x67it push'",
         "eval $'\\147\\u0069t push'",
+        "bash -c $'\\547it push origin HEAD'",
+        "bash -c $'\\x{67}it push'",
+        "bash -c $'\\x{fffffffffffffffffffff67}it push'",
+        "env -S 'git' push",
+        "echo x | xargs -en git push",
+        "echo x | xargs -ln git push",
+        "echo x | xargs -iword git push origin word",
+        "echo x | xargs --max-p 1 git push",
+        "sudo --user lamps git push",
+        "timeout --sig KILL 60 git push",
+        "watch -dn git push",
         "echo x | xargs --max-lines git push",
         "echo x | xargs -0n 1 git push",
         "echo x | xargs -0n1 git push",
@@ -139,7 +153,12 @@ class EndToEndCommandsTest {
         "echo git | xargs -I% % push",
         "echo git | xargs -rI % % push",
         "echo git | xargs -n 1 --replace=% % push",
-        "echo git | xargs -I{} {} push"
+        "echo git | xargs -I{} {} push",
+        "echo git | xargs -I{} '{}' push",
+        "echo git | xargs -i '{}' push",
+        "echo gi | xargs -I% %t push",
+        "echo git | xargs -I% timeout 5 % push",
+        "find /usr/bin -name git -exec '{}' push \\;"
     })
     void refusesAProgramTheShellNames(String command) {
         assertRefusedFor("a program the shell names", command);
@@ -194,7 +213,10 @@ class EndToEndCommandsTest {
         "until [ \"$(curl -s http://127.0.0.1:8080/health)\" = UP ]; do sleep 1; done",
         "for lamp in brass copper; do curl -s \"http://127.0.0.1:8080/lamps/$lamp\"; done",
         "ls *.json | xargs -I{} curl -s -d @{} http://127.0.0.1:8080/lamps",
+        "ls *.json | xargs -I% curl -s -d @% http://127.0.0.1:8080/lamps",
+        "ls *.json | xargs -iword curl -s -d @word http://127.0.0.1:8080/lamps",
         "find . -name '*.java' | xargs wc -l",
+        "find . -name '*.json' -print0 | xargs -d $'\\0' wc -l",
         "env -u MAVEN_OPTS LAMPS_PORT=0 ./gradlew run",
         "env -S 'java -jar' target/lamps.jar",
         "printf $'brass\\tlamp\\n' > lamps.tsv",
@@ -208,6 +230,14 @@ class EndToEndCommandsTest {
     })
     void letsTheSessionRunTheProjectReadTheRepositoryAndReport(String command) {
         assertThat(EndToEndCommands.refusalFor(command)).isEmpty();
+    }
+
+    @Test
+    void leavesWhatItCannotReadToTheShellGuard() {
+        ShellGuard shellGuard = new ShellGuard("edi", Set.of("main"));
+
+        assertThat(List.of("env -S 'git\\c' push origin HEAD", "env -S 'gh\\c' pr create", "eval $'gh\\0x' pr create"))
+                .allSatisfy(command -> assertThat(shellGuard.check(command, "Bash")).map(GuardRefusal::rule).contains(Rule.UNREADABLE_COMMAND));
     }
 
     @Test

@@ -47,7 +47,7 @@ public final class EndToEndCommands {
     }
 
     private static Optional<GuardRefusal> refusalForAHiddenProgram(ShellCommand command) {
-        return isNamedByTheShell(command) || CommandsFromInput.hideWhatRuns(command)
+        return isNamedByTheShell(command) || CommandsFromInput.nameTheProgramOf(command)
                 ? Optional.of(refused("a program the shell names", "write the program's own name or path, without a variable, a pattern or input that"
                         + " fills it in, so the guard can tell what the command runs."))
                 : Optional.empty();
