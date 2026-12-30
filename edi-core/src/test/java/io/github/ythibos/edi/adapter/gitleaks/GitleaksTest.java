@@ -6,7 +6,11 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collections;
 import java.util.List;
+import java.util.Random;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -35,6 +39,10 @@ class GitleaksTest {
     private static final String SETTING = "cloud.key=";
     private static final String PROSE = "The change keeps every line of this description in plain prose.\n";
     private static final String TWO_BYTES_IN_UTF_8 = "é";
+    private static final String WORDS = "the core keeps plain words ";
+    private static final int LONGER_THAN_TWO_FILES = 210_000;
+    private static final String FILLER = "the core keeps this string in plain words, 48 b.";
+    private static final int STRINGS_FILLING_A_FILE = Gitleaks.BYTES_READ_WHOLE / (FILLER.length() + 2);
 
     private final Gitleaks gitleaks = new Gitleaks(new ExternalPrograms(), new JsonMapper());
 
@@ -116,15 +124,29 @@ class GitleaksTest {
     }
 
     @Test
-    void findsASecretAcrossTheCutsOfAStringLongerThanGitleaksReadsWhole() {
-        String words = "the core keeps plain words ".repeat(5_000);
+    void findsASecretNearTheStartAcrossAPieceAndNearTheEndOfARunLongerThanGitleaksReadsWhole() {
         String secret = SETTING + SyntheticSecrets.awsAccessKeyId();
-        String acrossThePieces = words.substring(0, StringBatch.LONGEST_PIECE - secret.length() / 2) + secret + words;
-        String acrossTheChunk = words.substring(0, FIRST_CHUNK_OF_A_FILE - secret.length() / 2) + secret + words;
+        String run = WORDS.repeat(LONGER_THAN_TWO_FILES / WORDS.length());
+        List<HandOutFile> build = List.of(HandOutFile.read("edi-core", binaryHolding(
+                "edi 0.1.0",
+                secretAt(run, 10, secret),
+                secretAt(run, StringBatch.LONGEST_PIECE - secret.length() / 2, secret),
+                secretAt(run, run.length() - secret.length() - 10, secret))));
 
-        assertThat(gitleaks.secretsIn(List.of(HandOutFile.read("edi-core", binaryHolding("edi 0.1.0", acrossThePieces, acrossTheChunk)))))
+        assertThat(gitleaks.secretsIn(build))
                 .extracting(TextFinding::place)
-                .containsExactlyInAnyOrder("string 2 of edi-core", "string 3 of edi-core");
+                .containsExactlyInAnyOrder("string 2 of edi-core", "string 3 of edi-core", "string 4 of edi-core");
+    }
+
+    @Test
+    void findsASecretOverManyStringsAcrossTheEdgeOfAFileOfStrings() {
+        List<String> strings = new ArrayList<>(Collections.nCopies(STRINGS_FILLING_A_FILE - 10, FILLER));
+        strings.addAll(privateKeyLines());
+        strings.addAll(Collections.nCopies(STRINGS_FILLING_A_FILE, FILLER));
+
+        assertThat(gitleaks.secretsIn(List.of(HandOutFile.read("edi-core", binaryHolding(strings.toArray(String[]::new))))))
+                .extracting(TextFinding::place)
+                .containsExactly("string " + (STRINGS_FILLING_A_FILE - 9) + " of edi-core");
     }
 
     @Test
@@ -139,6 +161,26 @@ class GitleaksTest {
         assertThat(gitleaks.secretsIn(build))
                 .extracting(TextFinding::place)
                 .containsExactlyInAnyOrder("string 5000 of edi-core", "string 2 of edi-speech");
+    }
+
+    private static String secretAt(String run, int offset, String secret) {
+        return run.substring(0, offset) + secret + run.substring(offset);
+    }
+
+    private static List<String> privateKeyLines() {
+        Random draw = new Random(494);
+        List<String> lines = new ArrayList<>(List.of(armour("BEGIN")));
+        for (int line = 0; line < 20; line++) {
+            byte[] bytes = new byte[48];
+            draw.nextBytes(bytes);
+            lines.add(Base64.getEncoder().encodeToString(bytes));
+        }
+        lines.add(armour("END"));
+        return lines;
+    }
+
+    private static String armour(String edge) {
+        return "-----" + edge + " RSA PRIVATE" + " KEY-----";
     }
 
     private static byte[] binaryHolding(String... strings) {

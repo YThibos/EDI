@@ -36,7 +36,7 @@ public class Gitleaks {
             [extend]
             useDefault = true
             """;
-    private static final int BYTES_READ_WHOLE = 100_000;
+    static final int BYTES_READ_WHOLE = 100_000;
     private static final String TOO_LONG_TO_SCAN = String.format(
             Locale.ROOT, "longer than the %,d bytes gitleaks reads whole, so too long to scan for secrets; shorten it", BYTES_READ_WHOLE);
 

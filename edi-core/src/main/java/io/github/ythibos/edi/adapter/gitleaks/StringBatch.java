@@ -13,9 +13,8 @@ import io.github.ythibos.edi.domain.publish.HandOutFile;
 
 record StringBatch(HandOutFile file, List<StringBatch.Piece> pieces) {
 
-    static final int BYTES_READ_WHOLE = 100_000;
-    static final int LONGEST_PIECE = 40_000;
-    static final int OVERLAP = 8_000;
+    static final int LONGEST_PIECE = 50_000;
+    static final int OVERLAP = 25_000;
     private static final String BETWEEN_PIECES = "\n\n";
     private static final int LINES_PER_PIECE = 2;
 
@@ -45,10 +44,10 @@ record StringBatch(HandOutFile file, List<StringBatch.Piece> pieces) {
         List<Piece> batch = new ArrayList<>();
         int bytes = 0;
         for (Piece piece : piecesOf(file)) {
-            if (bytes + piece.bytes() > BYTES_READ_WHOLE) {
+            if (bytes + piece.bytes() > Gitleaks.BYTES_READ_WHOLE) {
                 batches.add(new StringBatch(file, batch));
-                batch = new ArrayList<>();
-                bytes = 0;
+                batch = lastBytesOf(batch);
+                bytes = bytesOf(batch);
             }
             batch.add(piece);
             bytes += piece.bytes();
@@ -57,6 +56,21 @@ record StringBatch(HandOutFile file, List<StringBatch.Piece> pieces) {
             batches.add(new StringBatch(file, batch));
         }
         return batches.stream();
+    }
+
+    private static List<Piece> lastBytesOf(List<Piece> batch) {
+        List<Piece> carried = new ArrayList<>();
+        int bytes = 0;
+        for (int at = batch.size() - 1; at >= 0 && bytes < OVERLAP; at--) {
+            Piece tail = batch.get(at).lastBytes(OVERLAP - bytes);
+            carried.addFirst(tail);
+            bytes += tail.bytes();
+        }
+        return carried;
+    }
+
+    private static int bytesOf(List<Piece> batch) {
+        return batch.stream().mapToInt(Piece::bytes).sum();
     }
 
     private static List<Piece> piecesOf(HandOutFile file) {
@@ -75,6 +89,10 @@ record StringBatch(HandOutFile file, List<StringBatch.Piece> pieces) {
 
         int bytes() {
             return text.length() + BETWEEN_PIECES.length();
+        }
+
+        Piece lastBytes(int bytes) {
+            return text.length() <= bytes ? this : new Piece(string, text.substring(text.length() - bytes));
         }
     }
 }
