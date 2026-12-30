@@ -568,6 +568,18 @@ class InstallTest {
     }
 
     @Test
+    void buildsHereWhenTheGreenRunKeepsNoBuild() throws IOException, InterruptedException {
+        assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
+        Path checkout = checkoutOnGitHub();
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).keepingNoBuild().attested();
+
+        InstallRun install = install(checkout, github.searchPath());
+
+        assertBuiltHere(install, checkout, "No build from CI is installed: CI's run on " + shortOf(head(checkout))
+                + " keeps no build, as it expired or was never handed out.");
+    }
+
+    @Test
     void refusesABuildChangedAfterItsRunUploadedIt() throws IOException, InterruptedException {
         assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
         Path checkout = checkoutOnGitHub();
@@ -821,6 +833,7 @@ class InstallTest {
 
         private static final String REPOSITORY = "repos/acme/edi/";
         private static final String ARTIFACT_ID = "9";
+        private static final String ARTIFACTS = "actions/runs/42/artifacts?name=edi-linux-x64";
 
         StandInGitHub signedIn() throws IOException {
             Files.writeString(state.resolve("signed-in"), "");
@@ -857,8 +870,13 @@ class InstallTest {
             return this;
         }
 
+        StandInGitHub keepingNoBuild() throws IOException {
+            answer(ARTIFACTS, "{\"artifacts\": []}");
+            return this;
+        }
+
         StandInGitHub handingOut(byte[] zip) throws IOException {
-            answer("actions/runs/42/artifacts?name=edi-linux-x64",
+            answer(ARTIFACTS,
                     "{\"artifacts\": [{\"id\": " + ARTIFACT_ID + ", \"digest\": \"sha256:" + sha256Of(zip) + "\", \"expired\": false}]}");
             return servingInstead(zip);
         }

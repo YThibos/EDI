@@ -117,7 +117,8 @@ require_the_tools
 require_a_signed_in_gh
 run="$(the_green_run_of_the_commit)"
 require_every_check_green
-read -r artifact_id artifact_digest <<< "$(the_artifact_of_the_run)"
+artifact_found="$(the_artifact_of_the_run)"
+read -r artifact_id artifact_digest <<< "${artifact_found}"
 download_the_artifact
 require_the_digest_github_recorded
 require_the_attestation_of_the_commit
