@@ -310,7 +310,7 @@ public class LaunchWorker {
             case DISPATCH -> briefPrompt(writtenBriefs.written(incarnation.brief()));
             case RESUME -> resumeNotes.noteFor(incarnation.earlier(), incarnation.brief().copy(), because);
             case FRESH -> handoverPrompt(writtenHandover(incarnation.brief(), incarnation.earlier(), because), because);
-            case REVIEW -> throw new IllegalArgumentException("A worker is never launched as a review; a reviewer is launched for its validation.");
+            case REVIEW, END_TO_END -> throw new IllegalArgumentException("A worker is never launched to judge a validation; a reviewer is.");
         };
     }
 
@@ -380,7 +380,7 @@ public class LaunchWorker {
             case DISPATCH -> "the task was dispatched again after its window closed";
             case RESUME -> "a new incarnation resumed its session";
             case FRESH -> "the task was started afresh in the same copy";
-            case REVIEW -> throw new IllegalArgumentException("A review launch retires no worker.");
+            case REVIEW, END_TO_END -> throw new IllegalArgumentException("A launch that judges a validation retires no worker.");
         };
     }
 

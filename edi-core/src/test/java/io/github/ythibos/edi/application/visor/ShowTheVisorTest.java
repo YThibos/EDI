@@ -203,7 +203,7 @@ class ShowTheVisorTest {
 
     private static Validation validationOf(Worker worker, ValidationOutcome outcome) {
         return new Validation(new ValidationId(1), worker.id().task(), "2222", new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."),
-                ValidationRole.RECORD, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of())), outcome,
+                ValidationRole.RECORD, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of(), false)), outcome,
                 TestHome.START);
     }
 

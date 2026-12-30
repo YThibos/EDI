@@ -10,6 +10,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.ReviewerKind;
 import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.StageState;
 import io.github.ythibos.edi.domain.validation.ValidationId;
@@ -25,7 +26,8 @@ import io.github.ythibos.edi.domain.worker.WorkerWindow;
 public class ReviewerStore {
 
     private static final String SELECT_REVIEWERS = """
-            select validation_id, round, session_id, login, tmux_socket, server_pid, server_started_at, window_id, pane_pid, launched_at, boot_id,
+            select validation_id, kind, round, session_id, login, tmux_socket, server_pid, server_started_at, window_id, pane_pid, launched_at,
+                   boot_id,
                    rules_commit, transcript, limit_name, limit_resets_at, limit_parked_at, resumed_at, input_tokens, cache_read_tokens, cache_write_tokens,
                    output_tokens, refused_stops, reported_at, ended_at
             from validation_reviewer\s""";
@@ -38,12 +40,13 @@ public class ReviewerStore {
 
     public void insert(Reviewer reviewer, String tokenDigest) {
         store.sql("""
-                        insert into validation_reviewer (validation_id, round, session_id, login, tmux_socket, server_pid, server_started_at, window_id,
-                                                         pane_pid, launched_at, boot_id, token_hash, rules_commit, input_tokens,
+                        insert into validation_reviewer (validation_id, kind, round, session_id, login, tmux_socket, server_pid, server_started_at,
+                                                         window_id, pane_pid, launched_at, boot_id, token_hash, rules_commit, input_tokens,
                                                          cache_read_tokens, cache_write_tokens, output_tokens, refused_stops)
-                        values (:validation, :round, :session, :login, :socket, :serverPid, :serverStartedAt, :window, :panePid, :launchedAt, :boot,
-                                :token, :rulesCommit, 0, 0, 0, 0, 0)""")
+                        values (:validation, :kind, :round, :session, :login, :socket, :serverPid, :serverStartedAt, :window, :panePid, :launchedAt,
+                                :boot, :token, :rulesCommit, 0, 0, 0, 0, 0)""")
                 .param("validation", reviewer.validation().value())
+                .param("kind", reviewer.kind().word())
                 .param("round", reviewer.round())
                 .param("session", reviewer.session().toString())
                 .param("login", reviewer.login().value())
@@ -66,7 +69,7 @@ public class ReviewerStore {
                             limit_parked_at = :parkedAt, resumed_at = :resumedAt, input_tokens = :input, cache_read_tokens = :cacheRead,
                             cache_write_tokens = :cacheWrite, output_tokens = :output, refused_stops = :refusedStops,
                             reported_at = :reportedAt, ended_at = :endedAt
-                        where validation_id = :validation and round = :round and ended_at is null""")
+                        where validation_id = :validation and kind = :kind and round = :round and ended_at is null""")
                 .param("transcript", reviewer.transcript())
                 .param("limit", park == null ? null : park.limit().name())
                 .param("resetsAt", park == null ? null : Columns.text(park.limit().resetsAt()))
@@ -80,13 +83,15 @@ public class ReviewerStore {
                 .param("reportedAt", Columns.text(reviewer.reportedAt()))
                 .param("endedAt", Columns.text(reviewer.endedAt()))
                 .param("validation", reviewer.validation().value())
+                .param("kind", reviewer.kind().word())
                 .param("round", reviewer.round())
                 .update();
     }
 
-    public Optional<Reviewer> latestOf(ValidationId validation) {
-        return store.sql(SELECT_REVIEWERS + "where validation_id = :validation order by round desc limit 1")
+    public Optional<Reviewer> latestOf(ValidationId validation, ReviewerKind kind) {
+        return store.sql(SELECT_REVIEWERS + "where validation_id = :validation and kind = :kind order by round desc limit 1")
                 .param("validation", validation.value())
+                .param("kind", kind.word())
                 .query((row, _) -> reviewerOf(row))
                 .optional();
     }
@@ -116,9 +121,11 @@ public class ReviewerStore {
                         select validation.id from validation
                         join validation_stage review on review.validation_id = validation.id and review.name = :review and review.state = :running
                         where validation.outcome = :outcome
-                          and not exists (select 1 from validation_reviewer reviewer where reviewer.validation_id = validation.id)
+                          and not exists (select 1 from validation_reviewer reviewer
+                                          where reviewer.validation_id = validation.id and reviewer.kind = :kind)
                         order by validation.id""")
                 .param("review", StageName.REVIEW.word())
+                .param("kind", ReviewerKind.READER.word())
                 .param("running", StageState.RUNNING.word())
                 .param("outcome", ValidationOutcome.RUNNING.words())
                 .query((row, _) -> new ValidationId(row.getLong("id")))
@@ -129,6 +136,7 @@ public class ReviewerStore {
         String boot = row.getString("boot_id");
         return new Reviewer(
                 new ValidationId(row.getLong("validation_id")),
+                ReviewerKind.named(row.getString("kind")),
                 row.getInt("round"),
                 UUID.fromString(row.getString("session_id")),
                 new LoginName(row.getString("login")),

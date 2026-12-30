@@ -16,19 +16,29 @@ final class ClaudeLayer implements RuntimeHintsRegistrar {
     static final String WORKER_SYSTEM_PROMPT = "claude/worker/system-prompt.md";
     static final String REVIEWER_SETTINGS = "claude/reviewer/settings.json";
     static final String REVIEWER_SYSTEM_PROMPT = "claude/reviewer/system-prompt.md";
+    static final String END_TO_END_SETTINGS = "claude/end-to-end/settings.json";
+    static final String END_TO_END_SYSTEM_PROMPT = "claude/end-to-end/system-prompt.md";
 
     @Override
     public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
         hints.resources().registerPattern(WORKER_SETTINGS).registerPattern(WORKER_SYSTEM_PROMPT).registerPattern(REVIEWER_SETTINGS)
-                .registerPattern(REVIEWER_SYSTEM_PROMPT);
+                .registerPattern(REVIEWER_SYSTEM_PROMPT).registerPattern(END_TO_END_SETTINGS).registerPattern(END_TO_END_SYSTEM_PROMPT);
     }
 
     static String settingsOf(LaunchKind kind) {
-        return kind.startsAReviewer() ? REVIEWER_SETTINGS : WORKER_SETTINGS;
+        return switch (kind) {
+            case REVIEW -> REVIEWER_SETTINGS;
+            case END_TO_END -> END_TO_END_SETTINGS;
+            case DISPATCH, RESUME, FRESH -> WORKER_SETTINGS;
+        };
     }
 
     static String systemPromptOf(LaunchKind kind) {
-        return read(kind.startsAReviewer() ? REVIEWER_SYSTEM_PROMPT : WORKER_SYSTEM_PROMPT);
+        return read(switch (kind) {
+            case REVIEW -> REVIEWER_SYSTEM_PROMPT;
+            case END_TO_END -> END_TO_END_SYSTEM_PROMPT;
+            case DISPATCH, RESUME, FRESH -> WORKER_SYSTEM_PROMPT;
+        });
     }
 
     static String read(String resource) {

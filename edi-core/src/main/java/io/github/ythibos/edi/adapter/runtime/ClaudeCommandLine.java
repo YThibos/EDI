@@ -24,6 +24,7 @@ final class ClaudeCommandLine {
     private static final List<String> GIT_COMMAND_SCOPE_ENTRIES = List.of("GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_");
     private static final String NO_TOOL_INSTALLS_AT_LAUNCH = "MISE_EXEC_AUTO_INSTALL=false";
     private static final String READ_ONLY_TOOLS = "Bash,Read,Glob";
+    private static final String TOOLS_THE_GUARD_JUDGES = "Bash,Monitor,Read,Glob,Write,Edit,NotebookEdit,TaskStop";
     private static final List<String> BARE_REPOSITORIES_ONLY_WHEN_NAMED = List.of("GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=safe.bareRepository",
             "GIT_CONFIG_VALUE_0=explicit");
 
@@ -85,7 +86,7 @@ final class ClaudeCommandLine {
     }
 
     private static List<String> gitScopeOf(LaunchKind kind) {
-        return kind.startsAReviewer() ? BARE_REPOSITORIES_ONLY_WHEN_NAMED : List.of();
+        return kind == LaunchKind.REVIEW ? BARE_REPOSITORIES_ONLY_WHEN_NAMED : List.of();
     }
 
     private static List<String> onTheCopysPinnedToolchain(String mise, boolean cloneTrustedByMise) {
@@ -93,7 +94,11 @@ final class ClaudeCommandLine {
     }
 
     private static List<String> toolsOf(LaunchKind kind) {
-        return kind.startsAReviewer() ? List.of("--tools", READ_ONLY_TOOLS) : List.of();
+        return switch (kind) {
+            case REVIEW -> List.of("--tools", READ_ONLY_TOOLS);
+            case END_TO_END -> List.of("--tools", TOOLS_THE_GUARD_JUDGES);
+            case DISPATCH, RESUME, FRESH -> List.of();
+        };
     }
 
     private static List<String> modelAndEffort(Route route) {

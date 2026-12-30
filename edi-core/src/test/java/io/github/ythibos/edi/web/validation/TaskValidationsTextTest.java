@@ -27,6 +27,7 @@ import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
 import io.github.ythibos.edi.domain.validation.ReviewScope;
+import io.github.ythibos.edi.domain.validation.ReviewerKind;
 import io.github.ythibos.edi.domain.validation.ValidationRole;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.validation.VerifyCheck;
@@ -52,11 +53,11 @@ class TaskValidationsTextTest {
 
     @Test
     void printsEachValidationWithItsStagesTheirStateAndTheirEvidence() {
-        Validation failed = validation(1, "2222", ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
+        Validation failed = validation(1, "2222", ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK), false)
                 .withEvidence(QUICK_CHECKS.startedAt(STARTED).exitedWith(1, STARTED.plusSeconds(192)))
                 .withEvidence(PUBLISH_CHECK.startedAt(STARTED.plusSeconds(192)).exitedWith(0, STARTED.plusSeconds(194)))
                 .finished()).afterAStageFinished();
-        Validation running = validation(2, "3333", ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
+        Validation running = validation(2, "3333", ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK), false)
                 .withEvidence(QUICK_CHECKS.startedAt(STARTED.plusSeconds(300))));
 
         assertThat(text.text(new TaskValidations(LAMP, List.of(Reading.unreviewed(failed), Reading.unreviewed(running))))).isEqualTo("""
@@ -79,7 +80,7 @@ class TaskValidationsTextTest {
 
     @Test
     void printsTheStageAndTheCommandASupersededValidationLeftUnfinishedAsNotFinished() {
-        Validation superseded = validation(1, "2222", ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
+        Validation superseded = validation(1, "2222", ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK), false)
                 .withEvidence(QUICK_CHECKS.startedAt(STARTED))).superseded();
 
         assertThat(text.text(new TaskValidations(LAMP, List.of(Reading.unreviewed(superseded))))).isEqualTo("""
@@ -95,19 +96,21 @@ class TaskValidationsTextTest {
 
     @Test
     void printsTheReviewerOfEachValidationAndBesideAShadowOneTheReviewNoMistakesMadeOfTheSameHead() {
-        Validation shadow = validation(1, "2222", ValidationStage.verifying(List.of()).finished());
+        Validation shadow = validation(1, "2222", ValidationStage.verifying(List.of(), false).finished());
         shadow = shadow.startingItsStage(ValidationStage.reviewing()).withStage(ValidationStage.reviewing().reviewed(List.of(
                 Finding.raised(FindingSeverity.ERROR, "src/Lamp.java", 12, "An explanatory comment.", FindingAction.FIX)))).afterAStageFinished();
-        Reviewer reported = Reviewer.launched(shadow, UUID.randomUUID(), LoginName.DEFAULT, new WorkerWindow("edi", 1, STARTED, "@1", 2), STARTED,
+        Reviewer reported = Reviewer.launched(shadow, ReviewerKind.READER, UUID.randomUUID(), LoginName.DEFAULT, new WorkerWindow("edi", 1, STARTED, "@1", 2), STARTED,
                 new BootId("boot"), new ReviewRules("abc123", List.of())).reported(new TokenUsage(100, 2000, 300, 40), STARTED.plusSeconds(600));
-        Validation running = validation(2, "3333", ValidationStage.verifying(List.of())).startingItsStage(ValidationStage.reviewing());
-        Reviewer parked = Reviewer.launched(running, UUID.randomUUID(), LoginName.DEFAULT, new WorkerWindow("edi", 1, STARTED, "@2", 3), STARTED,
+        Validation running = validation(2, "3333", ValidationStage.verifying(List.of(), false)).startingItsStage(ValidationStage.reviewing());
+        Reviewer endToEnd = Reviewer.launched(running, ReviewerKind.END_TO_END, UUID.randomUUID(), LoginName.DEFAULT,
+                new WorkerWindow("edi", 1, STARTED, "@3", 4), STARTED, new BootId("boot"), ReviewRules.NONE);
+        Reviewer parked = Reviewer.launched(running, ReviewerKind.READER, UUID.randomUUID(), LoginName.DEFAULT, new WorkerWindow("edi", 1, STARTED, "@2", 3), STARTED,
                 new BootId("boot"), ReviewRules.NONE).parkedOn(new UsageLimit("session limit", STARTED.plusSeconds(3600)), STARTED.plusSeconds(60));
 
         String printed = text.text(new TaskValidations(LAMP, List.of(
-                new Reading(shadow, Optional.of(reported), Optional.of(List.of(new PipelineFinding("warning", "src/Lamp.java", 12, "Dim.", "auto-fix"))),
+                new Reading(shadow, Optional.of(reported), Optional.empty(), Optional.of(List.of(new PipelineFinding("warning", "src/Lamp.java", 12, "Dim.", "auto-fix"))),
                         Optional.empty()),
-                new Reading(running, Optional.of(parked), Optional.empty(), Optional.empty()))));
+                new Reading(running, Optional.of(parked), Optional.of(endToEnd), Optional.empty(), Optional.empty()))));
 
         assertThat(printed).contains("""
                   Review: failed
@@ -117,7 +120,7 @@ class TaskValidationsTextTest {
                     warning, auto-fix: src/Lamp.java:12 Dim.
                 """);
         assertThat(printed).contains("  Reviewer, round 1: reviewing, against the review rules at no commit, parked on its session limit until"
-                + " 2026-12-02 10:00 UTC\n");
+                + " 2026-12-02 10:00 UTC\n  End-to-end session, round 1: running\n");
     }
 
     @Test
@@ -143,12 +146,12 @@ class TaskValidationsTextTest {
 
     @Test
     void printsThePublishedHeadTheRequestTextEdiComposedAndBesideItTheTextNoMistakesPosted() {
-        Validation published = validation(1, "2222", ValidationStage.verifying(List.of()).finished()).afterAStageFinished()
+        Validation published = validation(1, "2222", ValidationStage.verifying(List.of(), false).finished()).afterAStageFinished()
                 .withStage(ValidationStage.publishing().published()).afterAStageFinished();
         Publication publication = Publication.composed(new RequestText("HRN-3 Fit the lamp", "## Verification\n\nVerify ran these checks on 2222:"))
                 .besideThePosted(Optional.of(new RequestText("HRN-3 Fit the lamp", "No-mistakes wrote this."))).pushedAt("2222");
 
-        String printed = text.text(new TaskValidations(LAMP, List.of(new Reading(published, Optional.empty(), Optional.empty(), Optional.of(publication)))));
+        String printed = text.text(new TaskValidations(LAMP, List.of(new Reading(published, Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(publication)))));
 
         assertThat(printed).endsWith("""
                   Publish: passed

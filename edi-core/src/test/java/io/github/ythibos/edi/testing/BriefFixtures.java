@@ -150,7 +150,7 @@ public final class BriefFixtures {
             ValidationSetting validation) {
         return new ProjectEntry(project, TrackerKind.EDI, HOME.resolve("projects/harness"),
                 Path.of("/checkouts/harness"), new BaseBranch("main"), null, FORGE, delivery, EnumSet.allOf(BranchKind.class), true, aiScaffolding, null,
-                "./mvnw -B verify", nativeBuild, null, true, ciRuns, validation,
+                "./mvnw -B verify", nativeBuild, null, true, ciRuns, false, validation,
                 List.of(ShipBriefRule.DECISION_LOG_ADR, ShipBriefRule.NO_EXPLANATORY_COMMENTS), null, LoginName.DEFAULT);
     }
 

@@ -76,7 +76,7 @@ public class VerifyStage {
     }
 
     private static boolean isVerifying(Validation validation) {
-        return validation.isRunning() && validation.verify().isRunning();
+        return validation.isRunning() && validation.verify().isRunning() && !validation.verify().awaitsItsEndToEndSession();
     }
 
     private void runEachCommand(Validation validation, Path clone, Path worktree) {

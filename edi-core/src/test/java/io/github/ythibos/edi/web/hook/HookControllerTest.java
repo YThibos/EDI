@@ -102,7 +102,7 @@ class HookControllerTest {
         home.startValidation().validateTheCopyOf(worker.id().task(), Actor.worker(worker.id()));
         Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
 
-        ResponseEntity<String> answered = promptOf(new ReviewerCaller(reviewer.validation()));
+        ResponseEntity<String> answered = promptOf(new ReviewerCaller(reviewer.validation(), reviewer.kind()));
 
         assertThat(note.asked).isEmpty();
         assertThat(answered.getStatusCode().value()).isEqualTo(204);
@@ -133,7 +133,7 @@ class HookControllerTest {
         home.waitForWakes().heard(SESSION, new StreamPoll(UUID.randomUUID(), home.processes().ownId(), true, List.of(), false));
 
         answerAndFollow(new WorkerCaller(worker.id()), "It is copper.");
-        answerAndFollow(new ReviewerCaller(reviewer.validation()), "It is tin.");
+        answerAndFollow(new ReviewerCaller(reviewer.validation(), reviewer.kind()), "It is tin.");
         answerAndFollow(new Caller.Primary(SESSION), "It is brass.");
 
         assertThat(speech.heardOnceThePrimarySpoke()).containsExactly(new Heard("It is brass.", true));

@@ -75,6 +75,7 @@ class OutsideThePrimarySessionTest {
         properties.add("edi.checkout", () -> home.resolve("checkout").toString());
         properties.add("edi.workers.socket", () -> "edi-test-" + UUID.randomUUID());
         properties.add("edi.supervision.round", () -> "PT1H");
+        properties.add("edi.memory.first-check", () -> "PT1H");
     }
 
     @BeforeEach

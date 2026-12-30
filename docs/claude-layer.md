@@ -40,6 +40,7 @@ A worker starts with [claude/worker/settings.json](../claude/worker/settings.jso
 ## Reviewers
 
 A validation's reviewer starts with [claude/reviewer/settings.json](../claude/reviewer/settings.json), with attribution off and only the hooks a reader needs, the system prompt [claude/reviewer/system-prompt.md](../claude/reviewer/system-prompt.md) and the review brief EDI writes for its validation ([validation-reviewer](decisions/validation-reviewer.md)).
+The end-to-end session of a project that opts in starts with [claude/end-to-end/settings.json](../claude/end-to-end/settings.json), which also sends every connector call to the guard, the system prompt [claude/end-to-end/system-prompt.md](../claude/end-to-end/system-prompt.md) and a brief of its own ([validation-end-to-end](decisions/validation-end-to-end.md)).
 
 ## Skills
 

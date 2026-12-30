@@ -42,6 +42,7 @@ public record ProjectEntry(
         String quickChecks,
         boolean largeBuilds,
         boolean ciRuns,
+        boolean endToEnd,
         ValidationSetting validation,
         List<ShipBriefRule> shipBriefRules,
         String storyDirectory,

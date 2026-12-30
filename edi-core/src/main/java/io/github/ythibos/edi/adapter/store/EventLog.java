@@ -640,7 +640,7 @@ public class EventLog {
     }
 
     private static ObjectNode withReviewer(ObjectNode payload, Reviewer reviewer) {
-        return payload.put("round", reviewer.round()).put("session", reviewer.session().toString());
+        return payload.put("reviewer", reviewer.kind().word()).put("round", reviewer.round()).put("session", reviewer.session().toString());
     }
 
     private static ObjectNode withStage(ObjectNode payload, ValidationStage stage) {

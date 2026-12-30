@@ -2,9 +2,8 @@ package io.github.ythibos.edi.domain.guard;
 
 import java.util.List;
 
-public record ShellCommand(String programAsWritten, List<ShellWord> arguments, boolean argumentsFromInput, List<String> assignedVariables) {
+public record ShellCommand(ShellWord programWord, List<ShellWord> arguments, boolean argumentsFromInput, List<String> assignedVariables) {
 
-    private static final String NO_PROGRAM = "";
     private static final char PATH_SEPARATOR = '/';
 
     public ShellCommand {
@@ -13,11 +12,15 @@ public record ShellCommand(String programAsWritten, List<ShellWord> arguments, b
     }
 
     static ShellCommand withoutAProgram(List<ShellWord> redirections, List<String> assignedVariables) {
-        return new ShellCommand(NO_PROGRAM, redirections, false, assignedVariables);
+        return new ShellCommand(ShellWord.NONE, redirections, false, assignedVariables);
+    }
+
+    public String programAsWritten() {
+        return programWord.text();
     }
 
     public String program() {
-        return programAsWritten.substring(programAsWritten.lastIndexOf(PATH_SEPARATOR) + 1);
+        return programAsWritten().substring(programAsWritten().lastIndexOf(PATH_SEPARATOR) + 1);
     }
 
     public boolean runs(String name) {
@@ -26,6 +29,10 @@ public record ShellCommand(String programAsWritten, List<ShellWord> arguments, b
 
     public List<String> argumentTexts() {
         return arguments.stream().filter(word -> !word.redirectionTarget()).map(ShellWord::text).toList();
+    }
+
+    List<ShellWord> argumentsSpreadByTheirBraces() {
+        return arguments.stream().filter(word -> !word.redirectionTarget()).flatMap(word -> word.spreadByItsBraces().stream()).toList();
     }
 
     public List<String> filesWritten() {
