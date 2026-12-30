@@ -8,7 +8,7 @@ import java.util.stream.IntStream;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.rule.Rule;
 
-public record ValidationStage(StageName name, StageState state, List<CommandEvidence> evidence, List<Finding> findings) {
+public record ValidationStage(StageName name, StageState state, List<CommandEvidence> evidence, List<Finding> findings, boolean endToEnd) {
 
     public ValidationStage {
         Objects.requireNonNull(name, "A validation stage has its name.");
@@ -17,8 +17,12 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
         findings = List.copyOf(findings);
     }
 
-    public static ValidationStage verifying(List<CommandEvidence> planned) {
-        return new ValidationStage(StageName.VERIFY, StageState.RUNNING, planned, List.of());
+    public ValidationStage(StageName name, StageState state, List<CommandEvidence> evidence, List<Finding> findings) {
+        this(name, state, evidence, findings, false);
+    }
+
+    public static ValidationStage verifying(List<CommandEvidence> planned, boolean endToEnd) {
+        return new ValidationStage(StageName.VERIFY, StageState.RUNNING, planned, List.of(), endToEnd);
     }
 
     public static ValidationStage reviewing() {
@@ -50,36 +54,37 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
     }
 
     public ValidationStage withEvidence(CommandEvidence updated) {
-        return new ValidationStage(name, state, evidence.stream().map(command -> sameCheck(command, updated) ? updated : command).toList(), findings);
+        return new ValidationStage(name, state, evidence.stream().map(command -> sameCheck(command, updated) ? updated : command).toList(), findings,
+                endToEnd);
     }
 
     public ValidationStage finished() {
         List<Finding> failures = evidence.stream().filter(command -> !command.passed()).map(Finding::ofAFailedCheck).toList();
-        return new ValidationStage(name, failures.isEmpty() ? StageState.PASSED : StageState.FAILED, evidence, failures);
+        return concluded(failures.isEmpty() ? StageState.PASSED : StageState.FAILED, failures);
     }
 
     public ValidationStage reviewed(List<Finding> raised) {
-        return new ValidationStage(name, raised.stream().anyMatch(Finding::callsForAction) ? StageState.FAILED : StageState.PASSED, evidence, raised);
+        return concluded(raised.stream().anyMatch(Finding::callsForAction) ? StageState.FAILED : StageState.PASSED, raised);
     }
 
     public ValidationStage published() {
-        return new ValidationStage(name, StageState.PASSED, evidence, List.of());
+        return concluded(StageState.PASSED, List.of());
     }
 
     public ValidationStage readyForReview() {
-        return new ValidationStage(name, StageState.PASSED, evidence, List.of());
+        return concluded(StageState.PASSED, List.of());
     }
 
     public ValidationStage failedOnTheRequest(Finding finding) {
-        return new ValidationStage(name, StageState.FAILED, evidence, List.of(finding));
+        return concluded(StageState.FAILED, List.of(finding));
     }
 
     public ValidationStage refused(String why) {
-        return new ValidationStage(name, StageState.FAILED, evidence, List.of(Finding.ofARefusal(name, why)));
+        return concluded(StageState.FAILED, List.of(Finding.ofARefusal(name, why)));
     }
 
     public ValidationStage couldNotRun(String why) {
-        return new ValidationStage(name, StageState.FAILED, evidence, List.of(Finding.ofAStageThatCouldNotRun(name, why)));
+        return concluded(StageState.FAILED, List.of(Finding.ofAStageThatCouldNotRun(name, why)));
     }
 
     public ValidationStage answered(List<Integer> numbers, FindingAnswer answer) {
@@ -94,7 +99,7 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
         }
         List<Finding> answered = new ArrayList<>(findings);
         numbers.stream().distinct().forEach(number -> answered.set(indexOf(number), findingNumbered(number).answeredWith(answer, number)));
-        return new ValidationStage(name, state, evidence, answered);
+        return concluded(state, answered);
     }
 
     public List<KeyedFinding> keyedFindingsOf(ValidationId validation) {
@@ -107,12 +112,20 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
         return passed() || findings.stream().anyMatch(Finding::callsForAction);
     }
 
+    public boolean awaitsItsEndToEndSession() {
+        return isRunning() && endToEnd && evidence.stream().allMatch(CommandEvidence::passed);
+    }
+
     public boolean isRunning() {
         return state == StageState.RUNNING;
     }
 
     public boolean passed() {
         return state == StageState.PASSED;
+    }
+
+    private ValidationStage concluded(StageState reached, List<Finding> raised) {
+        return new ValidationStage(name, reached, evidence, raised, endToEnd);
     }
 
     private Finding findingNumbered(int number) {

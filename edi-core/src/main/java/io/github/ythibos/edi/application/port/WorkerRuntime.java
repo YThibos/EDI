@@ -82,11 +82,9 @@ public interface WorkerRuntime {
             PermissionMode permissionMode,
             String firstPrompt) {
 
-        private static final String REVIEWER = "-review";
-
         public Launch {
             Objects.requireNonNull(task, "A launch is for a task.");
-            Objects.requireNonNull(kind, () -> task + " is launched by a dispatch, a resume, a fresh start or a review.");
+            Objects.requireNonNull(kind, () -> task + " is launched by a dispatch, a resume, a fresh start, a review or an end-to-end run.");
             Objects.requireNonNull(session, () -> task + " is launched with the session id chosen for it.");
             Objects.requireNonNull(route, () -> task + " is launched with an explicit model and effort.");
             Objects.requireNonNull(login, () -> task + " is launched on a named Claude login.");
@@ -103,7 +101,7 @@ public interface WorkerRuntime {
         }
 
         public String sessionName() {
-            return kind.startsAReviewer() ? task.value() + REVIEWER : task.value();
+            return kind.judgesAValidation() ? task.value() + "-" + kind.word() : task.value();
         }
     }
 

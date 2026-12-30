@@ -22,6 +22,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `guard.primary-project-change` | `ProjectChanges` | The primary changes no project itself, unless the captain's word lets it do one task itself; every other project change is a worker's, made in its own isolated copy. |
 | `guard.claude-settings` | `SettingsWrites` | A worker never writes its copy's Claude Code settings, which hold the hooks that guard it. |
 | `guard.reviewer-reads-only` | `ReadingPrograms` | A reviewer only reads: it writes no file, changes no repository and no forge, and fixes nothing it judges. |
+| `guard.end-to-end-publishes-nothing` | `EndToEndCommands` | An end-to-end session runs the change and publishes nothing: no git command but a read, no forge client, no edi command but its report, no tool but its shell and file tools, no write of its file tools outside its worktree and its validation's directory, and no change to the variables that keep git and the forge logins away. |
 | `guard.secret` | `GuardToolCall`, `SecretReads` | Secret files and forge tokens are never read or printed (I-32). |
 | `guard.worker-identity` | `WorkerIdentity` | A worker never unsets or reassigns the variables that name it to the core. |
 | `guard.unlanded-branch-deletion` | `BranchDeletions`, `GuardToolCall` | The branch of a task still queued or in flight is never deleted. |
@@ -35,8 +36,8 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `hook.turn-end-with-work-pending` | `PrimaryHooks` | The primary's turn does not end while a wake or its own work is pending. |
 | `hook.reply-without-headings` | `PrimaryHooks` | A reply to three asks or more numbered in rising order stands under rendered headings, one per topic. |
 | `hook.not-taken` | `HookCommand` | A hook the core cannot take is reported to Claude Code, never dropped in silence. |
-| `access.api-token` | `ApiTokenFilter` | Only the home token, a live worker's token, a reviewing reviewer's token or a console session reaches the core's API. |
-| `access.reviewer-reach` | `ApiTokenFilter` | A reviewer's token reaches only its own hooks and its review report. |
+| `access.api-token` | `ApiTokenFilter` | Only the home token, a live worker's token, a reviewing reviewer's or end-to-end session's token or a console session reaches the core's API. |
+| `access.reviewer-reach` | `ApiTokenFilter` | A reviewer's or an end-to-end session's token reaches only its own hooks and its report. |
 | `access.console-header` | `ApiTokenFilter` | The console changes state only with its own header, so no other page submits as the captain. |
 | `access.loopback-host` | `LoopbackHostFilter` | The core answers only requests addressed to its own loopback host. |
 | `access.caller-role` | `NotPermitted` | Each command runs only under the role it belongs to: the primary, a worker or the captain. |
@@ -86,7 +87,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `delivery.delivered-from-the-copy` | `DeliverDraft` | A delivery comes from an isolated copy that still exists. |
 | `delivery.validated-by-edi` | `StartValidation` | edi validate runs only on a project validated of record or in shadow, never on one no-mistakes validates. |
 | `delivery.validation-lineage` | `StartValidation` | A validation runs on a head that shares history with its target branch and keeps every commit the validation before it on its task validated. |
-| `delivery.review-report` | `ReportReview`, `ReviewReport` | A review is reported once, by the reviewer of a running review, as findings that each name a severity, a description and an action. |
+| `delivery.review-report` | `ReportReview`, `ReviewReport` | A review or an end-to-end run is reported once, by its own session while it runs, as findings that each name a severity, a description and an action. |
 | `delivery.validation-answer` | `AnswerFindings`, `Finding`, `FindingAnswer`, `StartValidation`, `Validation`, `ValidationStage` | A finding of a validation of record is answered once by its task's worker, as fixed after a commit on top or dismissed with a reason, never an ask-captain finding dismissed, and the next validation starts only once every fix finding is answered. |
 | `delivery.not-merged-yet` | `DeliveryRecords` | A merged request is followed, never delivered again. |
 | `delivery.steps-after-landing` | `StepsAfterLanding` | A merged task's steps after the merge stay on the captain's list until he says he did each one, or a check that passed ticks it. |

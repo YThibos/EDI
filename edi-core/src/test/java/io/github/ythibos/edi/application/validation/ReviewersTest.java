@@ -37,6 +37,7 @@ import io.github.ythibos.edi.domain.validation.Finding;
 import io.github.ythibos.edi.domain.validation.FindingAction;
 import io.github.ythibos.edi.domain.validation.PipelineRun;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.ReviewerKind;
 import io.github.ythibos.edi.domain.validation.StageState;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
@@ -141,7 +142,7 @@ class ReviewersTest {
         assertThat(reviewed.review().findings()).extracting(Finding::action).containsExactly(FindingAction.FIX, FindingAction.ASK_CAPTAIN);
         assertThat(reviewed.review().findings()).extracting(Finding::rulesCommit).containsOnly((String) null);
         assertThat(home.validations().latestOf(LAMP).orElseThrow().review()).isEqualTo(reviewed.review());
-        assertThat(home.reviewers().latestOf(reviewer.validation()).orElseThrow())
+        assertThat(home.reviewers().latestOf(reviewer.validation(), ReviewerKind.READER).orElseThrow())
                 .satisfies(reported -> assertThat(reported.reported()).isTrue())
                 .satisfies(reported -> assertThat(reported.tokens()).isEqualTo(SPENT));
         assertThat(home.runtime().isRunning(reviewer.window())).isFalse();
@@ -189,7 +190,7 @@ class ReviewersTest {
                 .extracting(refused -> ((Refusal) refused).rule()).isEqualTo(Rule.REVIEW_REPORT);
 
         assertThat(home.validations().latestOf(LAMP).orElseThrow().review().state()).isEqualTo(StageState.RUNNING);
-        assertThat(home.reviewers().latestOf(reviewer.validation()).orElseThrow().isReviewing()).isTrue();
+        assertThat(home.reviewers().latestOf(reviewer.validation(), ReviewerKind.READER).orElseThrow().isReviewing()).isTrue();
     }
 
     @Test
@@ -238,12 +239,12 @@ class ReviewersTest {
         int linesBefore = home.runtime().typedLines().size();
 
         home.superviseReviewers().supervise();
-        Reviewer parked = home.reviewers().latestOf(reviewer.validation()).orElseThrow();
+        Reviewer parked = home.reviewers().latestOf(reviewer.validation(), ReviewerKind.READER).orElseThrow();
         home.clock().advance(Duration.between(home.clock().now(), Instant.ofEpochSecond(1792160400).plusSeconds(60)));
         home.superviseReviewers().supervise();
         home.superviseReviewers().supervise();
 
-        Reviewer resumed = home.reviewers().latestOf(reviewer.validation()).orElseThrow();
+        Reviewer resumed = home.reviewers().latestOf(reviewer.validation(), ReviewerKind.READER).orElseThrow();
         Validation validation = home.validations().get(reviewer.validation());
         assertThat(parked.limitPark().limit()).isEqualTo(new UsageLimit("session limit", Instant.ofEpochSecond(1792160400)));
         assertThat(resumed.isParked()).isFalse();
@@ -272,7 +273,7 @@ class ReviewersTest {
         assertThat(validation.review().state()).isEqualTo(StageState.FAILED);
         assertThat(validation.review().findings()).extracting(Finding::description)
                 .singleElement().asString().contains("the reviewer's session ended before it reported");
-        assertThat(home.reviewers().latestOf(reviewer.validation()).orElseThrow().isReviewing()).isFalse();
+        assertThat(home.reviewers().latestOf(reviewer.validation(), ReviewerKind.READER).orElseThrow().isReviewing()).isFalse();
     }
 
     @Test
@@ -286,7 +287,7 @@ class ReviewersTest {
 
         List<HookAnswer> turnedBack = List.of(home.reportReview().stopping(reviewer.validation()), home.reportReview().stopping(reviewer.validation()),
                 home.reportReview().stopping(reviewer.validation()));
-        boolean reviewingAfterThreeStops = home.reviewers().latestOf(reviewer.validation()).orElseThrow().isReviewing();
+        boolean reviewingAfterThreeStops = home.reviewers().latestOf(reviewer.validation(), ReviewerKind.READER).orElseThrow().isReviewing();
         HookAnswer fourth = home.reportReview().stopping(reviewer.validation());
         Reviewer next = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
 
@@ -301,7 +302,7 @@ class ReviewersTest {
         assertThat(validation.review().state()).isEqualTo(StageState.FAILED);
         assertThat(validation.review().findings()).extracting(Finding::description)
                 .singleElement().asString().contains("the reviewer stopped without a report 4 times");
-        assertThat(home.reviewers().latestOf(reviewer.validation()).orElseThrow().isReviewing()).isFalse();
+        assertThat(home.reviewers().latestOf(reviewer.validation(), ReviewerKind.READER).orElseThrow().isReviewing()).isFalse();
         assertThat(home.runtime().isRunning(reviewer.window())).isFalse();
         assertThat(home.validations().get(next.validation()).task()).isEqualTo(BUOY);
     }
@@ -320,7 +321,7 @@ class ReviewersTest {
         assertThat(validation.review().state()).isEqualTo(StageState.FAILED);
         assertThat(validation.review().findings()).extracting(Finding::description)
                 .singleElement().asString().contains("stopped on an error before it reported: server_error");
-        assertThat(home.reviewers().latestOf(reviewer.validation()).orElseThrow().isReviewing()).isFalse();
+        assertThat(home.reviewers().latestOf(reviewer.validation(), ReviewerKind.READER).orElseThrow().isReviewing()).isFalse();
         assertThat(home.runtime().isRunning(reviewer.window())).isFalse();
     }
 
@@ -340,7 +341,7 @@ class ReviewersTest {
         Validation validation = home.validations().get(reviewer.validation());
         assertThat(validation.outcome()).isEqualTo(ValidationOutcome.RUNNING);
         assertThat(validation.review().state()).isEqualTo(StageState.RUNNING);
-        assertThat(home.reviewers().latestOf(reviewer.validation()).orElseThrow())
+        assertThat(home.reviewers().latestOf(reviewer.validation(), ReviewerKind.READER).orElseThrow())
                 .satisfies(parked -> assertThat(parked.isReviewing()).isTrue())
                 .satisfies(parked -> assertThat(parked.limitPark().limit()).isEqualTo(limit));
         assertThat(home.runtime().isRunning(reviewer.window())).isTrue();
@@ -357,7 +358,7 @@ class ReviewersTest {
 
         home.endReview().closeTheReviewer(readByTheRound);
 
-        assertThat(home.reviewers().latestOf(readByTheRound.validation()).orElseThrow())
+        assertThat(home.reviewers().latestOf(readByTheRound.validation(), ReviewerKind.READER).orElseThrow())
                 .satisfies(reported -> assertThat(reported.reported()).isTrue())
                 .satisfies(reported -> assertThat(reported.tokens()).isEqualTo(SPENT));
         assertThat(home.validations().get(readByTheRound.validation()).review().findings()).hasSize(2);
@@ -374,7 +375,7 @@ class ReviewersTest {
         home.superviseReviewers().supervise();
 
         assertThat(home.validations().get(reviewer.validation()).outcome()).isEqualTo(ValidationOutcome.SUPERSEDED);
-        assertThat(home.reviewers().latestOf(reviewer.validation()).orElseThrow().isReviewing()).isFalse();
+        assertThat(home.reviewers().latestOf(reviewer.validation(), ReviewerKind.READER).orElseThrow().isReviewing()).isFalse();
         assertThat(home.runtime().isRunning(reviewer.window())).isFalse();
         assertThat(home.reviewerLaunches().launchTheNextInTurn()).map(Reviewer::validation).isPresent()
                 .get().isNotEqualTo(reviewer.validation());

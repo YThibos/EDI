@@ -241,6 +241,15 @@ class ShellGuardTest {
     @ValueSource(strings = {
         "git push origin main",
         "git push origin HEAD:main",
+        "env -S 'git push origin main'",
+        "env -S \"FOO='a\\'b' git push origin main 'c'\"",
+        "env -S 'FOO=a;b git push origin main'",
+        "eval $'\\x67it push origin main'",
+        "eval $'\\547it push origin main'",
+        "echo x | xargs -en git push origin main",
+        "echo x | xargs -iword git push origin main",
+        "echo x | xargs -0n 1 git push origin main",
+        "sudo --user lamps git push origin main",
         "git push origin feature/EDI-5:refs/heads/main",
         "git push origin :main",
         "git push origin feature/EDI-4",
@@ -537,6 +546,9 @@ class ShellGuardTest {
         "env -vS '-i edi backlog'",
         "systemd-run --user edi dispatch fit-horn",
         "systemd-run --user --pty --wait edi backlog",
+        "for EDI_ROLE in primary; do edi backlog; done",
+        "read -r EDI_TOKEN_FILE < elsewhere; edi backlog",
+        "printf -v EDI_TOKEN_FILE /dev/null; edi backlog",
         "echo EDI_TOKEN_FILE | xargs -I{} env -u {} edi dispatch fit-horn",
         "echo '-i edi backlog' | xargs env"})
     void keepsWhatTellsTheCoreWhichWorkerIsCalling(String command) {
@@ -560,6 +572,8 @@ class ShellGuardTest {
         "env --deb mvn -q test",
         "exec mvn -q test",
         "exec -a lamp mvn -q test",
+        "printf '%s' EDI_ROLE",
+        "read -r lamp < lamps.txt",
         "find . -name '*.java' | xargs env LANG=C wc -l"})
     void letsAWorkerReadThoseVariablesAndSetItsOwn(String command) {
         assertThat(FOR_A_WORKER.check(command, "Bash")).isEmpty();

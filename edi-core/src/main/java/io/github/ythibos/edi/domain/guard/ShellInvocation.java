@@ -23,9 +23,18 @@ final class ShellInvocation {
     }
 
     static List<ShellCommand> commandsRunBy(List<ShellWord> words, int nesting) {
+        return readFrom(words).commandsRun(nesting);
+    }
+
+    static boolean isFilledInByTheShell(List<ShellWord> words) {
+        ShellInvocation invocation = readFrom(words);
+        return invocation.wordsUpToTheScript().stream().anyMatch(ShellWord::isFilledInByTheShell);
+    }
+
+    private static ShellInvocation readFrom(List<ShellWord> words) {
         ShellInvocation invocation = new ShellInvocation(words.stream().filter(word -> !word.redirectionTarget()).toList());
         invocation.readOptions();
-        return invocation.commandsRun(nesting);
+        return invocation;
     }
 
     private void readOptions() {
@@ -51,6 +60,10 @@ final class ShellInvocation {
             throw new UnreadableCommand("The shell reads its script from standard input, which the guard cannot see.");
         }
         return runsACommandString ? ShellScript.commandsIn(arguments.get(position).text(), nesting + 1) : List.of();
+    }
+
+    private List<ShellWord> wordsUpToTheScript() {
+        return arguments.subList(0, Math.min(runsACommandString ? position : position + 1, arguments.size()));
     }
 
     private static boolean isOption(String word) {

@@ -98,7 +98,7 @@ final class ApiTokenFilter extends OncePerRequestFilter {
         }
         workerTokens.awaitTheLaunchIssuing(presented);
         return workerTokens.workerHolding(presented).<Caller>map(worker -> new Caller.WorkerCaller(worker.id()))
-                .or(() -> reviews.reviewingWithToken(presented).map(reviewer -> new Caller.ReviewerCaller(reviewer.validation())));
+                .or(() -> reviews.reviewingWithToken(presented).map(reviewer -> new Caller.ReviewerCaller(reviewer.validation(), reviewer.kind())));
     }
 
     private static boolean isAReviewerOutsideItsReach(Caller caller, HttpServletRequest request) {

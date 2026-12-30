@@ -1293,7 +1293,7 @@ public final class TestHome {
     }
 
     public GuardToolCall guardToolCall() {
-        return new GuardToolCall(home, workerContext(), validations, registry, dispatches, machineProfile(), captainsWord(), primaryProjectChanges(),
+        return new GuardToolCall(home, workersRoot, workerContext(), validations, registry, dispatches, machineProfile(), captainsWord(), primaryProjectChanges(),
                 runtime, events, firedRules(), clock, transaction);
     }
 

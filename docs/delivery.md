@@ -27,6 +27,8 @@ A project whose registry entry sets `validation: shadow` keeps no-mistakes as it
 Each validation runs its Verify stage in a worktree pinned at the head: the project's `quickChecks` and the publish check where its CI runs, and its `verify` command, its `nativeBuild` and the publish check where it does not.
 Beside Verify, a reviewer that EDI launches and supervises reads the change in the same worktree and judges it against the intent and the project's review rules ([validation-reviewer](decisions/validation-reviewer.md)).
 It only reads, takes the validation pipeline's model and effort, runs one at a time on the machine and never while a worker stands on the usage limit, and resumes at the reset when it hits the limit itself.
+On a project whose registry entry sets `endToEnd: true`, Verify ends with an end-to-end session: once its commands passed, EDI launches a session that starts the project in the same worktree, against a database and files made for that run, and tries what the change touches ([validation-end-to-end](decisions/validation-end-to-end.md)).
+It waits in the reviewers' queue, publishes nothing, and its findings are Verify's, which the worker answers with `edi validation answer Verify`.
 The review rules live in the project's `.edi/review.md`: each `##` section is headed by the path globs it applies to, in backticks, or `Everywhere`, and every finding keeps the commit of the rules it was judged against.
 A shadow validation moves no stage, refuses no done and sends the worker nothing; `edi validation status` shows its reviewer's findings beside no-mistakes' findings for the same head.
 On a validation of record the reviewer's findings reach the worker as one inbox message.

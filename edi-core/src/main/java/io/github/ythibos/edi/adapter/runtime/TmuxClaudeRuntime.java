@@ -81,7 +81,7 @@ public class TmuxClaudeRuntime implements WorkerRuntime {
     @Override
     public WorkerWindow launch(Launch launch) {
         LocalHooks.refuseHooksIn(launch.worktree(), json);
-        trust.trust(launch.kind().startsAReviewer() ? launch.projectClone() : launch.worktree(), launch.login());
+        trust.trust(launch.kind().judgesAValidation() ? launch.projectClone() : launch.worktree(), launch.login());
         Path settings = WorkerSettingsFile.writtenInto(launch.stateDirectory(), ClaudeLayer.settingsOf(launch.kind()), ediCommand(), json);
         List<String> claude = ClaudeCommandLine.of(claudeCode, mise, miseTrust.trusts(launch.projectClone()), launch, settings,
                 ClaudeLayer.systemPromptOf(launch.kind()), System.getenv().keySet());
