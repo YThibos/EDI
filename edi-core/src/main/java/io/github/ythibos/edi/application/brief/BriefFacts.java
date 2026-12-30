@@ -7,6 +7,7 @@ import java.util.Objects;
 import io.github.ythibos.edi.adapter.git.WorkersCopy;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.WalkThroughLimit;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
@@ -28,7 +29,8 @@ public record BriefFacts(
         String craftRules,
         String plan,
         boolean asksForTheTimeWorked,
-        List<StepAfterLanding> openStepsBeside) {
+        List<StepAfterLanding> openStepsBeside,
+        WalkThroughLimit walkThrough) {
 
     public BriefFacts {
         Objects.requireNonNull(task, "A brief is for a task.");
@@ -37,6 +39,7 @@ public record BriefFacts(
         Objects.requireNonNull(dispatch, "A brief follows the task's dispatch.");
         Objects.requireNonNull(route, "A brief names the route its worker runs on.");
         Objects.requireNonNull(base, "A brief names the base branch.");
+        Objects.requireNonNull(walkThrough, "A brief says how many looks a ticket's walk-through holds.");
         if (project.craftRules() && (craftRules == null || craftRules.isBlank())) {
             throw new IllegalArgumentException(project.project().name() + " follows the craft rules, so its brief carries their text.");
         }
@@ -70,6 +73,6 @@ public record BriefFacts(
     BriefFacts asCountedForItsLength() {
         Task unnoted = new Task(task.id(), task.intake(), task.stage(), "", task.holds(), task.created(), task.closed());
         return new BriefFacts(unnoted, worker, project, dispatch, route, base, worktree, taskDirectory, ediSocket, craftRules, null, asksForTheTimeWorked,
-                List.of());
+                List.of(), walkThrough);
     }
 }

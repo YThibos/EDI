@@ -6,10 +6,13 @@ export interface StepGroup {
   steps: StepAfterLanding[];
 }
 
-const KIND_WORDS: Record<StepKind, string> = { test: 'test', do: 'do', unmarked: '' };
+const KIND_WORDS: Record<StepKind, string> = { look: 'look', word: 'your word', check: 'check', test: 'test', do: 'do', unmarked: '' };
 
 export function kindsOf(box: BoxOfSteps): string {
   return [
+    counted(stepsOfKind(box.steps, 'look').length, 'look', 'looks'),
+    counted(stepsOfKind(box.steps, 'word').length, 'ask for your word', 'asks for your word'),
+    counted(stepsOfKind(box.steps, 'check').length, 'check', 'checks'),
     counted(stepsOfKind(box.steps, 'test').length, 'test', 'tests'),
     counted(stepsOfKind(box.steps, 'do').length, 'to-do', 'to-dos'),
     counted(stepsOfKind(box.steps, 'unmarked').length, 'step with no kind', 'steps with no kind'),
@@ -23,11 +26,14 @@ export function doneOf(box: BoxOfSteps): string {
 }
 
 export function kindWordOf(step: StepAfterLanding): string {
-  return KIND_WORDS[step.kind];
+  return step.reason === null ? KIND_WORDS[step.kind] : `${KIND_WORDS[step.kind]} (${step.reason})`;
 }
 
 export function stepGroupsOf(ticket: Ticket): StepGroup[] {
   return [
+    { heading: 'To look at', steps: stepsOfKind(ticket.steps, 'look') },
+    { heading: 'Your word', steps: stepsOfKind(ticket.steps, 'word') },
+    { heading: 'Checks', steps: stepsOfKind(ticket.steps, 'check') },
     { heading: 'Tests of the feature', steps: stepsOfKind(ticket.steps, 'test') },
     { heading: 'To do', steps: stepsOfKind(ticket.steps, 'do') },
     ...ticket.slices.map((slice) => ({ heading: slice.name, steps: stepsOfKind(ticket.steps, 'unmarked').filter((step) => step.task === slice.task) })),

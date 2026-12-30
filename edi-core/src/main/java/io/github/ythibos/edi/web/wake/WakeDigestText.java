@@ -103,6 +103,9 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
             case WAIT_ENDED -> who + "'s declared wait has ended; verify what it waited for: " + wake.detail();
             case HOLD_DUE -> wake.task() + ": its hold until " + wake.detail() + " has come due.";
             case DRAFT_MERGED -> wake.task() + ": the captain merged " + wake.detail() + "; you refresh the clone and clean up.";
+            case CHECKS_TO_RUN -> wake.task() + " landed with checks that are yours to run and not on the captain's list: " + wake.detail()
+                    + "; read each command before you run it, then record what it answered with edi step checked <call>, or edi step not-checked <call>"
+                    + " --because when you cannot run it.";
             case DRAFT_CLOSED -> wake.task() + ": " + wake.detail() + " was closed without a merge; its work waits for the captain's word.";
             case DELIVERY_FAILED -> wake.task() + ": its delivery to the captain's checkout failed: " + wake.detail();
             case CLEANUP_REFUSED -> wake.task() + " was not cleaned up: " + wake.detail();

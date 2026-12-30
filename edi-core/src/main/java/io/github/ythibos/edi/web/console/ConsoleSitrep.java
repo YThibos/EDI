@@ -117,8 +117,8 @@ public record ConsoleSitrep(
         }
     }
 
-    public record Step(String call, String task, int number, String kind, String text, List<Piece> pieces, List<String> checklist, boolean done,
-            StepCheckShown check) {
+    public record Step(String call, String task, int number, String kind, String reason, String text, List<Piece> pieces, List<String> checklist,
+            boolean done, StepCheckShown check) {
 
         public Step {
             pieces = List.copyOf(pieces);

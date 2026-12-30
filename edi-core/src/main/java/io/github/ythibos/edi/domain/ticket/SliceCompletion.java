@@ -20,15 +20,15 @@ public record SliceCompletion(Task ship, List<StageReached> stages, List<Recorde
     public boolean stoodBefore(Instant moment) {
         return ship.stage() == TaskStage.DROPPED
                 ? ship.closed().isBefore(moment)
-                : ship.stage().hasMerged() && mergedAt().isBefore(moment) && nothingWaitedOnTheCaptainBefore(moment);
+                : ship.stage().hasMerged() && mergedAt().isBefore(moment) && everyStepWasClosedBefore(moment);
     }
 
     private Instant mergedAt() {
         return stages.stream().filter(reached -> reached.stage().hasMerged()).map(StageReached::at).findFirst().orElse(ship.created());
     }
 
-    private boolean nothingWaitedOnTheCaptainBefore(Instant moment) {
-        return StepsOfALanding.amongEvents(stepEventsBefore(moment)).stream().noneMatch(StepsOfALanding::waitsOnTheCaptain);
+    private boolean everyStepWasClosedBefore(Instant moment) {
+        return StepsOfALanding.amongEvents(stepEventsBefore(moment)).stream().allMatch(landing -> landing.open().isEmpty());
     }
 
     private List<DomainEvent> stepEventsBefore(Instant moment) {

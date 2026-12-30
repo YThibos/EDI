@@ -196,7 +196,8 @@ class WakeDigestTextTest {
                 queued(3, new Wake(WakeKind.DELIVERY_FAILED, LAMP, null, "the captain's checkout has uncommitted work in lamp.txt", null)),
                 queued(4, new Wake(WakeKind.CLEANUP_REFUSED, LAMP, null, "notes.txt is not committed", null)),
                 queued(5, new Wake(WakeKind.FOLLOW_UP_HELD_BACK, LAMP, null, "b30e15a1c2d3 the worker's words: \"HRN-3 Fit the cap\", while it is held: decision D58 is open", null)),
-                queued(6, new Wake(WakeKind.RETIRED_ON_ITS_OWN, LAMP, null, "its branch is delivered to the captain's checkout", null))),
+                queued(6, new Wake(WakeKind.RETIRED_ON_ITS_OWN, LAMP, null, "its branch is delivered to the captain's checkout", null)),
+                queued(7, new Wake(WakeKind.CHECKS_TO_RUN, LAMP, null, "step:fit-lamp:2 the worker's words: \"`lamp status` -> it burns\"", null))),
                 0, 1, 0, PRESENT, true);
 
         assertThat(digest.text(delivery)).contains("""
@@ -206,6 +207,7 @@ class WakeDigestTextTest {
                 4. fit-lamp was not cleaned up: notes.txt is not committed
                 5. fit-lamp was merged before these commits: b30e15a1c2d3 the worker's words: "HRN-3 Fit the cap", while it is held: decision D58 is open; I raise the decision to deliver them through a follow-up task or discard them once nothing holds it.
                 6. fit-lamp was retired on its own, its branch is delivered to the captain's checkout; tell the captain once, in your reply.
+                7. fit-lamp landed with checks that are yours to run and not on the captain's list: step:fit-lamp:2 the worker's words: "`lamp status` -> it burns"; read each command before you run it, then record what it answered with edi step checked <call>, or edi step not-checked <call> --because when you cannot run it.
                 """);
     }
 

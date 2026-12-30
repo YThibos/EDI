@@ -340,7 +340,8 @@ public class EventLog {
     private static WrittenStep writtenStep(JsonNode step) {
         return step.isString()
                 ? WrittenStep.unmarked(step.asString())
-                : new WrittenStep(StepKind.named(step.path("kind").asString()), step.path("text").asString(), textsOf(step.path("checklist")));
+                : new WrittenStep(StepKind.named(step.path("kind").asString()), step.path("reason").asString(null), step.path("text").asString(),
+                        textsOf(step.path("checklist")));
     }
 
     private static List<String> textsOf(JsonNode array) {
@@ -592,8 +593,13 @@ public class EventLog {
 
     private static ObjectNode withWrittenSteps(ObjectNode payload, List<WrittenStep> steps) {
         ArrayNode written = payload.putArray("steps");
-        steps.forEach(step -> withEach(written.addObject().put("kind", step.kind().word()).put("text", step.text()), "checklist", step.checklist()));
+        steps.forEach(step -> withEach(withItsReason(written.addObject().put("kind", step.kind().word()), step).put("text", step.text()), "checklist",
+                step.checklist()));
         return payload;
+    }
+
+    private static ObjectNode withItsReason(ObjectNode written, WrittenStep step) {
+        return step.reason() == null ? written : written.put("reason", step.reason());
     }
 
     private static ObjectNode withStepCheck(ObjectNode payload, StepCheck check) {

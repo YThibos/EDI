@@ -681,6 +681,7 @@ describe('SitrepPage', () => {
         task: 'fit-lamp',
         number: 1,
         kind: 'do',
+        reason: null,
         text: 'Read the health of the gateway.',
         pieces: [{ kind: 'text', text: 'Read the health of the gateway.', href: null, anchor: null, address: null }],
         checklist: [],

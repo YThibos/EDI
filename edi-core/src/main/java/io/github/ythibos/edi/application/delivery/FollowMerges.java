@@ -294,7 +294,8 @@ public class FollowMerges {
     }
 
     private MergedWork mergedWork(TaskId task, Delivery delivery, CleanUp cleanUp) {
-        return new MergedWork(task, delivery, cleanUp, stories.outcomeOf(task), steps.openOf(task), steps.ticketWaitingOnTheCaptainWith(task));
+        return new MergedWork(task, delivery, cleanUp, stories.outcomeOf(task), steps.openForTheCaptainOf(task),
+                steps.openForThePrimaryOf(task), steps.ticketWaitingOnTheCaptainWith(task));
     }
 
     private static Actor cleanerOf(TaskId task, TaskId merged, Actor actor) {
@@ -464,10 +465,11 @@ public class FollowMerges {
     }
 
     public record MergedWork(TaskId task, Delivery delivery, CleanUp cleanUp, Optional<StoryPush> story, List<StepAfterLanding> stepsAfterLanding,
-            Optional<StepsOfATicket> ticketWaiting) {
+            List<StepAfterLanding> checksOfThePrimary, Optional<StepsOfATicket> ticketWaiting) {
 
         public MergedWork {
             stepsAfterLanding = List.copyOf(stepsAfterLanding);
+            checksOfThePrimary = List.copyOf(checksOfThePrimary);
         }
     }
 

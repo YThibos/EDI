@@ -39,6 +39,7 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
+import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
@@ -201,7 +202,8 @@ class SitrepConsolePresenterTest {
     void carriesTheStepsAfterLandingAndTheMergeOrderFromEachReviewsDeliveryNote() {
         Task lamp = ship("fit-lamp", "Fit the lamp");
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(new ReadyForReview(lamp, delivery(lamp), 0)), List.of(), List.of(), List.of(), List.of(), List.of());
-        DeliveryNote note = new DeliveryNote(List.of(WrittenStep.unmarked("Run edi up.")), List.of(), "Merges after #329.", true, List.of(), List.of(), null,
+        DeliveryNote note = new DeliveryNote(List.of(WrittenStep.unmarked("Run edi up."),
+                new WrittenStep(StepKind.CHECK, "`edi health` -> it runs", List.of())), List.of(), List.of(), "Merges after #329.", true, List.of(), List.of(), null,
                 AdditionsStatement.UNWRITTEN);
         List<TaskId> asked = new ArrayList<>();
 

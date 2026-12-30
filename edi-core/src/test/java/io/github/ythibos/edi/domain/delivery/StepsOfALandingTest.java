@@ -97,6 +97,39 @@ class StepsOfALandingTest {
         assertThat(lamp.waitsOnTheCaptain()).isFalse();
     }
 
+    @Test
+    void leavesACheckWithThePrimaryUntilItCouldNotBeMadeOrTheCaptainPutItBack() {
+        StepCheck failed = check("failed");
+        StepCheck passed = check("passed");
+
+        assertThat(checkedLampAfter()).satisfies(StepsOfALandingTest::isThePrimarys);
+        assertThat(checkedLampAfter(new StepAfterLandingChecked(LAMP, 1, failed))).satisfies(StepsOfALandingTest::isThePrimarys);
+        assertThat(checkedLampAfter(new StepAfterLandingNotChecked(LAMP, 1, "The server is closed.", AT))).satisfies(StepsOfALandingTest::isTheCaptains);
+        assertThat(checkedLampAfter(new StepAfterLandingChecked(LAMP, 1, passed), new StepAfterLandingPutBack(LAMP, 1, passed)))
+                .satisfies(StepsOfALandingTest::isTheCaptains);
+        assertThat(checkedLampAfter(new StepAfterLandingChecked(LAMP, 1, passed)).open()).isEmpty();
+    }
+
+    private static StepsOfALanding checkedLampAfter(DomainEvent... since) {
+        StepsAfterLandingListed listed = new StepsAfterLandingListed(LAMP, List.of(new WrittenStep(StepKind.CHECK, "`lamp status` -> it burns", List.of())),
+                List.of());
+        return StepsOfALanding.amongEvents(Stream.concat(Stream.of(listed), Stream.of(since)).toList()).getFirst();
+    }
+
+    private static void isThePrimarys(StepsOfALanding lamp) {
+        assertThat(lamp.openForThePrimary()).hasSize(1);
+        assertThat(lamp.openForTheCaptain()).isEmpty();
+        assertThat(lamp.stepsOfTheCaptain()).isEmpty();
+        assertThat(lamp.waitsOnTheCaptain()).isFalse();
+    }
+
+    private static void isTheCaptains(StepsOfALanding lamp) {
+        assertThat(lamp.openForThePrimary()).isEmpty();
+        assertThat(lamp.openForTheCaptain()).hasSize(1);
+        assertThat(lamp.stepsOfTheCaptain()).hasSize(1);
+        assertThat(lamp.waitsOnTheCaptain()).isTrue();
+    }
+
     private static StepsOfALanding lampAfter(DomainEvent... since) {
         List<DomainEvent> events = Stream.concat(Stream.of(listed(LAMP, "Run the simulator script.", "Restart the gateway.")), Stream.of(since)).toList();
         return StepsOfALanding.amongEvents(events).getFirst();

@@ -11,6 +11,13 @@ public sealed interface StepStanding {
         };
     }
 
+    default boolean leavesACheckWithThePrimary() {
+        return switch (this) {
+            case Waiting _, FailedItsCheck _ -> true;
+            case NotChecked _, PutBack _, TickedByTheCaptain _, TickedOnACheck _ -> false;
+        };
+    }
+
     static StepStanding after(StepCheck check) {
         return check.passed() ? new TickedOnACheck(check) : new FailedItsCheck(check);
     }

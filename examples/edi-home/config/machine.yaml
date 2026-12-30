@@ -35,6 +35,8 @@ tracker:
 time:
   fleetLedger: true
   requireWorkedLine: true
+walkThrough:
+  mostStops: 10
 memory:
   startupBudgetTokens: 18000
 notify:

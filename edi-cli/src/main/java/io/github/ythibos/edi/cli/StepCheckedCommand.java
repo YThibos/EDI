@@ -8,7 +8,7 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
 @Command(name = "checked", description = "Ticks a step after a merge on a check that passed, with the command and its answer as the evidence the captain reads;"
-        + " a check that failed leaves the step on the captain's list with that evidence.")
+        + " a check that failed leaves the step open with that evidence.")
 final class StepCheckedCommand implements Callable<Integer> {
 
     private static final String STANDARD_INPUT = "-";

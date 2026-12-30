@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.domain.delivery.AdditionsStatement;
+import io.github.ythibos.edi.domain.delivery.AsksOfTheCaptain;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.mechanical.ExpectedChange;
@@ -30,16 +31,28 @@ final class BriefSections {
     private static final String WHAT_WAS_ADDED = "`## " + AdditionsStatement.HEADING + "` the single line `" + AdditionsStatement.NOTHING_ADDED_LINE
             + "` or one line `" + AdditionsStatement.ADDITION_FORM + "` per addition, naming the answered decision that allowed it";
 
-    private static final String STEPS_STAND_ON_THEIR_OWN = "Each step opens with `" + StepKind.TEST.marker() + "` when the captain checks something or `"
-            + StepKind.DO.marker() + "` when the captain acts, and stands on its own, since EDI refuses the done otherwise: four words or more outside code"
-            + " spans and links; no pointer such as \"above\", \"below\", \"earlier\", \"previous\", \"the following\", \"that directory\" or"
+    private static final String STEPS_SAY_WHOM_THEY_NEED = "Each step opens with whom it needs, since EDI refuses the done otherwise: `Look (<reason>):` is for the"
+            + " captain's eyes, reason " + StepKind.LOOK.reasonsInWords() + "; `Word (<reason>):` is for the captain's authority, reason " + StepKind.WORD.reasonsInWords()
+            + "; and `Check:` is EDI's, and holds a command in a code span, ` -> `, and the answer that passes.";
+
+    private static final String STEPS_STAND_ON_THEIR_OWN = "Each step stands on its own: four words or more outside code"
+            + " spans and links in a `Look` or a `Word`; no pointer such as \"above\", \"below\", \"earlier\", \"previous\", \"the following\", \"that directory\" or"
             + " \"this directory\"; a document as a link that opens, never a bare `.md`, `.html`, `.pdf`, `.png`, `.txt` or `.json` path, and a folder or"
             + " file the act works on as a code span; a link into the note only to a heading it has; a file as a link that opens, a relative path for a"
             + " file of the repository and an absolute path for a file of the task directory, while any other path on the machine stays a code span the"
             + " captain copies as an address; and no step twice.\n"
             + "An indented list under a step is that step's checklist, and what the captain should know but not do goes as bullets under `## "
             + DeliveryNote.GOOD_TO_KNOW_HEADING + "`, which are never ticked.\n"
-            + "For example, \"1. Do: Run `edi up` on the desktop so the core loads the new store.\" passes, and \"1. Run the steps above.\" is refused.";
+            + "These pass: \"Look (signed in): Open a ship's page as harbour master and see its berth state beside the ship's name.\";"
+            + " \"Look (looks): See the notice's message and its contact line sit under the title, in Dutch and in French.\";"
+            + " \"Word (server): Make the folder for the tide files on the test server and name it in the application's settings.\";"
+            + " \"Check: `edi health` -> it names the worker user and a running service\"."
+            + " These are refused: \"Word (server): Run `edi update` on each machine that runs EDI.\" (an update is never a step);"
+            + " \"Look (signed in): Ask for a second berth and see the `409` answer.\" (a fixed answer is proven by a test);"
+            + " \"Look (to be sure): Open the harbour page and see that it works.\" (not one of the reasons);"
+            + " \"Word (another team): Decide the wording of the berth notice.\" (a choice is a decision, raised before the done);"
+            + " \"Look (signed in): The next slice may now start on the tide table.\" (later work is a note);"
+            + " \"Check: the harbour page shows the new berth\" (no command and no answer).";
 
     private BriefSections() {
     }
@@ -265,8 +278,8 @@ final class BriefSections {
                     + "` holds a short delivery note.\n"
                     + "In that note, put the steps that remain after the merge under `## " + DeliveryNote.AFTER_THE_MERGE_HEADING
                     + "`, one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "` when there is none, and under "
-                    + WHAT_WAS_ADDED + "; EDI refuses a done without either section, and lists each step to the captain when the merge is recorded.\n"
-                    + STEPS_STAND_ON_THEIR_OWN + "\n"
+                    + WHAT_WAS_ADDED + "; EDI refuses a done without either section, and lists each `Look` and `Word` to the captain when the merge is recorded.\n"
+                    + STEPS_SAY_WHOM_THEY_NEED + whatADoneIsRefusedFor(facts) + STEPS_STAND_ON_THEIR_OWN + "\n"
                     + openStepsBeside(facts)
                     + "Put any order the merge must keep under `## Merge order`; the sitrep page shows it with the review.\n"
                     + "Then run `edi status done -- <the merge request's full URL>`.\n"
@@ -283,12 +296,18 @@ final class BriefSections {
         };
     }
 
+    private static String whatADoneIsRefusedFor(BriefFacts facts) {
+        return " Prove what you can before the done; a note with a `Look` lists what was proven, and how, under `## " + DeliveryNote.PROVEN_HEADING + "`."
+                + " A done is refused for an update, a choice, a story push, later work, a fixed answer under `Look`, more than "
+                + facts.walkThrough().stops() + " looks for the ticket, and more than " + AsksOfTheCaptain.MOST_WORDS + " asks for the captain's word.\n";
+    }
+
     private static String openStepsBeside(BriefFacts facts) {
         if (facts.openStepsBeside().isEmpty()) {
             return "";
         }
-        return "The captain's list already holds these open steps of other tasks on `" + facts.dispatch().branch().workKey()
-                + "` or in its plan, and EDI refuses a step equal to one of them, so never repeat one:\n"
+        return "These steps of other tasks on `" + facts.dispatch().branch().workKey()
+                + "` or in its plan are already open, and EDI refuses a step equal to one of them, so never repeat one:\n"
                 + facts.openStepsBeside().stream().map(step -> "- `" + step.call() + "` " + step.wording() + "\n").collect(Collectors.joining());
     }
 
