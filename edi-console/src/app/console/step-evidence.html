@@ -1,0 +1,13 @@
+<div class="sr-evidence" [class.sr-evidence--passed]="check().outcome === 'passed'" [class.sr-evidence--failed]="check().outcome === 'failed'">
+  <div class="sr-evidence__outcome">{{ outcome() }} · {{ checkedAt() }}</div>
+  @if (check().outcome === 'put-back') {
+    <div class="sr-evidence__because">You put it back, so only your tick closes it.</div>
+  }
+  @if (check().because; as because) {
+    <div class="sr-evidence__because">{{ because }}</div>
+  }
+  @if (check().command; as command) {
+    <code class="sr-evidence__command">{{ command }}</code>
+    <pre class="sr-evidence__answer">{{ check().answer }}</pre>
+  }
+</div>

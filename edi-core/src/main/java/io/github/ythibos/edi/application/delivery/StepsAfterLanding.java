@@ -15,9 +15,11 @@ import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.ticket.TicketsQuery;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepStanding;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.event.Actor;
@@ -124,12 +126,23 @@ public class StepsAfterLanding {
         return tickets.ticketsOf(List.of(task)).stream().filter(ticket -> ticket.holds(task.id())).findFirst();
     }
 
+    StepStanding standingOf(CallKey.OfAStep call) {
+        return landings().stream().filter(landing -> landing.task().equals(call.task()))
+                .flatMap(landing -> landing.steps().stream().filter(step -> step.number() == call.number()).map(landing::standingOf))
+                .findFirst()
+                .orElseThrow(() -> new Refusal(Rule.STEPS_AFTER_LANDING, call.task() + " lists no step " + call.number() + " after its merge."));
+    }
+
+    void requireOpen(TaskId task, int number) {
+        List<StepAfterLanding> open = openOf(task);
+        if (open.stream().noneMatch(candidate -> candidate.number() == number)) {
+            throw new Refusal(Rule.STEPS_AFTER_LANDING, noOpenStep(task, number, open));
+        }
+    }
+
     public void close(TaskId task, int number, String verbatim, Actor actor) {
         transaction.executeWithoutResult(_ -> {
-            List<StepAfterLanding> open = openOf(task);
-            if (open.stream().noneMatch(candidate -> candidate.number() == number)) {
-                throw new Refusal(Rule.STEPS_AFTER_LANDING, noOpenStep(task, number, open));
-            }
+            requireOpen(task, number);
             events.record(new StepAfterLandingClosed(task, number, verbatim), actor, clock.now());
         });
     }

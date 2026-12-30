@@ -121,9 +121,9 @@
             @if (entry.kind === 'decision') {
               <app-decision-card [card]="entry.card" [links]="links()[entry.card.task]" (settled)="settled.emit()" />
             } @else if (entry.kind === 'delivery') {
-              <app-steps-box [delivery]="entry.delivery" [links]="links()" [ticking]="ticking()" (tickStep)="tickStep($event)" />
+              <app-steps-box [delivery]="entry.delivery" [links]="links()" [zone]="zone()" [generated]="generated()" [ticking]="ticking()" (tickStep)="tickStep($event)" />
             } @else if (entry.kind === 'ticket') {
-              <app-steps-box [ticket]="entry.ticket" [links]="links()" [ticking]="ticking()" (tickStep)="tickStep($event)" />
+              <app-steps-box [ticket]="entry.ticket" [links]="links()" [zone]="zone()" [generated]="generated()" [ticking]="ticking()" (tickStep)="tickStep($event)" />
             } @else if (entry.kind === 'review') {
               @if (entry.review.afterLanding.steps.length) {
                 <div class="sr-entry__k">Steps that remain after the merge</div>

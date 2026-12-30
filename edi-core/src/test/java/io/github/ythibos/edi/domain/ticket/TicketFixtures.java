@@ -10,6 +10,8 @@ import java.util.stream.IntStream;
 
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepKind;
+import io.github.ythibos.edi.domain.delivery.StepStanding;
+import io.github.ythibos.edi.domain.delivery.StepStanding.TickedByTheCaptain;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.project.ProjectName;
@@ -63,7 +65,8 @@ final class TicketFixtures {
         TaskId id = new TaskId(task);
         List<StepAfterLanding> numbered = IntStream.range(0, steps.length)
                 .mapToObj(index -> new StepAfterLanding(id, index + 1, steps[index])).toList();
-        return new StepsOfALanding(id, numbered, closed, List.of());
+        Map<Integer, StepStanding> standings = closed.stream().collect(Collectors.toMap(number -> number, _ -> new TickedByTheCaptain()));
+        return new StepsOfALanding(id, numbered, standings, List.of());
     }
 
     static WrittenStep test(String text) {

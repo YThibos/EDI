@@ -19,7 +19,7 @@ import io.github.ythibos.edi.domain.task.TaskId;
 
 public record FleetSnapshot(WaitingOnTheCaptain waiting, List<OngoingTask> ongoing, List<ChangingRequest> changing,
         List<FinishingTask> finishing, List<ParkedTask> parked, List<Task> queued, List<LandedTask> landed, List<PlanStandings> plans, Instant takenAt,
-        Map<TaskId, Instant> lastMoves) {
+        Map<TaskId, Instant> lastMoves, int stepsCheckedForTheCaptain) {
 
     public FleetSnapshot {
         ongoing = List.copyOf(ongoing);

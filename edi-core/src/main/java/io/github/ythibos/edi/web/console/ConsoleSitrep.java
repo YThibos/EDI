@@ -21,6 +21,7 @@ public record ConsoleSitrep(
         List<MergedDelivery> mergedDeliveries,
         List<Ticket> tickets,
         List<Ticket> quietTickets,
+        int checkedForYouTotal,
         List<Question> workerQuestions,
         List<Ongoing> atWork,
         List<OngoingPlan> plansAtWork,
@@ -116,12 +117,24 @@ public record ConsoleSitrep(
         }
     }
 
-    public record Step(String call, String task, int number, String kind, String text, List<Piece> pieces, List<String> checklist, boolean done) {
+    public record Step(String call, String task, int number, String kind, String text, List<Piece> pieces, List<String> checklist, boolean done,
+            StepCheckShown check) {
 
         public Step {
             pieces = List.copyOf(pieces);
             checklist = List.copyOf(checklist);
         }
+    }
+
+    public record StepCheckShown(String outcome, String command, String answer, String because, Instant at) {
+
+        public static final String PASSED = "passed";
+        public static final String FAILED = "failed";
+        public static final String NOT_CHECKED = "not-checked";
+        public static final String PUT_BACK = "put-back";
+    }
+
+    public record CheckedStep(String title, List<String> projects, Step step) {
     }
 
     public record Piece(String kind, String text, String href, String anchor, String address) {

@@ -5,6 +5,7 @@ import { AccessNotice } from '../console/access-notice';
 import { CaptainsList } from '../console/captains-list';
 import { entriesOf } from '../console/captains-list-entries';
 import { ChartedList } from '../console/charted-list';
+import { CheckedForYou } from '../console/checked-for-you';
 import { ConsoleHeader } from '../console/console-header';
 import { HudStrip } from '../console/hud-strip';
 import { OngoingList } from '../console/ongoing-list';
@@ -24,7 +25,7 @@ const STRIP = '52px';
 
 @Component({
   selector: 'app-sitrep-page',
-  imports: [RouterOutlet, AccessNotice, ConsoleHeader, SettingsPanel, HudStrip, CaptainsList, OngoingList, ChartedList, ResearchDoneList, WaitingOnOthersList, StandingStillList, ColumnBorderHandle],
+  imports: [RouterOutlet, AccessNotice, ConsoleHeader, SettingsPanel, HudStrip, CaptainsList, CheckedForYou, OngoingList, ChartedList, ResearchDoneList, WaitingOnOthersList, StandingStillList, ColumnBorderHandle],
   templateUrl: './sitrep-page.html',
   styleUrl: './sitrep-page.css',
   providers: [SitrepReading, PageLook],

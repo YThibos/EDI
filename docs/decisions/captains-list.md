@@ -1,4 +1,4 @@
-# What needs the captain is one list of entries that leave it when they no longer wait, and the steps after a merge only by his tick
+# What needs the captain is one list of entries that leave it when they no longer wait, and the steps after a merge by his tick or by a check that shows its evidence
 
 **Kind:** Design
 
@@ -13,7 +13,7 @@ The captain decides from the sitrep page alone, so what it shows as ready must b
 
 The block "Needs your decision" is `CaptainsList`, one list of entries built by `entriesOf` from the `edi-sitrep.v1` document, each one line when collapsed.
 Entries come in this order: the decisions that stop a worker (`OpenDecision.stopsItsWorker`, [fleet-snapshot](fleet-snapshot.md)), each saying which work it stops, then the other decisions, the boards, the reviews, the merged deliveries with open steps after the merge, the ticket boxes, and at the foot the quiet lines.
-The steps after a merge of one delivery are one entry, a box keyed `steps:<task>` (`CallKey.OfTheSteps`): `edi-sitrep.v1` carries each merged delivery with open steps under `mergedDeliveries`, with every step of its latest listing and whether it is done (`StepsOfALanding`).
+The steps after a merge of one delivery are one entry, a box keyed `steps:<task>` (`CallKey.OfTheSteps`): `edi-sitrep.v1` carries each merged delivery with open steps under `mergedDeliveries`, with the steps of its latest listing that are the captain's, whether each is done and what the primary's check of it found, and without the steps a check ticked (`StepsOfALanding`).
 A box is folded when the page opens and folds as a decision does; folded, it reads the delivery's title, "n tests · m to-dos", "k of n done" with one mark per step, and its projects, and unfolded, each step with its kind as a word in front of it, its checklist as sub-items under it and its own tick, then the task's link chips, then the notes under "Good to know after the merge" of its delivery note, folded apart, with no tick and in no count.
 The deliveries of one ticket gather into one ticket box: `Tickets.gather` in the domain groups the ships on one work key, or the slices of one plan under the plan's key together with every task on the plan's key or on a slice's own key, into a `Ticket`, leaving a dropped ship out, so the plans row of EDI-93 reuses the same grouping, and `TicketsQuery` gathers the tickets around the tasks it is given, the same ticket whichever of its tasks it starts from.
 A ticket holds the ships of its current round only: a round ends at the last moment at which every ship that joined its key earlier was complete, merged with every step of its latest listing ticked or dropped (`SliceCompletion`), and the ships that joined its key after that moment are the next round, so a follow-up on a finished ticket starts afresh and an old round's ticked steps never come back.
@@ -40,6 +40,13 @@ A decision, a board and a request carry no tick: `CallKey` names only a step, a 
 A tick on a step records `StepAfterLandingClosed` with his message; a box's tick records one `StepAfterLandingClosed` per open step, each with the same message, and is refused when the task, or for a ticket box the ticket, has no open step, as a step's number that is not open is.
 The captain ticks on the page through `POST /api/calls/{call}/tick`; the primary ticks with `edi tick <call>` only with the captain's words cited, as an answer in the chat is.
 `FleetSnapshotQuery` reads the store with each snapshot, so the page, `edi sitrep` and every browser agree, and the boxed captain report draws the same entries ([captain-report](captain-report.md)).
+The primary ticks a step it checked itself with `edi step checked <step>`, which takes the command it ran, the answer it gave and a verdict, `passed` or `failed`, and is refused without all three (`StepCheck`, `delivery.step-evidence`); it records `StepAfterLandingChecked`, and any open step takes one, whatever its kind and however long ago it was listed.
+A check that passed takes the step out of its box and its counts and folds it under "Checked for you" (`CheckedForYou`), beneath the columns and also when nothing waits, with the command, the answer and the time; the section shows every such step, however long ago it was checked, the latest first, has no tick and is in no count.
+`edi-sitrep.v1` carries only how many there are (`checkedForYouTotal`), and the page reads the steps with their evidence from `GET /api/checked-for-you` (`CheckedForTheCaptainQuery`) when the captain unfolds the section, and again at each refresh while it is open.
+A check that failed ticks nothing: the step stays open in its box with the failed check under it, until a later check passes or the captain ticks it.
+`edi step not-checked <step> --because` records `StepAfterLandingNotChecked` for a step the primary could not check, which stays the captain's with the reason under it.
+"Put it back on my list" sends `POST /api/calls/{call}/put-back`, the captain's alone, and records `StepAfterLandingPutBack`: the step is open again in its box with the check he did not take and its time under it, and every later check of it is refused, so only his own tick closes it.
+How each step stands is `StepStanding`, read from the step's recorded events, the last one deciding (`StepsOfALanding`), so no table holds it; a ticket whose steps were all checked for the captain has no box and no quiet line, and a slice also completes at its last check (`SliceCompletion`).
 When nothing waits and nothing is left to tick, the block shrinks to a strip that says nothing needs the captain, and at work takes the room ([console-look](console-look.md)).
 A changing request is ongoing work marked as coming back to the captain when it is ready, and a worker's question to EDI shows under its task's row in At work or Standing still ([fleet-snapshot](fleet-snapshot.md)); neither is an entry.
 While workers stand still on a usage limit (`Worker.limitPark`), the document carries `usageLimit` with the earliest reset and the tasks that wait for it, the page names the moment in the machine's zone above the glance, each stopped task reads `usage limit` under standing still with its reset, and the notice goes once a prompt reaches the worker again.
@@ -48,7 +55,7 @@ While workers stand still on a usage limit (`Worker.limitPark`), the document ca
 
 The captain reads every open call at a glance, sees first what holds a worker up, and keeps the steps after a merge until he is done with them; the request they follow leaves when it merges.
 Deriving what waits from the stored answers, boards and deliveries keeps one source of truth, so the list is the facts and the page, the reports and the primary agree.
-An entry that settles leaves at once, so a tick only ever says that the captain did a step, never that something already settled happened; every open decision still stays in every report until it is answered (I-19).
+An entry that settles leaves at once, so the captain's tick only ever says that he did a step, never that something already settled happened; every open decision still stays in every report until it is answered (I-19).
 
 ## Alternatives rejected
 
@@ -59,11 +66,19 @@ An entry that settles leaves at once, so a tick only ever says that the captain 
 - A quiet line that counts what was dealt with today, or leaving after a day - the list holds only what waits, and the pages for what landed and what was answered hold the rest.
 - Serving any file of the machine from the console - a page signed in as the captain could read every file his account reads.
 - Linking a path elsewhere on the machine with a `file:` link - a browser refuses to follow one from a web page.
+- Ticking a step on a failed check, with the bug beside it - the step would leave the list although what it asks for does not hold.
+- Letting the primary check again a step the captain put back - the same evidence would take it off his list against his word.
+- The core running a step's command itself - a worker's text would run on the captain's machine unread.
+- Showing a check for a number of days only - its evidence and the way to put the step back would leave the page unasked.
+- Carrying every checked step in `edi-sitrep.v1` - the document and the work of each read would grow for the life of the store, for a section that is mostly folded.
 
 ## Consequences
 
 - Good: the page is the one place the captain decides from, and what waits survives a restart, another browser and a new primary session.
 - Bad: a merged request, an answer or a round the captain has not looked at yet is gone from the list, and only the Landed tab and the task panel hold it.
+- Good: the captain reads what was checked and how, and one press makes a step his again.
+- Bad: the primary's answer is its own words, so the evidence is as honest as the primary, and only the captain's reading of it catches a wrong one.
+- Bad: the section only grows, and so does what unfolding it reads, so it stays folded and the page document holds only its count.
 - Bad: a ship that joins a key while an earlier ship on it is still open joins that ship's round, so a follow-up keyed before the last step of the round is ticked shows in the same box.
 - Bad: a relative link opens nothing on the forge until the delivery's landed commit is recorded, so until then it shows as code.
 - Bad: a delivery note's headings are read by their words, so a note that names its steps differently shows none.
@@ -88,3 +103,4 @@ When the list grows long enough to need grouping or search, or another kind of e
 - 21/12/2026: on 8 December one ticket had seven deliveries in two projects shown as seven groups, so the deliveries of one ticket gather into one box with the feature's tests before its to-dos, its own tick `ticket:<key>`, and a quiet line while a slice is still to merge; the grouping lives in the domain for the plans row to reuse, a ticket holds the ships that joined its key in its current round only, and an evergreen key never forms a ticket (EDI-397).
 - 22/12/2026: the captain report and the session-start digest listed every step on its own line, so both give one line per box, with its count of open steps and its call, and a ticket's quiet line is in neither; the report's full-once-then-one-line layout of the turn report went with the turn report (EDI-399).
 - 29/12/2026: 159 of the captain's ticks between 2 and 21 December only cleared a merged request, an answered decision or an answered board, so each leaves the list the moment its merge or closing is recorded, its answer is given or its round is answered, a board comes back when a later round asks something, the ticks for them and the table `call_tick`, dropped by migration V56, are gone with no setting to bring them back, and the counts hold only what waits; the steps after a merge keep their ticks until a later slice changes them (EDI-458).
+- 29/12/2026: 29 of the 77 steps open on 23 December were a machine's to check or the primary's to do, and the captain answered the board of EDI-458 that the primary ticks such a step only with the command, its answer and a verdict, so it does with `edi step checked`, the page folds every one of those steps under "Checked for you" in no count, he puts one back with one press, and a step that failed its check or could not be checked stays his with what the primary found (EDI-458).

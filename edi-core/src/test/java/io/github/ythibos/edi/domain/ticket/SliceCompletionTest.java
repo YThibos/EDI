@@ -43,6 +43,7 @@ class SliceCompletionTest {
                 new StageReached(atMinute(5), TaskStage.MERGED, "its request merged"), new StageReached(atMinute(40), TaskStage.LANDED, "it landed"));
 
         assertThat(SliceCompletion.momentOf(lamp, stages, List.of(ticked(8), ticked(20)))).isEqualTo(atMinute(20));
+        assertThat(SliceCompletion.momentOf(lamp, stages, List.of(ticked(8), checked(30)))).isEqualTo(atMinute(30));
         assertThat(SliceCompletion.momentOf(lamp, stages, List.of())).isEqualTo(atMinute(5));
     }
 
@@ -51,6 +52,10 @@ class SliceCompletionTest {
         Task dropped = task("paint-buoy", TaskKind.SHIP, "HRB-36", "harbour", TaskStage.DROPPED, 3);
 
         assertThat(SliceCompletion.momentOf(dropped, List.of(), List.of())).isEqualTo(dropped.closed());
+    }
+
+    private static RecordedEvent checked(int minute) {
+        return new RecordedEvent(minute, atMinute(minute), Actor.PRIMARY, "StepAfterLandingChecked", new TaskId("fit-lamp"));
     }
 
     private static RecordedEvent ticked(int minute) {
