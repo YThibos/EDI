@@ -12,7 +12,7 @@ final class MachineTraces {
             "(?<![\\w.])(?:(?:/home/|/Users/|/mnt/[a-z]/Users/)[\\w.-]+/|/root/|[A-Za-z]:\\\\Users\\\\[\\w.-]+\\\\)");
     private static final Pattern MAIL_DOMAIN = Pattern.compile("@([A-Za-z0-9.-]++)");
     private static final String SIGNS_OF_A_LOCAL_PART = "_.%+-";
-    private static final Pattern TOP_LEVEL_DOMAIN = Pattern.compile("[A-Za-z]{2,}+");
+    private static final Pattern START_OF_A_TOP_LEVEL_DOMAIN = Pattern.compile("[A-Za-z]{2}");
     private static final Pattern PRIVATE_ADDRESS = Pattern.compile("(?<![\\w.])"
             + "(?:10\\.\\d{1,3}|172\\.(?:1[6-9]|2\\d|3[01])|192\\.168|169\\.254|100\\.(?:6[4-9]|[7-9]\\d|1[01]\\d|12[0-7]))"
             + "\\.\\d{1,3}\\.(\\d{1,3})(?![\\w.])");
@@ -36,7 +36,7 @@ final class MachineTraces {
     private static boolean namesAnEMailAddress(String text) {
         Matcher domain = MAIL_DOMAIN.matcher(text);
         while (domain.find()) {
-            if (followsALocalPart(text, domain.start()) && isMailDomain(domain.group(1))) {
+            if (followsALocalPart(text, domain.start()) && startsWithAMailDomain(domain.group(1))) {
                 return true;
             }
         }
@@ -51,9 +51,12 @@ final class MachineTraces {
         return sign < 128 && (Character.isLetterOrDigit(sign) || SIGNS_OF_A_LOCAL_PART.indexOf(sign) >= 0);
     }
 
-    private static boolean isMailDomain(String domain) {
-        List<String> labels = List.of(domain.split("\\."));
-        return labels.size() > 1 && !labels.contains("") && TOP_LEVEL_DOMAIN.matcher(labels.getLast()).matches();
+    private static boolean startsWithAMailDomain(String afterTheAtSign) {
+        List<String> labels = List.of(afterTheAtSign.split("\\.", -1));
+        return !labels.getFirst().isEmpty() && labels.stream()
+                .skip(1)
+                .takeWhile(label -> !label.isEmpty())
+                .anyMatch(label -> START_OF_A_TOP_LEVEL_DOMAIN.matcher(label).lookingAt());
     }
 
     private static boolean namesAPrivateHost(String text) {

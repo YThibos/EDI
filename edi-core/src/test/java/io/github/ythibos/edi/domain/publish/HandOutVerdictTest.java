@@ -58,13 +58,14 @@ class HandOutVerdictTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"jdoe@acme.example", "mail jdoe@acme.example.", "first.last+edi@mail.acme.example", "(jdoe@a-cme.io)"})
+    @ValueSource(strings = {"jdoe@acme.example", "mail jdoe@acme.example.", "first.last+edi@mail.acme.example", "(jdoe@a-cme.io)", "jdoe@acme.example1",
+        "jdoe@acme.example-", "jdoe@acme.example.2", "jdoe@1.2.example"})
     void refusesAnEMailAddressInAFileTheBuildCompiled(String string) {
         assertThat(findingsIn("edi-core", string)).containsExactly(tuple(PublishRule.ACCOUNT, "an e-mail address"));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"@Override", "jdoe@localhost", "jdoe@acme.c", "jdoe@acme..example", "jdoe@.example", "jdoe@acme.example1", "x@1.2"})
+    @ValueSource(strings = {"@Override", "jdoe@localhost", "jdoe@acme.c", "jdoe@acme..example", "jdoe@.example", "x@1.2", "jdoe@acme.2example"})
     void acceptsAnAtSignThatNamesNoMailDomain(String string) {
         assertThat(findingsIn("edi-core", string)).isEmpty();
     }
