@@ -10,7 +10,9 @@ final class MachineTraces {
 
     private static final Pattern HOME_PATH = Pattern.compile(
             "(?<![\\w.])(?:(?:/home/|/Users/|/mnt/[a-z]/Users/)[\\w.-]+/|/root/|[A-Za-z]:\\\\Users\\\\[\\w.-]+\\\\)");
-    private static final Pattern E_MAIL_ADDRESS = Pattern.compile("[\\w.%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}");
+    private static final Pattern MAIL_DOMAIN = Pattern.compile("@([A-Za-z0-9.-]++)");
+    private static final String SIGNS_OF_A_LOCAL_PART = "_.%+-";
+    private static final Pattern TOP_LEVEL_DOMAIN = Pattern.compile("[A-Za-z]{2,}+");
     private static final Pattern PRIVATE_ADDRESS = Pattern.compile("(?<![\\w.])"
             + "(?:10\\.\\d{1,3}|172\\.(?:1[6-9]|2\\d|3[01])|192\\.168|169\\.254|100\\.(?:6[4-9]|[7-9]\\d|1[01]\\d|12[0-7]))"
             + "\\.\\d{1,3}\\.(\\d{1,3})(?![\\w.])");
@@ -22,13 +24,36 @@ final class MachineTraces {
     static Stream<TextFinding> findingsIn(String text, String place) {
         return Stream.of(
                         findingIf(HOME_PATH.matcher(text).find(), PublishRule.PERSONAL_PATH, place, "a home path"),
-                        findingIf(E_MAIL_ADDRESS.matcher(text).find(), PublishRule.ACCOUNT, place, "an e-mail address"),
+                        findingIf(namesAnEMailAddress(text), PublishRule.ACCOUNT, place, "an e-mail address"),
                         findingIf(namesAPrivateHost(text), PublishRule.NETWORK_ADDRESS, place, "a private network address"))
                 .flatMap(Optional::stream);
     }
 
     private static Optional<TextFinding> findingIf(boolean found, PublishRule rule, String place, String what) {
         return found ? Optional.of(new TextFinding(rule, place, what)) : Optional.empty();
+    }
+
+    private static boolean namesAnEMailAddress(String text) {
+        Matcher domain = MAIL_DOMAIN.matcher(text);
+        while (domain.find()) {
+            if (followsALocalPart(text, domain.start()) && isMailDomain(domain.group(1))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean followsALocalPart(String text, int at) {
+        return at > 0 && isPartOfALocalPart(text.charAt(at - 1));
+    }
+
+    private static boolean isPartOfALocalPart(char sign) {
+        return sign < 128 && (Character.isLetterOrDigit(sign) || SIGNS_OF_A_LOCAL_PART.indexOf(sign) >= 0);
+    }
+
+    private static boolean isMailDomain(String domain) {
+        List<String> labels = List.of(domain.split("\\."));
+        return labels.size() > 1 && !labels.contains("") && TOP_LEVEL_DOMAIN.matcher(labels.getLast()).matches();
     }
 
     private static boolean namesAPrivateHost(String text) {

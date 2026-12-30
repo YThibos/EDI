@@ -58,6 +58,18 @@ class HandOutVerdictTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"jdoe@acme.example", "mail jdoe@acme.example.", "first.last+edi@mail.acme.example", "(jdoe@a-cme.io)"})
+    void refusesAnEMailAddressInAFileTheBuildCompiled(String string) {
+        assertThat(findingsIn("edi-core", string)).containsExactly(tuple(PublishRule.ACCOUNT, "an e-mail address"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"@Override", "jdoe@localhost", "jdoe@acme.c", "jdoe@acme..example", "jdoe@.example", "jdoe@acme.example1", "x@1.2"})
+    void acceptsAnAtSignThatNamesNoMailDomain(String string) {
+        assertThat(findingsIn("edi-core", string)).isEmpty();
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"10.0.0.0", "192.168.0.0", "172.16.0.0", "192.168.1.255", "127.0.0.1", "2.5.4.10", "25.6.5.1", "/home/[^/\\s]+", "/root",
         "io.github.ythibos.edi"})
     void acceptsTheRangesPatternsAndVersionsTheExecutablesCarry(String string) {
