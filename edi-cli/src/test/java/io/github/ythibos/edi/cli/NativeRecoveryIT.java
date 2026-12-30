@@ -31,6 +31,7 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.ythibos.edi.testing.Patience;
 import io.github.ythibos.edi.testing.StandInScripts;
 import io.github.ythibos.edi.testing.TestProcesses;
+import io.github.ythibos.edi.testing.TypedPrompts;
 
 @DisplayName("The native core supervises the primary and recovers workers after a simulated machine restart")
 class NativeRecoveryIT {
@@ -206,7 +207,7 @@ class NativeRecoveryIT {
         Map<String, String> primary = Map.of("CLAUDE_CODE_SESSION_ID", session);
 
         CommandRun started = edi(primary, payload(session, "\"source\":\"startup\""), "hook", "session-start");
-        edi(primary, payload(session, "\"prompt\":\"Queue the bell.\""), "hook", "user-prompt-submit");
+        edi(primary, TypedPrompts.payload(home, UUID.fromString(session), "{\"prompt\":\"Queue the bell.\"}"), "hook", "user-prompt-submit");
         edi(primary, "", "task", "add", "--kind", "ship", "--project", "harness", "--title", "Ring the bell", "--key", "HRN-13", "--id", "ring-the-bell");
         edi(primary, "{\"title\":\"Which bell?\",\"options\":[{\"key\":\"A\",\"text\":\"Brass\"}],\"recommend\":{\"key\":\"A\",\"why\":\"it rings\"}}",
                 "decision", "raise", "ring-the-bell", "--card", "-");
