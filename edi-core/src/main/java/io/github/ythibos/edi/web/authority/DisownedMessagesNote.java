@@ -37,7 +37,7 @@ class DisownedMessagesNote implements MessageNote {
 
     private static String lineAbout(List<NotTypedMessage> messages) {
         return "Tell the captain once: " + messages.stream().map(DisownedMessagesNote::listed).collect(Collectors.joining("; "))
-                + ". They were recorded as the captain's messages before, any word given on them is void, and they authorise nothing.";
+                + ". Each was recorded as one of the captain's messages before, any word given on it is void, and it authorises nothing.";
     }
 
     private static String listed(NotTypedMessage message) {

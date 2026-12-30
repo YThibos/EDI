@@ -91,3 +91,4 @@ When the captain asks to collapse scales, a new preset ships, or the anchor near
 - 21/12/2026: EDI-410's sixth slice kept the captain's own exchanges as examples in the personal configuration, at most 20 per trait, added on the captain's praise and always told, and shown now and then as the chain's fourth note.
 - 29/12/2026: the personality desk became the first part of the console's one settings panel, opened by the Settings latch, unchanged in what it does (EDI-466).
 - 30/12/2026: the reminder and the mood stay silent on a subagent's report, another session's message and Claude Code's continuation after a usage limit, which are not messages the captain typed (EDI-510).
+- 30/12/2026: the reminder and the mood stay silent on a prompt a scheduled task submits, or whose source the core cannot tell (EDI-526).

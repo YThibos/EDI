@@ -119,7 +119,7 @@ final class ClaudeTranscript {
     }
 
     private List<JsonNode> promptEntriesIn(List<String> lines) {
-        return lines.stream().map(this::parsed).flatMap(Optional::stream).filter(ClaudeTranscript::isAPrompt).toList();
+        return lines.stream().map(this::parsed).flatMap(Optional::stream).filter(ClaudeTranscript::isAPrompt).filter(entry -> !isALineOfClaudeCodesOwn(entry)).toList();
     }
 
     private static List<JsonNode> entriesOfThePrompt(List<JsonNode> entries, PromptId prompt, String text) {
@@ -148,6 +148,10 @@ final class ClaudeTranscript {
             return RecordedSource.TYPED_BY_A_PERSON;
         }
         return namesAnOrigin(entry) ? RecordedSource.ANOTHER_SOURCE : RecordedSource.NOT_RECORDED;
+    }
+
+    private static boolean isALineOfClaudeCodesOwn(JsonNode entry) {
+        return entry.path("isMeta").asBoolean(false) && !namesAnOrigin(entry);
     }
 
     private static boolean isScheduled(JsonNode entry) {

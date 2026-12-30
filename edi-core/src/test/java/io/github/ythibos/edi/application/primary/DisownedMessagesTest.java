@@ -1,0 +1,119 @@
+package io.github.ythibos.edi.application.primary;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.authority.CallingSession;
+import io.github.ythibos.edi.domain.authority.Citation;
+import io.github.ythibos.edi.domain.authority.NotTypedMessage;
+import io.github.ythibos.edi.domain.authority.NotTypedReason;
+import io.github.ythibos.edi.domain.authority.TypedMessage;
+import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.primary.PromptId;
+import io.github.ythibos.edi.domain.primary.SessionSource;
+import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TaskState;
+import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.WorkerFixtures;
+
+class DisownedMessagesTest {
+
+    private static final String TRANSCRIPT = "/claude/session.jsonl";
+    private static final String TIMERS_WORDS = "Drop the lamp choice.";
+    private static final String CAPTAINS_WORDS = "Drop the horn choice.";
+
+    @TempDir
+    private Path directory;
+
+    private TestHome home;
+    private UUID session;
+
+    @BeforeEach
+    void aSessionWhoseTimerWasRecordedAsTheCaptainsAndWhoseWordsWereGivenOnIt() throws IOException {
+        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        home.storing(List.of(WorkerFixtures.queued("choose-lamp", TaskKind.CAPTAIN, "harness", null), WorkerFixtures.queued("choose-horn", TaskKind.CAPTAIN, "harness", null)));
+        session = UUID.randomUUID();
+        home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
+        typedBeforeTheTranscriptIsKnown(TIMERS_WORDS);
+        typedBeforeTheTranscriptIsKnown(CAPTAINS_WORDS);
+        said(TIMERS_WORDS, "choose-lamp");
+        said(CAPTAINS_WORDS, "choose-horn");
+        home.runtime().transcriptHoldsScheduledPrompt(TIMERS_WORDS);
+    }
+
+    @Test
+    void reclassifiesAMessageRecordedAsTypedThatATimerSubmittedAndKeepsTheCaptainsOwn() {
+        typed("Is the lamp lit?");
+
+        assertThat(home.captainMessages().sentIn(session).messages()).satisfiesExactly(
+                first -> assertThat(first).isEqualTo(new NotTypedMessage(session, 1, TIMERS_WORDS, NotTypedReason.SCHEDULED_TASK, TestHome.START)),
+                second -> assertThat(second).isInstanceOf(TypedMessage.class),
+                third -> assertThat(third).isInstanceOf(TypedMessage.class));
+    }
+
+    @Test
+    void voidsTheWordGivenOnATimersMessageAndKeepsTheWordGivenOnTheCaptainsOwn() {
+        typed("Is the lamp lit?");
+
+        assertThatThrownBy(() -> home.dropTask().drop(TaskReference.parse("choose-lamp"), false, new CallingSession(session), Actor.PRIMARY))
+                .isInstanceOf(Refusal.class).hasMessageContaining("you need the captain's word on choose-lamp");
+        assertThat(home.dropTask().drop(TaskReference.parse("choose-horn"), false, new CallingSession(session), Actor.PRIMARY).task().state())
+                .isEqualTo(TaskState.DROPPED);
+    }
+
+    @Test
+    void tellsTheCaptainOnceWhichMessagesWereTakenBackAndNeverAgain() {
+        typed("Is the lamp lit?");
+
+        assertThat(home.disownedMessages().toTell(session)).singleElement().satisfies(message -> {
+            assertThat(message.number()).isEqualTo(1);
+            assertThat(message.reason()).isEqualTo(NotTypedReason.SCHEDULED_TASK);
+        });
+        assertThat(home.disownedMessages().toTell(session)).isEmpty();
+    }
+
+    @Test
+    void readsTheTranscriptOfASessionOnceWhileTheCoreRuns() {
+        typed("Is the lamp lit?");
+        home.runtime().transcriptHoldsScheduledPrompt(CAPTAINS_WORDS);
+
+        typed("Anything else?");
+
+        assertThat(home.captainMessages().sentIn(session).lastTyped()).hasValueSatisfying(message -> assertThat(message.text()).isEqualTo("Anything else?"));
+        assertThat(home.captainMessages().sentIn(session).cite(new Citation.Verbatim(CAPTAINS_WORDS)).source().number()).isEqualTo(2);
+    }
+
+    @Test
+    void tellsNothingOfASessionWhoseMessagesNoTimerSubmitted() {
+        UUID other = UUID.randomUUID();
+        home.primaryHooks().sessionStarted(other, null, SessionSource.LAUNCH);
+
+        home.primaryHooks().promptSubmitted(other, PromptId.UNNAMED, "Is the lamp lit?", TRANSCRIPT);
+
+        assertThat(home.disownedMessages().toTell(other)).isEmpty();
+        assertThat(home.captainMessages().sentIn(other).lastTyped()).isPresent();
+    }
+
+    private void typed(String words) {
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, words, TRANSCRIPT);
+    }
+
+    private void typedBeforeTheTranscriptIsKnown(String words) {
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, words, null);
+    }
+
+    private void said(String words, String task) {
+        home.captainsWord().record(new CallingSession(session), new Citation.Verbatim(words), TaskReference.parse(task), null, null, Actor.PRIMARY);
+    }
+}
