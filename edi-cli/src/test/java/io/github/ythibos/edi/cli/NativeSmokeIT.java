@@ -83,6 +83,9 @@ class NativeSmokeIT {
                 default: { configDirectory: %s }
             speech:
               device: cuda
+            exchange:
+              clone: %s
+              ownBranch: laptop
             """;
     private static final String FIRST_RUN_FINISHED = "{\"hasCompletedOnboarding\": true}";
     private static final String STUB_SPEC = """
@@ -107,12 +110,13 @@ class NativeSmokeIT {
     static void startTheNativeCore() throws Exception {
         Files.createDirectories(home.resolve("config"));
         Files.writeString(home.resolve("config/projects.yaml"), REGISTRY.formatted(home.resolve("checkouts/harness")));
-        Files.writeString(home.resolve("config/machine.yaml"), MACHINE_PROFILE.formatted(claudeLogin()));
+        Files.writeString(home.resolve("config/machine.yaml"), MACHINE_PROFILE.formatted(claudeLogin(), home.resolve("exchange")));
         Files.writeString(claudeLogin().resolve(".claude.json"), FIRST_RUN_FINISHED);
         Files.copy(Path.of(System.getProperty("edi.repository.root"), "examples/edi-home/config/dispatch-rules.json"),
                 home.resolve("config/dispatch-rules.json"));
         cloneAProjectInto(home.resolve("projects/harness"));
         git(home, "clone", "--quiet", home.resolve("upstream/harness").toString(), home.resolve("projects/beacon").toString());
+        cloneAnExchangeInto(home.resolve("exchange"));
         git(home, "clone", "--quiet", home.resolve("upstream/harness").toString(), home.resolve("checkouts/harness").toString());
         ProcessBuilder launch = new ProcessBuilder(binary("edi.core.binary").toString(),
                 "--edi.workers.socket=" + WORKER_SOCKET,
@@ -337,6 +341,17 @@ class NativeSmokeIT {
         assertThat(pipelineRun.path("status").asString()).isEqualTo("completed");
         assertThat(validation.path("head").asString()).isEqualTo("feedface");
         assertThat(validation.path("target").asString()).isEqualTo("main");
+    }
+
+    @Test
+    void theCommandShowsInJsonAnExchangeWithNoUnreadMessage() throws Exception {
+        CommandRun shown = edi("", "exchange", "--json");
+
+        assertThat(shown.exitCode()).as(shown.output()).isZero();
+        JsonNode unread = JSON.readTree(shown.output());
+        assertThat(unread.path("own").toString()).contains("laptop");
+        assertThat(unread.path("messages").isArray()).isTrue();
+        assertThat(unread.path("messages")).isEmpty();
     }
 
     @Test
@@ -670,6 +685,13 @@ class NativeSmokeIT {
         git(upstream, "commit", "--quiet", "--message", "Start harness");
         Files.createDirectories(clone.getParent());
         git(clone.getParent(), "clone", "--quiet", upstream.toString(), clone.toString());
+    }
+
+    private static void cloneAnExchangeInto(Path clone) throws Exception {
+        Path upstream = Files.createDirectories(home.resolve("upstream/exchange"));
+        git(upstream, "init", "--quiet", "--initial-branch=main");
+        git(upstream, "commit", "--quiet", "--allow-empty", "--message", "Start the exchange");
+        git(home, "clone", "--quiet", upstream.toString(), clone.toString());
     }
 
     private static JsonNode runOfRecordOf(String task) throws Exception {

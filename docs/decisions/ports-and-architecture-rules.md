@@ -26,7 +26,7 @@ Everything else is a concrete class used directly: the store, git, the ledger wr
 - no method of `adapter.git` runs a git command that rewrites history: a rebase, an amend or a forced push (`RewriteHistory`, [validation-fix-loop](validation-fix-loop.md));
 - nothing loads classes at runtime, and nothing chooses machine differences at build time;
 - every interface in `application` is a port, only adapters implement ports, adapters reach the application only through ports, and nothing depends on the web layer;
-- no type a controller's answer reaches is an interface that is not sealed (`AnswerWithAnOpenInterface`, [answer-binding](answer-binding.md)).
+- every type a controller's answer reaches is a record, an enum or a sealed interface, which the native binding follows (`AnswerWithAPartTheBindingCannotFollow`, [answer-binding](answer-binding.md)).
 
 ## Why
 
@@ -54,4 +54,4 @@ When a third production implementation or a new untestable integration appears, 
 - 22/10/2026: the time zone joined the `Clock` port and its rule (EDI-33).
 - 02/12/2026: the git adapter's calls are checked for any that rewrites history (EDI-146).
 - 28/12/2026: `Speech`, the speech program the core starts, became the seventh port, since a model and a sound server cannot run inside a fast test and the gate that speaks replies needs a fake ([speech](speech.md), EDI-464).
-- 30/12/2026: an answer that reaches an interface that is not sealed fails the build, since the native image binds an interface's implementations only through the subclasses it permits ([answer-binding](answer-binding.md), EDI-477).
+- 30/12/2026: an answer that reaches an interface that is not sealed, or a class that is neither a record nor an enum, fails the build, since the native image binds an answer's parts only through record components, enums and the subclasses a sealed type permits ([answer-binding](answer-binding.md), EDI-477).
