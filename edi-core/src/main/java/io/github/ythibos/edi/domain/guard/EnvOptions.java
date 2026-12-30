@@ -16,6 +16,7 @@ final class EnvOptions {
     private List<ShellWord> remaining;
     private boolean clears;
     private boolean unsets;
+    private boolean filledIn;
 
     private EnvOptions(List<ShellWord> arguments, int nesting) {
         this.remaining = arguments;
@@ -38,6 +39,10 @@ final class EnvOptions {
 
     boolean unsetsAVariable() {
         return unsets;
+    }
+
+    boolean areFilledInByTheShell() {
+        return filledIn;
     }
 
     boolean reachesItsCommand() {
@@ -65,11 +70,13 @@ final class EnvOptions {
     private void readAnOption() {
         clears |= remaining.getFirst().text().equals(CLEARING_DASH);
         OptionGrammar.Reading read = GRAMMAR.readOne(remaining);
+        filledIn |= remaining.subList(0, remaining.size() - read.rest().size()).stream().anyMatch(ShellWord::isFilledInByTheShell);
         remaining = read.rest();
         read.options().forEach(this::apply);
     }
 
     private void readAnAssignment() {
+        filledIn |= remaining.getFirst().spreadsOverMoreWords();
         CommandWrappers.assignedVariable(remaining.getFirst().text()).ifPresent(changed::add);
         remaining = remaining.subList(1, remaining.size());
     }

@@ -13,6 +13,7 @@ final class EnvSplitString {
     private static final Map<Character, Character> CONTROLS = Map.of('f', '\f', 'n', '\n', 'r', '\r', 't', '\t', 'v', '\u000b');
     private static final Pattern VARIABLE = Pattern.compile("\\$\\{[A-Za-z_][A-Za-z0-9_]*\\}");
     private static final char UNQUOTED = '\0';
+    private static final char NOTHING_FOLLOWS = '\0';
 
     private final String text;
     private final StringBuilder words = new StringBuilder();
@@ -49,7 +50,7 @@ final class EnvSplitString {
     }
 
     private void readEscape() {
-        char escaped = position + 1 < text.length() ? text.charAt(position + 1) : UNQUOTED;
+        char escaped = position + 1 < text.length() ? text.charAt(position + 1) : NOTHING_FOLLOWS;
         if (quote == '\'' && ESCAPED_IN_SINGLE_QUOTES.indexOf(escaped) < 0) {
             add('\\');
             position++;

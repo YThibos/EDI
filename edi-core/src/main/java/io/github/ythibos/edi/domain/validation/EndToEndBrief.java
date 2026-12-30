@@ -71,6 +71,7 @@ public record EndToEndBrief(Validation validation, List<String> changedPaths, Li
                 + "- Every git command but a read, every forge client and every edi command but `edi review report`.\n"
                 + "- A file written with your file tools outside this worktree and the validation's directory.\n"
                 + "- A program whose name the shell or its input fills in, such as `$TOOL` or `xargs nohup`; write its name or its path.\n"
+                + "- An option before a program that `timeout`, `env`, `xargs`, a shell or their like runs, when the shell fills it in; write it out.\n"
                 + "- A change to a variable that keeps git from every remote or a forge login from this session, such as `GIT_ALLOW_PROTOCOL` or"
                 + " `GH_TOKEN`; run everything with them as they are.\n"
                 + "- You publish nothing and fix nothing: what you change in this worktree is thrown away.";

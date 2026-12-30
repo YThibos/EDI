@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 
 final class VariableChanges {
 
@@ -11,6 +12,7 @@ final class VariableChanges {
     private static final Set<String> FRESH_ENVIRONMENTS = Set.of("systemd-run");
     private static final Set<String> EVERY_VARIABLE = Set.of("every variable");
     private static final String INTO_A_VARIABLE = "-v";
+    private static final int MOST_NAMES = 64;
 
     private final Set<String> watched;
 
@@ -26,7 +28,7 @@ final class VariableChanges {
         Set<String> changed = new TreeSet<>(watchedAmong(command.assignedVariables()));
         changed.addAll(watchedAmong(List.of(command.programAsWritten())));
         changed.addAll(switch (command.program()) {
-            case "unset" -> watchedAmong(command.argumentTexts());
+            case "unset" -> watchedAmong(expanded(command));
             case "env" -> changedByEnv(command);
             case "exec" -> clearedByExec(command.argumentTexts());
             case "printf" -> writtenByPrintf(command.argumentTexts());
@@ -39,6 +41,18 @@ final class VariableChanges {
         Set<String> found = new TreeSet<>(names);
         found.retainAll(watched);
         return found;
+    }
+
+    private static List<String> expanded(ShellCommand command) {
+        return command.arguments().stream().filter(word -> !word.redirectionTarget()).flatMap(VariableChanges::expanded).toList();
+    }
+
+    private static Stream<String> expanded(ShellWord word) {
+        try {
+            return word.spreadsOverMoreWords() ? BraceExpansion.of(word.pattern(), MOST_NAMES).stream() : Stream.of(word.text());
+        } catch (UntraceablePaths manyWords) {
+            return Stream.of(word.text());
+        }
     }
 
     private Set<String> changedByEnv(ShellCommand command) {
@@ -71,7 +85,7 @@ final class VariableChanges {
         if (FRESH_ENVIRONMENTS.contains(command.program())) {
             return EVERY_VARIABLE;
         }
-        return DECLARATIONS.contains(command.program()) ? declared(command.argumentTexts()) : Set.of();
+        return DECLARATIONS.contains(command.program()) ? declared(expanded(command)) : Set.of();
     }
 
     private Set<String> declared(List<String> arguments) {

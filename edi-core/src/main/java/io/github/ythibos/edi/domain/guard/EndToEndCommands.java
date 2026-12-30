@@ -47,9 +47,9 @@ public final class EndToEndCommands {
     }
 
     private static Optional<GuardRefusal> refusalForAHiddenProgram(ShellCommand command) {
-        return isNamedByTheShell(command) || CommandsFromInput.nameTheProgramOf(command)
-                ? Optional.of(refused("a program the shell names", "write the program's own name or path, without a variable, a pattern or input that"
-                        + " fills it in, so the guard can tell what the command runs."))
+        return isNamedByTheShell(command) || CommandWrappers.leaveTheirCommandToTheShell(command) || CommandsFromInput.nameTheProgramOf(command)
+                ? Optional.of(refused("a program the shell names", "write the program's own name or path, and any option before it, without a"
+                        + " variable, a pattern or input that fills it in, so the guard can tell what the command runs."))
                 : Optional.empty();
     }
 
@@ -79,7 +79,7 @@ public final class EndToEndCommands {
         if (command.program().startsWith(GIT_SUBCOMMAND_PROGRAM)) {
             return true;
         }
-        return command.runs(GIT) && (command.argumentsFromInput() || !GitReads.readsOnly(command.argumentTexts()));
+        return command.runs(GIT) && (command.argumentsFromInput() || !GitReads.areMadeBy(command));
     }
 
     private static Optional<GuardRefusal> refusalForAForgeClient(ShellCommand command) {

@@ -30,6 +30,12 @@ final class GitReads {
     private GitReads() {
     }
 
+    static boolean areMadeBy(ShellCommand git) {
+        List<String> arguments = git.argumentTexts();
+        boolean spreadsBeforeTheSubcommand = git.arguments().stream().limit(subcommandIndexOf(arguments)).anyMatch(ShellWord::spreadsOverMoreWords);
+        return !spreadsBeforeTheSubcommand && readsOnly(arguments);
+    }
+
     static boolean readsOnly(List<String> arguments) {
         int subcommand = subcommandIndexOf(arguments);
         if (!takesOnlyReadingOptions(arguments.subList(0, Math.min(subcommand, arguments.size())))) {

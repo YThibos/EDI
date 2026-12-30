@@ -25,6 +25,18 @@ public final class BraceExpansion {
         return expansion.words;
     }
 
+    static boolean spreads(String pattern) {
+        return new BraceExpansion(0).expandsToMoreWords(pattern);
+    }
+
+    private boolean expandsToMoreWords(String pattern) {
+        try {
+            return firstBracesIn(pattern, 0).isPresent();
+        } catch (UntraceablePaths aSequence) {
+            return true;
+        }
+    }
+
     private void expand(String pattern, int from) {
         Optional<Braces> braces = firstBracesIn(pattern, from);
         if (braces.isEmpty()) {

@@ -8,6 +8,7 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
 
     private static final String OPEN_EXPANSIONS = "$*?[{(";
     private static final String ARITHMETIC = "$((";
+    private static final String REPLACEMENT_MARK = "{}";
     private static final char ESCAPE = '\\';
 
     public ShellWord {
@@ -19,10 +20,18 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
     }
 
     public boolean isLiteral() {
-        return !isSubstituted() && !ansiCQuoted && !text.contains(ARITHMETIC) && !holdsAnOpenExpansion();
+        return !isSubstituted() && !ansiCQuoted && !text.contains(ARITHMETIC) && !holdsAnOpenExpansion(pattern);
     }
 
-    private boolean holdsAnOpenExpansion() {
+    boolean isFilledInByTheShell() {
+        return isSubstituted() || text.contains(ARITHMETIC) || holdsAnOpenExpansion(pattern.replace(REPLACEMENT_MARK, ""));
+    }
+
+    boolean spreadsOverMoreWords() {
+        return BraceExpansion.spreads(pattern);
+    }
+
+    private static boolean holdsAnOpenExpansion(String pattern) {
         for (int at = 0; at < pattern.length(); at++) {
             char character = pattern.charAt(at);
             if (character == ESCAPE) {

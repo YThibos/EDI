@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -32,20 +33,25 @@ final class CommandWrappers {
     private static final Set<String> EXECUTING_FIND_ACTIONS = Set.of("-exec", "-execdir", "-ok", "-okdir");
     private static final Set<String> FIND_ACTION_ENDS = Set.of(";", "+");
     private static final Set<String> COMMAND_LOOKUPS = Set.of("v", "V");
+    private static final Wrapper A_SHELL = new Wrapper(ShellInvocation::commandsRunBy, ShellInvocation::isFilledInByTheShell);
     private static final Map<String, Wrapper> WRAPPERS = Map.ofEntries(
             entry("sudo", runningAfter(SUDO)),
             entry("doas", runningAfter(DOAS)),
-            entry("env", (arguments, nesting) -> unwrap(EnvOptions.read(arguments, nesting).command(), false, nesting)),
-            entry("timeout", (arguments, nesting) -> unwrap(afterFirst(TIMEOUT.read(arguments).rest()), false, nesting)),
+            entry("env", new Wrapper((arguments, nesting) -> unwrap(EnvOptions.read(arguments, nesting).command(), false, nesting),
+                    arguments -> EnvOptions.read(arguments, 0).areFilledInByTheShell())),
+            entry("timeout", new Wrapper((arguments, nesting) -> unwrap(afterTheDuration(arguments), false, nesting),
+                    arguments -> isFilledInBefore(afterTheDuration(arguments), arguments))),
             entry("nice", runningAfter(NICE)),
             entry("ionice", runningAfter(IONICE)),
             entry("stdbuf", runningAfter(STDBUF)),
             entry("time", runningAfter(TIME)),
-            entry("command", CommandWrappers::commandBuiltin),
-            entry("xargs", (arguments, nesting) -> unwrap(XARGS.read(arguments).rest(), true, nesting)),
-            entry("watch", (arguments, nesting) -> ShellScript.commandsIn(joined(WATCH.read(arguments).rest()), nesting + 1)),
-            entry("eval", (arguments, nesting) -> ShellScript.commandsIn(joined(arguments), nesting + 1)),
-            entry("find", CommandWrappers::findActions),
+            entry("command", new Wrapper(CommandWrappers::commandBuiltin, isFilledInBeforeTheCommandAfter(NO_VALUES))),
+            entry("xargs", new Wrapper((arguments, nesting) -> unwrap(XARGS.read(arguments).rest(), true, nesting),
+                    isFilledInBeforeTheCommandAfter(XARGS))),
+            entry("watch", new Wrapper((arguments, nesting) -> ShellScript.commandsIn(joined(WATCH.read(arguments).rest()), nesting + 1),
+                    isFilledInBeforeTheCommandAfter(WATCH))),
+            entry("eval", new Wrapper((arguments, nesting) -> ShellScript.commandsIn(joined(arguments), nesting + 1), _ -> false)),
+            entry("find", new Wrapper(CommandWrappers::findActions, arguments -> arguments.stream().anyMatch(ShellWord::spreadsOverMoreWords))),
             entry("exec", runningAfter(EXEC)),
             entry("nohup", runningAfter(NO_VALUES)),
             entry("builtin", runningAfter(NO_VALUES)),
@@ -54,13 +60,13 @@ final class CommandWrappers {
             entry("setsid", runningAfter(NO_VALUES)),
             entry("noglob", runningAfter(NO_VALUES)),
             entry("nocorrect", runningAfter(NO_VALUES)),
-            entry("sh", ShellInvocation::commandsRunBy),
-            entry("bash", ShellInvocation::commandsRunBy),
-            entry("zsh", ShellInvocation::commandsRunBy),
-            entry("dash", ShellInvocation::commandsRunBy),
-            entry("ksh", ShellInvocation::commandsRunBy),
-            entry("ash", ShellInvocation::commandsRunBy),
-            entry("mksh", ShellInvocation::commandsRunBy));
+            entry("sh", A_SHELL),
+            entry("bash", A_SHELL),
+            entry("zsh", A_SHELL),
+            entry("dash", A_SHELL),
+            entry("ksh", A_SHELL),
+            entry("ash", A_SHELL),
+            entry("mksh", A_SHELL));
 
     private CommandWrappers() {
     }
@@ -71,6 +77,10 @@ final class CommandWrappers {
 
     static boolean runsAnotherCommand(String program) {
         return WRAPPERS.containsKey(program);
+    }
+
+    static boolean leaveTheirCommandToTheShell(ShellCommand command) {
+        return Optional.ofNullable(WRAPPERS.get(command.program())).filter(wrapper -> wrapper.filledInByTheShell().test(command.arguments())).isPresent();
     }
 
     private static List<ShellCommand> unwrap(List<ShellWord> words, boolean argumentsFromInput, int nesting) {
@@ -110,13 +120,26 @@ final class CommandWrappers {
 
     private static List<ShellCommand> withWhatItRuns(ShellCommand command, int nesting) {
         List<ShellCommand> run = Optional.ofNullable(WRAPPERS.get(command.program()))
-                .map(wrapper -> wrapper.commandsRunBy(command.arguments(), nesting))
+                .map(wrapper -> wrapper.running().commandsRunBy(command.arguments(), nesting))
                 .orElse(List.of());
         return Stream.concat(Stream.of(command), run.stream()).toList();
     }
 
     private static Wrapper runningAfter(OptionGrammar options) {
-        return (arguments, nesting) -> unwrap(options.read(arguments).rest(), false, nesting);
+        return new Wrapper((arguments, nesting) -> unwrap(options.read(arguments).rest(), false, nesting), isFilledInBeforeTheCommandAfter(options));
+    }
+
+    private static Predicate<List<ShellWord>> isFilledInBeforeTheCommandAfter(OptionGrammar options) {
+        return arguments -> isFilledInBefore(options.read(arguments).rest(), arguments);
+    }
+
+    private static boolean isFilledInBefore(List<ShellWord> command, List<ShellWord> arguments) {
+        return arguments.subList(0, arguments.size() - command.size()).stream().anyMatch(ShellWord::isFilledInByTheShell);
+    }
+
+    private static List<ShellWord> afterTheDuration(List<ShellWord> arguments) {
+        List<ShellWord> durationAndCommand = TIMEOUT.read(arguments).rest();
+        return durationAndCommand.subList(Math.min(1, durationAndCommand.size()), durationAndCommand.size());
     }
 
     private static List<ShellCommand> commandBuiltin(List<ShellWord> arguments, int nesting) {
@@ -159,10 +182,6 @@ final class CommandWrappers {
         return word.redirectionTarget() || KEYWORDS.contains(word.text()) || isAssignment(word.text());
     }
 
-    private static List<ShellWord> afterFirst(List<ShellWord> arguments) {
-        return arguments.isEmpty() ? arguments : arguments.subList(1, arguments.size());
-    }
-
     static Optional<String> assignedVariable(String word) {
         int equals = word.indexOf('=');
         if (equals < 1) {
@@ -188,7 +207,10 @@ final class CommandWrappers {
         return words.stream().map(ShellWord::text).collect(Collectors.joining(" "));
     }
 
-    private interface Wrapper {
+    private record Wrapper(Running running, Predicate<List<ShellWord>> filledInByTheShell) {
+    }
+
+    private interface Running {
 
         List<ShellCommand> commandsRunBy(List<ShellWord> arguments, int nesting);
     }
