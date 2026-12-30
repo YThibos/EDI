@@ -39,28 +39,18 @@ public final class EndToEndCommands {
     }
 
     private static Optional<GuardRefusal> refusalFor(ShellCommand command) {
-        if (isNamedByTheShell(command) || CommandsFromInput.hideWhatRuns(command)) {
-            return Optional.of(refused("a program the shell names", "write the program's own name or path, without a variable, a pattern or input that"
-                    + " fills it in, so the guard can tell what the command runs."));
-        }
-        Set<String> changed = VariableChanges.madeBy(command, NothingToPublishWith.VARIABLES);
-        if (!changed.isEmpty()) {
-            return Optional.of(refused("a change to " + String.join(", ", changed), "these variables keep git from every remote and hold no forge"
-                    + " login, so an end-to-end session runs everything with them as they are."));
-        }
-        if (changesARepository(command)) {
-            return Optional.of(refused("a git command that is more than a read", "an end-to-end session writes no ref, commits nothing and pushes"
-                    + " nothing; it only reads the repository."));
-        }
-        if (FORGE_CLIENTS.contains(command.program())) {
-            return Optional.of(refused("the forge client " + command.program(), "an end-to-end session reaches no forge; what it finds goes into its"
-                    + " report."));
-        }
-        if (callsEdiForMoreThanTheReport(command)) {
-            return Optional.of(refused("an edi command other than the report", "an end-to-end session calls edi only to report, with edi review"
-                    + " report --findings -."));
-        }
-        return Optional.empty();
+        return refusalForAHiddenProgram(command)
+                .or(() -> refusalForChangedVariables(command))
+                .or(() -> refusalForGit(command))
+                .or(() -> refusalForAForgeClient(command))
+                .or(() -> refusalForEdi(command));
+    }
+
+    private static Optional<GuardRefusal> refusalForAHiddenProgram(ShellCommand command) {
+        return isNamedByTheShell(command) || CommandsFromInput.hideWhatRuns(command)
+                ? Optional.of(refused("a program the shell names", "write the program's own name or path, without a variable, a pattern or input that"
+                        + " fills it in, so the guard can tell what the command runs."))
+                : Optional.empty();
     }
 
     private static boolean isNamedByTheShell(ShellCommand command) {
@@ -71,11 +61,39 @@ public final class EndToEndCommands {
         return !command.programWord().isLiteral() || PATH_LOOKUPS.stream().anyMatch(command.program()::startsWith);
     }
 
+    private static Optional<GuardRefusal> refusalForChangedVariables(ShellCommand command) {
+        Set<String> changed = VariableChanges.madeBy(command, NothingToPublishWith.VARIABLES);
+        return changed.isEmpty() ? Optional.empty()
+                : Optional.of(refused("a change to " + String.join(", ", changed), "these variables keep git from every remote and hold no forge"
+                        + " login, so an end-to-end session runs everything with them as they are."));
+    }
+
+    private static Optional<GuardRefusal> refusalForGit(ShellCommand command) {
+        return changesARepository(command)
+                ? Optional.of(refused("a git command that is more than a read", "an end-to-end session writes no ref, commits nothing and pushes"
+                        + " nothing; it only reads the repository."))
+                : Optional.empty();
+    }
+
     private static boolean changesARepository(ShellCommand command) {
         if (command.program().startsWith(GIT_SUBCOMMAND_PROGRAM)) {
             return true;
         }
         return command.runs(GIT) && (command.argumentsFromInput() || !GitReads.readsOnly(command.argumentTexts()));
+    }
+
+    private static Optional<GuardRefusal> refusalForAForgeClient(ShellCommand command) {
+        return FORGE_CLIENTS.contains(command.program())
+                ? Optional.of(refused("the forge client " + command.program(), "an end-to-end session reaches no forge; what it finds goes into its"
+                        + " report."))
+                : Optional.empty();
+    }
+
+    private static Optional<GuardRefusal> refusalForEdi(ShellCommand command) {
+        return callsEdiForMoreThanTheReport(command)
+                ? Optional.of(refused("an edi command other than the report", "an end-to-end session calls edi only to report, with edi review"
+                        + " report --findings -."))
+                : Optional.empty();
     }
 
     private static boolean callsEdiForMoreThanTheReport(ShellCommand command) {
