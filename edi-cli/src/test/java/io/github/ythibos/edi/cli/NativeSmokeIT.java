@@ -14,6 +14,9 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,7 +60,17 @@ class NativeSmokeIT {
                 base: main
                 delivery: local-branch
                 captainCheckout: %s
+              - name: beacon
+                tracker: { kind: edi, projectKey: BCN }
+                base: main
+                validation: edi
             """;
+    private static final String PIPELINE_RUN = """
+            insert into pipeline_run (run_id, task_id, status, seen_at, observed_at)
+            values ('native-run', 'native-pipeline', 'completed', '2026-12-30T09:00:00Z', '2026-12-30T09:00:00Z')""";
+    private static final String VALIDATION = """
+            insert into validation (id, task_id, head_commit, target_branch, base_commit, intent, role, outcome, started_at)
+            values (4770, 'native-validation', 'feedface', 'main', 'cafebabe', 'Fit the native lamp.', 'record', 'failed', '2026-12-30T09:00:00Z')""";
     private static final String MACHINE_PROFILE = """
             workers:
               models:
@@ -99,6 +112,7 @@ class NativeSmokeIT {
         Files.copy(Path.of(System.getProperty("edi.repository.root"), "examples/edi-home/config/dispatch-rules.json"),
                 home.resolve("config/dispatch-rules.json"));
         cloneAProjectInto(home.resolve("projects/harness"));
+        git(home, "clone", "--quiet", home.resolve("upstream/harness").toString(), home.resolve("projects/beacon").toString());
         git(home, "clone", "--quiet", home.resolve("upstream/harness").toString(), home.resolve("checkouts/harness").toString());
         ProcessBuilder launch = new ProcessBuilder(binary("edi.core.binary").toString(),
                 "--edi.workers.socket=" + WORKER_SOCKET,
@@ -307,6 +321,22 @@ class NativeSmokeIT {
         assertThat(added.exitCode()).isZero();
         assertThat(addedTask.find()).as(added.output()).isTrue();
         assertThat(edi("", "task", "show", addedTask.group(1), "--json").output()).contains("\"workKey\":\"HRN-4\"", "\"title\":\"Native beacon\"");
+    }
+
+    @Test
+    void theCommandShowsInJsonATasksRunOfRecordOfEachKind() throws Exception {
+        edi("", "task", "add", "--kind", "ship", "--project", "harness", "--id", "native-pipeline", "--title", "Native pipeline", "--key", "HRN-8");
+        edi("", "task", "add", "--kind", "ship", "--project", "beacon", "--id", "native-validation", "--title", "Native validation", "--key", "BCN-1");
+        JsonNode beforeItsValidation = runOfRecordOf("native-validation");
+        recordInTheStore(PIPELINE_RUN, VALIDATION);
+        JsonNode pipelineRun = runOfRecordOf("native-pipeline");
+        JsonNode validation = runOfRecordOf("native-validation");
+
+        assertThat(beforeItsValidation.path("task").asString()).isEqualTo("native-validation");
+        assertThat(pipelineRun.path("id").asString()).isEqualTo("native-run");
+        assertThat(pipelineRun.path("status").asString()).isEqualTo("completed");
+        assertThat(validation.path("head").asString()).isEqualTo("feedface");
+        assertThat(validation.path("target").asString()).isEqualTo("main");
     }
 
     @Test
@@ -640,6 +670,21 @@ class NativeSmokeIT {
         git(upstream, "commit", "--quiet", "--message", "Start harness");
         Files.createDirectories(clone.getParent());
         git(clone.getParent(), "clone", "--quiet", upstream.toString(), clone.toString());
+    }
+
+    private static JsonNode runOfRecordOf(String task) throws Exception {
+        CommandRun shown = edi("", "task", "show", task, "--json");
+        assertThat(shown.exitCode()).as(shown.output()).isZero();
+        return JSON.readTree(shown.output()).path("runOfRecord");
+    }
+
+    private static void recordInTheStore(String... rows) throws Exception {
+        try (Connection store = DriverManager.getConnection("jdbc:sqlite:" + home.resolve("data/edi.db")); Statement statement = store.createStatement()) {
+            statement.execute("pragma busy_timeout = " + Patience.FOR_REAL_WORK.toMillis());
+            for (String row : rows) {
+                statement.execute(row);
+            }
+        }
     }
 
     private static Process followedIn(Map<String, String> primary) throws Exception {
