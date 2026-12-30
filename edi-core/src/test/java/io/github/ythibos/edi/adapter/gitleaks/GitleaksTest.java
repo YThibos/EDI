@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -112,6 +113,32 @@ class GitleaksTest {
         assertThat(gitleaks.secretsIn(build))
                 .extracting(TextFinding::place)
                 .containsExactly("string 3 of edi-core");
+    }
+
+    @Test
+    void findsASecretAcrossTheCutsOfAStringLongerThanGitleaksReadsWhole() {
+        String words = "the core keeps plain words ".repeat(5_000);
+        String secret = SETTING + SyntheticSecrets.awsAccessKeyId();
+        String acrossThePieces = words.substring(0, StringBatch.LONGEST_PIECE - secret.length() / 2) + secret + words;
+        String acrossTheChunk = words.substring(0, FIRST_CHUNK_OF_A_FILE - secret.length() / 2) + secret + words;
+
+        assertThat(gitleaks.secretsIn(List.of(HandOutFile.read("edi-core", binaryHolding("edi 0.1.0", acrossThePieces, acrossTheChunk)))))
+                .extracting(TextFinding::place)
+                .containsExactlyInAnyOrder("string 2 of edi-core", "string 3 of edi-core");
+    }
+
+    @Test
+    void namesTheStringOfASecretFarBeyondTheBytesGitleaksReadsWhole() {
+        String[] strings = IntStream.range(0, 6_000).mapToObj(string -> "the core keeps string " + string + " in plain words").toArray(String[]::new);
+        strings[4_999] = SETTING + SyntheticSecrets.awsAccessKeyId();
+        List<HandOutFile> build = List.of(
+                HandOutFile.read("edi", binaryHolding("edi 0.1.0")),
+                HandOutFile.read("edi-core", binaryHolding(strings)),
+                HandOutFile.read("edi-speech", binaryHolding("usage: edi-speech", SETTING + SyntheticSecrets.awsAccessKeyId())));
+
+        assertThat(gitleaks.secretsIn(build))
+                .extracting(TextFinding::place)
+                .containsExactlyInAnyOrder("string 5000 of edi-core", "string 2 of edi-speech");
     }
 
     private static byte[] binaryHolding(String... strings) {

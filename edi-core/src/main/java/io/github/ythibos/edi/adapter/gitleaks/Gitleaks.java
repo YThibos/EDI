@@ -1,6 +1,5 @@
 package io.github.ythibos.edi.adapter.gitleaks;
 
-import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -9,10 +8,10 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Comparator;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -70,12 +69,13 @@ public class Gitleaks {
     }
 
     public List<TextFinding> secretsIn(List<HandOutFile> files) {
-        List<HandOutFile> scanned = files.stream().filter(file -> file.part().isScannedForSecrets()).toList();
+        List<StringBatch> batches = StringBatch.of(files.stream().filter(file -> file.part().isScannedForSecrets()).toList());
         try (ScanWorkspace workspace = ScanWorkspace.create(STANDARD_RULES_ONLY)) {
-            Path strings = workspace.holdingTheStringsOf(scanned);
+            Path strings = workspace.holding(batches);
             programs.run(Program.GITLEAKS, strings, textScanArguments(strings, workspace)).outputOfSuccess();
             return Stream.of(json.readValue(workspace.report().toFile(), GitleaksFinding[].class))
-                    .map(finding -> finding.asHandOutFinding(scanned))
+                    .map(finding -> finding.asHandOutFinding(batches))
+                    .distinct()
                     .toList();
         }
     }
@@ -130,7 +130,6 @@ public class Gitleaks {
 
         private static final String TEXT_PARTS = "text";
         private static final String STRINGS = "strings";
-        private static final String BETWEEN_STRINGS = "\n\n";
         private static final FileAttribute<Set<PosixFilePermission>> OWNER_ONLY =
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"));
 
@@ -163,24 +162,15 @@ public class Gitleaks {
             }
         }
 
-        Path holdingTheStringsOf(List<HandOutFile> files) {
+        Path holding(List<StringBatch> batches) {
             try {
                 Path strings = Files.createDirectory(directory.resolve(STRINGS));
-                for (int file = 0; file < files.size(); file++) {
-                    write(files.get(file), strings.resolve(String.valueOf(file)));
+                for (int batch = 0; batch < batches.size(); batch++) {
+                    batches.get(batch).writeTo(strings.resolve(String.valueOf(batch)));
                 }
                 return strings;
             } catch (IOException unwritable) {
                 throw new UncheckedIOException(unwritable);
-            }
-        }
-
-        private static void write(HandOutFile file, Path target) throws IOException {
-            try (BufferedWriter writer = Files.newBufferedWriter(target)) {
-                for (String string : file.strings()) {
-                    writer.write(string);
-                    writer.write(BETWEEN_STRINGS);
-                }
             }
         }
 
