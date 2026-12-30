@@ -15,6 +15,7 @@ import io.github.ythibos.edi.adapter.home.HomeSetup;
 import io.github.ythibos.edi.adapter.store.OutageStore;
 import io.github.ythibos.edi.adapter.store.PrimarySessionStore;
 import io.github.ythibos.edi.adapter.store.WakeStore;
+import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
 import io.github.ythibos.edi.application.exchange.ExchangeQuery;
 import io.github.ythibos.edi.application.fleet.FleetSnapshotQuery;
 import io.github.ythibos.edi.application.memory.MemoryQuery;
@@ -33,6 +34,7 @@ public class SessionStartDigestQuery {
     private final PrimarySessions roles;
     private final PrimarySessionStore sessions;
     private final FleetSnapshotQuery fleet;
+    private final StepsAfterLanding steps;
     private final WorkerListQuery workers;
     private final OutageStore outages;
     private final WakeStore wakes;
@@ -46,12 +48,14 @@ public class SessionStartDigestQuery {
     private final TransactionTemplate transaction;
 
     public SessionStartDigestQuery(CheckTheSessionAnchor anchor, PrimarySessions roles, PrimarySessionStore sessions, FleetSnapshotQuery fleet,
-            WorkerListQuery workers, OutageStore outages, WakeStore wakes, PresenceQuery presence, MemoryQuery memory, HomeSetup home,
-            PersonalityQuery personality, ValidationServiceProxyGuard serviceProxies, ExchangeQuery exchange, Clock clock, TransactionTemplate transaction) {
+            StepsAfterLanding steps, WorkerListQuery workers, OutageStore outages, WakeStore wakes, PresenceQuery presence, MemoryQuery memory,
+            HomeSetup home, PersonalityQuery personality, ValidationServiceProxyGuard serviceProxies, ExchangeQuery exchange, Clock clock,
+            TransactionTemplate transaction) {
         this.anchor = anchor;
         this.roles = roles;
         this.sessions = sessions;
         this.fleet = fleet;
+        this.steps = steps;
         this.workers = workers;
         this.outages = outages;
         this.wakes = wakes;
@@ -67,8 +71,8 @@ public class SessionStartDigestQuery {
 
     public SessionStartDigest digestFor(UUID session, Path projectDirectory) {
         return new SessionStartDigest(anchor.forSessionStartedIn(projectDirectory), roles.standingOf(session), personality.current(),
-                transaction.execute(_ -> limitStopToTell(session)), fleet.snapshot(), workers.serving(), transaction.execute(_ -> outages.open()),
-                transaction.execute(_ -> wakes.unacknowledged().size()), presence.current(), memory.check(), memory.workarounds(),
+                transaction.execute(_ -> limitStopToTell(session)), fleet.snapshot(), steps.openChecks(), workers.serving(),
+                transaction.execute(_ -> outages.open()), transaction.execute(_ -> wakes.unacknowledged().size()), presence.current(), memory.check(), memory.workarounds(),
                 WeeklyGardening.isDueAt(LocalDateTime.ofInstant(clock.now(), clock.zone())), home.missing(), serviceProxies.notice(),
                 exchange.standing(), null);
     }

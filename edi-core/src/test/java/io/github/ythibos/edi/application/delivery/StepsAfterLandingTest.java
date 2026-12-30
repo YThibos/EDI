@@ -366,6 +366,26 @@ class StepsAfterLandingTest {
     }
 
     @Test
+    void listsAnOpenOrFailedCheckInEverySessionStartDigestUntilItIsTickedAndNeverOnTheCaptainsList() throws IOException {
+        assertThat(digestText()).doesNotContain("Yours to check after a merge");
+        writeTheDeliveryNote(NOTE_WITH_A_CHECK);
+        theCaptainMerges();
+        CallKey.OfAStep check = new CallKey.OfAStep(LAMP, 1);
+
+        assertThat(digestText()).contains("Yours to check after a merge (1)\n  step:fit-lamp:1  not run yet  the worker's words: \"`lamp status` -> it burns\"\n"
+                + "None is on the captain's list; read each command before you run it, and record what it answered with edi step checked <call>.\n");
+
+        home.checkSteps().checked(check, "lamp status", "it is dark", "failed", Actor.PRIMARY);
+
+        assertThat(digestText()).containsPattern("Yours to check after a merge \\(1\\)\n  step:fit-lamp:1  failed at [^\n]+  the worker's words: ");
+        assertThat(waitingSteps()).extracting(waiting -> waiting.step().number()).containsExactly(2);
+
+        home.checkSteps().checked(check, "lamp status", "it burns", "passed", Actor.PRIMARY);
+
+        assertThat(digestText()).doesNotContain("Yours to check after a merge");
+    }
+
+    @Test
     void ticksAListingWrittenWithTestAndDoAsItDidBeforeAStepSaidWhomItNeeds() throws IOException {
         home.jdbc().sql("insert into event (at, actor, type, task_id, payload) values (:at, 'core', 'StepsAfterLandingListed', 'fit-lamp', :payload)")
                 .param("at", "2026-12-20T10:00:00Z")

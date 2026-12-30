@@ -19,6 +19,7 @@ import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.OpenCheck;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.StepStanding;
@@ -98,6 +99,10 @@ public class StepsAfterLanding {
 
     public List<StepAfterLanding> openForThePrimaryOf(TaskId task) {
         return landings().stream().filter(landing -> landing.task().equals(task)).flatMap(landing -> landing.openForThePrimary().stream()).toList();
+    }
+
+    public List<OpenCheck> openChecks() {
+        return landings().stream().flatMap(landing -> landing.openChecks().stream()).toList();
     }
 
     public Optional<StepsOfATicket> ticketWaitingOnTheCaptainWith(TaskId task) {

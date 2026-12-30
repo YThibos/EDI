@@ -20,6 +20,7 @@ Every model-visible output that carries worker-authored text builds it through `
 - `WaitingWords.workerAsks` for the question row of the `Waiting on EDI` entry in the sitrep, which quotes the question's first twelve words;
 - `FinishingTask` and `LandedWork.findings` for each commit subject that has not landed, which the `edi cleanup` refusal, the stored cleanup refusal, the sitrep and the session-start digest show, and which the console's standing still list therefore shows marked too;
 - the introspect skill's timeline, and the gardening skill's slip evidence drawn from it, for each status a worker reported, which repeats the same marking in its own `workerWords` because it is a Node script that cannot call the Java class;
+- `SessionStartDigestText` for the text of each check after a merge that is open with the primary, as `WakeRule` marks it in its wake;
 - `WorkerListText.lastStatusOf` for `edi worker list`, the session-start digest and the outage list, `edi worker show` (`WorkerDetailText`) for the whole last status, and `OpenWorkerQuestionsText` for `edi health`.
 
 Text EDI writes itself is never labelled: the `resolved by message N` status a steer records when it settles a question is EDI's own, so `WorkerWords.reported` and the introspect timeline show it plain, and a resolved status the worker wrote itself keeps the label.
@@ -56,3 +57,4 @@ When a worker's text reaches the primary through a new output, or the primary ac
 
 - 03/12/2026: the captain accepted the scanner's remarks on a worker's question reaching the primary as traced and asked for the rule to be recorded and held in code, so every output carrying a worker's text quotes it as the worker's words (EDI-174).
 - 14/12/2026: the turn report and the return brief went from the chat, and with them two of the surfaces that quote a worker's words (EDI-385).
+- 30/12/2026: the session-start digest marks the text of each open check after a merge as the worker's words, since the primary reads a command there before it runs it (EDI-458).

@@ -55,6 +55,10 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         return open().stream().filter(this::isForThePrimary).toList();
     }
 
+    public List<OpenCheck> openChecks() {
+        return openForThePrimary().stream().map(step -> new OpenCheck(step, standingOf(step))).toList();
+    }
+
     public List<StepAfterLanding> stepsOfTheCaptain() {
         return steps.stream().filter(step -> checkThatTicked(step).isEmpty() && !isForThePrimary(step)).toList();
     }
