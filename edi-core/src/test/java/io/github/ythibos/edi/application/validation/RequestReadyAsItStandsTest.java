@@ -252,6 +252,23 @@ class RequestReadyAsItStandsTest {
 
     @ParameterizedTest
     @EnumSource(ForgeKind.class)
+    void keepsThePassOfARequestReadAfterTheLongestWaitWhoseNextViewFails(ForgeKind kind) throws IOException {
+        dispatched(kind, "Fit the lamp");
+        Validation validation = published("brass\n", NOTE);
+        forge.showsTheChecksOf(request(), HeadChecks.PASSED);
+        forge.showsTheMergeabilityOf(request(), Mergeability.MERGEABLE);
+        forge.markReady(home.registry().entryOf(HARNESS).requireForge(), request());
+        home.followMerges().watchTheOpenDrafts();
+        forge.cannotShow(request());
+
+        home.clock().advance(PAST_THE_LONGEST_WAIT);
+        home.checksStage().readThePublishedRequests();
+
+        assertThat(home.validations().get(validation.id()).outcome()).isEqualTo(ValidationOutcome.PASSED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(ForgeKind.class)
     void keepsTheTitleAndTheLabelAPersonChangedSinceTheLastPublish(ForgeKind kind) throws IOException {
         dispatched(kind, "Fit the lamp", RELEASE_LABELS);
         published("brass\n", NOTE);

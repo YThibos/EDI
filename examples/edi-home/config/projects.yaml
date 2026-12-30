@@ -14,6 +14,8 @@ projects:
     largeBuilds: true
     verify: ./mvnw -B verify
     quickChecks: ./mvnw -B test -Pfast
+    skippedPipelinePasses: true
+    releaseLabels: { oneOf: [release::patch, release::minor, release::major], default: release::patch }
     shipBriefRules: [decision-log-adr, no-explanatory-comments]
   - name: EDI
     forge: { kind: github, path: example-owner/EDI, account: example-owner }

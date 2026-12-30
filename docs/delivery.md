@@ -42,6 +42,8 @@ On a project EDI validates of record, each validation first checks that the head
 The worker fixes each finding with a commit on top and answers it, or dismisses it with a reason the next review round reads; a finding raised again after its dismissal goes to the captain.
 The next round reviews only what changed since the last reviewed head, or only the resolution of a merge of the target, while Verify runs in full.
 On a `draft-review` ship of a project with a forge, a validation of record whose other stages passed then pushes the validated head on the project's bound account and opens or updates the draft, with a title and description EDI composes from the task's acceptance criteria, the Verify evidence and the worker's delivery note; a shadow validation only composes and checks that text, and `edi validation status` shows it beside the text no-mistakes posted ([validation-publish](decisions/validation-publish.md)).
+The next publication keeps a title, a release label or a draft state that a person changed on the forge, and always replaces the description ([validation-publish](decisions/validation-publish.md)).
+The validation then waits at most two hours for the request's checks, and fails with a finding naming what it waited for ([validation-checks](decisions/validation-checks.md)).
 Its Checks stage then reads the request's checks and mergeability at the published head in each delivery round: a failing check or a conflict with the target goes back to the worker to fix on top or to merge the target, and once the checks pass, or at once where the project's CI does not run, EDI marks the request ready for review and stops watching it; a shadow validation reads them and marks nothing ([validation-checks](decisions/validation-checks.md)).
 
 ```sh

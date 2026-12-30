@@ -167,7 +167,7 @@ class ProjectRegistryTest {
                 projects:
                   - name: service
                     skippedPipelinePasses: true
-                    releaseLabels: { oneOf: ['release::patch', 'release::minor'], default: 'release::patch' }
+                    releaseLabels: { oneOf: [release::patch, release::minor], default: release::patch }
                   - name: harness
                 """);
 

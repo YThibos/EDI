@@ -77,13 +77,21 @@ public class ChecksStage {
     }
 
     public void readThePublishedRequests() {
-        transaction.execute(_ -> validations.readingTheirChecks()).forEach(this::readUntilItsLongestWait);
+        transaction.execute(_ -> validations.readingTheirChecks()).forEach(this::readOrLogWhyNot);
+    }
+
+    private void readOrLogWhyNot(ValidationId id) {
+        try {
+            readUntilItsLongestWait(id);
+        } catch (RuntimeException failed) {
+            LOG.warn("Could not settle the checks of validation {}: {}", id.value(), failed.getMessage());
+        }
     }
 
     private void readUntilItsLongestWait(ValidationId id) {
         Validation validation = transaction.execute(_ -> validations.get(id));
         if (validation.isReadingItsChecks()) {
-            whatItStillAwaits(validation).filter(_ -> waitedTooLong(validation)).ifPresent(awaited -> sentBackAfterItsWait(validation, awaited));
+            whatItStillAwaits(validation).filter(_ -> waitedTooLong(validation)).ifPresent(awaited -> sentBackAfterItsWait(id, awaited));
         }
     }
 
@@ -101,8 +109,11 @@ public class ChecksStage {
         return Duration.between(published, clock.now()).compareTo(longestWait) > 0;
     }
 
-    private void sentBackAfterItsWait(Validation validation, String awaited) {
-        sentBack(validation, Finding.ofAWaitThatRanOut(StageName.CHECKS, longestWait, awaited));
+    private void sentBackAfterItsWait(ValidationId id, String awaited) {
+        Validation asItStands = transaction.execute(_ -> validations.get(id));
+        if (asItStands.isReadingItsChecks()) {
+            sentBack(asItStands, Finding.ofAWaitThatRanOut(StageName.CHECKS, longestWait, awaited));
+        }
     }
 
     private Optional<String> read(Validation validation) {
