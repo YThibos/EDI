@@ -279,13 +279,13 @@ Read from `claude --help` on Claude Code 2.1.334 on WSL2 Ubuntu 24.04, 02/12/202
 | --- | --- |
 | `--tools <tools...>` | Documented as the built-in tools to make available: `""` for none, `default` for the default set, or tool names such as `Bash,Edit,Read`. EDI passes one comma-separated value and follows it with another flag. |
 
-## Where a prompt came from, on 2.1.311 to 2.1.358
+## Where a prompt came from, on 2.1.306 to 2.1.358
 
-Read on 30/12/2026 from the primary's session transcripts, which record a prompt's origin beside its text, for the releases that wrote them, and from a recorded trial on 2.1.358 for what the hook receives ([captains-word](../decisions/captains-word.md)).
+Read on 30/12/2026 from the primary's session transcripts, which record a prompt's origin beside its text, from the core's store of the prompts its hook received, and from a recorded trial on 2.1.358; each fact names the releases it was recorded on, first and last, and not every release between them ([captains-word](../decisions/captains-word.md)).
 
 - On 2.1.358 the prompt hook's payload held `prompt`, `prompt_id`, `session_id`, `transcript_path`, `cwd`, `permission_mode` and `hook_event_name`, and nothing that names where the prompt came from, so a prompt's origin is read from its text.
-- From 2.1.318 to 2.1.358 a monitor's event was a `<task-notification>` whose summary opens `Monitor event`, with the core's own `EDI wake: N waiting.` line in `<event>` for a wake; on 2.1.358 the trial's expiry of a monitor was the same shape with an event opening `[Monitor expired`.
-- On 2.1.318, 2.1.323, 2.1.326, 2.1.334, 2.1.345, 2.1.348, 2.1.352 and 2.1.355 a monitor that ended carried a summary opening `Monitor` and not `Monitor event`, with the words `stream ended` or `script failed`.
-- From 2.1.306 to 2.1.358 a background command carried a summary opening `Background command`.
-- From 2.1.311 to 2.1.358 the final report of a subagent and a message from another session reached the session as a prompt of origin `peer` whose text opens `<agent-message from=`.
-- From 2.1.322 to 2.1.353 the prompt "Your claude.ai usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete." came with the origin `auto-continuation`, which the hook's payload does not carry.
+- A monitor's event was recorded from 2.1.318 to 2.1.358 as a `<task-notification>` whose summary opens `Monitor event`, with the core's own `EDI wake: N waiting.` line in `<event>` for a wake; on 2.1.358 the trial's expiry of a monitor was the same shape with an event opening `[Monitor expired`.
+- A monitor that ended was recorded from 2.1.318 to 2.1.355 with a summary opening `Monitor` and not `Monitor event`, and the words `stream ended` or `script failed`.
+- A background command was recorded from 2.1.306 to 2.1.358 with a summary opening `Background command`.
+- The final report of a subagent and a message from another session were recorded from 2.1.311 to 2.1.358 in the transcripts as a prompt of origin `peer`, shown there after the line `Another Claude session sent a message:`; the prompt the hook received opened with `<agent-message from=`, as the core's store holds it for five prompts from 17/11/2026 to 29/12/2026.
+- The prompt "Your claude.ai usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete." was recorded from 2.1.322 to 2.1.353 with the origin `auto-continuation`, which the hook's payload does not carry.
