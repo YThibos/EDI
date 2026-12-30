@@ -23,6 +23,7 @@ import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.testing.FixtureRepository;
@@ -211,7 +212,7 @@ class FollowUpCarriageTest {
         String verbatim = followUp.number() + " " + option;
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, verbatim);
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, verbatim);
         home.answerDecision().answer(new TaskReference.ById(LAMP), new GivenAnswer(verbatim, option, "", AnswerChannel.CHAT), Actor.PRIMARY);
         return new CallingSession(session);
     }

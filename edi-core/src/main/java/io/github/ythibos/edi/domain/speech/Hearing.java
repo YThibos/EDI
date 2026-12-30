@@ -1,7 +1,7 @@
 package io.github.ythibos.edi.domain.speech;
 
 public enum Hearing {
-    READ_ALOUD,
+    HANDED_TO_SPEECH,
     SPEECH_OFF,
     TURN_NOT_TYPED,
     CAPTAIN_QUIET,
@@ -9,7 +9,7 @@ public enum Hearing {
     DEMO_HOLDS,
     REPLY_WITHOUT_WORDS;
 
-    public boolean isReadAloud() {
-        return this == READ_ALOUD;
+    public boolean isHandedToSpeech() {
+        return this == HANDED_TO_SPEECH;
     }
 }

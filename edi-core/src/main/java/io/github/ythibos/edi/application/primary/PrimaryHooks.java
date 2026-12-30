@@ -89,10 +89,6 @@ public class PrimaryHooks {
         return start;
     }
 
-    public void promptSubmitted(UUID id, String text) {
-        promptSubmitted(id, PromptId.UNNAMED, text);
-    }
-
     public void promptSubmitted(UUID id, PromptId promptId, String text) {
         transaction.executeWithoutResult(_ -> {
             Instant now = clock.now();
@@ -114,12 +110,8 @@ public class PrimaryHooks {
         return HookAnswer.PROCEED;
     }
 
-    public TurnStop stopping(UUID id, Reply reply) {
-        return stopping(id, PromptId.UNNAMED, reply);
-    }
-
     public TurnStop stopping(UUID id, PromptId promptId, Reply reply) {
-        TurnStop stop = transaction.execute(_ -> sessions.get(id).map(session -> answeredStop(session.stopAnnounced(promptId, clock.now()), reply))
+        TurnStop stop = transaction.execute(_ -> sessions.get(id).map(session -> answeredStop(session.movedToTheTurnOf(promptId, clock.now()), reply))
                 .orElseGet(() -> TurnStop.ofAnUnknownSession(reply)));
         TurnEnd end = stop.end();
         if (end.holdsTheStop()) {

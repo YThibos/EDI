@@ -78,9 +78,9 @@ class SpeechInForceTextTest {
     }
 
     @Test
-    void namesEveryReasonAReplyIsNotReadAloudAndSaysWhenItIs() {
+    void namesEveryReasonAReplyIsNotReadAloudAndSaysWhenItWasHandedToSpeech() {
         assertThat(Arrays.stream(Hearing.values()).map(SpeechWords::hearingOf).toList()).containsExactly(
-                "read aloud", "not read aloud, speech was off", "not read aloud, the turn was not one the captain typed",
+                "handed to speech", "not read aloud, speech was off", "not read aloud, the turn was not one the captain typed",
                 "not read aloud, the captain was quiet", "not read aloud, the captain was away", "not read aloud, a demo held",
                 "not read aloud, the reply had no words to read");
     }

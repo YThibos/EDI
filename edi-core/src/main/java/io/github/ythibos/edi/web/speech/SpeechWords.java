@@ -28,7 +28,7 @@ public final class SpeechWords {
 
     public static String hearingOf(Hearing hearing) {
         return switch (hearing) {
-            case READ_ALOUD -> "read aloud";
+            case HANDED_TO_SPEECH -> "handed to speech";
             case SPEECH_OFF -> "not read aloud, speech was off";
             case TURN_NOT_TYPED -> "not read aloud, the turn was not one the captain typed";
             case CAPTAIN_QUIET -> "not read aloud, the captain was quiet";

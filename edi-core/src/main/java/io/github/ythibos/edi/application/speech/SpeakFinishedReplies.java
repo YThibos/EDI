@@ -36,7 +36,7 @@ public class SpeakFinishedReplies {
         if (stop.endsAReplyOfThePrimary()) {
             SpeechSettings settings = personal.speech();
             Hearing hearing = hearingOf(stop, settings);
-            if (hearing.isReadAloud()) {
+            if (hearing.isHandedToSpeech()) {
                 speech.speak(spokenWordsOf(stop.answer(), settings.delivery()), settings.delivery());
             }
             hearings.keep(new HeardReply(clock.now(), hearing), stop.typedByTheCaptain());
@@ -51,7 +51,7 @@ public class SpeakFinishedReplies {
 
     private Hearing hearingOf(TurnStop stop, SpeechSettings settings) {
         Hearing hearing = settings.hearingOf(stop, presence.current(), clock.now());
-        return hearing.isReadAloud() && spokenWordsOf(stop.answer(), settings.delivery()).isSilent() ? Hearing.REPLY_WITHOUT_WORDS : hearing;
+        return hearing.isHandedToSpeech() && spokenWordsOf(stop.answer(), settings.delivery()).isSilent() ? Hearing.REPLY_WITHOUT_WORDS : hearing;
     }
 
     private static SpokenReply spokenWordsOf(Reply reply, Delivery delivery) {

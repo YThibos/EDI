@@ -45,7 +45,7 @@ public record PrimarySession(
                 prompt.isTypedByTheCaptain() ? at : typedAt, notification, notifiedAt, limit, limitReachedAt, endedAt, null);
     }
 
-    public PrimarySession stopAnnounced(PromptId promptId, Instant at) {
+    public PrimarySession movedToTheTurnOf(PromptId promptId, Instant at) {
         return turn != null && turn.isNotTheTurnOf(promptId) ? withTurn(PrimaryTurn.startedBy(promptId, false, at)) : this;
     }
 
@@ -96,7 +96,7 @@ public record PrimarySession(
 
     private PrimaryTurn turnAfter(Prompt prompt, PromptId promptId, Instant at) {
         boolean typed = prompt.isTypedByTheCaptain();
-        return turn != null && turn.runsOn(promptId) ? turn.joinedBy(typed) : PrimaryTurn.startedBy(promptId, typed, at);
+        return !typed && turn != null && turn.runsOn(promptId) ? turn : PrimaryTurn.startedBy(promptId, typed, at);
     }
 
     private PrimarySession withTurn(PrimaryTurn newTurn) {

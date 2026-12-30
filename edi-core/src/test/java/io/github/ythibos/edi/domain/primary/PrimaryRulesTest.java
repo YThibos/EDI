@@ -162,17 +162,41 @@ class PrimaryRulesTest {
 
         assertThat(woken.isInATurnTheCaptainTyped()).isFalse();
         assertThat(typed.isInATurnTheCaptainTyped()).isTrue();
-        assertThat(typed.turn().startedAt()).isEqualTo(START);
+        assertThat(typed.turn()).isEqualTo(PrimaryTurn.startedBy(bell, true, START.plusSeconds(60)));
     }
 
     @Test
-    void takesAStopWithAnotherPromptIdForATurnNoPromptAnnouncedAndNotTyped() {
+    void answersTheMessageTheCaptainTypesIntoATurnHeldForTheWaitNotTheNewsItHeld() {
+        PromptId bell = new PromptId("bell");
+        PrimarySession held = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("<task-notification>"), bell, START)
+                .stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER);
+
+        PrimarySession typed = held.promptSubmitted(new Prompt("Wait, the lamp first."), bell, START.plusSeconds(60));
+
+        assertThat(held.turn().answer()).isEqualTo(ANSWER);
+        assertThat(typed.turn()).isEqualTo(PrimaryTurn.startedBy(bell, true, START.plusSeconds(60)));
+        assertThat(typed.turn().isAtItsFirstStop()).isTrue();
+    }
+
+    @Test
+    void keepsTheAnswerHeldInATypedTurnWhenAWakeIsTakenIntoIt() {
+        PromptId lamp = new PromptId("lamp");
+        PrimarySession held = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp."), lamp, START)
+                .stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER);
+
+        PrimarySession woken = held.promptSubmitted(new Prompt("<task-notification>"), lamp, START.plusSeconds(60));
+
+        assertThat(woken.turn()).isEqualTo(held.turn());
+    }
+
+    @Test
+    void movesTheSessionToAnUntypedTurnAtAStopWithAnotherPromptId() {
         PrimarySession typed = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp."), new PromptId("lamp"), START);
 
-        PrimarySession stopped = typed.stopAnnounced(new PromptId("shell"), START.plusSeconds(60));
+        PrimarySession stopped = typed.movedToTheTurnOf(new PromptId("shell"), START.plusSeconds(60));
 
-        assertThat(typed.stopAnnounced(new PromptId("lamp"), START.plusSeconds(60))).isEqualTo(typed);
-        assertThat(typed.stopAnnounced(PromptId.UNNAMED, START.plusSeconds(60))).isEqualTo(typed);
+        assertThat(typed.movedToTheTurnOf(new PromptId("lamp"), START.plusSeconds(60))).isEqualTo(typed);
+        assertThat(typed.movedToTheTurnOf(PromptId.UNNAMED, START.plusSeconds(60))).isEqualTo(typed);
         assertThat(stopped.turn()).isEqualTo(PrimaryTurn.startedBy(new PromptId("shell"), false, START.plusSeconds(60)));
         assertThat(stopped.isInATurnTheCaptainTyped()).isFalse();
     }

@@ -27,10 +27,6 @@ public record PrimaryTurn(PromptId promptId, Instant startedAt, boolean typedByT
         return promptId.namesAnotherTurnThan(id);
     }
 
-    public PrimaryTurn joinedBy(boolean typed) {
-        return new PrimaryTurn(promptId, startedAt, typedByTheCaptain || typed, stopsBlocked, answer);
-    }
-
     public boolean isAtItsFirstStop() {
         return stopsBlocked == 0;
     }

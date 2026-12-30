@@ -25,7 +25,7 @@ public record SpeechSettings(boolean on, SpokenTurns spoken, Delivery delivery) 
             return Hearing.DEMO_HOLDS;
         }
         return switch (presence.mode()) {
-            case PRESENT -> Hearing.READ_ALOUD;
+            case PRESENT -> Hearing.HANDED_TO_SPEECH;
             case QUIET -> Hearing.CAPTAIN_QUIET;
             case AWAY -> Hearing.CAPTAIN_AWAY;
         };

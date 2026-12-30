@@ -78,7 +78,7 @@ class TypedTurnHooksTest {
         stop(TYPED_TURN, ANSWER);
 
         assertThat(speech.heard()).containsExactly(ANSWER);
-        assertThat(home.replyHearings().lastToWhatTheCaptainTyped()).hasValueSatisfying(reply -> assertThat(reply.hearing()).isEqualTo(Hearing.READ_ALOUD));
+        assertThat(home.replyHearings().lastToWhatTheCaptainTyped()).hasValueSatisfying(reply -> assertThat(reply.hearing()).isEqualTo(Hearing.HANDED_TO_SPEECH));
     }
 
     @Test
@@ -123,6 +123,20 @@ class TypedTurnHooksTest {
         prompt(TYPED_TURN, WAKE);
         home.waitForWakes().heard(SESSION, new StreamPoll(UUID.randomUUID(), home.processes().ownId(), true, List.of(), false));
         stop(TYPED_TURN, "Started the wake stream.");
+
+        assertThat(held.getBody()).contains("\"decision\":\"block\"");
+        assertThat(speech.heard()).containsExactly(ANSWER);
+    }
+
+    @Test
+    void speaksTheReplyToAMessageTheCaptainTypedIntoAWakeTurnHeldForTheWait() throws Exception {
+        WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
+        prompt(WAKE_TURN, WAKE);
+        ResponseEntity<String> held = stopWithoutWaiting(WAKE_TURN, "A worker is done.");
+
+        prompt(WAKE_TURN, QUESTION);
+        home.waitForWakes().heard(SESSION, new StreamPoll(UUID.randomUUID(), home.processes().ownId(), true, List.of(), false));
+        stop(WAKE_TURN, ANSWER);
 
         assertThat(held.getBody()).contains("\"decision\":\"block\"");
         assertThat(speech.heard()).containsExactly(ANSWER);

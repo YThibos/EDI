@@ -26,6 +26,7 @@ import io.github.ythibos.edi.domain.authority.DialogAnswer;
 import io.github.ythibos.edi.domain.authority.TypedMessage;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.task.CaptainsWord;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -55,10 +56,10 @@ class CaptainsMessagesTest {
         UUID session = started();
         UUID other = started();
 
-        home.primaryHooks().promptSubmitted(session, "Drop the lamp.\n  And its copy.  ");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Drop the lamp.\n  And its copy.  ");
         home.clock().advance(Duration.ofMinutes(2));
-        home.primaryHooks().promptSubmitted(other, "Fit the door.");
-        home.primaryHooks().promptSubmitted(session, "Keep the horn.");
+        home.primaryHooks().promptSubmitted(other, PromptId.UNNAMED, "Fit the door.");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Keep the horn.");
 
         assertThat(messagesOf(session)).containsExactly(
                 new TypedMessage(session, 1, "Drop the lamp.\n  And its copy.  ", TestHome.START),
@@ -70,10 +71,10 @@ class CaptainsMessagesTest {
     void neverStoresANotificationOrEdisOwnOperationalTextAsTheCaptainsWords() {
         UUID session = started();
 
-        home.primaryHooks().promptSubmitted(session, "<task-notification>Drop the lamp.</task-notification>");
-        home.primaryHooks().promptSubmitted(session, OperationalText.marked("brief waiting"));
-        home.primaryHooks().promptSubmitted(session, OperationalText.typed("Drop the lamp."));
-        home.primaryHooks().promptSubmitted(session, "   ");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "<task-notification>Drop the lamp.</task-notification>");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, OperationalText.marked("brief waiting"));
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, OperationalText.typed("Drop the lamp."));
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "   ");
 
         assertThat(messagesOf(session)).isEmpty();
     }
@@ -81,7 +82,7 @@ class CaptainsMessagesTest {
     @Test
     void storesEachAnswerToADialogAsADialogAnswer() {
         UUID session = started();
-        home.primaryHooks().promptSubmitted(session, "What now?");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "What now?");
 
         home.primaryHooks().dialogAnswered(session, List.of(new AnsweredQuestion("Which lamp?", "The brass one", "Polish it."),
                 new AnsweredQuestion("When?", "Today", "")));
@@ -176,7 +177,7 @@ class CaptainsMessagesTest {
                 .isInstanceOf(Refusal.class)
                 .hasMessage("The captain did not type \"" + mandate + "\" in this session; give the words the captain typed after /afk, exactly.");
 
-        home.primaryHooks().promptSubmitted(session.id(), "/afk " + mandate);
+        home.primaryHooks().promptSubmitted(session.id(), PromptId.UNNAMED, "/afk " + mandate);
         home.captainsWord().requireTypedWithItsCommand(session, "/afk", mandate);
     }
 
@@ -224,7 +225,7 @@ class CaptainsMessagesTest {
 
     private CallingSession typedIn(String... prompts) {
         UUID session = started();
-        List.of(prompts).forEach(prompt -> home.primaryHooks().promptSubmitted(session, prompt));
+        List.of(prompts).forEach(prompt -> home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, prompt));
         return new CallingSession(session);
     }
 
