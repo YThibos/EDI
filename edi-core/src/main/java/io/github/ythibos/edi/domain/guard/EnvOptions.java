@@ -3,7 +3,6 @@ package io.github.ythibos.edi.domain.guard;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 final class EnvOptions {
@@ -11,8 +10,6 @@ final class EnvOptions {
     private static final OptionGrammar GRAMMAR = new OptionGrammar("uCSa", "", Set.of("unset", "chdir", "split-string", "argv0"),
             Set.of("ignore-environment", "null", "block-signal", "default-signal", "ignore-signal", "list-signal-handling", "debug", "help", "version"));
     private static final String CLEARING_DASH = "-";
-    private static final String ESCAPED_SEPARATOR = "\\_";
-    private static final Pattern ESCAPE_THE_SHELL_READS_OTHERWISE = Pattern.compile("\\\\[^_$\"'\\\\#]");
 
     private final int nesting;
     private final Set<String> changed = new TreeSet<>();
@@ -84,16 +81,9 @@ final class EnvOptions {
                 unsets = true;
                 changed.add(option.value());
             }
-            case "S", "split-string" -> remaining = Stream.concat(splitWords(option.value()).stream(), remaining.stream()).toList();
+            case "S", "split-string" -> remaining = Stream.concat(EnvSplitString.wordsOf(option.value(), nesting + 1).stream(), remaining.stream()).toList();
             default -> {
             }
         }
-    }
-
-    private List<ShellWord> splitWords(String value) {
-        if (ESCAPE_THE_SHELL_READS_OTHERWISE.matcher(value).find()) {
-            throw new UnreadableCommand("The string env -S splits holds an escape the shell reads otherwise, so the guard cannot tell what env runs.");
-        }
-        return ShellParser.simpleCommandsIn(value.replace(ESCAPED_SEPARATOR, " "), nesting + 1).stream().flatMap(List::stream).toList();
     }
 }

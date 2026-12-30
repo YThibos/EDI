@@ -64,9 +64,17 @@ class EndToEndCommandsTest {
         "bash -c $'\\x67it push'",
         "eval $'\\147\\u0069t push'",
         "bash -c $'\\547it push origin HEAD'",
-        "bash -c $'\\x{67}it push'",
-        "bash -c $'\\x{fffffffffffffffffffff67}it push'",
         "env -S 'git' push",
+        "env -S 'git\\c lamp' push origin HEAD",
+        "env -S \"FOO='a\\'b' git push origin HEAD 'c'\"",
+        "env -S 'FOO=a;b git push origin HEAD'",
+        "env -S 'FOO=a&b git push origin HEAD'",
+        "env -S 'FOO=a|b git push origin HEAD'",
+        "env -S 'FOO=(a) git push origin HEAD'",
+        "env -S 'FOO=a>b git push origin HEAD'",
+        "env -S 'FOO=a\\tb git push origin HEAD'",
+        "env -S '\"git\" \"push\" #lamp' origin HEAD",
+        "env -S 'timeout\\_60' git push",
         "echo x | xargs -en git push",
         "echo x | xargs -ln git push",
         "echo x | xargs -iword git push origin word",
@@ -143,8 +151,7 @@ class EndToEndCommandsTest {
         "`command -v git` push",
         "=git push",
         "hash -d g=/usr/bin/git; ~g push",
-        "env -S '$TOOL push'",
-        "env -S '{git,push}'",
+        "env -S '${TOOL} push'",
         "timeout 60 /usr/bin/gi[t] push",
         "[[ -f lamp.txt ]] && {git,push}",
         "echo git push | xargs nohup",
@@ -219,6 +226,8 @@ class EndToEndCommandsTest {
         "find . -name '*.json' -print0 | xargs -d $'\\0' wc -l",
         "env -u MAVEN_OPTS LAMPS_PORT=0 ./gradlew run",
         "env -S 'java -jar' target/lamps.jar",
+        "env -S 'java -jar #git push' target/lamps.jar",
+        "env -S \"python3 -c 'print(1); print(2)'\"",
         "printf $'brass\\tlamp\\n' > lamps.tsv",
         "echo \"$GIT_ALLOW_PROTOCOL\"",
         "~/bin/lamps list",
@@ -236,7 +245,8 @@ class EndToEndCommandsTest {
     void leavesWhatItCannotReadToTheShellGuard() {
         ShellGuard shellGuard = new ShellGuard("edi", Set.of("main"));
 
-        assertThat(List.of("env -S 'git\\c' push origin HEAD", "env -S 'gh\\c' pr create", "eval $'gh\\0x' pr create"))
+        assertThat(List.of("env -S '$TOOL push'", "env -S 'git\\qpush'", "eval $'gh\\0x' pr create", "eval $'gh\\x{}x' pr create",
+                "bash -c $'\\x{67}it push'", "git $'\\commit' -m x", "git push origin $'main\\x{}'", "git push origin $'main\\u'"))
                 .allSatisfy(command -> assertThat(shellGuard.check(command, "Bash")).map(GuardRefusal::rule).contains(Rule.UNREADABLE_COMMAND));
     }
 

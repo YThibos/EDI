@@ -242,6 +242,8 @@ class ShellGuardTest {
         "git push origin main",
         "git push origin HEAD:main",
         "env -S 'git push origin main'",
+        "env -S \"FOO='a\\'b' git push origin main 'c'\"",
+        "env -S 'FOO=a;b git push origin main'",
         "eval $'\\x67it push origin main'",
         "eval $'\\547it push origin main'",
         "echo x | xargs -en git push origin main",
