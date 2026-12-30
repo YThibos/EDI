@@ -20,12 +20,12 @@ final class ActOpening {
     private static final String START_A_LATER_SLICE = ACT + "(?:start|plan|build)\\s+(?:the|a)\\s+" + A_LATER_SLICE;
     private static final String LEAVE_IT_FOR_A_LATER_SLICE = ACT + "leave\\s+[^.;:,\\n]{1,60}\\s(?:for|to)\\s+(?:the|a)\\s+" + A_LATER_SLICE;
     private static final String DECIDE_IT = "^\\s*(?:decide|settle)\\b";
-    private static final String SAY_WHICH_IT_IS = "^\\s*say\\s+(?:whether|which)\\b(?!.*\\b(?:reads?|looks?|feels?|clear|legible|readable)\\b)";
-    private static final String CHOOSE_BETWEEN_THEM = "^\\s*choose\\s+(?:between|whether|how|what|the\\s+wording)\\b"
-            + "(?!.*(?:\\b(?:and|then)\\s+(?:see|check|look|read|watch|confirm|compare|judge)\\b|[.;:]\\s+\\S))";
+    private static final String SAY_WHAT_SHOULD_BE = "^\\s*say\\s+(?:whether|which)\\b[^.;:,\\n]*\\b(?:should|(?:is|are)\\s+to)\\s+(?:stay|go|be|stand|remain|keep|say)\\b";
+    private static final String CHOOSE_AND_NO_MORE = "^\\s*choose\\s+(?:between|whether|the\\s+wording)\\b"
+            + "(?:(?!\\bmust\\b|\\b(?:and|then)\\s+(?:see|check|look|read|watch|confirm|compare|judge)\\b)[^.;:,\\n])*\\.?\\s*$";
 
     static final Pattern OF_AN_UPDATE = anyOf(RUN_THE_COMMAND, UPDATE_EDI);
-    static final Pattern OF_A_CHOICE = anyOf(DECIDE_IT, SAY_WHICH_IT_IS, CHOOSE_BETWEEN_THEM);
+    static final Pattern OF_A_CHOICE = anyOf(DECIDE_IT, SAY_WHAT_SHOULD_BE, CHOOSE_AND_NO_MORE);
     static final Pattern OF_A_STORY_PUSH = anyOf(PUSH_THE_STORY);
     static final Pattern OF_LATER_WORK = anyOf(A_LATER_SLICE_WILL, THE_WORK_MAY_START, START_A_LATER_SLICE, LEAVE_IT_FOR_A_LATER_SLICE);
 

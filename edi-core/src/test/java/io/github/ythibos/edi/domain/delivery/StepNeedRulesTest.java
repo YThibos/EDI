@@ -87,8 +87,9 @@ class StepNeedRulesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Choose between the two notices for the pier.", "Say whether the berth notice stays on the page.", "Settle the name of the new berth page.",
-            "Choose the wording of the berth notice.", "Decide which of the two berth pages stays."})
+    @ValueSource(strings = {"Choose between the two notices for the pier.", "Say whether the berth notice should stay on the page.", "Settle the name of the new berth page.",
+            "Choose the wording of the berth notice.", "Decide which of the two berth pages stays.",
+            "Say which of the two notices should stand on the page.", "Choose between the red and the blue notice."})
     void refusesAChoice(String act) {
         assertThat(gapsOf("Look (reads): " + act)).extracting(StepGap::breaks).containsExactly("asks for a choice, which is a decision and never a step");
     }
@@ -188,6 +189,14 @@ class StepNeedRulesTest {
             "Look (looks): Choose between the two views of the harbour and watch the map follow.",
             "Look (looks): See the map follow each of these acts:\n   - choose a ship with two berths;\n   - choose a berth without a ship.",
             "Look (reads): Say whether the berth notice reads well in French.",
+            "Look (reads): Say whether the French text is correct.",
+            "Look (own device): Say whether the title fits on one line.",
+            "Look (looks): Say whether the map is easy to follow.",
+            "Look (looks): Choose between the day and night view, the map must follow at once.",
+            "Look (looks): Choose what the map shows and the legend must follow.",
+            "Look (looks): Choose how the ships are sorted and the list must follow.",
+            "Look (looks): Say whether the menu stays in place while you scroll.",
+            "Look (looks): Say whether the map looks as it should.",
             "Look (looks): Press sync on a story and see it light up.",
             "Look (looks): See the last push of each story beside its name.",
             "Look (looks): See the badge say that the story is pushed.",
