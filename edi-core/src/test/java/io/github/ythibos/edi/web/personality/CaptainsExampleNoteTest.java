@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.domain.OperationalText;
 import io.github.ythibos.edi.domain.primary.PromptId;
+import io.github.ythibos.edi.testing.PromptShapes;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.web.hook.MessageNotePlace;
 
@@ -84,6 +85,13 @@ class CaptainsExampleNoteTest {
     void staysSilentOnANoticeOfABackgroundJobAndOnAnOperationalNote() {
         assertThat(note.lineFor(SESSION, "<task-notification>The lamp is fitted ;)</task-notification>")).isEmpty();
         assertThat(note.lineFor(SESSION, OperationalText.marked("A worker asks for you ;)"))).isEmpty();
+    }
+
+    @Test
+    void staysSilentOnASubagentsReportAnotherSessionsMessageAndAContinuationAfterAUsageLimit() {
+        assertThat(note.lineFor(SESSION, PromptShapes.SUBAGENT_REPORT + " ;)")).isEmpty();
+        assertThat(note.lineFor(SESSION, PromptShapes.ANOTHER_SESSIONS_MESSAGE + " ;)")).isEmpty();
+        assertThat(note.lineFor(SESSION, PromptShapes.USAGE_LIMIT_CONTINUATION + " ;)")).isEmpty();
     }
 
     @Test

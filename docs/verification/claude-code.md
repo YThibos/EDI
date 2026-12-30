@@ -297,3 +297,14 @@ A second run, with the hooks posting to a built core in a throwaway EDI home, co
 - A `Stop` hook that blocks, as EDI's does for a wait, headings or answers, continues the turn: in the primary's transcripts on this machine the next entry after a block carried the same `promptId` in 351 of 398 cases, the rest not read one by one, and no payload of the second `Stop` was recorded.
 - The reply after a shell command typed with `!` fires `Stop` without `UserPromptSubmit` (read from the transcripts of 16 to 30 December 2026); whether that `Stop` carries a new `prompt_id` was not verified, because the headless run has no terminal.
 - The documentation of Claude Code does not say that `UserPromptSubmit` runs for a monitor event; the behaviour is observed, and may change with a release.
+
+## Where a prompt came from, on 2.1.306 to 2.1.358
+
+Read on 30/12/2026 from the primary's session transcripts, which record a prompt's origin beside its text, from the core's store of the prompts its hook received, and from a recorded trial on 2.1.358; each fact names the releases it was recorded on, first and last, and not every release between them ([captains-word](../decisions/captains-word.md)).
+
+- On 2.1.358 the prompt hook's payload held `prompt`, `prompt_id`, `session_id`, `transcript_path`, `cwd`, `permission_mode` and `hook_event_name`, and nothing that names where the prompt came from, so a prompt's origin is read from its text.
+- A monitor's event was recorded from 2.1.312 to 2.1.358 as a `<task-notification>` whose summary opens `Monitor event`, with the core's own `EDI wake: N waiting.` line in `<event>` for a wake; on 2.1.358 the trial's expiry of a monitor was the same shape with an event opening `[Monitor expired`.
+- A monitor that ended was recorded from 2.1.312 to 2.1.355 with a summary opening `Monitor` and not `Monitor event`, and the words `stream ended` or `script failed`.
+- A background command was recorded from 2.1.306 to 2.1.358 with a summary opening `Background command`.
+- The final report of a subagent was recorded from 2.1.311 to 2.1.358 in the transcripts as a prompt of origin `peer`, shown there after the line `Another Claude session sent a message:`; the prompt the hook received opened with `<agent-message from=`, as the core's store holds it for five prompts from 17/11/2026 to 29/12/2026; every one of them is a subagent's report, and no message from another session was recorded, so that it opens with the same tag is not verified.
+- The prompt "Your claude.ai usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete." was recorded from 2.1.322 to 2.1.353 with the origin `auto-continuation`, which the hook's payload does not carry.
