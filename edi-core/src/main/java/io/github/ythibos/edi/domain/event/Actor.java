@@ -23,6 +23,10 @@ public record Actor(String name) {
         return new Actor("reviewer:" + validation.value());
     }
 
+    public static Actor endToEndSessionOf(ValidationId validation) {
+        return new Actor("end-to-end:" + validation.value());
+    }
+
     @Override
     public String toString() {
         return name;

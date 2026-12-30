@@ -25,9 +25,6 @@ import io.github.ythibos.edi.domain.worker.PaneState;
 @Service
 public class SuperviseReviewers {
 
-    static final String RESUME = OperationalText.typed("Continue the review from where you stopped, and report it with edi review report");
-    static final String SESSION_LOST = "the reviewer's session ended before it reported";
-
     private final ReviewerStore reviewers;
     private final ValidationStore validations;
     private final EndReview endReview;
@@ -58,7 +55,7 @@ public class SuperviseReviewers {
         if (!validation.isRunning()) {
             endReview.closeTheReviewer(reviewer);
         } else if (!sessionLives(reviewer)) {
-            endReview.failAsNotRun(reviewer, SESSION_LOST);
+            endReview.failAsNotRun(reviewer, sessionLost(reviewer));
         } else if (reviewer.isDueToResume(clock.now())) {
             resume(validation, reviewer);
         } else if (!reviewer.isParked()) {
@@ -70,14 +67,22 @@ public class SuperviseReviewers {
         return !reviewer.wasLaunchedBefore(boot.current()) && runtime.isRunning(reviewer.window());
     }
 
+    private static String sessionLost(Reviewer reviewer) {
+        return "the " + reviewer.kind().words() + "'s session ended before it reported";
+    }
+
     private void resume(Validation validation, Reviewer reviewer) {
         PaneState pane = runtime.peek(reviewer.window()).state();
         if (pane.acceptsALine()) {
-            runtime.press(reviewer.window(), Keystroke.line(RESUME));
+            runtime.press(reviewer.window(), Keystroke.line(carryOn(reviewer)));
         }
         if (pane.acceptsALine() || pane == PaneState.BUSY) {
             recordTheResume(validation, clock.now());
         }
+    }
+
+    private static String carryOn(Reviewer reviewer) {
+        return OperationalText.typed("Continue the " + reviewer.kind().work() + " from where you stopped, and report it with edi review report");
     }
 
     private void recordTheResume(Validation validation, Instant at) {

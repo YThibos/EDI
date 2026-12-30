@@ -4,6 +4,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalInt;
 
 import picocli.CommandLine;
@@ -71,8 +72,9 @@ public final class Edi implements Runnable {
 
     private static final String TOKEN_FILE = "EDI_TOKEN_FILE";
     private static final String WORKER = "EDI_WORKER";
+    private static final String ROLE = "EDI_ROLE";
     private static final String WORKER_ROLE = "worker";
-    private static final String REVIEWER_ROLE = "reviewer";
+    private static final Map<String, String> JUDGES_OF_A_VALIDATION = Map.of("reviewer", "a reviewer's", "end-to-end", "an end-to-end session's");
     private static final String WORKER_TOKEN_FILE = "access.worker-token-file";
     private static final String COMMAND_ARGUMENTS = "command.arguments";
     private static final String USER_HOME = "HOME";
@@ -211,14 +213,15 @@ public final class Edi implements Runnable {
     }
 
     private boolean runsInAWorkersWindow() {
-        return WORKER_ROLE.equals(environment.get("EDI_ROLE")) || REVIEWER_ROLE.equals(environment.get("EDI_ROLE")) || isSet(WORKER)
+        return WORKER_ROLE.equals(environment.get(ROLE)) || windowOfAJudge().isPresent() || isSet(WORKER)
                 || isSet("EDI_TASK_ID");
     }
 
     private String whoseWindow() {
-        if (REVIEWER_ROLE.equals(environment.get("EDI_ROLE"))) {
-            return "a reviewer's";
-        }
-        return isSet(WORKER) ? "worker " + environment.get(WORKER) + "'s" : "a worker's";
+        return windowOfAJudge().orElseGet(() -> isSet(WORKER) ? "worker " + environment.get(WORKER) + "'s" : "a worker's");
+    }
+
+    private Optional<String> windowOfAJudge() {
+        return Optional.ofNullable(environment.get(ROLE)).map(JUDGES_OF_A_VALIDATION::get);
     }
 }

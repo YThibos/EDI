@@ -19,6 +19,9 @@ public enum Rule {
             + " project change is a worker's, made in its own isolated copy."),
     CLAUDE_SETTINGS(RuleArea.GUARD, "A worker never writes its copy's Claude Code settings, which hold the hooks that guard it."),
     REVIEWER_READS_ONLY(RuleArea.GUARD, "A reviewer only reads: it writes no file, changes no repository and no forge, and fixes nothing it judges."),
+    END_TO_END_PUBLISHES_NOTHING(RuleArea.GUARD, "An end-to-end session runs the change and publishes nothing: no git command but a read, no forge"
+            + " client, no edi command but its report, no tool but its shell and file tools, and no file written outside its worktree and its"
+            + " validation's directory."),
     SECRET(RuleArea.GUARD, "Secret files and forge tokens are never read or printed (I-32)."),
     WORKER_IDENTITY(RuleArea.GUARD, "A worker never unsets or reassigns the variables that name it to the core."),
     UNLANDED_BRANCH_DELETION(RuleArea.GUARD, "The branch of a task still queued or in flight is never deleted."),
@@ -32,8 +35,9 @@ public enum Rule {
     TURN_END_WITH_WORK_PENDING(RuleArea.HOOK, "The primary's turn does not end while a wake or its own work is pending."),
     REPLY_WITHOUT_HEADINGS(RuleArea.HOOK, "A reply to three asks or more numbered in rising order stands under rendered headings, one per topic."),
     HOOK_NOT_TAKEN(RuleArea.HOOK, "A hook the core cannot take is reported to Claude Code, never dropped in silence."),
-    API_TOKEN(RuleArea.ACCESS, "Only the home token, a live worker's token, a reviewing reviewer's token or a console session reaches the core's API."),
-    REVIEWER_REACH(RuleArea.ACCESS, "A reviewer's token reaches only its own hooks and its review report."),
+    API_TOKEN(RuleArea.ACCESS, "Only the home token, a live worker's token, a reviewing reviewer's or end-to-end session's token or a console"
+            + " session reaches the core's API."),
+    REVIEWER_REACH(RuleArea.ACCESS, "A reviewer's or an end-to-end session's token reaches only its own hooks and its report."),
     CONSOLE_HEADER(RuleArea.ACCESS, "The console changes state only with its own header, so no other page submits as the captain."),
     LOOPBACK_HOST(RuleArea.ACCESS, "The core answers only requests addressed to its own loopback host."),
     CALLER_ROLE(RuleArea.ACCESS, "Each command runs only under the role it belongs to: the primary, a worker or the captain."),
@@ -85,7 +89,8 @@ public enum Rule {
     VALIDATED_BY_EDI(RuleArea.DELIVERY, "edi validate runs only on a project validated of record or in shadow, never on one no-mistakes validates."),
     VALIDATION_LINEAGE(RuleArea.DELIVERY, "A validation runs on a head that shares history with its target branch and keeps every commit the validation"
             + " before it on its task validated."),
-    REVIEW_REPORT(RuleArea.DELIVERY, "A review is reported once, by the reviewer of a running review, as findings that each name a severity, a"
+    REVIEW_REPORT(RuleArea.DELIVERY, "A review or an end-to-end run is reported once, by its own session while it runs, as findings that each name a"
+            + " severity, a"
             + " description and an action."),
     VALIDATION_ANSWER(RuleArea.DELIVERY, "A finding of a validation of record is answered once by its task's worker, as fixed after a commit on top"
             + " or dismissed with a reason, never an ask-captain finding dismissed, and the next validation starts only once every fix finding is"

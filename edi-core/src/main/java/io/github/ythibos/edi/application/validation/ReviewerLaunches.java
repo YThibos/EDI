@@ -6,10 +6,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,13 +42,14 @@ import io.github.ythibos.edi.domain.OperationalText;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
+import io.github.ythibos.edi.domain.validation.EndToEndBrief;
 import io.github.ythibos.edi.domain.validation.KeyedFinding;
 import io.github.ythibos.edi.domain.validation.ReviewBrief;
 import io.github.ythibos.edi.domain.validation.ReviewHistory;
 import io.github.ythibos.edi.domain.validation.ReviewRules;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.ReviewerKind;
 import io.github.ythibos.edi.domain.validation.Validation;
-import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerWindow;
 
@@ -53,7 +57,8 @@ import io.github.ythibos.edi.domain.worker.WorkerWindow;
 public class ReviewerLaunches {
 
     private static final Logger LOG = LoggerFactory.getLogger(ReviewerLaunches.class);
-    private static final String BRIEF_FILE = "review.md";
+    private static final Comparator<AwaitedReviewer> IN_TURN = Comparator
+            .<AwaitedReviewer>comparingLong(awaited -> awaited.validation().id().value()).thenComparing(AwaitedReviewer::kind);
 
     private final ValidationStore validations;
     private final ReviewerStore reviewers;
@@ -101,7 +106,7 @@ public class ReviewerLaunches {
         if (aReviewerIsReviewing() || aWorkerStandsOnTheUsageLimit()) {
             return Optional.empty();
         }
-        return nextAwaitingItsReviewer().flatMap(this::launchedOrRefused);
+        return nextInTurn().flatMap(this::launchedOrRefused);
     }
 
     private boolean aReviewerIsReviewing() {
@@ -114,34 +119,47 @@ public class ReviewerLaunches {
                 .anyMatch(park -> park != null && park.limit().holdsAt(now));
     }
 
-    private Optional<Validation> nextAwaitingItsReviewer() {
-        return transaction.execute(_ -> reviewers.awaitingTheirReviewer().stream().findFirst().map(validations::get));
+    private Optional<AwaitedReviewer> nextInTurn() {
+        return transaction.execute(_ -> Stream.concat(awaitingAReader(), awaitingAnEndToEndSession()).min(IN_TURN));
     }
 
-    private Optional<Reviewer> launchedOrRefused(Validation validation) {
+    private Stream<AwaitedReviewer> awaitingAReader() {
+        return reviewers.awaitingTheirReviewer().stream().map(validations::get)
+                .map(validation -> new AwaitedReviewer(validation, ReviewerKind.READER));
+    }
+
+    private Stream<AwaitedReviewer> awaitingAnEndToEndSession() {
+        return validations.verifying().stream().map(validations::get)
+                .filter(validation -> validation.verify().awaitsItsEndToEndSession())
+                .filter(validation -> reviewers.latestOf(validation.id(), ReviewerKind.END_TO_END).isEmpty())
+                .map(validation -> new AwaitedReviewer(validation, ReviewerKind.END_TO_END));
+    }
+
+    private Optional<Reviewer> launchedOrRefused(AwaitedReviewer awaited) {
         try {
-            return Optional.of(launched(validation));
+            return Optional.of(launched(awaited));
         } catch (RuntimeException refused) {
-            LOG.warn("No reviewer could start for {}: {}", validation.id(), refused.getMessage());
-            endReview.reviewCouldNotRun(validation.id(), refused.getMessage());
+            LOG.warn("No {} could start for {}: {}", awaited.kind().words(), awaited.validation().id(), refused.getMessage());
+            endReview.couldNotRun(awaited.validation().id(), awaited.kind(), refused.getMessage());
             return Optional.empty();
         }
     }
 
-    private Reviewer launched(Validation validation) {
+    private Reviewer launched(AwaitedReviewer awaited) {
+        Validation validation = awaited.validation();
         ProjectEntry project = transaction.execute(_ -> context.of(validation.task())).project();
         Login login = machine.claudeLogins().named(project.login());
         runtime.requireReady(login);
         Path worktree = worktrees.pinnedAtTheHeadOf(validation);
-        ReviewRules rules = rulesAtTheHeadOf(project.projectClone(), validation);
-        Path brief = writtenBrief(validation, new ReviewBrief(validation, reviewScopes.pathsIn(worktree, validation), rules,
-                answersToJudgeBefore(validation)));
-        Path stateDirectory = home.reviewerState(validation.id());
+        ReviewRules rules = awaited.runsTheChange() ? ReviewRules.NONE : rulesAtTheHeadOf(project.projectClone(), validation);
+        Path brief = writtenBrief(awaited, awaited.runsTheChange() ? endToEndBrief(validation, project.projectClone())
+                : reviewBrief(validation, worktree, rules));
+        Path stateDirectory = awaited.runsTheChange() ? home.endToEndState(validation.id()) : home.reviewerState(validation.id());
         UUID session = UUID.randomUUID();
         return tokens.launchedWithATokenIn(stateDirectory, token -> {
-            WorkerWindow window = runtime.launch(launchOf(validation, session, login, worktree, project, brief, stateDirectory, token));
-            return transaction.execute(_ -> recorded(validation, Reviewer.launched(validation, session, login.name(), window, clock.now(), boot.current(),
-                    rules), token));
+            WorkerWindow window = runtime.launch(launchOf(awaited, session, login, worktree, project, brief, stateDirectory, token));
+            return transaction.execute(_ -> recorded(validation, Reviewer.launched(validation, awaited.kind(), session, login.name(), window,
+                    clock.now(), boot.current(), rules), token));
         });
     }
 
@@ -151,6 +169,15 @@ public class ReviewerLaunches {
                 .orElse(ReviewRules.NONE);
     }
 
+    private String reviewBrief(Validation validation, Path worktree, ReviewRules rules) {
+        return new ReviewBrief(validation, reviewScopes.pathsIn(worktree, validation), rules, answersToJudgeBefore(validation)).text();
+    }
+
+    private String endToEndBrief(Validation validation, Path clone) {
+        return new EndToEndBrief(validation, git.pathsChangedBetween(clone, validation.baseCommit(), validation.head()),
+                answersToJudgeBefore(validation), directoryOf(validation).toString()).text();
+    }
+
     private List<KeyedFinding> answersToJudgeBefore(Validation validation) {
         if (!validation.isOfRecord()) {
             return List.of();
@@ -158,38 +185,57 @@ public class ReviewerLaunches {
         return transaction.execute(_ -> ReviewHistory.before(validation.id(), validations.of(validation.task()))).answersToJudge();
     }
 
-    private Path writtenBrief(Validation validation, ReviewBrief brief) {
-        Path file = workersRoot.validationDirectory(validation.task(), validation.id()).resolve(BRIEF_FILE);
+    private Path directoryOf(Validation validation) {
+        return workersRoot.validationDirectory(validation.task(), validation.id());
+    }
+
+    private Path writtenBrief(AwaitedReviewer awaited, String brief) {
+        Path file = directoryOf(awaited.validation()).resolve(awaited.kind().word() + ".md");
         try {
             Files.createDirectories(file.getParent());
-            return Files.writeString(file, brief.text(), StandardCharsets.UTF_8);
+            return Files.writeString(file, brief, StandardCharsets.UTF_8);
         } catch (IOException unwritable) {
             throw new UncheckedIOException(unwritable);
         }
     }
 
-    private Launch launchOf(Validation validation, UUID session, Login login, Path worktree, ProjectEntry project, Path brief, Path stateDirectory,
+    private Launch launchOf(AwaitedReviewer awaited, UUID session, Login login, Path worktree, ProjectEntry project, Path brief, Path stateDirectory,
             IssuedToken token) {
         WorkerSettings settings = machine.workers();
-        Map<String, String> environment = Map.of(
+        return new Launch(awaited.validation().task(), awaited.kind().launch(), session, pipelineRoute(settings), login, worktree,
+                project.projectClone(), brief.getParent(), stateDirectory, environmentOf(awaited, stateDirectory, token), settings.disallowedTools(),
+                settings.permissionMode(), firstPromptNaming(awaited, brief));
+    }
+
+    private Map<String, String> environmentOf(AwaitedReviewer awaited, Path stateDirectory, IssuedToken token) {
+        Map<String, String> environment = new HashMap<>(Map.of(
                 "EDI_HOME", home.root().toString(),
-                "EDI_ROLE", "reviewer",
-                "EDI_TOKEN_FILE", token.file().toString());
-        return new Launch(validation.task(), LaunchKind.REVIEW, session, pipelineRoute(settings), login, worktree, project.projectClone(),
-                brief.getParent(), stateDirectory, environment, settings.disallowedTools(), settings.permissionMode(), firstPromptNaming(brief));
+                "EDI_ROLE", awaited.kind().role(),
+                "EDI_TOKEN_FILE", token.file().toString()));
+        if (awaited.runsTheChange()) {
+            environment.putAll(NothingToPublishWith.environmentIn(stateDirectory));
+        }
+        return environment;
     }
 
     private Route pipelineRoute(WorkerSettings settings) {
         return rulesFile.validatedAgainst(settings.models()).pipelineAgent().route();
     }
 
-    private static String firstPromptNaming(Path brief) {
-        return OperationalText.marked("review waiting: read " + brief + " and follow it");
+    private static String firstPromptNaming(AwaitedReviewer awaited, Path brief) {
+        return OperationalText.marked(awaited.kind().work() + " waiting: read " + brief + " and follow it");
     }
 
     private Reviewer recorded(Validation validation, Reviewer launched, IssuedToken token) {
         reviewers.insert(launched, token.digest());
         events.record(new ReviewerLaunched(validation, launched), Actor.CORE, launched.launchedAt());
         return launched;
+    }
+
+    private record AwaitedReviewer(Validation validation, ReviewerKind kind) {
+
+        boolean runsTheChange() {
+            return kind.runsTheChange();
+        }
     }
 }

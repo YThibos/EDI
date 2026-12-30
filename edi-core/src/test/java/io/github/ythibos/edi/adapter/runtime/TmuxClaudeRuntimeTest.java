@@ -165,6 +165,26 @@ class TmuxClaudeRuntimeTest {
     }
 
     @Test
+    void launchesAnEndToEndSessionWithOnlyTheToolsItsGuardJudgesAndSendsEachConnectorCallToTheGuard() throws IOException {
+        try (PrivateTmuxServer server = PrivateTmuxServer.started(processes)) {
+            TmuxClaudeRuntime runtime = server.runtime(claudeCodesHome, directory.resolve("claude").toString(), mise());
+
+            WorkerWindow window = runtime.launch(launch(UUID.randomUUID(), List.of("WebSearch"), LaunchKind.END_TO_END));
+
+            List<String> arguments = List.of(Files.readString(awaitFile(home.root().resolve("claude-was-started.arguments"))).split("\0"));
+            assertThat(arguments).startsWith("--tools", "Bash,Monitor,Read,Glob,Write,Edit,NotebookEdit,TaskOutput,TaskStop", "--disallowedTools", "WebSearch")
+                    .containsSequence("--name", "fit-lamp-end-to-end")
+                    .containsSequence("--append-system-prompt", resource("claude/end-to-end/system-prompt.md"));
+            JsonNode written = new JsonMapper().readTree(Files.readString(home.root().resolve("state/workers/fit-lamp-1/claude-settings.json")));
+            assertThat(written.path("attribution")).hasToString("{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false}");
+            assertThat(written.path("hooks").propertyNames()).containsExactlyInAnyOrder("SessionStart", "UserPromptSubmit", "PreToolUse", "Stop", "StopFailure");
+            assertThat("mcp__github__create_pull_request").matches(written.path("hooks").path("PreToolUse").get(0).path("matcher").asString());
+
+            runtime.close(window);
+        }
+    }
+
+    @Test
     void startsAWorkerOfTheDefaultLoginInClaudeCodesOwnDirectoryWhateverDirectoryItsTmuxServerCarries() throws IOException {
         try (PrivateTmuxServer server = PrivateTmuxServer.startedWith(processes, Map.of("CLAUDE_CONFIG_DIR", "/the/servers/login"))) {
             TmuxClaudeRuntime runtime = server.runtime(claudeCodesHome, directory.resolve("claude").toString(), mise());

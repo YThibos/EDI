@@ -36,7 +36,7 @@ class ValidationTest {
 
     @Test
     void runsOnlyTheCommandsWhoseExitIsNotRecorded() {
-        ValidationStage verify = ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
+        ValidationStage verify = ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK), false)
                 .withEvidence(QUICK_CHECKS.startedAt(START).exitedWith(0, START.plusSeconds(200)))
                 .withEvidence(PUBLISH_CHECK.startedAt(START.plusSeconds(200)));
 
@@ -46,7 +46,7 @@ class ValidationTest {
 
     @Test
     void startsItsPublishStageOnceEveryCommandExitedCleanlyThenReadsItsChecksAndPassesOnceTheRequestIsReadyForReview() {
-        Validation validation = validationWith(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
+        Validation validation = validationWith(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK), false)
                 .withEvidence(QUICK_CHECKS.startedAt(START).exitedWith(0, START.plusSeconds(200)))
                 .withEvidence(PUBLISH_CHECK.startedAt(START).exitedWith(0, START.plusSeconds(1))));
 
@@ -70,7 +70,7 @@ class ValidationTest {
     @Test
     void failsOnAFailingCheckOrAConflictWithAFixFindingThatTheNextHeadAnswersRatherThanTheWorker() {
         MergeRequestAddress request = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 7);
-        Validation validation = validationWith(ValidationStage.verifying(List.of(PUBLISH_CHECK))
+        Validation validation = validationWith(ValidationStage.verifying(List.of(PUBLISH_CHECK), false)
                 .withEvidence(PUBLISH_CHECK.startedAt(START).exitedWith(0, START.plusSeconds(1))));
         Validation verified = validation.withStage(validation.verify().finished()).afterAStageFinished();
         Validation published = verified.withStage(verified.publish().published()).afterAStageFinished();
@@ -95,7 +95,7 @@ class ValidationTest {
 
     @Test
     void passesWithoutAPublishStageOnceEveryCommandExitedCleanlyWhenItPublishesNothing() {
-        Validation validation = validationWith(ValidationStage.verifying(List.of(PUBLISH_CHECK))
+        Validation validation = validationWith(ValidationStage.verifying(List.of(PUBLISH_CHECK), false)
                 .withEvidence(PUBLISH_CHECK.startedAt(START).exitedWith(0, START.plusSeconds(1))), false);
 
         Validation verified = validation.withStage(validation.verify().finished()).afterAStageFinished();
@@ -106,7 +106,7 @@ class ValidationTest {
 
     @Test
     void failsWithANoteNamingTheCauseWhenItsPublicationIsRefused() {
-        Validation validation = validationWith(ValidationStage.verifying(List.of(PUBLISH_CHECK))
+        Validation validation = validationWith(ValidationStage.verifying(List.of(PUBLISH_CHECK), false)
                 .withEvidence(PUBLISH_CHECK.startedAt(START).exitedWith(0, START.plusSeconds(1))));
         Validation verified = validation.withStage(validation.verify().finished()).afterAStageFinished();
 
@@ -122,7 +122,7 @@ class ValidationTest {
 
     @Test
     void refusesAnAnswerToARefusedPublicationNamingWhatClearsIt() {
-        Validation validation = validationWith(ValidationStage.verifying(List.of(PUBLISH_CHECK))
+        Validation validation = validationWith(ValidationStage.verifying(List.of(PUBLISH_CHECK), false)
                 .withEvidence(PUBLISH_CHECK.startedAt(START).exitedWith(0, START.plusSeconds(1))));
         Validation verified = validation.withStage(validation.verify().finished()).afterAStageFinished();
         Validation refused = verified.withStage(verified.publish().refused("line 3 of the description is an attribution line.")).afterAStageFinished();
@@ -134,7 +134,7 @@ class ValidationTest {
 
     @Test
     void failsWithAFindingForTheWorkerToFixForEachCommandThatFailedOrDidNotFinish() {
-        Validation validation = validationWith(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))
+        Validation validation = validationWith(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK), false)
                 .withEvidence(QUICK_CHECKS.startedAt(START).exitedWith(1, START.plusSeconds(200)))
                 .withEvidence(PUBLISH_CHECK.startedAt(START)));
 
@@ -150,7 +150,7 @@ class ValidationTest {
 
     @Test
     void namesEveryCommitAHeadWouldDropFromTheOneValidatedBeforeIt() {
-        Validation previous = validationWith(ValidationStage.verifying(List.of()));
+        Validation previous = validationWith(ValidationStage.verifying(List.of(), false));
         DroppedCommits dropped = new DroppedCommits(previous, "3333333333333333", List.of(
                 new BranchCommit("4444444444444444", "HRN-3 Fit the lamp", false), new BranchCommit("5555555555555555", "HRN-3 Polish the brass", false)));
 
@@ -167,7 +167,7 @@ class ValidationTest {
 
     @Test
     void holdsTheRequestBackAsTheRunOfRecordUntilItPassedAtTheRequestsHead() {
-        Validation running = validationWith(ValidationStage.verifying(List.of()), false);
+        Validation running = validationWith(ValidationStage.verifying(List.of(), false), false);
         Validation failed = running.withStage(running.verify().couldNotRun("the core stopped")).afterAStageFinished();
         Validation passed = running.withStage(running.verify().finished()).afterAStageFinished();
 
@@ -181,7 +181,7 @@ class ValidationTest {
 
     @Test
     void letsTheReadyGuardThroughOnlyWithItsPassAtTheDeliveredHead() {
-        Validation running = validationWith(ValidationStage.verifying(List.of()), false);
+        Validation running = validationWith(ValidationStage.verifying(List.of(), false), false);
         Validation passed = running.withStage(running.verify().finished()).afterAStageFinished();
 
         assertThat(requestAt("2222").asTheForgeShowsIt(running.whatHoldsTheReview(requestAt("2222"))).heldByItsRun())
@@ -227,7 +227,7 @@ class ValidationTest {
 
     private static Validation validationIn(ValidationOutcome outcome) {
         return new Validation(new ValidationId(7), new TaskId("fit-lamp"), "2222", new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."),
-                ValidationRole.RECORD, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of())), outcome,
+                ValidationRole.RECORD, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of(), false)), outcome,
                 START);
     }
 }
