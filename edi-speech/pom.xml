@@ -193,6 +193,7 @@
                                     <includeArtifactIds>onnxruntime_gpu</includeArtifactIds>
                                     <includes>ThirdPartyNotices.txt</includes>
                                     <outputDirectory>${project.build.directory}/licences/onnxruntime</outputDirectory>
+                                    <markersDirectory>${project.build.directory}/dependency-maven-plugin-markers/onnxruntime-notices</markersDirectory>
                                 </configuration>
                             </execution>
                         </executions>
