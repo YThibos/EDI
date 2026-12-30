@@ -89,9 +89,9 @@ final class CaptainFacingStrings {
     private static List<String> fleetInEveryView(Path directory) throws IOException {
         FleetSnapshot fleet = fleetIn(directory).fleetSnapshot().snapshot();
         List<String> views = new ArrayList<>(presences().stream().map(presence -> PresenterFixtures.captainReportPresenter().text(new CaptainReport(fleet,
-                ReportWidth.standard(), presence, new UnreadableCalendar(NOW, "Outlook did not answer."), null))).toList());
+                ReportWidth.standard(), presence, new UnreadableCalendar(NOW, "Outlook did not answer."), null, null))).toList());
         views.add(PresenterFixtures.captainReportPresenter().text(new CaptainReport(fleet, ReportWidth.standard(),
-                Presence.presentSince(TestHome.START), null, null)));
+                Presence.presentSince(TestHome.START), null, null, null)));
         views.add(JSON.writeValueAsString(PresenterFixtures.sitrepConsolePresenter().present(fleet, NOW, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT,
                 Presence.presentSince(NOW).demo(NOW, NOW.plus(Duration.ofHours(1))), SpeechState.off(NOW), _ -> Map.of(), _ -> Map.of())));
         return views;
