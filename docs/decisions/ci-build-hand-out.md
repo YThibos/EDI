@@ -44,11 +44,13 @@ CI hands out one file per push to `main`, the artifact `edi-linux-x64`, holding 
 The commit's own CI run already proved the build with the full test suite and the native smoke test, so installing what it built saves the machine its longest wait without testing less.
 GitHub's own record ties the artifact to the repository, the run and the commit, and the digest the runner recorded at upload ties the bytes installed to it, so neither a changed file nor a build of another commit, workflow or fork is installed, with no service beyond GitHub.
 Gathering files by name keeps everything else in the workspace out of the hand-out, and the scans before the upload leave the deny-list as the only part that waits for a job holding a secret.
+The job that builds the files holds no secret, as EDI-494 requires, so the deny-list scan runs in a job of its own after the upload, and the build is handed out under its own name only once that scan cleared it.
 Leaving the JVM tests to the JVM job removes the duplicate run that made up about 8 minutes of the native job.
 
 ## Alternatives rejected
 
 - An artifact attestation through `actions/attest`, checked with `gh attestation verify` - a signature the machine checks itself, but it adds Sigstore's public-good instance, its public log and its trust root, and the `id-token` and `attestations` permissions; the captain chose GitHub's record alone, which works wherever GitHub does.
+- Scanning with the deny-list in the build job before any upload - no build would be public before the deny-list scan, but the job that builds the files would hold a secret, which EDI-494 rules out.
 - A GitHub Release per commit - downloads without signing in, but needs `contents: write` in the job and keeps every build until someone deletes it.
 - Skipping the speech program when it did not change - saves 2 to 4 minutes, where the download saves the whole build.
 - Leaving out ONNX Runtime's CUDA provider, 290 MB of the 470 MB - the install would need a second source for it, while its MIT licence allows handing it out.
