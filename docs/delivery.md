@@ -32,7 +32,7 @@ The reviewer's findings reach the worker as one inbox message.
 
 A validation of record is the task's pipeline run: starting one on a delivered or ready task makes it changing again, because its head is validated again, a done is refused while it runs, and the request reads as ready for review only once it passed at the request's head ([task-lifecycle](decisions/task-lifecycle.md)).
 The worker is told in its inbox when its validation passed, after EDI marked the request ready, and then reports done.
-A validation left in shadow before every project moved to EDI stays readable in `edi validation status`, and moves no stage.
+A shadow validation in the store stays readable in `edi validation status`, and moves no stage.
 
 Each validation first checks that the head holds its target branch, and when it does not, tells the worker once per move of the target to merge it with a merge commit, never a rebase ([validation-fix-loop](decisions/validation-fix-loop.md)).
 The worker fixes each finding with a commit on top and answers it, or dismisses it with a reason the next review round reads; a finding raised again after its dismissal goes to the captain.

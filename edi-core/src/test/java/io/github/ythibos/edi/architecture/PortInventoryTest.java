@@ -15,7 +15,7 @@ class PortInventoryTest {
 
     @Test
     @DisplayName("AT-45 the core declares exactly the six ports of its architecture")
-    void theCoreDeclaresExactlyTheSevenPortsOfItsArchitecture() {
+    void theCoreDeclaresExactlyTheSixPortsOfItsArchitecture() {
         var ports = new ClassFileImporter()
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
                 .withImportOption(new HandWrittenClasses())

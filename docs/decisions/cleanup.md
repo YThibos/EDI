@@ -5,7 +5,7 @@
 ## Context
 
 Cleanup refuses while any commit or file is not provably landed, and only the captain's explicit word discards (I-12).
-An external pipeline rebuilt or rebased commits, and the forge squash-merges, so ancestry alone would call landed work unlanded.
+A rebased or rebuilt commit has another id, and the forge squash-merges, so ancestry alone would call landed work unlanded.
 A squash matches no commit of a branch with several by patch, and once the base changes the same lines again its content no longer matches either.
 A scout is cleaned up only once its report exists and its done passed, and its nested repositories go first.
 At cleanup EDI records the task's cost, the workers' transcript usage plus the pipeline's spend, and never routes by it (I-17).
@@ -33,7 +33,7 @@ Dropping a task and discarding work share the same retirement steps on the capta
 A discard, or a drop with its work, whose word is the answer that chose a follow-up task for the commits after a merged head is refused until the branch of a task dispatched since that decision holds them on the forge, by patch or by content (`FollowUpCarriage`, in the retirement step both share), and the refusal names what is missing, so nothing is lost by the order the two tasks are handled in.
 A merge the card named carries no patch of its own, so only a follow-up branch holding the copy's content carries it (`FollowUpBranch`).
 That answer discards only what the card named, the commits after the merged head, so the discard is also refused while the copy holds an uncommitted path or a nested repository, which needs the captain's own word.
-`edi task recount-costs --since <date>` recounts the pipeline's spend of every task cost counted since that day (`RecountTaskCosts`): it sums again the tokens the task's reviewers of record reported (`PipelineReadings`), keeps what the workers spent and when the cost was counted, and saves each cost it changes with `TaskCostRecounted`, the cost before and after; a task with no reviewer of record, such as one validated by the external pipeline before every project moved to EDI, keeps the recorded spend.
+`edi task recount-costs --since <date>` recounts the pipeline's spend of every task cost counted since that day (`RecountTaskCosts`): it sums again the tokens the task's reviewers of record reported (`PipelineReadings`), keeps what the workers spent and when the cost was counted, and saves each cost it changes with `TaskCostRecounted`, the cost before and after; a task with no reviewer of record keeps the recorded spend.
 
 ## Why
 

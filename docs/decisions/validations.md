@@ -4,8 +4,8 @@
 
 ## Context
 
-An external pipeline validated every ship's change before it reached its merge request, and EDI only observed its runs.
-The plan in `docs/research/EDI-105-validation-pipeline.md` brought that pipeline into EDI's own code in slices, kept the external pipeline validating every change until the last slice cut a project over, so the new pipeline never validated the code replacing it in the same run, and then removed it.
+Every ship's change is validated before it reaches its merge request, and a pipeline that validates the code replacing it in the same run proves nothing about that code.
+The plan in `docs/research/EDI-105-validation-pipeline.md` builds the validation into EDI's own code in slices, each validated by a pipeline it does not change.
 Its first slice needs a record a later stage, a stop of the core and the captain can all read back, and the first stage that needs no agent: running the project's own checks.
 
 ## Decision
@@ -15,7 +15,7 @@ A stage keeps a `CommandEvidence` per command, with its exit, duration and log p
 `V42__validations_are_recorded.sql` adds `validation`, `validation_stage`, `validation_evidence` and `validation_finding`, and `ValidationStore` saves and reads them.
 The events `ValidationStarted`, `StageFinished`, `FindingsRaised`, `FindingsAnswered`, `ValidationPassed` and `ValidationFailed` carry the task, so the task's timeline shows them; they wake nobody (`WakeRule`).
 Every registered project is validated by EDI: a registry entry's `quickChecks` names its fast checks, and its `validation` key, when it is written at all, may only say `edi`.
-Any other value is refused under `core.configuration-valid`, naming the project and the line to change (`RegisteredProject.requireValidationByEdi`), when the registry is read and at `edi-core check-start`, so an update on a machine whose registry still names another validation refuses before it replaces the installed build ([isolated-copies](isolated-copies.md)).
+Any other value is refused under `core.configuration-valid`, naming the project and the line to change (`RegisteredProject.requireValidationByEdi`), when the registry is read and at `edi-core check-start`, so an update on a machine whose registry still names another validation refuses before it replaces the installed build, while a registry the check cannot read is left to the core ([isolated-copies](isolated-copies.md)).
 `edi validate`, from a worker, validates its copy's head.
 `edi validation status <task>` prints a task's validations with their stages, evidence and findings (`TaskValidationsText`).
 A validation's target is the request's target branch, the task's base or the branch it is stacked on (`Delivery.target`), and its base commit is the head's common ancestor with that branch on the origin.
@@ -26,13 +26,13 @@ The plan's wording, the native quick build "when `NativeImageInput` says the cha
 `PinnedWorktrees` keeps the pinned worktree while a running stage reads it, Review or Verify, so the reviewer judges the same commit in it ([validation-reviewer](validation-reviewer.md)), and a validation superseded before it resumes goes through the queue once more, so its worktree is discarded.
 `ValidationQueue` runs one Verify at a time on the machine, on its own virtual thread, and `SupervisionRound` hands it every running validation whose Verify stage still runs in every round, so after a core start a stage a stop cut short runs again only the commands without a recorded exit.
 A validation settles once every stage has finished, Verify and the reviewer's Review ([validation-reviewer](validation-reviewer.md)), a validation of record's BaseSync before them, and, on a validation of a `draft-review` ship of a project with a forge, Publish, which starts once every other stage passed ([validation-publish](validation-publish.md)), then Checks, which starts once Publish passed ([validation-checks](validation-checks.md)), and fails when any stage failed; a validation of record also carries its review round and scope, and its findings take the worker's answers ([validation-fix-loop](validation-fix-loop.md)).
-Every validation `edi validate` starts is of record (`ValidationRole.RECORD`); the role column keeps `shadow` readable for the shadow validations stored before the cut-over, which only ever recorded, and a stage resumed from one of them still publishes nothing and reads no checks.
+Every validation `edi validate` starts is of record (`ValidationRole.RECORD`); the role column still reads `shadow` for a shadow validation in the store, which only records, so a stage resumed from one publishes nothing and reads no checks.
 A validation of record is the task's pipeline run for the stored stage ([task-lifecycle](task-lifecycle.md)): its start moves a DELIVERED or READY task to CHANGING because its head is validated again (`ChangeCause.HEAD_VALIDATED_AGAIN`), the done is refused while it runs, and the READY guard reads it as passed only at the request's head (`RunsOfRecord`, `Validation.stillChanges`).
-Before a `draft-review` ship's first validation of record, its run of record is `NoValidationYet`, which reads as not passed: READY waits for a validation of the request's head, and the done is refused with "no validation of record has passed yet: run `edi validate`", so neither a task in flight when its project moved to EDI's validation nor a request opened by hand reaches READY without EDI's pass.
+Before a `draft-review` ship's first validation of record, its run of record is `NoValidationYet`, which reads as not passed: READY waits for a validation of the request's head, and the done is refused with "no validation of record has passed yet: run `edi validate`", so neither a request opened without a validation of EDI's nor one opened by hand reaches READY without EDI's pass.
 The resume handover, `edi task show`, the worker detail, the request chip of the task links and the sitrep's activity read the run of record too, and each takes its words from it (`RunOfRecord`): the validation's number, whether it runs, passed or failed and its stages at work or failing, such as "validation Review and Verify" in the sitrep, or that no validation has run yet.
 The brief gives `edi validate` ([worker-brief](worker-brief.md)), and a worker waiting on its running validation is never stale ([supervision](supervision.md)).
 When a validation of record passes, its worker is told in its inbox, after the ready mark when it published, so it knows its done is due (`PassedMessage`, `ValidationToTheWorker`).
-The runs the external pipeline left in the store's `pipeline_run` table stay where they are, and nothing reads them; a task's costs already recorded in `task_cost` stay readable.
+The store's `pipeline_run` table stays, and nothing reads it; a task's costs already recorded in `task_cost` stay readable.
 
 ## Why
 
@@ -69,7 +69,7 @@ The native quick build runs on every head because the blind spot of a judgement 
 
 ## When to revisit
 
-When a validation of record proves weaker than the external pipeline it replaced, when a project needs a validation EDI cannot give, or when a project's native quick builds per head cost more than its machine can give.
+When a validation of record proves weaker than the captain's review needs, when a project needs a validation EDI cannot give, or when a project's native quick builds per head cost more than its machine can give.
 
 ## How we got here
 

@@ -4,9 +4,8 @@
 
 ## Context
 
-An external validation pipeline used to rebase the branch onto its base in a step of its own, rewriting the worker's commits.
-A run that failed after its own rebase refused every later run on that branch as work at risk of being lost; on 27/10/2026 two ships were stuck that way at once.
-Its CI step waited for the forge's CI and rebased the branch when the base moved into a conflict with it, and on a project whose CI does not run it only ever waited.
+Rebasing a branch onto its base rewrites the worker's commits, and a validation that fails after its own rebase leaves the branch where the next validation refuses it as work at risk of being lost; on 27/10/2026 two ships were stuck that way at once.
+A validation that waits for the forge's CI on a project whose CI does not run only ever waits.
 
 ## Decision
 
@@ -14,8 +13,8 @@ EDI's validation never rebases and never commits: its `BaseSync` stage only chec
 The brief tells the worker to fetch before each validation and, when the branch is behind `origin/<base>`, to merge it in with `git merge --no-ff` and a message that starts with the work key, and never to rebase (`BriefSections`).
 The hard rules forbid merging into a base branch, not merging the base into the worker's own branch.
 A project's registry entry says `ciRuns: false` when its forge's CI does not run: Verify then runs the verify command and the local native quick build in place of the quick checks ([validations](validations.md)), and the Checks stage reads no check before EDI marks the request ready ([validation-checks](validation-checks.md)).
-On such a project the brief takes the local verification as the evidence of done in place of green CI: the project's verify command, or the JVM build and its tests when none is registered, plus the local native build when the change can reach the native image, reported in the task's report.
-A brief for a project whose CI runs keeps waiting for green checks, which the Checks stage reads at the head EDI published.
+On such a project Verify's run of the verify command and the native build is the evidence of done in place of green CI (`VerifyPlan`), and the brief has the worker run the local native build only when the change can reach the native image.
+On a project whose CI runs, Verify runs the quick checks and the Checks stage waits for green checks at the head EDI published.
 
 ## Why
 

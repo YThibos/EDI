@@ -5,7 +5,7 @@
 ## Context
 
 Every commit subject starts with its work key (I-10), and the captain never squashes, so each commit on a task's branch lands on the base as it is.
-An external validation pipeline once committed its own fixes and titled the requests it opened from templates of its own, which put its name or a summary in front of the key, repeated the key or held a whole report, and EDI could only write a configuration entry that asked it to key them.
+An agent that commits fixes or titles requests from templates of its own puts its name or a summary in front of the key, repeats the key or writes a whole report into the subject, as commits on main from 23 and 27 October 2026 show.
 EDI's own validation commits nothing and writes the request's title itself ([validation-fix-loop](validation-fix-loop.md), [validation-publish](validation-publish.md)).
 
 ## Decision
@@ -22,7 +22,7 @@ A title EDI composes from the task's record cannot repeat the key or carry a rep
 
 ## Alternatives rejected
 
-- Writing a repository override into an external pipeline's configuration at every launch - the pipeline is gone, and while it served, a summary its fix agent began with the key still reached the subject with the key twice.
+- Writing a repository override into an external pipeline's configuration at every launch - a summary its fix agent began with the key still reaches the subject with the key twice.
 - Rewriting commit subjects after a run - the commits are pushed by then, and the captain asked for the fix at the source.
 - Letting the reviewer commit its own fixes - the captain chose the worker to fix findings, with its context and its keyed commits (Q2 A of the plan in `docs/research/EDI-105-validation-pipeline.md`).
 

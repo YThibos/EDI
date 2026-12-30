@@ -54,7 +54,7 @@ A worker waiting on its own validation is doing its job, and the reading comes f
 - Typing a resume line straight into the pane, as after a usage limit - nothing would prove it arrived, while a steer is proved by the worker's own hook and raised when overdue.
 - Waiting for `StopFailure` or the `idle_prompt` notification on a full context - neither came reliably on Claude Code 2.1.308.
 - Typing `/compact` into a full context - loses the worker's reasoning without a plan, and EDI types only plain lines into an idle prompt.
-- Asking an external pipeline for its runs and spend - EDI's own validation records both in the store, and reading another tool's database broke with its schema.
+- Asking an external pipeline for its runs and spend - EDI's own validation records both in the store, and reading another tool's database breaks with its schema.
 
 ## Consequences
 

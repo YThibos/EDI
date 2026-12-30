@@ -174,7 +174,7 @@ The refusal names the login, what it lacks and the command that fixes it.
 A second login is set up once, by hand:
 
 1. Finish its first run: `CLAUDE_CONFIG_DIR=~/.claude-hobby claude`, sign in, choose the theme and pass the first screens; a directory logged in without that run still stops a worker on the theme picker.
-2. Link your own skills into it one by one, such as `ln -s ~/.claude/skills/edi-upkeep ~/.claude-hobby/skills/edi-upkeep`; never link the `skills` folder itself, because Claude Code keeps a folder of each account's own in it.
+2. Link your own skills into it one by one, such as `ln -s ~/.claude/skills/my-skill ~/.claude-hobby/skills/my-skill`; never link the `skills` folder itself, because Claude Code keeps a folder of each account's own in it.
 3. Link your user settings: `ln -s ~/.claude/settings.json ~/.claude-hobby/settings.json`, which carries the bypass-permissions acceptance, your permissions and your hooks.
 4. Name the login in the machine profile and on the projects that run on it in the registry, as above.
 

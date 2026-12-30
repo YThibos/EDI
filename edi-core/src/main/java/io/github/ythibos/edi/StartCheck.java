@@ -7,7 +7,6 @@ import java.util.Optional;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
-import io.github.ythibos.edi.adapter.registry.UnreadableRegistry;
 import io.github.ythibos.edi.domain.Refusal;
 
 final class StartCheck {
@@ -27,9 +26,9 @@ final class StartCheck {
             WorkersRoot workersRoot = new WorkersRoot(home, machine, placeWithoutAnEntry);
             CopiesOutsideTheHome.requireNoOpenTaskWithACopyElsewhere(home, workersRoot);
             workersRoot.requireThePlaceTheProfileNames();
-            new ProjectRegistry(home, machine).requireEveryProjectValidatedByEdi();
+            new ProjectRegistry(home, machine).requireEveryReadableProjectValidatedByEdi();
             return Optional.empty();
-        } catch (Refusal | UnreadableRegistry refused) {
+        } catch (Refusal refused) {
             return Optional.of(refused.getMessage());
         }
     }

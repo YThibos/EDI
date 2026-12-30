@@ -4,8 +4,8 @@
 
 ## Context
 
-The plan in `docs/research/EDI-105-validation-pipeline.md` replaces the external validation pipeline in slices, and its second slice adds the Review stage to the validation record ([validations](validations.md)).
-That pipeline's reviewer was a `claude -p` process: a usage limit ended it and failed the run, it ran beside a fleet already stopped on the limit, and its tokens and findings reached EDI only as readings of its state.
+The plan in `docs/research/EDI-105-validation-pipeline.md` builds EDI's own validation pipeline in slices, and its second slice adds the Review stage to the validation record ([validations](validations.md)).
+A reviewer run as a `claude -p` process ends on a usage limit and fails its run, runs beside a fleet already stopped on the limit, and reaches EDI only through readings of another tool's state.
 The captain chose the reviewer to be a supervised EDI session through `WorkerRuntime`, with read-only tools (Q4 A), one review at a time per machine (Q8 A), and a fresh session that never shares the worker's context.
 
 ## Decision
@@ -16,7 +16,7 @@ A reviewer is a `Reviewer` record in `validation_reviewer` (`V43__a_reviewer_jud
 `ReviewerLaunches` launches one reviewer at a time on the machine, for the oldest running validation whose Review stage has no reviewer yet, and none while another reviewer reviews or while any serving worker stands on a usage limit (`Worker.limitPark`).
 It writes the brief, `ReviewBrief`, to the validation's directory: what its review scope reads and the paths it changes, the findings the worker answered on earlier rounds ([validation-fix-loop](validation-fix-loop.md)), the validation's `PipelineIntent`, the sections of the project's review rules that apply to the changed paths and to the files of the answered findings, how to judge and how to report.
 The review rules live in the project's `.edi/review.md`, read at the head from the project's clone: each `##` section is headed by comma-separated path globs in backticks, or `Everywhere`, and holds the rules for those paths (`ReviewRules`).
-EDI's own file was seeded from the external pipeline's configuration, its document instructions as `Everywhere` and each path instruction as a section of its path, and holds every rule that configuration held, so the configuration went with the pipeline.
+EDI's own file holds its documentation rules under `Everywhere` and its path rules each in a section of its path.
 The reviewer records the last commit that touched the rules file at the head, and every finding it raises carries that commit (`Finding.rulesCommit`), so the ruleset each finding was judged against is known.
 The launch is a `LaunchKind.REVIEW` through `WorkerRuntime`, named `<task>-review`, in the pinned worktree, on the dispatch rules' `pipeline` route ([pipeline-agent](pipeline-agent.md)), with a fresh session id, the token `WorkerTokens` issues into `EdiHome.reviewerState`, `EDI_ROLE=reviewer` and no worker identity.
 `ClaudeCommandLine` gives it `--tools Bash,Read,Glob`, without `Grep`, whose content search the guard does not see, and `ClaudeLayer` gives it `claude/reviewer/settings.json`, with attribution off and only the `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `Stop` and `StopFailure` hooks, and `claude/reviewer/system-prompt.md`.
@@ -37,7 +37,7 @@ The Review stage fails when any finding calls for an action, `fix` or `ask-capta
 A reviewer that stops before it has reported is turned back by its `Stop` hook with the command to report, at most three times, counted on its record (`Reviewer.refusedStops`); at the fourth stop without a report `EndReview` ends it, fails its Review stage as not run, closes its window and discards the pinned worktree once the validation settles, so the next reviewer can start.
 A reviewer whose `StopFailure` is not a usage limit ends the same way at once; one on a usage limit is left to supervision to park and resume.
 `SupervisionRound` supervises the reviewers in every round (`SuperviseReviewers`): a reviewer whose transcript ends on a usage limit is parked on it, and at the reset the round types one line that resumes it, so its validation stays running; a reviewer whose session is gone fails its Review stage as not run; a reviewer whose validation was superseded is closed.
-On a validation left in shadow before every project moved to EDI, the findings, the round and the tokens stay on the validation and its reviewer, `edi validation status` prints them, and nothing reaches the worker, `task_cost` or `PipelineReviewStore`.
+On a shadow validation in the store, the findings, the round and the tokens stay on the validation and its reviewer, `edi validation status` prints them, and nothing reaches the worker, `task_cost` or `PipelineReviewStore`.
 On a validation of record the findings reach the worker as one inbox message (`FindingsMessage`), numbered for its answers, each `ask-captain` finding with a key to raise it as a decision, never one the worker may dismiss, and `PipelineReadings` takes the pipeline's tokens and its review from the reviewers of the task's validations of record.
 
 ## Why
@@ -47,12 +47,12 @@ One review at a time, and none while the fleet stands on the limit, keeps EDI's 
 A record of its own keeps the reviewer out of the worker's capacity, inbox and recovery, and out of the worker's session: the independence that catches mistakes is the reviewer's.
 Three layers keep the reviewer read-only, because each alone can be got round: the tool set Claude Code offers it, the guard on every tool call and the reach of its token.
 Rules read at the head and stamped with their commit make every finding traceable to the exact rules it was judged against, and a project's rules travel with its code.
-Leaving shadow findings on the validation compared EDI's reviewer with the external pipeline's on the same head without changing a delivery, until every project moved to EDI.
+Leaving a shadow validation's findings on the validation keeps them readable without changing a delivery.
 
 ## Alternatives rejected
 
 - Running the reviewer as a worker incarnation of the task - it would take a worker slot, receive the worker's inbox and could be resumed into the worker's session.
-- A `claude -p` reviewer as the external pipeline ran it - a usage limit ends the process and fails the run, failure mode 2 of the plan.
+- A `claude -p` reviewer - a usage limit ends the process and fails the run, failure mode 2 of the plan.
 - Relying on `--tools` alone for read-only - Bash stays available, and Bash writes files.
 - Keeping the review rules in the registry - they belong to the project's code and change with it, and the registry is the captain's machine configuration.
 - Letting a shadow reviewer's findings reach the worker - the worker would act on a pipeline that does not yet validate its project.

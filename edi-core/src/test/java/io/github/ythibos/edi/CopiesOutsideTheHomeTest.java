@@ -104,6 +104,14 @@ class CopiesOutsideTheHomeTest {
     }
 
     @Test
+    void leavesARegistryItCannotReadToTheCore() throws IOException {
+        Files.createDirectories(home.projectRegistry().getParent());
+        Files.writeString(home.projectRegistry(), "projects: [unclosed\n");
+
+        assertThat(StartCheck.refusalOf(home, workersRoot.directory().toString())).isEmpty();
+    }
+
+    @Test
     void isAskedForByItsOneWord() {
         assertThat(StartCheck.isAskedForBy("check-start")).isTrue();
         assertThat(StartCheck.isAskedForBy()).isFalse();

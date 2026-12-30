@@ -159,7 +159,7 @@ class ProjectRegistryTest {
         assertThat(registry().entryOf(new ProjectName("service")).project().name()).isEqualTo(new ProjectName("service"));
         assertThat(registry().entryOf(new ProjectName("tool")).project().name()).isEqualTo(new ProjectName("tool"));
         assertThatThrownBy(() -> registry().entries()).isInstanceOf(Refusal.class).hasMessage(refusal);
-        assertThatThrownBy(() -> registry().requireEveryProjectValidatedByEdi()).isInstanceOf(Refusal.class).hasMessage(refusal);
+        assertThatThrownBy(() -> registry().requireEveryReadableProjectValidatedByEdi()).isInstanceOf(Refusal.class).hasMessage(refusal);
     }
 
     @Test

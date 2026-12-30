@@ -5,14 +5,14 @@
 ## Context
 
 The reviewer judges a validation against the intent and the project's review rules ([validation-reviewer](validation-reviewer.md)), and on a validation of record its findings reach the worker.
-The external pipeline fixed review findings with a cold fix agent per finding, at about 26.8M weighted tokens over 85 calls, although the worker already chose which findings got fixed.
+A cold fix agent per finding costs about 26.8M weighted tokens over 85 calls, as the plan measured, although the worker already chooses which findings get fixed.
 The captain chose the worker as the fixer in its own session, committing on top, on the condition that it stays safe and unbiased: the reviewer re-reads every fix as a delta, a dismissal carries a stored reason the reviewer reads, and a finding raised again after a dismissal goes to the captain.
-Its rebase step rewrote two ships' commits and stranded them on 27/10/2026 ([pipeline-steps](pipeline-steps.md)), and EDI steers a delivered task to merge its base after a followed merge ([steering](steering.md)).
+A rebase rewrites a ship's commits and stranded two on 27/10/2026 ([pipeline-steps](pipeline-steps.md)), and EDI steers a delivered task to merge its base after a followed merge ([steering](steering.md)).
 The captain also asked that a merge of the base and the commits that make it pass are reviewed as the resolution alone, while Verify still runs in full, with no cap on fix rounds.
 
 ## Decision
 
-Everything here acts only on a validation of record; a validation left in shadow before every project moved to EDI keeps reviewing the whole change of each head in round 1, has no BaseSync stage and takes no answer.
+Everything here acts only on a validation of record; a shadow validation in the store keeps reviewing the whole change of each head in round 1, has no BaseSync stage and takes no answer.
 
 A validation of record starts with the `BaseSync` stage: once the clone has fetched, it passes when `origin/<target>` is an ancestor of the head, the target being the request's target branch.
 When it is not, the validation fails at once on that stage, with a `fix` finding that names where the target moved to, and neither Review nor Verify starts.
@@ -54,7 +54,7 @@ A rule on the git adapter's own calls makes "merge, never rebase" a checked fact
 
 ## Alternatives rejected
 
-- A fresh fix agent per finding, as the external pipeline ran it - the captain chose the worker (Q2 A), and the cold agent costs most of the pipeline's tokens.
+- A fresh fix agent per finding - the captain chose the worker (Q2 A), and the cold agent costs most of the pipeline's tokens.
 - Matching a finding raised again by its file and text - reviewers word the same fault differently, so a match would miss some and catch others wrongly; the reviewer names the dismissal instead.
 - Letting `edi validation answer --fixed` start the next validation - the worker may fix several findings in several commits, and `edi validate` already says when it is ready.
 - A second, BaseSync-only steer text - the worker would read two ways of saying the same thing; both steers share one ending.

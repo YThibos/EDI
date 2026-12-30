@@ -42,7 +42,7 @@ A task works on one project; the project's clone and the copy each get a credent
 At its start the core moves the task directories to `tasks/` and leaves a link at `data/tasks` in the home, so every path written through the home still opens (`TaskDirectories`).
 It moves them again when the machine profile names another place, and refuses to choose when both places hold some.
 The core does not start while an open task still has a copy under the home's `worktrees/` or in a place the task directories have left, and names each of those tasks with its copy (`CopiesOutsideTheHome`, `OpenTasks`).
-`edi-core check-start` answers the same question without starting or moving anything (`StartCheck`), and also refuses while the project registry names a validation other than `edi` ([validations](validations.md)); `ops/install.sh` asks it of the core it built before it replaces the installed one, so a refused update leaves the running version in place.
+`edi-core check-start` answers the same question without starting or moving anything (`StartCheck`), and also refuses while the project registry names a validation other than `edi`, leaving a registry it cannot read to the core, which names it when it reads it ([validations](validations.md)); `ops/install.sh` asks it of the core it built before it replaces the installed one, so a refused update leaves the running version in place.
 
 ## Why
 

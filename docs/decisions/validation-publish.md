@@ -5,8 +5,8 @@
 ## Context
 
 A validation records its stages and settles once they have finished ([validations](validations.md)), and the reviewer and the fix loop judge the head ([validation-reviewer](validation-reviewer.md), [validation-fix-loop](validation-fix-loop.md)).
-The plan in `docs/research/EDI-105-validation-pipeline.md` brings the push and the request into EDI's own pipeline as its fourth slice, `Publish`, where the external pipeline pushed under whichever `gh` account was active.
-The texts the external pipeline's agent wrote carried attribution lines, home paths and internal codes copied from a task's notes ([publish-guard](publish-guard.md)), so the plan has EDI compose the request's title and description from the task's record and check them before it posts them.
+The plan in `docs/research/EDI-105-validation-pipeline.md` brings the push and the request into EDI's own pipeline as its fourth slice, `Publish`, so the push goes out on the project's bound account, never under whichever `gh` account is active.
+A text an agent writes can carry attribution lines, home paths and internal codes copied from a task's notes ([publish-guard](publish-guard.md)), so the plan has EDI compose the request's title and description from the task's record and check them before it posts them.
 Landing compares the merged head with the head a done delivered ([merge-following](merge-following.md)), and the plan makes that the head EDI published.
 
 ## Decision
@@ -32,7 +32,7 @@ The pushed head is recorded on the validation as its published head, and EDI ope
 The done's delivered head is the published head of the task's latest validation of record when its Publish stage passed, whether or not its Checks stage has finished ([validation-checks](validation-checks.md)), and the request's head otherwise (`DeliveryRecords.deliveredAt`, `ValidationStore.publishedHeadOf`).
 A refusal, from the checks or from reading the task's record, such as a project no longer registered, fails the Publish stage, and so the validation, with a `note` finding that names the cause, such as `Publish was refused: This work is published only to ...` (`Finding.ofARefusal`); a draft the record cannot make, a forge failure or a git failure fails it as a stage that could not run, and the worker answers neither (`StageName.isAnsweredByTheWorker`).
 A validation whose publication fails in any other way is logged and left to the next round, and the round goes on to the next validation.
-A validation left in shadow before every project moved to EDI composes the text, records it beside the text already posted on the open request (`Forge.textOf`) and checks it, and pushes, posts and updates nothing.
+A shadow validation in the store composes the text, records it beside the text already posted on the open request (`Forge.textOf`) and checks it, and pushes, posts and updates nothing.
 `edi deliver` still opens a draft by hand for a task whose validation did not publish, behind the same checks ([delivery](delivery.md)).
 
 ## Why
@@ -42,7 +42,7 @@ Pushing the validated commit, not the copy's branch, publishes exactly what Veri
 A text composed from the record alone, in the project's own words, cannot carry the worker's instructions or the notes' internal codes, and a text EDI checks before it posts is never seen on the forge in a state the check refuses.
 A refusal comes from the text the record gave or from the repository's settings, which a commit on top does not answer, so the cause is named and the validation fails instead of sending the worker findings.
 Landing compares the merged head with the head EDI published, so a commit the worker pushed after it is named instead of counted as validated.
-A shadow validation recorded what EDI would have posted beside what the external pipeline posted, so the two compared on real requests before every project moved to EDI.
+A shadow validation records what EDI would post beside what is already posted, so the two compare on a real request without changing it.
 
 ## Alternatives rejected
 
