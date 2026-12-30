@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -184,10 +185,10 @@ class ValidationTest {
         Validation running = validationWith(ValidationStage.verifying(List.of(), false), false);
         Validation passed = running.withStage(running.verify().finished()).afterAStageFinished();
 
-        assertThat(requestAt("2222").asTheForgeShowsIt(running.whatHoldsTheReview(requestAt("2222"))).heldByItsRun())
+        assertThat(requestAt("2222").asTheForgeShowsIt(running.whatHoldsTheReview(requestAt("2222")), Optional.empty()).heldByItsRun())
                 .contains("its validation is still at work in its Verify stage");
-        assertThat(requestAt("2222").asTheForgeShowsIt(passed.whatHoldsTheReview(requestAt("2222"))).heldByItsRun()).isEmpty();
-        assertThat(requestAt("3333").asTheForgeShowsIt(passed.whatHoldsTheReview(requestAt("3333"))).heldByItsRun())
+        assertThat(requestAt("2222").asTheForgeShowsIt(passed.whatHoldsTheReview(requestAt("2222")), Optional.empty()).heldByItsRun()).isEmpty();
+        assertThat(requestAt("3333").asTheForgeShowsIt(passed.whatHoldsTheReview(requestAt("3333")), Optional.empty()).heldByItsRun())
                 .contains("its validation passed at 2222, not at its request's head");
     }
 

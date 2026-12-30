@@ -51,8 +51,8 @@ public sealed interface StageTrigger {
         }
     }
 
-    record ForgeObserved(boolean draft, Optional<String> heldByItsRun, boolean checksFailing, boolean atTheDeliveredHead, boolean textRefused)
-            implements StageTrigger {
+    record ForgeObserved(boolean draft, Optional<String> heldByItsRun, boolean checksFailing, boolean atTheDeliveredHead, boolean textRefused,
+            Optional<String> missingReleaseLabels) implements StageTrigger {
     }
 
     record Change(ChangeCause cause) implements StageTrigger {

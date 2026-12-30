@@ -93,8 +93,9 @@ public class DeliverDraft {
     }
 
     private DraftProposal aCleanProposalFor(Workplace workplace) {
-        DraftProposal proposal = DraftProposal.forWork(workplace.dispatch().branch(), workplace.base(), workplace.task().intake().title(),
-                deliveryNoteOf(workplace));
+        String note = deliveryNoteOf(workplace);
+        DraftProposal proposal = DraftProposal.forWork(workplace.dispatch().branch(), workplace.base(), workplace.task().intake().title(), note)
+                .carrying(workplace.project().labelsForItsRelease().map(labels -> labels.chosenBy(note)));
         publishCheck.requireACleanText(workplace.project().projectClone(), proposal.text());
         return proposal;
     }

@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import io.github.ythibos.edi.domain.delivery.AdditionsStatement;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.PipelineStep;
+import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.mechanical.ExpectedChange;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
@@ -259,7 +260,7 @@ final class BriefSections {
                 + " and EDI then pushes that head and opens the merge request as a draft, with a title and description it composes from the task's record"
                 + " and your delivery note.\n"
                 + "Never run no-mistakes, never push the branch or open, edit or mark the merge request yourself: EDI publishes only a head it validated,"
-                + " and marks the request ready for review once " + whenEdiMarksItReady(facts) + ".\n"
+                + " and marks the request ready for review once " + whenEdiMarksItReady(facts) + ".\n" + releaseLabelOf(facts)
                 + "Each finding that needs you arrives as one inbox message that says how to answer it: fix a fix finding with a commit on top and answer"
                 + " it with `edi validation answer <stage> --fixed <numbers>`, or dismiss one you judge wrong with `--dismiss <numbers> --why \"<reason>\"`;"
                 + " raise an ask-captain finding with `edi status needs-decision --key <its key>` and stop; then run `edi validate` again.\n"
@@ -279,6 +280,15 @@ final class BriefSections {
 
     private static String whenEdiMarksItReady(BriefFacts facts) {
         return facts.project().ciRuns() ? "its checks pass at the head EDI published" : "its validation passes";
+    }
+
+    private static String releaseLabelOf(BriefFacts facts) {
+        return facts.project().labelsForItsRelease().map(BriefSections::choosingAmong).orElse("");
+    }
+
+    private static String choosingAmong(ReleaseLabels labels) {
+        return "The project releases by label, so the request carries one of " + labels.inWords() + ": name the one this change needs on a line `"
+                + ReleaseLabels.LINE_IN_THE_NOTE + " <label>` of its own in your delivery note, or EDI sets " + labels.byDefault() + ".\n";
     }
 
     private static String validatedByNoMistakes(BriefFacts facts) {

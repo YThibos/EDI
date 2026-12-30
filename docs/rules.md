@@ -96,6 +96,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `delivery.request-followed` | `FollowMerges` | A merge is followed only in the registered repository, and only once the forge shows it merged into the base branch. |
 | `publish.outgoing-clean` | `PublishCheck`, `PublishCheckController` | Nothing outgoing carries a secret, a denied term, a personal path, a network address, a SNAPSHOT version or, for a project other than EDI, internal vocabulary. |
 | `publish.request-text-clean` | `PublishCheck`, `RequestTextWatch` | A merge request's title and description pass the publish check, as a commit does. |
+| `publish.release-label` | `ReleaseLabels` | A delivery note names only a release label its project registers. |
 | `publish.checkable-target` | `PublicationTargets`, `ReadOutgoingWork` | The publish check runs only in a registered clone or the caller's own isolated copy. |
 | `publish.registered-forge` | `RegisteredForge` | Work is published only to the repository its project registers. |
 | `publish.workflow-scope` | `PublicationTargets` | A push that changes workflows goes only with the workflow scope the captain granted. |

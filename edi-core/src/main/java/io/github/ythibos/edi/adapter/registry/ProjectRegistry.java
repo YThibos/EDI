@@ -28,7 +28,8 @@ import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
 @Component
-@RegisterReflectionForBinding({RegisteredProjects.class, RegisteredProject.class, RegisteredTracker.class, RegisteredForgeEntry.class})
+@RegisterReflectionForBinding({RegisteredProjects.class, RegisteredProject.class, RegisteredTracker.class, RegisteredForgeEntry.class,
+        RegisteredReleaseLabels.class})
 public class ProjectRegistry {
 
     private static final String PROJECTS = "projects";

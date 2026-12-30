@@ -21,11 +21,13 @@ public record MergeRequestView(
         HeadChecks checks,
         Mergeability mergeability,
         String landedCommit,
-        Instant mergedAt) {
+        Instant mergedAt,
+        List<String> labels) {
 
     private static final int SHORT_COMMIT = 12;
 
     public MergeRequestView {
+        labels = List.copyOf(labels);
         Objects.requireNonNull(address, "A merge request is seen at its address.");
         Objects.requireNonNull(state, () -> address + " is seen open, merged or closed.");
         Objects.requireNonNull(mergeability, () -> address + " is seen mergeable, conflicting or undecided.");
@@ -35,6 +37,11 @@ public record MergeRequestView(
         if (state == MergeRequestState.MERGED && mergedAt == null) {
             throw new IllegalArgumentException(address + " is merged, so the forge names when it was merged.");
         }
+    }
+
+    public MergeRequestView(MergeRequestAddress address, MergeRequestState state, boolean draft, String sourceBranch, String targetBranch,
+            String headCommit, HeadChecks checks, Mergeability mergeability, String landedCommit, Instant mergedAt) {
+        this(address, state, draft, sourceBranch, targetBranch, headCommit, checks, mergeability, landedCommit, mergedAt, List.of());
     }
 
     public static Optional<MergeRequestView> deliveryAmong(List<MergeRequestView> fromOneBranch, Predicate<MergeRequestView> ownedMerge) {

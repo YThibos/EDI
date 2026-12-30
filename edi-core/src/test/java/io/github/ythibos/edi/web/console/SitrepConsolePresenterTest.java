@@ -277,7 +277,7 @@ class SitrepConsolePresenterTest {
         Instant stoppedAt = NOW.minus(Duration.ofMinutes(15));
         PipelineRun reviewing = new PipelineRun("01RUN", "running", "review", false, "abc123", null, false);
         Delivery stacked = new Delivery(bell.id(), DRAFT, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null,
-                "feature/EDI-7", null, NOW, NOW, null, false);
+                "feature/EDI-7", null, NOW, NOW, null, false, List.of(), false);
 
         ConsoleSitrep sitrep = presented(snapshot(stoppedOnAnErrorAt(stoppedAt, horn, bell), List.of(
                 new OngoingTask(horn, stoppedOnAnError(horn, stoppedAt), reviewing, null, null),
@@ -537,7 +537,7 @@ class SitrepConsolePresenterTest {
     }
 
     private static Delivery delivery(Task task) {
-        return new Delivery(task.id(), DRAFT, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null, null, null, NOW, NOW, null, false);
+        return new Delivery(task.id(), DRAFT, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null, null, null, NOW, NOW, null, false, List.of(), false);
     }
 
     private static LandedTask landed(String id) {

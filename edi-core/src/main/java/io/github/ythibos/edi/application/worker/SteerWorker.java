@@ -107,6 +107,10 @@ public class SteerWorker {
         return storedForItsWorker(task, why, fixTheChecksAfter(why), actor).map(stored -> changing(stored, actor));
     }
 
+    public Optional<StoredSteer> requestHeldBack(TaskId task, String why, Actor actor) {
+        return storedForItsWorker(task, why, validateAgainAfter(why), actor).map(stored -> changing(stored, actor));
+    }
+
     public Steered announced(StoredSteer stored) {
         return new Steered(stored.message(), stored.worker(), notice.deliver(stored.worker(), stored.message()));
     }
@@ -198,6 +202,10 @@ public class SteerWorker {
     private static String fixTheChecksAfter(String why) {
         return "Your task is changing again because " + why + ", the head you validated. Read them on the forge and fix them with a commit on top, never"
                 + " by rewriting history, then validate again with edi validate, and once your request holds, report done again with edi status done.";
+    }
+
+    private static String validateAgainAfter(String why) {
+        return "Your request is not ready for review yet. " + why + " Once your request holds, report done again with edi status done.";
     }
 
     private static String catchingUpWithTheBase(String target, WorkKey key) {

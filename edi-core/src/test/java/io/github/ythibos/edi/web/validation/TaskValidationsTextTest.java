@@ -148,7 +148,7 @@ class TaskValidationsTextTest {
     void printsThePublishedHeadTheRequestTextEdiComposedAndBesideItTheTextNoMistakesPosted() {
         Validation published = validation(1, "2222", ValidationStage.verifying(List.of(), false).finished()).afterAStageFinished()
                 .withStage(ValidationStage.publishing().published()).afterAStageFinished();
-        Publication publication = Publication.composed(new RequestText("HRN-3 Fit the lamp", "## Verification\n\nVerify ran these checks on 2222:"))
+        Publication publication = Publication.composed(new RequestText("HRN-3 Fit the lamp", "## Verification\n\nVerify ran these checks on 2222:"), Optional.empty())
                 .besideThePosted(Optional.of(new RequestText("HRN-3 Fit the lamp", "No-mistakes wrote this."))).pushedAt("2222");
 
         String printed = text.text(new TaskValidations(LAMP, List.of(new Reading(published, Optional.empty(), Optional.empty(), Optional.empty(), Optional.of(publication)))));

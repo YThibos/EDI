@@ -3,6 +3,8 @@ package io.github.ythibos.edi.domain.validation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
@@ -14,25 +16,29 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
+import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 class ChecksVerdictTest {
 
     private static final String PUBLISHED = "2222";
-    private static final boolean CI_RUNS = true;
-    private static final boolean NO_CI = false;
+    private static final ReleaseLabels LABELS = new ReleaseLabels(List.of("release::patch", "release::minor"), "release::patch");
+    private static final ChecksRule CI_RUNS = new ChecksRule(true, false, Optional.empty());
+    private static final ChecksRule SKIPPED_PASSES = new ChecksRule(true, true, Optional.empty());
+    private static final ChecksRule NO_CI = new ChecksRule(false, false, Optional.empty());
+    private static final ChecksRule RELEASES_BY_LABEL = new ChecksRule(true, false, Optional.of(LABELS));
 
     @Test
     void readsARequestReadyForReviewOnlyWhenItsChecksPassedAndItMergesCleanlyAtThePublishedHead() {
         assertThat(ChecksVerdict.on(request(PUBLISHED, HeadChecks.PASSED, Mergeability.MERGEABLE), PUBLISHED, CI_RUNS))
                 .isEqualTo(ChecksVerdict.READY_FOR_REVIEW);
         assertThat(ChecksVerdict.on(request("3333", HeadChecks.PASSED, Mergeability.MERGEABLE), PUBLISHED, CI_RUNS)).as("another head")
-                .isEqualTo(ChecksVerdict.AWAITED);
+                .isEqualTo(ChecksVerdict.HEAD_AWAITED);
         assertThat(ChecksVerdict.on(request(PUBLISHED, HeadChecks.UNDECIDED, Mergeability.MERGEABLE), PUBLISHED, CI_RUNS)).as("checks still running")
-                .isEqualTo(ChecksVerdict.AWAITED);
+                .isEqualTo(ChecksVerdict.CHECKS_AWAITED);
         assertThat(ChecksVerdict.on(request(PUBLISHED, HeadChecks.PASSED, Mergeability.UNDECIDED), PUBLISHED, CI_RUNS)).as("mergeability not computed")
-                .isEqualTo(ChecksVerdict.AWAITED);
+                .isEqualTo(ChecksVerdict.MERGEABILITY_AWAITED);
     }
 
     @Test
@@ -41,7 +47,7 @@ class ChecksVerdictTest {
         assertThat(ChecksVerdict.on(request(PUBLISHED, HeadChecks.UNDECIDED, Mergeability.CONFLICTING), PUBLISHED, CI_RUNS))
                 .isEqualTo(ChecksVerdict.CONFLICTING);
         assertThat(ChecksVerdict.on(request("3333", HeadChecks.FAILED, Mergeability.CONFLICTING), PUBLISHED, CI_RUNS)).as("another head")
-                .isEqualTo(ChecksVerdict.AWAITED);
+                .isEqualTo(ChecksVerdict.HEAD_AWAITED);
     }
 
     @Test
@@ -55,6 +61,26 @@ class ChecksVerdictTest {
     }
 
     @Test
+    void readsASkippedPipelineAsTheProjectsRuleSaysAndNeverWaitsForIt() {
+        Delivery skipped = request(PUBLISHED, HeadChecks.SKIPPED, Mergeability.MERGEABLE);
+
+        assertThat(ChecksVerdict.on(skipped, PUBLISHED, SKIPPED_PASSES)).isEqualTo(ChecksVerdict.READY_FOR_REVIEW);
+        assertThat(ChecksVerdict.on(skipped, PUBLISHED, CI_RUNS)).isEqualTo(ChecksVerdict.SKIPPED);
+        assertThat(ChecksVerdict.on(skipped, PUBLISHED, NO_CI)).as("no check is read").isEqualTo(ChecksVerdict.READY_FOR_REVIEW);
+    }
+
+    @Test
+    void readsARequestReadyOnlyWithOneOfTheLabelsItsProjectReleasesBy() {
+        MergeRequestView passed = view(MergeRequestState.OPEN, PUBLISHED, HeadChecks.PASSED, Mergeability.MERGEABLE);
+
+        assertThat(ChecksVerdict.on(request(PUBLISHED, HeadChecks.PASSED, Mergeability.MERGEABLE), PUBLISHED, RELEASES_BY_LABEL))
+                .isEqualTo(ChecksVerdict.WITHOUT_ITS_RELEASE_LABEL);
+        assertThat(ChecksVerdict.on(delivery(labelled(passed, "bug")), PUBLISHED, RELEASES_BY_LABEL)).isEqualTo(ChecksVerdict.WITHOUT_ITS_RELEASE_LABEL);
+        assertThat(ChecksVerdict.on(delivery(labelled(passed, "release::minor")), PUBLISHED, RELEASES_BY_LABEL))
+                .isEqualTo(ChecksVerdict.READY_FOR_REVIEW);
+    }
+
+    @Test
     void stopsReadingARequestNoLongerOpen() {
         Delivery open = request(PUBLISHED, HeadChecks.UNDECIDED, Mergeability.UNDECIDED);
         Delivery closed = open.observed(view(MergeRequestState.CLOSED, PUBLISHED, HeadChecks.UNDECIDED, Mergeability.UNDECIDED), new BaseBranch("main"),
@@ -64,7 +90,16 @@ class ChecksVerdictTest {
     }
 
     private static Delivery request(String head, HeadChecks checks, Mergeability mergeability) {
-        return Delivery.of(new TaskId("fit-lamp"), view(MergeRequestState.OPEN, head, checks, mergeability), new BaseBranch("main"), Instant.EPOCH);
+        return delivery(view(MergeRequestState.OPEN, head, checks, mergeability));
+    }
+
+    private static Delivery delivery(MergeRequestView view) {
+        return Delivery.of(new TaskId("fit-lamp"), view, new BaseBranch("main"), Instant.EPOCH);
+    }
+
+    private static MergeRequestView labelled(MergeRequestView view, String label) {
+        return new MergeRequestView(view.address(), view.state(), view.draft(), view.sourceBranch(), view.targetBranch(), view.headCommit(), view.checks(),
+                view.mergeability(), view.landedCommit(), view.mergedAt(), List.of(label));
     }
 
     private static MergeRequestView view(MergeRequestState state, String head, HeadChecks checks, Mergeability mergeability) {

@@ -153,6 +153,7 @@ import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.validation.PipelineRun;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.wake.Wake;
@@ -223,6 +224,19 @@ public class EventLog {
                 .param("task", task.value())
                 .query((row, _) -> loggedEvent(row))
                 .list();
+    }
+
+    public Optional<Instant> finishOf(Validation validation, StageName stage) {
+        return store.sql("""
+                        select at from event where task_id = :task and type = :finished
+                          and json_extract(payload, '$.validation') = :validation and json_extract(payload, '$.stage') = :stage
+                        order by sequence desc limit 1""")
+                .param("task", validation.task().value())
+                .param("finished", StageFinished.class.getSimpleName())
+                .param("validation", validation.id().value())
+                .param("stage", stage.word())
+                .query((row, _) -> Columns.instant(row.getString("at")))
+                .optional();
     }
 
     public Optional<TaskId> latestTaskActedOnBy(Set<Actor> actors) {

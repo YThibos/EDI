@@ -29,10 +29,9 @@ public record RequestDescription(Optional<AcceptanceCriteria> acceptanceCriteria
 
     private String verification() {
         List<String> lines = new ArrayList<>();
-        lines.add("Verify ran these checks on " + verified.head() + ":");
+        lines.add("These checks ran on the head commit " + verified.head() + ":");
         lines.add("");
-        verified.verify().evidence().forEach(evidence -> lines.add("- " + evidence.command().check().words() + ", `"
-                + evidence.command().commandLine() + "`: " + resultOf(evidence)));
+        verified.verify().evidence().forEach(evidence -> lines.add("- " + evidence.command().check().forTheRequestsReaders() + ": " + resultOf(evidence)));
         return String.join("\n", lines);
     }
 

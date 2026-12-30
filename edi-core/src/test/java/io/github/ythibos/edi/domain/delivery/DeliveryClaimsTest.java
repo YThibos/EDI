@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.branch.BranchName;
@@ -234,6 +236,19 @@ class DeliveryClaimsTest {
         assertThat(asked).containsExactly("aaaaaaa1");
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "Fit the lamp | HRN-3 Fit the lamp",
+        "HRN-3 Fit the lamp | HRN-3 Fit the lamp",
+        "HRN-3: Fit the lamp | HRN-3 Fit the lamp",
+        "HRN-3 - Fit the lamp | HRN-3 Fit the lamp",
+        "HRN-3 HRN-3 Fit the lamp | HRN-3 Fit the lamp",
+        "HRN-3 S3: fit the lamp | HRN-3 S3: fit the lamp",
+        "HRN-31 is the lamp before | HRN-3 HRN-31 is the lamp before"})
+    void composesATitleWithItsWorkKeyOnce(String taskTitle, String title) {
+        assertThat(DraftProposal.forWork(BRANCH, MAIN, taskTitle, "The brass one.").title()).isEqualTo(title);
+    }
+
     @Test
     void proposesADraftTitledByItsKeyWithAPlainBody() {
         DraftProposal proposal = DraftProposal.forWork(BRANCH, MAIN, "  Fit the lamp ", "The brass one.\n");
@@ -244,7 +259,7 @@ class DeliveryClaimsTest {
             assertThatIllegalArgumentException().as(footer).isThrownBy(() -> DraftProposal.forWork(BRANCH, MAIN, "Fit the lamp", "Done.\n\n" + footer))
                     .withMessageContaining("names no agent or tool");
         }
-        assertThatIllegalArgumentException().isThrownBy(() -> new DraftProposal(BRANCH, MAIN, "Fit the lamp", ""))
+        assertThatIllegalArgumentException().isThrownBy(() -> new DraftProposal(BRANCH, MAIN, "Fit the lamp", "", Optional.empty()))
                 .withMessageContaining("starts with its work key HRN-3");
         assertThat(DraftProposal.forWork(BRANCH, MAIN, "Fit the lamp", "Files generated with protoc stay as they are.").description())
                 .startsWith("Files generated");
@@ -290,9 +305,9 @@ class DeliveryClaimsTest {
         PipelineRun reviewing = new PipelineRun("01RUN", "running", "review", false, HEAD, null, false);
         PipelineRun completed = new PipelineRun("01RUN", "completed", null, false, HEAD, null, false);
 
-        assertThat(request(false).asTheForgeShowsIt(reviewing.whatHoldsTheReview(request(false))).heldByItsRun()).contains("its latest pipeline run has not passed");
-        assertThat(request(false).asTheForgeShowsIt(completed.whatHoldsTheReview(request(false))).heldByItsRun()).isEmpty();
-        assertThat(request(false).asTheForgeShowsIt(Optional.empty()).heldByItsRun()).isEmpty();
+        assertThat(request(false).asTheForgeShowsIt(reviewing.whatHoldsTheReview(request(false)), Optional.empty()).heldByItsRun()).contains("its latest pipeline run has not passed");
+        assertThat(request(false).asTheForgeShowsIt(completed.whatHoldsTheReview(request(false)), Optional.empty()).heldByItsRun()).isEmpty();
+        assertThat(request(false).asTheForgeShowsIt(Optional.empty(), Optional.empty()).heldByItsRun()).isEmpty();
     }
 
     @Test

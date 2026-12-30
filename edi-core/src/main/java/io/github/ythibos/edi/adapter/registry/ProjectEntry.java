@@ -11,6 +11,7 @@ import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.branch.BranchKind;
 import io.github.ythibos.edi.domain.delivery.PipelineStep;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.project.AiScaffolding;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.project.Project;
@@ -20,6 +21,7 @@ import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
+import io.github.ythibos.edi.domain.validation.ChecksRule;
 import io.github.ythibos.edi.domain.validation.ValidationSetting;
 import io.github.ythibos.edi.domain.validation.VerifyPlan;
 import io.github.ythibos.edi.domain.worker.LoginName;
@@ -42,6 +44,8 @@ public record ProjectEntry(
         String quickChecks,
         boolean largeBuilds,
         boolean ciRuns,
+        boolean skippedPipelinePasses,
+        ReleaseLabels releaseLabels,
         boolean endToEnd,
         ValidationSetting validation,
         List<ShipBriefRule> shipBriefRules,
@@ -90,6 +94,14 @@ public record ProjectEntry(
 
     public OptionalInt workerCapacity() {
         return capacity == null ? OptionalInt.empty() : OptionalInt.of(capacity);
+    }
+
+    public Optional<ReleaseLabels> labelsForItsRelease() {
+        return Optional.ofNullable(releaseLabels);
+    }
+
+    public ChecksRule checksRule() {
+        return new ChecksRule(ciRuns, skippedPipelinePasses, labelsForItsRelease());
     }
 
     public VerifyPlan verifyPlan() {

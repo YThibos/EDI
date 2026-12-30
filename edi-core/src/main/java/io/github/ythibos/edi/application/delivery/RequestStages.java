@@ -12,6 +12,7 @@ import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.task.TaskStages;
 import io.github.ythibos.edi.application.worker.SteerWorker;
 import io.github.ythibos.edi.application.worker.SteerWorker.StoredSteer;
+import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.task.ChangeCause;
@@ -26,16 +27,18 @@ public class RequestStages {
     private final TaskStore tasks;
     private final DeliveryStore deliveries;
     private final RunsOfRecord runs;
+    private final WorkerContext context;
     private final TaskStages stages;
     private final SteerWorker steering;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public RequestStages(TaskStore tasks, DeliveryStore deliveries, RunsOfRecord runs, TaskStages stages, SteerWorker steering, Clock clock,
+    public RequestStages(TaskStore tasks, DeliveryStore deliveries, RunsOfRecord runs, WorkerContext context, TaskStages stages, SteerWorker steering, Clock clock,
             TransactionTemplate transaction) {
         this.tasks = tasks;
         this.deliveries = deliveries;
         this.runs = runs;
+        this.context = context;
         this.stages = stages;
         this.steering = steering;
         this.clock = clock;
@@ -58,7 +61,7 @@ public class RequestStages {
         if (request.movedPastItsDeliveredHead()) {
             return steering.changedWithoutItsWorker(task.id(), ChangeCause.REQUEST_HEAD_MOVED, Actor.CORE, now);
         }
-        ForgeObserved view = request.asTheForgeShowsIt(whatHoldsTheReviewOf(task, request));
+        ForgeObserved view = request.asTheForgeShowsIt(whatHoldsTheReviewOf(task, request), context.of(task.id()).project().labelsForItsRelease());
         if (readinessChangedFor(task, view)) {
             stages.moved(task, view, Actor.CORE, now);
         }

@@ -53,14 +53,21 @@ class RequestDescriptionTest {
 
                 ## Verification
 
-                Verify ran these checks on 2222:
+                These checks ran on the head commit 2222:
 
-                - the quick checks, `./mvnw -B -ntp test -Pfast`: passed in 3m 20s
-                - the publish check, `edi publish-check --range 1111..2222`: passed in 4s
+                - the project's quick checks: passed in 3m 20s
+                - the scan for secrets and private details: passed in 4s
 
                 ## Delivery note
 
                 Fitted and lit.""");
+    }
+
+    @Test
+    void namesNoCommandOfTheHarnessNoCommitRangeAndNoNameOfTheHarness() {
+        String text = new RequestDescription(Optional.empty(), verified(), Optional.empty()).text();
+
+        assertThat(text).doesNotContainPattern("(?i)\\bedi\\b").doesNotContain("publish-check", "1111", "..", "`");
     }
 
     @Test
@@ -78,7 +85,7 @@ class RequestDescriptionTest {
         RequestDescription description = new RequestDescription(AcceptanceCriteria.inTheTasksRecord("Fit the lamp.", "Drill two holes."), verified(),
                 Optional.of("  \n"));
 
-        assertThat(description.text()).startsWith("## Verification\n\nVerify ran these checks on 2222:")
+        assertThat(description.text()).startsWith("## Verification\n\nThese checks ran on the head commit 2222:")
                 .doesNotContain("Delivery note", "Acceptance criteria", "Fit the lamp.", "Drill two holes.");
     }
 

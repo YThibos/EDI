@@ -45,7 +45,7 @@ public record TextVerdict(List<TextFinding> findings) {
 
     private static Stream<TextFinding> findingsOn(RequestText.TextLine line, DenyList denyList) {
         return Stream.of(
-                        denyList.termsIn(line.text()).map(term -> new TextFinding(PublishRule.DENIED_TERM, line.place(), "deny-list entry " + term.entry())),
+                        denyList.termsIn(line.text()).map(term -> new TextFinding(PublishRule.DENIED_TERM, line.place(), term.reason())),
                         HomePaths.appearIn(line.text())
                                 ? Stream.of(new TextFinding(PublishRule.PERSONAL_PATH, line.place(), "a home path"))
                                 : Stream.<TextFinding>empty(),
