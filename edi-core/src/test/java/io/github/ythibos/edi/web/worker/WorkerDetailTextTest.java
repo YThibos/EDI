@@ -74,7 +74,7 @@ class WorkerDetailTextTest {
                   2  sent 2026-10-15 09:35 UTC, not yet received, resolving lamp-colour
                      Copper, polished.
                      Keep the old screws.
-                Pipeline: no run yet.
+                No validation has run yet.
                 """);
     }
 
@@ -117,7 +117,7 @@ class WorkerDetailTextTest {
                 State: stopped on an error since 2026-10-15 09:32 UTC (overloaded).
                 Last status: none yet.
                 Steers (0)
-                Pipeline: no run yet.
+                No validation has run yet.
                 """);
     }
 
