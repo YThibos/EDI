@@ -21,6 +21,10 @@ For a ship it then checks that the branch adds no `-SNAPSHOT` word to any `pom.x
 For `report` the task directory holds `report.md` (`Workplace.report`) and the copy holds no change, which `LandedWorkCheck` decides as it does for cleanup: nothing uncommitted, no nested repository and no commit beyond what `origin/<base>` holds.
 For `draft-review` the task directory also holds `report.md` with a `## After the merge` section, which lists one numbered step per line or is the single line `Nothing.`; a done without that section is refused naming the heading, as a done without its request is (`DeliveryNote`, [merge-following](merge-following.md)).
 Each step there opens with `Test:` or `Do:` and stands on its own, and `StepTextRules` makes every step that does not a gap of the done, naming its number, the rule it breaks and a rewrite that would pass: a step that opens with neither word; one that holds, as a whole word in any case, "above", "below", "earlier", "previous", "the following", "that directory" or "this directory"; one with fewer than four words outside code spans and links; one that names a path ending in `.md`, `.html`, `.pdf`, `.png`, `.txt` or `.json` outside a link and a code span; one that links to a heading its note does not have; and one that asks the same as an earlier step of the note or as an open step of another slice of its ticket, or on an evergreen key another task on that key, its text and its checklist equal but for case and whitespace, and its kind the same unless either step is unmarked (`WrittenStep.asksTheSameAs`).
+Every ship's note, whatever its delivery, also holds a `## Added beyond the item` section: the single line `Nothing.`, or one list line `- D<n>: <what a person sees or uses>` per addition, where `D<n>` is a decision of the task the captain has answered (`AdditionsStatement`).
+The done is refused without that section, with it empty, with a line of another form, and with a line whose decision is open, belongs to another task or does not exist, each gap naming the line and the form it must take; whether the answer allowed the addition is for the review to read.
+A question about an addition that is still open holds no done, since the addition stays out of the change, and a scout's done is not asked for the section, since a scout builds nothing.
+Where EDI composes the request's description the note carries the section into it: on EDI's own repository as written, and on any other project with each addition in plain words and no decision code, since internal codes stay invisible to a project's readers ([publish-guard](publish-guard.md), `DeliveryNote.withTheAdditionsInPlainWords`).
 The rule is checked at the done alone, so a note written before it, on a delivery already past its done, is listed at the merge as it is.
 A scout's done claims only its findings: the task directory holds `report.md`, or the done is refused naming that path.
 A refused done names every gap in one sentence, is recorded as `DeliveryRefused`, and leaves the worker's status as it was.
@@ -41,6 +45,9 @@ The captain's checkout changes only in the way they asked, and anything that cou
 A machine operation is a property of one task, and a project defaulting to `report` would have every code ship refused at its done.
 An operation finishes on what proves it, its report and a copy with nothing in it to lose, instead of staying in flight for want of a merge request.
 
+The reviews of 178 branches raised 1,101 findings, and 398 of them said the change did not match what was asked, often an addition nobody had asked for that was built, reviewed and changed again ([EDI-489-specification-driven-work](../research/EDI-489-specification-driven-work.md)).
+The core cannot see an addition in a diff, so it makes the statement exist and rest on an answered decision, the one record of the captain's word it can check, while the review reads whether the statement is true.
+
 Whether a step is truly an act of the captain is a judgement the rule's words leave to the worker, while what code can check, a step that points elsewhere, is only a path or repeats an open step, it refuses, since a soft rule in the brief alone let such steps through.
 
 ## Alternatives rejected
@@ -54,6 +61,9 @@ Whether a step is truly an act of the captain is a judgement the rule's words le
 - A "same as" reference between steps - it points elsewhere, so the worker sees the open steps in its brief and a repeat is refused instead.
 - A task kind for operations - an operation is a ship in every respect but how its work arrives, so a kind would repeat each ship rule in intake, dispatch, branches and briefs.
 - Accepting an operation's done and leaving its retirement to `edi cleanup` - the task would stay in flight until someone remembered it, the failure the mode exists to remove.
+- The statement in the pull request alone - where the pipeline composes that text the section is lost, and a local or report delivery has no request.
+- An addition described in words without its decision - the core could check nothing, and the captain's word would not be on record.
+- Holding the done until the question about an addition is answered - the item would wait on a question outside it.
 
 ## Consequences
 
@@ -61,6 +71,7 @@ Whether a step is truly an act of the captain is a judgement the rule's words le
 - Bad: every delivery waits for the captain, a done waits for one forge call, and a forge outage refuses a done until the forge answers.
 - Bad: a security-sensitive change that only adds or modifies files is applied locally like any other.
 - Bad: a worker that acts on a message but forgets `edi inbox ack` is refused until it acknowledges it.
+- Bad: every ship's note carries one more section, `Nothing.` on most deliveries.
 - Bad: a `report` done fetches the clone's origin twice, for its claim and its cleanup, and closes the worker's window while its `edi status done` returns.
 
 ## When to revisit
@@ -87,3 +98,4 @@ Never for the merge authority; the claims are revisited when the pipeline itself
 - 15/12/2026: steps after the merge pointed elsewhere, were only a path, were no act of the captain or repeated an open step, so the done refuses a step that breaks the rule each step keeps (EDI-395).
 - 21/12/2026: the deliveries of one ticket gather into one box, so a step is refused when it asks the same as an open step of another slice of its ticket, or on an evergreen key another task on that key, which leaves out a dropped task and a task that is no ship, and takes in a task on the plan's own key or on a slice's own key ([captains-list](captains-list.md), EDI-397).
 - 29/12/2026: a local delivery fetches from the project's clone, which reads the copy by fetching (EDI-317).
+- 29/12/2026: 398 of 1,101 review findings said a change did not match what was asked, so every ship's note says what it added beyond the item, each addition naming a decision answered on its task, and a done without that is refused, while the description of a project other than EDI shows each addition without its code (EDI-496).

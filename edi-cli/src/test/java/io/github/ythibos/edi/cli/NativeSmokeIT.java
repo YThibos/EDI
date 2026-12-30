@@ -93,6 +93,7 @@ class NativeSmokeIT {
             stub-run: printf '{"cwd":"%s","context_window":{"used_percentage":84}}' "$PWD" | edi statusline
             stub-run: printf 'stub\\n' > stub.txt && git add stub.txt && git -c user.name=Stub -c user.email=stub@example.org commit -q -m 'HRN-7 Add the stub file'
             stub-run: pkill -f a-pattern-the-guard-refuses
+            stub-run: printf '## Added beyond the item\\n\\nNothing.\\n' > ../../../tasks/native-worker/report.md
             stub-run: edi status done -- the stub worker finished
             """;
     private static final String WORKER_SOCKET = "edi-smoke-" + UUID.randomUUID();

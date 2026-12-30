@@ -213,10 +213,55 @@ class DeliveryNoteTest {
     }
 
     @Test
+    void writesEachAdditionWithoutItsDecisionAndLeavesTheRestOfTheNoteAsItIs() {
+        String note = """
+                The lamp is fitted, as D212: a dimmer was asked.
+
+                ## Added beyond the item
+
+                - D212: a dimmer on the hall switch
+                  * D214: the lamp's colour on the hall page
+
+                ### Measured
+
+                - D215: a brighter bulb
+
+                ```text
+                - D216: kept in its fence
+                ```
+
+                ## After the merge
+
+                1. Do: Read D217: on the desktop before the restart.
+                """;
+
+        assertThat(DeliveryNote.withTheAdditionsInPlainWords(note)).isEqualTo("""
+                The lamp is fitted, as D212: a dimmer was asked.
+
+                ## Added beyond the item
+
+                - a dimmer on the hall switch
+                  * the lamp's colour on the hall page
+
+                ### Measured
+
+                - a brighter bulb
+
+                ```text
+                - D216: kept in its fence
+                ```
+
+                ## After the merge
+
+                1. Do: Read D217: on the desktop before the restart.""");
+    }
+
+    @Test
     void findsNothingInANoteWithoutEitherSection() {
         DeliveryNote note = DeliveryNotes.read("# Delivery note\n\n## What changed\n\n- The lamp is fitted.\n\nworked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m\n");
 
-        assertThat(note).isEqualTo(new DeliveryNote(List.of(), List.of(), null, false, List.of(), List.of("delivery-note", "what-changed"), null));
+        assertThat(note).isEqualTo(new DeliveryNote(List.of(), List.of(), null, false, List.of(), List.of("delivery-note", "what-changed"), null,
+                AdditionsStatement.UNWRITTEN));
     }
 
     @Test

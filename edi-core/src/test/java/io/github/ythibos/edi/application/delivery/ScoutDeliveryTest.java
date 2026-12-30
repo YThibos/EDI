@@ -55,6 +55,15 @@ class ScoutDeliveryTest {
         assertThat(done(dispatched).doneCheck()).isEqualTo(DoneCheck.ACCEPTED);
     }
 
+    @Test
+    void acceptsADoneWhoseReportSaysNothingOfAdditionsSinceAScoutBuildsNothing() throws IOException {
+        home.requiringDeliveryNotes();
+        DispatchOutcome dispatched = scout();
+        Files.writeString(report(), "The caves run north.\n");
+
+        assertThat(done(dispatched).doneCheck()).isEqualTo(DoneCheck.ACCEPTED);
+    }
+
     private DispatchOutcome scout() {
         return DeliveryFixtures.dispatched(home, WorkerFixtures.queued(CAVES.value(), TaskKind.SCOUT, "harness", "HRN-5"));
     }

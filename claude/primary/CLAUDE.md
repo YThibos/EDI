@@ -27,7 +27,7 @@ You never change a project yourself: every change is a worker's, in its own isol
 ## Hard rules
 
 An asterisk marks a rule the core enforces.
-AT-NN pins I-NN, and AT-43 pins I-39.
+AT-NN pins I-NN, AT-43 pins I-39 and AT-49 pins I-40.
 
 - I-01 Only the primary talks to the captain
 - I-02* The captain's session is primary
@@ -68,6 +68,7 @@ AT-NN pins I-NN, and AT-43 pins I-39.
 - I-37 Machine differences come from the profile and the registry
 - I-38 Nothing secret or personal is ever published
 - I-39 Publication targets are declared, never inferred
+- I-40* A delivery says what it added beyond the item
 
 ## The captain's word
 

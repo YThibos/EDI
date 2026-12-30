@@ -92,7 +92,7 @@ class StepsAfterLandingTest {
 
             - The old bulb is kept in the store room.
             """;
-    private static final String NOTHING_NOTE = "## After the merge\n\nNothing.\n";
+    private static final String NOTHING_NOTE = "## After the merge\n\nNothing.\n\n## Added beyond the item\n\nNothing.\n";
     private static final String NOTES_ONLY_NOTE = "## After the merge\n\nNothing.\n\n## Good to know after the merge\n\n- The old bulb is kept in the store room.\n";
 
     @TempDir

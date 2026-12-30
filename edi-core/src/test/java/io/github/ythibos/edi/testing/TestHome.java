@@ -987,7 +987,7 @@ public final class TestHome {
 
     public DoneClaims doneClaims() {
         return new DoneClaims(workerContext(), git, workersCopies, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), observePipelines(), runsOfRecord(), notesOfTheDone(),
-                stepsAfterLanding(), events, clock, transaction);
+                stepsAfterLanding(), decisions, events, clock, transaction);
     }
 
     public DeliverAcceptedWork deliverAcceptedWork() {
@@ -1587,7 +1587,7 @@ public final class TestHome {
     }
 
     private DeliveryNotesQuery notesOfTheDone() {
-        return requiringDeliveryNotes ? deliveryNotes() : new NothingAfterTheMergeNotes(workersRoot);
+        return requiringDeliveryNotes ? deliveryNotes() : new NothingUnlessStatedNotes(workersRoot);
     }
 
     public List<String> eventTypesOf(TaskId task) {

@@ -24,7 +24,10 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import io.github.ythibos.edi.application.brief.WorkerBriefs;
 import io.github.ythibos.edi.application.decision.GivenAnswer;
+import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
+import io.github.ythibos.edi.application.dispatch.DispatchRequest;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.Citation;
@@ -35,6 +38,7 @@ import io.github.ythibos.edi.domain.board.BoardPrompt;
 import io.github.ythibos.edi.domain.board.BoardRound;
 import io.github.ythibos.edi.domain.decision.AnswerChannel;
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
+import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.TaskReference;
@@ -72,6 +76,8 @@ import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.BoardRounds;
+import io.github.ythibos.edi.testing.BriefFixtures;
+import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.Handovers;
 import io.github.ythibos.edi.testing.Intakes;
 import io.github.ythibos.edi.testing.ManualClock;
@@ -749,6 +755,83 @@ class DecisionsAndReportingTest {
 
     private static String onlyTheDecisionZoneOf(String report) {
         return report.substring(0, report.indexOf("╚"));
+    }
+
+    @Nested
+    @DisplayName("I-40 A delivery says what it added beyond the item")
+    class ADeliverySaysWhatItAddedBeyondTheItem {
+
+        private static final TaskId LAMP = new TaskId("fit-lamp");
+        private static final String NOTHING_AFTER_THE_MERGE = "## After the merge\n\nNothing.\n";
+
+        @Test
+        @DisplayName("AT-49 every ship's brief has an addition asked before it is built and names the statement beside the steps after the merge,"
+                + " and a scout's brief does neither")
+        void everyShipsBriefCarriesTheRuleOnAdditions() {
+            WorkerBriefs briefs = new WorkerBriefs();
+
+            assertThat(BriefFixtures.everyKindOfBrief().filter(facts -> facts.task().intake().kind() == TaskKind.SHIP).map(briefs::briefFor))
+                    .isNotEmpty()
+                    .allSatisfy(brief -> assertThat(brief).contains("- Nothing a person would see or use beyond the item",
+                            "is built before you ask it with `needs-decision` and it is answered", "`## Added beyond the item` the single line `Nothing.`"));
+            assertThat(briefs.briefFor(BriefFixtures.scout())).doesNotContain("beyond the item");
+        }
+
+        @Test
+        @Tag("adapter")
+        @DisplayName("AT-49 a ship's done is refused until its delivery note says what it added beyond the item, each addition naming a decision"
+                + " answered on its task, while a question still open on an addition holds nothing")
+        void aShipsDoneSaysWhatItAddedBeyondTheItem() throws IOException {
+            TestHome home = WorkerFixtures.homeWithProjects(directory).requiringDeliveryNotes();
+            Worker worker = deliveredAsADraft(home);
+            DecisionNumber open = raisedOnTheLamp(home);
+            DecisionNumber answered = answered(home, raisedOnTheLamp(home));
+
+            writeTheNote(home, NOTHING_AFTER_THE_MERGE);
+            assertThatThrownBy(() -> done(home, worker)).isInstanceOf(Refusal.class).hasMessageContaining("has no `## Added beyond the item` section");
+
+            writeTheNote(home, NOTHING_AFTER_THE_MERGE + "\n## Added beyond the item\n\n- " + open + ": a dimmer on the hall switch\n");
+            assertThatThrownBy(() -> done(home, worker)).isInstanceOf(Refusal.class)
+                    .hasMessageContaining("holds the line `- " + open + ": a dimmer on the hall switch`, whose " + open
+                            + " is no answered decision of this task");
+
+            writeTheNote(home, NOTHING_AFTER_THE_MERGE + "\n## Added beyond the item\n\n- " + answered + ": the lamp's colour on the hall page\n");
+            done(home, worker);
+
+            assertThat(home.deliveries().of(LAMP)).isPresent();
+            assertThat(home.decisions().get(open).isOpen()).isTrue();
+        }
+
+        private Worker deliveredAsADraft(TestHome home) throws IOException {
+            home.storing(List.of(WorkerFixtures.queuedShip(LAMP.value(), "harness", "HRN-3")));
+            DispatchOutcome dispatched = home.dispatchTask().dispatch(new TaskReference.ById(LAMP),
+                    new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), null), CallingSession.UNNAMED, Actor.PRIMARY);
+            FixtureRepository.at(dispatched.launched().worktree()).write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
+            Worker worker = dispatched.launched().worker();
+            WorkerFixtures.opensTheDraftOf(home, worker);
+            return worker;
+        }
+
+        private static DecisionNumber raisedOnTheLamp(TestHome home) {
+            DecisionNumber number = home.decisions().nextNumber();
+            home.decisions().save(Decision.raised(number, LAMP, card("Add a dimmer to the lamp?"), home.clock().now()));
+            return number;
+        }
+
+        private static DecisionNumber answered(TestHome home, DecisionNumber number) {
+            CaptainAnswer answer = new CaptainAnswer("A", new OptionKey('A'), "", home.clock().now(), AnswerChannel.CHAT);
+            home.decisions().save(home.decisions().get(number).answered(answer));
+            return number;
+        }
+
+        private static void writeTheNote(TestHome home, String note) throws IOException {
+            Path directoryOfTheTask = Files.createDirectories(home.workersRoot().taskDirectory(LAMP));
+            Files.writeString(directoryOfTheTask.resolve("report.md"), note);
+        }
+
+        private static Worker done(TestHome home, Worker worker) {
+            return home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "The lamp is fitted.");
+        }
     }
 
     private static String fromTheAtWorkSection(String report) {
