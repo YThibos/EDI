@@ -46,7 +46,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `request.valid` | `ApiRefusals`, `ConfirmExchangeMessage` | A request to the core carries every value it needs, well formed. |
 | `request.answer-written` | `UnwrittenAnswers` | Every answer of the core is written whole, and one it cannot write is recorded and shown in the sitrep, never only logged. |
 | `authority.captains-word` | `CaptainsGo`, `CaptainsWordEvidence` | Destructive and irreversible acts wait for the captain's word (I-06). |
-| `authority.typed-words` | `CaptainMessages`, `CaptainsWordEvidence` | Only words the captain typed in a known primary session count as the captain's word. |
+| `authority.typed-words` | `CaptainMessages`, `CaptainsWordEvidence`, `NotTypedMessage` | Only words the captain typed in a known primary session count as the captain's word. |
 | `task.stage` | `AddTask`, `DiscardWork`, `FinishTaskItself`, `PromoteScout`, `StageTransitions`, `Task` | A task moves only along the stages its kind allows. |
 | `task.hold` | `DropTask`, `Hold`, `Holds`, `RecoverFromOutage`, `RelaunchWorker`, `Task` | A task waits until each of its holds is released and each of its decisions answered, and no hold replaces another. |
 | `task.intake` | `AddTask`, `NewTask`, `ProjectRegistry` | A new task names a registered project and an id never used before. |

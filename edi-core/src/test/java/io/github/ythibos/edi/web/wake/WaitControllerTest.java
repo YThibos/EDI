@@ -53,6 +53,7 @@ import io.github.ythibos.edi.domain.worker.WorkerLaunch;
 import io.github.ythibos.edi.domain.worker.WorkerWindow;
 import io.github.ythibos.edi.testing.Intakes;
 import io.github.ythibos.edi.testing.Patience;
+import io.github.ythibos.edi.testing.TypedPrompts;
 
 @Tag("adapter")
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -136,7 +137,7 @@ class WaitControllerTest {
     }
 
     private static HttpResponse<String> primaryHook(UUID session, String event, String fields) throws Exception {
-        String payload = "{\"session_id\":\"" + session + "\"," + fields.substring(1);
+        String payload = TypedPrompts.payload(home, session, fields);
         return send(inSession(session, "/api/hooks/" + event, JSON).header("Content-Type", JSON).POST(BodyPublishers.ofString(payload)));
     }
 

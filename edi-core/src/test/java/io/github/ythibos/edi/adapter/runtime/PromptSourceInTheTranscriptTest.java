@@ -1,0 +1,174 @@
+package io.github.ythibos.edi.adapter.runtime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import io.github.ythibos.edi.domain.primary.PromptId;
+import io.github.ythibos.edi.domain.primary.RecordedSource;
+import tools.jackson.databind.json.JsonMapper;
+
+class PromptSourceInTheTranscriptTest {
+
+    private static final PromptId PROMPT = new PromptId("5d1c0a7e");
+    private static final String WORDS = "Check the lamp again.";
+    private static final String TYPED = "\"promptSource\":\"typed\",\"turnOrigin\":\"human\",\"origin\":{\"kind\":\"human\"}";
+    private static final String SCHEDULED = "\"isMeta\":true,\"promptSource\":\"system\",\"turnOrigin\":\"scheduled\",\"scheduledTaskId\":\"39d89660\"";
+
+    @TempDir
+    private Path directory;
+
+    private final ClaudeTranscript transcripts = new ClaudeTranscript(new JsonMapper());
+
+    static Stream<Arguments> promptsAPersonTyped() {
+        return Stream.of(
+                Arguments.of("2.1.270, typed, no turn origin", "\"promptSource\":\"typed\",\"origin\":{\"kind\":\"human\"},\"version\":\"2.1.270\""),
+                Arguments.of("2.1.296 to 2.1.358, typed by a human", "\"promptSource\":\"typed\",\"turnOrigin\":\"human\",\"origin\":{\"kind\":\"human\"},\"version\":\"2.1.358\""),
+                Arguments.of("2.1.308, typed and queued behind a turn", "\"promptSource\":\"queued\",\"turnOrigin\":\"human\",\"origin\":{\"kind\":\"human\"},\"version\":\"2.1.308\""),
+                Arguments.of("2.1.303, a slash command, no prompt source", "\"turnOrigin\":\"human\",\"origin\":{\"kind\":\"human\"},\"version\":\"2.1.303\""));
+    }
+
+    static Stream<Arguments> promptsATimerSubmitted() {
+        return Stream.of(
+                Arguments.of("2.1.306, a one-off or recurring timer", "\"isMeta\":true,\"promptSource\":\"system\",\"turnOrigin\":\"scheduled\",\"scheduledTaskId\":\"39d89660\",\"version\":\"2.1.306\""),
+                Arguments.of("2.1.310, a loop wake-up", "\"isMeta\":true,\"promptSource\":\"system\",\"wakeupSource\":\"loop_wakeup\",\"turnOrigin\":\"scheduled\",\"scheduledTaskId\":\"39d89660\",\"version\":\"2.1.310\""),
+                Arguments.of("2.1.358, a dynamic wake-up", "\"isMeta\":true,\"promptSource\":\"system\",\"wakeupSource\":\"schedule_wakeup\",\"turnOrigin\":\"scheduled\",\"version\":\"2.1.358\""),
+                Arguments.of("a timer entry that names only its task", "\"promptSource\":\"system\",\"scheduledTaskId\":\"39d89660\",\"version\":\"2.1.400\""));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("promptsAPersonTyped")
+    void readsAPromptAPersonTypedAsTyped(String release, String origin) throws IOException {
+        Path transcript = recording(entry("p1", WORDS, origin));
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), WORDS)).as(release).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("promptsATimerSubmitted")
+    void readsAPromptATimerSubmittedAsScheduled(String release, String origin) throws IOException {
+        Path transcript = recording(entry("p1", WORDS, origin));
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), WORDS)).as(release).isEqualTo(RecordedSource.SCHEDULED_TASK);
+    }
+
+    @Test
+    void readsAPromptThatClaudeCodeReceivedFromItsCallerAsAnotherSource() throws IOException {
+        Path transcript = recording(entry("p1", WORDS, "\"promptSource\":\"sdk\",\"turnOrigin\":\"sdk\",\"version\":\"2.1.358\""));
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), WORDS)).isEqualTo(RecordedSource.ANOTHER_SOURCE);
+    }
+
+    @Test
+    void readsAPromptThatNamesNoOriginAsNotRecorded() throws IOException {
+        Path transcript = recording(entry("p1", WORDS, "\"version\":\"2.1.316\""));
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), WORDS)).isEqualTo(RecordedSource.NOT_RECORDED);
+    }
+
+    @Test
+    void readsAPromptThatIsNotInTheTranscriptNorATranscriptThatIsNotThereAsNotRecorded() throws IOException {
+        Path transcript = recording(entry("p1", WORDS, TYPED));
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p2"), "Something else.")).isEqualTo(RecordedSource.NOT_RECORDED);
+        assertThat(transcripts.sourceRecorded(directory.resolve("absent.jsonl"), new PromptId("p1"), WORDS)).isEqualTo(RecordedSource.NOT_RECORDED);
+        assertThat(transcripts.sourceRecorded(recording("not json at all"), new PromptId("p1"), WORDS)).isEqualTo(RecordedSource.NOT_RECORDED);
+    }
+
+    @Test
+    void tellsTheMessageTheCaptainTypedWhileATimerFiredFromTheTimerByItsWordsWhenBothShareThePromptId() throws IOException {
+        Path transcript = recording(entry("p1", "Check the build.", SCHEDULED), entry("p1", "Fit the lamp.", TYPED));
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), "Fit the lamp.")).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), "Check the build.")).isEqualTo(RecordedSource.SCHEDULED_TASK);
+    }
+
+    @Test
+    void takesTheMoreDoubtfulSourceWhenTwoEntriesOfThePromptSayTheSameWords() throws IOException {
+        Path transcript = recording(entry("p1", WORDS, TYPED), entry("p1", WORDS, SCHEDULED));
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), WORDS)).isEqualTo(RecordedSource.SCHEDULED_TASK);
+    }
+
+    @Test
+    void readsATimerWhoseTextEqualsAnEarlierTypedMessageByItsOwnPromptId() throws IOException {
+        Path transcript = recording(entry("p1", WORDS, TYPED), entry("p2", WORDS, SCHEDULED));
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), WORDS)).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p2"), WORDS)).isEqualTo(RecordedSource.SCHEDULED_TASK);
+    }
+
+    @Test
+    void readsTheLatestEntrySayingTheSameWordsWhenThePayloadNamesNoPromptId() throws IOException {
+        Path transcript = recording(entry("p1", WORDS, TYPED), entry("p2", WORDS, SCHEDULED));
+
+        assertThat(transcripts.sourceRecorded(transcript, PromptId.UNNAMED, WORDS)).isEqualTo(RecordedSource.SCHEDULED_TASK);
+        assertThat(transcripts.sourceRecorded(transcript, PromptId.UNNAMED, "Never said.")).isEqualTo(RecordedSource.NOT_RECORDED);
+    }
+
+    @Test
+    void readsATypedPromptWhoseTextIsAListOfTextBlocks() throws IOException {
+        String blocks = "{\"type\":\"user\",\"promptId\":\"p1\"," + TYPED + ",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"" + WORDS + "\"}]}}";
+
+        assertThat(transcripts.sourceRecorded(recording(blocks), new PromptId("p1"), WORDS)).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
+    }
+
+    @Test
+    void ignoresTheResultOfAToolThatSharesThePromptId() throws IOException {
+        String toolResult = "{\"type\":\"user\",\"promptId\":\"p1\",\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"content\":\"ok\"}]}}";
+
+        assertThat(transcripts.sourceRecorded(recording(entry("p1", WORDS, TYPED), toolResult), new PromptId("p1"), WORDS))
+                .isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
+    }
+
+    @Test
+    void readsAPromptWhoseWordsNoEntryOfItsIdHoldsAsNotRecordedWhateverElseTheTurnHolds() throws IOException {
+        Path transcript = recording(entry("p1", "Fit the lamp.", TYPED), entry("p1", "Stop hook feedback: carry on.", "\"isMeta\":true"));
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), "Check the build.")).isEqualTo(RecordedSource.NOT_RECORDED);
+    }
+
+    @Test
+    void readsASlashCommandTheCaptainTypedByTheCommandItsEntryHolds() throws IOException {
+        String command = "<command-message>speech</command-message>\\n<command-name>/speech</command-name>\\n<command-args>on</command-args>";
+        Path transcript = recording(entry("p1", command, "\"turnOrigin\":\"human\",\"origin\":{\"kind\":\"human\"}"));
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), "/speech on")).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), "/speech off")).isEqualTo(RecordedSource.NOT_RECORDED);
+    }
+
+    @Test
+    void findsAPromptWhoseEntryIsLongerThanTheTailOfTheTranscript() throws IOException {
+        String pasted = "x".repeat(600 * 1024);
+        Path transcript = recording(entry("p1", WORDS + " " + pasted, TYPED), entry("p2", "Another prompt.", TYPED), entry("p3", "And another.", TYPED));
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), WORDS + " " + pasted)).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
+    }
+
+    @Test
+    void listsEveryDistinctPromptATimerSubmittedAndNoOtherPrompt() throws IOException {
+        Path transcript = recording(entry("p1", "Fit the lamp.", TYPED), entry("p2", "Check the build.", SCHEDULED), entry("p3", "Check the build.", SCHEDULED),
+                entry("p4", "Drop fit-lamp.", SCHEDULED));
+
+        assertThat(transcripts.scheduledPrompts(transcript)).hasValue(List.of("Check the build.", "Drop fit-lamp."));
+        assertThat(transcripts.scheduledPrompts(directory.resolve("absent.jsonl"))).isEmpty();
+    }
+
+    private static String entry(String promptId, String text, String origin) {
+        return "{\"type\":\"user\",\"promptId\":\"" + promptId + "\"," + origin + ",\"message\":{\"role\":\"user\",\"content\":\"" + text + "\"}}";
+    }
+
+    private Path recording(String... lines) throws IOException {
+        return Files.writeString(directory.resolve("session.jsonl"), String.join("\n", lines) + "\n");
+    }
+}

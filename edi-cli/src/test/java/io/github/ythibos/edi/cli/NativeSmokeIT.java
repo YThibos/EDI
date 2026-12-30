@@ -40,6 +40,7 @@ import org.junit.jupiter.api.parallel.Isolated;
 import io.github.ythibos.edi.testing.Patience;
 import io.github.ythibos.edi.testing.StandInScripts;
 import io.github.ythibos.edi.testing.TestProcesses;
+import io.github.ythibos.edi.testing.TypedPrompts;
 import jdk.jfr.consumer.RecordingFile;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -253,7 +254,7 @@ class NativeSmokeIT {
         Map<String, String> primary = Map.of("CLAUDE_CODE_SESSION_ID", UUID.randomUUID().toString());
         String session = "{\"session_id\":\"" + primary.get("CLAUDE_CODE_SESSION_ID") + "\"";
         ediIn(Path.of(""), primary, session + "}", "hook", "session-start");
-        ediIn(Path.of(""), primary, session + ",\"prompt\":\"How is the native lamp?\"}", "hook", "user-prompt-submit");
+        typed(primary, "How is the native lamp?");
         Process stream = followedIn(primary);
 
         CommandRun live = awaitOutput(List.of("health"), "The wake stream is live");
@@ -356,8 +357,7 @@ class NativeSmokeIT {
         String number = raised.output().strip();
         Map<String, String> primary = Map.of("CLAUDE_CODE_SESSION_ID", UUID.randomUUID().toString());
         ediIn(Path.of(""), primary, "{\"session_id\":\"" + primary.get("CLAUDE_CODE_SESSION_ID") + "\"}", "hook", "session-start");
-        ediIn(Path.of(""), primary, "{\"session_id\":\"" + primary.get("CLAUDE_CODE_SESSION_ID") + "\",\"prompt\":\"" + number + " A\"}",
-                "hook", "user-prompt-submit");
+        typed(primary, number + " A");
         CommandRun answered = ediIn(Path.of(""), primary, "", "decision", "answer", number, "--option", "A", "--text", number + " A");
 
         assertThat(number).matches("D\\d+");
@@ -423,8 +423,7 @@ class NativeSmokeIT {
         edi("", "task", "add", "--kind", "scout", "--id", "native-survey", "--project", "harness", "--title", "Survey natively", "--key", "HRN-9");
         Map<String, String> primary = Map.of("CLAUDE_CODE_SESSION_ID", UUID.randomUUID().toString());
         ediIn(Path.of(""), primary, "{\"session_id\":\"" + primary.get("CLAUDE_CODE_SESSION_ID") + "\"}", "hook", "session-start");
-        ediIn(Path.of(""), primary, "{\"session_id\":\"" + primary.get("CLAUDE_CODE_SESSION_ID") + "\",\"prompt\":\"Ship the native survey.\"}",
-                "hook", "user-prompt-submit");
+        typed(primary, "Ship the native survey.");
 
         CommandRun refused = ediIn(Path.of(""), primary, "", "task", "promote", "native-survey");
         CommandRun heard = ediIn(Path.of(""), primary, "", "captain", "said", "--task", "native-survey", "--message", "1");
@@ -449,7 +448,7 @@ class NativeSmokeIT {
         String session = "{\"session_id\":\"" + primary.get("CLAUDE_CODE_SESSION_ID") + "\"";
         ediIn(Path.of(""), primary, session + "}", "hook", "session-start");
 
-        CommandRun heard = ediIn(Path.of(""), primary, session + ",\"prompt\":\"Spark: a native tide clock\"}", "hook", "user-prompt-submit");
+        CommandRun heard = typed(primary, "Spark: a native tide clock");
         CommandRun listed = edi("", "spark", "list", "--json");
         CommandRun dropped = edi("", "spark", "drop", "1", "--reason", "Natively enough.");
 
@@ -465,7 +464,7 @@ class NativeSmokeIT {
         Map<String, String> primary = Map.of("CLAUDE_CODE_SESSION_ID", UUID.randomUUID().toString(), "LANG", "C", "LC_ALL", "C");
         String session = "{\"session_id\":\"" + primary.get("CLAUDE_CODE_SESSION_ID") + "\"";
         ediIn(Path.of(""), primary, session + "}", "hook", "session-start");
-        ediIn(Path.of(""), primary, session + ",\"prompt\":\"Ask me about the lantern.\"}", "hook", "user-prompt-submit");
+        typed(primary, "Ask me about the lantern.");
         edi("", "task", "add", "--kind", "captain", "--id", "native-report-call", "--title", "Choose for the report");
         String number = edi("{\"title\":\"Which lantern?\",\"options\":[{\"key\":\"A\",\"text\":\"Brass\"}],\"recommend\":{\"key\":\"A\",\"why\":\"it shines\"}}",
                 "decision", "raise", "native-report-call", "--card", "-").output().strip();
@@ -825,6 +824,12 @@ class NativeSmokeIT {
 
     private static CommandRun edi(String input, String... arguments) throws Exception {
         return ediIn(Path.of(""), input, arguments);
+    }
+
+    private static CommandRun typed(Map<String, String> primary, String words) throws Exception {
+        UUID session = UUID.fromString(primary.get("CLAUDE_CODE_SESSION_ID"));
+        String payload = TypedPrompts.payload(home, session, JSON.writeValueAsString(Map.of("prompt", words)));
+        return ediIn(Path.of(""), primary, payload, "hook", "user-prompt-submit");
     }
 
     private static CommandRun ediInTheCLocale(String input, String... arguments) throws Exception {

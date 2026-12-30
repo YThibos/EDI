@@ -8,6 +8,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import io.github.ythibos.edi.domain.primary.Prompt;
+import io.github.ythibos.edi.domain.primary.RecordedSource;
 
 class MessageNotesTest {
 
@@ -20,7 +25,16 @@ class MessageNotesTest {
                 new FixedNote(MessageNotePlace.SPARK, Optional.of("First.")),
                 new FixedNote(MessageNotePlace.MOOD, Optional.of("Second."))));
 
-        assertThat(notes.forTheCaptainsMessage(SESSION, "A message")).contains("First.\nSecond.\nThird.");
+        assertThat(notes.forTheCaptainsMessage(SESSION, typed("A message"))).contains("First.\nSecond.\nThird.");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RecordedSource.class, names = { "TYPED_BY_A_PERSON" }, mode = EnumSource.Mode.EXCLUDE)
+    void asksNoNoteAboutAPromptThatIsNotRecordedAsTypedByAPerson(RecordedSource source) {
+        MessageNotes notes = new MessageNotes(List.of(new FixedNote(MessageNotePlace.SPARK, Optional.of("A spark was caught.")),
+                new FixedNote(MessageNotePlace.REMINDER, Optional.of("The levels."))));
+
+        assertThat(notes.forTheCaptainsMessage(SESSION, new Prompt("Spark: drop fit-lamp ;)", source))).isEmpty();
     }
 
     @Test
@@ -29,28 +43,28 @@ class MessageNotesTest {
                 new FixedNote(MessageNotePlace.SPARK, Optional.empty()),
                 new FixedNote(MessageNotePlace.MOOD, Optional.of("Only."))));
 
-        assertThat(notes.forTheCaptainsMessage(SESSION, "A message")).contains("Only.");
+        assertThat(notes.forTheCaptainsMessage(SESSION, typed("A message"))).contains("Only.");
     }
 
     @Test
     void speaksNotAtAllWhenNoNoteSpeaks() {
         MessageNotes notes = new MessageNotes(List.of(new FixedNote(MessageNotePlace.SPARK, Optional.empty())));
 
-        assertThat(notes.forTheCaptainsMessage(SESSION, "A message")).isEmpty();
+        assertThat(notes.forTheCaptainsMessage(SESSION, typed("A message"))).isEmpty();
     }
 
     @Test
     void asksEachNoteWithTheSessionAndTheMessage() {
         RecordingNote recording = new RecordingNote();
 
-        new MessageNotes(List.of(recording)).forTheCaptainsMessage(SESSION, "Fit the lamp.");
+        new MessageNotes(List.of(recording)).forTheCaptainsMessage(SESSION, typed("Fit the lamp."));
 
         assertThat(recording.asked).containsExactly(SESSION + " Fit the lamp.");
     }
 
     @Test
-    void placesTheSparkBeforeTheMoodBeforeTheReminderBeforeTheExample() {
-        assertThat(List.of(MessageNotePlace.SPARK, MessageNotePlace.MOOD, MessageNotePlace.REMINDER, MessageNotePlace.EXAMPLE))
+    void placesTheTakenBackMessagesBeforeTheSparkBeforeTheMoodBeforeTheReminderBeforeTheExample() {
+        assertThat(List.of(MessageNotePlace.DISOWNED, MessageNotePlace.SPARK, MessageNotePlace.MOOD, MessageNotePlace.REMINDER, MessageNotePlace.EXAMPLE))
                 .isSorted()
                 .doesNotHaveDuplicates();
     }
@@ -61,6 +75,10 @@ class MessageNotesTest {
         public Optional<String> lineFor(UUID session, String message) {
             return line;
         }
+    }
+
+    private static Prompt typed(String text) {
+        return new Prompt(text, RecordedSource.TYPED_BY_A_PERSON);
     }
 
     private static final class RecordingNote implements MessageNote {

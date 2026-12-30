@@ -43,8 +43,8 @@ public class SpeakFinishedReplies {
         }
     }
 
-    public void messageArrived(String text) {
-        if (new Prompt(text).isTypedByTheCaptain()) {
+    public void messageArrived(Prompt prompt) {
+        if (prompt.isTypedByTheCaptain()) {
             speech.stop();
         }
     }

@@ -212,7 +212,7 @@ class FollowUpCarriageTest {
         String verbatim = followUp.number() + " " + option;
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, verbatim);
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, verbatim, null);
         home.answerDecision().answer(new TaskReference.ById(LAMP), new GivenAnswer(verbatim, option, "", AnswerChannel.CHAT), Actor.PRIMARY);
         return new CallingSession(session);
     }

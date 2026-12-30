@@ -9,7 +9,6 @@ import io.github.ythibos.edi.adapter.home.InvalidConfiguration;
 import io.github.ythibos.edi.application.personality.ExampleQuery;
 import io.github.ythibos.edi.domain.personality.ExampleShown;
 import io.github.ythibos.edi.domain.personality.Mood;
-import io.github.ythibos.edi.domain.primary.Prompt;
 import io.github.ythibos.edi.web.hook.MessageNote;
 import io.github.ythibos.edi.web.hook.MessageNotePlace;
 
@@ -31,7 +30,7 @@ class CaptainsExampleNote implements MessageNote {
 
     @Override
     public Optional<String> lineFor(UUID session, String message) {
-        return new Prompt(message).isTypedByTheCaptain() ? exampleFor(session, message) : Optional.empty();
+        return exampleFor(session, message);
     }
 
     private Optional<String> exampleFor(UUID session, String message) {

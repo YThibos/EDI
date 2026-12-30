@@ -125,7 +125,7 @@ class OpenTheSitrepAtSessionStartTest {
         UUID primary = UUID.randomUUID();
 
         sitrep.openFor(primary, started(primary, LAUNCHED), ELSEWHERE, CONSOLE);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, CAPTAINS_FIRST_PROMPT);
+        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, CAPTAINS_FIRST_PROMPT, null);
         ConsoleOpening firstTurn = console.openFor(Optional.of(primary), CONSOLE);
 
         assertThat(firstTurn.opened()).isTrue();
@@ -158,7 +158,7 @@ class OpenTheSitrepAtSessionStartTest {
         UUID primary = UUID.randomUUID();
 
         sitrep.openFor(primary, started(primary, LAUNCHED), ELSEWHERE, CONSOLE);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, CAPTAINS_FIRST_PROMPT);
+        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, CAPTAINS_FIRST_PROMPT, null);
         ConsoleOpening fromTheSession = console.openFor(Optional.of(primary), CONSOLE);
         ConsoleOpening fromATerminal = console.openFor(Optional.empty(), CONSOLE);
 

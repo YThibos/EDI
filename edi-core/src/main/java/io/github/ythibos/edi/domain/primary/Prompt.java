@@ -1,10 +1,11 @@
 package io.github.ythibos.edi.domain.primary;
 
 import java.util.Objects;
+import java.util.Optional;
 
 import io.github.ythibos.edi.domain.OperationalText;
 
-public record Prompt(String text) {
+public record Prompt(String text, RecordedSource recorded) {
 
     private static final String NOTIFICATION = "<task-notification>";
     private static final String WAKE_LINE = "<event>EDI wake: ";
@@ -14,6 +15,11 @@ public record Prompt(String text) {
 
     public Prompt {
         text = Objects.requireNonNullElse(text, "");
+        Objects.requireNonNull(recorded, "A prompt says what Claude Code recorded about where it came from.");
+    }
+
+    public static boolean isShapedLikeATypedMessage(String text) {
+        return originByShape(text.strip()).isEmpty();
     }
 
     public boolean isTypedByTheCaptain() {
@@ -21,20 +27,29 @@ public record Prompt(String text) {
     }
 
     public PromptOrigin origin() {
-        String opening = text.strip();
+        return originByShape(text.strip()).orElseGet(this::originRecorded);
+    }
+
+    private PromptOrigin originRecorded() {
+        return switch (recorded) {
+            case TYPED_BY_A_PERSON -> PromptOrigin.CAPTAIN;
+            case SCHEDULED_TASK -> PromptOrigin.SCHEDULED_TASK;
+            case ANOTHER_SOURCE -> PromptOrigin.ANOTHER_SOURCE;
+            case NOT_RECORDED -> PromptOrigin.UNKNOWN_SOURCE;
+        };
+    }
+
+    private static Optional<PromptOrigin> originByShape(String opening) {
         if (opening.startsWith(NOTIFICATION)) {
-            return originOfTheNotification(opening);
+            return Optional.of(originOfTheNotification(opening));
         }
         if (opening.startsWith(AGENT_MESSAGE)) {
-            return PromptOrigin.ANOTHER_AGENT_OR_SESSION;
+            return Optional.of(PromptOrigin.ANOTHER_AGENT_OR_SESSION);
         }
         if (opening.startsWith(USAGE_LIMIT_CONTINUATION)) {
-            return PromptOrigin.CLAUDE_CODES_CONTINUATION;
+            return Optional.of(PromptOrigin.CLAUDE_CODES_CONTINUATION);
         }
-        if (OperationalText.isMarked(opening)) {
-            return PromptOrigin.CORES_OPERATIONAL_TEXT;
-        }
-        return PromptOrigin.CAPTAIN;
+        return OperationalText.isMarked(opening) ? Optional.of(PromptOrigin.CORES_OPERATIONAL_TEXT) : Optional.empty();
     }
 
     private static PromptOrigin originOfTheNotification(String notification) {

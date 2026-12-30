@@ -68,7 +68,7 @@ public class CaptainsWordEvidence {
             TaskId concerned = task == null ? null : tasks.get(task).id();
             WorkKey itsPlan = plan == null ? null : plans.get(plan).key();
             Authorisation word = new Authorisation(exchange.session(), concerned, itsPlan, act, cited.verbatim(), clock.now());
-            words.save(word);
+            words.save(word, cited.source().number());
             if (concerned != null) {
                 events.record(new CaptainSaid(concerned, word.verbatim()), actor, word.saidAt());
             }

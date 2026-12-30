@@ -17,7 +17,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.application.wake.StreamPoll;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
+import io.github.ythibos.edi.domain.primary.Prompt;
 import io.github.ythibos.edi.domain.primary.PromptId;
+import io.github.ythibos.edi.domain.primary.RecordedSource;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
 import io.github.ythibos.edi.domain.primary.TurnStop;
@@ -134,8 +136,8 @@ class SpeakFinishedRepliesTest {
         UUID primary = primaryAsked(QUESTION);
         UUID standby = UUID.randomUUID();
         home.primaryHooks().sessionStarted(standby, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(standby, PromptId.UNNAMED, "Is the bell polished?");
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, QUESTION);
+        home.primaryHooks().promptSubmitted(standby, PromptId.UNNAMED, "Is the bell polished?", null);
+        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, QUESTION, null);
 
         stopWith(standby, ANSWER);
 
@@ -154,7 +156,7 @@ class SpeakFinishedRepliesTest {
         UUID primary = primaryAsked(QUESTION);
         stopWith(primary, ANSWER);
         home.clock().advance(Duration.ofMinutes(1));
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, WAKE);
+        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, WAKE, null);
 
         stopWith(primary, new Reply("The lamp is fitted."));
         speakEveryTurn();
@@ -199,7 +201,7 @@ class SpeakFinishedRepliesTest {
     void keepsThatTheReplyToATypedMessageHadNoWordsAndThatAWakeTurnWasNotTyped() throws InterruptedException {
         UUID primary = primaryAsked(QUESTION);
         stopWith(primary, new Reply(""));
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, WAKE);
+        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, WAKE, null);
 
         stopWith(primary, ANSWER);
 
@@ -211,8 +213,8 @@ class SpeakFinishedRepliesTest {
         UUID primary = primaryAsked(THREE_NUMBERED_ASKS);
         UUID standby = UUID.randomUUID();
         home.primaryHooks().sessionStarted(standby, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(standby, PromptId.UNNAMED, "Is the bell polished?");
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, THREE_NUMBERED_ASKS);
+        home.primaryHooks().promptSubmitted(standby, PromptId.UNNAMED, "Is the bell polished?", null);
+        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, THREE_NUMBERED_ASKS, null);
 
         TurnStop held = stopWith(primary, ANSWER);
         stopWith(standby, ANSWER);
@@ -233,8 +235,8 @@ class SpeakFinishedRepliesTest {
 
     @Test
     void stopsTheReplyPlayingWhenTheCaptainTypesAMessageButNotWhenAWakeArrives() {
-        replies.messageArrived(WAKE);
-        replies.messageArrived("Wait, the horn first.");
+        replies.messageArrived(new Prompt(WAKE, RecordedSource.ANOTHER_SOURCE));
+        replies.messageArrived(new Prompt("Wait, the horn first.", RecordedSource.TYPED_BY_A_PERSON));
 
         assertThat(speech.heard()).containsExactly(RecordingSpeech.STOPPED);
     }
@@ -250,7 +252,7 @@ class SpeakFinishedRepliesTest {
     private UUID primaryAsked(String message) {
         UUID primary = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, message);
+        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, message, null);
         return primary;
     }
 

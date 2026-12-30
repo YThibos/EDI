@@ -9,6 +9,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import io.github.ythibos.edi.domain.dispatch.Route;
+import io.github.ythibos.edi.domain.primary.PromptId;
+import io.github.ythibos.edi.domain.primary.RecordedSource;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.Keystroke;
@@ -58,6 +60,12 @@ public interface WorkerRuntime {
     Optional<ErrorStop> errorStopIn(String transcript, Instant since);
 
     TokenUsage tokensSpentIn(String transcript, Instant since);
+
+    RecordedSource sourceRecordedOf(String transcript, PromptId prompt, String text);
+
+    Optional<List<String>> scheduledPromptsIn(String transcript);
+
+    Optional<String> transcriptOnTheDefaultLoginOf(UUID session);
 
     record Launch(
             TaskId task,
