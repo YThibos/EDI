@@ -172,7 +172,7 @@ class TmuxClaudeRuntimeTest {
             WorkerWindow window = runtime.launch(launch(UUID.randomUUID(), List.of("WebSearch"), LaunchKind.END_TO_END));
 
             List<String> arguments = List.of(Files.readString(awaitFile(home.root().resolve("claude-was-started.arguments"))).split("\0"));
-            assertThat(arguments).startsWith("--tools", "Bash,Monitor,Read,Glob,Write,Edit,NotebookEdit,TaskOutput,TaskStop", "--disallowedTools", "WebSearch")
+            assertThat(arguments).startsWith("--tools", "Bash,Monitor,Read,Glob,Write,Edit,NotebookEdit,TaskStop", "--disallowedTools", "WebSearch")
                     .containsSequence("--name", "fit-lamp-end-to-end")
                     .containsSequence("--append-system-prompt", resource("claude/end-to-end/system-prompt.md"));
             JsonNode written = new JsonMapper().readTree(Files.readString(home.root().resolve("state/workers/fit-lamp-1/claude-settings.json")));

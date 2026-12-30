@@ -23,12 +23,13 @@ The primary and every worker answer all seven hooks through `edi hook <event>`, 
 EDI learns a worker's state from its hooks, `edi status`, the pipeline and git, never from reading panes; one narrow pane probe exists for typing and `edi worker peek` ([steering](steering.md)), and `WorkerRuntime.mirror` captures the pane with its colours (`capture-pane -p -e`) for the console's Live tab and Fleet view, which only show it and never classify it.
 `edi worker show` prints what the store holds of a task's latest worker, its state, its last status in full, its open question with the steer that answers it, its steers with their receipt and acknowledgement, and its pipeline run, so the primary reads a question whole without reading the pane (`WorkerDetailQuery`).
 A reviewer is launched through the same runtime as a `LaunchKind.REVIEW`, named `<task>-review`, with `--tools Bash,Read,Glob` before its other flags, the `claude/reviewer` settings layer and system prompt, and its own state directory, never a worker's ([validation-reviewer](validation-reviewer.md)).
+An end-to-end session is a `LaunchKind.END_TO_END`, named `<task>-end-to-end`, with `--tools` naming the shell, the file tools and their background tasks, and the `claude/end-to-end` settings layer and system prompt ([validation-end-to-end](validation-end-to-end.md)).
 
 ## Why
 
 Hooks give structured state without pane scraping, a private tmux server isolates the fleet from the captain's own sessions, and the interactive pane keeps the captain able to step in.
 The brief travels as a file named in one line, so its size never reaches an argument list, and the appended system prompt makes the brief and the inbox first-party instructions without trusting anything else.
-Each copy gets a trust entry of its own before its launch, because Claude Code checks trust on a repository's own directory and a copy is a repository of its own ([isolated-copies](isolated-copies.md)); a reviewer, which works in a git worktree of the project's clone, is covered by the clone's entry.
+Each copy gets a trust entry of its own before its launch, because Claude Code checks trust on a repository's own directory and a copy is a repository of its own ([isolated-copies](isolated-copies.md)); a reviewer or an end-to-end session, which works in a git worktree of the project's clone, is covered by the clone's entry.
 Claude Code's Bash commands start from the environment Claude Code started with, and mise's shell hook never runs in them, so a worker launched with the core's own `JAVA_HOME` and `PATH` built with the machine's default JDK instead of the copy's pin; `mise exec` sets the copy's toolchain before Claude Code starts.
 mise 2026.10.20 documents two rules: `mise exec` trusts its active configuration automatically unless paranoid mode is on, and trusting a configuration in a repository's main checkout also trusts the same path in its git worktrees.
 A copy is a repository of its own, so it inherits no trust, and `mise exec` in it would trust it by itself; EDI therefore asks mise about the clone, and launches through `mise exec` only when the person trusted the clone.
@@ -72,3 +73,4 @@ When Claude Code changes a hook, a flag or its trust check, or unattended headle
 - 02/12/2026: a `Launch` names its task rather than a worker, so the runtime launches a validation's reviewer too, with only the reading tools (EDI-145).
 - 23/12/2026: a worker's settings run `edi statusline`, by the same absolute path as its hooks, and the Fleet view shows the last lines of each pane (EDI-61).
 - 29/12/2026: a copy is a repository of its own, so its trust is recorded per copy, and mise is asked about the clone (EDI-317).
+- 30/12/2026: the runtime launches a validation's end-to-end session, with only the tools its guard judges (EDI-380).

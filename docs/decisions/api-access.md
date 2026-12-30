@@ -38,7 +38,7 @@ A browser keeps cookies by host and not by port, so a cookie named by the port k
 A call with a console cookie the core does not admit, because the session ended or another sign-in replaced it, gets a 401 that says so and names `edi console` as the way to sign in again, and the core logs each refused change with its reason.
 A request with an open session's cookie and no bearer token is `Caller.Captain`, which may read, answer decisions, tick the steps after a merge, put back a step ticked on a check, ask for re-checks, set presence to present, quiet, away with the mandate its form takes, or a demo, and change the personality; a console request that changes state without the header gets a 403, and minting a link needs the primary session's launch key.
 `LoopbackHostFilter` runs before every other filter: a request whose `Host` is neither `127.0.0.1:<port>` nor `localhost:<port>`, for the port it reached, gets a 421 naming the two, and every response, a refusal included, carries `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`.
-A validation's reviewer calls the core under the token `WorkerTokens` issued into its state directory, which reaches only its hooks and `/api/reviews/` and stops working once its review is over, refused otherwise under `access.reviewer-reach` ([validation-reviewer](validation-reviewer.md)).
+A validation's reviewer calls the core under the token `WorkerTokens` issued into its state directory, which reaches only its hooks and `/api/reviews/` and stops working once its review is over, refused otherwise under `access.reviewer-reach` ([validation-reviewer](validation-reviewer.md)); an end-to-end session's token is issued into a state directory of its own and reaches the same ([validation-end-to-end](validation-end-to-end.md)).
 
 ## Why
 
@@ -108,3 +108,4 @@ When workers run as another user or on another machine, or the core serves more 
 - 29/12/2026: `GET /api/speech` answers the captain's console session too, and `POST /api/speech` and `/api/speech/sample` admit it as `/api/personality` does, since the console's Settings panel sets speech beside the personality (EDI-466).
 - 29/12/2026: the default home is refused inside the copies wherever the workers' root lies (EDI-317).
 - 29/12/2026: `GET /api/checked-for-you` answers the home token and the captain's console session, and only that session puts a step back, since the step returns on the captain's own word (EDI-458).
+- 30/12/2026: an end-to-end session's token reaches the core's API as a reviewer's does, only for its hooks and its report (EDI-380).
