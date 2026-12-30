@@ -74,6 +74,7 @@ An exchange that ends with its session keeps yesterday's approval from authorisi
 - Bad: from their own shell outside a primary session the captain gives their word in the console or the primary session.
 - Bad: a process of the captain's own user that the guard does not see, such as a script a worker writes and then runs, can still type into the primary's pane on the captain's tmux server, and that text would count as typed.
 - Bad: the continuation after a usage limit is recognised by Claude Code's sentence alone, so a release that rewords it makes it count as a message the captain typed until `Prompt` follows.
+- Bad: only a subagent's report has been seen opening with `<agent-message from=`, so a message from another session is recognised on the assumption that it opens the same way, and would count as a message the captain typed if it does not ([claude-code](../verification/claude-code.md)).
 - Bad: the hooks rely on Claude Code's `AskUserQuestion` payload and its paste marks, which a release may change ([claude-code](../verification/claude-code.md)).
 
 ## When to revisit
