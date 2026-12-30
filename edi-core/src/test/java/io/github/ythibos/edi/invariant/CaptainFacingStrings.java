@@ -51,6 +51,7 @@ import io.github.ythibos.edi.testing.ManualClock;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 import io.github.ythibos.edi.web.PresenterFixtures;
+import io.github.ythibos.edi.web.UnwrittenAnswers;
 import io.github.ythibos.edi.web.migration.MigrationReportText;
 import io.github.ythibos.edi.web.report.CaptainReport;
 import io.github.ythibos.edi.web.report.ReportWidth;
@@ -91,7 +92,7 @@ final class CaptainFacingStrings {
         List<String> views = new ArrayList<>(presences().stream().map(presence -> PresenterFixtures.captainReportPresenter().text(new CaptainReport(fleet,
                 ReportWidth.standard(), presence, new UnreadableCalendar(NOW, "Outlook did not answer."), null, null))).toList());
         views.add(PresenterFixtures.captainReportPresenter().text(new CaptainReport(fleet, ReportWidth.standard(),
-                Presence.presentSince(TestHome.START), null, null, null)));
+                Presence.presentSince(TestHome.START), null, null, new UnwrittenAnswers.Recent(2, NOW))));
         views.add(JSON.writeValueAsString(PresenterFixtures.sitrepConsolePresenter().present(fleet, NOW, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT,
                 Presence.presentSince(NOW).demo(NOW, NOW.plus(Duration.ofHours(1))), SpeechState.off(NOW), _ -> Map.of(), _ -> Map.of())));
         return views;
