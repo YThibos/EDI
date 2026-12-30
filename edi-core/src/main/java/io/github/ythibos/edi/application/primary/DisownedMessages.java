@@ -2,10 +2,13 @@ package io.github.ythibos.edi.application.primary;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -33,17 +36,29 @@ public class DisownedMessages {
         this.transaction = transaction;
     }
 
+    @EventListener(ApplicationReadyEvent.class)
+    public void timerMessagesRecordedAsTypedInEverySession() {
+        transaction.execute(_ -> messages.sessionsHoldingTypedMessagesWithoutAnEntryRead()).forEach(this::timerMessagesRecordedAsTypedInItsOwnTranscript);
+    }
+
     public void timerMessagesRecordedAsTypedIn(UUID session, String transcript) {
-        if (transcript != null && sessionsChecked.add(session)) {
-            List<String> scheduled = runtime.scheduledPromptsIn(transcript);
-            if (!scheduled.isEmpty()) {
-                transaction.executeWithoutResult(_ -> disowned(session, scheduled, clock.now()));
-            }
+        if (transcript != null && !sessionsChecked.contains(session)) {
+            runtime.scheduledPromptsIn(transcript).ifPresent(scheduled -> takenBack(session, scheduled));
         }
     }
 
-    public List<NotTypedMessage> toTell(UUID session) {
-        return transaction.execute(_ -> toldIn(session, clock.now()));
+    public List<NotTypedMessage> toTell() {
+        return transaction.execute(_ -> toldAt(clock.now()));
+    }
+
+    private void timerMessagesRecordedAsTypedInItsOwnTranscript(UUID session) {
+        Optional<String> transcript = runtime.transcriptOnTheDefaultLoginOf(session);
+        transcript.ifPresent(path -> timerMessagesRecordedAsTypedIn(session, path));
+    }
+
+    private void takenBack(UUID session, List<String> scheduled) {
+        transaction.executeWithoutResult(_ -> disowned(session, scheduled, clock.now()));
+        sessionsChecked.add(session);
     }
 
     private void disowned(UUID session, List<String> scheduled, Instant at) {
@@ -51,9 +66,9 @@ public class DisownedMessages {
         words.voidWordsCited(session, disowned, at);
     }
 
-    private List<NotTypedMessage> toldIn(UUID session, Instant at) {
-        List<NotTypedMessage> waiting = messages.notYetToldOf(session);
-        messages.told(session, waiting, at);
+    private List<NotTypedMessage> toldAt(Instant at) {
+        List<NotTypedMessage> waiting = messages.notYetTold();
+        messages.told(waiting, at);
         return waiting;
     }
 }

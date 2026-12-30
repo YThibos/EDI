@@ -50,6 +50,7 @@ class DisownedMessagesTest {
         said(TIMERS_WORDS, "choose-lamp");
         said(CAPTAINS_WORDS, "choose-horn");
         home.runtime().transcriptHoldsScheduledPrompt(TIMERS_WORDS);
+        home.jdbc().sql("update captain_message set read_from_transcript = 0").update();
     }
 
     @Test
@@ -76,11 +77,11 @@ class DisownedMessagesTest {
     void tellsTheCaptainOnceWhichMessagesWereTakenBackAndNeverAgain() {
         typed("Is the lamp lit?");
 
-        assertThat(home.disownedMessages().toTell(session)).singleElement().satisfies(message -> {
+        assertThat(home.disownedMessages().toTell()).singleElement().satisfies(message -> {
             assertThat(message.number()).isEqualTo(1);
             assertThat(message.reason()).isEqualTo(NotTypedReason.SCHEDULED_TASK);
         });
-        assertThat(home.disownedMessages().toTell(session)).isEmpty();
+        assertThat(home.disownedMessages().toTell()).isEmpty();
     }
 
     @Test
@@ -101,8 +102,54 @@ class DisownedMessagesTest {
 
         home.primaryHooks().promptSubmitted(other, PromptId.UNNAMED, "Is the lamp lit?", TRANSCRIPT);
 
-        assertThat(home.disownedMessages().toTell(other)).isEmpty();
+        assertThat(home.disownedMessages().toTell()).isEmpty();
         assertThat(home.captainMessages().sentIn(other).lastTyped()).isPresent();
+    }
+
+    @Test
+    void takesBackNothingAndTriesAgainOnTheNextPromptWhenTheTranscriptCannotBeRead() {
+        home.runtime().transcriptCannotBeRead(true);
+        typed("Is the lamp lit?");
+        assertThat(home.captainMessages().sentIn(session).messages().get(0)).isInstanceOf(TypedMessage.class);
+
+        home.runtime().transcriptCannotBeRead(false);
+        typed("Anything else?");
+
+        assertThat(home.captainMessages().sentIn(session).messages().get(0)).isInstanceOf(NotTypedMessage.class);
+    }
+
+    @Test
+    void neverTakesBackAMessageWhoseOwnTranscriptEntryProvedItTypedEvenWhenATimerHadTheSameWords() {
+        typed("Is the lamp lit?");
+        typed(TIMERS_WORDS);
+        home.runtime().sessionHasTranscript(session, TRANSCRIPT);
+
+        afterACoreRestart().timerMessagesRecordedAsTypedInEverySession();
+
+        assertThat(home.captainMessages().sentIn(session).messages().get(3)).isInstanceOf(TypedMessage.class);
+    }
+
+    @Test
+    void takesBackAtTheStartOfTheCoreInEverySessionWhoseTranscriptIsFound() {
+        home.runtime().sessionHasTranscript(session, TRANSCRIPT);
+
+        home.disownedMessages().timerMessagesRecordedAsTypedInEverySession();
+
+        assertThat(home.captainMessages().sentIn(session).messages().get(0)).isInstanceOf(NotTypedMessage.class);
+        assertThatThrownBy(() -> home.dropTask().drop(TaskReference.parse("choose-lamp"), false, new CallingSession(session), Actor.PRIMARY))
+                .isInstanceOf(Refusal.class);
+    }
+
+    @Test
+    void tellsTheCaptainInAnotherSessionAboutTheMessagesTakenBackInAnEndedOne() {
+        home.runtime().sessionHasTranscript(session, TRANSCRIPT);
+        home.disownedMessages().timerMessagesRecordedAsTypedInEverySession();
+
+        assertThat(home.disownedMessages().toTell()).singleElement().satisfies(message -> assertThat(message.session()).isEqualTo(session));
+    }
+
+    private DisownedMessages afterACoreRestart() {
+        return new DisownedMessages(home.captainMessages(), home.captainWords(), home.runtime(), home.clock(), home.transaction());
     }
 
     private void typed(String words) {

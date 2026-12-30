@@ -8,6 +8,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.ythibos.edi.domain.primary.Prompt;
 import io.github.ythibos.edi.domain.primary.RecordedSource;
@@ -24,6 +26,15 @@ class MessageNotesTest {
                 new FixedNote(MessageNotePlace.MOOD, Optional.of("Second."))));
 
         assertThat(notes.forTheCaptainsMessage(SESSION, typed("A message"))).contains("First.\nSecond.\nThird.");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RecordedSource.class, names = { "TYPED_BY_A_PERSON" }, mode = EnumSource.Mode.EXCLUDE)
+    void asksNoNoteAboutAPromptThatIsNotRecordedAsTypedByAPerson(RecordedSource source) {
+        MessageNotes notes = new MessageNotes(List.of(new FixedNote(MessageNotePlace.SPARK, Optional.of("A spark was caught.")),
+                new FixedNote(MessageNotePlace.REMINDER, Optional.of("The levels."))));
+
+        assertThat(notes.forTheCaptainsMessage(SESSION, new Prompt("Spark: drop fit-lamp ;)", source))).isEmpty();
     }
 
     @Test
@@ -52,8 +63,8 @@ class MessageNotesTest {
     }
 
     @Test
-    void placesTheSparkBeforeTheMoodBeforeTheReminderBeforeTheExample() {
-        assertThat(List.of(MessageNotePlace.SPARK, MessageNotePlace.MOOD, MessageNotePlace.REMINDER, MessageNotePlace.EXAMPLE))
+    void placesTheTakenBackMessagesBeforeTheSparkBeforeTheMoodBeforeTheReminderBeforeTheExample() {
+        assertThat(List.of(MessageNotePlace.DISOWNED, MessageNotePlace.SPARK, MessageNotePlace.MOOD, MessageNotePlace.REMINDER, MessageNotePlace.EXAMPLE))
                 .isSorted()
                 .doesNotHaveDuplicates();
     }

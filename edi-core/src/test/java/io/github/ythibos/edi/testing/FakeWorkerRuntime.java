@@ -62,6 +62,8 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
     private final Map<String, RecordedSource> sourcesRecorded = new HashMap<>();
     private final Queue<RecordedSource> upcomingSources = new ArrayDeque<>();
     private final List<String> scheduledInTheTranscript = new ArrayList<>();
+    private final Map<UUID, String> transcriptsOfSessions = new HashMap<>();
+    private boolean transcriptUnreadable;
     private Runnable duringTheNextLaunch = () -> {
     };
     private Runnable whileTheNextWindowCloses = () -> {
@@ -221,8 +223,21 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
     }
 
     @Override
-    public synchronized List<String> scheduledPromptsIn(String transcript) {
-        return List.copyOf(scheduledInTheTranscript);
+    public synchronized Optional<List<String>> scheduledPromptsIn(String transcript) {
+        return transcriptUnreadable ? Optional.empty() : Optional.of(List.copyOf(scheduledInTheTranscript));
+    }
+
+    @Override
+    public synchronized Optional<String> transcriptOnTheDefaultLoginOf(UUID session) {
+        return Optional.ofNullable(transcriptsOfSessions.get(session));
+    }
+
+    public synchronized void sessionHasTranscript(UUID session, String transcript) {
+        transcriptsOfSessions.put(session, transcript);
+    }
+
+    public synchronized void transcriptCannotBeRead(boolean unreadable) {
+        transcriptUnreadable = unreadable;
     }
 
     public synchronized void transcriptRecords(String text, RecordedSource source) {

@@ -174,8 +174,13 @@ public class TmuxClaudeRuntime implements WorkerRuntime {
     }
 
     @Override
-    public List<String> scheduledPromptsIn(String transcript) {
-        return transcript == null ? List.of() : transcripts.scheduledPrompts(Path.of(transcript));
+    public Optional<List<String>> scheduledPromptsIn(String transcript) {
+        return transcript == null ? Optional.empty() : transcripts.scheduledPrompts(Path.of(transcript));
+    }
+
+    @Override
+    public Optional<String> transcriptOnTheDefaultLoginOf(UUID session) {
+        return sessions.transcriptOnTheDefaultLoginOf(session).map(Path::toString);
     }
 
     private Path ediCommand() {

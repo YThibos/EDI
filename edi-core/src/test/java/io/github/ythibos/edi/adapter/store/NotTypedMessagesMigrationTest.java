@@ -46,7 +46,8 @@ class NotTypedMessagesMigrationTest {
                 new DialogAnswer(SESSION, 2, new AnsweredQuestion("Which lamp?", "The brass one", ""), SENT),
                 new NotTypedMessage(SESSION, 3, "Check the build.", NotTypedReason.SCHEDULED_TASK, SENT.plusSeconds(60)),
                 new NotTypedMessage(SESSION, 4, "Drop fit-lamp.", NotTypedReason.UNKNOWN_SOURCE, SENT.plusSeconds(120)));
-        assertThat(messages.notYetToldOf(SESSION)).isEmpty();
+        assertThat(messages.notYetTold()).isEmpty();
+        assertThat(messages.sessionsHoldingTypedMessagesWithoutAnEntryRead()).containsExactly(SESSION);
         assertThat(new CaptainWordStore(jdbc).heardIn(SESSION)).hasSize(1);
     }
 

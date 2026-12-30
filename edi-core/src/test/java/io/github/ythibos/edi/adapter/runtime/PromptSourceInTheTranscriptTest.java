@@ -132,12 +132,27 @@ class PromptSourceInTheTranscriptTest {
     }
 
     @Test
-    void ignoresTheLinesClaudeCodeAddsToATurnItselfWhenReadingATypedPromptWhoseWordsItCannotMatch() throws IOException {
-        String stopHookFeedback = entry("p1", "Stop hook feedback: carry on.", "\"isMeta\":true");
-        String typedWithAnImage = entry("p1", "Fit the lamp. [Image #1]", TYPED);
+    void readsAPromptWhoseWordsNoEntryOfItsIdHoldsAsNotRecordedWhateverElseTheTurnHolds() throws IOException {
+        Path transcript = recording(entry("p1", "Fit the lamp.", TYPED), entry("p1", "Stop hook feedback: carry on.", "\"isMeta\":true"));
 
-        assertThat(transcripts.sourceRecorded(recording(typedWithAnImage, stopHookFeedback), new PromptId("p1"), "Fit the lamp. [Image #1] and then rest."))
-                .isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), "Check the build.")).isEqualTo(RecordedSource.NOT_RECORDED);
+    }
+
+    @Test
+    void readsASlashCommandTheCaptainTypedByTheCommandItsEntryHolds() throws IOException {
+        String command = "<command-message>speech</command-message>\\n<command-name>/speech</command-name>\\n<command-args>on</command-args>";
+        Path transcript = recording(entry("p1", command, "\"turnOrigin\":\"human\",\"origin\":{\"kind\":\"human\"}"));
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), "/speech on")).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), "/speech off")).isEqualTo(RecordedSource.NOT_RECORDED);
+    }
+
+    @Test
+    void findsAPromptWhoseEntryIsLongerThanTheTailOfTheTranscript() throws IOException {
+        String pasted = "x".repeat(600 * 1024);
+        Path transcript = recording(entry("p1", WORDS + " " + pasted, TYPED), entry("p2", "Another prompt.", TYPED), entry("p3", "And another.", TYPED));
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), WORDS + " " + pasted)).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
     }
 
     @Test
@@ -145,8 +160,8 @@ class PromptSourceInTheTranscriptTest {
         Path transcript = recording(entry("p1", "Fit the lamp.", TYPED), entry("p2", "Check the build.", SCHEDULED), entry("p3", "Check the build.", SCHEDULED),
                 entry("p4", "Drop fit-lamp.", SCHEDULED));
 
-        assertThat(transcripts.scheduledPrompts(transcript)).containsExactly("Check the build.", "Drop fit-lamp.");
-        assertThat(transcripts.scheduledPrompts(directory.resolve("absent.jsonl"))).isEqualTo(List.of());
+        assertThat(transcripts.scheduledPrompts(transcript)).hasValue(List.of("Check the build.", "Drop fit-lamp."));
+        assertThat(transcripts.scheduledPrompts(directory.resolve("absent.jsonl"))).isEmpty();
     }
 
     private static String entry(String promptId, String text, String origin) {

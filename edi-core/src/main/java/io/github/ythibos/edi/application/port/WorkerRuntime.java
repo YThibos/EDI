@@ -63,7 +63,9 @@ public interface WorkerRuntime {
 
     RecordedSource sourceRecordedOf(String transcript, PromptId prompt, String text);
 
-    List<String> scheduledPromptsIn(String transcript);
+    Optional<List<String>> scheduledPromptsIn(String transcript);
+
+    Optional<String> transcriptOnTheDefaultLoginOf(UUID session);
 
     record Launch(
             TaskId task,

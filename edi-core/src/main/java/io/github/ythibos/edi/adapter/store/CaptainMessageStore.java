@@ -32,7 +32,7 @@ public class CaptainMessageStore {
 
     public TypedMessage recordTyped(UUID session, String text, Instant sentAt) {
         TypedMessage message = new TypedMessage(session, nextNumberIn(session), text, sentAt);
-        store.sql("insert into captain_message (session_id, number, kind, text, sent_at) values (:session, :number, :kind, :text, :sent)")
+        store.sql("insert into captain_message (session_id, number, kind, text, sent_at, read_from_transcript) values (:session, :number, :kind, :text, :sent, 1)")
                 .param("session", session.toString())
                 .param("number", message.number())
                 .param("kind", TYPED)
@@ -44,7 +44,8 @@ public class CaptainMessageStore {
 
     public NotTypedMessage recordNotTyped(UUID session, String text, NotTypedReason reason, Instant receivedAt) {
         NotTypedMessage message = new NotTypedMessage(session, nextNumberIn(session), text, reason, receivedAt);
-        store.sql("insert into captain_message (session_id, number, kind, text, sent_at, told_at) values (:session, :number, :kind, :text, :sent, :sent)")
+        store.sql("insert into captain_message (session_id, number, kind, text, sent_at, told_at, read_from_transcript)"
+                        + " values (:session, :number, :kind, :text, :sent, :sent, 1)")
                 .param("session", session.toString())
                 .param("number", message.number())
                 .param("kind", reason.stored())
@@ -55,7 +56,8 @@ public class CaptainMessageStore {
     }
 
     public List<NotTypedMessage> disownedAsScheduled(UUID session, List<String> scheduledTexts) {
-        List<NotTypedMessage> disowned = typedIn(session).stream().filter(message -> scheduledTexts.contains(message.wholeText())).map(this::asScheduled).toList();
+        List<NotTypedMessage> disowned = typedWithoutAnEntryReadIn(session).stream().filter(message -> scheduledTexts.contains(message.wholeText()))
+                .map(this::asScheduled).toList();
         disowned.forEach(message -> store.sql("update captain_message set kind = :kind, told_at = null where session_id = :session and number = :number")
                 .param("kind", SCHEDULED)
                 .param("session", session.toString())
@@ -64,18 +66,23 @@ public class CaptainMessageStore {
         return disowned;
     }
 
-    public List<NotTypedMessage> notYetToldOf(UUID session) {
+    public List<UUID> sessionsHoldingTypedMessagesWithoutAnEntryRead() {
+        return store.sql("select distinct session_id from captain_message where kind = 'typed' and read_from_transcript = 0 order by session_id")
+                .query((row, _) -> UUID.fromString(row.getString(1)))
+                .list();
+    }
+
+    public List<NotTypedMessage> notYetTold() {
         return store.sql("select session_id, number, kind, text, question, chosen, notes, sent_at from captain_message"
-                        + " where session_id = :session and kind in ('scheduled', 'unplaced') and told_at is null order by number")
-                .param("session", session.toString())
+                        + " where kind in ('scheduled', 'unplaced') and told_at is null order by sent_at, session_id, number")
                 .query((row, _) -> (NotTypedMessage) message(row))
                 .list();
     }
 
-    public void told(UUID session, List<NotTypedMessage> messages, Instant at) {
+    public void told(List<NotTypedMessage> messages, Instant at) {
         messages.forEach(message -> store.sql("update captain_message set told_at = :at where session_id = :session and number = :number")
                 .param("at", Columns.text(at))
-                .param("session", session.toString())
+                .param("session", message.session().toString())
                 .param("number", message.number())
                 .update());
     }
@@ -110,8 +117,12 @@ public class CaptainMessageStore {
                 .single();
     }
 
-    private List<TypedMessage> typedIn(UUID session) {
-        return sentIn(session).messages().stream().filter(TypedMessage.class::isInstance).map(TypedMessage.class::cast).toList();
+    private List<TypedMessage> typedWithoutAnEntryReadIn(UUID session) {
+        return store.sql("select session_id, number, kind, text, question, chosen, notes, sent_at from captain_message"
+                        + " where session_id = :session and kind = 'typed' and read_from_transcript = 0 order by number")
+                .param("session", session.toString())
+                .query((row, _) -> (TypedMessage) message(row))
+                .list();
     }
 
     private NotTypedMessage asScheduled(TypedMessage typed) {

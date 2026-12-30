@@ -8,13 +8,14 @@ create table captain_message_with_untyped (
     notes      text,
     sent_at    text    not null,
     told_at    text,
+    read_from_transcript integer not null default 0 check (read_from_transcript in (0, 1)),
     primary key (session_id, number),
     check ((kind in ('typed', 'scheduled', 'unplaced')) = (text is not null)),
     check ((kind = 'dialog-answer') = (question is not null and chosen is not null))
 ) strict;
 
-insert into captain_message_with_untyped (session_id, number, kind, text, question, chosen, notes, sent_at, told_at)
-select session_id, number, kind, text, question, chosen, notes, sent_at, sent_at from captain_message;
+insert into captain_message_with_untyped (session_id, number, kind, text, question, chosen, notes, sent_at, told_at, read_from_transcript)
+select session_id, number, kind, text, question, chosen, notes, sent_at, sent_at, 0 from captain_message;
 
 drop table captain_message;
 

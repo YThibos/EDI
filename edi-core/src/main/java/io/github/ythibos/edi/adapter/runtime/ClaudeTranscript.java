@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
@@ -42,6 +44,8 @@ final class ClaudeTranscript {
     private static final String SCHEDULED_ORIGIN = "scheduled";
     private static final Set<String> TYPED_SOURCES = Set.of("typed", "queued");
     private static final String HUMAN = "human";
+    private static final Pattern COMMAND_NAME = Pattern.compile("<command-name>\\s*([^<\\s]+)\\s*</command-name>");
+    private static final Pattern COMMAND_ARGUMENTS = Pattern.compile("<command-args>(.*?)</command-args>", Pattern.DOTALL);
 
     private final JsonMapper json;
 
@@ -98,20 +102,31 @@ final class ClaudeTranscript {
     }
 
     RecordedSource sourceRecorded(Path transcript, PromptId prompt, String text) {
-        List<JsonNode> entries = promptEntriesIn(tailOf(transcript));
-        List<JsonNode> candidates = prompt.isNamed() ? entriesOfThePrompt(entries, prompt, text) : latestSayingTheSame(entries, text);
-        return candidates.stream().map(ClaudeTranscript::sourceOf).reduce(RecordedSource::orTheMoreDoubtful).orElse(RecordedSource.NOT_RECORDED);
+        List<JsonNode> entries = prompt.isNamed() ? entriesNamed(transcript, prompt, text) : latestSayingTheSame(promptEntriesIn(tailOf(transcript)), text);
+        return entries.stream().map(ClaudeTranscript::sourceOf).reduce(RecordedSource::orTheMoreDoubtful).orElse(RecordedSource.NOT_RECORDED);
     }
 
-    List<String> scheduledPrompts(Path transcript) {
+    Optional<List<String>> scheduledPrompts(Path transcript) {
         try (Stream<String> lines = Files.lines(transcript, StandardCharsets.UTF_8)) {
-            return lines.filter(line -> line.contains(SCHEDULED_MARK))
+            return Optional.of(lines.filter(line -> line.contains(SCHEDULED_MARK))
                     .map(this::parsed)
                     .flatMap(Optional::stream)
                     .filter(ClaudeTranscript::isAPrompt)
                     .filter(ClaudeTranscript::isScheduled)
                     .map(ClaudeTranscript::promptTextOf)
                     .distinct()
+                    .toList());
+        } catch (IOException | UncheckedIOException unreadable) {
+            return Optional.empty();
+        }
+    }
+
+    private List<JsonNode> entriesNamed(Path transcript, PromptId prompt, String text) {
+        try (Stream<String> lines = Files.lines(transcript, StandardCharsets.UTF_8)) {
+            return promptEntriesIn(lines.filter(line -> line.contains(prompt.value())))
+                    .stream()
+                    .filter(entry -> prompt.value().equals(entry.path("promptId").asString("")))
+                    .filter(entry -> says(entry, text))
                     .toList();
         } catch (IOException | UncheckedIOException unreadable) {
             return List.of();
@@ -119,17 +134,31 @@ final class ClaudeTranscript {
     }
 
     private List<JsonNode> promptEntriesIn(List<String> lines) {
-        return lines.stream().map(this::parsed).flatMap(Optional::stream).filter(ClaudeTranscript::isAPrompt).filter(entry -> !isALineOfClaudeCodesOwn(entry)).toList();
+        return promptEntriesIn(lines.stream());
     }
 
-    private static List<JsonNode> entriesOfThePrompt(List<JsonNode> entries, PromptId prompt, String text) {
-        List<JsonNode> ofThePrompt = entries.stream().filter(entry -> prompt.value().equals(entry.path("promptId").asString(""))).toList();
-        List<JsonNode> sayingTheSame = ofThePrompt.stream().filter(entry -> promptTextOf(entry).equals(text.strip())).toList();
-        return sayingTheSame.isEmpty() ? ofThePrompt : sayingTheSame;
+    private List<JsonNode> promptEntriesIn(Stream<String> lines) {
+        return lines.map(this::parsed).flatMap(Optional::stream).filter(ClaudeTranscript::isAPrompt).filter(entry -> !isALineOfClaudeCodesOwn(entry)).toList();
     }
 
     private static List<JsonNode> latestSayingTheSame(List<JsonNode> entries, String text) {
-        return entries.stream().filter(entry -> promptTextOf(entry).equals(text.strip())).reduce((earlier, later) -> later).stream().toList();
+        return entries.stream().filter(entry -> says(entry, text)).reduce((earlier, later) -> later).stream().toList();
+    }
+
+    private static boolean says(JsonNode entry, String text) {
+        String words = text.strip();
+        return promptTextOf(entry).equals(words) || slashCommandOf(entry).equals(words);
+    }
+
+    private static String slashCommandOf(JsonNode entry) {
+        String text = promptTextOf(entry);
+        Matcher name = COMMAND_NAME.matcher(text);
+        if (!name.find()) {
+            return "";
+        }
+        Matcher arguments = COMMAND_ARGUMENTS.matcher(text);
+        String command = name.group(1).startsWith("/") ? name.group(1) : "/" + name.group(1);
+        return arguments.find() && !arguments.group(1).isBlank() ? command + " " + arguments.group(1).strip() : command;
     }
 
     private static boolean isAPrompt(JsonNode record) {
