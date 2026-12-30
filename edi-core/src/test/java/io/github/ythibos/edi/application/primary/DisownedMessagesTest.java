@@ -42,7 +42,7 @@ class DisownedMessagesTest {
 
     @BeforeEach
     void aSessionWhoseTimerWasRecordedAsTheCaptainsAndWhoseWordsWereGivenOnIt() throws IOException {
-        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         home.storing(List.of(WorkerFixtures.queued("choose-lamp", TaskKind.CAPTAIN, "harness", null), WorkerFixtures.queued("choose-horn", TaskKind.CAPTAIN, "harness", null)));
         session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
