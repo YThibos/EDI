@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+checkout="$(cd "$(dirname "$0")/../.." && pwd)"
+commit="${1:?ops/ci-build/fetch.sh takes the commit whose build to fetch}"
+build="${2:?ops/ci-build/fetch.sh takes the empty directory to unpack the build into}"
+short="${commit:0:7}"
+workflow=".github/workflows/ci.yml"
+branch="main"
+artifact="edi-linux-x64"
+tarball="${artifact}.tar.gz"
+download="$(mktemp -d)"
+trap 'rm -rf "${download}"' EXIT
+exec 3>&1
+
+refuse() {
+  echo "No build from CI is installed: $1." >&3
+  exit 1
+}
+
+github() {
+  env -u GITHUB_TOKEN -u GH_TOKEN gh "$@"
+}
+
+repository_of_the_clone() {
+  local origin
+  origin="$(git -C "${checkout}" remote get-url origin 2>/dev/null)" || refuse "the clone has no origin to find CI's build on"
+  origin="${origin%/}"
+  origin="${origin%.git}"
+  case "${origin}" in
+    https://github.com/*/*) echo "${origin#https://github.com/}" ;;
+    git@github.com:*/*) echo "${origin#git@github.com:}" ;;
+    ssh://git@github.com/*/*) echo "${origin#ssh://git@github.com/}" ;;
+    *) refuse "the clone's origin is not a repository on GitHub" ;;
+  esac
+}
+
+require_the_tools() {
+  local tool
+  for tool in gh unzip sha256sum tar; do
+    command -v "${tool}" >/dev/null || refuse "${tool}, which fetching CI's build needs, is not installed"
+  done
+}
+
+require_a_signed_in_gh() {
+  if ! github auth status --hostname github.com >/dev/null 2>&1; then
+    refuse "gh is not signed in to GitHub, and GITHUB_TOKEN and GH_TOKEN are left out of its calls; gh auth login signs it in"
+  fi
+}
+
+the_green_run_of_the_commit() {
+  local latest run status conclusion
+  latest="$(github api "repos/${repository}/actions/runs?head_sha=${commit}&event=push&branch=${branch}&per_page=100" \
+    --jq "[.workflow_runs[] | select(.path == \"${workflow}\")] | max_by(.run_number) // empty | \"\(.id) \(.status) \(.conclusion)\"" 2>/dev/null)" \
+    || refuse "CI's runs on ${short} could not be read"
+  read -r run status conclusion <<< "${latest}"
+  if [[ -z "${run}" ]]; then
+    refuse "CI has no run of a push to ${branch} on ${short}, as a newer push cancels a running one"
+  fi
+  if [[ "${status}" != "completed" ]]; then
+    refuse "CI's run on ${short} has not finished"
+  fi
+  if [[ "${conclusion}" != "success" ]]; then
+    refuse "CI's run on ${short} did not succeed: ${conclusion}"
+  fi
+  echo "${run}"
+}
+
+require_every_check_green() {
+  local unfinished
+  unfinished="$(github api "repos/${repository}/commits/${commit}/check-runs?per_page=100" --paginate \
+    --jq '.check_runs[] | select(.conclusion != "success" and .conclusion != "skipped" and .conclusion != "neutral") | .name' 2>/dev/null)" \
+    || refuse "the checks of ${short} could not be read"
+  if [[ -n "${unfinished}" ]]; then
+    refuse "not every check of ${short} is green: $(paste -sd, - <<< "${unfinished}" | sed 's/,/, /g')"
+  fi
+}
+
+the_artifact_of_the_run() {
+  local found
+  found="$(github api "repos/${repository}/actions/runs/${run}/artifacts?name=${artifact}" \
+    --jq '.artifacts[] | select(.expired == false) | "\(.id) \(.digest)"' 2>/dev/null)" \
+    || refuse "the build of CI's run on ${short} could not be found"
+  if [[ -z "${found}" ]]; then
+    refuse "CI's run on ${short} keeps no build, as it expired or was never handed out"
+  fi
+  echo "${found}"
+}
+
+download_the_artifact() {
+  github api "repos/${repository}/actions/artifacts/${artifact_id}/zip" > "${download}/${artifact}.zip" 2>/dev/null \
+    || refuse "CI's build of ${short} could not be downloaded"
+}
+
+require_the_digest_github_recorded() {
+  local downloaded
+  downloaded="sha256:$(sha256sum "${download}/${artifact}.zip" | cut -d' ' -f1)"
+  if [[ "${downloaded}" != "${artifact_digest}" ]]; then
+    refuse "CI's build of ${short} differs from the one its run uploaded"
+  fi
+}
+
+require_the_attestation_of_the_commit() {
+  unzip -q -o "${download}/${artifact}.zip" "${tarball}" -d "${download}" 2>/dev/null || refuse "CI's build of ${short} holds no ${tarball}"
+  if ! github attestation verify "${download}/${tarball}" --repo "${repository}" --signer-workflow "github.com/${repository}/${workflow}" \
+      --source-ref "refs/heads/${branch}" --source-digest "${commit}" --deny-self-hosted-runners >/dev/null 2>&1; then
+    refuse "CI's build of ${short} carries no attestation that ${repository}'s CI built it from ${short}"
+  fi
+}
+
+unpack_the_build() {
+  tar -xzf "${download}/${tarball}" -C "${build}" || refuse "CI's build of ${short} could not be unpacked"
+}
+
+repository="$(repository_of_the_clone)"
+require_the_tools
+require_a_signed_in_gh
+run="$(the_green_run_of_the_commit)"
+require_every_check_green
+read -r artifact_id artifact_digest <<< "$(the_artifact_of_the_run)"
+download_the_artifact
+require_the_digest_github_recorded
+require_the_attestation_of_the_commit
+unpack_the_build
+echo "the build CI made and tested for ${short} in https://github.com/${repository}/actions/runs/${run}"

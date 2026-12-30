@@ -8,8 +8,8 @@ import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.ParentCommand;
 import picocli.CommandLine.Spec;
 
-@Command(name = "update", description = "Pulls the EDI repository, builds and tests it natively, installs it, restarts the core and names the anchor to"
-        + " re-read; running workers keep running.")
+@Command(name = "update", description = "Pulls the EDI repository, installs the build CI made and tested for its commit or, without one, builds and tests"
+        + " it natively, restarts the core and names the anchor to re-read; running workers keep running.")
 final class UpdateCommand implements Callable<Integer> {
 
     private static final int REFUSED = 1;
@@ -27,7 +27,7 @@ final class UpdateCommand implements Callable<Integer> {
             EdiCheckout checkout = new EdiCheckout(edi.checkout());
             checkout.requireACleanClone();
             checkout.pullTheLatest();
-            checkout.buildTestAndInstall(edi.home());
+            checkout.install(edi.home());
             restartTheCore();
             report(checkout);
             return 0;

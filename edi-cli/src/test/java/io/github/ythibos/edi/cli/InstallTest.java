@@ -5,16 +5,22 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -22,6 +28,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.testing.FixtureRepository;
+import io.github.ythibos.edi.testing.InstalledPrograms;
 import io.github.ythibos.edi.testing.Patience;
 import io.github.ythibos.edi.testing.StandInScripts;
 import io.github.ythibos.edi.testing.TestProcesses;
@@ -35,12 +42,21 @@ class InstallTest {
     private static final String MAVEN_NOTING_ITS_JAVA = """
             #!/bin/sh
             echo "$JAVA_HOME" > java-home-of-the-build
-            mkdir -p edi-cli/target edi-core/target edi-speech/target/lib
+            mkdir -p edi-cli/target edi-core/target edi-speech/target/lib edi-speech/target/licences/onnxruntime edi-console/dist/edi-console
             touch edi-cli/target/edi edi-core/target/edi-core edi-speech/target/edi-speech
             printf '#!/bin/sh\\ntest "$1" != check-start || test ! -e "$EDI_HOME/refused" || { cat "$EDI_HOME/refused" >&2; exit 1; }\\n' > edi-core/target/edi-core
             chmod +x edi-core/target/edi-core
             echo 'the vocoder' > edi-speech/target/lib/libworld.so
             echo 'the runtime' > edi-speech/target/lib/libonnxruntime.so
+            for library in libonnxruntime4j_jni.so libonnxruntime_providers_shared.so libonnxruntime_providers_cuda.so; do
+                echo 'a part of the runtime' > "edi-speech/target/lib/$library"
+            done
+            for module in edi-cli edi-core edi-speech; do
+                mkdir -p "$module/target/generated-sources/license"
+                echo 'Lists of 0 third-party dependencies.' > "$module/target/generated-sources/license/THIRD-PARTY.txt"
+            done
+            echo 'the console licences' > edi-console/dist/edi-console/3rdpartylicenses.txt
+            echo 'the runtime notices' > edi-speech/target/licences/onnxruntime/ThirdPartyNotices.txt
             """;
     private static final String PINNED_TOOLCHAIN = """
             [tools]
@@ -115,6 +131,47 @@ class InstallTest {
             #!/bin/sh
             [ "$*" = -V ] && echo '%s'
             """;
+    private static final String GITHUB_ANSWERING_FROM_ITS_STATE = """
+            #!/bin/sh
+            state='%s'
+            if [ -n "${GITHUB_TOKEN:-}${GH_TOKEN:-}" ]; then
+                echo "$*" >> "$state/calls-with-a-token"
+            fi
+            case "$1" in
+            auth) [ -e "$state/signed-in" ] ;;
+            attestation) echo "$*" >> "$state/attestations"; [ -e "$state/attested" ] ;;
+            api)
+                answer="$state/api/$(printf '%%s' "$2" | tr '/?&=' '____')"
+                [ -e "$answer" ] || exit 1
+                shift 2
+                [ "${1:-}" != --paginate ] || shift
+                if [ "${1:-}" = --jq ]; then
+                    exec jq -r "$2" "$answer"
+                fi
+                cat "$answer" ;;
+            esac
+            """;
+    private static final String CORE_OF_THE_CI_BUILD = """
+            #!/bin/sh
+            test "$1" != check-start || test ! -e "$EDI_HOME/refused" || { cat "$EDI_HOME/refused" >&2; exit 1; }
+            """;
+    private static final String COMMAND_OF_THE_CI_BUILD = """
+            #!/bin/sh
+            echo 'edi 0.1.0 as CI built it'
+            """;
+    private static final String SPEECH_PROGRAM_OF_THE_CI_BUILD = """
+            #!/bin/sh
+            echo 'usage: edi-speech --home <EDI home> --device cpu|cuda' >&2
+            exit 2
+            """;
+    private static final String COMMAND_THAT_DOES_NOT_START = """
+            #!/bin/sh
+            echo 'edi: version `GLIBC_2.99' not found' >&2
+            exit 1
+            """;
+    private static final List<String> SYSTEM_PROGRAMS = List.of("/usr/bin", "/bin");
+    private static final String ORIGIN = "https://github.com/acme/edi.git";
+    private static final String CI_RUN = "https://github.com/acme/edi/actions/runs/42";
     private static final String NODE_MISSING = "node  0.0.1  mise.toml  0.0.1\n";
     private static final String NODE_AND_GITLEAKS_MISSING = NODE_MISSING + "aqua:gitleaks/gitleaks  0.0.2  mise.toml  0.0.2\n";
 
@@ -166,7 +223,8 @@ class InstallTest {
         assertThat(Files.readAttributes(libraries.resolve("libworld.so"), BasicFileAttributes.class).fileKey())
                 .as("a new file, so the running program keeps the one it loaded").isNotEqualTo(loadedFile);
         try (Stream<Path> leftOver = Files.list(libraries)) {
-            assertThat(leftOver.map(Path::getFileName).map(Path::toString)).containsExactlyInAnyOrder("libworld.so", "libonnxruntime.so");
+            assertThat(leftOver.map(Path::getFileName).map(Path::toString)).containsExactlyInAnyOrder("libworld.so", "libonnxruntime.so",
+                    "libonnxruntime4j_jni.so", "libonnxruntime_providers_shared.so", "libonnxruntime_providers_cuda.so");
         }
     }
 
@@ -455,9 +513,184 @@ class InstallTest {
 
         assertThat(refused.exitCode()).as(refused.output()).isEqualTo(1);
         assertThat(refused.output()).contains("fit-lamp still has a copy in another place",
-                "The core just built would not start on " + directory.resolve("home") + ", for the reason above; the installed EDI is unchanged.");
+                "The new core would not start on " + directory.resolve("home") + ", for the reason above; the installed EDI is unchanged.");
         assertThat(directory.resolve("bin")).doesNotExist();
         assertThat(directory.resolve("home/state/installed-build")).doesNotExist();
+    }
+
+    @Test
+    void installsTheBuildCiMadeForTheCommitWithoutBuildingItAndSaysSo() throws IOException, InterruptedException {
+        assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
+        Path checkout = checkoutOnGitHub();
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(ciBuild(COMMAND_OF_THE_CI_BUILD)).attested();
+
+        InstallRun install = install(checkout, github.searchPath(), withTokensOfAnotherAccount());
+
+        assertThat(install.exitCode()).as(install.output()).isZero();
+        assertThat(install.output()).contains("Installing the build CI made and tested for " + shortOf(head(checkout)) + " in " + CI_RUN + ".",
+                "the build CI made and tested for " + shortOf(head(checkout)) + " in " + CI_RUN + ", with the skills linked");
+        assertThat(javaHomeOfTheBuild(checkout)).as("no local build").doesNotExist();
+        assertThat(directory.resolve("bin/edi")).isExecutable().content().contains("as CI built it");
+        assertThat(directory.resolve("bin/lib/libonnxruntime_providers_cuda.so")).hasContent("the CUDA provider CI handed out");
+        assertThat(directory.resolve("home/state/installed-build")).hasContent(head(checkout));
+        assertThat(github.attestations()).content().contains("attestation verify ", " --repo acme/edi --signer-workflow github.com/acme/edi/.github/workflows/ci.yml",
+                " --source-ref refs/heads/main --source-digest " + head(checkout) + " --deny-self-hosted-runners");
+        assertThat(github.callsWithAToken()).as("gh runs without GITHUB_TOKEN and GH_TOKEN").doesNotExist();
+    }
+
+    @Test
+    void buildsHereSayingWhyWhenTheCommitHasNoFinishedGreenRun() throws IOException, InterruptedException {
+        assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
+        Path checkout = checkoutOnGitHub();
+        String commit = shortOf(head(checkout));
+        StandInGitHub github = standInGitHub().signedIn().withoutARunOn(head(checkout)).handingOut(ciBuild(COMMAND_OF_THE_CI_BUILD)).attested();
+
+        assertBuiltHere(install(checkout, github.searchPath()), checkout,
+                "No build from CI is installed: CI has no run of a push to main on " + commit + ", as a newer push cancels a running one.");
+        assertBuiltHere(install(checkout, github.withRunOn(head(checkout), "in_progress", "null").searchPath()), checkout,
+                "No build from CI is installed: CI's run on " + commit + " has not finished.");
+        assertBuiltHere(install(checkout, github.withRunOn(head(checkout), "completed", "\"cancelled\"").searchPath()), checkout,
+                "No build from CI is installed: CI's run on " + commit + " did not succeed: cancelled.");
+    }
+
+    @Test
+    void buildsHereNamingEveryCheckOfTheCommitThatIsNotGreen() throws IOException, InterruptedException {
+        assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
+        Path checkout = checkoutOnGitHub();
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(ciBuild(COMMAND_OF_THE_CI_BUILD)).attested()
+                .withChecks(head(checkout), "{\"name\": \"Verify on the JVM\", \"conclusion\": \"success\"}",
+                        "{\"name\": \"Dependency-Check\", \"conclusion\": null}", "{\"name\": \"SonarQube quality gate\", \"conclusion\": \"failure\"}");
+
+        InstallRun install = install(checkout, github.searchPath());
+
+        assertBuiltHere(install, checkout, "No build from CI is installed: not every check of " + shortOf(head(checkout))
+                + " is green: Dependency-Check, SonarQube quality gate.");
+    }
+
+    @Test
+    void refusesABuildChangedAfterItsRunUploadedIt() throws IOException, InterruptedException {
+        assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
+        Path checkout = checkoutOnGitHub();
+        byte[] uploaded = ciBuild(COMMAND_OF_THE_CI_BUILD);
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(uploaded).attested()
+                .servingInstead(ciBuild(COMMAND_THAT_DOES_NOT_START));
+
+        InstallRun install = install(checkout, github.searchPath());
+
+        assertBuiltHere(install, checkout, "No build from CI is installed: CI's build of " + shortOf(head(checkout))
+                + " differs from the one its run uploaded.");
+        assertThat(github.attestations()).doesNotExist();
+    }
+
+    @Test
+    void refusesABuildWithoutTheAttestationThatThisRepositorysCiBuiltItFromTheCommit() throws IOException, InterruptedException {
+        assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
+        Path checkout = checkoutOnGitHub();
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(ciBuild(COMMAND_OF_THE_CI_BUILD));
+
+        InstallRun install = install(checkout, github.searchPath());
+
+        assertBuiltHere(install, checkout, "No build from CI is installed: CI's build of " + shortOf(head(checkout))
+                + " carries no attestation that acme/edi's CI built it from " + shortOf(head(checkout)) + ".");
+    }
+
+    @Test
+    void buildsHereNamingTheAccountProblemWhenGhIsNotSignedIn() throws IOException, InterruptedException {
+        Path checkout = checkoutOnGitHub();
+        StandInGitHub github = standInGitHub();
+
+        InstallRun install = install(checkout, github.searchPath(), withTokensOfAnotherAccount());
+
+        assertBuiltHere(install, checkout, "No build from CI is installed: gh is not signed in to GitHub, and GITHUB_TOKEN and GH_TOKEN are left out of"
+                + " its calls; gh auth login signs it in.");
+        assertThat(github.callsWithAToken()).doesNotExist();
+    }
+
+    @Test
+    void buildsHereWhenTheBuildCiMadeDoesNotStartOnThisMachine() throws IOException, InterruptedException {
+        assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
+        Path checkout = checkoutOnGitHub();
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(ciBuild(COMMAND_THAT_DOES_NOT_START)).attested();
+
+        InstallRun install = install(checkout, github.searchPath());
+
+        assertBuiltHere(install, checkout, "No build from CI is installed: the build CI made for " + shortOf(head(checkout))
+                + " does not start on this machine.");
+        assertThat(directory.resolve("bin/edi")).content().doesNotContain("GLIBC");
+    }
+
+    @Test
+    void leavesTheInstalledProgramsAloneWhenTheCoreCiBuiltWouldNotStartOnTheHome() throws IOException, InterruptedException {
+        assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
+        Path checkout = checkoutOnGitHub();
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(ciBuild(COMMAND_OF_THE_CI_BUILD)).attested();
+        Files.createDirectories(directory.resolve("home"));
+        Files.writeString(directory.resolve("home/refused"), "fit-lamp still has a copy in another place\n");
+
+        InstallRun refused = install(checkout, github.searchPath());
+
+        assertThat(refused.exitCode()).as(refused.output()).isEqualTo(1);
+        assertThat(refused.output()).contains("Installing the build CI made", "fit-lamp still has a copy in another place",
+                "The new core would not start on " + directory.resolve("home") + ", for the reason above; the installed EDI is unchanged.");
+        assertThat(directory.resolve("bin")).doesNotExist();
+        assertThat(directory.resolve("home/state/installed-build")).doesNotExist();
+    }
+
+    private Path checkoutOnGitHub() throws IOException {
+        Path checkout = checkoutPinning(PINNED_TOOLCHAIN);
+        FixtureRepository.at(checkout).run("remote", "add", "origin", ORIGIN);
+        return checkout;
+    }
+
+    private static String head(Path checkout) throws IOException {
+        return FixtureRepository.at(checkout).head();
+    }
+
+    private static String shortOf(String commit) {
+        return commit.substring(0, 7);
+    }
+
+    private StandInGitHub standInGitHub() throws IOException {
+        Path state = Files.createDirectories(directory.resolve("github-state/api"));
+        Path programs = directory.resolve("stand-in-github");
+        StandInScripts.installed(programs.resolve("gh"), GITHUB_ANSWERING_FROM_ITS_STATE.formatted(state.getParent()));
+        return new StandInGitHub(state.getParent(), programs + File.pathSeparator + withMise("", 0));
+    }
+
+    private static Map<String, String> withTokensOfAnotherAccount() {
+        return Map.of("GITHUB_TOKEN", "a-token-of-another-account", "GH_TOKEN", "a-token-of-another-account");
+    }
+
+    private byte[] ciBuild(String command) throws IOException, InterruptedException {
+        Path build = Files.createTempDirectory(directory, "ci-build");
+        StandInScripts.installed(build.resolve("edi"), command);
+        StandInScripts.installed(build.resolve("edi-core"), CORE_OF_THE_CI_BUILD);
+        StandInScripts.installed(build.resolve("edi-speech"), SPEECH_PROGRAM_OF_THE_CI_BUILD);
+        Files.createDirectories(build.resolve("lib"));
+        Files.writeString(build.resolve("lib/libworld.so"), "the vocoder CI handed out");
+        Files.writeString(build.resolve("lib/libonnxruntime_providers_cuda.so"), "the CUDA provider CI handed out");
+        Path tarball = directory.resolve(build.getFileName() + ".tar.gz");
+        Process tar = processes.register(new ProcessBuilder("tar", "-czf", tarball.toString(), "-C", build.toString(), ".").inheritIO().start());
+        assertThat(tar.waitFor(Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS) && tar.exitValue() == 0).as("tar packs the stand-in build").isTrue();
+        return zipHolding("edi-linux-x64.tar.gz", Files.readAllBytes(tarball));
+    }
+
+    private static byte[] zipHolding(String name, byte[] content) throws IOException {
+        ByteArrayOutputStream zipped = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(zipped)) {
+            zip.putNextEntry(new ZipEntry(name));
+            zip.write(content);
+            zip.closeEntry();
+        }
+        return zipped.toByteArray();
+    }
+
+    private void assertBuiltHere(InstallRun install, Path checkout, String reason) throws IOException {
+        assertThat(install.exitCode()).as(install.output()).isZero();
+        assertThat(install.output()).contains(reason + System.lineSeparator() + "Building and testing it here instead.",
+                "built here from " + head(checkout));
+        assertThat(javaHomeOfTheBuild(checkout)).exists();
+        Files.delete(javaHomeOfTheBuild(checkout));
     }
 
     private StandInMachine standInMachine() throws IOException {
@@ -495,8 +728,12 @@ class InstallTest {
     }
 
     private Path checkoutPinning(String toolchain, Path checkout) throws IOException {
-        for (String script : List.of("ops/install.sh", "ops/helloedi")) {
+        for (String script : List.of("ops/install.sh", "ops/helloedi", "ops/ci-build/fetch.sh", "ops/ci-build/pack.sh")) {
             StandInScripts.installed(checkout.resolve(script), Files.readString(REPOSITORY.resolve(script)));
+        }
+        for (String licence : List.of("LICENSE", "ops/ci-build/onnxruntime-LICENSE.txt", "edi-speech/src/main/native/world/LICENSE.txt")) {
+            Files.createDirectories(checkout.resolve(licence).getParent());
+            Files.copy(REPOSITORY.resolve(licence), checkout.resolve(licence));
         }
         Files.writeString(checkout.resolve("ops/edi-workers.service"), workersUnitStarting(systemTmux()));
         StandInScripts.installed(checkout.resolve("mvnw"), MAVEN_NOTING_ITS_JAVA);
@@ -566,18 +803,98 @@ class InstallTest {
 
     private Path programsWithoutMise() throws IOException {
         Path programs = directory.resolve("programs");
-        for (String program : List.of("bash", "dirname")) {
+        for (String program : List.of("bash", "dirname", "git", "mktemp", "mkdir", "rm")) {
             StandInScripts.installed(programs.resolve(program), "#!/bin/sh\nexec '" + onThePath(program) + "' \"$@\"\n");
         }
         return programs;
     }
 
     private static Path onThePath(String program) {
-        return Stream.of(System.getenv("PATH").split(File.pathSeparator)).map(entry -> Path.of(entry, program)).filter(Files::isExecutable)
-                .findFirst().orElseThrow();
+        return Stream.concat(SYSTEM_PROGRAMS.stream(), Stream.of(System.getenv("PATH").split(File.pathSeparator)))
+                .map(entry -> Path.of(entry, program)).filter(Files::isExecutable).findFirst().orElseThrow();
     }
 
     private record InstallRun(int exitCode, String output) {
+    }
+
+    private record StandInGitHub(Path state, String searchPath) {
+
+        private static final String REPOSITORY = "repos/acme/edi/";
+        private static final String ARTIFACT_ID = "9";
+
+        StandInGitHub signedIn() throws IOException {
+            Files.writeString(state.resolve("signed-in"), "");
+            return this;
+        }
+
+        StandInGitHub attested() throws IOException {
+            Files.writeString(state.resolve("attested"), "");
+            return this;
+        }
+
+        StandInGitHub greenRunOn(String commit) throws IOException {
+            return withRunOn(commit, "completed", "\"success\"").withChecks(commit,
+                    "{\"name\": \"Verify on the JVM\", \"conclusion\": \"success\"}", "{\"name\": \"npm audit\", \"conclusion\": \"skipped\"}");
+        }
+
+        StandInGitHub withoutARunOn(String commit) throws IOException {
+            answer(runsOf(commit), "{\"workflow_runs\": []}");
+            return this;
+        }
+
+        StandInGitHub withRunOn(String commit, String status, String conclusion) throws IOException {
+            answer(runsOf(commit), """
+                    {"workflow_runs": [
+                      {"id": 41, "run_number": 6, "path": ".github/workflows/renovate.yml", "status": "completed", "conclusion": "success"},
+                      {"id": 42, "run_number": 7, "path": ".github/workflows/ci.yml", "status": "%s", "conclusion": %s}
+                    ]}
+                    """.formatted(status, conclusion));
+            return this;
+        }
+
+        StandInGitHub withChecks(String commit, String... checks) throws IOException {
+            answer("commits/" + commit + "/check-runs?per_page=100", "{\"check_runs\": [" + String.join(", ", checks) + "]}");
+            return this;
+        }
+
+        StandInGitHub handingOut(byte[] zip) throws IOException {
+            answer("actions/runs/42/artifacts?name=edi-linux-x64",
+                    "{\"artifacts\": [{\"id\": " + ARTIFACT_ID + ", \"digest\": \"sha256:" + sha256Of(zip) + "\", \"expired\": false}]}");
+            return servingInstead(zip);
+        }
+
+        StandInGitHub servingInstead(byte[] zip) throws IOException {
+            Files.write(answerFile("actions/artifacts/" + ARTIFACT_ID + "/zip"), zip);
+            return this;
+        }
+
+        Path attestations() {
+            return state.resolve("attestations");
+        }
+
+        Path callsWithAToken() {
+            return state.resolve("calls-with-a-token");
+        }
+
+        private static String runsOf(String commit) {
+            return "actions/runs?head_sha=" + commit + "&event=push&branch=main&per_page=100";
+        }
+
+        private void answer(String endpoint, String json) throws IOException {
+            Files.writeString(answerFile(endpoint), json);
+        }
+
+        private Path answerFile(String endpoint) {
+            return state.resolve("api").resolve((REPOSITORY + endpoint).replaceAll("[/?&=]", "_"));
+        }
+
+        private static String sha256Of(byte[] content) {
+            try {
+                return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
+            } catch (NoSuchAlgorithmException absent) {
+                throw new IllegalStateException(absent);
+            }
+        }
     }
 
     private record StandInMachine(Path directory, Path units, String searchPath, Path callsFile) {

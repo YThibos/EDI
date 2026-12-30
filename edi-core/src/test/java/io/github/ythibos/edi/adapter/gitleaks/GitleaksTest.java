@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.adapter.process.ExternalPrograms;
 import io.github.ythibos.edi.domain.publish.FindingPlace;
+import io.github.ythibos.edi.domain.publish.HandOutFile;
 import io.github.ythibos.edi.domain.publish.PublishFinding;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.publish.RevisionRange;
@@ -97,6 +100,22 @@ class GitleaksTest {
         assertThat(gitleaks.secretsIn(repository.root(), new RevisionRange("main..notes")))
                 .extracting(PublishFinding::place)
                 .containsExactly(new FindingPlace.Line("docs/notes.md", file.line()));
+    }
+
+    @Test
+    void findsASecretInTheStringsOfACompiledFileButLeavesTheUpstreamLibrariesToTheDenyList() {
+        String secretLine = SETTING + SyntheticSecrets.awsAccessKeyId();
+        List<HandOutFile> build = List.of(
+                HandOutFile.read("edi-core", binaryHolding("edi 0.1.0", "the core", secretLine)),
+                HandOutFile.read("lib/libonnxruntime.so", binaryHolding(secretLine)));
+
+        assertThat(gitleaks.secretsIn(build))
+                .extracting(TextFinding::place)
+                .containsExactly("string 3 of edi-core");
+    }
+
+    private static byte[] binaryHolding(String... strings) {
+        return ("\0\1" + String.join("\0\1", strings) + "\0").getBytes(StandardCharsets.US_ASCII);
     }
 
     private static String proseOf(int bytes) {

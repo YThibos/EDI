@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.adapter.gitleaks;
 
+import java.io.BufferedWriter;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -11,6 +12,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Comparator;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -19,6 +21,7 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.adapter.process.ExternalPrograms;
 import io.github.ythibos.edi.adapter.process.Program;
+import io.github.ythibos.edi.domain.publish.HandOutFile;
 import io.github.ythibos.edi.domain.publish.PublishFinding;
 import io.github.ythibos.edi.domain.publish.PublishRule;
 import io.github.ythibos.edi.domain.publish.RequestText;
@@ -62,6 +65,17 @@ public class Gitleaks {
             return Stream.concat(
                             partsTooLongToReadWhole(text),
                             Stream.of(json.readValue(workspace.report().toFile(), GitleaksFinding[].class)).map(GitleaksFinding::asTextFinding))
+                    .toList();
+        }
+    }
+
+    public List<TextFinding> secretsIn(List<HandOutFile> files) {
+        List<HandOutFile> scanned = files.stream().filter(file -> file.part().isScannedForSecrets()).toList();
+        try (ScanWorkspace workspace = ScanWorkspace.create(STANDARD_RULES_ONLY)) {
+            Path strings = workspace.holdingTheStringsOf(scanned);
+            programs.run(Program.GITLEAKS, strings, textScanArguments(strings, workspace)).outputOfSuccess();
+            return Stream.of(json.readValue(workspace.report().toFile(), GitleaksFinding[].class))
+                    .map(finding -> finding.asHandOutFinding(scanned))
                     .toList();
         }
     }
@@ -115,6 +129,8 @@ public class Gitleaks {
     private record ScanWorkspace(Path directory) implements AutoCloseable {
 
         private static final String TEXT_PARTS = "text";
+        private static final String STRINGS = "strings";
+        private static final String BETWEEN_STRINGS = "\n\n";
         private static final FileAttribute<Set<PosixFilePermission>> OWNER_ONLY =
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"));
 
@@ -147,16 +163,33 @@ public class Gitleaks {
             }
         }
 
+        Path holdingTheStringsOf(List<HandOutFile> files) {
+            try {
+                Path strings = Files.createDirectory(directory.resolve(STRINGS));
+                for (int file = 0; file < files.size(); file++) {
+                    write(files.get(file), strings.resolve(String.valueOf(file)));
+                }
+                return strings;
+            } catch (IOException unwritable) {
+                throw new UncheckedIOException(unwritable);
+            }
+        }
+
+        private static void write(HandOutFile file, Path target) throws IOException {
+            try (BufferedWriter writer = Files.newBufferedWriter(target)) {
+                for (String string : file.strings()) {
+                    writer.write(string);
+                    writer.write(BETWEEN_STRINGS);
+                }
+            }
+        }
+
         @Override
         public void close() {
-            try {
-                Path parts = directory.resolve(TEXT_PARTS);
-                Files.deleteIfExists(parts.resolve(RequestText.TITLE));
-                Files.deleteIfExists(parts.resolve(RequestText.DESCRIPTION));
-                Files.deleteIfExists(parts);
-                Files.deleteIfExists(rules());
-                Files.deleteIfExists(report());
-                Files.deleteIfExists(directory);
+            try (Stream<Path> everything = Files.walk(directory)) {
+                for (Path path : everything.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
+                }
             } catch (IOException undeletable) {
                 throw new UncheckedIOException(undeletable);
             }

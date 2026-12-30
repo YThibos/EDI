@@ -175,5 +175,30 @@
                 </plugins>
             </build>
         </profile>
+        <profile>
+            <id>hand-out</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>onnxruntime-notices</id>
+                                <phase>prepare-package</phase>
+                                <goals>
+                                    <goal>unpack-dependencies</goal>
+                                </goals>
+                                <configuration>
+                                    <includeArtifactIds>onnxruntime_gpu</includeArtifactIds>
+                                    <includes>ThirdPartyNotices.txt</includes>
+                                    <outputDirectory>${project.build.directory}/licences/onnxruntime</outputDirectory>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 </project>

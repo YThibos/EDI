@@ -1,0 +1,69 @@
+# An update installs the build CI made and tested for its commit, proven by an attestation, and builds locally only without one
+
+**Kind:** Architecture
+
+## Context
+
+An update built and tested everything again on the machine although CI had built and tested the same commit: on 29 December 2026 a local update took 27 minutes 44 seconds on a laptop with other work running, while the native job on `main` took 20 minutes 10 seconds.
+That job ran the core's tests twice, once per machine profile, in about 8 minutes, though the JVM job runs the same tests for the same commit.
+The repository is public, so whatever CI hands out can be read by anyone with a GitHub account, and the captain asked to be very sure nothing sensitive is in it.
+An artifact of a public repository downloads for any signed-in GitHub user and refuses an anonymous one, and its record names its run, commit and branch and the SHA-256 the runner computed when it uploaded it.
+A newer push to `main` cancels the running CI run, so not every commit on `main` has a build.
+One machine's shell exports `GITHUB_TOKEN` with another account's token, which `gh` prefers over the account it is signed in to.
+ONNX Runtime's libraries, which the speech program loads, are MIT-licensed and come unchanged from its Maven artifact; espeak-ng and the NVIDIA libraries are installed by `ops/speech/install.sh` on the machine and never pass through the build ([speech-install](speech-install.md)).
+
+## Decision
+
+CI hands out one file per push to `main`, the artifact `edi-linux-x64`, holding the tarball `edi-linux-x64.tar.gz`, kept 30 days:
+
+| Path in the tarball | What it is |
+|---|---|
+| `edi`, `edi-core`, `edi-speech` | the three native executables |
+| `lib/libworld.so` | the WORLD vocoder, built from its vendored BSD source |
+| `lib/libonnxruntime*.so` | ONNX Runtime's four Linux libraries, as its Maven artifact holds them |
+| `LICENSE` | EDI's own licence |
+| `licences/edi-third-party.txt`, `licences/edi-core-third-party.txt`, `licences/edi-speech-third-party.txt` | the Java libraries compiled into each executable, with their licences, from `license-maven-plugin` |
+| `licences/console-third-party.txt` | the console's bundled libraries and their licences, from the Angular build |
+| `licences/onnxruntime-LICENSE.txt`, `licences/onnxruntime-ThirdPartyNotices.txt`, `licences/world-LICENSE.txt` | the licences of the libraries in `lib/` |
+
+- `ops/ci-build/pack.sh` gathers exactly those files by name into a directory, so no test report, log, cache, configuration or environment value can enter it; the `hand-out` Maven profile writes the licence lists and takes ONNX Runtime's notices from its artifact.
+- The native job, which holds no secret and only `contents: read`, builds with `./mvnw -Pnative,native-tests-only,hand-out verify`: the `native-tests-only` profile skips Surefire and the console's unit tests, which the JVM job runs for the same commit, and keeps the native smoke test.
+- Before anything is uploaded, the same job runs `HandOutGuard` through the `hand-out-guard` profile on the gathered files, on every run, pull requests included: gitleaks' standard rules on the printable strings of every file but ONNX Runtime's libraries, the building machine's home directory, workspace and host name in every file, and, in the files the build compiled, a home path, an e-mail address or a private network address (`HandOutVerdict`, `HandOutPart`, `MachineTraces`, `BuildMachine`); a finding names the string and the rule, never the value, and refuses the hand-out.
+- Only on a push to `main` does it pack the tarball with fixed owners and times and upload it, uncompressed in its zip.
+- `hand-out-scan`, the only job holding the `PUBLISH_DENYLIST` secret, downloads the tarball and runs `HandOutGuard` again with the captain's deny-list; `hand-out-withdrawal`, with `actions: write` alone, deletes the artifact whenever that scan does not succeed, a cancelled run included.
+- `hand-out-attestation`, with `id-token: write`, `attestations: write` and `contents: read` and no secret, signs the tarball's digest with `actions/attest` once the scan succeeded; for a public repository the signature goes through Sigstore's public-good instance and is recorded in its public transparency log.
+- `ops/install.sh` first runs `ops/ci-build/fetch.sh` for the commit it installs: from the clone's GitHub origin it finds the latest run of `ci.yml` for a push to `main` on that commit, requires it to have succeeded and every check run of the commit to be green or skipped, downloads the artifact, requires its SHA-256 to equal the digest GitHub recorded, and requires `gh attestation verify` to prove that the repository's `ci.yml` built the tarball from `refs/heads/main` at that commit on a GitHub-hosted runner.
+- Every `gh` call of the fetch runs without `GITHUB_TOKEN` and `GH_TOKEN`, so the signed-in account answers.
+- The install then starts the fetched command, core and speech program on a scratch home; when all start it says it installs the build CI made and tested for the commit, naming the run, and installs it.
+- When there is no such build, or it cannot be downloaded, verified or started, the install says why in one line and builds and tests here with `./mvnw -Pnative,hand-out verify`, as before, and installs that.
+- Either way the new core's start check on the home runs before anything is replaced, and a refusal leaves the installed build as it was ([core-lifecycle](core-lifecycle.md)).
+
+## Why
+
+The commit's own CI run already proved the build with the full test suite and the native smoke test, so installing what it built saves the machine its longest wait without testing less.
+The attestation ties the very bytes installed to this repository's workflow, branch and commit with a signature the machine checks itself, so neither a changed file nor a build of another commit or workflow is installed.
+Gathering files by name keeps everything else in the workspace out of the hand-out, and the scans before the upload leave the deny-list as the only part that waits for a job holding a secret.
+Leaving the JVM tests to the JVM job removes the duplicate run that made up about 8 minutes of the native job.
+
+## Alternatives rejected
+
+- A build artifact verified against GitHub's API alone - proves the file is the one the run uploaded, but rests on GitHub's answer without a signature the machine can check.
+- A GitHub Release per commit - downloads without signing in, but needs `contents: write` in the job and keeps every build until someone deletes it.
+- Skipping the speech program when it did not change - saves 2 to 4 minutes, where the download saves the whole build.
+- Leaving out ONNX Runtime's CUDA provider, 290 MB of the 470 MB - the install would need a second source for it, while its MIT licence allows handing it out.
+
+## Consequences
+
+- Good: an update of a commit with a green run takes the download, the checks and the install, a few minutes, and the local build remains for every other case.
+- Good: CI's native job no longer repeats the JVM tests, and every pull request proves the hand-out passes the scans that need no secret.
+- Bad: a build is downloadable by any signed-in GitHub user from its upload until the deny-list scan ends, about two minutes, and when that scan refuses it until the withdrawal deletes it.
+- Bad: a commit whose run is still going, was cancelled or is older than 30 days is built locally; the update never waits for CI.
+- Bad: the fetch needs `gh` signed in, `unzip` and Sigstore's trust root from `tuf-repo-cdn.sigstore.dev`; without them the machine builds locally.
+
+## When to revisit
+
+When the repository becomes private, when the captain's machines need a build for another platform, or when GitHub changes who may download a public repository's artifacts.
+
+## How we got here
+
+- 30/12/2026: an update installs the build CI made and tested for its commit, proven by an attestation, and CI's native job leaves the JVM tests to the JVM job (EDI-494).
