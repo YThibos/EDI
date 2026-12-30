@@ -61,7 +61,7 @@ A request that targets another branch, such as a slice branch, is named with its
 
 ```sh
 edi task add --kind ship --project EDI --title "Fit the lamp" --key EDI-14 --delivery local-apply
-edi deliver fit-the-lamp                            # open the draft from the pushed branch when the pipeline could not
+edi deliver fit-the-lamp                            # open the draft from the pushed branch when the validation did not publish
 edi merged fit-the-lamp                             # the captain merged it: check the forge, refresh the clone, clean up
 edi merged https://github.com/owner/repo/pull/7     # the same, by the draft's address
 edi tick step:fit-the-lamp:1 --message 5            # close step 1 the delivery note listed for after the merge, on the captain's cited word
