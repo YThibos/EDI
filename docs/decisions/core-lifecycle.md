@@ -29,9 +29,8 @@ On success it stops the running core without stopping a worker, waits for it to 
 It updates EDI only, never the machine's own tools.
 The core keeps `state/visor` in the EDI home, one word and a newline, naming the visor the captain's terminal shows behind the primary's session: `question` when anything waits on the captain, counted exactly as the sitrep counts it (`WaitingOnTheCaptain.count`), otherwise `working` when a worker that still serves is busy or has its validation of record under way, otherwise `idle` (`Visor.showing`).
 A worker still serves while it lives and has neither stopped, failed its launch nor handed its work over (`WorkerHealth.stillServes`), so a dead worker never keeps the word at `working`, whatever its run last recorded.
-A worker's validation of record is its task's run of record ([task-lifecycle](task-lifecycle.md)), whether the pipeline or EDI validates the project, and it is under way from its start until it passes, fails, is cancelled or is superseded, a wait for its worker's or the captain's answer included, except a pipeline run that only watches checks which already passed (`RunOfRecord.isUnderWay`).
+A worker's validation of record is its task's run of record ([task-lifecycle](task-lifecycle.md)), and it is under way from its start until it passes, fails or is superseded, a wait for its worker's or the captain's answer included (`RunOfRecord.isUnderWay`).
 `ShowTheVisor` decides the word when the core has started, after each recorded event and every ten seconds, because a worker that turns busy on a prompt records no event, and writes `idle` when the core stops, after which nothing writes it again.
-Its ten-second round first reads afresh the pipeline run of each idle worker that still serves, since the delivery round reads the pipelines only every minute, so the word follows a run's start and end within the round.
 `VisorFile` replaces the file atomically, through a temporary file in the same folder, and only when the word changes, so a reader never sees an empty or half-written file and the terminal's update handler reads the word without a configuration reload.
 `ops/edi-core.service` is an optional systemd user unit that restarts the core on failure, and `ops/edi-workers.service`, beside it, is the workers' systemd system unit, which `ops/install.sh` installs with the worker user ([worker-user](worker-user.md)).
 
@@ -53,7 +52,7 @@ EDI stands alone, so its launcher ships and installs with it, and the installed 
 - Letting `mise exec` install a missing tool while it builds - a download would start unannounced inside the build; the install step names what it installs first and stops before the build when it fails.
 - Refusing and telling the captain to run `mise install` - every Renovate toolchain update stopped `edi update` and `helloedi` on every machine until someone did.
 - A shell function the captain's shell set-up sources - EDI would depend on a repository outside it, and a function works in one shell only.
-- Counting a worker whose run of record is running (`RunOfRecord.isRunning`) - a pipeline run that only watches checks which already passed would keep the word at `working` with nothing at work.
+- Counting only a worker whose validation is running (`RunOfRecord.isRunning`) - a validation that waits on its worker's or the captain's answer is still under way, and the word would fall to `idle` while it waits.
 - Leaving out a validation that waits at a gate for its worker's answer - the validation has not finished and its task is still under way, and the captain chose on 22 December 2026 that one rule holds for both kinds of project.
 - Reading every pipeline every ten seconds in the delivery round - it would read the runs of busy workers too, whose turn already keeps the word at `working`.
 - A seventh port for the visor file - the file is written by a concrete adapter beside the fleet ledger's, since a fast test can write a temporary home and no second implementation exists.
@@ -98,3 +97,4 @@ When releases are published as built executables, or something other than the co
 - 23/12/2026: the install records the commit it built last, after the worker user's root step, so an install interrupted at that step is repeated by the next `helloedi` instead of leaving the old core running unnoticed (EDI-316).
 - 28/12/2026: the install also installs the speech program and its libraries, each library replaced whole so a running speech program keeps the one it loaded (EDI-464).
 - 29/12/2026: with no-mistakes removed, the validation service and its proxy settings went, so `edi up` prints no notice about them (EDI-350).
+- 30/12/2026: with the pipeline runs gone, the visor's word follows the validation of record alone, read in its ten-second round with the rest of the fleet (EDI-350).
