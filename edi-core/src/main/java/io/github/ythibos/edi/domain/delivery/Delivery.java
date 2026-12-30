@@ -8,7 +8,6 @@ import io.github.ythibos.edi.domain.publish.TextVerdict;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.StageTrigger.ForgeObserved;
 import io.github.ythibos.edi.domain.task.TaskId;
-import io.github.ythibos.edi.domain.validation.RunOfRecord;
 
 public record Delivery(
         TaskId task,
@@ -62,8 +61,8 @@ public record Delivery(
         return deliveredHead != null && !isAtItsDeliveredHead();
     }
 
-    public ForgeObserved asTheForgeShowsIt(Optional<? extends RunOfRecord> latestRun) {
-        return new ForgeObserved(draft, latestRun.flatMap(run -> run.whatHoldsTheReview(this)), checksFailed(), isAtItsDeliveredHead(), textRefused);
+    public ForgeObserved asTheForgeShowsIt(Optional<String> whatHoldsTheReview) {
+        return new ForgeObserved(draft, whatHoldsTheReview, checksFailed(), isAtItsDeliveredHead(), textRefused);
     }
 
     private boolean isAtItsDeliveredHead() {

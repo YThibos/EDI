@@ -58,11 +58,15 @@ public class RequestStages {
         if (request.movedPastItsDeliveredHead()) {
             return steering.changedWithoutItsWorker(task.id(), ChangeCause.REQUEST_HEAD_MOVED, Actor.CORE, now);
         }
-        ForgeObserved view = request.asTheForgeShowsIt(runs.latestOf(task.id()));
+        ForgeObserved view = request.asTheForgeShowsIt(whatHoldsTheReviewOf(task, request));
         if (readinessChangedFor(task, view)) {
             stages.moved(task, view, Actor.CORE, now);
         }
         return Optional.empty();
+    }
+
+    private Optional<String> whatHoldsTheReviewOf(Task task, Delivery request) {
+        return runs.latestOf(task.id()).flatMap(run -> run.whatHoldsTheReview(request));
     }
 
     private static boolean readinessChangedFor(Task task, ForgeObserved view) {

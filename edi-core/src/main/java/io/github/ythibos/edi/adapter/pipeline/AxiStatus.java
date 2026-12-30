@@ -10,7 +10,6 @@ import java.util.stream.Stream;
 
 import io.github.ythibos.edi.domain.validation.PipelineRun;
 
-
 final class AxiStatus {
 
     private static final Set<String> RUN_BLOCKS = Set.of("run:", "other_branch_run:");
