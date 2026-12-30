@@ -14,9 +14,59 @@ workers_unit_source="${checkout}/ops/${workers_unit}"
 systemd_units="${EDI_SYSTEMD_UNITS:-/etc/systemd/system}"
 work_directory="${EDI_WORK_DIRECTORY:-/var/lib/edi-work}"
 root_runner="${EDI_AS_ROOT:-sudo}"
+commit="$(git -C "${checkout}" rev-parse HEAD)"
+staging="$(mktemp -d)"
+trap 'rm -rf "${staging}"' EXIT
+build="${staging}/build"
+installed_from="built here from ${commit}"
+fetched_build=""
 root_step_descriptions=()
 root_step_commands=()
 owner_joins_the_worker_group=no
+
+obtain_the_build() {
+  if fetch_the_build_ci_made && the_fetched_build_starts_here; then
+    installed_from="${fetched_build}"
+    echo "Installing ${installed_from}."
+    return
+  fi
+  rm -rf "${build}"
+  echo "Building and testing it here instead."
+  build_here
+}
+
+fetch_the_build_ci_made() {
+  mkdir -p "${build}"
+  if ! fetched_build="$("${checkout}/ops/ci-build/fetch.sh" "${commit}" "${build}")"; then
+    echo "${fetched_build}"
+    return 1
+  fi
+}
+
+the_fetched_build_starts_here() {
+  if ! the_command_starts || ! the_core_starts || ! the_speech_program_starts; then
+    echo "No build from CI is installed: the build CI made for ${commit:0:7} does not start on this machine."
+    return 1
+  fi
+}
+
+the_command_starts() {
+  "${build}/edi" --version >/dev/null 2>&1
+}
+
+the_core_starts() {
+  EDI_HOME="$(mktemp -d "${staging}/home.XXXXXX")" "${build}/edi-core" check-start >/dev/null 2>&1
+}
+
+the_speech_program_starts() {
+  [[ "$("${build}/edi-speech" 2>&1 || true)" == "usage: edi-speech "* ]]
+}
+
+build_here() {
+  require_the_pinned_toolchain
+  (cd "${checkout}" && mise exec -- ./mvnw -B -ntp -Pnative,hand-out verify)
+  "${checkout}/ops/ci-build/pack.sh" "${build}"
+}
 
 require_the_pinned_toolchain() {
   require_mise
@@ -62,21 +112,17 @@ refuse() {
   exit 1
 }
 
-build() {
-  (cd "${checkout}" && mise exec -- ./mvnw -B -ntp -Pnative verify)
-}
-
 require_a_core_that_can_start() {
-  if ! EDI_HOME="${home}" "${checkout}/edi-core/target/edi-core" check-start; then
-    refuse "The core just built would not start on ${home}, for the reason above; the installed EDI is unchanged."
+  if ! EDI_HOME="${home}" "${build}/edi-core" check-start; then
+    refuse "The new core would not start on ${home}, for the reason above; the installed EDI is unchanged."
   fi
 }
 
 install_the_executables() {
   mkdir -p "${bin}"
-  install -m 755 "${checkout}/edi-cli/target/edi" "${bin}/edi"
-  install -m 755 "${checkout}/edi-core/target/edi-core" "${bin}/edi-core"
-  install -m 755 "${checkout}/edi-speech/target/edi-speech" "${bin}/edi-speech"
+  install -m 755 "${build}/edi" "${bin}/edi"
+  install -m 755 "${build}/edi-core" "${bin}/edi-core"
+  install -m 755 "${build}/edi-speech" "${bin}/edi-speech"
   install_the_speech_libraries
   install -m 755 "${checkout}/ops/helloedi" "${bin}/helloedi"
 }
@@ -85,7 +131,7 @@ install_the_speech_libraries() {
   local libraries="${bin}/lib"
   local library name
   mkdir -p "${libraries}"
-  for library in "${checkout}"/edi-speech/target/lib/*.so; do
+  for library in "${build}"/lib/*.so; do
     name="$(basename "${library}")"
     install -m 644 "${library}" "${libraries}/.${name}.new"
     mv -f "${libraries}/.${name}.new" "${libraries}/${name}"
@@ -275,15 +321,14 @@ name_what_is_still_missing() {
 
 record_the_installed_build() {
   mkdir -p "$(dirname "${installed_build_record}")"
-  git -C "${checkout}" rev-parse HEAD > "${installed_build_record}"
+  echo "${commit}" > "${installed_build_record}"
 }
 
-require_the_pinned_toolchain
-build
+obtain_the_build
 set_up_the_worker_user
 require_a_core_that_can_start
 install_the_executables
 keep_the_home_for_its_owner_alone
 link_the_skills
 record_the_installed_build
-echo "EDI is installed: ${bin}/edi, ${bin}/edi-core, ${bin}/edi-speech with its libraries in ${bin}/lib and ${bin}/helloedi, built from $(<"${installed_build_record}"), with the skills linked into ${skills}."
+echo "EDI is installed: ${bin}/edi, ${bin}/edi-core, ${bin}/edi-speech with its libraries in ${bin}/lib and ${bin}/helloedi, ${installed_from}, with the skills linked into ${skills}."
