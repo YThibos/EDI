@@ -58,7 +58,7 @@
     <div class="sr-box__main">
       <div class="sr-box__line">
         @if (kindWordOf(step); as kind) {
-          <span class="sr-box__kind" [class.sr-box__kind--test]="step.kind === 'test'">{{ kind }}</span>
+          <span class="sr-box__kind" [class.sr-box__kind--test]="step.kind === 'look' || step.kind === 'test'">{{ kind }}</span>
         }
         <span class="sr-box__text"><app-step-text [pieces]="step.pieces" /></span>
       </div>

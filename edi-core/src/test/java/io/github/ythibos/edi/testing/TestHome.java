@@ -115,6 +115,7 @@ import io.github.ythibos.edi.application.delivery.DeliverAcceptedWork;
 import io.github.ythibos.edi.application.delivery.DeliverDraft;
 import io.github.ythibos.edi.application.delivery.DeliveryRecords;
 import io.github.ythibos.edi.application.delivery.DiscardWork;
+import io.github.ythibos.edi.application.delivery.ClaimsOnTheSteps;
 import io.github.ythibos.edi.application.delivery.DoneClaims;
 import io.github.ythibos.edi.application.delivery.DropTask;
 import io.github.ythibos.edi.application.delivery.FollowMerges;
@@ -938,7 +939,7 @@ public final class TestHome {
 
     public DoneClaims doneClaims() {
         return new DoneClaims(workerContext(), git, workersCopies, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), runsOfRecord(), notesOfTheDone(),
-                stepsAfterLanding(), decisions, events, clock, transaction);
+                new ClaimsOnTheSteps(stepsAfterLanding(), machineProfile), decisions, events, clock, transaction);
     }
 
     public DeliverAcceptedWork deliverAcceptedWork() {
@@ -1345,7 +1346,7 @@ public final class TestHome {
     }
 
     public SessionStartDigestQuery sessionStartDigest() {
-        return new SessionStartDigestQuery(new CheckTheSessionAnchor(home, home.root().resolve("checkout")), primarySessions(), primarySessions, fleetSnapshot(), workerList(), outages,
+        return new SessionStartDigestQuery(new CheckTheSessionAnchor(home, home.root().resolve("checkout")), primarySessions(), primarySessions, fleetSnapshot(), stepsAfterLanding(), workerList(), outages,
                 wakes, presenceQuery(), memory(), new HomeSetup(home), personalityQuery(), exchangeQuery(), clock, transaction);
     }
 

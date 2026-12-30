@@ -26,12 +26,15 @@ import io.github.ythibos.edi.application.memory.MemoryCheck;
 import io.github.ythibos.edi.application.primary.SessionAnchor;
 import io.github.ythibos.edi.application.primary.SessionStartDigest;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.delivery.OpenCheck;
+import io.github.ythibos.edi.domain.delivery.StepCheck;
 import io.github.ythibos.edi.domain.exchange.ExchangeStanding;
 import io.github.ythibos.edi.domain.memory.WorkaroundCount;
 import io.github.ythibos.edi.domain.plan.PlanStandings;
 import io.github.ythibos.edi.domain.primary.PrimaryOutputStyle;
 import io.github.ythibos.edi.domain.primary.PrimarySession;
 import io.github.ythibos.edi.domain.primary.Standing;
+import io.github.ythibos.edi.domain.status.WorkerWords;
 import io.github.ythibos.edi.web.exchange.ExchangeWords;
 import io.github.ythibos.edi.web.personality.PersonalityText;
 import io.github.ythibos.edi.web.presence.PresenceWords;
@@ -78,6 +81,7 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         lines.addAll(setupOf(digest.missingFromTheHome()));
         lines.addAll(limitStop(digest.previousLimitStop()));
         lines.addAll(waitingOnTheCaptain(digest.fleet()));
+        lines.addAll(checksOf(digest.openChecks()));
         lines.addAll(atWork(digest.fleet()));
         lines.addAll(waitingOnOthers(digest.fleet()));
         lines.addAll(standingStill(digest.fleet()));
@@ -225,6 +229,24 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
 
     private static String stepsLine(BoxOfStepsWaiting box) {
         return "steps  " + box.title() + "  " + WaitingWords.openSteps(box.open()) + "  " + box.call();
+    }
+
+    private List<String> checksOf(List<OpenCheck> checks) {
+        if (checks.isEmpty()) {
+            return List.of();
+        }
+        List<String> lines = new ArrayList<>(List.of(Words.counted("Yours to check after a merge", checks.size())));
+        checks.forEach(check -> lines.add("  " + checkLine(check)));
+        lines.add("None is on the captain's list; read each command before you run it, and record what it answered with edi step checked <call>.");
+        return lines;
+    }
+
+    private String checkLine(OpenCheck check) {
+        return check.step().call() + check.failure().map(this::failedAt).orElse("  not run yet") + "  " + WorkerWords.quoted(check.step().written().text());
+    }
+
+    private String failedAt(StepCheck failure) {
+        return "  failed at " + moments.minute(failure.at());
     }
 
     private static List<String> atWork(FleetSnapshot fleet) {

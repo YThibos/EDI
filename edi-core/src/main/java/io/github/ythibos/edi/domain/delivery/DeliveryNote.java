@@ -8,13 +8,16 @@ import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goodToKnow, String landingOrder, boolean hasTheSectionAfterLanding,
-        List<String> linesOutsideTheStepsFormat, List<String> headingAnchors, String anchorOfTheSteps, AdditionsStatement additions) {
+public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goodToKnow, List<String> provenBeforeLanding, String landingOrder,
+        boolean hasTheSectionAfterLanding, List<String> linesOutsideTheStepsFormat, List<String> headingAnchors, String anchorOfTheSteps,
+        AdditionsStatement additions) {
 
     public static final String AFTER_THE_MERGE_HEADING = "After the merge";
     public static final String GOOD_TO_KNOW_HEADING = "Good to know after the merge";
+    public static final String PROVEN_HEADING = "Proven before the merge";
     public static final String NO_STEPS_LINE = "Nothing.";
-    public static final DeliveryNote BLANK = new DeliveryNote(List.of(), List.of(), null, false, List.of(), List.of(), null, AdditionsStatement.UNWRITTEN);
+    public static final DeliveryNote BLANK = new DeliveryNote(List.of(), List.of(), List.of(), null, false, List.of(), List.of(), null,
+            AdditionsStatement.UNWRITTEN);
 
     static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s(.*)$");
     private static final Pattern LIST_ITEM = Pattern.compile("^\\s{0,3}(?:[-*+]|\\d{1,3}[.)])\\s(.*)$");
@@ -22,12 +25,14 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
     private static final String WORKED_ARROW = "->";
     private static final Set<String> STEPS_HEADINGS = Set.of(AFTER_THE_MERGE_HEADING.toLowerCase(Locale.ROOT), "steps that remain after the merge");
     private static final String GOOD_TO_KNOW_TITLE = GOOD_TO_KNOW_HEADING.toLowerCase(Locale.ROOT);
+    private static final String PROVEN_TITLE = PROVEN_HEADING.toLowerCase(Locale.ROOT);
     private static final String ORDER_HEADING = "merge order";
     private static final String ADDITIONS_TITLE = AdditionsStatement.HEADING.toLowerCase(Locale.ROOT);
 
     public DeliveryNote {
         stepsAfterLanding = List.copyOf(stepsAfterLanding);
         goodToKnow = List.copyOf(goodToKnow);
+        provenBeforeLanding = List.copyOf(provenBeforeLanding);
         linesOutsideTheStepsFormat = List.copyOf(linesOutsideTheStepsFormat);
         headingAnchors = List.copyOf(headingAnchors);
         landingOrder = landingOrder == null || landingOrder.isBlank() ? null : landingOrder.strip();
@@ -38,12 +43,17 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
         List<String> content = sectionHeaded(sections, STEPS_HEADINGS::contains).stream().filter(line -> !line.isBlank()).toList();
         StepsSection steps = StepsSection.read(saysNothing(content) ? List.of() : content);
         return new DeliveryNote(steps.steps(), itemsIn(withoutFences(sectionHeaded(sections, GOOD_TO_KNOW_TITLE::equals))),
-                landingOrderIn(withoutFences(sectionHeaded(sections, title -> title.contains(ORDER_HEADING)))), !content.isEmpty(), steps.linesOutsideTheFormat(),
-                anchorsOf(headings), anchorOfTheSteps(headings), additionsIn(sections));
+                provenIn(sectionHeaded(sections, PROVEN_TITLE::equals)),
+                landingOrderIn(withoutFences(sectionHeaded(sections, title -> title.contains(ORDER_HEADING)))), !content.isEmpty(),
+                steps.linesOutsideTheFormat(), anchorsOf(headings), anchorOfTheSteps(headings), additionsIn(sections));
     }
 
     public static String withTheAdditionsInPlainWords(String markdown) {
         return AdditionsInPlainWords.of(markdown.lines().toList());
+    }
+
+    public List<WrittenStep> stepsForTheCaptain() {
+        return stepsAfterLanding.stream().filter(step -> step.kind() != StepKind.CHECK).toList();
     }
 
     public boolean statesTheStepsAfterLanding() {
@@ -86,6 +96,11 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
     private static boolean isTheWorkedLine(String line) {
         String stripped = line.strip();
         return WORKED_LINE_START.matcher(stripped).lookingAt() && stripped.contains(WORKED_ARROW);
+    }
+
+    private static List<String> provenIn(List<String> body) {
+        List<String> content = body.stream().filter(line -> !line.isBlank()).toList();
+        return saysNothing(content) ? List.of() : content;
     }
 
     private static boolean saysNothing(List<String> content) {

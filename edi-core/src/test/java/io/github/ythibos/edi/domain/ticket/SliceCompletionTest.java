@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import io.github.ythibos.edi.domain.delivery.CheckVerdict;
 import io.github.ythibos.edi.domain.delivery.RecordedStepEvent;
 import io.github.ythibos.edi.domain.delivery.StepCheck;
+import io.github.ythibos.edi.domain.delivery.StepKind;
+import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
@@ -45,6 +47,15 @@ class SliceCompletionTest {
 
         assertThat(lamp.stoodBefore(atMinute(30))).isFalse();
         assertThat(lamp.stoodBefore(atMinute(31))).isTrue();
+    }
+
+    @Test
+    void keepsASliceIncompleteWhileACheckOfThePrimaryIsOpen() {
+        WrittenStep check = new WrittenStep(StepKind.CHECK, "`lamp status` -> it burns", List.of());
+        RecordedStepEvent listed = new RecordedStepEvent(atMinute(5), new StepsAfterLandingListed(LAMP, List.of(check), List.of()));
+
+        assertThat(lampWith(listed).stoodBefore(atMinute(90))).isFalse();
+        assertThat(lampWith(listed, checked(30, 1)).stoodBefore(atMinute(31))).isTrue();
     }
 
     @Test

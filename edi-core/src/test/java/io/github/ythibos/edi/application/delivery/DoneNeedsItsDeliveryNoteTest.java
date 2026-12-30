@@ -20,6 +20,7 @@ import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.decision.OptionKey;
+import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
@@ -29,6 +30,7 @@ import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.Cards;
 import io.github.ythibos.edi.testing.MachineFixture;
 import io.github.ythibos.edi.testing.Stages;
+import io.github.ythibos.edi.testing.StepExamples;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
@@ -42,6 +44,7 @@ class DoneNeedsItsDeliveryNoteTest {
             + " allowing it.";
     private static final String NOTHING_AFTER_THE_MERGE = "## After the merge\n\nNothing.\n";
     private static final String NOTHING_ADDED = "\n## Added beyond the item\n\nNothing.\n";
+    private static final String PROVEN = "\n## Proven before the merge\n\n- The gateway answers twice - GatewayTest - green in the request's CI run\n";
     private static final String ADDITIONS = "the `## Added beyond the item` section of the delivery note %s ";
     private static final TaskId HOOK = new TaskId("hang-lamp");
 
@@ -75,8 +78,8 @@ class DoneNeedsItsDeliveryNoteTest {
 
     @Test
     void acceptsADoneWhoseNoteNumbersItsStepsAfterTheMerge() throws IOException {
-        writeTheNote("## After the merge\n\n1. Do: Run the simulator script on the test server.\n2. Test: Restart the gateway and check that it answers.\n"
-                + NOTHING_ADDED);
+        writeTheNote("## After the merge\n\n1. Word (server): Run the simulator script on the test server.\n2. Look (looks): Restart the gateway and check that it answers.\n"
+                + PROVEN + NOTHING_ADDED);
 
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");
 
@@ -116,17 +119,17 @@ class DoneNeedsItsDeliveryNoteTest {
                 ## After the merge
 
                 1. Run the simulator script on the test server.
-                2. Do: Run the scripts listed above on the server.
-                3. Do: `docs/notes/the-store`
-                4. Do: Read docs/notes/the-store.md before the restart.
-                5. Do: Follow the checks in [the checks](#checks) on the desktop.
-                6. Test: Run the simulator script on the test server.
-                7. Do: restart the gateway on the test   server.
-                8. Do: Run `edi up` on the desktop so the core loads the new store.
+                2. Word (server): Run the scripts listed above on the server.
+                3. Word (server): `docs/notes/the-store`
+                4. Word (server): Read docs/notes/the-store.md before the restart.
+                5. Word (server): Follow the checks in [the checks](#checks) on the desktop.
+                6. Look (looks): Run the simulator script on the test server.
+                7. Word (server): restart the gateway on the test   server.
+                8. Word (server): Run `harbour load` on the desktop so the core loads the new store.
                 """);
 
         assertThat(report()).isInstanceOf(Refusal.class).hasMessageContainingAll(
-                "step 1 after the merge opens with neither `Test:` nor `Do:`, so write `Do: Run the simulator script on the test server.`",
+                "step 1 after the merge does not say whom it needs, so write `Look (signed in): Run the simulator script on the test server.`",
                 "step 2 after the merge points elsewhere with `above`, so name in the step itself what it points at",
                 "step 3 after the merge has fewer than 4 words outside code spans and links, so say the act in a sentence",
                 "step 4 after the merge names `docs/notes/the-store.md` outside a link, so link to the document with a link that opens",
@@ -142,15 +145,15 @@ class DoneNeedsItsDeliveryNoteTest {
         writeTheNote("""
                 ## After the merge
 
-                1. Test: Open each page and check that it follows the dark theme:
+                1. Look (looks): Open each page and check that it follows the dark theme:
                    - the sitrep page;
                    - the board page.
-                2. Do: Run `edi up` on the desktop so the core loads the new store.
+                2. Word (server): Run `harbour load` on the desktop so the core loads the new store.
 
                 ## Good to know after the merge
 
                 - The laptop needs nothing, since the theme ships with the core.
-                """ + NOTHING_ADDED);
+                """ + PROVEN + NOTHING_ADDED);
 
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");
 
@@ -163,7 +166,7 @@ class DoneNeedsItsDeliveryNoteTest {
         home.storing(List.of(Stages.retired(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3"), TestHome.START)));
         home.events().record(new StepsAfterLandingListed(new TaskId("hang-lamp"), List.of(WrittenStep.unmarked("Restart the gateway on the test server.")),
                 List.of()), Actor.CORE, home.clock().now());
-        writeTheNote("## After the merge\n\n1. Do: restart the gateway on the test   server.\n");
+        writeTheNote("## After the merge\n\n1. Word (server): restart the gateway on the test   server.\n");
 
         assertThat(report()).isInstanceOf(Refusal.class).hasMessageContaining(
                 "step 1 after the merge repeats the open step `step:hang-lamp:1` of another ship of its ticket, or on an evergreen key another task on that key");
@@ -229,6 +232,31 @@ class DoneNeedsItsDeliveryNoteTest {
         raisedOn(LAMP);
         writeTheNote(NOTHING_AFTER_THE_MERGE + NOTHING_ADDED);
 
+        home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");
+
+        assertThat(home.deliveries().of(LAMP)).isPresent();
+    }
+
+    @Test
+    void refusesALookWithoutAnythingProvenBeforeTheMerge() throws IOException {
+        writeTheNote("## After the merge\n\n1. " + StepExamples.PASSING.getFirst() + "\n" + NOTHING_ADDED);
+
+        assertThat(report()).isInstanceOf(Refusal.class).hasMessageContaining("lists nothing under `## Proven before the merge`");
+    }
+
+    @Test
+    void refusesAWalkThroughOfTheTicketOverTheLimitOfTheMachineProfileUntilItIsRaised() throws IOException {
+        home.storing(List.of(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3")));
+        home.events().record(new StepsAfterLandingListed(HOOK, List.of(new WrittenStep(StepKind.LOOK, "looks", "See the hook hold the lamp.", List.of()),
+                new WrittenStep(StepKind.TEST, "See the old hook.", List.of())), List.of()), Actor.CORE, home.clock().now());
+        String profile = MachineFixture.LAPTOP.profile();
+        home.writing("config/machine.yaml", profile + "\nwalkThrough:\n  mostStops: 1\n");
+        writeTheNote("## After the merge\n\n1. " + StepExamples.PASSING.getFirst() + "\n" + PROVEN + NOTHING_ADDED);
+
+        assertThat(report()).isInstanceOf(Refusal.class).hasMessageContaining(
+                "the ticket's walk-through would hold 2 looks, 1 of them open from its other slices (`step:hang-lamp:1`), and it holds 1 at most");
+
+        home.writing("config/machine.yaml", profile + "\nwalkThrough:\n  mostStops: 2\n");
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");
 
         assertThat(home.deliveries().of(LAMP)).isPresent();

@@ -5,14 +5,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
 public final class StepTextRules {
 
     private static final int FEWEST_WORDS = 4;
-    private static final Pattern LINK = Pattern.compile("!?\\[[^\\]]*]\\([^)]*\\)|<[a-zA-Z][\\w+.-]*:[^>\\s]*>|\\b[a-zA-Z][\\w+.-]*://\\S+");
     private static final Pattern LINK_INTO_THE_NOTE = Pattern.compile("\\[[^\\]]*]\\(#([^)\\s]*)\\)");
     private static final Pattern POINTER = Pattern.compile("\\b(?:above|below|earlier|previous|the\\s+following|that\\s+directory|this\\s+directory)\\b",
             Pattern.CASE_INSENSITIVE);
@@ -33,7 +30,7 @@ public final class StepTextRules {
 
     private static List<StepGap> gapsOf(int number, WrittenStep step, List<WrittenStep> earlier, List<String> anchors, List<StepAfterLanding> openBeside) {
         List<StepGap> gaps = new ArrayList<>();
-        unmarkedKind(number, step).ifPresent(gaps::add);
+        gaps.addAll(StepNeedRules.gapsOf(number, step));
         pointersElsewhere(number, step).ifPresent(gaps::add);
         tooFewWords(number, step).ifPresent(gaps::add);
         documentPaths(number, step).ifPresent(gaps::add);
@@ -43,39 +40,31 @@ public final class StepTextRules {
         return gaps;
     }
 
-    private static Optional<StepGap> unmarkedKind(int number, WrittenStep step) {
-        if (step.kind().isMarked()) {
-            return Optional.empty();
-        }
-        return Optional.of(new StepGap(number, "opens with neither `" + StepKind.TEST.marker() + "` nor `" + StepKind.DO.marker() + "`",
-                "write " + markedAs(StepKind.DO, step) + " when the captain acts, or " + markedAs(StepKind.TEST, step) + " when the captain checks"));
-    }
-
     private static Optional<StepGap> pointersElsewhere(int number, WrittenStep step) {
-        List<String> pointers = foundIn(POINTER, proseOf(wholeTextOf(step)));
+        List<String> pointers = foundIn(POINTER, proseOf(step.wholeText()));
         return pointers.isEmpty() ? Optional.empty() : Optional.of(new StepGap(number, "points elsewhere with " + quoted(pointers),
                 "name in the step itself what it points at, or link to it with a link that opens,"
-                        + " as in \"Do: Restart the gateway on the test server so it loads the new mapping.\""));
+                        + " as in \"Word (server): Restart the gateway on the test server so it loads the new mapping.\""));
     }
 
     private static Optional<StepGap> tooFewWords(int number, WrittenStep step) {
-        if (wordsIn(proseOf(step.text())) >= FEWEST_WORDS) {
+        if (step.kind() == StepKind.CHECK || wordsIn(proseOf(step.text())) >= FEWEST_WORDS) {
             return Optional.empty();
         }
         return Optional.of(new StepGap(number, "has fewer than " + FEWEST_WORDS + " words outside code spans and links",
                 "say the act in a sentence, with the folder or file it works on as a code span,"
-                        + " as in \"Do: Review the new mapping in `config/mapping.yml` before the next release.\""));
+                        + " as in \"Look (reads): Review the new wording in `config/notices.yml` before the next release.\""));
     }
 
     private static Optional<StepGap> documentPaths(int number, WrittenStep step) {
-        List<String> paths = foundIn(DOCUMENT_PATH, proseOf(wholeTextOf(step)));
+        List<String> paths = foundIn(DOCUMENT_PATH, proseOf(step.wholeText()));
         return paths.isEmpty() ? Optional.empty() : Optional.of(new StepGap(number, "names " + quoted(paths) + " outside a link",
-                "link to the document with a link that opens, as in \"Do: Read [the migration guide](https://example.org/migration) before the restart.\","
-                        + " or put the path in a code span when the act works on it, as in \"Do: Delete `cache/old-index.json` on the test server.\""));
+                "link to the document with a link that opens, as in \"Look (reads): Read [the notice](https://example.org/notice) before it is sent.\","
+                        + " or put the path in a code span when the act works on it, as in \"Word (deletion): Delete `cache/old-index.json` on the test server.\""));
     }
 
     private static Optional<StepGap> linksToMissingHeadings(int number, WrittenStep step, List<String> anchors) {
-        List<String> missing = anchorsLinkedIn(wholeTextOf(step)).stream().filter(anchor -> !anchors.contains(anchor)).toList();
+        List<String> missing = anchorsLinkedIn(step.wholeText()).stream().filter(anchor -> !anchors.contains(anchor)).toList();
         return missing.isEmpty() ? Optional.empty() : Optional.of(new StepGap(number,
                 "links to " + quoted(linksTo(missing)) + ", which no heading of this note has",
                 "link to one of the note's headings, " + String.join(", ", quotedEach(linksTo(anchors)))
@@ -93,12 +82,8 @@ public final class StepTextRules {
         return openBeside.stream()
                 .filter(open -> open.written().asksTheSameAs(step))
                 .map(open -> new StepGap(number, "repeats the open step `" + open.call() + "` of another ship of its ticket, or on an evergreen key another task on that key",
-                        "drop it, since the captain's list holds that step until it is ticked"))
+                        "drop it, since that step stays open until it is ticked"))
                 .findFirst();
-    }
-
-    private static String markedAs(StepKind kind, WrittenStep step) {
-        return CodeSpans.around(kind.marker() + " " + step.text());
     }
 
     private static List<String> foundIn(Pattern pattern, String text) {
@@ -106,11 +91,7 @@ public final class StepTextRules {
     }
 
     private static String proseOf(String text) {
-        return LINK.matcher(CodeSpans.removedFrom(text)).replaceAll(" ");
-    }
-
-    private static String wholeTextOf(WrittenStep step) {
-        return Stream.concat(Stream.of(step.text()), step.checklist().stream()).collect(Collectors.joining("\n"));
+        return Links.removedFrom(CodeSpans.removedFrom(text));
     }
 
     private static String quoted(List<String> found) {

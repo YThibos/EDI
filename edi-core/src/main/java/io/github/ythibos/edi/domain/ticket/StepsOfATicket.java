@@ -25,7 +25,7 @@ public record StepsOfATicket(Ticket ticket, List<StepsOfALanding> landings) {
     }
 
     public List<StepAfterLanding> open() {
-        return landings.stream().flatMap(landing -> landing.open().stream()).toList();
+        return landings.stream().flatMap(landing -> landing.openForTheCaptain().stream()).toList();
     }
 
     public StepStanding standingOf(StepAfterLanding step) {

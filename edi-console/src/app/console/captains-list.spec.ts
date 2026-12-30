@@ -39,12 +39,13 @@ const LAMP_STEPS: MergedDelivery = {
   title: 'Fit the lamp',
   projects: ['harness'],
   steps: [
-    { call: 'step:fit-lamp:1', task: 'fit-lamp', number: 1, kind: 'do', text: 'Run edi up.', pieces: [prose('Run edi up.')], checklist: [], done: false, check: null },
+    { call: 'step:fit-lamp:1', task: 'fit-lamp', number: 1, kind: 'do', reason: null, text: 'Run edi up.', pieces: [prose('Run edi up.')], checklist: [], done: false, check: null },
     {
       call: 'step:fit-lamp:2',
       task: 'fit-lamp',
       number: 2,
       kind: 'test',
+      reason: null,
       text: 'Look at the gateway.',
       pieces: [prose('Look at the gateway.')],
       checklist: ['its lamp is green', 'its log is quiet'],
@@ -267,6 +268,23 @@ describe('CaptainsList', () => {
     expect(settled).toBe(1);
   });
 
+  it('groups what to look at before what needs a word, each step with its reason in front of it', async () => {
+    const ticket = ticketOfSevenSlicesInTwoProjects();
+    const [first, second, third] = ticket.steps;
+    const steps = [
+      { ...first, kind: 'look' as const, reason: 'signed in' },
+      { ...second, kind: 'word' as const, reason: 'server' },
+      { ...third, kind: 'check' as const },
+    ];
+    const list = await listed(sitrepFixture({ decisions: [], tickets: [{ ...ticket, steps }] }));
+
+    await toggle(list, 'ticket:HRB-36');
+
+    expect(texts(list, '.sr-entry__body .sr-entry__k')).toEqual(['To look at', 'Your word', 'Checks']);
+    expect(texts(list, '.sr-box__kind')).toEqual(['look (signed in)', 'your word (server)', 'check']);
+    expect(texts(list, '.sr-entry__sub')[0]).toContain('1 look · 1 ask for your word · 1 check · 0 of 3 done');
+  });
+
   it('shows a step listed before kinds existed after the to-dos, under its slice\'s name', async () => {
     const ticket = ticketOfSevenSlicesInTwoProjects();
     const unmarked = {
@@ -275,6 +293,7 @@ describe('CaptainsList', () => {
       task: 'o3a-quay',
       number: 4,
       kind: 'unmarked' as const,
+      reason: null,
       text: 'Read the old quay page.',
       pieces: [prose('Read the old quay page.')],
     };

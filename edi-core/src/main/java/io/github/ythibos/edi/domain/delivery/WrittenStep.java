@@ -3,8 +3,10 @@ package io.github.ythibos.edi.domain.delivery;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
-public record WrittenStep(StepKind kind, String text, List<String> checklist) {
+public record WrittenStep(StepKind kind, String reason, String text, List<String> checklist) {
 
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
     private static final Pattern CLOSING_PUNCTUATION = Pattern.compile("[;,.]$");
@@ -13,17 +15,21 @@ public record WrittenStep(StepKind kind, String text, List<String> checklist) {
         checklist = List.copyOf(checklist);
     }
 
+    public WrittenStep(StepKind kind, String text, List<String> checklist) {
+        this(kind, null, text, checklist);
+    }
+
     public static WrittenStep unmarked(String text) {
         return new WrittenStep(StepKind.UNMARKED, text, List.of());
     }
 
     static WrittenStep of(String written, List<String> checklist) {
-        StepKind kind = StepKind.markedAtTheStartOf(written);
-        return new WrittenStep(kind, written.substring(kind.marker().length()).strip(), checklist);
+        StepOpening opening = StepOpening.of(written);
+        return new WrittenStep(opening.kind(), opening.reason(), opening.act(), checklist);
     }
 
     public String wording() {
-        String marked = kind.isMarked() ? kind.marker() + " " + text : text;
+        String marked = kind.isMarked() ? kind.markerFor(reason) + " " + text : text;
         return checklist.isEmpty() ? marked : marked + " (" + String.join("; ", checklist.stream().map(WrittenStep::asListed).toList()) + ")";
     }
 
@@ -31,13 +37,13 @@ public record WrittenStep(StepKind kind, String text, List<String> checklist) {
         return CLOSING_PUNCTUATION.matcher(item).replaceFirst("");
     }
 
-    public boolean asksTheSameAs(WrittenStep other) {
-        return isOfTheSameKindAs(other) && comparable(text).equals(comparable(other.text))
-                && comparableChecklist().equals(other.comparableChecklist());
+    String wholeText() {
+        return Stream.concat(Stream.of(text), checklist.stream()).collect(Collectors.joining("\n"));
     }
 
-    private boolean isOfTheSameKindAs(WrittenStep other) {
-        return !kind.isMarked() || !other.kind.isMarked() || kind == other.kind;
+    public boolean asksTheSameAs(WrittenStep other) {
+        return kind.mayAskTheSameAs(other.kind) && comparable(text).equals(comparable(other.text))
+                && comparableChecklist().equals(other.comparableChecklist());
     }
 
     private static String comparable(String text) {

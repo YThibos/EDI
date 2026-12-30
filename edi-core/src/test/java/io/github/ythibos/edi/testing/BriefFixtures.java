@@ -14,6 +14,7 @@ import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.WalkThroughLimit;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
@@ -66,35 +67,35 @@ public final class BriefFixtures {
         Task task = Task.queued(TASK, intake(TaskKind.SHIP), intent, TestHome.START);
         return new BriefFacts(task, WorkerId.first(TASK), project(DeliveryMode.DRAFT_REVIEW, AiScaffolding.LOCAL_ONLY, NATIVE_BUILD),
                 dispatch(CategoryId.MECHANICAL, spec), ROUTE, new BaseBranch("main"), worktree(), taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null,
-                true, List.of());
+                true, List.of(), WalkThroughLimit.STANDARD);
     }
 
     public static BriefFacts shipFollowing(String plan, String spec, boolean asksForTheTimeWorked) {
         Task task = Task.queued(TASK, intake(TaskKind.SHIP), "Fit the lamp in the hall.", TestHome.START);
         return new BriefFacts(task, WorkerId.first(TASK), project(DeliveryMode.DRAFT_REVIEW, AiScaffolding.COMMITTED, null),
                 dispatch(CategoryId.IMPLEMENTATION, spec), ROUTE, new BaseBranch("main"), worktree(), taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, plan,
-                asksForTheTimeWorked, List.of());
+                asksForTheTimeWorked, List.of(), WalkThroughLimit.STANDARD);
     }
 
     public static BriefFacts shipBuildingANativeImage(DeliveryMode delivery) {
         Task task = Task.queued(TASK, intake(TaskKind.SHIP), "Fit the lamp in the hall.", TestHome.START);
         return new BriefFacts(task, WorkerId.first(TASK), project(delivery, AiScaffolding.COMMITTED, NATIVE_BUILD),
                 dispatch(CategoryId.IMPLEMENTATION, ""), ROUTE, new BaseBranch("main"), worktree(), taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null,
-                false, List.of());
+                false, List.of(), WalkThroughLimit.STANDARD);
     }
 
     public static BriefFacts shipWhereCi(boolean ciRuns) {
         Task task = Task.queued(TASK, intake(TaskKind.SHIP), "Fit the lamp in the hall.", TestHome.START);
         return new BriefFacts(task, WorkerId.first(TASK), project(DeliveryMode.DRAFT_REVIEW, AiScaffolding.COMMITTED, NATIVE_BUILD, ciRuns),
                 dispatch(CategoryId.IMPLEMENTATION, ""), ROUTE, new BaseBranch("main"), worktree(), taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null,
-                false, List.of());
+                false, List.of(), WalkThroughLimit.STANDARD);
     }
 
     public static BriefFacts shipWithOpenStepsBeside(List<StepAfterLanding> openStepsBeside) {
         Task task = Task.queued(TASK, intake(TaskKind.SHIP), "Fit the lamp in the hall.", TestHome.START);
         return new BriefFacts(task, WorkerId.first(TASK), project(DeliveryMode.DRAFT_REVIEW, AiScaffolding.COMMITTED, NATIVE_BUILD, true),
                 dispatch(CategoryId.IMPLEMENTATION, ""), ROUTE, new BaseBranch("main"), worktree(), taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null,
-                false, openStepsBeside);
+                false, openStepsBeside, WalkThroughLimit.STANDARD);
     }
 
     public static BriefFacts shipReleasedBy(ReleaseLabels releaseLabels) {
@@ -102,27 +103,27 @@ public final class BriefFixtures {
         ProjectEntry harness = project(new Project(new ProjectName("harness"), new ProjectKey("HRN")), DeliveryMode.DRAFT_REVIEW, AiScaffolding.COMMITTED,
                 null, true, releaseLabels);
         return new BriefFacts(task, WorkerId.first(TASK), harness, dispatch(CategoryId.IMPLEMENTATION, ""), ROUTE, new BaseBranch("main"), worktree(),
-                taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null, false, List.of());
+                taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null, false, List.of(), WalkThroughLimit.STANDARD);
     }
 
     public static BriefFacts shipWithoutANativeImageWhereCi(boolean ciRuns) {
         Task task = Task.queued(TASK, intake(TaskKind.SHIP), "Fit the lamp in the hall.", TestHome.START);
         return new BriefFacts(task, WorkerId.first(TASK), project(DeliveryMode.DRAFT_REVIEW, AiScaffolding.COMMITTED, null, ciRuns),
                 dispatch(CategoryId.IMPLEMENTATION, ""), ROUTE, new BaseBranch("main"), worktree(), taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null,
-                false, List.of());
+                false, List.of(), WalkThroughLimit.STANDARD);
     }
 
     public static BriefFacts shipOnEdiItself() {
         Task task = Task.queued(TASK, intake(TaskKind.SHIP), "Fit the lamp in the hall.", TestHome.START);
         ProjectEntry edi = project(new Project(ProjectName.EDI, new ProjectKey("EDI")), DeliveryMode.DRAFT_REVIEW, AiScaffolding.COMMITTED, null, true);
         return new BriefFacts(task, WorkerId.first(TASK), edi, dispatch(CategoryId.IMPLEMENTATION, ""), ROUTE, new BaseBranch("main"), worktree(),
-                taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null, false, List.of());
+                taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null, false, List.of(), WalkThroughLimit.STANDARD);
     }
 
     private static BriefFacts facts(TaskKind kind, DeliveryMode delivery, CategoryId category, String spec, AiScaffolding aiScaffolding) {
         Task task = Task.queued(TASK, intake(kind), "Fit the lamp in the hall; offline verification is accepted.", TestHome.START);
         return new BriefFacts(task, WorkerId.first(TASK), project(delivery, aiScaffolding, null), dispatch(category, spec), ROUTE, new BaseBranch("main"),
-                worktree(), taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null, false, List.of());
+                worktree(), taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null, false, List.of(), WalkThroughLimit.STANDARD);
     }
 
     private static Intake intake(TaskKind kind) {

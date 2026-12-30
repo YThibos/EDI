@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -18,7 +19,9 @@ import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.OpenCheck;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.StepStanding;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
@@ -78,12 +81,28 @@ public class StepsAfterLanding {
         return transaction.execute(_ -> StepAfterLanding.openAmong(events.stepEventsAfterMerges()));
     }
 
+    public List<StepAfterLanding> openForTheCaptain() {
+        return landings().stream().flatMap(landing -> landing.openForTheCaptain().stream()).toList();
+    }
+
     public List<StepsOfALanding> landings() {
         return transaction.execute(_ -> StepsOfALanding.amongEvents(events.stepEventsAfterMerges()));
     }
 
     public List<StepAfterLanding> openOf(TaskId task) {
         return open().stream().filter(step -> step.task().equals(task)).toList();
+    }
+
+    public List<StepAfterLanding> openForTheCaptainOf(TaskId task) {
+        return openForTheCaptain().stream().filter(step -> step.task().equals(task)).toList();
+    }
+
+    public List<StepAfterLanding> openForThePrimaryOf(TaskId task) {
+        return landings().stream().filter(landing -> landing.task().equals(task)).flatMap(landing -> landing.openForThePrimary().stream()).toList();
+    }
+
+    public List<OpenCheck> openChecks() {
+        return landings().stream().flatMap(landing -> landing.openChecks().stream()).toList();
     }
 
     public Optional<StepsOfATicket> ticketWaitingOnTheCaptainWith(TaskId task) {
@@ -98,6 +117,17 @@ public class StepsAfterLanding {
         });
     }
 
+    public List<StepAfterLanding> openLooksOfItsTicketBeside(TaskId task) {
+        return transaction.execute(_ -> {
+            Set<TaskId> slices = otherSlicesOfTheTicketOf(tasks.get(task));
+            return openForTheCaptain().stream().filter(step -> slices.contains(step.task()) && step.written().kind() == StepKind.LOOK).toList();
+        });
+    }
+
+    private Set<TaskId> otherSlicesOfTheTicketOf(Task task) {
+        return isOnAnEvergreenKey(task) ? Set.of() : othersAmong(ticketOf(task).stream().flatMap(ticket -> ticket.slices().stream()), task);
+    }
+
     private Set<TaskId> tasksBeside(Task task) {
         return isOnAnEvergreenKey(task) ? otherShipsOnTheKeyOf(task) : otherShipsOfTheTicketOf(task);
     }
@@ -107,9 +137,7 @@ public class StepsAfterLanding {
     }
 
     private Set<TaskId> otherShipsOnTheKeyOf(Task task) {
-        return tasks.keyedOn(task.intake().workKey()).stream().filter(StepsAfterLanding::isAShipStillCounted).map(Task::id)
-                .filter(other -> !other.equals(task.id()))
-                .collect(Collectors.toSet());
+        return othersAmong(tasks.keyedOn(task.intake().workKey()).stream().filter(StepsAfterLanding::isAShipStillCounted), task);
     }
 
     private static boolean isAShipStillCounted(Task task) {
@@ -117,9 +145,11 @@ public class StepsAfterLanding {
     }
 
     private Set<TaskId> otherShipsOfTheTicketOf(Task task) {
-        return ticketOf(task).stream().flatMap(ticket -> ticket.shipsOfEveryRound().stream().map(Task::id))
-                .filter(ship -> !ship.equals(task.id()))
-                .collect(Collectors.toSet());
+        return othersAmong(ticketOf(task).stream().flatMap(ticket -> ticket.shipsOfEveryRound().stream()), task);
+    }
+
+    private static Set<TaskId> othersAmong(Stream<Task> ships, Task task) {
+        return ships.map(Task::id).filter(ship -> !ship.equals(task.id())).collect(Collectors.toSet());
     }
 
     private Optional<Ticket> ticketOf(Task task) {
@@ -142,14 +172,22 @@ public class StepsAfterLanding {
 
     public void close(TaskId task, int number, String verbatim, Actor actor) {
         transaction.executeWithoutResult(_ -> {
+            refuseACheckOfThePrimary(task, number);
             requireOpen(task, number);
             events.record(new StepAfterLandingClosed(task, number, verbatim), actor, clock.now());
         });
     }
 
+    private void refuseACheckOfThePrimary(TaskId task, int number) {
+        openForThePrimaryOf(task).stream().filter(step -> step.number() == number).findFirst().ifPresent(check -> {
+            throw new Refusal(Rule.STEPS_AFTER_LANDING, check.call() + " is a check of the primary's, so only edi step checked " + check.call()
+                    + " with its evidence ticks it.");
+        });
+    }
+
     public void closeEveryOpenStep(TaskId task, String verbatim, Actor actor) {
         transaction.executeWithoutResult(_ -> {
-            List<StepAfterLanding> open = openOf(task);
+            List<StepAfterLanding> open = openForTheCaptainOf(task);
             if (open.isEmpty()) {
                 throw new Refusal(Rule.STEPS_AFTER_LANDING, noOpenStep(task));
             }

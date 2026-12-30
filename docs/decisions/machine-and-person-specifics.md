@@ -57,3 +57,4 @@ When native images can evaluate conditions at runtime, or a third machine profil
 - 10/11/2026: a project can run on a second Claude login, whose directory is a machine fact in the machine profile, and the laptop fixture profile carries one (EDI-253).
 - 23/12/2026: a machine can have a worker user, which is a machine fact named in the machine profile (EDI-316).
 - 29/12/2026: the machine profile names where the isolated copies and task directories lie, under `workers.directory` (EDI-317).
+- 30/12/2026: how many looks the walk-through of a ticket holds is a setting, `walkThrough.mostStops`, since the captain wanted the cap easy to change (EDI-458).

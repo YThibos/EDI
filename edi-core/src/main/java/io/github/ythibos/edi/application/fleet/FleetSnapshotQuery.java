@@ -233,7 +233,7 @@ public class FleetSnapshotQuery {
     }
 
     private int stepsAfterLandingOf(Task task) {
-        return notes.noteOf(task.id()).stepsAfterLanding().size();
+        return notes.noteOf(task.id()).stepsForTheCaptain().size();
     }
 
     private static List<Task> unheld(List<Task> work) {

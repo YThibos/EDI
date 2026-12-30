@@ -18,6 +18,7 @@ import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.testing.BriefFixtures;
+import io.github.ythibos.edi.testing.StepExamples;
 
 class WorkerBriefsTest {
 
@@ -26,7 +27,7 @@ class WorkerBriefsTest {
             + " meanwhile without stopping, leave out an addition still unanswered at your done, and make every technical choice yourself.\n";
     private static final String WHAT_WAS_ADDED = "`## Added beyond the item` the single line `Nothing.` or one line `- D<n>: <what a person sees or uses>`"
             + " per addition, naming the answered decision that allowed it";
-    private static final int LINES_OF_A_SHIP_BRIEF_BEFORE_THE_RULE_ON_ADDITIONS = 114;
+    private static final int LINES_OF_THE_LARGEST_SHIP_BRIEF = 116;
     private static final String PLAN = "Follow the plan that research task `plan-lamp` settled; its report follows verbatim.\n\n1. Fit the brass lamp.";
 
     private final WorkerBriefs briefs = new WorkerBriefs();
@@ -182,7 +183,7 @@ class WorkerBriefsTest {
     void asksADraftReviewShipForItsAfterTheMergeSectionAndWhatItAddedBeyondTheItemInOneSentence() {
         assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains("In that note, put the steps that remain after the merge under `## After the merge`,"
                 + " one numbered step per line, or the single line `Nothing.` when there is none, and under " + WHAT_WAS_ADDED + "; EDI refuses a done"
-                + " without either section, and lists each step to the captain when the merge is recorded.\n");
+                + " without either section, and lists each `Look` and `Word` to the captain when the merge is recorded.\n");
     }
 
     @Test
@@ -205,23 +206,27 @@ class WorkerBriefsTest {
     }
 
     @Test
-    void growsTheFixedTextOfAShipsBriefByTheOneLineOfTheRuleOnAdditionsWithinTheLimitOf120() {
+    void keepsTheFixedTextOfTheLargestShipBriefWithinTheLimitOf120() {
         String brief = briefs.briefFor(BriefFixtures.largestShip("Fit the lamp.", "Fit it in the hall."));
 
-        assertThat(brief.lines().count()).isEqualTo(LINES_OF_A_SHIP_BRIEF_BEFORE_THE_RULE_ON_ADDITIONS + 1L).isLessThanOrEqualTo(120);
+        assertThat(brief.lines().count()).isEqualTo(LINES_OF_THE_LARGEST_SHIP_BRIEF).isLessThanOrEqualTo(120);
         assertThatThrownBy(() -> briefs.requireWithinItsLength(BriefFixtures.largestShip("Fit the lamp.", buildInstructions(121 - brief.lines().count() + 1))))
                 .isInstanceOf(Refusal.class).hasMessageContaining("would run to 121 lines, over the 120 a brief holds");
     }
 
     @Test
-    void statesTheRuleEveryStepAfterTheMergeKeepsWithOneGoodAndOneRefusedExample() {
+    void statesWhomAStepAfterTheMergeNeedsWhatADoneIsRefusedForAndTheExamplesOfTheRule() {
         assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains(
-                "Each step opens with `Test:` when the captain checks something or `Do:` when the captain acts, and stands on its own,"
-                        + " since EDI refuses the done otherwise: four words or more outside code spans and links;",
+                "Each step opens with whom it needs, since EDI refuses the done otherwise: `Look (<reason>):` is for the captain's eyes, reason `signed in`,"
+                        + " `looks`, `reads` or `own device`; `Word (<reason>):` is for the captain's authority, reason `server`, `credential`, `database`,"
+                        + " `release`, `root`, `deletion` or `another team`; and `Check:` is EDI's, and holds a command in a code span, ` -> `, and the answer"
+                        + " that passes. Prove what you can before the done; a note with a `Look` lists what was proven, and how, under `## Proven before the merge`. A done is refused for an update, a choice, a story"
+                        + " push, later work, a fixed answer under `Look`, more than 10 looks for the ticket, and more than 2 asks for the captain's word.\n",
+                "Each step stands on its own: four words or more outside code spans and links in a `Look` or a `Word`;",
                 "no pointer such as \"above\", \"below\", \"earlier\", \"previous\", \"the following\", \"that directory\" or \"this directory\";",
                 "An indented list under a step is that step's checklist, and what the captain should know but not do goes as bullets under"
-                        + " `## Good to know after the merge`, which are never ticked.\n",
-                "For example, \"1. Do: Run `edi up` on the desktop so the core loads the new store.\" passes, and \"1. Run the steps above.\" is refused.\n");
+                        + " `## Good to know after the merge`, which are never ticked.\n")
+                .contains(StepExamples.asWritten());
     }
 
     @Test
@@ -229,12 +234,12 @@ class WorkerBriefsTest {
         List<StepAfterLanding> open = List.of(new StepAfterLanding(new TaskId("hang-lamp"), 2, WrittenStep.unmarked("Restart the gateway.")),
                 new StepAfterLanding(new TaskId("paint-lamp"), 1, new WrittenStep(StepKind.TEST, "Open the board page.", List.of("the round", "the card"))));
 
-        assertThat(briefs.briefFor(BriefFixtures.shipWithOpenStepsBeside(open))).contains("The captain's list already holds these open steps of other tasks"
-                + " on `HRN-3` or in its plan, and EDI refuses a step equal to one of them, so never repeat one:\n"
+        assertThat(briefs.briefFor(BriefFixtures.shipWithOpenStepsBeside(open))).contains("These steps of other tasks"
+                + " on `HRN-3` or in its plan are already open, and EDI refuses a step equal to one of them, so never repeat one:\n"
                 + "- `step:hang-lamp:2` Restart the gateway.\n"
                 + "- `step:paint-lamp:1` Test: Open the board page. (the round; the card)\n"
                 + "Put any order the merge must keep under `## Merge order`");
-        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).doesNotContain("The captain's list already holds");
+        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).doesNotContain("These steps of other tasks");
     }
 
     @Test

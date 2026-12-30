@@ -20,6 +20,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.WalkThroughLimit;
 import io.github.ythibos.edi.domain.exchange.InstanceName;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.speech.SpeechDevice;
@@ -78,6 +79,16 @@ class MachineProfileTest {
         for (String malformed : List.of("workers:\n  user: Edi Worker\n", "workers:\n  user: \"\"\n", "workers:\n  user: 1worker\n")) {
             assertThatThrownBy(profileOf(malformed)::workerAccount).isInstanceOf(InvalidConfiguration.class).hasMessageContaining("is not an account name");
         }
+    }
+
+    @Test
+    void holdsTenLooksInAWalkThroughUnlessTheProfileSaysOtherwise() throws IOException {
+        assertThat(profileOf("machine: example\n").walkThroughLimit()).isEqualTo(new WalkThroughLimit(10));
+        assertThat(profileOf("walkThrough: {}\n").walkThroughLimit()).isEqualTo(new WalkThroughLimit(10));
+        assertThat(profileOf(ExampleHome.file("config/machine.yaml")).walkThroughLimit()).isEqualTo(new WalkThroughLimit(10));
+        assertThat(profileOf("walkThrough:\n  mostStops: 14\n").walkThroughLimit()).isEqualTo(new WalkThroughLimit(14));
+        assertThatThrownBy(profileOf("walkThrough:\n  mostStops: 0\n")::walkThroughLimit).isInstanceOf(InvalidConfiguration.class)
+                .hasMessageContaining("walkThrough.mostStops is 0");
     }
 
     @Test

@@ -19,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import io.github.ythibos.edi.adapter.store.WakeStore.QueuedWake;
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
@@ -48,6 +49,8 @@ import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.wake.Wake;
+import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.MachineFixture;
 import io.github.ythibos.edi.testing.ManualClock;
@@ -91,6 +94,12 @@ class StepsAfterLandingTest {
             ## Good to know after the merge
 
             - The old bulb is kept in the store room.
+            """;
+    private static final String NOTE_WITH_A_CHECK = """
+            ## After the merge
+
+            1. Check: `lamp status` -> it burns
+            2. Look (own device): See the beam sweep the quay after dark.
             """;
     private static final String NOTHING_NOTE = "## After the merge\n\nNothing.\n\n## Added beyond the item\n\nNothing.\n";
     private static final String NOTES_ONLY_NOTE = "## After the merge\n\nNothing.\n\n## Good to know after the merge\n\n- The old bulb is kept in the store room.\n";
@@ -323,6 +332,73 @@ class StepsAfterLandingTest {
 
         assertThat(merged.stepsAfterLanding()).extracting(StepAfterLanding::number, step -> step.written().kind(), StepAfterLanding::wording)
                 .containsExactly(tuple(1, StepKind.UNMARKED, "Run the steps above."), tuple(2, StepKind.UNMARKED, "`docs/notes.md`"));
+    }
+
+    @Test
+    void wakesThePrimaryWithTheChecksOfAMergeItSawItselfAndKeepsThemOffTheCaptainsList() throws IOException {
+        writeTheDeliveryNote(NOTE_WITH_A_CHECK);
+        home.forge().merges(home.deliveries().of(LAMP).orElseThrow().address(), squashedOntoMain());
+
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(home.wakes().unacknowledged()).extracting(QueuedWake::wake).filteredOn(wake -> wake.kind() == WakeKind.CHECKS_TO_RUN).singleElement()
+                .extracting(Wake::detail).isEqualTo("step:fit-lamp:1 the worker's words: \"`lamp status` -> it burns\"");
+        assertThat(consoleSitrep().mergedDeliveries()).flatExtracting(ConsoleSitrep.MergedDelivery::steps)
+                .extracting(ConsoleSitrep.Step::number, ConsoleSitrep.Step::kind, ConsoleSitrep.Step::reason).containsExactly(tuple(2, "look", "own device"));
+        assertThat(sitrepText()).contains("1 step open (steps:fit-lamp)").doesNotContain("lamp status");
+    }
+
+    @Test
+    void handsTheChecksOfAMergeApartAndLetsNoTickOfTheCaptainsListCloseOne() throws IOException {
+        writeTheDeliveryNote(NOTE_WITH_A_CHECK);
+
+        MergedWork merged = theCaptainMerges();
+
+        assertThat(merged.stepsAfterLanding()).extracting(StepAfterLanding::number).containsExactly(2);
+        assertThat(merged.checksOfThePrimary()).extracting(StepAfterLanding::number).containsExactly(1);
+        assertThatThrownBy(() -> home.tickACall().tick(CallKey.parse("step:fit-lamp:1"), Actor.CAPTAIN, "")).isInstanceOf(Refusal.class)
+                .hasMessage("step:fit-lamp:1 is a check of the primary's, so only edi step checked step:fit-lamp:1 with its evidence ticks it.");
+
+        home.tickACall().tick(CallKey.parse("steps:fit-lamp"), Actor.CAPTAIN, "");
+
+        assertThat(waitingSteps()).isEmpty();
+        assertThat(home.restarted().stepsAfterLanding().openOf(LAMP)).extracting(StepAfterLanding::number).containsExactly(1);
+    }
+
+    @Test
+    void listsAnOpenOrFailedCheckInEverySessionStartDigestUntilItIsTickedAndNeverOnTheCaptainsList() throws IOException {
+        assertThat(digestText()).doesNotContain("Yours to check after a merge");
+        writeTheDeliveryNote(NOTE_WITH_A_CHECK);
+        theCaptainMerges();
+        CallKey.OfAStep check = new CallKey.OfAStep(LAMP, 1);
+
+        assertThat(digestText()).contains("Yours to check after a merge (1)\n  step:fit-lamp:1  not run yet  the worker's words: \"`lamp status` -> it burns\"\n"
+                + "None is on the captain's list; read each command before you run it, and record what it answered with edi step checked <call>.\n");
+
+        home.checkSteps().checked(check, "lamp status", "it is dark", "failed", Actor.PRIMARY);
+
+        assertThat(digestText()).containsPattern("Yours to check after a merge \\(1\\)\n  step:fit-lamp:1  failed at [^\n]+  the worker's words: ");
+        assertThat(waitingSteps()).extracting(waiting -> waiting.step().number()).containsExactly(2);
+
+        home.checkSteps().checked(check, "lamp status", "it burns", "passed", Actor.PRIMARY);
+
+        assertThat(digestText()).doesNotContain("Yours to check after a merge");
+    }
+
+    @Test
+    void ticksAListingWrittenWithTestAndDoAsItDidBeforeAStepSaidWhomItNeeds() throws IOException {
+        home.jdbc().sql("insert into event (at, actor, type, task_id, payload) values (:at, 'core', 'StepsAfterLandingListed', 'fit-lamp', :payload)")
+                .param("at", "2026-12-20T10:00:00Z")
+                .param("payload", "{\"steps\":[{\"kind\":\"do\",\"text\":\"Restart the gateway.\",\"checklist\":[]},"
+                        + "{\"kind\":\"test\",\"text\":\"Look at the lamp.\",\"checklist\":[\"the beam\"]}],\"goodToKnow\":[]}")
+                .update();
+
+        assertThat(home.stepsAfterLanding().openOf(LAMP)).extracting(StepAfterLanding::written).containsExactly(
+                new WrittenStep(StepKind.DO, "Restart the gateway.", List.of()), new WrittenStep(StepKind.TEST, "Look at the lamp.", List.of("the beam")));
+
+        home.tickACall().tick(CallKey.parse("step:fit-lamp:1"), Actor.CAPTAIN, "");
+
+        assertThat(home.restarted().stepsAfterLanding().openOf(LAMP)).extracting(StepAfterLanding::number).containsExactly(2);
     }
 
     @Test
@@ -595,7 +671,7 @@ class StepsAfterLandingTest {
         DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3"));
 
         assertThat(Files.readString(home.workersRoot().taskDirectory(new TaskId("hang-lamp")).resolve("brief.md"))).contains(
-                "The captain's list already holds these open steps of other tasks on `HRN-3` or in its plan, and EDI refuses a step equal to one of them,"
+                "These steps of other tasks on `HRN-3` or in its plan are already open, and EDI refuses a step equal to one of them,"
                         + " so never repeat one:\n- `step:fit-lamp:2` Restart the gateway.\n")
                 .doesNotContain("step:fit-lamp:1");
     }

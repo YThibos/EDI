@@ -121,10 +121,10 @@ class DeliveryNoteTest {
         DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
-                1. Do: Run the migration on the test server:
+                1. Word (server): Run the migration on the test server:
                    ```bash
                    psql -f migrate.sql
-                2. Do: Restart the gateway on the test server, as [the note says](#good-to-know-after-the-merge).
+                2. Word (server): Restart the gateway on the test server, as [the note says](#good-to-know-after-the-merge).
 
                 ## Good to know after the merge
 
@@ -158,11 +158,11 @@ class DeliveryNoteTest {
         DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
-                1. Do: Run the migration on the test server:
+                1. Word (server): Run the migration on the test server:
                    ```bash
                    psql -f migrate.sql
                 ```
-                2. Do: Check the log on the test server:
+                2. Word (server): Check the log on the test server:
                    ```sh
                    cat out.txt
                    ```
@@ -260,7 +260,7 @@ class DeliveryNoteTest {
     void findsNothingInANoteWithoutEitherSection() {
         DeliveryNote note = DeliveryNotes.read("# Delivery note\n\n## What changed\n\n- The lamp is fitted.\n\nworked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m\n");
 
-        assertThat(note).isEqualTo(new DeliveryNote(List.of(), List.of(), null, false, List.of(), List.of("delivery-note", "what-changed"), null,
+        assertThat(note).isEqualTo(new DeliveryNote(List.of(), List.of(), List.of(), null, false, List.of(), List.of("delivery-note", "what-changed"), null,
                 AdditionsStatement.UNWRITTEN));
     }
 
