@@ -25,6 +25,13 @@ public sealed interface CallKey {
         throw new IllegalArgumentException("A call on the captain's list is step:<task>:<number>, steps:<task> or ticket:<key>, such as steps:fit-the-lamp: " + text);
     }
 
+    static OfAStep parseStep(String text) {
+        if (parse(text) instanceof OfAStep step) {
+            return step;
+        }
+        throw new IllegalArgumentException("A check settles one step at a time, named step:<task>:<number>, such as step:fit-the-lamp:1: " + text);
+    }
+
     private static boolean isWorkKey(String written) {
         return WorkKey.opening(written).filter(key -> key.toString().equals(written)).isPresent();
     }

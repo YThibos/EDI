@@ -39,7 +39,7 @@ const LAMP_STEPS: MergedDelivery = {
   title: 'Fit the lamp',
   projects: ['harness'],
   steps: [
-    { call: 'step:fit-lamp:1', task: 'fit-lamp', number: 1, kind: 'do', text: 'Run edi up.', pieces: [prose('Run edi up.')], checklist: [], done: false },
+    { call: 'step:fit-lamp:1', task: 'fit-lamp', number: 1, kind: 'do', text: 'Run edi up.', pieces: [prose('Run edi up.')], checklist: [], done: false, check: null },
     {
       call: 'step:fit-lamp:2',
       task: 'fit-lamp',
@@ -49,6 +49,7 @@ const LAMP_STEPS: MergedDelivery = {
       pieces: [prose('Look at the gateway.')],
       checklist: ['its lamp is green', 'its log is quiet'],
       done: false,
+      check: null,
     },
   ],
   notes: ['The old gateway stays in the store room.'],
@@ -310,6 +311,38 @@ describe('CaptainsList', () => {
 
     expect(list.querySelector('.sr-entry--quiet')).not.toBeNull();
     expect(list.querySelectorAll('.sr-entry--open')).toHaveLength(0);
+  });
+
+  it('shows under a step what my own check found when it failed, could not be made or was put back', async () => {
+    const [first, second] = LAMP_STEPS.steps;
+    const at = '2026-10-15T05:30:00Z';
+    const list = await listed(
+      sitrepFixture({
+        decisions: [],
+        mergedDeliveries: [
+          {
+            ...LAMP_STEPS,
+            steps: [
+              { ...first, check: { outcome: 'failed', command: 'edi health', answer: 'the core is stopped', because: null, at } },
+              { ...second, check: { outcome: 'not-checked', command: null, answer: null, because: 'The gateway is behind your sign-in.', at } },
+              { ...second, call: 'step:fit-lamp:3', number: 3, check: { outcome: 'put-back', command: 'curl gateway', answer: '200', because: null, at } },
+            ],
+          },
+        ],
+      }),
+    );
+
+    await toggle(list, 'steps:fit-lamp');
+
+    expect(texts(list, '.sr-evidence__outcome')).toEqual([
+      'I ran it and it failed · 07:30 CEST',
+      'I could not check it · 07:30 CEST',
+      'I ran it and it passed · 07:30 CEST',
+    ]);
+    expect(texts(list, '.sr-evidence__command')).toEqual(['edi health', 'curl gateway']);
+    expect(texts(list, '.sr-evidence__answer')).toEqual(['the core is stopped', '200']);
+    expect(texts(list, '.sr-evidence__because')).toEqual(['The gateway is behind your sign-in.', 'You put it back, so only your tick closes it.']);
+    expect(texts(list, '.sr-entry__sub')).toEqual(['2 tests · 1 to-do · 0 of 3 done · harness']);
   });
 
   it('says why a tick did not land', async () => {

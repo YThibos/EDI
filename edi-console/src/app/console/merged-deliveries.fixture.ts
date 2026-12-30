@@ -102,6 +102,7 @@ function stepsOf(task: string, count: number): StepAfterLanding[] {
     pieces: [prose(`Check part ${index + 1} of ${task} on the test harbour.`)],
     checklist: [],
     done: false,
+    check: null,
   }));
 }
 

@@ -3,13 +3,21 @@ package io.github.ythibos.edi.domain.delivery;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.domain.call.CallKey;
+import io.github.ythibos.edi.domain.delivery.StepStanding.FailedItsCheck;
+import io.github.ythibos.edi.domain.delivery.StepStanding.NotChecked;
+import io.github.ythibos.edi.domain.delivery.StepStanding.PutBack;
 import io.github.ythibos.edi.domain.event.DomainEvent;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.task.TaskId;
 
@@ -17,6 +25,7 @@ class StepsOfALandingTest {
 
     private static final TaskId LAMP = new TaskId("fit-lamp");
     private static final TaskId BUOY = new TaskId("paint-buoy");
+    private static final Instant AT = Instant.parse("2026-12-29T09:00:00Z");
 
     @Test
     void keepsEveryStepOfTheLatestListingOfEachDeliveryWithTheOnesTheCaptainClosed() {
@@ -29,7 +38,7 @@ class StepsOfALandingTest {
 
         assertThat(landings).extracting(StepsOfALanding::call).containsExactly(new CallKey.OfTheSteps(LAMP), new CallKey.OfTheSteps(BUOY));
         StepsOfALanding lamp = landings.getFirst();
-        assertThat(lamp.steps()).extracting(StepAfterLanding::number, lamp::isClosed).containsExactly(tuple(1, false), tuple(2, true), tuple(3, false));
+        assertThat(lamp.steps()).extracting(StepAfterLanding::number, step -> lamp.standingOf(step).isOpen()).containsExactly(tuple(1, true), tuple(2, false), tuple(3, true));
         assertThat(lamp.open()).extracting(StepAfterLanding::number).containsExactly(1, 3);
         assertThat(lamp.waitsOnTheCaptain()).isTrue();
     }
@@ -46,6 +55,55 @@ class StepsOfALandingTest {
             assertThat(lamp.waitsOnTheCaptain()).isFalse();
         });
         assertThat(StepAfterLanding.openAmong(events)).isEmpty();
+    }
+
+    @Test
+    void takesAStepACheckPassedOffTheCaptainsStepsAndKeepsItsEvidence() {
+        StepCheck passed = check("passed");
+
+        StepsOfALanding lamp = lampAfter(new StepAfterLandingChecked(LAMP, 1, passed));
+
+        assertThat(lamp.stepsOfTheCaptain()).extracting(StepAfterLanding::number).containsExactly(2);
+        assertThat(lamp.open()).extracting(StepAfterLanding::number).containsExactly(2);
+        assertThat(lamp.stepsTickedOnACheck()).containsExactly(new CheckedStep(lamp.steps().getFirst(), passed));
+    }
+
+    @Test
+    void keepsAStepWhoseCheckFailedOrCouldNotBeMadeWithTheCaptain() {
+        StepCheck failed = check("failed");
+
+        StepsOfALanding lamp = lampAfter(new StepAfterLandingChecked(LAMP, 1, failed), new StepAfterLandingNotChecked(LAMP, 2, "The server is closed.", AT));
+
+        assertThat(lamp.open()).extracting(lamp::standingOf).containsExactly(new FailedItsCheck(failed), new NotChecked("The server is closed.", AT));
+        assertThat(lamp.stepsTickedOnACheck()).isEmpty();
+    }
+
+    @Test
+    void opensAStepTheCaptainPutBackAsHisWithTheCheckHeDidNotTake() {
+        StepCheck passed = check("passed");
+
+        StepsOfALanding lamp = lampAfter(new StepAfterLandingChecked(LAMP, 1, passed), new StepAfterLandingPutBack(LAMP, 1, passed));
+
+        assertThat(lamp.open()).extracting(StepAfterLanding::number).containsExactly(1, 2);
+        assertThat(lamp.standingOf(lamp.steps().getFirst())).isEqualTo(new PutBack(passed));
+        assertThat(lamp.stepsTickedOnACheck()).isEmpty();
+    }
+
+    @Test
+    void listsNoStepOfTheCaptainOnceChecksTickedThemAll() {
+        StepsOfALanding lamp = lampAfter(new StepAfterLandingChecked(LAMP, 1, check("passed")), new StepAfterLandingChecked(LAMP, 2, check("passed")));
+
+        assertThat(lamp.listsAStepOfTheCaptain()).isFalse();
+        assertThat(lamp.waitsOnTheCaptain()).isFalse();
+    }
+
+    private static StepsOfALanding lampAfter(DomainEvent... since) {
+        List<DomainEvent> events = Stream.concat(Stream.of(listed(LAMP, "Run the simulator script.", "Restart the gateway.")), Stream.of(since)).toList();
+        return StepsOfALanding.amongEvents(events).getFirst();
+    }
+
+    private static StepCheck check(String verdict) {
+        return StepCheck.reported("simulate --harbour", "0 ships aground", verdict, AT);
     }
 
     private static StepsAfterLandingListed listed(TaskId task, String... steps) {

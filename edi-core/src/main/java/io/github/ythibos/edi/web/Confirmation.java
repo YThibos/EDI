@@ -21,6 +21,7 @@ import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.delivery.StepCheck;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.look.CaptainsLook;
 import io.github.ythibos.edi.domain.plan.Plan;
@@ -102,6 +103,15 @@ public sealed interface Confirmation {
     }
 
     record Ticked(CallKey call) implements Confirmation {
+    }
+
+    record StepChecked(CallKey call, StepCheck check) implements Confirmation {
+    }
+
+    record StepNotChecked(CallKey call) implements Confirmation {
+    }
+
+    record StepPutBack(CallKey call) implements Confirmation {
     }
 
     record CaptainHeard(Authorisation word) implements Confirmation {
