@@ -53,8 +53,7 @@ EDI stands alone, so its launcher ships and installs with it, and the installed 
 - Refusing and telling the captain to run `mise install` - every Renovate toolchain update stopped `edi update` and `helloedi` on every machine until someone did.
 - A shell function the captain's shell set-up sources - EDI would depend on a repository outside it, and a function works in one shell only.
 - Counting only a worker whose validation is running (`RunOfRecord.isRunning`) - a validation that waits on its worker's or the captain's answer is still under way, and the word would fall to `idle` while it waits.
-- Leaving out a validation that waits at a gate for its worker's answer - the validation has not finished and its task is still under way, and the captain chose on 22 December 2026 that one rule holds for both kinds of project.
-- Reading every pipeline every ten seconds in the delivery round - it would read the runs of busy workers too, whose turn already keeps the word at `working`.
+- Leaving out a validation that waits at a gate for its worker's answer - the validation has not finished and its task is still under way.
 - A seventh port for the visor file - the file is written by a concrete adapter beside the fleet ledger's, since a fast test can write a temporary home and no second implementation exists.
 - Comparing the checkout's `HEAD` with `origin/main` - a pulled but uninstalled checkout reads as current while an older build runs.
 - Updating whenever the installed build is not exactly `origin/main` - a build from a branch ahead of it would be rebuilt at every start.
@@ -97,4 +96,4 @@ When releases are published as built executables, or something other than the co
 - 23/12/2026: the install records the commit it built last, after the worker user's root step, so an install interrupted at that step is repeated by the next `helloedi` instead of leaving the old core running unnoticed (EDI-316).
 - 28/12/2026: the install also installs the speech program and its libraries, each library replaced whole so a running speech program keeps the one it loaded (EDI-464).
 - 29/12/2026: with no-mistakes removed, the validation service and its proxy settings went, so `edi up` prints no notice about them (EDI-350).
-- 30/12/2026: with the pipeline runs gone, the visor's word follows the validation of record alone, read in its ten-second round with the rest of the fleet (EDI-350).
+- 30/12/2026: with the pipeline runs gone, the visor's word follows the validation of record alone, read in its ten-second round with the rest of the fleet, so the rejected faster reading of every pipeline and the rule for two kinds of project went with them (EDI-350).
