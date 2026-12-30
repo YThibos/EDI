@@ -16,6 +16,7 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.BoardStore;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
@@ -33,6 +34,7 @@ import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionsOfATask;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
@@ -129,12 +131,16 @@ public class FleetSnapshotQuery {
     }
 
     private ChangingRequest changing(Task task, Delivery delivery) {
-        return new ChangingRequest(task, delivery, whatMoved(task), runsOfRecord.latestOf(task.id()).orElse(null),
-                registry.releaseLabelsOf(task.intake().projects().getFirst()), unacknowledgedSteersOf(task));
+        return new ChangingRequest(task, delivery, whatMoved(task), runsOfRecord.latestOf(task.id()).orElse(null), releaseLabelsOf(task),
+                unacknowledgedSteersOf(task));
     }
 
     private String whatMoved(Task task) {
         return task.stage() == TaskStage.CHANGING ? events.stagesOf(task.id()).getLast().reason() : null;
+    }
+
+    private Optional<ReleaseLabels> releaseLabelsOf(Task task) {
+        return registry.readableEntryOf(task.intake().projects().getFirst()).flatMap(ProjectEntry::labelsForItsRelease);
     }
 
     private List<Integer> unacknowledgedSteersOf(Task task) {

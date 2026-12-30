@@ -14,6 +14,7 @@ import io.github.ythibos.edi.application.task.TaskStages;
 import io.github.ythibos.edi.application.worker.SteerWorker;
 import io.github.ythibos.edi.application.worker.SteerWorker.StoredSteer;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.task.ChangeCause;
 import io.github.ythibos.edi.domain.task.StageTrigger.ForgeObserved;
@@ -61,7 +62,7 @@ public class RequestStages {
         if (request.movedPastItsDeliveredHead()) {
             return steering.changedWithoutItsWorker(task.id(), ChangeCause.REQUEST_HEAD_MOVED, Actor.CORE, now);
         }
-        ForgeObserved view = request.asTheForgeShowsIt(whatHoldsTheReviewOf(task, request), registry.releaseLabelsOf(task.intake().projects().getFirst()));
+        ForgeObserved view = request.asTheForgeShowsIt(whatHoldsTheReviewOf(task, request), releaseLabelsOf(task));
         if (readinessChangedFor(task, view)) {
             stages.moved(task, view, Actor.CORE, now);
         }
@@ -70,6 +71,10 @@ public class RequestStages {
 
     private Optional<String> whatHoldsTheReviewOf(Task task, Delivery request) {
         return runs.latestOf(task.id()).flatMap(run -> run.whatHoldsTheReview(request));
+    }
+
+    private Optional<ReleaseLabels> releaseLabelsOf(Task task) {
+        return registry.entryOf(task.intake().projects().getFirst()).labelsForItsRelease();
     }
 
     private static boolean readinessChangedFor(Task task, ForgeObserved view) {

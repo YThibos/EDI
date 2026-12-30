@@ -163,6 +163,21 @@ class RequestReadyAsItStandsTest {
 
     @ParameterizedTest
     @EnumSource(ForgeKind.class)
+    void showsTheFleetWithoutThatReasonWhileTheRegistryCannotBeRead(ForgeKind kind) throws IOException {
+        dispatched(kind, "Fit the lamp", RELEASE_LABELS);
+        published("brass\n", NOTE);
+        checksEndIn(HeadChecks.PASSED);
+        reportedDone();
+        forge.carries(request(), List.of());
+        home.followMerges().watchTheOpenDrafts();
+
+        home.registering("projects: [ { name: harness");
+
+        assertThat(home.fleetSnapshot().snapshot().changing()).extracting(changing -> changing.task().id()).containsExactly(LAMP);
+    }
+
+    @ParameterizedTest
+    @EnumSource(ForgeKind.class)
     void readiesARequestWhosePipelineWasSkippedAtOnceWhereTheProjectCountsThatAsPassed(ForgeKind kind) throws IOException {
         dispatched(kind, "Fit the lamp", "skippedPipelinePasses: true");
         Validation validation = published("brass\n", NOTE);

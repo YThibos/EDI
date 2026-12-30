@@ -54,17 +54,9 @@ public class PushedWorkCheck {
     }
 
     public boolean leavesChangesUncommitted(ProjectName project, TaskId task, BranchName branch) {
-        return registered(project).map(entry -> copyOf(entry, task, branch))
+        return registry.readableEntryOf(project).map(entry -> copyOf(entry, task, branch))
                 .filter(copy -> !copies.uncommittedWorkIn(copy, copies.headOf(copy)).isNone())
                 .isPresent();
-    }
-
-    private Optional<ProjectEntry> registered(ProjectName project) {
-        try {
-            return Optional.of(registry.entryOf(project));
-        } catch (Refusal | UnreadableRegistry unknown) {
-            return Optional.empty();
-        }
     }
 
     private WorkersCopy copyOf(ProjectEntry project, TaskId task, BranchName branch) {
