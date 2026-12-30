@@ -14,7 +14,7 @@ ONNX Runtime's libraries, which the speech program loads, are MIT-licensed and c
 
 ## Decision
 
-CI hands out one file per push to `main`, the artifact `edi-linux-x64`, holding the tarball `edi-linux-x64.tar.gz`, kept 30 days:
+CI hands out one file per push to `main`, the artifact `edi-linux-x64`, holding the tarball `edi-linux-x64.tar.gz`, kept 30 days, and the captain approved exactly this list of files on 30 December 2026:
 
 | Path in the tarball | What it is |
 |---|---|
@@ -30,9 +30,10 @@ CI hands out one file per push to `main`, the artifact `edi-linux-x64`, holding 
 - The native job, which holds no secret and only `contents: read`, builds with `./mvnw -Pnative,native-tests-only,hand-out verify`: the `native-tests-only` profile skips Surefire and the console's unit tests, which the JVM job runs for the same commit, and keeps the native smoke test.
 - Before anything is uploaded, the same job runs `HandOutGuard` through the `hand-out-guard` profile on the gathered files, on every run, pull requests included: gitleaks' standard rules on the printable strings of every file but ONNX Runtime's libraries, the building machine's home directory, workspace and host name in every file, and, in the files the build compiled, a home path, an e-mail address or a private network address (`HandOutVerdict`, `HandOutPart`, `MachineTraces`, `BuildMachine`); a finding names the string and the rule, never the value, and refuses the hand-out.
 - The gitleaks part writes the strings into files of at most the 100,000 bytes gitleaks reads whole, so it never cuts one, and splits a string longer than 40,000 bytes into pieces that overlap by 8,000 bytes, so a secret of up to 8,000 bytes is always whole in one piece; it is the same limit `publish-guard` records, turned from a refusal into a split because a build's strings cannot be shortened.
-- Only on a push to `main` does it pack the tarball with fixed owners and times and upload it, uncompressed in its zip.
-- `hand-out-scan`, the only job holding the `PUBLISH_DENYLIST` secret, runs `ops/ci-build/deny-list-scan.sh`, which fails before scanning when the secret is empty, without naming an entry, and otherwise runs `HandOutGuard` again with the captain's deny-list; `hand-out-withdrawal`, with `actions: write` alone, deletes the artifact whenever that scan has any result but success: failed, timed out, cancelled or skipped.
-- `ops/install.sh` first runs `ops/ci-build/fetch.sh` for the commit it installs: from the clone's GitHub origin it finds the latest run of `ci.yml` for a push to `main` on that commit in that repository, a fork's excluded, requires it to have succeeded and every check run of the commit to be green or skipped, requires GitHub's record of the run's artifact to name that run and commit, downloads it and requires its SHA-256 to equal the digest GitHub recorded when the runner uploaded it.
+- Only on a push to `main` does it pack the tarball with fixed owners and times and upload it, uncompressed in its zip, as `edi-linux-x64-not-cleared`, kept 1 day, the shortest GitHub allows, with the tarball's SHA-256 as a job output.
+- `hand-out-scan`, the only job holding the `PUBLISH_DENYLIST` secret, downloads that artifact, requires the tarball's SHA-256 to be the one the native job packed, and runs `ops/ci-build/deny-list-scan.sh`, which fails before scanning when the secret is empty, without naming an entry, and otherwise runs `HandOutGuard` again with the captain's deny-list; only a clean scan uploads the same tarball as `edi-linux-x64`, kept 30 days.
+- `hand-out-withdrawal`, with `actions: write` alone, then deletes `edi-linux-x64-not-cleared` whatever the scan's result, and deletes `edi-linux-x64` too whenever that scan has any result but success: failed, timed out, cancelled or skipped.
+- `ops/install.sh` first runs `ops/ci-build/fetch.sh` for the commit it installs: from the clone's GitHub origin it finds the latest run of `ci.yml` for a push to `main` on that commit in that repository, a fork's excluded, requires it to have succeeded and every check run of the commit to be green or skipped, requires GitHub's record of the run's single `edi-linux-x64` artifact, the cleared one, to name that run and commit, downloads it and requires its SHA-256 to equal the digest GitHub recorded when the runner uploaded it.
 - Every `gh` call of the fetch runs without `GITHUB_TOKEN` and `GH_TOKEN`, so the signed-in account answers.
 - The install then starts the fetched command, core and speech program on a scratch home; when all start it says it installs the build CI made and tested for the commit, naming the run, and installs it.
 - When there is no such build, or it cannot be downloaded, verified or started, the install says why in one line and builds and tests here with `./mvnw -Pnative,hand-out verify`, as before, and installs that.
@@ -56,11 +57,11 @@ Leaving the JVM tests to the JVM job removes the duplicate run that made up abou
 
 - Good: an update of a commit with a green run takes the download, the checks and the install, a few minutes, and the local build remains for every other case.
 - Good: CI's native job no longer repeats the JVM tests, and every pull request proves the hand-out passes the scans that need no secret.
-- Bad: a build is downloadable by any signed-in GitHub user from its upload until the deny-list scan ends, about two minutes, and when that scan refuses it until the withdrawal deletes it.
+- Bad: a build not yet cleared is downloadable by any signed-in GitHub user from its upload until the deny-list scan ends, about two minutes; on 30 December 2026 the captain accepted this window, and no more than this, once the deny-list secret is filled.
 - Bad: a commit whose run is still going, was cancelled or is older than 30 days is built locally; the update never waits for CI.
 - Bad: the proof trusts GitHub's answer alone, with no signature the machine checks itself.
 - Bad: pushes to `main` in quick succession run CI in turn instead of cancelling, which costs runner time.
-- Bad: a run cancelled by hand while the scan waits to start may not reach the withdrawal; the build then stays until it expires, scanned only by the checks that need no secret.
+- Bad: a run cancelled by hand before the withdrawal runs leaves `edi-linux-x64-not-cleared` until it expires, at most one day, scanned only by the checks that need no secret; the update never takes it.
 - Bad: the fetch needs `gh` signed in and `unzip`; without them the machine builds locally.
 
 ## When to revisit
@@ -69,4 +70,4 @@ When the repository becomes private, when the captain's machines need a build fo
 
 ## How we got here
 
-- 30/12/2026: an update installs the build CI made and tested for its commit, checked against GitHub's record, which the captain chose over an attestation, and CI's native job leaves the JVM tests to the JVM job (EDI-494).
+- 30/12/2026: an update installs the build CI made and tested for its commit, checked against GitHub's record, which the captain chose over an attestation, and CI's native job leaves the JVM tests to the JVM job; the captain approved the list of files and the two-minute window, and a build is handed out under its own name only once the deny-list scan cleared it (EDI-494).
