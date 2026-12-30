@@ -14,7 +14,7 @@ class PortInventoryTest {
     private static final String PORTS = "io.github.ythibos.edi.application.port";
 
     @Test
-    @DisplayName("AT-45 the core declares exactly the seven ports of its architecture")
+    @DisplayName("AT-45 the core declares exactly the six ports of its architecture")
     void theCoreDeclaresExactlyTheSevenPortsOfItsArchitecture() {
         var ports = new ClassFileImporter()
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
@@ -26,6 +26,6 @@ class PortInventoryTest {
 
         assertThat(ports).allSatisfy(port -> assertThat(port.isInterface()).as("%s is an interface", port.getName()).isTrue());
         assertThat(ports).extracting(JavaClass::getSimpleName).containsExactlyInAnyOrder(
-                "Forge", "Tracker", "WorkerRuntime", "Pipeline", "ResearchBoardHost", "Clock", "Speech");
+                "Forge", "Tracker", "WorkerRuntime", "ResearchBoardHost", "Clock", "Speech");
     }
 }

@@ -48,7 +48,6 @@ class ArchitectureRulesTest {
             Map.entry("MISE", "io.github.ythibos.edi.adapter.runtime.."),
             Map.entry("GLAB", "io.github.ythibos.edi.adapter.forge.."),
             Map.entry("GH", "io.github.ythibos.edi.adapter.forge.."),
-            Map.entry("NO_MISTAKES", "io.github.ythibos.edi.adapter.pipeline.."),
             Map.entry("SHELL", "io.github.ythibos.edi.adapter.build.."),
             Map.entry("LAVISH", "io.github.ythibos.edi.adapter.board.."),
             Map.entry("CMD", "io.github.ythibos.edi.adapter.browser.."),

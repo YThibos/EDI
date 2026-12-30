@@ -12,7 +12,6 @@ import io.github.ythibos.edi.domain.decision.DecisionCard;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
@@ -291,12 +290,6 @@ public sealed interface DomainEvent {
     }
 
     record TaskCostRecounted(TaskId task, TaskCost before, TaskCost after) implements DomainEvent {
-    }
-
-    record PipelineRunSeen(TaskId task, PipelineRun run) implements DomainEvent {
-    }
-
-    record PipelineRunFinished(TaskId task, PipelineRun run) implements DomainEvent {
     }
 
     record ValidationStarted(Validation validation) implements DomainEvent {

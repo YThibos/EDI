@@ -27,6 +27,7 @@ import io.github.ythibos.edi.application.fleet.TaskLinks;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.application.fleet.WaitingOnTheCaptain;
 import io.github.ythibos.edi.application.fleet.WorkerQuestion;
+import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.board.BoardId;
 import io.github.ythibos.edi.domain.delivery.Delivery;
@@ -37,7 +38,6 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
@@ -76,6 +76,7 @@ import io.github.ythibos.edi.testing.ManualClock;
 import io.github.ythibos.edi.testing.PlanFixtures;
 import io.github.ythibos.edi.web.PresenterFixtures;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.SpeechShown;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 import tools.jackson.databind.json.JsonMapper;
 
 class SitrepConsolePresenterTest {
@@ -106,12 +107,12 @@ class SitrepConsolePresenterTest {
     }
 
     @Test
-    void tellsWhatEachOngoingTaskIsDoingFromItsWorkerAndItsPipeline() {
+    void tellsWhatEachOngoingTaskIsDoingFromItsWorkerAndItsValidation() {
         Task horn = ship("horn", "Tune the horn");
         Task bell = ship("bell", "Polish the bell");
         Task mast = ship("mast", "Paint the mast");
         Worker reporting = workerOn(horn).reported(new StatusReport(StatusState.WORKING, null, null, "Fitting the brass."), NOW);
-        PipelineRun reviewing = new PipelineRun("01RUN", "running", "review", false, "abc123", null, false);
+        Validation reviewing = ValidationFixtures.reviewing(bell.id(), 1, "abc123");
 
         ConsoleSitrep sitrep = presented(snapshot(NOTHING_WAITING, List.of(
                 new OngoingTask(horn, reporting, null, delivery(horn), null),
@@ -121,7 +122,7 @@ class SitrepConsolePresenterTest {
         assertThat(sitrep.atWork()).extracting(ConsoleSitrep.Ongoing::task, ConsoleSitrep.Ongoing::state, ConsoleSitrep.Ongoing::doing,
                 ConsoleSitrep.Ongoing::draft).containsExactly(
                         tuple("horn", "working", "Fitting the brass.", DRAFT.url()),
-                        tuple("bell", "starting", "pipeline review", null));
+                        tuple("bell", "starting", "validation Verify and Review", null));
         assertThat(sitrep.standingStill()).extracting(ConsoleSitrep.StandingStill::task, ConsoleSitrep.StandingStill::state,
                 ConsoleSitrep.StandingStill::doing).containsExactly(tuple("mast", "waiting", "no worker yet"));
     }
@@ -217,7 +218,7 @@ class SitrepConsolePresenterTest {
     void marksARequestStillChangingAsOngoingAndComingBackWithWhyInsteadOfAsReady() {
         Task lamp = ship("fit-lamp", "Fit the lamp");
         Task horn = ship("horn", "Tune the horn");
-        PipelineRun running = new PipelineRun("01RUN", "running", null, false, "abc123", DRAFT.url(), false);
+        Validation running = ValidationFixtures.readingItsChecks(lamp.id(), 1, "abc123");
         ChangingRequest changing = new ChangingRequest(lamp, delivery(lamp), "a steer was sent", running, List.of(2));
 
         ConsoleSitrep sitrep = presented(snapshot(NOTHING_WAITING, List.of(
@@ -226,7 +227,7 @@ class SitrepConsolePresenterTest {
 
         assertThat(sitrep.reviews()).isEmpty();
         assertThat(sitrep.atWork()).extracting(ConsoleSitrep.Ongoing::task, ConsoleSitrep.Ongoing::state, ConsoleSitrep.Ongoing::comingBack)
-                .containsExactly(tuple("fit-lamp", "changing", "a steer was sent; still a draft; its pipeline is still at work; steer 2 not acknowledged"));
+                .containsExactly(tuple("fit-lamp", "changing", "a steer was sent; still a draft; its validation is still at work in its Checks stage; steer 2 not acknowledged"));
         assertThat(sitrep.standingStill()).extracting(ConsoleSitrep.StandingStill::task, ConsoleSitrep.StandingStill::state)
                 .containsExactly(tuple("horn", "done"));
     }
@@ -269,11 +270,11 @@ class SitrepConsolePresenterTest {
     }
 
     @Test
-    void putsAnErrorStopBeforeARunningPipelineAndGivesItsTimeBesideAStackedRequestsNote() {
+    void putsAnErrorStopBeforeARunningValidationAndGivesItsTimeBesideAStackedRequestsNote() {
         Task horn = ship("horn", "Tune the horn");
         Task bell = ship("bell", "Polish the bell");
         Instant stoppedAt = NOW.minus(Duration.ofMinutes(15));
-        PipelineRun reviewing = new PipelineRun("01RUN", "running", "review", false, "abc123", null, false);
+        Validation reviewing = ValidationFixtures.reviewing(horn.id(), 1, "abc123");
         Delivery stacked = new Delivery(bell.id(), DRAFT, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null,
                 "feature/EDI-7", null, NOW, NOW, null, false);
 

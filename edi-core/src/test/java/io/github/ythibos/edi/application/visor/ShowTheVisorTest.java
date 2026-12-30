@@ -19,13 +19,11 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.ythibos.edi.adapter.store.EventRecorded;
 import io.github.ythibos.edi.application.decision.GivenAnswer;
-import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.decision.AnswerChannel;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.task.BaseBranch;
@@ -104,26 +102,9 @@ class ShowTheVisorTest {
     }
 
     @ParameterizedTest
-    @CsvSource({
-            "running, review, false, working",
-            "awaiting_approval, review, false, working",
-            "running, ci, false, working",
-            "running, ci, true, idle",
-            "completed, , false, idle",
-            "failed, test, false, idle",
-            "cancelled, review, false, idle" })
-    void showsAnIdleWorkersPipelineRunUnderWayUnlessItOnlyWatchesPassedChecksAndTheQuestionOverIt(String status, String step, boolean checksPassed,
-            String word) throws IOException {
-        Worker lamp = idleWorker();
-        home.pipelineRuns().save(lamp.id().task(), new PipelineRun("01RUN", status, step, false, "1111", null, checksPassed), TestHome.START);
-
-        assertThat(shownWithoutAndWithAQuestionOn(lamp)).containsExactly(word + "\n", "question\n");
-    }
-
-    @ParameterizedTest
     @CsvSource({ "RUNNING, working", "AWAITING_THE_WORKER, working", "AWAITING_THE_CAPTAIN, working", "PASSED, idle", "FAILED, idle", "SUPERSEDED, idle" })
     void showsAnIdleWorkersOwnValidationUnderWayUntilItEndsAndTheQuestionOverIt(ValidationOutcome outcome, String word) throws IOException {
-        home.registering("projects:\n  - name: harness\n    base: main\n    validation: edi\n");
+        home.registering("projects:\n  - name: harness\n    base: main\n");
         Worker lamp = idleWorker();
         home.validations().save(validationOf(lamp, outcome));
 
@@ -134,27 +115,11 @@ class ShowTheVisorTest {
     @EnumSource(names = { "BUSY", "IDLE" })
     void neverShowsTheWorkOfADeadWorkerWhateverItsRunRecordsButStillTheQuestion(WorkerActivity activity) throws IOException {
         Worker lamp = activity == WorkerActivity.IDLE ? idleWorker() : servingWorker();
-        home.pipelineRuns().save(lamp.id().task(), new PipelineRun("01RUN", "running", "review", false, "1111", null, false), TestHome.START);
+        home.validations().save(validationOf(lamp, ValidationOutcome.RUNNING));
 
         home.runtime().closeEveryWindow();
 
         assertThat(shownWithoutAndWithAQuestionOn(lamp)).containsExactly("idle\n", "question\n");
-    }
-
-    @Test
-    void followsTheStartAndTheEndOfAnIdleWorkersPipelineRunInItsRound() throws IOException {
-        Worker lamp = WorkerFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
-        endTheTurnOf(lamp);
-        BranchName branch = home.dispatches().of(lamp.id().task()).orElseThrow().branch();
-
-        home.pipeline().runs(branch, new PipelineRun("01RUN", "running", "review", false, "1111", null, false));
-        visor.followTheFleet();
-        String whileTheRunWorks = shown();
-        home.pipeline().runs(branch, new PipelineRun("01RUN", "completed", null, false, "1111", null, false));
-        visor.followTheFleet();
-
-        assertThat(whileTheRunWorks).isEqualTo("working\n");
-        assertThat(shown()).isEqualTo("idle\n");
     }
 
     @Test

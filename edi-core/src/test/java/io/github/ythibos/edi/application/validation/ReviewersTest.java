@@ -24,9 +24,7 @@ import io.github.ythibos.edi.application.worker.ToolCall;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.decision.TaskReference;
-import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.Route;
@@ -55,8 +53,6 @@ class ReviewersTest {
     private static final TaskId LAMP = new TaskId("fit-lamp");
     private static final TaskId BUOY = new TaskId("paint-buoy");
     private static final ProjectName HARNESS = new ProjectName("harness");
-    private static final String SHADOW = "validation: shadow";
-    private static final String OF_RECORD = "validation: edi";
     private static final String NO_FINDINGS = "{\"findings\": []}";
     private static final String TWO_FINDINGS = """
             {"findings": [
@@ -97,11 +93,11 @@ class ReviewersTest {
 
     @Test
     void launchesAReviewerOnThePipelineRouteInThePinnedWorktreeWithABriefOfTheChangeTheIntentAndTheRulesThatApply() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         Worker worker = WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
         String rulesCommit = committed(LAMP, ".edi/review.md", REVIEW_RULES, "HRN-3 Keep the review rules");
         String head = committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
-        pipelineValidates(LAMP, head);
+        validates(LAMP, head);
 
         Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
 
@@ -126,37 +122,8 @@ class ReviewersTest {
     }
 
     @Test
-    void keepsTheFindingsOfAShadowValidationOnItBesideNoMistakesReviewAndTellsTheWorkerNothing() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
-        WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
-        String head = committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
-        pipelineValidates(LAMP, head);
-        home.pipeline().reviewedAt(head, List.of(new PipelineFinding("warning", "lamp.txt", 1, "The lamp is dim.", "fix")));
-        Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
-        home.runtime().transcriptSpent(SPENT);
-
-        Validation reviewed = home.reportReview().report(reviewer.validation(), TWO_FINDINGS);
-
-        assertThat(reviewed.review().state()).isEqualTo(StageState.FAILED);
-        assertThat(reviewed.review().findings()).extracting(Finding::action).containsExactly(FindingAction.FIX, FindingAction.ASK_CAPTAIN);
-        assertThat(reviewed.review().findings()).extracting(Finding::rulesCommit).containsOnly((String) null);
-        assertThat(home.validations().latestOf(LAMP).orElseThrow().review()).isEqualTo(reviewed.review());
-        assertThat(home.reviewers().latestOf(reviewer.validation()).orElseThrow())
-                .satisfies(reported -> assertThat(reported.reported()).isTrue())
-                .satisfies(reported -> assertThat(reported.tokens()).isEqualTo(SPENT));
-        assertThat(home.runtime().isRunning(reviewer.window())).isFalse();
-        assertThat(home.inbox().allOf(LAMP)).isEmpty();
-        assertThat(home.taskCosts().of(LAMP)).isEmpty();
-        assertThat(home.reviews().of(LAMP)).isEmpty();
-        Reading reading = home.validationStatus().of(TaskReference.parse(LAMP.value())).validations().getFirst();
-        assertThat(reading.reviewer()).map(Reviewer::tokens).contains(SPENT);
-        assertThat(reading.pipelineFindings()).hasValueSatisfying(findings ->
-                assertThat(findings).extracting(PipelineFinding::description).containsExactly("The lamp is dim."));
-    }
-
-    @Test
     void sendsTheFindingsOfAValidationOfRecordToTheWorkerAsOneMessageAndCountsTheReviewAsThePipelines() throws IOException {
-        WorkerFixtures.harnessWith(home, OF_RECORD).queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         Worker worker = WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
         committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         Validation validation = home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
@@ -172,14 +139,14 @@ class ReviewersTest {
                 .contains("edi status needs-decision --key", "never yours", "edi validation answer Review --fixed", "--dismiss", "--why"));
         Workplace workplace = home.workerContext().of(LAMP);
         assertThat(home.pipelineReadings().reviewOf(workplace)).isEqualTo(new PipelineReview(1, 2));
-        assertThat(home.pipelineReadings().tokensSpentOn(workplace)).contains(SPENT);
+        assertThat(home.pipelineReadings().tokensSpentOn(workplace)).isEqualTo(SPENT);
     }
 
     @Test
     void refusesAReportThatIsNotAListOfFindingsNamingTheFieldAndKeepsTheReviewRunning() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
         Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
 
         assertThatThrownBy(() -> home.reportReview().report(reviewer.validation(),
@@ -194,11 +161,11 @@ class ReviewersTest {
 
     @Test
     void launchesOneReviewerAtATimeOnTheMachine() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
         WorkerFixtures.dispatchedShip(home, BUOY.value(), "HRN-4");
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
-        pipelineValidates(BUOY, committed(BUOY, "buoy.txt", "red\n", "HRN-4 Paint the buoy"));
+        validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        validates(BUOY, committed(BUOY, "buoy.txt", "red\n", "HRN-4 Paint the buoy"));
 
         Reviewer first = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
         boolean secondWhileTheFirstReviews = home.reviewerLaunches().launchTheNextInTurn().isPresent();
@@ -212,12 +179,12 @@ class ReviewersTest {
 
     @Test
     void launchesNoReviewerWhileAWorkerStandsOnTheUsageLimit() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         Worker lamp = WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
         Instant reset = home.clock().now().plus(Duration.ofHours(2));
         home.runtime().transcriptEndsOn(new LimitStop(home.clock().now(), new UsageLimit("session limit", reset)));
         home.workerHooks().stopFailed(lamp.id(), "rate_limit", "/transcripts/lamp.jsonl");
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
 
         boolean launchedOnTheLimit = home.reviewerLaunches().launchTheNextInTurn().isPresent();
         home.clock().advance(Duration.ofHours(2));
@@ -229,9 +196,9 @@ class ReviewersTest {
     @Test
     void parksAReviewerWhoseRecordedTranscriptEndsOnAUsageLimitAndResumesItAtTheResetWithItsValidationStillRunning() throws IOException {
         home.runtime().readingRecordedTranscripts();
-        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         Worker worker = WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
         Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
         Path transcript = RecordedTranscripts.copiedInto(directory, "session-limit.jsonl");
         home.reportReview().sessionSeen(reviewer.validation(), transcript.toString());
@@ -260,9 +227,9 @@ class ReviewersTest {
 
     @Test
     void failsTheReviewWhenTheReviewersSessionEndsBeforeItReports() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
         Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
         home.runtime().close(reviewer.window());
 
@@ -277,11 +244,11 @@ class ReviewersTest {
 
     @Test
     void turnsBackAReviewerThatStopsWithoutAReportThreeTimesThenFailsItsReviewAsNotRunSoTheNextReviewerStarts() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
         WorkerFixtures.dispatchedShip(home, BUOY.value(), "HRN-4");
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
-        pipelineValidates(BUOY, committed(BUOY, "buoy.txt", "red\n", "HRN-4 Paint the buoy"));
+        validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        validates(BUOY, committed(BUOY, "buoy.txt", "red\n", "HRN-4 Paint the buoy"));
         Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
 
         List<HookAnswer> turnedBack = List.of(home.reportReview().stopping(reviewer.validation()), home.reportReview().stopping(reviewer.validation()),
@@ -308,9 +275,9 @@ class ReviewersTest {
 
     @Test
     void failsTheReviewAsNotRunWhenTheReviewersTurnStopsOnAnErrorThatIsNoUsageLimit() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
         Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
 
         HookAnswer answer = home.reportReview().stopFailed(reviewer.validation(), "server_error", "/transcripts/review.jsonl");
@@ -326,9 +293,9 @@ class ReviewersTest {
 
     @Test
     void leavesAReviewerWhoseTurnStopsOnAUsageLimitToSupervisionWithItsValidationStillRunning() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
         Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
         UsageLimit limit = new UsageLimit("session limit", home.clock().now().plus(Duration.ofHours(2)));
         home.runtime().transcriptEndsOn(new LimitStop(home.clock().now(), limit));
@@ -348,9 +315,9 @@ class ReviewersTest {
 
     @Test
     void keepsTheReportOfAReviewerThatSupervisionReadBeforeTheReportLanded() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
         Reviewer readByTheRound = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
         home.runtime().transcriptSpent(SPENT);
         home.reportReview().report(readByTheRound.validation(), TWO_FINDINGS);
@@ -365,11 +332,11 @@ class ReviewersTest {
 
     @Test
     void closesTheReviewerOfAValidationANewerHeadSupersedes() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
         Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
-        pipelineValidates(LAMP, committed(LAMP, "brass.txt", "polished\n", "HRN-3 Polish the brass"));
+        validates(LAMP, committed(LAMP, "brass.txt", "polished\n", "HRN-3 Polish the brass"));
 
         home.superviseReviewers().supervise();
 
@@ -382,9 +349,9 @@ class ReviewersTest {
 
     @Test
     void guardsAReviewerSoItCannotWriteAFileChangeTheRepositoryOrBuildTheProject() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
         Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
         Path worktree = home.runtime().lastLaunch().worktree();
 
@@ -414,9 +381,7 @@ class ReviewersTest {
         return FixtureRepository.at(home.workersRoot().copyOf(HARNESS, task)).write(file, content).commit(subject).head();
     }
 
-    private void pipelineValidates(TaskId task, String head) {
-        home.pipeline().runs(home.dispatches().of(task).orElseThrow().branch(),
-                new PipelineRun("RUN-" + head.substring(0, 8), "running", "review", false, head, null, false));
-        home.observePipelines().observe();
+    private void validates(TaskId task, String head) {
+        assertThat(home.startValidation().validateTheCopyOf(task, Actor.CORE).head()).isEqualTo(head);
     }
 }

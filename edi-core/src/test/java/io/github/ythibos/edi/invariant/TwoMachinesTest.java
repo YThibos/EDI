@@ -338,7 +338,7 @@ class TwoMachinesTest {
         void aChangedOriginOfTheCloneIsRefusedAtPublish() throws IOException {
             TestHome home = WorkerFixtures.homeWithProjects(directory);
             home.buildingWith(new RecordingProjectBuild(home.clock()));
-            WorkerFixtures.harnessWith(home, "validation: edi", "quickChecks: ./mvnw -B -ntp test -Pfast").queueingValidationsByHand();
+            WorkerFixtures.harnessWith(home, "quickChecks: ./mvnw -B -ntp test -Pfast").queueingValidationsByHand();
             Worker worker = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
             FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), new TaskId("fit-lamp")))
                     .write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");

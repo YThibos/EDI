@@ -102,7 +102,7 @@ class FirstHookOfALaunchTest {
     }
 
     private Validation validationQueuedForADispatchedShip() throws IOException {
-        WorkerFixtures.harnessWith(fleet, "validation: edi").queueingValidationsByHand();
+        WorkerFixtures.harnessWith(fleet).queueingValidationsByHand();
         Worker worker = WorkerFixtures.dispatchedShip(fleet, "fit-lamp", "HRN-3");
         FixtureRepository.at(fleet.workersRoot().copyOf(new ProjectName("harness"), worker.id().task())).write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
         return fleet.startValidation().validateTheCopyOf(worker.id().task(), Actor.worker(worker.id()));

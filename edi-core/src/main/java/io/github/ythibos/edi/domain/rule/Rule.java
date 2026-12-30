@@ -64,7 +64,6 @@ public enum Rule {
     RESEARCH_FIRST(RuleArea.DISPATCH, "Implementation after research waits for the research's written plan."),
     CRAFT_RULES(RuleArea.DISPATCH, "A project that follows the craft rules gets them in every brief."),
     BRIEF_LENGTH(RuleArea.DISPATCH, "A brief stays within its line budget."),
-    VALIDATION_SERVICE_PROXY(RuleArea.DISPATCH, "A ship is dispatched only while the validation service runs with the proxy settings of this machine."),
     CLONE_CURRENT(RuleArea.DISPATCH, "Follow-up work starts from a clone that holds the merge it follows."),
     WORKER_LIVE(RuleArea.WORKER, "A command reaches only a known worker that is not retired."),
     ONE_WORKER_PER_TASK(RuleArea.WORKER, "One worker serves a task at a time."),
@@ -81,7 +80,6 @@ public enum Rule {
     DONE_CLAIMS(RuleArea.DELIVERY, "A done is accepted only once its inbox is read, its copy exists and its claims hold."),
     DRAFT_REVIEW_ONLY(RuleArea.DELIVERY, "edi deliver opens drafts only for ships delivered for draft review."),
     DELIVERED_FROM_THE_COPY(RuleArea.DELIVERY, "A delivery comes from an isolated copy that still exists."),
-    VALIDATED_BY_EDI(RuleArea.DELIVERY, "edi validate runs only on a project validated of record or in shadow, never on one no-mistakes validates."),
     VALIDATION_LINEAGE(RuleArea.DELIVERY, "A validation runs on a head that shares history with its target branch and keeps every commit the validation"
             + " before it on its task validated."),
     REVIEW_REPORT(RuleArea.DELIVERY, "A review is reported once, by the reviewer of a running review, as findings that each name a severity, a"

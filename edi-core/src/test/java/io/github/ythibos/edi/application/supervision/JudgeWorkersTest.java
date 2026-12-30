@@ -63,7 +63,7 @@ class JudgeWorkersTest {
 
     @Test
     void neverCountsAWorkerStaleWhileItsValidationOfRecordRuns() throws IOException {
-        home.registering("projects:\n  - name: harness\n    base: main\n    validation: edi\n");
+        home.registering("projects:\n  - name: harness\n    base: main\n");
         Worker lamp = startedWorker("fit-lamp", "HRN-3");
         home.validations().save(new Validation(home.validations().nextId(), lamp.id().task(), "2222", new BaseBranch("main"), "1111",
                 new PipelineIntent("Fit the lamp."), ValidationRole.RECORD, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE,

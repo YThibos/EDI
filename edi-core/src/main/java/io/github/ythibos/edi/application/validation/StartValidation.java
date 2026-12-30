@@ -10,8 +10,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -27,7 +25,6 @@ import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -43,13 +40,10 @@ import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
 import io.github.ythibos.edi.domain.validation.ValidationRole;
-import io.github.ythibos.edi.domain.validation.ValidationSetting;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 
 @Service
 public class StartValidation {
-
-    private static final Logger LOG = LoggerFactory.getLogger(StartValidation.class);
 
     private final WorkerContext context;
     private final DeliveryStore deliveries;
@@ -88,46 +82,28 @@ public class StartValidation {
 
     public Validation validateTheCopyOf(TaskId task, Actor actor) {
         Workplace workplace = transaction.execute(_ -> context.of(task));
-        ValidationRole role = workplace.project().validation().roleOfEdisValidations().orElseThrow(() -> new Refusal(Rule.VALIDATED_BY_EDI,
-                workplace.project().project().name() + " is validated by no-mistakes; I validate it once its registry entry sets validation: shadow"
-                        + " or edi."));
-        return validate(workplace, copies.headOf(workplace.copy()), role, actor);
+        return validate(workplace, copies.headOf(workplace.copy()), actor);
     }
 
-    public void shadow(Workplace workplace, PipelineRun run) {
-        if (workplace.project().validation() != ValidationSetting.SHADOW || run.headCommit() == null) {
-            return;
-        }
-        try {
-            copies.headOf(workplace.copy());
-            validate(workplace, run.headCommit(), ValidationRole.SHADOW, Actor.CORE);
-        } catch (RuntimeException refused) {
-            LOG.warn("No shadow validation of {} at {}: {}", workplace.task().id(), run.headCommit(), refused.getMessage());
-        }
-    }
-
-    private Validation validate(Workplace workplace, String head, ValidationRole role, Actor actor) {
+    private Validation validate(Workplace workplace, String head, Actor actor) {
         List<Validation> earlier = transaction.execute(_ -> validations.of(workplace.task().id()));
         Optional<Validation> previous = earlier.isEmpty() ? Optional.empty() : Optional.of(earlier.getLast());
-        if (previous.filter(latest -> latest.validates(head) && !startsAnotherRound(latest, role)).isPresent()) {
+        if (previous.filter(latest -> standsForTheHead(latest, head)).isPresent()) {
             return previous.get();
         }
-        if (role == ValidationRole.RECORD) {
-            requireEveryFixAnswered(ReviewHistory.of(earlier));
-        }
+        requireEveryFixAnswered(ReviewHistory.of(earlier));
         Path clone = workplace.project().projectClone();
         git.fetchOrigin(clone);
         previous.ifPresent(latest -> requireEveryCommitKept(clone, latest, head));
         BaseBranch target = transaction.execute(_ -> targetOf(workplace));
-        Subject subject = new Subject(workplace, head, target, baseCommitOf(clone, head, target), role);
-        Validation validated = role == ValidationRole.RECORD ? ofRecord(subject, clone, ReviewHistory.of(earlier), actor)
-                : started(subject, ReviewPlan.FIRST_ROUND, actor);
+        Subject subject = new Subject(workplace, head, target, baseCommitOf(clone, head, target));
+        Validation validated = ofRecord(subject, clone, ReviewHistory.of(earlier), actor);
         previous.filter(Validation::isRunning).ifPresent(superseded -> queue.verify(superseded.id()));
         return validated;
     }
 
-    private static boolean startsAnotherRound(Validation latest, ValidationRole role) {
-        return role == ValidationRole.RECORD && latest.isOfRecord() && latest.settledShortOfAPass();
+    private static boolean standsForTheHead(Validation latest, String head) {
+        return latest.isOfRecord() && latest.validates(head) && !latest.settledShortOfAPass();
     }
 
     private static void requireEveryFixAnswered(ReviewHistory history) {
@@ -183,10 +159,8 @@ public class StartValidation {
 
     private Validation recorded(Subject subject, ReviewPlan plan, Actor actor) {
         Validation begun = begun(subject, plan, actor);
-        if (subject.role() == ValidationRole.RECORD) {
-            begun = begun.startingItsStage(ValidationStage.syncedWithTheTarget());
-        }
-        Validation started = begun.startingItsStage(plan.reviewStage())
+        Validation started = begun.startingItsStage(ValidationStage.syncedWithTheTarget())
+                .startingItsStage(plan.reviewStage())
                 .startingItsStage(ValidationStage.verifying(plannedEvidence(subject.workplace(), begun)));
         validations.save(started);
         return plan.keepsTheApproval() ? finishedStages.recorded(started, StageName.REVIEW) : started;
@@ -197,12 +171,10 @@ public class StartValidation {
         TaskId task = subject.workplace().task().id();
         validations.latestOf(task).filter(Validation::isRunning).map(Validation::superseded).ifPresent(validations::save);
         Validation begun = new Validation(validations.nextId(), task, subject.head(), subject.target(), subject.baseCommit(),
-                intentOf(subject.workplace()), subject.role(), subject.workplace().followsARequest(), plan.round(), plan.scope(), List.of(), ValidationOutcome.RUNNING, now);
+                intentOf(subject.workplace()), ValidationRole.RECORD, subject.workplace().followsARequest(), plan.round(), plan.scope(), List.of(), ValidationOutcome.RUNNING, now);
         validations.save(begun);
         events.record(new ValidationStarted(begun), actor, now);
-        if (begun.isOfRecord()) {
-            handovers.changed(task, ChangeCause.HEAD_VALIDATED_AGAIN, actor, now);
-        }
+        handovers.changed(task, ChangeCause.HEAD_VALIDATED_AGAIN, actor, now);
         return begun;
     }
 
@@ -224,6 +196,6 @@ public class StartValidation {
                 .toList();
     }
 
-    private record Subject(Workplace workplace, String head, BaseBranch target, String baseCommit, ValidationRole role) {
+    private record Subject(Workplace workplace, String head, BaseBranch target, String baseCommit) {
     }
 }

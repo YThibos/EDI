@@ -93,7 +93,7 @@ class TurnedAwayCallersTest {
     @Test
     void letsAReviewersTokenReachOnlyItsHooksAndItsReport() throws IOException, ServletException {
         TestHome fleet = WorkerFixtures.homeWithProjects(directory.resolve("fleet"));
-        WorkerFixtures.harnessWith(fleet, "validation: edi").queueingValidationsByHand();
+        WorkerFixtures.harnessWith(fleet).queueingValidationsByHand();
         Worker worker = WorkerFixtures.dispatchedShip(fleet, "fit-lamp", "HRN-3");
         FixtureRepository.at(fleet.workersRoot().copyOf(new ProjectName("harness"), worker.id().task())).write("lamp.txt", "brass\n")
                 .commit("HRN-3 Fit the lamp");

@@ -128,7 +128,7 @@ class WorkIsolationAndGitHygieneTest {
             assumeTrue(InstalledPrograms.answers("gitleaks", "version"), "gitleaks is not installed");
             TestHome home = WorkerFixtures.homeWithProjects(directory);
             home.buildingWith(new RecordingProjectBuild(home.clock()));
-            WorkerFixtures.harnessWith(home, "validation: edi", "quickChecks: ./mvnw -B -ntp test -Pfast").queueingValidationsByHand();
+            WorkerFixtures.harnessWith(home, "quickChecks: ./mvnw -B -ntp test -Pfast").queueingValidationsByHand();
             Worker worker = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
             TaskId lamp = worker.id().task();
             FixtureRepository copy = FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), lamp));

@@ -50,10 +50,6 @@ public final class EdiHome {
         return root.resolve("state").resolve("core.pid");
     }
 
-    public Path pipelineAgentSettings() {
-        return root.resolve("state").resolve("pipeline").resolve("settings.json");
-    }
-
     public Path primaryState() {
         return root.resolve("state").resolve("primary");
     }

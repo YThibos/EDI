@@ -190,13 +190,6 @@ class ValidationTest {
         assertThat(requestAt("3333").asTheForgeShowsIt(Optional.of(passed)).heldByItsRun()).contains("its validation passed at 2222, not at its request's head");
     }
 
-    @Test
-    void givesEachProjectSettingItsRole() {
-        assertThat(ValidationSetting.named("no-mistakes").roleOfEdisValidations()).isEmpty();
-        assertThat(ValidationSetting.named("shadow").roleOfEdisValidations()).contains(ValidationRole.SHADOW);
-        assertThat(ValidationSetting.named("edi").roleOfEdisValidations()).contains(ValidationRole.RECORD);
-    }
-
     private static Delivery requestAt(String head) {
         MergeRequestAddress address = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 7);
         MergeRequestView view = new MergeRequestView(address, MergeRequestState.OPEN, false, "feature/HRN-3", "main", head, HeadChecks.PASSED,

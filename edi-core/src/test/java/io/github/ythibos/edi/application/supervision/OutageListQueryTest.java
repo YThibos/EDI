@@ -131,7 +131,7 @@ class OutageListQueryTest {
     @Test
     void takesAFetchFromTheValidationRepositoryForNoFetchFromTheForge() throws IOException {
         pushedToTheValidationRepository();
-        copy.run("fetch", "--quiet", "no-mistakes");
+        copy.run("fetch", "--quiet", "gate");
 
         assertThat(unpushedCommitsOfTheHorn()).isInstanceOfSatisfying(Counted.class, counted -> {
             assertThat(counted.sinceTheLastFetch()).isEmpty();
@@ -182,8 +182,8 @@ class OutageListQueryTest {
     private void pushedToTheValidationRepository() throws IOException {
         Path validation = Files.createDirectories(directory.resolve("validation.git"));
         FixtureRepository.at(validation).run("init", "--quiet", "--bare");
-        copy.run("remote", "add", "no-mistakes", validation.toString());
-        copy.run("push", "--quiet", "--no-verify", "no-mistakes", "HEAD:refs/heads/" + branch);
+        copy.run("remote", "add", "gate", validation.toString());
+        copy.run("push", "--quiet", "--no-verify", "gate", "HEAD:refs/heads/" + branch);
     }
 
     private void theForgeHoldsTheHead() throws IOException {

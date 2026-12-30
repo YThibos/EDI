@@ -132,8 +132,8 @@ class NativeRecoveryIT {
         Files.writeString(copy.resolve("gate.txt"), "latched\n");
         git(copy, "add", "gate.txt");
         git(copy, "commit", "--quiet", "--message", "HRN-17 Latch the gate");
-        git(copy, "remote", "add", "no-mistakes", validation.toString());
-        git(copy, "push", "--quiet", "--no-verify", "no-mistakes", "HEAD:refs/heads/restart-gate");
+        git(copy, "remote", "add", "gate", validation.toString());
+        git(copy, "push", "--quiet", "--no-verify", "gate", "HEAD:refs/heads/restart-gate");
         harnessRegistersItsForgeWithoutReachingIt();
 
         simulateAMachineRestart();
@@ -231,7 +231,6 @@ class NativeRecoveryIT {
                 "--edi.workers.socket=" + WORKER_SOCKET,
                 "--edi.workers.claude-code=" + stubClaudeCode(),
                 "--edi.workers.mise=" + stubMise(),
-                "--edi.pipeline.home=" + home.resolve("no-mistakes"),
                 "--edi.machine.boot-id=" + bootIdFile(),
                 "--edi.console.browser=" + stubBrowser(),
                 "--edi.console.windows-directory=" + home));

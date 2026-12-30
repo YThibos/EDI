@@ -16,7 +16,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.decision.TaskReference;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.project.ProjectName;
@@ -27,6 +26,7 @@ import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 import io.github.ythibos.edi.testing.TestProcesses;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
@@ -119,13 +119,13 @@ class WorkingWorkerLimitTest {
     }
 
     @Test
-    void keepsCountingAnAnsweredWorkerWhoseValidationPipelineRunsAfterItsTurn() throws IOException {
+    void keepsCountingAnAnsweredWorkerWhoseValidationRunsAfterItsTurn() throws IOException {
         TestHome home = harnessLimitedTo(1);
         home.storing(tasks("fit-lamp"));
         Worker lamp = dispatch(home, "fit-lamp").launched().worker();
         asksAQuestionAndEndsItsTurn(home, lamp);
         isAnsweredWithoutANewStatus(home, lamp);
-        home.pipelineRuns().save(lamp.id().task(), new PipelineRun("01RUN", "running", "test", false, "abc123", null, false), TestHome.START);
+        home.validations().save(ValidationFixtures.reviewing(lamp.id().task(), 1, "abc123"));
 
         stopsItsTurn(home, lamp);
 
@@ -148,15 +148,15 @@ class WorkingWorkerLimitTest {
     }
 
     @Test
-    void doesNotCountAWorkerWhoseQuestionIsNewerThanItsLastPromptEvenWithItsPipelineRunning() throws IOException {
+    void doesNotCountAWorkerWhoseQuestionIsNewerThanItsLastPromptEvenWithItsValidationRunning() throws IOException {
         TestHome home = harnessLimitedTo(1);
         home.storing(tasks("fit-lamp"));
         Worker lamp = dispatch(home, "fit-lamp").launched().worker();
         becomesBusy(home, lamp);
-        home.pipelineRuns().save(lamp.id().task(), new PipelineRun("01RUN", "running", "review", false, "abc123", null, false), TestHome.START);
+        home.validations().save(ValidationFixtures.reviewing(lamp.id().task(), 1, "abc123"));
         home.clock().advance(Duration.ofMinutes(5));
 
-        home.recordStatus().report(lamp.id(), StatusState.BLOCKED, new StatusKey("nm-01run-review"), null, "The review asks about the wiring.");
+        home.recordStatus().report(lamp.id(), StatusState.BLOCKED, new StatusKey("review-wiring"), null, "The review asks about the wiring.");
 
         assertThat(workingOnHarness(home)).isEmpty();
         stopsItsTurn(home, lamp);
@@ -184,17 +184,17 @@ class WorkingWorkerLimitTest {
     }
 
     @Test
-    void countsAnIdleWorkerWhoseValidationPipelineIsRunning() throws IOException {
+    void countsAnIdleWorkerWhoseValidationIsRunning() throws IOException {
         TestHome home = harnessLimitedTo(1);
         home.storing(tasks("fit-lamp"));
         Worker lamp = dispatch(home, "fit-lamp").launched().worker();
         becomesBusy(home, lamp);
         stopsItsTurn(home, lamp);
 
-        home.pipelineRuns().save(lamp.id().task(), new PipelineRun("01RUN", "running", "review", false, "abc123", null, false), TestHome.START);
+        home.validations().save(ValidationFixtures.reviewing(lamp.id().task(), 1, "abc123"));
         assertThat(workingOnHarness(home)).containsExactly(lamp.id());
 
-        home.pipelineRuns().save(lamp.id().task(), new PipelineRun("01RUN", "completed", null, false, "abc123", null, false), TestHome.START);
+        home.validations().save(ValidationFixtures.passed(lamp.id().task(), 1, "abc123"));
         assertThat(workingOnHarness(home)).isEmpty();
     }
 

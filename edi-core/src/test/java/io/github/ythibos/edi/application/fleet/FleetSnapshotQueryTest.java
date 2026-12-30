@@ -34,7 +34,6 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.landing.AfterTheMergedHead;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
@@ -67,6 +66,7 @@ import io.github.ythibos.edi.testing.BoardRounds;
 import io.github.ythibos.edi.testing.Intakes;
 import io.github.ythibos.edi.testing.Handovers;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
 @Tag("adapter")
@@ -249,7 +249,7 @@ class FleetSnapshotQueryTest {
     void putsAnOpenRequestBeforeTheCaptainOnceItsDoneIsAcceptedUntilItIsMerged() {
         Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
         Worker worker = WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
-        home.deliveries().save(Delivery.of(lamp.id(), requestIn(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
+        withItsOpenRequest(lamp);
 
         WaitingOnTheCaptain beforeDone = home.fleetSnapshot().snapshot().waiting();
         home.workers().update(worker.reported(new StatusReport(StatusState.DONE, null, null, "The lamp is fitted."), TestHome.START));
@@ -267,19 +267,19 @@ class FleetSnapshotQueryTest {
     }
 
     @Test
-    void holdsAHandedOverRequestAsChangingWhileItsPipelineRuns() {
+    void holdsAHandedOverRequestAsChangingWhileItsValidationRuns() {
         Task lamp = handedOverWithAnOpenRequest();
-        home.pipelineRuns().save(lamp.id(), new PipelineRun("01RUN", "running", "review", false, "abc123", REQUEST.url(), false), TestHome.START);
+        home.validations().save(ValidationFixtures.reviewing(lamp.id(), nextValidation(), "2222"));
 
         FleetSnapshot running = observedOnTheForge(lamp);
-        home.pipelineRuns().save(lamp.id(), new PipelineRun("01RUN", "completed", null, false, "abc123", REQUEST.url(), false), TestHome.START);
+        home.validations().save(ValidationFixtures.passed(lamp.id(), nextValidation(), "2222"));
         FleetSnapshot finished = observedOnTheForge(lamp);
 
         assertThat(running.waiting().reviews()).isEmpty();
         assertThat(running.changing()).singleElement().satisfies(changing -> {
             assertThat(changing.task().id()).isEqualTo(lamp.id());
             assertThat(changing.delivery().address().url()).isEqualTo(REQUEST.url());
-            assertThat(changing.whyChanging()).isEqualTo("its pipeline is still at work in its review step");
+            assertThat(changing.whyChanging()).isEqualTo("its validation is still at work in its Verify and Review stages");
         });
         assertThat(running.waiting().count()).isZero();
         assertThat(running.ongoing()).extracting(ongoing -> ongoing.task().id()).containsExactly(lamp.id());
@@ -289,9 +289,9 @@ class FleetSnapshotQueryTest {
     }
 
     @Test
-    void putsAHandedOverRequestBeforeTheCaptainWhileItsPipelineOnlyWatchesItsPassedChecks() {
+    void putsAHandedOverRequestBeforeTheCaptainOnceItsValidationPassedAtItsHead() {
         Task lamp = handedOverWithAnOpenRequest();
-        home.pipelineRuns().save(lamp.id(), watchingTheChecks(true), TestHome.START);
+        home.validations().save(ValidationFixtures.passed(lamp.id(), nextValidation(), "2222"));
 
         FleetSnapshot watching = observedOnTheForge(lamp);
 
@@ -300,46 +300,9 @@ class FleetSnapshotQueryTest {
     }
 
     @Test
-    void holdsAHandedOverRequestAsChangingWhileItsPipelineWatchesChecksThatHaveNotPassed() {
-        Task lamp = handedOverWithAnOpenRequest();
-        home.pipelineRuns().save(lamp.id(), watchingTheChecks(true), TestHome.START);
-        home.pipelineRuns().save(lamp.id(), watchingTheChecks(false), TestHome.START.plusSeconds(60));
-
-        FleetSnapshot fixing = observedOnTheForge(lamp);
-
-        assertThat(fixing.waiting().reviews()).isEmpty();
-        assertThat(fixing.changing()).singleElement().satisfies(changing -> assertThat(changing.whyChanging()).isEqualTo("its checks are not green yet"));
-    }
-
-    @Test
-    void putsAHandedOverRequestBeforeTheCaptainOnceItsPipelineEndedOnPassedChecks() {
-        Task lamp = handedOverWithAnOpenRequest();
-        home.pipelineRuns().save(lamp.id(), new PipelineRun("01RUN", "handed_off", null, false, "2222", REQUEST.url(), true), TestHome.START);
-
-        FleetSnapshot handedOff = observedOnTheForge(lamp);
-
-        assertThat(handedOff.changing()).isEmpty();
-        assertThat(handedOff.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(lamp.id());
-    }
-
-    @Test
-    void putsAHandedOverRequestBeforeTheCaptainWhateverItsCiStepEndedIn() {
-        Task lamp = handedOverWithAnOpenRequest();
-        for (PipelineRun ended : List.of(endedInItsCiStep("cancelled"), endedInItsCiStep("failed"),
-                new PipelineRun("01RUN", "ci_monitor_interrupted", null, false, "2222", REQUEST.url(), false))) {
-            home.pipelineRuns().save(lamp.id(), ended, TestHome.START);
-
-            FleetSnapshot waiting = observedOnTheForge(lamp);
-
-            assertThat(waiting.changing()).as(ended.status()).isEmpty();
-            assertThat(waiting.waiting().reviews()).as(ended.status()).extracting(ready -> ready.task().id()).containsExactly(lamp.id());
-        }
-    }
-
-    @Test
     void holdsAHandedOverRequestAsChangingWhileTheForgeShowsFailedChecksOnItsHead() {
         Task lamp = handedOverWithAnOpenRequest();
-        home.pipelineRuns().save(lamp.id(), endedInItsCiStep("failed"), TestHome.START);
+        home.validations().save(ValidationFixtures.passed(lamp.id(), nextValidation(), "2222"));
         home.deliveries().save(home.deliveries().of(lamp.id()).orElseThrow().observed(withChecks(HeadChecks.FAILED), new BaseBranch("main"), TestHome.START));
         FleetSnapshot red = observedOnTheForge(lamp);
 
@@ -353,32 +316,21 @@ class FleetSnapshotQueryTest {
     }
 
     @Test
-    void holdsAHandedOverRequestAsChangingOnceItsPipelineFailedInAStepOfItsOwn() {
+    void holdsAHandedOverRequestAsChangingOnceItsValidationFailed() {
         Task lamp = handedOverWithAnOpenRequest();
-        home.pipelineRuns().save(lamp.id(), new PipelineRun("01RUN", "failed", "test", false, "2222", REQUEST.url(), false), TestHome.START);
+        home.validations().save(ValidationFixtures.failedItsVerify(lamp.id(), nextValidation(), "2222"));
 
         FleetSnapshot failed = observedOnTheForge(lamp);
 
         assertThat(failed.waiting().reviews()).isEmpty();
         assertThat(failed.changing()).singleElement()
-                .satisfies(changing -> assertThat(changing.whyChanging()).isEqualTo("its pipeline failed in its test step"));
+                .satisfies(changing -> assertThat(changing.whyChanging()).isEqualTo("its validation failed in its Verify stage"));
     }
 
     @Test
-    void putsAHandedOverRequestBeforeTheCaptainOnceAStopOfThePipelineServiceEndedItsRun() {
+    void putsAHandedOverRequestBeforeTheCaptainOnChecksTheForgeShowsPassedAfterItsValidationPassed() {
         Task lamp = handedOverWithAnOpenRequest();
-        home.pipelineRuns().save(lamp.id(), new PipelineRun("01RUN", "failed", "review", true, "2222", REQUEST.url(), false), TestHome.START);
-
-        FleetSnapshot stopped = observedOnTheForge(lamp);
-
-        assertThat(stopped.changing()).isEmpty();
-        assertThat(stopped.waiting().reviews()).extracting(ready -> ready.task().id()).containsExactly(lamp.id());
-    }
-
-    @Test
-    void putsAHandedOverRequestBeforeTheCaptainOnChecksTheForgeShowsPassedAfterItsPipelineFailed() {
-        Task lamp = handedOverWithAnOpenRequest();
-        home.pipelineRuns().save(lamp.id(), new PipelineRun("01RUN", "cancelled", "review", false, "2222", REQUEST.url(), false), TestHome.START);
+        home.validations().save(ValidationFixtures.passed(lamp.id(), nextValidation(), "2222"));
         home.deliveries().save(home.deliveries().of(lamp.id()).orElseThrow().observed(withChecks(HeadChecks.PASSED), new BaseBranch("main"), TestHome.START));
 
         FleetSnapshot green = observedOnTheForge(lamp);
@@ -399,9 +351,9 @@ class FleetSnapshotQueryTest {
     }
 
     @Test
-    void holdsAHandedOverRequestWhosePipelineWatchesPassedChecksAsChangingWhileASteerWaits() {
+    void holdsAHandedOverRequestWhoseValidationPassedAsChangingWhileASteerWaits() {
         Task lamp = handedOverWithAnOpenRequest();
-        home.pipelineRuns().save(lamp.id(), watchingTheChecks(true), TestHome.START);
+        home.validations().save(ValidationFixtures.passed(lamp.id(), nextValidation(), "2222"));
         home.steerWorker().steer(new TaskReference.ById(lamp.id()), "Amend the lamp's record too.", null, Actor.PRIMARY);
 
         FleetSnapshot steered = observedOnTheForge(lamp);
@@ -458,7 +410,7 @@ class FleetSnapshotQueryTest {
     void keepsARequestWhoseMechanicalDoneAwaitsItsCheckOutOfTheZone() {
         Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
         WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.MECHANICAL);
-        home.deliveries().save(Delivery.of(lamp.id(), requestIn(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
+        withItsOpenRequest(lamp);
         reportDone(lamp);
 
         FleetSnapshot checking = home.fleetSnapshot().snapshot();
@@ -471,7 +423,7 @@ class FleetSnapshotQueryTest {
     void remembersAnAcceptedMechanicalDoneWhileItsWorkerIsCheckedAgainAndRefused() {
         Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
         WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.MECHANICAL);
-        home.deliveries().save(Delivery.of(lamp.id(), requestIn(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
+        withItsOpenRequest(lamp);
         reportDone(lamp);
         checkTheMechanicalDone(lamp, true);
 
@@ -528,6 +480,7 @@ class FleetSnapshotQueryTest {
         Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
         WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
         home.deliveries().save(Delivery.of(lamp.id(), stillADraft(), new BaseBranch("main"), TestHome.START));
+        home.validations().save(ValidationFixtures.passed(lamp.id(), nextValidation(), "2222"));
         reportDone(lamp);
 
         FleetSnapshot fleet = home.fleetSnapshot().snapshot();
@@ -743,7 +696,7 @@ class FleetSnapshotQueryTest {
         add(ship("anchor", "Raise the anchor"));
         add(captainItem("lamp-choice", "Choose the lamp"));
         home.putInFlight(new TaskId("horn"));
-        home.pipelineRuns().save(new TaskId("horn"), new PipelineRun("01RUN", "running", "review", false, "abc123", null, false), TestHome.START);
+        home.validations().save(ValidationFixtures.reviewing(new TaskId("horn"), 1, "abc123"));
         home.markDone(new TaskId("anchor"));
         home.clock().advance(Duration.ofDays(8));
         home.markDone(new TaskId("lantern"));
@@ -754,7 +707,7 @@ class FleetSnapshotQueryTest {
         FleetSnapshot fleet = home.fleetSnapshot().snapshot();
 
         assertThat(fleet.ongoing()).singleElement().satisfies(horn -> {
-            assertThat(horn.runOfRecord().stepAtWork()).contains("review");
+            assertThat(horn.runOfRecord().stepAtWork()).contains("Verify and Review");
             assertThat(horn.worker()).isNull();
             assertThat(horn.delivery()).isNull();
         });
@@ -777,14 +730,6 @@ class FleetSnapshotQueryTest {
 
     private static MergeRequestView withChecks(HeadChecks checks) {
         return new MergeRequestView(REQUEST, MergeRequestState.OPEN, false, "feature/HRN-3", "main", "2222", checks, Mergeability.UNDECIDED, null, null);
-    }
-
-    private static PipelineRun endedInItsCiStep(String status) {
-        return new PipelineRun("01RUN", status, "ci", false, "2222", REQUEST.url(), false);
-    }
-
-    private static PipelineRun watchingTheChecks(boolean passed) {
-        return new PipelineRun("01RUN", "running", "ci", false, "2222", REQUEST.url(), passed);
     }
 
     @Test
@@ -1024,9 +969,18 @@ class FleetSnapshotQueryTest {
     private Task handedOverWithAnOpenRequest() {
         Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
         WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
-        home.deliveries().save(Delivery.of(lamp.id(), requestIn(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
+        withItsOpenRequest(lamp);
         reportDone(lamp);
         return lamp;
+    }
+
+    private void withItsOpenRequest(Task task) {
+        home.deliveries().save(Delivery.of(task.id(), requestIn(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
+        home.validations().save(ValidationFixtures.passed(task.id(), nextValidation(), "2222"));
+    }
+
+    private long nextValidation() {
+        return home.validations().nextId().value();
     }
 
     private void reportDone(Task task) {

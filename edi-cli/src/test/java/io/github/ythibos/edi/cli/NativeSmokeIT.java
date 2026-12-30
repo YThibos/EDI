@@ -38,8 +38,6 @@ import io.github.ythibos.edi.testing.Patience;
 import io.github.ythibos.edi.testing.StandInScripts;
 import io.github.ythibos.edi.testing.TestProcesses;
 import jdk.jfr.consumer.RecordingFile;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 @Isolated
 @DisplayName("AT-44 the native core starts on a fresh store, answers its health and passes the command's contract")
@@ -48,7 +46,6 @@ class NativeSmokeIT {
     private static final RoundTripBudget ROUND_TRIP_BUDGET = new RoundTripBudget(200);
     private static final RoundTripBudget PROOF_BUDGET = new RoundTripBudget(50);
     private static final Duration MACHINE_SLOWDOWN = Duration.ofMillis(60);
-    private static final JsonMapper JSON = new JsonMapper();
     private static final Pattern ADDED_TASK_ID = Pattern.compile("\"added\":\\{\"id\":\"([^\"]+)\"");
     private static final String REGISTRY = """
             projects:
@@ -104,7 +101,6 @@ class NativeSmokeIT {
                 "--edi.workers.socket=" + WORKER_SOCKET,
                 "--edi.workers.claude-code=" + stubClaudeCode(),
                 "--edi.workers.mise=" + stubMise(),
-                "--edi.pipeline.home=" + pipelineHome(),
                 "--edi.console.browser=" + stubBrowser(),
                 "--edi.console.windows-directory=" + home)
                 .directory(home.resolve("checkouts/harness").toFile())
@@ -526,12 +522,6 @@ class NativeSmokeIT {
 
         assertThat(dispatched.output()).startsWith("Dispatched native-worker to native-worker#1 (implementation, claude-sonnet-5-5 at high,"
                 + " chosen by the category implementation) on feature/HRN-7");
-        assertThat(home.resolve("no-mistakes/config.yaml")).content()
-                .isEqualTo("agent: auto\n\nagent_args_override:\n  claude:\n    - --model\n    - claude-opus-5-5\n    - --effort\n    - high\n"
-                        + "    - --settings\n    - " + home.resolve("state/pipeline/settings.json") + "\n");
-        JsonNode pipelineGuard = JSON.readTree(Files.readString(home.resolve("state/pipeline/settings.json"))).path("hooks").path("PreToolUse").get(0);
-        assertThat(pipelineGuard.path("matcher").asString()).isEqualTo("Bash|Monitor|Read");
-        assertThat(pipelineGuard.path("hooks").get(0).path("command").asString()).isEqualTo("EDI_HOME='" + home + "' edi hook pre-tool-use");
         assertThat(done.output()).contains("native-worker#1", "done, the worker's words: \"the stub worker finished\"");
         assertThat(fleet).contains("\"worker\":\"native-worker#1\"", "\"model\":\"claude-sonnet-5-5\",\"effort\":\"high\"",
                 "\"context\":{\"percentage\":84,\"high\":true}", "❯");
@@ -591,12 +581,6 @@ class NativeSmokeIT {
 
     private static Path claudeLogin() throws IOException {
         return Files.createDirectories(home.resolve("claude-config"));
-    }
-
-    private static Path pipelineHome() throws IOException {
-        Path pipelineHome = Files.createDirectories(home.resolve("no-mistakes"));
-        Files.writeString(pipelineHome.resolve("config.yaml"), "agent: auto\n");
-        return pipelineHome;
     }
 
     private static String signInLinkHandedToTheBrowser() throws Exception {

@@ -28,7 +28,6 @@ import io.github.ythibos.edi.domain.event.DomainEvent.ValidationPassed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkBooked;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
@@ -75,8 +74,6 @@ import io.github.ythibos.edi.domain.event.DomainEvent.LimitResumeTyped;
 import io.github.ythibos.edi.domain.event.DomainEvent.LostInOutage;
 import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeAccepted;
 import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeRefused;
-import io.github.ythibos.edi.domain.event.DomainEvent.PipelineRunFinished;
-import io.github.ythibos.edi.domain.event.DomainEvent.PipelineRunSeen;
 import io.github.ythibos.edi.domain.event.DomainEvent.PrimaryTaskChanging;
 import io.github.ythibos.edi.domain.event.DomainEvent.RecheckAsked;
 import io.github.ythibos.edi.domain.event.DomainEvent.RecoveryChosen;
@@ -434,8 +431,6 @@ public class EventLog {
             case PrimaryTaskChanging changing -> payload.put("because", changing.because());
             case TaskCostRecorded recorded -> withCost(payload, recorded.cost());
             case TaskCostRecounted recounted -> withRecount(payload, recounted);
-            case PipelineRunSeen seen -> withRun(payload, seen.run());
-            case PipelineRunFinished finished -> withRun(payload, finished.run());
             case ValidationStarted started -> withValidation(payload, started.validation())
                     .put("target", started.validation().target().name())
                     .put("baseCommit", started.validation().baseCommit());
@@ -584,14 +579,6 @@ public class EventLog {
 
     private static ObjectNode withCommit(ObjectNode payload, BranchCommit commit) {
         return payload.put("id", commit.id()).put("subject", commit.subject());
-    }
-
-    private static ObjectNode withRun(ObjectNode payload, PipelineRun run) {
-        return payload.put("run", run.id())
-                .put("status", run.status())
-                .put("step", run.step())
-                .put("head", run.headCommit())
-                .put("mergeRequest", run.mergeRequestUrl());
     }
 
     private static ObjectNode withValidation(ObjectNode payload, Validation validation) {

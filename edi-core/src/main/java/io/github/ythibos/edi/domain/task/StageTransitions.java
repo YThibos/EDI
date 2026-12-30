@@ -156,8 +156,8 @@ public record StageTransitions(TaskId task, TaskKind kind) {
         if (!taken.unmetWaits().isEmpty()) {
             gaps.add("it waits for " + listed(taken.unmetWaits().stream().map(TaskId::toString).toList(), "and"));
         }
-        if (taken.validatedByEdi()) {
-            gaps.add("I validate its project, and only a worker runs edi validate, without which the primary could never finish it");
+        if (taken.deliversADraftForReview()) {
+            gaps.add("it delivers a draft for review, which only a passed validation opens, and only a worker runs edi validate");
         }
         return gaps;
     }

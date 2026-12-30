@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.application.validation.TaskValidations;
 import io.github.ythibos.edi.application.validation.TaskValidations.Reading;
-import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.task.BaseBranch;
@@ -94,7 +93,7 @@ class TaskValidationsTextTest {
     }
 
     @Test
-    void printsTheReviewerOfEachValidationAndBesideAShadowOneTheReviewNoMistakesMadeOfTheSameHead() {
+    void printsTheReviewerOfEachValidation() {
         Validation shadow = validation(1, "2222", ValidationStage.verifying(List.of()).finished());
         shadow = shadow.startingItsStage(ValidationStage.reviewing()).withStage(ValidationStage.reviewing().reviewed(List.of(
                 Finding.raised(FindingSeverity.ERROR, "src/Lamp.java", 12, "An explanatory comment.", FindingAction.FIX)))).afterAStageFinished();
@@ -105,16 +104,13 @@ class TaskValidationsTextTest {
                 new BootId("boot"), ReviewRules.NONE).parkedOn(new UsageLimit("session limit", STARTED.plusSeconds(3600)), STARTED.plusSeconds(60));
 
         String printed = text.text(new TaskValidations(LAMP, List.of(
-                new Reading(shadow, Optional.of(reported), Optional.of(List.of(new PipelineFinding("warning", "src/Lamp.java", 12, "Dim.", "auto-fix"))),
-                        Optional.empty()),
-                new Reading(running, Optional.of(parked), Optional.empty(), Optional.empty()))));
+                new Reading(shadow, Optional.of(reported), Optional.empty()),
+                new Reading(running, Optional.of(parked), Optional.empty()))));
 
         assertThat(printed).contains("""
                   Review: failed
                     1. error, fix: src/Lamp.java:12 An explanatory comment.
                   Reviewer, round 1: reported, 2440 tokens, against the review rules at abc123
-                  No-mistakes' review at this head: 1 finding
-                    warning, auto-fix: src/Lamp.java:12 Dim.
                 """);
         assertThat(printed).contains("  Reviewer, round 1: reviewing, against the review rules at no commit, parked on its session limit until"
                 + " 2026-12-02 10:00 UTC\n");
@@ -142,13 +138,13 @@ class TaskValidationsTextTest {
     }
 
     @Test
-    void printsThePublishedHeadTheRequestTextEdiComposedAndBesideItTheTextNoMistakesPosted() {
+    void printsThePublishedHeadTheRequestTextEdiComposedAndBesideItTheTextAlreadyPosted() {
         Validation published = validation(1, "2222", ValidationStage.verifying(List.of()).finished()).afterAStageFinished()
                 .withStage(ValidationStage.publishing().published()).afterAStageFinished();
         Publication publication = Publication.composed(new RequestText("HRN-3 Fit the lamp", "## Verification\n\nVerify ran these checks on 2222:"))
-                .besideThePosted(Optional.of(new RequestText("HRN-3 Fit the lamp", "No-mistakes wrote this."))).pushedAt("2222");
+                .besideThePosted(Optional.of(new RequestText("HRN-3 Fit the lamp", "An earlier pipeline wrote this."))).pushedAt("2222");
 
-        String printed = text.text(new TaskValidations(LAMP, List.of(new Reading(published, Optional.empty(), Optional.empty(), Optional.of(publication)))));
+        String printed = text.text(new TaskValidations(LAMP, List.of(new Reading(published, Optional.empty(), Optional.of(publication)))));
 
         assertThat(printed).endsWith("""
                   Publish: passed
@@ -158,8 +154,8 @@ class TaskValidationsTextTest {
                     ## Verification
 
                     Verify ran these checks on 2222:
-                  Request text no-mistakes posted: HRN-3 Fit the lamp
-                    No-mistakes wrote this.
+                  Request text already posted: HRN-3 Fit the lamp
+                    An earlier pipeline wrote this.
                 """);
     }
 

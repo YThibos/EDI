@@ -50,12 +50,14 @@ import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 import tools.jackson.databind.json.JsonMapper;
 
 @Tag("adapter")
 class DoItYourselfTest {
 
+    private static final String DELIVERS_LOCALLY = "delivery: local-branch";
     private static final TaskId LAMP = new TaskId("fit-lamp");
     private static final TaskId DOOR = new TaskId("fit-door");
     private static final ProjectName HARNESS = new ProjectName("harness");
@@ -69,8 +71,8 @@ class DoItYourselfTest {
     private Path clone;
 
     @BeforeEach
-    void queueTwoShipsOnAProjectWithItsClone() throws IOException {
-        home = WorkerFixtures.homeWithProjects(directory);
+    void queueTwoShipsOnAProjectThatDeliversLocallyWithItsClone() throws IOException {
+        home = WorkerFixtures.harnessWith(WorkerFixtures.homeWithProjects(directory), DELIVERS_LOCALLY);
         home.storing(List.of(WorkerFixtures.queuedShip(LAMP.value(), "harness", "HRN-3"), WorkerFixtures.queuedShip(DOOR.value(), "harness", "HRN-4")));
         clone = home.registry().entryOf(HARNESS).projectClone();
     }
@@ -163,6 +165,7 @@ class DoItYourselfTest {
         saidToDoItself(session, LAMP, 1);
         TakenTask taken = taken(session, LAMP);
         ToolCall edit = new ToolCall("Edit", null, taken.copy().resolve("lamp.txt").toString(), taken.copy());
+        itsProjectDeliversDraftsForReviewFromNowOn();
 
         assertThatThrownBy(() -> home.finishTaskItself().finish(TaskReference.parse(LAMP.value()), Actor.PRIMARY)).isInstanceOf(Refusal.class);
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.WORKING);
@@ -212,6 +215,7 @@ class DoItYourselfTest {
 
     @Test
     void steersTheWorkerOfAWorkersTaskWhoseBaseAMergeMovesAndWakesNoPrimaryForIt() throws IOException {
+        itsProjectDeliversDraftsForReviewFromNowOn();
         Worker worker = dispatched(DOOR).launched().worker();
         WorkerFixtures.opensTheDraftOf(home, worker);
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "The door is fitted.");
@@ -225,7 +229,7 @@ class DoItYourselfTest {
 
     @Test
     void launchesNoWorkerIntoATaskThePrimaryTookWhileItsDispatchWasDeferred() throws IOException {
-        WorkerFixtures.harnessWith(home, "capacity: 1");
+        WorkerFixtures.harnessWith(home, DELIVERS_LOCALLY, "capacity: 1");
         Worker door = dispatched(DOOR).launched().worker();
         assertThat(dispatched(LAMP).wasDeferred()).isTrue();
         CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
@@ -266,12 +270,13 @@ class DoItYourselfTest {
     }
 
     @Test
-    void takesNoTaskOnAProjectEdiValidates() throws IOException {
-        WorkerFixtures.harnessWith(home, "validation: edi");
+    void takesNoShipThatDeliversADraftForReviewSinceOnlyAWorkerValidatesIt() throws IOException {
+        itsProjectDeliversDraftsForReviewFromNowOn();
         CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
         saidToDoItself(session, LAMP, 1);
 
-        assertThatThrownBy(() -> taken(session, LAMP)).isInstanceOf(Refusal.class).hasMessageContaining("I validate its project");
+        assertThatThrownBy(() -> taken(session, LAMP)).isInstanceOf(Refusal.class)
+                .hasMessageContaining("it delivers a draft for review, which only a passed validation opens, and only a worker runs edi validate");
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.QUEUED);
         assertThat(home.workersRoot().copyOf(HARNESS, LAMP)).doesNotExist();
     }
@@ -289,7 +294,7 @@ class DoItYourselfTest {
     }
 
     @Test
-    void endsThePermissionWhenTheTaskIsDroppedOrTheSessionEnds() {
+    void endsThePermissionWhenTheTaskIsDroppedOrTheSessionEnds() throws IOException {
         CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.", "Fit the door yourself too.");
         saidToDoItself(session, LAMP, 1);
         TakenTask lamp = taken(session, LAMP);
@@ -297,6 +302,7 @@ class DoItYourselfTest {
         TakenTask door = taken(session, DOOR);
         ToolCall lampEdit = new ToolCall("Edit", null, lamp.copy().resolve("lamp.txt").toString(), lamp.copy());
         ToolCall doorEdit = new ToolCall("Edit", null, door.copy().resolve("door.txt").toString(), door.copy());
+        itsProjectDeliversDraftsForReviewFromNowOn();
 
         home.primaryHooks().dialogAnswered(session.id(), List.of(new AnsweredQuestion("Drop the door?", "drop fit-door", "")));
         home.dropTask().drop(TaskReference.parse(DOOR.value()), false, session, Actor.PRIMARY);
@@ -395,16 +401,23 @@ class DoItYourselfTest {
     }
 
     private void finished(TakenTask taken) throws IOException {
+        itsProjectDeliversDraftsForReviewFromNowOn();
         FixtureRepository.at(taken.copy()).write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
         Files.writeString(taken.taskDirectory().resolve("report.md"), "The lamp is fitted.\n\n## After the merge\n\nNothing.\n\nworked: 10:00 -> 10:30 = 0h30m\n");
         opensTheDraftOf(taken);
         home.finishTaskItself().finish(TaskReference.parse(taken.task().value()), Actor.PRIMARY);
     }
 
+    private void itsProjectDeliversDraftsForReviewFromNowOn() throws IOException {
+        WorkerFixtures.harnessWith(home);
+    }
+
     private void opensTheDraftOf(TakenTask taken) throws IOException {
         ProjectEntry project = home.registry().entryOf(HARNESS);
         RegisteredForge forge = project.requireForge();
-        home.forge(forge.repository().kind()).opensADraft(forge, taken.branch(), project.requireBase(), FixtureRepository.at(taken.copy()).head());
+        String head = FixtureRepository.at(taken.copy()).head();
+        home.validations().save(ValidationFixtures.passed(taken.task(), home.validations().nextId().value(), head));
+        home.forge(forge.repository().kind()).opensADraft(forge, taken.branch(), project.requireBase(), head);
     }
 
     private MergeRequestView anotherRequestMergedIntoMainBeside(TaskId task, int number, String landed) {

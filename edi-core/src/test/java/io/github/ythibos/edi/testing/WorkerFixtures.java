@@ -81,6 +81,10 @@ public final class WorkerFixtures {
         return home.registering(withHarnessSettings(REGISTRY, settings));
     }
 
+    public static TestHome harnessWithoutAForge(TestHome home, String... settings) throws IOException {
+        return home.registering(withHarnessSettings(REGISTRY.replace("    " + GITHUB_HARNESS + "\n", ""), settings));
+    }
+
     public static TestHome harnessOnTheForgeAt(TestHome home, String host, String... settings) throws IOException {
         String onTheHost = GITHUB_HARNESS.replace("kind: github,", "kind: github, host: " + host + ",");
         return home.registering(withHarnessSettings(REGISTRY.replace(GITHUB_HARNESS, onTheHost), settings));
@@ -171,6 +175,7 @@ public final class WorkerFixtures {
         BranchName branch = home.dispatches().of(task).orElseThrow().branch();
         String head = FixtureRepository.at(home.workersRoot().copyOf(project.project().name(), task)).head();
         RegisteredForge forge = project.requireForge();
+        home.validations().save(ValidationFixtures.passed(task, home.validations().nextId().value(), head));
         return home.forge(forge.repository().kind()).opensADraft(forge, branch, project.requireBase(), head);
     }
 }

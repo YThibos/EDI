@@ -58,17 +58,6 @@ class DefaultHomeTest {
     }
 
     @Test
-    void refusesTheDefaultHomeInAValidationsWorkingDirectoryBeforeReachingItsCore() throws IOException {
-        Path validation = Files.createDirectories(userHome.resolve(".no-mistakes/worktrees/0f6c3b2a"));
-
-        int refused = edi(Map.of(), validation, "hook", "session-start");
-
-        assertThat(refused).isEqualTo(1);
-        assertThat(err.toString()).contains("it runs in a validation's working directory, " + validation, "Set EDI_HOME");
-        assertThat(coreOfTheDefaultHome.requests()).isEmpty();
-    }
-
-    @Test
     void refusesEveryToolCallItsGuardCannotCheckWhileTheDefaultHomeIsRefusedAndRecordsNothingThere() throws IOException {
         Path copy = copyOfAWorker();
 

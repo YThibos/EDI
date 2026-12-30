@@ -90,7 +90,7 @@ class ValidationStoreTest {
     @Test
     void keepsWhatAValidationPublishedAndGivesTheTaskThePublishedHeadOnlyOfItsLatestPassedValidationOfRecord() {
         RequestText composed = new RequestText("HRN-3 Fit the lamp", "## Verification\n\nVerify ran these checks on 2222:");
-        RequestText posted = new RequestText("HRN-3 Fit the lamp", "No-mistakes wrote this.");
+        RequestText posted = new RequestText("HRN-3 Fit the lamp", "An earlier pipeline wrote this.");
         Validation passed = started(new ValidationId(1), "2222", ValidationRole.RECORD).withStage(ValidationStage.verifying(List.of()).finished())
                 .afterAStageFinished().withStage(ValidationStage.publishing().published()).afterAStageFinished();
         home.inOneTransaction(() -> {

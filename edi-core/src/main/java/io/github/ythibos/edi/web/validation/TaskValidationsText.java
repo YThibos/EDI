@@ -6,7 +6,6 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.validation.TaskValidations;
 import io.github.ythibos.edi.application.validation.TaskValidations.Reading;
-import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.validation.CommandEvidence;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.validation.Finding;
@@ -49,7 +48,6 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
     private void readingOf(Reading reading, Table table) {
         validationOf(reading.validation(), table);
         reading.reviewer().ifPresent(reviewer -> table.line("  " + reviewerOf(reviewer)));
-        reading.pipelineFindings().ifPresent(findings -> pipelineReviewOf(findings, table));
         reading.publication().ifPresent(publication -> publicationOf(publication, table));
     }
 
@@ -123,19 +121,10 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
         return ", parked on its " + reviewer.limitPark().limit().name() + " until " + moments.minute(reviewer.limitPark().limit().resetsAt());
     }
 
-    private static void pipelineReviewOf(List<PipelineFinding> findings, Table table) {
-        table.line("  No-mistakes' review at this head: " + Words.quantity(findings.size(), "finding"));
-        findings.forEach(finding -> table.line(INDENT + pipelineFindingOf(finding)));
-    }
-
-    private static String pipelineFindingOf(PipelineFinding finding) {
-        return finding.severity() + ", " + finding.action() + ": " + finding.place().map(place -> place + " ").orElse("") + finding.description();
-    }
-
     private static void publicationOf(Publication publication, Table table) {
         publication.head().ifPresent(head -> table.line("  Published " + head));
         requestTextOf("Request text composed", publication.composed(), table);
-        publication.postedBeside().ifPresent(posted -> requestTextOf("Request text no-mistakes posted", posted, table));
+        publication.postedBeside().ifPresent(posted -> requestTextOf("Request text already posted", posted, table));
     }
 
     private static void requestTextOf(String heading, RequestText text, Table table) {

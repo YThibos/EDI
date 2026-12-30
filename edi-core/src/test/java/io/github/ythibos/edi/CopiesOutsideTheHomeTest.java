@@ -95,6 +95,15 @@ class CopiesOutsideTheHomeTest {
     }
 
     @Test
+    void refusesTheUpdateWhileTheRegistryNamesAValidationOtherThanEdis() throws IOException {
+        Files.createDirectories(home.projectRegistry().getParent());
+        Files.writeString(home.projectRegistry(), "projects:\n  - name: harness\n    validation: shadow\n");
+
+        assertThat(StartCheck.refusalOf(home, workersRoot.directory().toString())).contains(
+                "harness names validation: shadow in the project registry, and every project is validated by edi validate; change that line to validation: edi.");
+    }
+
+    @Test
     void isAskedForByItsOneWord() {
         assertThat(StartCheck.isAskedForBy("check-start")).isTrue();
         assertThat(StartCheck.isAskedForBy()).isFalse();

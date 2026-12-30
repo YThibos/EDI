@@ -112,12 +112,10 @@ class MemoryAndCraftTest {
 
             Path flagged = home.workersRoot().taskDirectory(new TaskId("fit-lamp")).resolve("intent.md");
             assertThat(Files.readString(flagged)).isEqualTo("## Captain's intent\n\nDo the work on fit-lamp.\n\n" + intent + "\n\n## Spec\n\n" + spec
-                    + "\n\n" + keyedCommits("HRN-3") + "\n\n" + WorkerFixtures.CRAFT_RULES.strip());
+                    + "\n\n" + WorkerFixtures.CRAFT_RULES.strip());
             assertThat(Files.readString(flagged)).contains("Acceptance: AT-99 passes", "Offline verification is accepted", WorkerFixtures.CRAFT_RULES.strip());
-            assertThat(Files.readString(home.workersRoot().taskDirectory(new TaskId("fit-lamp")).resolve("brief.md")))
-                    .contains("no-mistakes axi run --base-branch main --skip rebase --intent \"$(cat '" + flagged + "')\"");
             assertThat(Files.readString(home.workersRoot().taskDirectory(new TaskId("map-caves")).resolve("intent.md")))
-                    .isEqualTo("## Captain's intent\n\nDo the work on map-caves.\n\n" + intent + "\n\n## Spec\n\n" + spec + "\n\n" + keyedCommits("EDI-9"));
+                    .isEqualTo("## Captain's intent\n\nDo the work on map-caves.\n\n" + intent + "\n\n## Spec\n\n" + spec);
         }
 
         private static void dispatchShip(TestHome home, String task, String spec) {
@@ -125,11 +123,6 @@ class MemoryAndCraftTest {
                     CallingSession.UNNAMED, Actor.PRIMARY);
         }
 
-        private static String keyedCommits(String key) {
-            return "## Commits\n\nThe pipeline starts every commit subject it writes, and the pull request's title, with the work key `" + key + "`.\n"
-                    + "A fix summary or a title it asks for is one short line that never starts with a work key: not `" + key
-                    + "`, which the pipeline would then write twice, and no other key either.";
-        }
     }
 
     @Nested

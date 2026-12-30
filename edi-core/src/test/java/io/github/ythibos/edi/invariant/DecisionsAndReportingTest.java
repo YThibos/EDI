@@ -46,7 +46,6 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
@@ -76,6 +75,7 @@ import io.github.ythibos.edi.testing.Handovers;
 import io.github.ythibos.edi.testing.Intakes;
 import io.github.ythibos.edi.testing.ManualClock;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 import io.github.ythibos.edi.web.PresenterFixtures;
 import io.github.ythibos.edi.web.console.ConsoleSitrep;
@@ -315,7 +315,7 @@ class DecisionsAndReportingTest {
         void aRequestReadyForReviewWaitsOnTheCaptain() throws IOException {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
             Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
-            home.deliveries().save(Delivery.of(worker.id().task(), request(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
+            withItsOpenRequest(home, worker.id().task(), request(MergeRequestState.OPEN));
             home.workers().update(home.workers().get(worker.id()).orElseThrow().reported(new StatusReport(StatusState.DONE, null, null, "Fitted."), TestHome.START));
             Handovers.delivered(home, worker.id());
 
@@ -337,7 +337,7 @@ class DecisionsAndReportingTest {
         void aStackedRequestNamesItsTargetUntilItLandsOnTheBase() throws IOException {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
             Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
-            home.deliveries().save(Delivery.of(worker.id().task(), request(MergeRequestState.OPEN, "slice/lamps"), new BaseBranch("main"), TestHome.START));
+            withItsOpenRequest(home, worker.id().task(), request(MergeRequestState.OPEN, "slice/lamps"));
             home.workers().update(home.workers().get(worker.id()).orElseThrow().reported(new StatusReport(StatusState.DONE, null, null, "Fitted."), TestHome.START));
             Handovers.delivered(home, worker.id());
 
@@ -374,8 +374,8 @@ class DecisionsAndReportingTest {
         void anOngoingTaskNamesTheTargetOfItsOpenStackedRequest() throws IOException {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
             Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
-            home.deliveries().save(Delivery.of(worker.id().task(), request(MergeRequestState.OPEN, "slice/lamps"), new BaseBranch("main"), TestHome.START));
-            home.pipelineRuns().save(worker.id().task(), new PipelineRun("01RUN", "running", "review", false, "abc123", REQUEST, false), TestHome.START);
+            withItsOpenRequest(home, worker.id().task(), request(MergeRequestState.OPEN, "slice/lamps"));
+            home.validations().save(ValidationFixtures.reviewing(worker.id().task(), home.validations().nextId().value(), "abc123"));
 
             String report = captainReport(home);
             ConsoleSitrep onTheConsole = consoleSitrep(home);
@@ -383,32 +383,32 @@ class DecisionsAndReportingTest {
             String target = "targets slice/lamps, not the base: merging it does not land the work";
             assertThat(onTheConsole.reviews()).isEmpty();
             assertThat(report.replaceAll("\n║ *", " ")).contains("Work on fit-lamp: " + target).doesNotContain("Ready for your review");
-            assertThat(onTheConsole.atWork()).extracting(ConsoleSitrep.Ongoing::doing).containsExactly("pipeline review - " + target);
+            assertThat(onTheConsole.atWork()).extracting(ConsoleSitrep.Ongoing::doing).containsExactly("validation Verify and Review - " + target);
         }
 
         @Test
         @Tag("adapter")
-        @DisplayName("AT-19 a request marked ready whose pipeline runs again or whose steer waits unacknowledged after its done reads as ongoing,"
+        @DisplayName("AT-19 a request marked ready whose validation runs again or whose steer waits unacknowledged after its done reads as ongoing,"
                 + " coming back to the captain with the reason until its worker reports done again")
         void aRequestChangingAgainAfterItsDoneReadsAsOngoing() throws IOException {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
             Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
-            home.deliveries().save(Delivery.of(worker.id().task(), request(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
+            withItsOpenRequest(home, worker.id().task(), request(MergeRequestState.OPEN));
             home.workers().update(home.workers().get(worker.id()).orElseThrow().reported(new StatusReport(StatusState.DONE, null, null, "Fitted."), TestHome.START));
             Handovers.delivered(home, worker.id());
-            home.pipelineRuns().save(worker.id().task(), new PipelineRun("01RUN", "running", "review", false, "abc123", REQUEST, false), TestHome.START);
+            home.validations().save(ValidationFixtures.reviewing(worker.id().task(), home.validations().nextId().value(), "abc123"));
             home.steerWorker().steer(TaskReference.parse("fit-lamp"), "Amend the record too.", null, Actor.PRIMARY);
 
             String report = captainReport(home);
             ConsoleSitrep onTheConsole = consoleSitrep(home);
             String digest = digestOf(home);
-            home.pipelineRuns().save(worker.id().task(), new PipelineRun("01RUN", "completed", null, false, "abc123", REQUEST, false), TestHome.START);
+            home.validations().save(ValidationFixtures.passed(worker.id().task(), home.validations().nextId().value(), "abc123"));
             home.workerInbox().acknowledge(worker.id(), 1);
             String acknowledged = captainReport(home);
             Handovers.delivered(home, worker.id());
             String settled = captainReport(home);
 
-            String why = "a steer was sent; its pipeline is still at work in its review step; steer 1 not acknowledged";
+            String why = "a steer was sent; its validation is still at work in its Verify and Review stages; steer 1 not acknowledged";
             assertThat(report).contains("nothing open").doesNotContain("Ready for your review").doesNotContain("hold the merge");
             assertThat(fromTheAtWorkSection(report)).contains("Work on fit-lamp").contains("changing, back to you when it is ready");
             assertThat(digest).contains("Waiting on the captain (0)\n")
@@ -422,41 +422,6 @@ class DecisionsAndReportingTest {
 
         @Test
         @Tag("adapter")
-        @DisplayName("AT-19 a finished request whose pipeline only watches its passed checks for the merge reads as ready on every surface,"
-                + " and as changing again once the watch's checks stop passing")
-        void aRequestWhosePipelineOnlyWatchesPassedChecksShowsAsReady() throws IOException {
-            TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
-            Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
-            home.deliveries().save(Delivery.of(worker.id().task(), request(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
-            home.workers().update(home.workers().get(worker.id()).orElseThrow().reported(new StatusReport(StatusState.DONE, null, null, "Fitted."), TestHome.START));
-            Handovers.delivered(home, worker.id());
-            PipelineRun watching = new PipelineRun("01RUN", "running", "ci", false, "abc123", REQUEST, true);
-            home.pipelineRuns().save(worker.id().task(), watching, TestHome.START);
-            Handovers.observedOnTheForge(home, worker.id().task());
-
-            String report = captainReport(home);
-            ConsoleSitrep onTheConsole = consoleSitrep(home);
-            String digest = digestOf(home);
-            home.pipelineRuns().save(worker.id().task(), watching.withChecksPassed(false), TestHome.START);
-            Handovers.observedOnTheForge(home, worker.id().task());
-            String fixing = captainReport(home);
-            ConsoleSitrep fixingOnTheConsole = consoleSitrep(home);
-            String fixingDigest = digestOf(home);
-
-            String ready = "Ready for your review: Work on fit-lamp - " + REQUEST;
-            assertThat(report).contains("║  " + ready + "\n").doesNotContain("changing, back to you");
-            assertThat(onTheConsole.atWork()).isEmpty();
-            assertThat(onTheConsole.standingStill()).isEmpty();
-            assertThat(onTheConsole.reviews()).extracting(ConsoleSitrep.Review::url).containsExactly(REQUEST);
-            assertThat(digest).contains("  review  fit-lamp  " + REQUEST + "\n").contains("At work (0)\n");
-            assertThat(fixing).doesNotContain("Ready for your review").contains("changing, back to you when it is ready (its checks are not green yet)");
-            assertThat(fixingOnTheConsole.reviews()).isEmpty();
-            assertThat(fixingOnTheConsole.atWork()).extracting(ConsoleSitrep.Ongoing::comingBack).containsExactly("its checks are not green yet");
-            assertThat(fixingDigest).contains("changing  fit-lamp  " + REQUEST + "  its checks are not green yet\n");
-        }
-
-        @Test
-        @Tag("adapter")
         @DisplayName("AT-19 the console, edi sitrep and the digest list the same tasks in the same groups, read from each task's stage:"
                 + " running work at work, a ready request for review, a delivered scout's report as research done, a merge that did not land"
                 + " standing still in red, and a wait on someone outside with whom it waits on")
@@ -464,7 +429,7 @@ class DecisionsAndReportingTest {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
             WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("tune-horn", "harness", "HRN-2"), CategoryId.IMPLEMENTATION);
             Worker lamp = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
-            home.deliveries().save(Delivery.of(lamp.id().task(), request(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
+            withItsOpenRequest(home, lamp.id().task(), request(MergeRequestState.OPEN));
             reportDone(home, lamp);
             Worker survey = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queued("survey-lamps", TaskKind.SCOUT, "harness", "HRN-4"),
                     CategoryId.RESEARCH);
@@ -516,7 +481,7 @@ class DecisionsAndReportingTest {
         void aRequestWhoseBaseMovedShowsAsChangingUnderOngoingOnEverySurface() throws IOException {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
             Worker lamp = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
-            home.deliveries().save(Delivery.of(lamp.id().task(), request(MergeRequestState.OPEN), new BaseBranch("main"), TestHome.START));
+            withItsOpenRequest(home, lamp.id().task(), request(MergeRequestState.OPEN));
             reportDone(home, lamp);
             home.inOneTransaction(() -> home.steerWorker().baseMovedUnder(lamp.id().task(), WorkKey.parse("HRN-3"), anotherRequestMergedIntoMain(), Actor.CORE, TestHome.START));
 
@@ -591,6 +556,11 @@ class DecisionsAndReportingTest {
 
         private static String digestOf(TestHome home) {
             return PresenterFixtures.sessionStartDigestText().text(home.sessionStartDigest().digestFor(UUID.randomUUID(), home.home().root()));
+        }
+
+        private static void withItsOpenRequest(TestHome home, TaskId task, MergeRequestView request) {
+            home.deliveries().save(Delivery.of(task, request, new BaseBranch("main"), TestHome.START));
+            home.validations().save(ValidationFixtures.passed(task, home.validations().nextId().value(), request.headCommit()));
         }
 
         private static MergeRequestView request(MergeRequestState state) {

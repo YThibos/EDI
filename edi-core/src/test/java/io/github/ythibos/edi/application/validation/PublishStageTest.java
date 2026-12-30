@@ -20,7 +20,6 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.project.ProjectName;
@@ -76,7 +75,7 @@ class PublishStageTest {
         home = WorkerFixtures.homeWithProjects(directory);
         home.buildingWith(new RecordingProjectBuild(home.clock()));
         forge = StandInGitServer.serving(directory.resolve("upstream/harness"), "example-owner/harness");
-        projectValidatedBy("edi");
+        projectOnTheStandInForge();
         FixtureRepository.at(home.registry().entryOf(HARNESS).projectClone()).run("remote", "set-url", "--push", "origin", forge.url());
         worker = WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
     }
@@ -214,7 +213,7 @@ class PublishStageTest {
 
     @Test
     void passesAValidationOfATaskThatIsNotDeliveredAsADraftWithoutPublishingIt() throws IOException {
-        WorkerFixtures.harnessOnTheForgeAt(home, forge.host(), "validation: edi", "quickChecks: " + QUICK_CHECKS, "delivery: local-branch")
+        WorkerFixtures.harnessOnTheForgeAt(home, forge.host(), "quickChecks: " + QUICK_CHECKS, "delivery: local-branch")
                 .queueingValidationsByHand();
         committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         Validation validation = home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
@@ -232,14 +231,13 @@ class PublishStageTest {
     }
 
     @Test
-    void composesAndChecksTheTextInShadowBesideTheDescriptionNoMistakesPostedAndPushesAndPostsNothing() throws IOException {
-        projectValidatedBy("shadow");
+    void composesAndChecksTheTextOfAValidationLeftInShadowBesideTheDescriptionAlreadyPostedAndPushesAndPostsNothing() throws IOException {
+        projectOnTheStandInForge();
         String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         MergeRequestView open = home.forge().opensADraft(registeredForge(), BRANCH, new BaseBranch("main"), head);
-        RequestText noMistakes = new RequestText("HRN-3 Fit the lamp", "No-mistakes wrote this.");
-        home.forge().describes(open.address(), noMistakes);
-        home.pipeline().runs(BRANCH, new PipelineRun("RUN-1", "running", "review", false, head, null, false));
-        home.observePipelines().observe();
+        RequestText posted = new RequestText("HRN-3 Fit the lamp", "An earlier pipeline wrote this.");
+        home.forge().describes(open.address(), posted);
+        home.leaveInShadow(home.startValidation().validateTheCopyOf(LAMP, Actor.CORE));
         home.verifyTheQueuedValidations();
         reviewedWithoutFindings();
         Validation validation = home.validations().latestOf(LAMP).orElseThrow();
@@ -251,12 +249,12 @@ class PublishStageTest {
             assertThat(publication.head()).isEmpty();
             assertThat(publication.composed().title()).isEqualTo("HRN-3 Work on fit-lamp");
             assertThat(publication.composed().description()).contains("Verify ran these checks on " + head);
-            assertThat(publication.postedBeside()).contains(noMistakes);
+            assertThat(publication.postedBeside()).contains(posted);
         });
         assertThat(upstreamBranches()).doesNotContain(BRANCH.toString());
         assertThat(home.forge().openedDrafts()).isEmpty();
         assertThat(home.forge().updatedTexts()).isEmpty();
-        assertThat(home.forge().textOf(registeredForge(), open.address())).isEqualTo(noMistakes);
+        assertThat(home.forge().textOf(registeredForge(), open.address())).isEqualTo(posted);
     }
 
     @Test
@@ -284,8 +282,8 @@ class PublishStageTest {
         home.checksStage().readThePublishedRequests();
     }
 
-    private void projectValidatedBy(String validation) throws IOException {
-        WorkerFixtures.harnessOnTheForgeAt(home, forge.host(), "validation: " + validation, "quickChecks: " + QUICK_CHECKS).queueingValidationsByHand();
+    private void projectOnTheStandInForge() throws IOException {
+        WorkerFixtures.harnessOnTheForgeAt(home, forge.host(), "quickChecks: " + QUICK_CHECKS).queueingValidationsByHand();
     }
 
     private String committed(String file, String content, String subject) throws IOException {

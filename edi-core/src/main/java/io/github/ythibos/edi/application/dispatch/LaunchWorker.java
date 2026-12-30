@@ -36,7 +36,6 @@ import io.github.ythibos.edi.application.brief.WrittenBriefs;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome.Launched;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome.UnresumedSession;
 import io.github.ythibos.edi.application.port.Clock;
-import io.github.ythibos.edi.application.port.Pipeline;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Launch;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
@@ -50,7 +49,6 @@ import io.github.ythibos.edi.domain.dispatch.CaptainOverride;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
 import io.github.ythibos.edi.domain.dispatch.DispatchRules;
-import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskDispatched;
@@ -99,7 +97,6 @@ public class LaunchWorker {
     private final Handovers handovers;
     private final WorkerTokens tokens;
     private final WorkerRuntime runtime;
-    private final Pipeline pipeline;
     private final ProcessTable processes;
     private final MachineBoot boot;
     private final TaskStages stages;
@@ -111,7 +108,7 @@ public class LaunchWorker {
             AdoptionStore adoptions, BoardStore boards, LeaveTheOutageList outageList, EventLog events, ProjectRegistry registry,
             MachineProfile machine, DispatchRulesFile rulesFile, IsolatedCopies copies, WorkerPlaces places, WorkerBriefs briefs,
             WrittenBriefs writtenBriefs, GatherBriefFacts briefFacts, ResumeNotes resumeNotes, Handovers handovers, WorkerTokens tokens,
-            WorkerRuntime runtime, Pipeline pipeline, ProcessTable processes, MachineBoot boot, TaskStages stages, CoreMeters meters, Clock clock,
+            WorkerRuntime runtime, ProcessTable processes, MachineBoot boot, TaskStages stages, CoreMeters meters, Clock clock,
             TransactionTemplate transaction) {
         this.home = home;
         this.workersRoot = workersRoot;
@@ -134,7 +131,6 @@ public class LaunchWorker {
         this.handovers = handovers;
         this.tokens = tokens;
         this.runtime = runtime;
-        this.pipeline = pipeline;
         this.processes = processes;
         this.boot = boot;
         this.stages = stages;
@@ -200,7 +196,6 @@ public class LaunchWorker {
         Path stateDirectory = createdDirectory(home.workerState(incarnation.worker()));
         String reason = reasonFor(incarnation, because);
         String firstPrompt = firstPromptFor(incarnation, reason);
-        prepareThePipelineFor(incarnation);
         return tokens.launchedWithATokenIn(stateDirectory, token -> {
             WorkerWindow window = runtime.launch(launchOf(incarnation, worktree, taskDirectory, stateDirectory, token, firstPrompt));
             return transaction.execute(_ -> recorded(incarnation, start, window, token, worktree, reason, actor));
@@ -242,7 +237,7 @@ public class LaunchWorker {
         WorkerId worker = earlier == null ? WorkerId.first(task.id()) : earlier.id().next();
         SessionStart start = sessionStartFor(kind, task, earlier, project, answered);
         return new Incarnation(task, project, start.login(), dispatch, start.kind(), start.launchedAs(), worker, start.session(), start.unresumed(), earlier,
-                route, rules.pipelineAgent().route(), settings, briefFacts.factsFor(task, project, dispatch, route, worker), answered);
+                route, settings, briefFacts.factsFor(task, project, dispatch, route, worker), answered);
     }
 
     private static Task withoutTheOutageHold(Task task, OutageEntry answered) {
@@ -325,13 +320,6 @@ public class LaunchWorker {
 
     private static String handoverPrompt(Path handover, String because) {
         return OperationalText.marked("fresh start after " + because + ": read the handover " + handover + " and carry on from where it leaves off");
-    }
-
-    private void prepareThePipelineFor(Incarnation incarnation) {
-        pipeline.runAgentOn(incarnation.pipelineRoute());
-        if (incarnation.brief().deliversThroughNoMistakes()) {
-            copies.forgeRemoteOf(incarnation.project()).ifPresent(pipeline::keyCommitsPushedTo);
-        }
     }
 
     private Launch launchOf(Incarnation incarnation, Path worktree, Path taskDirectory, Path stateDirectory, IssuedToken token, String firstPrompt) {
@@ -419,7 +407,6 @@ public class LaunchWorker {
             UnresumedSession unresumed,
             Worker earlier,
             ChosenRoute route,
-            Route pipelineRoute,
             WorkerSettings settings,
             BriefFacts brief,
             OutageEntry answered) {

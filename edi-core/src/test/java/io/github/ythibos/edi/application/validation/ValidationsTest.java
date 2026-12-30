@@ -16,23 +16,19 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.domain.Refusal;
-import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.Delivery;
-import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
-import io.github.ythibos.edi.domain.delivery.Mergeability;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
-import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.validation.CommandEvidence;
 import io.github.ythibos.edi.domain.validation.Finding;
 import io.github.ythibos.edi.domain.validation.FindingAction;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.StageState;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
@@ -54,7 +50,6 @@ class ValidationsTest {
     private static final ProjectName HARNESS = new ProjectName("harness");
     private static final String QUICK_CHECKS = "./mvnw -B -ntp test -Pfast";
     private static final String NATIVE_BUILD = "./mvnw -B -Pnative,quick-build verify";
-    private static final String SHADOW = "validation: shadow";
 
     @TempDir
     private Path directory;
@@ -75,18 +70,18 @@ class ValidationsTest {
     }
 
     @Test
-    void shadowsTheHeadANoMistakesRunValidatesAndKeepsTheEvidenceOfEachCheck() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW, "quickChecks: " + QUICK_CHECKS).queueingValidationsByHand();
+    void validatesTheHeadOfTheCopyAndKeepsTheEvidenceOfEachCheck() throws IOException {
+        WorkerFixtures.harnessWithoutAForge(home, "quickChecks: " + QUICK_CHECKS).queueingValidationsByHand();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
         String head = committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp");
 
-        pipelineValidates(LAMP, head, "review");
-        pipelineValidates(LAMP, head, "test");
+        validates(LAMP, head);
+        validates(LAMP, head);
         home.verifyTheQueuedValidations();
-        reviewedWithoutFindingsPublishedAndShownReady(home);
+        reviewedWithoutFindings(home);
 
         Validation validation = onlyValidationOf(LAMP);
-        assertThat(validation.role()).isEqualTo(ValidationRole.SHADOW);
+        assertThat(validation.role()).isEqualTo(ValidationRole.RECORD);
         assertThat(validation.head()).isEqualTo(head);
         assertThat(validation.target()).isEqualTo(new BaseBranch("main"));
         assertThat(validation.baseCommit()).isEqualTo(originMain());
@@ -101,25 +96,21 @@ class ValidationsTest {
         assertThat(build.worktreesRunIn()).containsExactly(home.home().pinnedWorktreeOf(validation.id()));
         assertThat(home.home().pinnedWorktreeOf(validation.id())).doesNotExist();
         assertThat(validation.review().state()).isEqualTo(StageState.PASSED);
-        assertThat(validation.publish().state()).isEqualTo(StageState.PASSED);
-        assertThat(validation.checks().state()).isEqualTo(StageState.PASSED);
-        assertThat(home.forge().markedReady()).isEmpty();
-        assertThat(home.eventTypesOf(LAMP)).containsSubsequence("ValidationStarted", "StageFinished", "ReviewerLaunched", "StageFinished",
-                "StageFinished", "StageFinished", "ValidationPassed").doesNotContain("FindingsRaised", "DraftOpened");
-        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.WORKING);
-        assertThat(home.inbox().allOf(LAMP)).isEmpty();
+        assertThat(validation.stages()).extracting(ValidationStage::name).doesNotContain(StageName.PUBLISH, StageName.CHECKS);
+        assertThat(home.eventTypesOf(LAMP)).containsSubsequence("ValidationStarted", "ReviewerLaunched", "StageFinished", "ValidationPassed")
+                .doesNotContain("FindingsRaised", "DraftOpened");
     }
 
     @Test
     void failsTheStageWithAFindingForEachFailedCheck() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW, "quickChecks: " + QUICK_CHECKS).queueingValidationsByHand();
+        WorkerFixtures.harnessWithoutAForge(home, "quickChecks: " + QUICK_CHECKS).queueingValidationsByHand();
         build.exiting(QUICK_CHECKS, 1);
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
 
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"), "review");
+        validates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"));
         home.verifyTheQueuedValidations();
         ValidationOutcome whileReviewing = onlyValidationOf(LAMP).outcome();
-        reviewedWithoutFindingsPublishedAndShownReady(home);
+        reviewedWithoutFindings(home);
 
         Validation validation = onlyValidationOf(LAMP);
         assertThat(whileReviewing).isEqualTo(ValidationOutcome.RUNNING);
@@ -132,11 +123,11 @@ class ValidationsTest {
 
     @Test
     void runsTheFullLocalBuildWhereTheProjectsCiDoesNotRun() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW, "ciRuns: false", "quickChecks: " + QUICK_CHECKS, "nativeBuild: " + NATIVE_BUILD)
+        WorkerFixtures.harnessWithoutAForge(home, "ciRuns: false", "quickChecks: " + QUICK_CHECKS, "nativeBuild: " + NATIVE_BUILD)
                 .queueingValidationsByHand();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
 
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"), "review");
+        validates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"));
         home.verifyTheQueuedValidations();
 
         assertThat(build.commandsRun()).containsExactly("true", NATIVE_BUILD);
@@ -145,22 +136,8 @@ class ValidationsTest {
     }
 
     @Test
-    void validatesNothingOnAProjectNoMistakesValidates() throws IOException {
-        WorkerFixtures.harnessWith(home, "quickChecks: " + QUICK_CHECKS).queueingValidationsByHand();
-        Worker worker = WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
-
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"), "review");
-
-        assertThat(home.validations().of(LAMP)).isEmpty();
-        assertThatThrownBy(() -> home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id())))
-                .isInstanceOf(Refusal.class)
-                .hasMessageContaining("validated by no-mistakes")
-                .extracting(refused -> ((Refusal) refused).rule()).isEqualTo(Rule.VALIDATED_BY_EDI);
-    }
-
-    @Test
     void targetsTheBranchItsRequestIsStackedOn() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW).queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         String stackedOnHead = FixtureRepository.at(directory.resolve("upstream/harness")).branch("feature/HRN-2")
                 .write("hull.txt", "oak\n").commit("HRN-2 Lay the hull").head();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
@@ -169,7 +146,7 @@ class ValidationsTest {
         String head = committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp");
         requestStackedOn(LAMP, "feature/HRN-2", head);
 
-        pipelineValidates(LAMP, head, "review");
+        validates(LAMP, head);
 
         Validation validation = onlyValidationOf(LAMP);
         assertThat(validation.target()).isEqualTo(new BaseBranch("feature/HRN-2"));
@@ -179,7 +156,7 @@ class ValidationsTest {
 
     @Test
     void refusesAHeadThatWouldDropACommitTheValidationBeforeItValidated() throws IOException {
-        WorkerFixtures.harnessWith(home, "validation: edi").queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         Worker worker = WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
         String fitted = committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp");
         String polished = committed(LAMP, "brass.txt", "HRN-3 Polish the brass");
@@ -198,14 +175,14 @@ class ValidationsTest {
 
     @Test
     void supersedesAValidationStillRunningWhenTheNextHeadIsValidated() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW, "quickChecks: " + QUICK_CHECKS).queueingValidationsByHand();
+        WorkerFixtures.harnessWithoutAForge(home, "quickChecks: " + QUICK_CHECKS).queueingValidationsByHand();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"), "review");
+        validates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"));
         String next = committed(LAMP, "brass.txt", "HRN-3 Polish the brass");
 
-        pipelineValidates(LAMP, next, "review");
+        validates(LAMP, next);
         home.verifyTheQueuedValidations();
-        reviewedWithoutFindingsPublishedAndShownReady(home);
+        reviewedWithoutFindings(home);
 
         assertThat(home.validations().of(LAMP)).extracting(Validation::outcome).containsExactly(ValidationOutcome.SUPERSEDED, ValidationOutcome.PASSED);
         assertThat(build.worktreesRunIn()).containsExactly(home.home().pinnedWorktreeOf(new ValidationId(2)));
@@ -213,10 +190,10 @@ class ValidationsTest {
 
     @Test
     void finishesTheStageFromItsRecordAfterACoreStopRunningAgainOnlyTheCommandCutShort() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW, "ciRuns: false", "nativeBuild: " + NATIVE_BUILD).queueingValidationsByHand();
+        WorkerFixtures.harnessWithoutAForge(home, "ciRuns: false", "nativeBuild: " + NATIVE_BUILD).queueingValidationsByHand();
         build.stoppingTheCoreDuring(NATIVE_BUILD);
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"), "review");
+        validates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"));
 
         assertThatThrownBy(home::verifyTheQueuedValidations).isInstanceOf(ProgramFailure.class);
         assertThat(Thread.interrupted()).as("the stop interrupts the thread that runs the stage").isTrue();
@@ -224,7 +201,7 @@ class ValidationsTest {
         TestHome restarted = home.restarted().buildingWith(build).queueingValidationsByHand();
         restarted.validationQueue().resumeTheUnfinished();
         restarted.verifyTheQueuedValidations();
-        reviewedWithoutFindingsPublishedAndShownReady(restarted);
+        reviewedWithoutFindings(restarted);
 
         assertThat(cutShort).extracting(CommandEvidence::isRecorded).containsExactly(true, false, false);
         assertThat(cutShort.get(1).started()).isNotNull();
@@ -237,19 +214,19 @@ class ValidationsTest {
 
     @Test
     void discardsThePinnedWorktreeOfAValidationACoreStopCutShortOnceANewerHeadSupersedesIt() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW, "ciRuns: false", "nativeBuild: " + NATIVE_BUILD).queueingValidationsByHand();
+        WorkerFixtures.harnessWithoutAForge(home, "ciRuns: false", "nativeBuild: " + NATIVE_BUILD).queueingValidationsByHand();
         build.stoppingTheCoreDuring(NATIVE_BUILD);
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"), "review");
+        validates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"));
         assertThatThrownBy(home::verifyTheQueuedValidations).isInstanceOf(ProgramFailure.class);
         assertThat(Thread.interrupted()).as("the stop interrupts the thread that runs the stage").isTrue();
         Path cutShort = home.home().pinnedWorktreeOf(new ValidationId(1));
         boolean keptForTheResume = cutShort.toFile().isDirectory();
         home = home.restarted().buildingWith(build).queueingValidationsByHand();
 
-        pipelineValidates(LAMP, committed(LAMP, "brass.txt", "HRN-3 Polish the brass"), "review");
+        validates(LAMP, committed(LAMP, "brass.txt", "HRN-3 Polish the brass"));
         home.verifyTheQueuedValidations();
-        reviewedWithoutFindingsPublishedAndShownReady(home);
+        reviewedWithoutFindings(home);
 
         assertThat(keptForTheResume).isTrue();
         assertThat(home.validations().of(LAMP)).extracting(Validation::outcome).containsExactly(ValidationOutcome.SUPERSEDED, ValidationOutcome.PASSED);
@@ -260,10 +237,10 @@ class ValidationsTest {
 
     @Test
     void leavesTheValidationRunningWithItsPinnedWorktreeWhenTheCoreStopsAfterItsLastExitIsRecorded() throws IOException {
-        WorkerFixtures.harnessWith(home, SHADOW, "ciRuns: false", "nativeBuild: " + NATIVE_BUILD).queueingValidationsByHand();
+        WorkerFixtures.harnessWithoutAForge(home, "ciRuns: false", "nativeBuild: " + NATIVE_BUILD).queueingValidationsByHand();
         build.stoppingTheCoreDuring(NATIVE_BUILD);
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"), "review");
+        validates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"));
         assertThatThrownBy(home::verifyTheQueuedValidations).isInstanceOf(ProgramFailure.class);
         assertThat(Thread.interrupted()).as("the stop interrupts the thread that runs the stage").isTrue();
         everyExitRecorded(LAMP);
@@ -279,7 +256,7 @@ class ValidationsTest {
         restarted.validationQueue().resumeTheUnfinished();
         restarted.verifyTheQueuedValidations();
         boolean keptForTheReview = pinned.toFile().isDirectory();
-        reviewedWithoutFindingsPublishedAndShownReady(restarted);
+        reviewedWithoutFindings(restarted);
 
         assertThat(stoppedWithTheCore).isTrue();
         assertThat(keptForTheReview).isTrue();
@@ -292,14 +269,14 @@ class ValidationsTest {
 
     @Test
     void runsTheVerifyCommandsOfTwoValidationsOneAfterTheOther() throws IOException, InterruptedException {
-        WorkerFixtures.harnessWith(home, SHADOW, "quickChecks: " + QUICK_CHECKS);
+        WorkerFixtures.harnessWithoutAForge(home, "quickChecks: " + QUICK_CHECKS);
         build.holdingTheFirstRun().expectingRuns(2);
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
         WorkerFixtures.dispatchedShip(home, BUOY.value(), "HRN-4");
 
-        pipelineValidates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"), "review");
+        validates(LAMP, committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp"));
         build.awaitTheHeldRun();
-        pipelineValidates(BUOY, committed(BUOY, "buoy.txt", "HRN-4 Paint the buoy"), "review");
+        validates(BUOY, committed(BUOY, "buoy.txt", "HRN-4 Paint the buoy"));
         build.releaseTheHeldRun();
         build.awaitTheExpectedRuns();
 
@@ -316,10 +293,8 @@ class ValidationsTest {
         return FixtureRepository.at(copyOf(task)).write(file, subject + "\n").commit(subject).head();
     }
 
-    private void pipelineValidates(TaskId task, String head, String step) {
-        home.pipeline().runs(home.dispatches().of(task).orElseThrow().branch(),
-                new PipelineRun("RUN-" + head.substring(0, 8), "running", step, false, head, null, false));
-        home.observePipelines().observe();
+    private void validates(TaskId task, String head) {
+        assertThat(home.startValidation().validateTheCopyOf(task, Actor.CORE).head()).isEqualTo(head);
     }
 
     private void requestStackedOn(TaskId task, String target, String head) {
@@ -337,17 +312,9 @@ class ValidationsTest {
         home.validations().save(validation.withStage(verify));
     }
 
-    private static void reviewedWithoutFindingsPublishedAndShownReady(TestHome reviewing) {
+    private static void reviewedWithoutFindings(TestHome reviewing) {
         Reviewer reviewer = reviewing.reviewerLaunches().launchTheNextInTurn().orElseThrow();
         reviewing.reportReview().report(reviewer.validation(), "{\"findings\": []}");
-        reviewing.publishStage().publishTheValidatedHeads();
-        Validation published = reviewing.validations().get(reviewer.validation());
-        RegisteredForge forge = reviewing.registry().entryOf(HARNESS).requireForge();
-        MergeRequestView request = reviewing.forge().opensADraft(forge, BranchName.parse("feature/HRN-3"), new BaseBranch("main"), published.head());
-        reviewing.forge().showsTheChecksOf(request.address(), HeadChecks.PASSED);
-        reviewing.forge().showsTheMergeabilityOf(request.address(), Mergeability.MERGEABLE);
-        reviewing.followMerges().followTheRequestOf(published.task());
-        reviewing.checksStage().readThePublishedRequests();
     }
 
     private Validation onlyValidationOf(TaskId task) {

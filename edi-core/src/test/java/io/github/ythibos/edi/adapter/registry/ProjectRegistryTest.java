@@ -16,7 +16,6 @@ import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
-import io.github.ythibos.edi.domain.delivery.PipelineStep;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.project.Project;
 import io.github.ythibos.edi.domain.project.ProjectKey;
@@ -145,16 +144,22 @@ class ProjectRegistryTest {
     }
 
     @Test
-    void skipsThePipelinesRebaseForEveryProjectAndItsCiForAProjectWhoseCiDoesNotRun() throws IOException {
+    void acceptsEdisValidationAndRefusesAnyOtherWithTheLineToChange() throws IOException {
         register("""
                 projects:
                   - name: service
+                    validation: edi
+                  - name: tool
                   - name: harness
-                    ciRuns: false
+                    validation: shadow
                 """);
+        String refusal = "harness names validation: shadow in the project registry, and every project is validated by edi validate;"
+                + " change that line to validation: edi.";
 
-        assertThat(registry().entryOf(new ProjectName("service")).skippedPipelineSteps()).containsExactly(PipelineStep.REBASE);
-        assertThat(registry().entryOf(new ProjectName("harness")).skippedPipelineSteps()).containsExactly(PipelineStep.REBASE, PipelineStep.CI);
+        assertThat(registry().entryOf(new ProjectName("service")).project().name()).isEqualTo(new ProjectName("service"));
+        assertThat(registry().entryOf(new ProjectName("tool")).project().name()).isEqualTo(new ProjectName("tool"));
+        assertThatThrownBy(() -> registry().entries()).isInstanceOf(Refusal.class).hasMessage(refusal);
+        assertThatThrownBy(() -> registry().requireEveryProjectValidatedByEdi()).isInstanceOf(Refusal.class).hasMessage(refusal);
     }
 
     @Test

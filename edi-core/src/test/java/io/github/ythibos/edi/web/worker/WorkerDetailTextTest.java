@@ -9,7 +9,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.application.worker.WorkerDetail;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
@@ -28,6 +27,7 @@ import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.domain.worker.WorkerLaunch;
 import io.github.ythibos.edi.domain.worker.WorkerWindow;
 import io.github.ythibos.edi.web.PresenterFixtures;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 
 class WorkerDetailTextTest {
 
@@ -38,18 +38,18 @@ class WorkerDetailTextTest {
     private final WorkerDetailText text = new WorkerDetailText(PresenterFixtures.healthWords(), PresenterFixtures.moments());
 
     @Test
-    void showsAWorkingWorkersWholeLastStatusAndItsPipeline() {
+    void showsAWorkingWorkersWholeLastStatusAndItsValidation() {
         Worker working = launched().promptSubmitted(AT.plusSeconds(60))
                 .reported(new StatusReport(StatusState.WORKING, null, null, "Fitting the lamp.\nThe bracket comes next."), AT.plusSeconds(120));
 
-        assertThat(text.text(new WorkerDetail(working, List.of(), new PipelineRun("run-7", "running", "review", false, "abc1234", null, false)))).isEqualTo("""
+        assertThat(text.text(new WorkerDetail(working, List.of(), ValidationFixtures.reviewing(LAMP, 7, "abc1234")))).isEqualTo("""
                 fit-lamp#1, implementation, on claude-opus-5-5 at high
                 State: busy since 2026-10-15 09:31 UTC.
                 Last status, 2026-10-15 09:32 UTC: working
                   the worker's words: "Fitting the lamp.
                   The bracket comes next."
                 Steers (0)
-                Pipeline: run run-7 at its review step, running.
+                Validation 7 is still at work in its Verify and Review stages.
                 """);
     }
 
@@ -97,14 +97,14 @@ class WorkerDetailTextTest {
                 .reported(new StatusReport(StatusState.DONE, null, null, "The lamp is fitted."), AT.plusSeconds(120))
                 .turnEnded(AT.plusSeconds(150));
 
-        assertThat(text.text(new WorkerDetail(finished, List.of(), new PipelineRun("run-8", "passed", null, false, "abc1234", null, false)))).isEqualTo("""
+        assertThat(text.text(new WorkerDetail(finished, List.of(), ValidationFixtures.passed(LAMP, 8, "abc1234")))).isEqualTo("""
                 fit-lamp#1, implementation, on claude-opus-5-5 at high
                 State: idle since 2026-10-15 09:32 UTC.
                 Done check: accepted.
                 Last status, 2026-10-15 09:32 UTC: done
                   the worker's words: "The lamp is fitted."
                 Steers (0)
-                Pipeline: run run-8, passed.
+                Validation 8 passed at abc1234.
                 """);
     }
 

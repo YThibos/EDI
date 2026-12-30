@@ -33,7 +33,7 @@ import io.github.ythibos.edi.domain.task.StageTrigger.RequestMerged;
 
 class StageTransitionsTest {
 
-    private static final Optional<String> NOT_PASSED = Optional.of("its latest pipeline run has not passed");
+    private static final Optional<String> NOT_PASSED = Optional.of("its validation is still running");
 
     private static final TaskId LAMP = new TaskId("fit-the-lamp");
     private static final StageTransitions SHIP = new StageTransitions(LAMP, TaskKind.SHIP);
@@ -145,7 +145,7 @@ class StageTransitionsTest {
         @Test
         void refusesADraftWhoseRunHasNotPassedAtAnotherHead() {
             assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, new ForgeObserved(true, NOT_PASSED, false, false, false))).isInstanceOf(Refusal.class)
-                    .hasMessage("fit-the-lamp stays delivered: its request is a draft; its latest pipeline run has not passed;"
+                    .hasMessage("fit-the-lamp stays delivered: its request is a draft; its validation is still running;"
                             + " its request's head is not the delivered head.");
         }
 
@@ -434,16 +434,16 @@ class StageTransitionsTest {
         }
 
         @Test
-        void aRequestIsNotReadyWhileItsPipelineRuns() {
+        void aRequestIsNotReadyWhileItsValidationRuns() {
             ForgeObserved stillRunning = new ForgeObserved(true, NOT_PASSED, false, true, false);
 
             assertThatThrownBy(() -> SHIP.move(TaskStage.DELIVERED, stillRunning)).isInstanceOf(Refusal.class)
-                    .hasMessageContaining("its latest pipeline run has not passed");
+                    .hasMessageContaining("its validation is still running");
 
             TaskStage ready = SHIP.move(TaskStage.DELIVERED, readyOnTheForge()).to();
 
             assertThat(ready).isEqualTo(TaskStage.READY);
-            assertThat(SHIP.move(ready, new Change(ChangeCause.PIPELINE_RUN_STARTED)).to()).isEqualTo(TaskStage.CHANGING);
+            assertThat(SHIP.move(ready, new Change(ChangeCause.HEAD_VALIDATED_AGAIN)).to()).isEqualTo(TaskStage.CHANGING);
         }
     }
 
