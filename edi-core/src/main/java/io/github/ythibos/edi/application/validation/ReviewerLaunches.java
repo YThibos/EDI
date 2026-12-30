@@ -194,9 +194,6 @@ public class ReviewerLaunches {
     }
 
     private List<KeyedFinding> answersToJudgeBefore(Validation validation) {
-        if (!validation.isOfRecord()) {
-            return List.of();
-        }
         return transaction.execute(_ -> ReviewHistory.before(validation.id(), validations.of(validation.task()))).answersToJudge();
     }
 

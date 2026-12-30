@@ -63,6 +63,18 @@ public class ProjectRegistry {
         }
     }
 
+    public void requireEveryReadableProjectValidatedByEdi() {
+        readableProjects().forEach(RegisteredProject::requireValidationByEdi);
+    }
+
+    private List<RegisteredProject> readableProjects() {
+        try {
+            return registeredProjects().projects();
+        } catch (JacksonException | UnreadableRegistry unreadable) {
+            return List.of();
+        }
+    }
+
     public ProjectEntry entryOf(ProjectName name) {
         RegisteredProject registered = registeredProject(name);
         try {

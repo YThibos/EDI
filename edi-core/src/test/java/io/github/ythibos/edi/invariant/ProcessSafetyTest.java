@@ -54,7 +54,7 @@ class ProcessSafetyTest {
     private Worker worker;
 
     private void prepareAWorker() throws IOException {
-        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
     }
 

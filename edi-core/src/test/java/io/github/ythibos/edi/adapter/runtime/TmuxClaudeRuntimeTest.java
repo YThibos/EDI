@@ -54,7 +54,8 @@ class TmuxClaudeRuntimeTest {
             printf '%s\\n' "$EDI_ROLE $EDI_TASK_ID $EDI_WORKER $EDI_TOKEN_FILE ${CLAUDECODE:-no-parent-session}" > "$record.environment"
             printf '%s\\n' "${CLAUDE_CONFIG_DIR-unset}" > "$EDI_HOME/$EDI_TASK_ID.config-directory"
             git config --get safe.bareRepository > "$record.safe-bare-repository"
-            for word in "$@"; do printf '%s\\0' "$word"; done > "$record.arguments"
+            for word in "$@"; do printf '%s\\0' "$word"; done > "$record.arguments.part"
+            mv "$record.arguments.part" "$record.arguments"
             exec sleep 30
             """;
     private static final String RECORDING_MISE = """

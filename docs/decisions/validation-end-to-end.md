@@ -5,7 +5,7 @@
 ## Context
 
 The Verify stage runs a project's checks ([validations](validations.md)), and the reviewer reads the change without running it ([validation-reviewer](validation-reviewer.md)), so neither starts the project and uses it as its user would.
-no-mistakes did that in its test step, and the captain chose to keep it for projects that opt in (Q3 A), in an item of its own where the choice of what the session may run is made (D174 C).
+The captain chose to have a session do that for projects that opt in (Q3 A), in an item of its own where the choice of what the session may run is made (D174 C).
 A session that runs a change's own code starts programs, writes files and opens ports, which the reviewer's allowlist of reading programs refuses, while a worker's guard lets a worker commit, push its branch and call the forge and `edi`.
 
 ## Decision
@@ -67,3 +67,4 @@ When workers run as a user of their own ([worker-user](worker-user.md)), when a 
 
 - 07/12/2026: the end-to-end session moved out of the cut-over into an item of its own (D174 C, EDI-149).
 - 30/12/2026: the captain chose a worker's tools and guard plus the refusals over an allowlist per project (D222 A), and the session landed behind `endToEnd` (EDI-380).
+- 30/12/2026: the validation tool whose test step ran the project was removed, so the context names only the captain's choice (EDI-350).

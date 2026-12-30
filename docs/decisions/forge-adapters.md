@@ -44,7 +44,6 @@ Validating the host and the account where they are read, and quoting them where 
 - Good: AT-03b runs every adapter operation against recording stand-ins and finds no merge, push or force argument, and AT-43 refuses a copy or a clone whose origin points elsewhere.
 - Bad: every GitHub call costs one extra local `gh auth token`, a new forge feature means a reviewed allow-list entry, and a project behind a mirror registers the mirror as its forge.
 - Bad: a host written as an IPv6 literal, or with characters outside a DNS name, is refused, and the snippet's safety rests on that validation, which a test pins; anyone who can write the registry runs as the captain's own user and can reach the shell in other ways, which this does not contain.
-- Bad: no-mistakes' own pushes do not use this binding ([docs/verification/no-mistakes.md](../verification/no-mistakes.md)); EDI's own Publish stage does.
 - Bad: the rollup does not name the event that started a run, so keying a GitHub check by its workflow run errs towards holding: a new run of a job that the same event started on the same head, such as after a pull request is closed and reopened, leaves the old run's failure in place, and the request reads as changing until the failed jobs are re-run or a new head is pushed.
 
 ## When to revisit
@@ -64,3 +63,4 @@ When a third forge is registered, `glab` supports several accounts per host, a p
 - 18/11/2026: a listed open GitLab request is read through its view, so recording it no longer drops the checks a view read (EDI-265).
 - 04/12/2026: the allow-list gains `gh pr edit` and `glab mr update` for the Publish stage, which pushes from the registered clone, on GitHub on the bound account and on GitLab once `glab`'s login is the bound account, so the publication targets are checked for the clone too (EDI-147).
 - 07/12/2026: a view reads the request's mergeability, and the allow-list gains `gh pr ready`, with `glab mr update --ready`, for the ready mark of the Checks stage; AT-03b exercises it and still finds no merge argument ([validation-checks](validation-checks.md), EDI-148).
+- 29/12/2026: with no-mistakes removed, every push of a delivery goes through EDI's Publish stage on the bound account (EDI-350).

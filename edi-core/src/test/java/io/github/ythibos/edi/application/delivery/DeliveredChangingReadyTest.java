@@ -32,13 +32,15 @@ import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.task.ChangeCause;
 import io.github.ythibos.edi.domain.task.StageReached;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
-import io.github.ythibos.edi.domain.validation.PipelineRun;
+import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
 @Tag("adapter")
@@ -57,23 +59,23 @@ class DeliveredChangingReadyTest {
     }
 
     @Test
-    void aSteerToADeliveredTaskChangesItAndItsNextDoneWaitsForTheSteerAndTheRunItStarted() throws IOException {
+    void aSteerToADeliveredTaskChangesItAndItsNextDoneWaitsForTheSteerAndTheValidationItStarted() throws IOException {
         Request lamp = readyRequest();
 
         steer("Fit the brass cap as well.");
         TaskStage steered = stage();
         String cap = lamp.copy().write("cap.txt", "brass\n").commit("HRN-3 Fit the cap").head();
         home.forge().movesTheHeadOf(lamp.address(), cap);
-        runs(new PipelineRun("02RUN", "running", "review", false, cap, lamp.address().url(), false), lamp);
+        validates(ValidationFixtures.reviewing(LAMP, nextValidation(), cap));
 
         assertThatThrownBy(() -> done(lamp)).isInstanceOf(Refusal.class)
                 .hasMessageContaining("message 1 waits unacknowledged")
-                .hasMessageContaining("its pipeline run is still running")
+                .hasMessageContaining("its validation is still running")
                 .hasMessageContaining("edi inbox ack 1");
         home.workerInbox().acknowledge(lamp.worker().id(), 1);
         assertThatThrownBy(() -> done(lamp)).isInstanceOf(Refusal.class).hasMessageNotContaining("message 1")
-                .hasMessageContaining("its pipeline run is still running");
-        runs(new PipelineRun("02RUN", "running", "ci", false, cap, lamp.address().url(), true), lamp);
+                .hasMessageContaining("its validation is still running");
+        validates(ValidationFixtures.passed(LAMP, nextValidation(), cap));
         done(lamp);
 
         assertThat(steered).isEqualTo(TaskStage.CHANGING);
@@ -88,7 +90,7 @@ class DeliveredChangingReadyTest {
     @Test
     void aDoneIsRefusedWhileItsRequestConflictsOrItsChecksFailAndADraftIsDeliveredOnceTheyHold() throws IOException {
         Request lamp = draftRequest();
-        runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), true), lamp);
+        validates(ValidationFixtures.passed(LAMP, nextValidation(), lamp.head()));
         home.forge().showsTheChecksOf(lamp.address(), HeadChecks.FAILED);
         home.forge().showsTheMergeabilityOf(lamp.address(), Mergeability.CONFLICTING);
 
@@ -107,8 +109,8 @@ class DeliveredChangingReadyTest {
     void aSteerStoredWhileTheDonesClaimsAreGatheredKeepsTheTaskOutOfDelivered() throws IOException {
         Request lamp = draftRequest();
         home.forge().marksReady(lamp.address());
-        runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), true), lamp);
-        home.pipeline().duringTheNextRead(() -> steer("Fit the brass cap as well."));
+        validates(ValidationFixtures.passed(LAMP, nextValidation(), lamp.head()));
+        home.forge().duringTheNextView(() -> steer("Fit the brass cap as well."));
 
         assertThatThrownBy(() -> done(lamp)).isInstanceOf(Refusal.class).hasMessageContaining("message 1 waits unacknowledged");
         assertThat(stage()).isEqualTo(TaskStage.WORKING);
@@ -123,7 +125,7 @@ class DeliveredChangingReadyTest {
         String fix = lamp.copy().write("lamp.txt", "brass, fixed\n").commit("HRN-3 Fix the lamp").head();
         home.forge().movesTheHeadOf(lamp.address(), fix);
         home.followMerges().watchTheOpenDrafts();
-        runs(new PipelineRun("02RUN", "running", "ci", false, fix, lamp.address().url(), true), lamp);
+        validates(ValidationFixtures.passed(LAMP, nextValidation(), fix));
         home.followMerges().watchTheOpenDrafts();
         String whyChanging = whyChanging();
         List<InboxMessage> told = home.workerInbox().read(lamp.worker().id());
@@ -208,7 +210,8 @@ class DeliveredChangingReadyTest {
     void aWatchThatReadTheRequestBeforeTheDoneKeepsTheDeliveredHeadTheDoneSet() throws IOException {
         Request lamp = draftRequest();
         home.forge().marksReady(lamp.address());
-        runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), true), lamp);
+        validates(ValidationFixtures.passed(LAMP, nextValidation(), lamp.head()));
+        home.followMerges().followTheRequestOf(LAMP);
         home.forge().duringTheNextView(() -> done(lamp));
 
         home.followMerges().watchTheOpenDrafts();
@@ -223,7 +226,7 @@ class DeliveredChangingReadyTest {
         String fix = lamp.copy().write("lamp.txt", "brass, fixed\n").commit("HRN-3 Fix the lamp").head();
         home.forge().movesTheHeadOf(lamp.address(), fix);
         home.followMerges().watchTheOpenDrafts();
-        runs(new PipelineRun("02RUN", "running", "ci", false, fix, lamp.address().url(), true), lamp);
+        validates(ValidationFixtures.passed(LAMP, nextValidation(), fix));
         home.workerInbox().acknowledge(lamp.worker().id(), 1);
         ClaimedDone claimed = home.doneClaims().claimsOf(lamp.worker().id());
 
@@ -239,7 +242,7 @@ class DeliveredChangingReadyTest {
     @Test
     void aReDoneOfADeliveredTaskAfterAPushTheWatchHasNotSeenTakesTheNewHeadWithoutASteer() throws IOException {
         Request lamp = draftRequest();
-        runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), true), lamp);
+        validates(ValidationFixtures.passed(LAMP, nextValidation(), lamp.head()));
         done(lamp);
         String fix = lamp.copy().write("lamp.txt", "brass, fixed\n").commit("HRN-3 Fix the lamp").head();
         home.forge().movesTheHeadOf(lamp.address(), fix);
@@ -279,18 +282,18 @@ class DeliveredChangingReadyTest {
     }
 
     @Test
-    void aDeliveredRequestIsReadyOnlyOnceItsRunHasPassedOutOfDraftAndChangesWhenANewRunStarts() throws IOException {
+    void aDeliveredRequestIsReadyOnlyOnceItsValidationHasPassedOutOfDraftAndChangesWhenANewValidationStarts() throws IOException {
         Request lamp = draftRequest();
-        runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), true), lamp);
+        validates(ValidationFixtures.passed(LAMP, nextValidation(), lamp.head()));
         done(lamp);
         FleetSnapshot delivered = home.fleetSnapshot().snapshot();
 
-        runs(new PipelineRun("01RUN", "completed", null, false, lamp.head(), lamp.address().url(), true), lamp);
+        validates(ValidationFixtures.passed(LAMP, nextValidation(), lamp.head()));
         TaskStage passed = stage();
         home.forge().marksReady(lamp.address());
         home.followMerges().watchTheOpenDrafts();
         FleetSnapshot ready = home.fleetSnapshot().snapshot();
-        runs(new PipelineRun("02RUN", "running", "review", false, lamp.head(), lamp.address().url(), false), lamp);
+        validates(ValidationFixtures.reviewing(LAMP, nextValidation(), lamp.head()));
         FleetSnapshot changing = home.fleetSnapshot().snapshot();
 
         assertThat(delivered.waiting().reviews()).isEmpty();
@@ -301,16 +304,15 @@ class DeliveredChangingReadyTest {
         assertThat(stage()).isEqualTo(TaskStage.CHANGING);
         assertThat(changing.waiting().reviews()).isEmpty();
         assertThat(changing.changing()).extracting(ChangingRequest::whyChanging)
-                .containsExactly("a pipeline run started; its pipeline is still at work in its review step; steer 1 not acknowledged");
+                .containsExactly("its head is validated again; its validation is still at work in its Verify and Review stages");
     }
 
     @Test
-    void aRequestThePipelineOnlyWatchesOnceItIsCiReadyStaysReadyThroughEveryWatch() throws IOException {
+    void aReadyRequestWhoseChecksPassedStaysReadyThroughEveryWatch() throws IOException {
         Request lamp = readyRequest();
         home.forge().showsTheChecksOf(lamp.address(), HeadChecks.PASSED);
 
         home.clock().advance(Duration.ofHours(1));
-        home.observePipelines().observe();
         home.followMerges().watchTheOpenDrafts();
         FleetSnapshot watched = home.fleetSnapshot().snapshot();
 
@@ -322,23 +324,15 @@ class DeliveredChangingReadyTest {
     @Test
     void aNewCommitOnTheRequestAfterItsDoneChangesIt() throws IOException {
         Request lamp = readyRequest();
+        String validated = lamp.head();
 
         String fix = lamp.copy().write("lamp.txt", "brass, fixed\n").commit("HRN-3 Fix the lamp").head();
         home.forge().movesTheHeadOf(lamp.address(), fix);
         home.followMerges().watchTheOpenDrafts();
 
         assertThat(stage()).isEqualTo(TaskStage.CHANGING);
-        assertThat(whyChanging()).isEqualTo("its request's head moved; steer 1 not acknowledged");
-    }
-
-    @Test
-    void aFixRoundOfThePipelineTakesTheRequestOutOfReady() throws IOException {
-        Request lamp = readyRequest();
-
-        runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), false), lamp);
-
-        assertThat(stage()).isEqualTo(TaskStage.DELIVERED);
-        assertThat(whyChanging()).isEqualTo("its checks are not green yet");
+        assertThat(whyChanging()).isEqualTo("its request's head moved; its validation passed at " + validated
+                + ", not at its request's head; steer 1 not acknowledged");
     }
 
     @Test
@@ -401,7 +395,7 @@ class DeliveredChangingReadyTest {
     private Request readyRequest() throws IOException {
         Request lamp = draftRequest();
         home.forge().marksReady(lamp.address());
-        runs(new PipelineRun("01RUN", "running", "ci", false, lamp.head(), lamp.address().url(), true), lamp);
+        validates(ValidationFixtures.passed(LAMP, nextValidation(), lamp.head()));
         done(lamp);
         assertThat(stage()).isEqualTo(TaskStage.READY);
         return lamp;
@@ -422,9 +416,16 @@ class DeliveredChangingReadyTest {
         return new Request(dispatched, copy, worker, WorkerFixtures.opensTheDraftOf(home, worker).address());
     }
 
-    private void runs(PipelineRun run, Request lamp) {
-        home.pipeline().runs(lamp.dispatched().launched().branch(), run);
-        home.observePipelines().observe();
+    private void validates(Validation validation) {
+        home.validations().save(validation);
+        if (validation.isRunning()) {
+            home.inOneTransaction(() -> home.handoverStages().changed(LAMP, ChangeCause.HEAD_VALIDATED_AGAIN, Actor.CORE, home.clock().now()));
+        }
+        home.requestStages().observed(LAMP);
+    }
+
+    private long nextValidation() {
+        return home.validations().nextId().value();
     }
 
     private Worker done(Request lamp) {

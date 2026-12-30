@@ -115,6 +115,6 @@ public class WorkerDetailText implements TextPresenter<WorkerDetail> {
     }
 
     private static String runOfRecordOf(RunOfRecord run) {
-        return run == null ? "Pipeline: no run yet." : run.inTheWorkerDetail();
+        return run == null ? "No validation has run yet." : run.inTheWorkerDetail();
     }
 }

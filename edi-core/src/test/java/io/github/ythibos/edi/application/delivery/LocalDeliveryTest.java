@@ -41,6 +41,7 @@ class LocalDeliveryTest {
         home.registering("""
                 projects:
                   - name: harness
+                    validation: edi
                     tracker: { kind: edi, projectKey: HRN }
                     base: main
                     captainCheckout: %s

@@ -1,12 +1,9 @@
 package io.github.ythibos.edi.web.validation;
 
-import java.util.List;
-
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.validation.TaskValidations;
 import io.github.ythibos.edi.application.validation.TaskValidations.Reading;
-import io.github.ythibos.edi.domain.delivery.PipelineFinding;
 import io.github.ythibos.edi.domain.validation.CommandEvidence;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.validation.Finding;
@@ -14,6 +11,7 @@ import io.github.ythibos.edi.domain.validation.KeyedFinding;
 import io.github.ythibos.edi.domain.validation.Publication;
 import io.github.ythibos.edi.domain.validation.ReviewScope;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.ShadowValidation;
 import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
@@ -41,23 +39,27 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
 
     @Override
     public String text(TaskValidations validations) {
-        Table table = new Table(INDENT).line(validations.task() + ": " + Words.quantity(validations.validations().size(), "validation"));
+        Table table = new Table(INDENT).line(validations.task() + ": "
+                + Words.quantity(validations.inShadow().size() + validations.validations().size(), "validation"));
+        validations.inShadow().forEach(shadow -> shadowOf(shadow, table));
         validations.validations().forEach(reading -> readingOf(reading, table));
         return table.text();
+    }
+
+    private static void shadowOf(ShadowValidation shadow, Table table) {
+        table.line("").line("Validation " + shadow.id().value() + " at " + shadow.head() + ", in shadow: " + shadow.outcomeInWords());
     }
 
     private void readingOf(Reading reading, Table table) {
         validationOf(reading.validation(), table);
         reading.reviewer().ifPresent(reviewer -> table.line("  " + reviewerOf(reviewer)));
         reading.endToEnd().ifPresent(session -> table.line("  " + endToEndSessionOf(session)));
-        reading.pipelineFindings().ifPresent(findings -> pipelineReviewOf(findings, table));
         reading.publication().ifPresent(publication -> publicationOf(publication, table));
     }
 
     private void validationOf(Validation validation, Table table) {
         table.line("")
-                .line("Validation " + validation.id().value() + " at " + validation.head() + ", " + validation.role().words() + ": "
-                        + validation.outcome().words())
+                .line("Validation " + validation.id().value() + " at " + validation.head() + ": " + validation.outcome().words())
                 .line("  Against " + validation.target() + " from " + validation.baseCommit() + ", started " + moments.minute(validation.started()));
         validation.stage(StageName.REVIEW).ifPresent(_ -> roundOf(validation, table));
         validation.stages().forEach(stage -> stageOf(validation, stage, table));
@@ -128,19 +130,9 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
         return ", parked on its " + reviewer.limitPark().limit().name() + " until " + moments.minute(reviewer.limitPark().limit().resetsAt());
     }
 
-    private static void pipelineReviewOf(List<PipelineFinding> findings, Table table) {
-        table.line("  No-mistakes' review at this head: " + Words.quantity(findings.size(), "finding"));
-        findings.forEach(finding -> table.line(INDENT + pipelineFindingOf(finding)));
-    }
-
-    private static String pipelineFindingOf(PipelineFinding finding) {
-        return finding.severity() + ", " + finding.action() + ": " + finding.place().map(place -> place + " ").orElse("") + finding.description();
-    }
-
     private static void publicationOf(Publication publication, Table table) {
         publication.head().ifPresent(head -> table.line("  Published " + head));
         requestTextOf("Request text composed", publication.composed(), table);
-        publication.postedBeside().ifPresent(posted -> requestTextOf("Request text no-mistakes posted", posted, table));
     }
 
     private static void requestTextOf(String heading, RequestText text, Table table) {

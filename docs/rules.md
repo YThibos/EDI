@@ -68,7 +68,6 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `dispatch.research-first` | `ResearchBeforeImplementation` | Implementation after research waits for the research's written plan. |
 | `dispatch.craft-rules` | `GatherBriefFacts` | A project that follows the craft rules gets them in every brief. |
 | `dispatch.brief-length` | `BriefLength` | A brief stays within its line budget. |
-| `dispatch.validation-service-proxy` | `ValidationServiceProxyGuard` | A ship is dispatched only while the validation service runs with the proxy settings of this machine. |
 | `dispatch.clone-current` | `CloneRefreshes` | Follow-up work starts from a clone that holds the merge it follows. |
 | `worker.live` | `Worker`, `WorkerLookup` | A command reaches only a known worker that is not retired. |
 | `worker.one-worker-per-task` | `DispatchTask`, `WorkerPlaces` | One worker serves a task at a time. |
@@ -85,7 +84,6 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `delivery.done-claims` | `DoneClaims` | A done is accepted only once its inbox is read, its copy exists and its claims hold. |
 | `delivery.draft-review-only` | `DeliverDraft` | edi deliver opens drafts only for ships delivered for draft review. |
 | `delivery.delivered-from-the-copy` | `DeliverDraft` | A delivery comes from an isolated copy that still exists. |
-| `delivery.validated-by-edi` | `StartValidation` | edi validate runs only on a project validated of record or in shadow, never on one no-mistakes validates. |
 | `delivery.validation-lineage` | `StartValidation` | A validation runs on a head that shares history with its target branch and keeps every commit the validation before it on its task validated. |
 | `delivery.review-report` | `ReportReview`, `ReviewReport` | A review or an end-to-end run is reported once, by its own session while it runs, as findings that each name a severity, a description and an action. |
 | `delivery.validation-answer` | `AnswerFindings`, `Finding`, `FindingAnswer`, `StartValidation`, `Validation`, `ValidationStage` | A finding of a validation of record is answered once by its task's worker, as fixed after a commit on top or dismissed with a reason, never an ask-captain finding dismissed, and the next validation starts only once every fix finding is answered. |
@@ -122,7 +120,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `memory.budget` | `DailyMemoryCheck`, `MemoryController` | The memory loaded at start stays within its token budget, with no heading twice. |
 | `memory.anchor-budget` | `PrimaryPrompt` | The primary's anchor and its personal addendum stay within 10,000 bytes (I-35). |
 | `core.stop-with-workers` | `StopTheCore` | The core stays up while workers run, unless the captain's word stops them too. |
-| `core.configuration-valid` | `InvalidConfiguration`, `PipelineConfiguration`, `ProjectEntry` | The home's configuration files are readable and complete. |
+| `core.configuration-valid` | `InvalidConfiguration`, `ProjectEntry`, `RegisteredProject` | The home's configuration files are readable and complete. |
 | `core.forge-account` | `GitLabForge` | A forge is reached only under the account its repository is bound to. |
 | `core.flight-recording` | `FlightRecording` | A flight recording is written out only by a core that keeps one. |
 | `recovery.outage-list` | `DropFromOutage`, `RecoverFromOutage` | A worker lost in an outage is relaunched or dropped only from the outage list, once its limit has reset. |

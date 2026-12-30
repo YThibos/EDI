@@ -37,8 +37,8 @@ import io.github.ythibos.edi.domain.task.StageReached;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.ShadowValidation;
 import io.github.ythibos.edi.domain.validation.Validation;
-import io.github.ythibos.edi.domain.validation.ValidationRole;
 import io.github.ythibos.edi.domain.worker.DoneCheck;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.FixtureRepository;
@@ -46,6 +46,7 @@ import io.github.ythibos.edi.testing.ManualClock;
 import io.github.ythibos.edi.testing.RecordingProjectBuild;
 import io.github.ythibos.edi.testing.StandInGitServer;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 import io.github.ythibos.edi.web.PresenterFixtures;
 import io.github.ythibos.edi.web.console.ConsoleSitrep;
@@ -86,7 +87,7 @@ class ValidationOfRecordStagesTest {
 
     @Test
     void aValidationOfRecordStartedOnAReadyTaskMovesItToChangingNamingWhatMovesAndRefusesTheDoneWhileItRuns() throws IOException {
-        projectValidatedBy("edi");
+        projectOnTheStandInForge();
         validatedPublishedAndReady(committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
         TaskStage before = stage();
         committed("brass.txt", "polished\n", "HRN-3 Polish the brass");
@@ -94,7 +95,6 @@ class ValidationOfRecordStagesTest {
         Validation again = home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
 
         assertThat(before).isEqualTo(TaskStage.READY);
-        assertThat(again.role()).isEqualTo(ValidationRole.RECORD);
         assertThat(stage()).isEqualTo(TaskStage.CHANGING);
         assertThat(home.fleetSnapshot().snapshot().changing()).extracting(ChangingRequest::whyChanging)
                 .containsExactly("its head is validated again; its validation is still at work in its Review and Verify stages");
@@ -105,7 +105,7 @@ class ValidationOfRecordStagesTest {
 
     @Test
     void aDoneBeforeAnyValidationOfRecordIsHeldUntilEdiValidatePassesAndNamesNeitherThePipelineNorEdiDeliver() throws IOException {
-        projectValidatedBy("edi");
+        projectOnTheStandInForge();
         committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
 
@@ -119,45 +119,8 @@ class ValidationOfRecordStagesTest {
     }
 
     @Test
-    void aTaskDeliveredBeforeTheCutOverIsNotReadyForReviewUntilAValidationOfRecordPasses() throws IOException {
-        projectValidatedBy("no-mistakes");
-        String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
-        Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
-        MergeRequestView request = home.forge().opensADraft(home.registry().entryOf(HARNESS).requireForge(), BRANCH, new BaseBranch("main"), head);
-        home.forge().pushed(BRANCH, head);
-        reportedDone(request.address());
-        projectValidatedBy("edi");
-
-        home.forge().marksReady(request.address());
-        checksPassOn(request.address());
-
-        assertThat(stage()).isEqualTo(TaskStage.DELIVERED);
-    }
-
-    @Test
-    void aReadyTaskWhoseProjectMovesToEdiIsNoLongerReadyAndSaysNoValidationOfItsHeadHasPassed() throws IOException {
-        projectValidatedBy("no-mistakes");
-        String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
-        Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
-        MergeRequestView request = home.forge().opensADraft(home.registry().entryOf(HARNESS).requireForge(), BRANCH, new BaseBranch("main"), head);
-        home.forge().pushed(BRANCH, head);
-        reportedDone(request.address());
-        home.forge().marksReady(request.address());
-        checksPassOn(request.address());
-        TaskStage readyThroughNoMistakes = stage();
-        projectValidatedBy("edi");
-
-        home.followMerges().watchTheOpenDrafts();
-
-        assertThat(readyThroughNoMistakes).isEqualTo(TaskStage.READY);
-        assertThat(stage()).isEqualTo(TaskStage.DELIVERED);
-        assertThat(home.events().stagesOf(LAMP)).last().extracting(StageReached::reason)
-                .isEqualTo("its request is no longer ready: no validation of its head has passed yet");
-    }
-
-    @Test
     void beforeAnyValidationOfRecordTheTaskTheWorkerAndTheHandoverSayNoneHasRunYet() throws IOException {
-        projectValidatedBy("edi");
+        projectOnTheStandInForge();
 
         String handover = handedOver();
 
@@ -168,7 +131,7 @@ class ValidationOfRecordStagesTest {
 
     @Test
     void whileItsValidationOfRecordRunsTheSitrepTheTaskTheWorkerAndTheHandoverNameItAndItsStagesAtWork() throws IOException {
-        projectValidatedBy("edi");
+        projectOnTheStandInForge();
         committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         Validation running = home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
         long number = running.id().value();
@@ -181,7 +144,7 @@ class ValidationOfRecordStagesTest {
 
     @Test
     void readsTheTaskReadyAgainOnlyOnceItsLatestValidationPassedAtThePublishedHead() throws IOException {
-        projectValidatedBy("edi");
+        projectOnTheStandInForge();
         validatedPublishedAndReady(committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
         String polished = committed("brass.txt", "polished\n", "HRN-3 Polish the brass");
         Validation again = home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
@@ -202,26 +165,28 @@ class ValidationOfRecordStagesTest {
     }
 
     @Test
-    void aShadowValidationMovesNoStageAndRefusesNoDone() throws IOException {
-        projectValidatedBy("shadow");
+    void aShadowValidationInTheStoreMovesNoStageAndRefusesNoDone() throws IOException {
+        projectOnTheStandInForge();
         String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
         MergeRequestView request = home.forge().opensADraft(home.registry().entryOf(HARNESS).requireForge(), BRANCH, new BaseBranch("main"), head);
         home.forge().pushed(BRANCH, head);
+        home.validations().save(ValidationFixtures.passed(LAMP, home.validations().nextId().value(), head));
         reportedDone(request.address());
 
-        Validation shadow = home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
+        Validation shadow = ValidationFixtures.reviewing(LAMP, home.validations().nextId().value(), head);
+        home.validations().save(shadow);
+        home.leaveInShadow(shadow);
         reportedDone(request.address());
 
-        assertThat(shadow.role()).isEqualTo(ValidationRole.SHADOW);
-        assertThat(home.validations().get(shadow.id()).isRunning()).isTrue();
+        assertThat(home.validations().inShadowOf(LAMP)).extracting(ShadowValidation::outcomeInWords).containsExactly("abandoned");
         assertThat(home.workers().get(worker.id()).orElseThrow().doneCheck()).isEqualTo(DoneCheck.ACCEPTED);
         assertThat(stage()).isEqualTo(TaskStage.DELIVERED);
         assertThat(home.deliveries().of(LAMP)).hasValueSatisfying(delivery -> assertThat(delivery.address()).isEqualTo(request.address()));
     }
 
-    private void projectValidatedBy(String validation) throws IOException {
-        WorkerFixtures.harnessOnTheForgeAt(home, forge.host(), "validation: " + validation, "quickChecks: ./mvnw -B -ntp test -Pfast")
+    private void projectOnTheStandInForge() throws IOException {
+        WorkerFixtures.harnessOnTheForgeAt(home, forge.host(), "quickChecks: ./mvnw -B -ntp test -Pfast")
                 .queueingValidationsByHand();
         FixtureRepository.at(home.registry().entryOf(HARNESS).projectClone()).run("remote", "set-url", "--push", "origin", forge.url());
     }

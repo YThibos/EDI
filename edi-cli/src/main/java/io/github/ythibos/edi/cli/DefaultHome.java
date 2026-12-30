@@ -28,9 +28,6 @@ record DefaultHome(Path userHome, Path workingDirectory) {
         if (copiesOf(home).filter(realPathOf(workingDirectory)::startsWith).isPresent()) {
             return Optional.of("it runs inside a worker's isolated copy, " + workingDirectory);
         }
-        if (workingDirectory.startsWith(validationHome())) {
-            return Optional.of("it runs in a validation's working directory, " + workingDirectory);
-        }
         return testRunnerMarkIn(environment).map(mark -> "it runs under a test runner, which sets " + mark);
     }
 
@@ -45,10 +42,6 @@ record DefaultHome(Path userHome, Path workingDirectory) {
         } catch (IOException absent) {
             return path.toAbsolutePath().normalize();
         }
-    }
-
-    private Path validationHome() {
-        return userHome.resolve(".no-mistakes");
     }
 
     private static Optional<String> testRunnerMarkIn(Map<String, String> environment) {

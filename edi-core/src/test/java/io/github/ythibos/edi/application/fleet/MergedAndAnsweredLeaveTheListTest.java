@@ -43,6 +43,7 @@ import io.github.ythibos.edi.testing.BoardRounds;
 import io.github.ythibos.edi.testing.Handovers;
 import io.github.ythibos.edi.testing.Intakes;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
 @Tag("adapter")
@@ -163,6 +164,7 @@ class MergedAndAnsweredLeaveTheListTest {
         Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3");
         Worker worker = WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
         home.deliveries().save(Delivery.of(lamp.id(), request(MergeRequestState.OPEN), MAIN, TestHome.START));
+        home.validations().save(ValidationFixtures.passed(lamp.id(), home.validations().nextId().value(), "abc123"));
         home.workers().update(worker.reported(new StatusReport(StatusState.DONE, null, null, "The lamp is fitted."), TestHome.START));
         Handovers.delivered(home, worker.id());
         return lamp;

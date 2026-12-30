@@ -94,6 +94,7 @@ class WorkKeysAtIntakeTest {
         TestHome beacon = TestHome.in(directory.resolve("beacon")).on(MachineFixture.LAPTOP).registering("""
                 projects:
                   - name: beacon
+                    validation: edi
                     tracker: { kind: github, projectKey: BCN }
                     base: main
                 """);

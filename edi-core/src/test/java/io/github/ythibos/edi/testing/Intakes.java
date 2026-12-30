@@ -14,8 +14,10 @@ public final class Intakes {
     public static final String REGISTRY = """
             projects:
               - name: harness
+                validation: edi
                 tracker: { kind: edi, projectKey: HRN }
               - name: garden
+                validation: edi
             """;
 
     private Intakes() {

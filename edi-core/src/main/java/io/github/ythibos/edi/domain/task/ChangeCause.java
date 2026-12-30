@@ -4,7 +4,6 @@ import io.github.ythibos.edi.domain.status.StatusState;
 
 public enum ChangeCause {
     STEER_SENT("a steer was sent"),
-    PIPELINE_RUN_STARTED("a pipeline run started"),
     HEAD_VALIDATED_AGAIN("its head is validated again"),
     WORKER_WORKING("its worker is back at work"),
     WORKER_FAILED("its worker reported failed"),

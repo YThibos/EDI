@@ -96,10 +96,12 @@ class TwoMachinesTest {
     private static final String EMPLOYERS_PROJECT_AND_EDI = """
             projects:
               - name: service
+                validation: edi
                 tracker: { kind: jira, projectKey: SVC }
                 forge: { kind: gitlab, host: forge.example.org, path: team/service, account: keeper }
                 base: main
               - name: EDI
+                validation: edi
                 tracker: { kind: edi, projectKey: EDI }
                 forge: { kind: github, path: example-owner/EDI, account: example-owner }
                 base: main
@@ -338,7 +340,7 @@ class TwoMachinesTest {
         void aChangedOriginOfTheCloneIsRefusedAtPublish() throws IOException {
             TestHome home = WorkerFixtures.homeWithProjects(directory);
             home.buildingWith(new RecordingProjectBuild(home.clock()));
-            WorkerFixtures.harnessWith(home, "validation: edi", "quickChecks: ./mvnw -B -ntp test -Pfast").queueingValidationsByHand();
+            WorkerFixtures.harnessWith(home, "quickChecks: ./mvnw -B -ntp test -Pfast").queueingValidationsByHand();
             Worker worker = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
             FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), new TaskId("fit-lamp")))
                     .write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");

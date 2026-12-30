@@ -2,7 +2,11 @@ package io.github.ythibos.edi.application.validation;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -17,7 +21,9 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerResumed;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.ShadowValidation;
 import io.github.ythibos.edi.domain.validation.Validation;
+import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.worker.Keystroke;
 import io.github.ythibos.edi.domain.worker.LimitStop;
 import io.github.ythibos.edi.domain.worker.PaneState;
@@ -25,20 +31,25 @@ import io.github.ythibos.edi.domain.worker.PaneState;
 @Service
 public class SuperviseReviewers {
 
+    private static final Logger LOG = LoggerFactory.getLogger(SuperviseReviewers.class);
+
     private final ReviewerStore reviewers;
     private final ValidationStore validations;
     private final EndReview endReview;
+    private final PinnedWorktrees worktrees;
     private final WorkerRuntime runtime;
     private final MachineBoot boot;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
+    private final Set<ValidationId> shadowsEnded = ConcurrentHashMap.newKeySet();
 
-    public SuperviseReviewers(ReviewerStore reviewers, ValidationStore validations, EndReview endReview, WorkerRuntime runtime, MachineBoot boot,
-            EventLog events, Clock clock, TransactionTemplate transaction) {
+    public SuperviseReviewers(ReviewerStore reviewers, ValidationStore validations, EndReview endReview, PinnedWorktrees worktrees, WorkerRuntime runtime,
+            MachineBoot boot, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.reviewers = reviewers;
         this.validations = validations;
         this.endReview = endReview;
+        this.worktrees = worktrees;
         this.runtime = runtime;
         this.boot = boot;
         this.events = events;
@@ -46,8 +57,23 @@ public class SuperviseReviewers {
         this.transaction = transaction;
     }
 
+    public void endTheShadowsLeftOpen() {
+        transaction.execute(_ -> validations.leftOpenInShadow()).stream().filter(shadow -> shadowsEnded.add(shadow.id())).forEach(this::endTheShadow);
+    }
+
     public void supervise() {
         transaction.execute(_ -> reviewers.reviewing()).forEach(this::supervised);
+    }
+
+    private void endTheShadow(ShadowValidation shadow) {
+        try {
+            Optional<Reviewer> reviewer = transaction.execute(_ -> reviewers.reviewingInShadowOf(shadow.id()));
+            reviewer.map(Reviewer::window).ifPresent(runtime::close);
+            worktrees.discardTheShadow(shadow);
+            reviewer.ifPresent(endReview::recordTheShadowReviewerEnded);
+        } catch (RuntimeException failed) {
+            LOG.warn("Shadow validation {} could not be ended, and the next start of the core tries again: {}", shadow.id().value(), failed.getMessage());
+        }
     }
 
     private void supervised(Reviewer reviewer) {

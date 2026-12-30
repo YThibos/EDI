@@ -101,6 +101,7 @@ class BeyondTheInvariantsTest {
     private static final String LIGHTHOUSE_REGISTRY = """
             projects:
               - name: lighthouse
+                validation: edi
                 tracker: { kind: edi, projectKey: LHT }
                 forge: { kind: github, path: example-owner/lighthouse, account: example-owner }
                 base: main

@@ -48,7 +48,7 @@ class CheckStepsTest {
 
     @BeforeEach
     void listTheStepsOfTheMergedLamp() throws IOException {
-        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queuedShip("hang-bell", "harness", "HRN-4")));
         home.events().record(new StepsAfterLandingListed(LAMP, List.of(new WrittenStep(StepKind.DO, "Read the gateway's health.", List.of()),
                 new WrittenStep(StepKind.TEST, "Look at the lamp from the quay.", List.of())), List.of()), Actor.CORE, home.clock().now());

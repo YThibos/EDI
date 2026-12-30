@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.domain.validation;
 
 import java.util.Arrays;
+import java.util.List;
 
 public enum ValidationOutcome {
     RUNNING("running"),
@@ -25,6 +26,10 @@ public enum ValidationOutcome {
 
     public String words() {
         return words;
+    }
+
+    public static List<String> wordsUnderWay() {
+        return Arrays.stream(values()).filter(ValidationOutcome::isUnderWay).map(ValidationOutcome::words).toList();
     }
 
     public boolean isUnderWay() {

@@ -55,7 +55,6 @@ public class DoneClaims {
     private final LandedWorkCheck landedWork;
     private final Forges forges;
     private final PublishCheck publishCheck;
-    private final ObservePipelines pipelines;
     private final RunsOfRecord runsOfRecord;
     private final DeliveryNotesQuery notes;
     private final StepsAfterLanding steps;
@@ -65,7 +64,7 @@ public class DoneClaims {
     private final TransactionTemplate transaction;
 
     public DoneClaims(WorkerContext context, Git git, WorkersCopies copies, InboxStore inbox, DeliveryRecords records, LandedWorkCheck landedWork, Forges forges,
-            PublishCheck publishCheck, ObservePipelines pipelines, RunsOfRecord runsOfRecord, DeliveryNotesQuery notes, StepsAfterLanding steps,
+            PublishCheck publishCheck, RunsOfRecord runsOfRecord, DeliveryNotesQuery notes, StepsAfterLanding steps,
             DecisionStore decisions, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.context = context;
         this.git = git;
@@ -75,7 +74,6 @@ public class DoneClaims {
         this.landedWork = landedWork;
         this.forges = forges;
         this.publishCheck = publishCheck;
-        this.pipelines = pipelines;
         this.runsOfRecord = runsOfRecord;
         this.notes = notes;
         this.steps = steps;
@@ -168,13 +166,7 @@ public class DoneClaims {
             return List.of(workplace.project().project().name() + " registers no forge, so no merge request can carry this work");
         }
         return request.map(found -> gapsOfTheRequest(workplace, found))
-                .orElseGet(() -> List.of(records.noRequestFrom(workplace) + "; " + whoOpensTheRequestOf(workplace)));
-    }
-
-    private static String whoOpensTheRequestOf(Workplace workplace) {
-        return workplace.project().validation().isEdisOfRecord()
-                ? "`edi validate` opens it as a draft once its validation passes"
-                : "the pipeline opens it as a draft, and edi deliver opens it when the pipeline cannot";
+                .orElseGet(() -> List.of(records.noRequestFrom(workplace) + "; `edi validate` opens it as a draft once its validation passes"));
     }
 
     private List<String> gapsOfTheRequest(Workplace workplace, MergeRequestView request) {
@@ -228,7 +220,6 @@ public class DoneClaims {
     }
 
     private Optional<String> heldByItsRun(Workplace workplace) {
-        pipelines.observeAfresh(workplace);
         return transaction.execute(_ -> runsOfRecord.latestOf(workplace.task().id())).flatMap(RunOfRecord::whatHoldsTheDone);
     }
 

@@ -43,34 +43,14 @@ class UpCommandTest {
 
     @Test
     void startsOnlyTheCoreAndAsksItForNoPrimarySessionWhenToldCoreOnly() {
-        core.thenAnswering(200, "ok\n").thenAnswering(200, "");
+        core.thenAnswering(200, "ok\n");
 
         int exitCode = commandLine().execute("up", "--core-only");
 
         assertThat(exitCode).isZero();
         assertThat(out.toString()).isEqualTo("EDI core is already up.\n");
         assertThat(err.toString()).isEmpty();
-        assertThat(core.requests()).extracting(StubCore.Request::target).containsExactly("/api/health", "/api/core/validation-service");
-    }
-
-    @Test
-    void printsWhatTheCoreSaysAboutTheValidationServiceRightAfterTheCoreIsUp() {
-        core.thenAnswering(200, "ok\n").thenAnswering(200, "The validation service tool.service runs with proxy settings other than this machine's.\n");
-
-        int exitCode = commandLine().execute("up", "--core-only");
-
-        assertThat(exitCode).isZero();
-        assertThat(out.toString()).isEqualTo("EDI core is already up.\nThe validation service tool.service runs with proxy settings other than this machine's.\n");
-    }
-
-    @Test
-    void saysTheCoreCouldNotAnswerAboutTheValidationServiceAndStillStartsTheCore() {
-        core.thenAnswering(200, "ok\n").thenAnswering(500, "the machine profile is unreadable\n");
-
-        int exitCode = commandLine().execute("up", "--core-only");
-
-        assertThat(exitCode).isZero();
-        assertThat(out.toString()).isEqualTo("EDI core is already up.\nThe core could not say whether the validation service agrees with this machine: the machine profile is unreadable\n");
+        assertThat(core.requests()).extracting(StubCore.Request::target).containsExactly("/api/health");
     }
 
     @Test

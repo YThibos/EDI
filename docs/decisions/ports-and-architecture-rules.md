@@ -1,4 +1,4 @@
-# Exactly seven ports, and the architecture rules are tests
+# Exactly six ports, and the architecture rules are tests
 
 **Kind:** Architecture
 
@@ -13,8 +13,8 @@ ArchUnit checks package dependencies, calls, field access and annotations of com
 
 A light ports-and-adapters split, nothing more.
 The `domain` package holds plain Java: entities with behaviour where a rule lives, and value objects that make invalid states impossible to build.
-Ports are interfaces in `application.port` at exactly two kinds of boundary: where two production implementations exist (`Forge`, `Tracker`) and where the real thing cannot run inside a fast test (`WorkerRuntime`, `Pipeline`, `ResearchBoardHost`, `Clock`, `Speech`).
-`PortInventoryTest` counts them, and an eighth port needs a new decision record; `Speech` was the seventh, recorded in [speech](speech.md).
+Ports are interfaces in `application.port` at exactly two kinds of boundary: where two production implementations exist (`Forge`, `Tracker`) and where the real thing cannot run inside a fast test (`WorkerRuntime`, `ResearchBoardHost`, `Clock`, `Speech`).
+`PortInventoryTest` counts them, and a seventh port needs a new decision record; `Speech` is recorded in [speech](speech.md).
 Everything else is a concrete class used directly: the store, git, the ledger writer, the notifier and the controllers.
 
 `ArchitectureRulesTest` checks on every build, over hand-written classes only (`HandWrittenClasses`), that:
@@ -30,7 +30,7 @@ Everything else is a concrete class used directly: the store, git, the ledger wr
 
 ## Why
 
-The safety rules must be testable in milliseconds without a process in sight, and every volatile integration must change in one adapter instead of rippling through services; seven ports are the smallest structure that gives both.
+The safety rules must be testable in milliseconds without a process in sight, and every volatile integration must change in one adapter instead of rippling through services; six ports are the smallest structure that gives both.
 A rule that fails the build cannot drift, and a closed enum of programs gives ArchUnit something it can see, so "who runs what" is a checked fact.
 
 ## Alternatives rejected
@@ -54,4 +54,5 @@ When a third production implementation or a new untestable integration appears, 
 - 22/10/2026: the time zone joined the `Clock` port and its rule (EDI-33).
 - 02/12/2026: the git adapter's calls are checked for any that rewrites history (EDI-146).
 - 28/12/2026: `Speech`, the speech program the core starts, became the seventh port, since a model and a sound server cannot run inside a fast test and the gate that speaks replies needs a fake ([speech](speech.md), EDI-464).
+- 29/12/2026: the `Pipeline` port and its no-mistakes adapter, with the `NO_MISTAKES` program, were removed once every project was validated by EDI, leaving six ports; the validation item counted five, and the code, confirmed when the port went, held seven before it (EDI-350).
 - 30/12/2026: an answer that reaches an interface that is not sealed, or a class that is neither a record nor an enum, fails the build, since the native image binds an answer's parts only through record components, enums and the subclasses a sealed type permits ([answer-binding](answer-binding.md), EDI-477).

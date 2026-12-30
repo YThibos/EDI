@@ -122,6 +122,7 @@ public class SupervisionRound implements AutoCloseable {
         attempt("check mechanical changes", this::startTheMechanicalChecks);
         attempt("resume the validations a stop cut short", validations::resumeTheUnfinished);
         attempt("publish the validated heads", publishStage::publishTheValidatedHeads);
+        attempt("end the shadow validations left open", reviewers::endTheShadowsLeftOpen);
         attempt("supervise the reviewers", reviewers::supervise);
         attempt("launch the next reviewer in turn", reviewerLaunches::launchTheNextInTurn);
         attempt("settle the tickets the captain chose", ticketProposals::settleEveryAnswered);
