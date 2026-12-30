@@ -42,7 +42,7 @@ final class DeliverySentences {
     }
 
     private static String stepsOf(MergedWork work) {
-        return deliveryStepsOf(work) + work.ticketWaiting().map(DeliverySentences::ticketTotal).orElse("");
+        return deliveryStepsOf(work) + checksOf(work) + work.ticketWaiting().map(DeliverySentences::ticketTotal).orElse("");
     }
 
     private static String deliveryStepsOf(MergedWork work) {
@@ -52,6 +52,15 @@ final class DeliverySentences {
         String steps = work.stepsAfterLanding().stream().map(DeliverySentences::stepOf).collect(Collectors.joining("\n"));
         return "\nThe captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message,"
                 + " and check yourself, with edi step checked <call>, each one a command can answer:\n" + steps;
+    }
+
+    private static String checksOf(MergedWork work) {
+        if (work.checksOfThePrimary().isEmpty()) {
+            return "";
+        }
+        return "\nYours to check after the merge, and not on the captain's list; read each command a worker wrote before you run it, and record what it"
+                + " answered with edi step checked <call>:\n"
+                + work.checksOfThePrimary().stream().map(DeliverySentences::stepOf).collect(Collectors.joining("\n"));
     }
 
     private static String ticketTotal(StepsOfATicket ticket) {
@@ -66,11 +75,11 @@ final class DeliverySentences {
     static String stepChecked(StepChecked checked) {
         return checked.check().passed()
                 ? "Ticked " + checked.call() + " on your check; the sitrep page folds it under \"Checked for you\" with its evidence, and the captain can put it back on his list."
-                : checked.call() + " failed its check, so it stays on the captain's list with the evidence; file the bug, and check it again once it is fixed.";
+                : checked.call() + " failed its check, so it stays open with the evidence; file the bug, and check it again once it is fixed.";
     }
 
     static String stepNotChecked(CallKey step) {
-        return step + " stays on the captain's list, with the reason you could not check it.";
+        return step + " is on the captain's list, with the reason you could not check it.";
     }
 
     static String stepPutBack(CallKey step) {

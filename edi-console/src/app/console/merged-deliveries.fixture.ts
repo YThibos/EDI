@@ -98,6 +98,7 @@ function stepsOf(task: string, count: number): StepAfterLanding[] {
     task,
     number: index + 1,
     kind: kindOfStep(index),
+    reason: null,
     text: `Check part ${index + 1} of ${task} on the test harbour.`,
     pieces: [prose(`Check part ${index + 1} of ${task} on the test harbour.`)],
     checklist: [],

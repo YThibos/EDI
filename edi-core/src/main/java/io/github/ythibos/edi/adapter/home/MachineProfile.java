@@ -21,6 +21,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.home.TrackerSettings.Credentials;
+import io.github.ythibos.edi.domain.delivery.WalkThroughLimit;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.ModelRoster;
 import io.github.ythibos.edi.domain.dispatch.ModelRoster.AllowedModel;
@@ -47,10 +48,10 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
     MachineProfile.SupervisionSection.class, MachineProfile.TrackerSection.class, MachineProfile.CredentialsSection.class,
     MachineProfile.TimeSection.class, MachineProfile.MemorySection.class, MachineProfile.NotifySection.class,
     MachineProfile.PresenceSection.class, MachineProfile.ConsoleSection.class, MachineProfile.ClaudeSection.class, MachineProfile.LoginEntry.class, MachineProfile.ProxySection.class,
-    MachineProfile.SpeechSection.class, MachineProfile.ExchangeSection.class})
+    MachineProfile.SpeechSection.class, MachineProfile.ExchangeSection.class, MachineProfile.WalkThroughSection.class})
 public class MachineProfile {
 
-    private static final ProfileDocument EMPTY = new ProfileDocument(null, null, null, null, null, null, null, null, null, null, null, null, null);
+    private static final ProfileDocument EMPTY = new ProfileDocument(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     private static final String OUTLOOK = "outlook";
     private static final int STARTUP_MEMORY_BUDGET_TOKENS = 18_000;
     private static final String UNNAMED = "this machine";
@@ -195,6 +196,18 @@ public class MachineProfile {
             return Optional.of(new ExchangeSetup(cloneOf(exchange), ownBranchOf(exchange), durationOf(exchange.checkEvery(), ExchangeSetup.CHECK_EVERY)));
         } catch (DateTimeParseException invalid) {
             throw new InvalidConfiguration(file, "exchange.checkEvery holds \"" + invalid.getParsedString() + "\", which is not a duration such as PT5M.");
+        } catch (IllegalArgumentException invalid) {
+            throw new InvalidConfiguration(file, invalid.getMessage());
+        }
+    }
+
+    public WalkThroughLimit walkThroughLimit() {
+        WalkThroughSection walkThrough = document().walkThrough();
+        if (walkThrough == null || walkThrough.mostStops() == null) {
+            return WalkThroughLimit.STANDARD;
+        }
+        try {
+            return new WalkThroughLimit(walkThrough.mostStops());
         } catch (IllegalArgumentException invalid) {
             throw new InvalidConfiguration(file, invalid.getMessage());
         }
@@ -349,7 +362,11 @@ public class MachineProfile {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ProfileDocument(String machine, WorkersSection workers, SupervisionSection supervision, TrackerSection tracker, TimeSection time,
             MemorySection memory, @JsonProperty("notify") NotifySection notifications, PresenceSection presence, ConsoleSection console,
-            ClaudeSection claude, ProxySection proxy, SpeechSection speech, ExchangeSection exchange) {
+            ClaudeSection claude, ProxySection proxy, SpeechSection speech, ExchangeSection exchange, WalkThroughSection walkThrough) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record WalkThroughSection(Integer mostStops) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

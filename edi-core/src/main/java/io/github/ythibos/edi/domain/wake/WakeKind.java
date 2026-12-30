@@ -29,6 +29,7 @@ public enum WakeKind {
     QUESTION_UNANSWERED,
     HOLD_DUE,
     DRAFT_MERGED,
+    CHECKS_TO_RUN,
     DRAFT_CLOSED,
     DELIVERY_FAILED,
     CLEANUP_REFUSED,
@@ -52,7 +53,7 @@ public enum WakeKind {
     EXCHANGE_MESSAGE,
     EXCHANGE_UNREACHABLE;
 
-    private static final Set<WakeKind> SETTLED_BY_THE_PRIMARY = EnumSet.of(NEEDS_DECISION, BLOCKED, DONE);
+    private static final Set<WakeKind> SETTLED_BY_THE_PRIMARY = EnumSet.of(NEEDS_DECISION, BLOCKED, DONE, CHECKS_TO_RUN);
     private static final Set<WakeKind> OF_THE_EXCHANGE = EnumSet.of(EXCHANGE_MESSAGE, EXCHANGE_UNREACHABLE);
 
     public static WakeKind named(String word) {

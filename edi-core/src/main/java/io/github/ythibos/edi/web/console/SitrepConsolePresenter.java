@@ -259,7 +259,7 @@ public class SitrepConsolePresenter {
 
     private Step step(StepAfterLanding step, StepStanding standing, TaskLinks links) {
         WrittenStep written = step.written();
-        return new Step(step.call().toString(), step.task().value(), step.number(), written.kind().word(), written.text(),
+        return new Step(step.call().toString(), step.task().value(), step.number(), written.kind().word(), written.reason(), written.text(),
                 stepTexts.piecesOf(step.task(), written.text(), links), written.checklist(), !standing.isOpen(), checkShown(standing));
     }
 
@@ -296,7 +296,7 @@ public class SitrepConsolePresenter {
 
     private static AfterLanding afterLanding(Task task, Map<TaskId, DeliveryNote> notes) {
         DeliveryNote note = notes.getOrDefault(task.id(), DeliveryNote.BLANK);
-        return new AfterLanding(note.stepsAfterLanding().stream().map(WrittenStep::wording).toList(), note.landingOrder());
+        return new AfterLanding(note.stepsForTheCaptain().stream().map(WrittenStep::wording).toList(), note.landingOrder());
     }
 
     private static Question workerQuestion(WorkerQuestion waiting) {

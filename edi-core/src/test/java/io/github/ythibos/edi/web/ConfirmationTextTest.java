@@ -41,6 +41,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
+import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
@@ -261,19 +262,19 @@ class ConfirmationTextTest {
         assertThat(text.text(new Confirmation.DraftDelivered(new DeliveredDraft(delivery, true)))).isEqualTo(
                 "Opened the draft https://github.com/example-owner/harness/pull/7 for lantern; you watch it until the captain merges it.\n");
         assertThat(text.text(new Confirmation.DraftDelivered(new DeliveredDraft(delivery, false)))).startsWith("Recorded the open draft ");
-        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, delivery.observed(merged, new BaseBranch("main"), Instant.parse("2026-10-16T10:00:00Z")), new CleanUp(true, null, false), Optional.empty(), List.of(), Optional.empty())))).isEqualTo(
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, delivery.observed(merged, new BaseBranch("main"), Instant.parse("2026-10-16T10:00:00Z")), new CleanUp(true, null, false), Optional.empty(), List.of(), List.of(), Optional.empty())))).isEqualTo(
                 "Recorded the merge of https://github.com/example-owner/harness/pull/7 as 3333; lantern is cleaned up and done.\n");
-        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(false, "a commit is not landed", false), Optional.empty(), List.of(), Optional.empty()))))
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(false, "a commit is not landed", false), Optional.empty(), List.of(), List.of(), Optional.empty()))))
                 .isEqualTo("The captain merged lantern locally; lantern is not cleaned up yet: a commit is not landed\n");
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(true, null, false),
-                Optional.of(new StoryPush.Pushed(WorkKey.parse("HRN-3"), "stories/HRN-3.md")), List.of(), Optional.empty())))).isEqualTo(
+                Optional.of(new StoryPush.Pushed(WorkKey.parse("HRN-3"), "stories/HRN-3.md")), List.of(), List.of(), Optional.empty())))).isEqualTo(
                 "The captain merged lantern locally; lantern is cleaned up and done. The story of HRN-3 was pushed to its ticket from stories/HRN-3.md.\n");
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(true, null, false),
-                Optional.of(new StoryPush.Skipped(WorkKey.parse("HRN-3"), "no story file in the story directory is named after HRN-3")), List.of(), Optional.empty())))).isEqualTo(
+                Optional.of(new StoryPush.Skipped(WorkKey.parse("HRN-3"), "no story file in the story directory is named after HRN-3")), List.of(), List.of(), Optional.empty())))).isEqualTo(
                 "The captain merged lantern locally; lantern is cleaned up and done."
                         + " The story of HRN-3 was not pushed: no story file in the story directory is named after HRN-3.\n");
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(true, null, false),
-                Optional.of(new StoryPush.Failed(WorkKey.parse("HRN-3"), "JIRA cannot be reached")), List.of(), Optional.empty())))).isEqualTo(
+                Optional.of(new StoryPush.Failed(WorkKey.parse("HRN-3"), "JIRA cannot be reached")), List.of(), List.of(), Optional.empty())))).isEqualTo(
                 "The captain merged lantern locally; lantern is cleaned up and done."
                         + " The push of the story of HRN-3 failed, and is recorded on the task: JIRA cannot be reached\n");
         assertThat(text.text(new Confirmation.CleanedUp(PresenterFixtures.lantern()))).isEqualTo(
@@ -284,13 +285,25 @@ class ConfirmationTextTest {
     void listsTheStepsAfterTheMergeInTheOutcomeOfAMergeAndSaysHowToCloseThem() {
         MergedWork work = new MergedWork(LANTERN, null, new CleanUp(true, null, false), Optional.empty(),
                 List.of(new StepAfterLanding(LANTERN, 1, WrittenStep.unmarked("Run the simulator script.")), new StepAfterLanding(LANTERN, 2, WrittenStep.unmarked("Restart the gateway."))),
-                Optional.empty());
+                List.of(), Optional.empty());
 
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(work))).isEqualTo("""
                 The captain merged lantern locally; lantern is cleaned up and done.
                 The captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message, and check yourself, with edi step checked <call>, each one a command can answer:
                   step:lantern:1  Run the simulator script.
                   step:lantern:2  Restart the gateway.
+                """);
+    }
+
+    @Test
+    void namesTheChecksOfThePrimaryApartFromTheStepsOfTheCaptain() {
+        MergedWork work = new MergedWork(LANTERN, null, new CleanUp(true, null, false), Optional.empty(), List.of(),
+                List.of(new StepAfterLanding(LANTERN, 2, new WrittenStep(StepKind.CHECK, "`lantern --test` -> the flame burns", List.of()))), Optional.empty());
+
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(work))).isEqualTo("""
+                The captain merged lantern locally; lantern is cleaned up and done.
+                Yours to check after the merge, and not on the captain's list; read each command a worker wrote before you run it, and record what it answered with edi step checked <call>:
+                  step:lantern:2  Check: `lantern --test` -> the flame burns
                 """);
     }
 
@@ -302,8 +315,8 @@ class ConfirmationTextTest {
                 "Ticked step:lantern:1 on your check; the sitrep page folds it under \"Checked for you\" with its evidence,"
                         + " and the captain can put it back on his list.\n");
         assertThat(text.text(new Confirmation.StepChecked(step, checkOfTheLantern("failed")))).isEqualTo(
-                "step:lantern:1 failed its check, so it stays on the captain's list with the evidence; file the bug, and check it again once it is fixed.\n");
-        assertThat(text.text(new Confirmation.StepNotChecked(step))).isEqualTo("step:lantern:1 stays on the captain's list, with the reason you could not check it.\n");
+                "step:lantern:1 failed its check, so it stays open with the evidence; file the bug, and check it again once it is fixed.\n");
+        assertThat(text.text(new Confirmation.StepNotChecked(step))).isEqualTo("step:lantern:1 is on the captain's list, with the reason you could not check it.\n");
         assertThat(text.text(new Confirmation.StepPutBack(step))).isEqualTo("step:lantern:1 is back on the captain's list, and only his own tick closes it.\n");
     }
 
@@ -318,7 +331,7 @@ class ConfirmationTextTest {
                 List.of(new StepsOfALanding(LANTERN, steps, Map.of(), List.of()),
                         new StepsOfALanding(PresenterFixtures.heldHorn().id(), List.of(new StepAfterLanding(PresenterFixtures.heldHorn().id(), 1,
                                 WrittenStep.unmarked("Tell the crew."))), Map.of(), List.of())));
-        MergedWork work = new MergedWork(LANTERN, null, new CleanUp(true, null, false), Optional.empty(), steps, Optional.of(ticket));
+        MergedWork work = new MergedWork(LANTERN, null, new CleanUp(true, null, false), Optional.empty(), steps, List.of(), Optional.of(ticket));
 
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(work))).isEqualTo("""
                 The captain merged lantern locally; lantern is cleaned up and done.
@@ -335,7 +348,7 @@ class ConfirmationTextTest {
                 List.of(new StepsOfALanding(horn.id(), List.of(new StepAfterLanding(horn.id(), 1, WrittenStep.unmarked("Tell the crew."))), Map.of(), List.of())));
 
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(true, null, false), Optional.empty(), List.of(),
-                Optional.of(ticket))))).isEqualTo("""
+                List.of(), Optional.of(ticket))))).isEqualTo("""
                 The captain merged lantern locally; lantern is cleaned up and done.
                 Its ticket HRN-3 holds 1 step open in all; close every one with edi tick ticket:HRN-3 and his cited message.
                 """);

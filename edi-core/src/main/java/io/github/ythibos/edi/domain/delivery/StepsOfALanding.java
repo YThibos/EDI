@@ -47,8 +47,16 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         return steps.stream().filter(step -> standingOf(step).isOpen()).toList();
     }
 
+    public List<StepAfterLanding> openForTheCaptain() {
+        return open().stream().filter(step -> !isForThePrimary(step)).toList();
+    }
+
+    public List<StepAfterLanding> openForThePrimary() {
+        return open().stream().filter(this::isForThePrimary).toList();
+    }
+
     public List<StepAfterLanding> stepsOfTheCaptain() {
-        return steps.stream().filter(step -> checkThatTicked(step).isEmpty()).toList();
+        return steps.stream().filter(step -> checkThatTicked(step).isEmpty() && !isForThePrimary(step)).toList();
     }
 
     public List<CheckedStep> stepsTickedOnACheck() {
@@ -60,11 +68,15 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
     }
 
     public boolean waitsOnTheCaptain() {
-        return !open().isEmpty();
+        return !openForTheCaptain().isEmpty();
     }
 
     public boolean listsAStepOfTheCaptain() {
         return !stepsOfTheCaptain().isEmpty();
+    }
+
+    private boolean isForThePrimary(StepAfterLanding step) {
+        return step.written().kind() == StepKind.CHECK && standingOf(step).leavesACheckWithThePrimary();
     }
 
     private Optional<StepCheck> checkThatTicked(StepAfterLanding step) {

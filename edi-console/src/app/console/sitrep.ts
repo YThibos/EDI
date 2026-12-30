@@ -130,13 +130,14 @@ export interface TicketSlice {
   notes: string[];
 }
 
-export type StepKind = 'test' | 'do' | 'unmarked';
+export type StepKind = 'look' | 'word' | 'check' | 'test' | 'do' | 'unmarked';
 
 export interface StepAfterLanding {
   call: string;
   task: string;
   number: number;
   kind: StepKind;
+  reason: string | null;
   text: string;
   checklist: string[];
   pieces: StepPiece[];

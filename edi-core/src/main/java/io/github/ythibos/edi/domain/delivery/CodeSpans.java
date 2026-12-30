@@ -16,6 +16,10 @@ final class CodeSpans {
     }
 
     static String removedFrom(String text) {
+        return replacedIn(text, " ");
+    }
+
+    static String replacedIn(String text, String replacement) {
         StringBuilder prose = new StringBuilder();
         int at = 0;
         int opening = text.indexOf(BACKTICK);
@@ -25,7 +29,7 @@ final class CodeSpans {
             if (closing == NONE) {
                 break;
             }
-            prose.append(text, at, opening).append(' ');
+            prose.append(text, at, opening).append(replacement);
             at = closing + ticks;
             opening = text.indexOf(BACKTICK, at);
         }
