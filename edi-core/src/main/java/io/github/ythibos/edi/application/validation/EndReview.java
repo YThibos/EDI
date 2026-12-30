@@ -41,8 +41,7 @@ public class EndReview {
         worktrees.discardOnceNoLongerRead(reviewer.validation());
     }
 
-    public void closeTheShadowReviewer(Reviewer reviewer) {
-        runtime.close(reviewer.window());
+    public void recordTheShadowReviewerEnded(Reviewer reviewer) {
         TokenUsage spent = runtime.tokensSpentIn(reviewer.transcript(), reviewer.launchedAt());
         transaction.executeWithoutResult(_ -> reviewers.update(reviewer.ended(spent, clock.now())));
     }

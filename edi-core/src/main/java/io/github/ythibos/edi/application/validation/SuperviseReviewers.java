@@ -69,8 +69,10 @@ public class SuperviseReviewers {
 
     private void endTheShadow(ShadowValidation shadow) {
         try {
-            transaction.execute(_ -> reviewers.reviewingInShadowOf(shadow.id())).ifPresent(endReview::closeTheShadowReviewer);
+            Optional<Reviewer> reviewer = transaction.execute(_ -> reviewers.reviewingInShadowOf(shadow.id()));
+            reviewer.map(Reviewer::window).ifPresent(runtime::close);
             worktrees.discardTheShadow(shadow);
+            reviewer.ifPresent(endReview::recordTheShadowReviewerEnded);
         } catch (RuntimeException failed) {
             LOG.warn("Shadow validation {} could not be ended, and the next start of the core tries again: {}", shadow.id().value(), failed.getMessage());
         }

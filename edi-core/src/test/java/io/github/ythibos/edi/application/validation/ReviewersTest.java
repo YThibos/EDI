@@ -247,18 +247,38 @@ class ReviewersTest {
     }
 
     @Test
-    void endsTheShadowsAfterOneThatCannotBeEndedAndTriesThatOneOnlyOncePerStart() throws IOException {
+    void endsTheShadowsAfterOneThatCannotBeEndedInTheSameRound() throws IOException {
         WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
         WorkerFixtures.dispatchedShip(home, SHADE.value(), "HRN-4");
         validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
         Validation stale = home.validations().latestOf(LAMP).orElseThrow();
-        Path staleWorktree = Files.createDirectories(home.home().pinnedWorktreeOf(stale.id()));
+        Files.createDirectories(home.home().pinnedWorktreeOf(stale.id()));
         home.leaveInShadow(stale);
         validates(SHADE, committed(SHADE, "shade.txt", "linen\n", "HRN-4 Hang the shade"));
         Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
         Path worktree = home.home().pinnedWorktreeOf(reviewer.validation());
         home.leaveInShadow(home.validations().get(reviewer.validation()));
+
+        home.superviseReviewers().endTheShadowsLeftOpen();
+
+        assertThat(worktree).doesNotExist();
+        assertThat(home.runtime().check(reviewer.window())).isEqualTo(WindowCheck.WINDOW_CLOSED);
+        assertThat(home.validations().inShadowOf(LAMP)).extracting(ShadowValidation::outcomeInWords).containsExactly("abandoned");
+    }
+
+    @Test
+    void triesAShadowThatCannotBeEndedOnceForEachStartAndKeepsItsReviewerOpenUntilItIsEnded() throws IOException {
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
+        WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
+        validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+        Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
+        Validation stale = home.validations().get(reviewer.validation());
+        Path staleWorktree = home.home().pinnedWorktreeOf(stale.id());
+        home.leaveInShadow(stale);
+        home.settleInShadow(stale.id(), ValidationOutcome.FAILED);
+        home.git().discardWorktree(home.pinnedWorktrees().cloneOf(stale), staleWorktree);
+        Files.createDirectories(staleWorktree);
         SuperviseReviewers sinceTheStart = home.superviseReviewers();
 
         sinceTheStart.endTheShadowsLeftOpen();
@@ -266,10 +286,14 @@ class ReviewersTest {
         home.pinnedWorktrees().pinnedAtTheHeadOf(stale);
         sinceTheStart.endTheShadowsLeftOpen();
 
-        assertThat(worktree).doesNotExist();
         assertThat(staleWorktree).isDirectory();
         assertThat(home.runtime().check(reviewer.window())).isEqualTo(WindowCheck.WINDOW_CLOSED);
-        assertThat(home.validations().inShadowOf(LAMP)).extracting(ShadowValidation::outcomeInWords).containsExactly("abandoned");
+        assertThat(home.reviewers().reviewingInShadowOf(stale.id())).isPresent();
+
+        home.superviseReviewers().endTheShadowsLeftOpen();
+
+        assertThat(staleWorktree).doesNotExist();
+        assertThat(home.reviewers().reviewingInShadowOf(stale.id())).isEmpty();
     }
 
     @Test
