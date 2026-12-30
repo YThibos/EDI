@@ -98,6 +98,7 @@ class EndToEndSessionRunsAProjectTest {
         properties.add("edi.workers.claude-home", () -> directory.resolve("claude-home").toString());
         properties.add("edi.workers.claude-code", () -> directory.resolve("bin/claude").toString());
         properties.add("edi.workers.mise", () -> directory.resolve("bin/mise").toString());
+        properties.add("edi.workers.edi", () -> directory.resolve("bin/edi").toString());
         properties.add("edi.supervision.round", () -> "PT1H");
     }
 
@@ -135,6 +136,10 @@ class EndToEndSessionRunsAProjectTest {
                 [ "$1" != trust ] || exit 0
                 shift 2
                 exec "$@"
+                """);
+        StandInScripts.installed(directory.resolve("bin/edi"), """
+                #!/bin/sh
+                exit 1
                 """);
         Files.writeString(Files.createDirectories(directory.resolve("claude-home")).resolve(".claude.json"),
                 "{\"hasCompletedOnboarding\": true}");
