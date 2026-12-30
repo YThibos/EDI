@@ -31,6 +31,10 @@ public record ShellCommand(ShellWord programWord, List<ShellWord> arguments, boo
         return arguments.stream().filter(word -> !word.redirectionTarget()).map(ShellWord::text).toList();
     }
 
+    List<ShellWord> argumentsSpreadByTheirBraces() {
+        return arguments.stream().filter(word -> !word.redirectionTarget()).flatMap(word -> word.spreadByItsBraces().stream()).toList();
+    }
+
     public List<String> filesWritten() {
         return arguments.stream().filter(ShellWord::writtenTo).map(ShellWord::text).toList();
     }

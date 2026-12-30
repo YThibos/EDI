@@ -49,7 +49,7 @@ public final class EndToEndCommands {
     private static Optional<GuardRefusal> refusalForAHiddenProgram(ShellCommand command) {
         return isNamedByTheShell(command) || CommandWrappers.leaveTheirCommandToTheShell(command) || CommandsFromInput.nameTheProgramOf(command)
                 ? Optional.of(refused("a program the shell names", "write the program's own name or path, and any option before it, without a"
-                        + " variable, a pattern or input that fills it in, so the guard can tell what the command runs."))
+                        + " variable, a pattern or input that fills it in, and quote the value env gives a variable, so the guard can tell what the command runs."))
                 : Optional.empty();
     }
 
@@ -71,7 +71,7 @@ public final class EndToEndCommands {
     private static Optional<GuardRefusal> refusalForGit(ShellCommand command) {
         return changesARepository(command)
                 ? Optional.of(refused("a git command that is more than a read", "an end-to-end session writes no ref, commits nothing and pushes"
-                        + " nothing; it only reads the repository."))
+                        + " nothing; it only reads the repository, with a variable before the subcommand quoted."))
                 : Optional.empty();
     }
 

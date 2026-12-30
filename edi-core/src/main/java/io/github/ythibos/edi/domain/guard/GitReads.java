@@ -31,9 +31,16 @@ final class GitReads {
     }
 
     static boolean areMadeBy(ShellCommand git) {
-        List<String> arguments = git.argumentTexts();
-        boolean spreadsBeforeTheSubcommand = git.arguments().stream().limit(subcommandIndexOf(arguments)).anyMatch(ShellWord::spreadsOverMoreWords);
-        return !spreadsBeforeTheSubcommand && readsOnly(arguments);
+        try {
+            return areMadeWith(git.argumentsSpreadByTheirBraces());
+        } catch (UntraceablePaths tooManyWords) {
+            return false;
+        }
+    }
+
+    private static boolean areMadeWith(List<ShellWord> words) {
+        List<String> arguments = words.stream().map(ShellWord::text).toList();
+        return readsOnly(arguments) && words.stream().limit(subcommandIndexOf(arguments)).noneMatch(ShellWord::splitByTheShell);
     }
 
     static boolean readsOnly(List<String> arguments) {

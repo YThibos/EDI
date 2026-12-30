@@ -76,7 +76,7 @@ final class EnvOptions {
     }
 
     private void readAnAssignment() {
-        filledIn |= remaining.getFirst().spreadsOverMoreWords();
+        filledIn |= remaining.getFirst().splitByTheShell();
         CommandWrappers.assignedVariable(remaining.getFirst().text()).ifPresent(changed::add);
         remaining = remaining.subList(1, remaining.size());
     }

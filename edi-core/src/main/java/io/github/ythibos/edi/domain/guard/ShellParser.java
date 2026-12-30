@@ -18,6 +18,7 @@ final class ShellParser {
     private static final String EXTENDED_GLOB_OPENERS = "?*+@!";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
     private static final String EMPTY_GROUP = "()";
+    private static final char EVERY_ELEMENT = '@';
     private static final String EXPLICIT_QUALIFIERS = "#q";
     private static final Pattern CODE_RUNNING_QUALIFIER = Pattern.compile("\\+[A-Za-z_]");
     private static final Pattern FILE_DESCRIPTOR = Pattern.compile("[0-9]+|\\{[A-Za-z_][A-Za-z0-9_]*\\}");
@@ -231,6 +232,7 @@ final class ShellParser {
 
     private void readWordPart(WrittenWord written, List<ShellCommand> substitutions) {
         char character = current();
+        written.splitWhen(startsAnUnquotedExpansion(character));
         if (character == '\\') {
             readEscaped(written);
         } else if (character == '\'') {
@@ -255,6 +257,11 @@ final class ShellParser {
             written.open(character);
             position++;
         }
+    }
+
+    private boolean startsAnUnquotedExpansion(char character) {
+        boolean anArithmeticOrAQuote = peek(1) == '\'' || peek(1) == '"' || peek(1) == '(' && peek(2) == '(';
+        return character == '`' || character == '$' && !anArithmeticOrAQuote;
     }
 
     private int groupEnd(int open) {
@@ -358,6 +365,7 @@ final class ShellParser {
         } else if (character == '`') {
             readBacktickSubstitution(written, substitutions);
         } else if (character == '$') {
+            written.splitWhen(peek(1) == EVERY_ELEMENT);
             written.open(character);
             position++;
         } else {
@@ -369,6 +377,7 @@ final class ShellParser {
     private void readParameter(WrittenWord written) {
         int closing = text.indexOf('}', position);
         int stop = closing < 0 ? text.length() : closing + 1;
+        written.splitWhen(text.substring(position, stop).indexOf(EVERY_ELEMENT) >= 0);
         text.substring(position, stop).chars().forEach(character -> written.open((char) character));
         position = stop;
     }
@@ -444,6 +453,7 @@ final class ShellParser {
         private final StringBuilder text = new StringBuilder();
         private final StringBuilder pattern = new StringBuilder();
         private boolean ansiCQuoted;
+        private boolean splitByTheShell;
 
         void open(char character) {
             text.append(character);
@@ -462,6 +472,10 @@ final class ShellParser {
             pattern.append(character);
         }
 
+        void splitWhen(boolean split) {
+            splitByTheShell |= split;
+        }
+
         void quotedAnsiC(String characters) {
             ansiCQuoted = true;
             quoted(characters);
@@ -472,7 +486,7 @@ final class ShellParser {
         }
 
         ShellWord word(List<ShellCommand> substitutions, Redirection redirection) {
-            return new ShellWord(text(), pattern.toString(), substitutions, redirection, ansiCQuoted);
+            return new ShellWord(text(), pattern.toString(), substitutions, redirection, ansiCQuoted, splitByTheShell);
         }
     }
 }

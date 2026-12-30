@@ -12,7 +12,6 @@ final class VariableChanges {
     private static final Set<String> FRESH_ENVIRONMENTS = Set.of("systemd-run");
     private static final Set<String> EVERY_VARIABLE = Set.of("every variable");
     private static final String INTO_A_VARIABLE = "-v";
-    private static final int MOST_NAMES = 64;
 
     private final Set<String> watched;
 
@@ -28,7 +27,7 @@ final class VariableChanges {
         Set<String> changed = new TreeSet<>(watchedAmong(command.assignedVariables()));
         changed.addAll(watchedAmong(List.of(command.programAsWritten())));
         changed.addAll(switch (command.program()) {
-            case "unset" -> watchedAmong(expanded(command));
+            case "unset" -> named(command);
             case "env" -> changedByEnv(command);
             case "exec" -> clearedByExec(command.argumentTexts());
             case "printf" -> writtenByPrintf(command.argumentTexts());
@@ -43,16 +42,18 @@ final class VariableChanges {
         return found;
     }
 
-    private static List<String> expanded(ShellCommand command) {
-        return command.arguments().stream().filter(word -> !word.redirectionTarget()).flatMap(VariableChanges::expanded).toList();
+    private Set<String> named(ShellCommand command) {
+        try {
+            return watchedAmong(command.arguments().stream().filter(word -> !word.redirectionTarget()).flatMap(VariableChanges::namesIn).toList());
+        } catch (UntraceablePaths tooManyNames) {
+            return EVERY_VARIABLE;
+        }
     }
 
-    private static Stream<String> expanded(ShellWord word) {
-        try {
-            return word.spreadsOverMoreWords() ? BraceExpansion.of(word.pattern(), MOST_NAMES).stream() : Stream.of(word.text());
-        } catch (UntraceablePaths manyWords) {
-            return Stream.of(word.text());
-        }
+    private static Stream<String> namesIn(ShellWord word) {
+        return CommandWrappers.assignedVariable(word.text()).map(Stream::of)
+                .orElseGet(() -> word.spreadByItsBraces().stream().map(ShellWord::text)
+                        .map(name -> CommandWrappers.assignedVariable(name).orElse(name)));
     }
 
     private Set<String> changedByEnv(ShellCommand command) {
@@ -85,13 +86,6 @@ final class VariableChanges {
         if (FRESH_ENVIRONMENTS.contains(command.program())) {
             return EVERY_VARIABLE;
         }
-        return DECLARATIONS.contains(command.program()) ? declared(expanded(command)) : Set.of();
-    }
-
-    private Set<String> declared(List<String> arguments) {
-        return watchedAmong(arguments.stream()
-                .filter(argument -> !argument.startsWith("-") && !argument.startsWith("+"))
-                .map(argument -> CommandWrappers.assignedVariable(argument).orElse(argument))
-                .toList());
+        return DECLARATIONS.contains(command.program()) ? named(command) : Set.of();
     }
 }

@@ -51,7 +51,7 @@ final class CommandWrappers {
             entry("watch", new Wrapper((arguments, nesting) -> ShellScript.commandsIn(joined(WATCH.read(arguments).rest()), nesting + 1),
                     isFilledInBeforeTheCommandAfter(WATCH))),
             entry("eval", new Wrapper((arguments, nesting) -> ShellScript.commandsIn(joined(arguments), nesting + 1), _ -> false)),
-            entry("find", new Wrapper(CommandWrappers::findActions, arguments -> arguments.stream().anyMatch(ShellWord::spreadsOverMoreWords))),
+            entry("find", new Wrapper((arguments, nesting) -> findActions(spreadByTheirBraces(arguments), nesting), _ -> false)),
             entry("exec", runningAfter(EXEC)),
             entry("nohup", runningAfter(NO_VALUES)),
             entry("builtin", runningAfter(NO_VALUES)),
@@ -146,6 +146,14 @@ final class CommandWrappers {
         OptionGrammar.Reading read = NO_VALUES.read(arguments);
         boolean onlyLooksUp = read.options().stream().map(OptionGrammar.Option::name).anyMatch(COMMAND_LOOKUPS::contains);
         return onlyLooksUp ? List.of() : unwrap(read.rest(), false, nesting);
+    }
+
+    private static List<ShellWord> spreadByTheirBraces(List<ShellWord> words) {
+        try {
+            return words.stream().flatMap(word -> word.spreadByItsBraces().stream()).toList();
+        } catch (UntraceablePaths tooManyWords) {
+            throw new UnreadableCommand("The command spreads its braces over more words than the guard reads.");
+        }
     }
 
     private static List<ShellCommand> findActions(List<ShellWord> arguments, int nesting) {

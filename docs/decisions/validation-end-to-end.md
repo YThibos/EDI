@@ -23,7 +23,7 @@ The guard judges it as a worker, so secrets, tmux, hooks, its own identity and `
 - every `git` command that `GitReads` does not call a read, and every `git-` program;
 - the forge clients `gh`, `glab`, their `-axi` wrappers and `hub`, for reading too;
 - every `edi` command but `edi review report`;
-- a program whose name the shell or its input fills in, such as `$TOOL`, `/usr/bin/gi[t]`, `{git,push}`, `xargs nohup` or `xargs -I% % push`, since the guard cannot tell what it runs (`ShellWord.isLiteral`, `CommandsFromInput`), and a wrapper such as `timeout {5,git} push` or `env -S "$RUN"` whose words before its command the shell fills in (`CommandWrappers.leaveTheirCommandToTheShell`);
+- a program whose name the shell or its input fills in, such as `$TOOL`, `/usr/bin/gi[t]`, `{git,push}`, `xargs nohup` or `xargs -I% % push`, since the guard cannot tell what it runs (`ShellWord.isLiteral`, `CommandsFromInput`), and a wrapper such as `timeout {5,git} push` or `env -S "$RUN"` whose words before its command the shell fills in (`CommandWrappers.leaveTheirCommandToTheShell`): an option, its value, the path of a script given to a shell, and an assignment of `env` whose unquoted value the shell splits;
 - a change to a variable of `NothingToPublishWith`, and a program started without the session's variables, such as `env -i`, in every form `VariableChanges` reads for a worker's identity too;
 - a file tool's write outside the pinned worktree and the validation's directory;
 - every tool but the shell, the file tools and their background tasks: `ClaudeCommandLine` offers no other built-in tool, and the settings send each connector's call (`mcp__.*`) to the guard, which refuses it.
@@ -51,7 +51,7 @@ One `Reviewer` record for both kinds keeps the parking, the resume, the refused 
 
 - Good: a change to an opted-in project is used as its user would before its request reads ready.
 - Good: a new project opts in with one line, whatever it is built with.
-- Bad: a script or a build tool that publishes by itself passes the guard, and only the environment stands in its way; a program that carries its own login, or reads one from a file, is not stopped by it, and neither is a script that sets those variables again, a variable that holds an option of `find`, the text of a command string or the name of a variable to change, or a program that starts others in an environment of its own, such as `sudo`.
+- Bad: a script or a build tool that publishes by itself passes the guard, and only the environment stands in its way; a program that carries its own login, or reads one from a file, is not stopped by it, and neither is a script that sets those variables again, a variable or a command's output that holds an option of `find`, an option after git's subcommand, the text of a command string or the name of a variable to change, or a program that starts others in an environment of its own, such as `sudo`.
 - Bad: the pinned worktree shares its refs with the project's clone, and the environment keeps git only from the network, so a script or a release tool the session starts can still commit, tag, or push to a repository on this machine; the guard refuses that only in the command it sees.
 - Bad: the shell's own writes, such as a redirection, are held to no place, as a worker's are not; only the file tools are, and the brief tells the session where to write.
 - Bad: the session runs as the user of the core, so what it runs can read and write what that user can.

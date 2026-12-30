@@ -21,6 +21,11 @@ class EndToEndCommandsTest {
         "git push origin HEAD:refs/heads/feature/HRN-3",
         "git -c remote.origin.pushurl=/tmp/evil push origin HEAD",
         "git -C {.,push,origin,HEAD:x} show",
+        "git -C $X show",
+        "git diff {--output=lamp.txt,HEAD}",
+        "git grep {-Oless,lamp}",
+        "find . {-exec,git,push,\\;}",
+        "find . -exec {git,push} \\;",
         "git tag v1",
         "git branch scratch",
         "git branch -D feature/HRN-3",
@@ -157,7 +162,11 @@ class EndToEndCommandsTest {
         "env -S {git,push,origin,HEAD}",
         "env -S {gh,pr,create}",
         "env -S \"`command -v git` push origin HEAD\"",
-        "env LANG={C,git} push",
+        "env LANG=$(echo C git) push origin HEAD",
+        "env LANG=`echo C git` push origin HEAD",
+        "env LANG=$X push origin HEAD",
+        "env LANG=\"$@\" push origin HEAD",
+        "env -u\\{}$X push",
         "env -u {LANG,git} push",
         "timeout {5,git} push origin HEAD",
         "timeout $(echo 5 git) push",
@@ -167,7 +176,6 @@ class EndToEndCommandsTest {
         "watch -n {1,git} push",
         "bash {-c,'git push'}",
         "bash $C 'git push'",
-        "find . {-exec,git,push,\\;}",
         "timeout 60 /usr/bin/gi[t] push",
         "[[ -f lamp.txt ]] && {git,push}",
         "echo git push | xargs nohup",
@@ -221,6 +229,11 @@ class EndToEndCommandsTest {
         assertRefusedFor("a change to every variable", command);
     }
 
+    @Test
+    void refusesAListOfVariablesTooLongToRead() {
+        assertRefusedFor("a change to every variable", "unset {GIT_ALLOW_PROTOCOL,LAMP_{1..2000}}; ./release.sh");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
         "./mvnw -B -ntp spring-boot:run",
@@ -247,6 +260,10 @@ class EndToEndCommandsTest {
         "bash -c \"curl -s http://127.0.0.1:$PORT/lamps\"",
         "timeout 60 curl -s \"http://127.0.0.1:$PORT/lamps\"",
         "find \"$PWD\" -name '*.java' -exec wc -l {} +",
+        "find src/{main,test} -name '*.java'",
+        "find . -exec cp {} lamps/{brass,copper} \\;",
+        "git log --oneline -- src/{main,test}",
+        "export LAMPS={1..2000}",
         "git -C \"$PWD\" show HEAD@{1}",
         "git diff -- src/{main,test}",
         "export PATH=\"$PWD/bin:$PATH\"",
