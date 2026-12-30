@@ -6,7 +6,7 @@
 
 A session in which the captain types a prompt claims the primary role, and any other primary becomes standby and read-only (I-02).
 Every primary holds the home token, so two primary sessions need another name ([api-access](api-access.md)).
-Not every prompt is the captain's: a finished background job submits a `<task-notification>` prompt, and EDI's own injected lines carry the operational marker.
+Not every prompt is the captain's: a finished background job submits a `<task-notification>` prompt, a subagent reports in an `<agent-message>`, and EDI's own injected lines carry the operational marker ([captains-word](captains-word.md)).
 A primary that crashed sends no `SessionEnd`, and a pid can be reused.
 The JDK computes a process's start instant from `/proc/stat` `btime`, which the kernel derives from the wall clock, and reads it once per JVM, while WSL2 steps that clock as it resyncs with the host; a restarted core has read the same live process as four seconds older than its predecessor recorded.
 The kernel counts a process's start in clock ticks since boot (`/proc/<pid>/stat`, the 22nd field), which no wall-clock step moves.
