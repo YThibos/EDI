@@ -63,14 +63,15 @@ class StepNeedRulesTest {
     @ParameterizedTest
     @ValueSource(strings = {"Run `edi up` on the desktop so the core loads the store.", "Run `ops/install.sh` on the laptop once more.",
             "Update the installed build on both machines.", "Reinstall EDI on the laptop tonight.", "Run `./ops/install.sh` on the laptop.",
-            "Run `git pull && edi update` on the desktop.", "Start `edi update` on each machine.", "After the merge, `edi update` brings the page."})
+            "Run `git pull && edi update` on the desktop.", "Start `edi update` on each machine.", "After the merge, `edi update` brings the page.",
+            "Open a terminal and run `edi update` there.", "Read the notes, then update EDI on the laptop."})
     void refusesAnUpdateOfEdi(String act) {
         assertThat(gapsOf("Word (server): " + act)).extracting(StepGap::breaks).containsExactly("asks for an update of EDI, which is never a step");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"Push the story file to the tracker.", "Let the stories sync to the tracker again.", "After the merge, push the story file.",
-            "See to it that the story is pushed.", "Ask the desktop to push HRB-12's story."})
+            "See to it that the story is pushed.", "After the merge push the story file.", "Open the tracker and push the story to it.", "Ask the desktop to push HRB-12's story."})
     void refusesAPushOfAStory(String act) {
         assertThat(gapsOf("Word (server): " + act)).extracting(StepGap::breaks)
                 .containsExactly("asks for a story to be pushed, which happens on its own when the merge is recorded");
@@ -85,7 +86,8 @@ class StepNeedRulesTest {
     @ParameterizedTest
     @ValueSource(strings = {"See the page answer 404 for an unknown ship.", "See that a second berth is refused with a `409`.", "See the 500 error on a closed harbour.",
             "Open an unknown ship and see a 404.", "Ask for a second berth and see that it gives a `409`.", "See that the page refuses a second berth with `409`.",
-            "See the 503 answers of the closed harbour.", "See that the export is the same byte for byte.", "Run the test suite on the laptop once.",
+            "See the 503 answers of the closed harbour.",
+            "See that the harbour answers the second ship with 409 and names the first.", "See that a closed berth returns 410 once.", "See that the export is the same byte for byte.", "Run the test suite on the laptop once.",
             "Run `npm test` in the console directory once.", "See that the migration of the berths ran."})
     void refusesAFixedAnswerUnderALookAlone(String act) {
         assertThat(gapsOf("Look (looks): " + act)).extracting(StepGap::breaks).containsExactly("asks the captain's eyes for a fixed answer");
@@ -108,6 +110,20 @@ class StepNeedRulesTest {
             "Look (looks): See the plan page mark which slice can start.",
             "Look (looks): Open the queue and see that a task can start with one click.",
             "Look (looks): See the plan say what the next slice builds.",
+            "Look (looks): See the page of EDI-502 in the queue once.",
+            "Look (looks): Open the list of 500 moored ships and see that it scrolls smoothly.",
+            "Look (looks): Open the harbour with 500 moored ships and scroll to its end.",
+            "Look (looks): Open berth 410 and see its ship stand beside the name.",
+            "Look (looks): Open the queue, and see that a task can start with one click.",
+            "Look (looks): See that the lamp is lit, and a task can start with one click.",
+            "Look (looks): Open the plan, the next slice stands in bold.",
+            "Look (looks): See the plan, which says what the next slice builds.",
+            "Look (looks): Press sync on a story and see it light up.",
+            "Look (looks): See the last push of each story beside its name.",
+            "Look (looks): See the badge say that the story is pushed.",
+            "Look (reads): Read the help of `edi update` and see that it is clear.",
+            "Look (looks): See the `edi update` line in the header.",
+            "Word (server): Give the sync service the right to read the folder that holds each story.",
             "Look (looks): See the sync badge of the story turn green.",
             "Look (looks): See the picture of 500 by 400 pixels stay sharp.",
             "Look (reads): Read the help that explains how `edi up` opens the page.",
@@ -143,7 +159,9 @@ class StepNeedRulesTest {
     @ParameterizedTest
     @ValueSource(strings = {"The work may start on the tide table.", "Leave the tide table for the next slice.", "See the tide table, which comes in a later slice.",
             "The next slice will add the tide table.",
-            "S4 may now start on the tide table.", "After this merge, S4 can start.", "Work on the tide table can begin."})
+            "After the merge the next slice will add the tide table.",
+            "With the berth page merged on main the next task may start.", "S4's work may start on the tide table.",
+            "See the berth page. The next slice may start.", "S4 may now start on the tide table.", "After this merge, S4 can start.", "Work on the tide table can begin."})
     void refusesLaterWork(String act) {
         assertThat(gapsOf("Look (reads): " + act)).extracting(StepGap::breaks).containsExactly("names later work, which asks nothing now");
     }

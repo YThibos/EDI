@@ -10,14 +10,14 @@ final class StepNeedRules {
     private static final String CHECK_FORM = "`` Check: `<command>` -> <the answer that passes> ``";
     private static final String CHECK_EXAMPLE = "`` Check: `edi health` -> it names the worker user and a running service ``";
     private static final String PROVE_IT_WITH_A_TEST = "prove it with a test before the done and list it under `## " + DeliveryNote.PROVEN_HEADING + "`";
-    private static final String STATUS_CODE = "(?<!\\b(?:at|within|about|under|over|than|number)\\s)\\b(?:400|401|403|404|409|410|422|500|502|503)\\b";
-    private static final String NOT_A_MEASURE = "(?!`?\\s*(?:%|(?:px|ms|s|cm|mm|m|kb|mb|by|x|wide|high)\\b))";
-    private static final String NOT_WHAT_IS_SHOWN = "(?!`?\\s+(?!(?:status|answers|responses|errors)\\b)(?:page|\\p{L}{3,}s)\\b)";
+    private static final String STATUS_CODE = "`?\\b(?:400|401|403|404|409|410|422|500|502|503)\\b`?";
+    private static final String ANSWERED_WITH = "\\b(?:answer\\w*|status|code|error|http|respon\\w*|returns?|gives?|gets?|with|see|shows?|is)\\s+(?:(?:an?|the)\\s+)?";
+    private static final String AND_NO_MORE = "(?=\\s*(?:[.,;:)]|$)|\\s+(?:for|when|if|once|twice|again|instead|and|or|on|from|to)\\b)";
     private static final Pattern FIXED_ANSWER = Pattern.compile(
-            STATUS_CODE + NOT_A_MEASURE + NOT_WHAT_IS_SHOWN
+            ANSWERED_WITH + STATUS_CODE + AND_NO_MORE + "|" + STATUS_CODE + "\\s+(?:answers?|status|responses?|errors?)\\b"
                     + "|\\bbyte for byte\\b|\\btest suite\\b|\\b(?:npm|mvnw?|gradlew?)\\s+(?:run\\s+)?(?:test|verify)\\b"
                     + "|\\bmigration\\b.*\\b(?:ran|listed|successful)\\b",
-            Pattern.CASE_INSENSITIVE);
+            Pattern.CASE_INSENSITIVE | Pattern.MULTILINE);
     private static final String A_CODE_SPAN = "\u0000";
     private static final Pattern COMMAND_AND_ITS_ANSWER = Pattern.compile(A_CODE_SPAN + "\\s+->\\s+\\S");
 
