@@ -52,7 +52,16 @@ Write one draft per item in a scratch file outside the repository: the fields be
 | `labels` | extra issue labels separated by commas, such as `security`; `cloud-ok` or `needs-captain-machine`, and `held`, come by themselves |
 | `captain-approved` | only when the captain approved the item: where he said so, such as `the captain's word of 4 November 2026` |
 
-The spec holds at least `## Goal`, `## Context`, `## Acceptance criteria`, `## Requirements from decisions and answers`, `## Read first` and `## How to verify`, and `## Research and measurements` where there is research, as the [issue template](../../../.github/ISSUE_TEMPLATE/backlog-item.md) lays them out.
+The spec holds at least `## Goal`, `## Context`, `## Acceptance criteria`, `## Left out`, `## Requirements from decisions and answers`, `## Read first` and `## How to verify`, and `## Research and measurements` where there is research, as the [issue template](../../../.github/ISSUE_TEMPLATE/backlog-item.md) lays them out.
+The acceptance criteria are a numbered list counting 1, 2, 3 and so on, so that a delivery and a review can name a criterion by its number.
+A criterion about behaviour names its trigger and the response a person can check, as "When ..., EDI ..." or "If ..., then EDI ...":
+
+- "When a draft names a milestone that no open milestone carries, EDI refuses it before changing anything and names the milestone."
+- "If an issue with the item's key exists already, then EDI reuses it and opens no second one."
+
+A criterion about a file, a document or a structure rather than behaviour needs no trigger.
+Read each criterion before backlogging the item: one about behaviour that names no trigger is a question to ask, never a guess.
+`## Left out` says what the item does not ask for although a reader might expect it and what must not change, or holds the single line `Nothing.`.
 With `task` named and no spec in the draft, the task's notes are the spec, and they must hold the same sections.
 Restate the captain's answers as requirements, name no particular person, account, host or machine path, and write United Kingdom English, one sentence per line.
 A research report too long for the issue goes to `docs/research` in its own pull request, and the spec links it.
@@ -66,7 +75,7 @@ A priority is no approval; `captain-approved` stays the captain's word alone.
 1. Run `node <this skill's directory>/backlog-item.mjs --dry-run <draft>...` and read every action it would take, including the issue body it would open.
 2. Run it again without `--dry-run`.
 
-It refuses a draft with a missing field or section, a priority that is none of the five or is given among the `labels`, a spec that still holds a `TODO:` line, a milestone no open milestone carries, or a parent or blocker no issue carries, before it changes anything.
+It refuses a draft with a missing field or section, an empty `## Left out`, acceptance criteria that are not a numbered list, a priority that is none of the five or is given among the `labels`, a spec that still holds a `TODO:` line, a milestone no open milestone carries, or a parent or blocker no issue carries, before it changes anything.
 It opens the issue with its body, labels and milestone, titles it `EDI-<the issue's number> <title>`, makes it a sub-issue of its parent and marks it blocked by its blockers, and opens no pull request.
 It adds `captain-approved` only when the draft names the captain's word; add that field only on his word, never on your own judgement, since the pickup counts an issue only when the captain's account added the label.
 It queues the local task on the issue's key and with the item's size when none exists, so the dispatch rules can route it by its size, and holds it for a deferral whose reason names the issue, so this machine never dispatches it.

@@ -193,7 +193,11 @@ ${around.map(line => `- ${clock(line.at)} ${line.task}: ${fenced(safe(line.text,
 
 ## Acceptance criteria
 
-- TODO: the refusal or invariant, and the test that proves it.
+1. TODO: the refusal or invariant, as "When ..., EDI ..." or "If ..., then EDI ...", and the test that proves it.
+
+## Left out
+
+TODO: what the rule does not ask for although a reader might expect it and what must not change, or the single line Nothing.
 
 ## Requirements from decisions and answers
 
