@@ -29,8 +29,9 @@ final class FixedAnswer {
     private static final String TEST_RUN = "\\btest suite\\b|\\b(?:npm|mvnw?|gradlew?)\\s+(?:run\\s+)?(?:test|verify)\\b";
     private static final String MIGRATION_RAN = "\\bmigration\\b.*\\b(?:ran|listed|successful)\\b";
 
-    private static final Pattern WORDINGS = AskedWords.anyOf(CODE_WITH_ITS_PHRASE, CODE_CALLED_AN_ANSWER, ANSWERS_THE_CODE, REFUSED_WITH_THE_CODE, THE_STATUS_IS_THE_CODE,
-            HTTP_CODE, A_CODE, SEE_THE_CODE, SEE_THE_CODE_IN_A_SPAN, SEE_THE_BARE_CODE, SAME_BYTES, TEST_RUN, MIGRATION_RAN);
+    private static final Pattern WORDINGS = Pattern.compile(String.join("|", CODE_WITH_ITS_PHRASE, CODE_CALLED_AN_ANSWER, ANSWERS_THE_CODE, REFUSED_WITH_THE_CODE, THE_STATUS_IS_THE_CODE,
+            HTTP_CODE, A_CODE, SEE_THE_CODE, SEE_THE_CODE_IN_A_SPAN, SEE_THE_BARE_CODE, SAME_BYTES, TEST_RUN, MIGRATION_RAN),
+            Pattern.CASE_INSENSITIVE | Pattern.MULTILINE);
 
     private FixedAnswer() {
     }

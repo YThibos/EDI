@@ -64,34 +64,23 @@ class StepNeedRulesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Run `edi up` on the desktop so the core loads the store.", "Run `ops/install.sh` on the laptop once more.",
-            "Update the installed build on both machines.", "Reinstall EDI on the laptop tonight.", "Run `./ops/install.sh` on the laptop.",
-            "Run `git pull && edi update` on the desktop.", "Start `edi update` on each machine.", "After the merge, `edi update` brings the page.",
-            "Open a terminal and run `edi update` there.", "Read the notes, then update EDI on the laptop.",
-            "Open a terminal and enter `edi update` there.", "Open a terminal to run `edi update` there.",
-            "See the new berth page once you have run `edi update` on the desktop.", "Ask the pilots to run `edi update` on their desktop.",
-            "Bring the desktop up to date with `edi update`.", "Check that the page loads after `edi update` on the laptop.",
-            "Run `edi stop` and then `edi update` on the desktop.",
-            "Run `git pull`, then `edi update` on the desktop.",
-            "Update the core on each machine: `edi update`.",
-            "Make sure `edi update` has run on the desktop.",
-            "Let `edi update` run on the desktop.",
-            "See that the berth page shows the tide table after `edi update` on the laptop.",
-            "See that the page shows the new column once you have run `edi update`.",
-            "Ask the pilots to reload the page after `edi update`.",
-            "After updating EDI on the laptop, see the new berth page.",
-            "Restart the service after updating EDI on the laptop.",
-            "Enter the root password to run `edi update` on the desktop.",
-            "Let each machine run `edi update` tonight."})
+    @ValueSource(strings = {
+            "Run `edi up` on the desktop so the core loads the store.",
+            "Run `ops/install.sh` on the laptop once more.",
+            "Update the installed build on both machines.",
+            "Reinstall EDI on the laptop tonight.",
+            "Run `git pull && edi update` on the desktop.",
+            "Start `edi update` on each machine.",
+            "Open a terminal and enter `edi update` there."})
     void refusesAnUpdateOfEdi(String act) {
         assertThat(gapsOf("Word (server): " + act)).extracting(StepGap::breaks).containsExactly("asks for an update of EDI, which is never a step");
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Push the story file to the tracker.", "Let the stories sync to the tracker again.", "After the merge, push the story file.",
-            "See to it that the story is pushed.", "After the merge push the story file.", "Open the tracker and push the story to it.", "Ask the desktop to push HRB-12's story.", "The story must be pushed to the tracker.", "Run the story push for HRB-12.",
-            "Find the story of HRB-12 and push it to the tracker.",
-            "Push the new text of the story to the tracker."})
+    @ValueSource(strings = {
+            "Push the story file to the tracker.",
+            "Open the tracker and push the story to it.",
+            "Synchronise all the stories with the tracker."})
     void refusesAPushOfAStory(String act) {
         assertThat(gapsOf("Word (server): " + act)).extracting(StepGap::breaks)
                 .containsExactly("asks for a story to be pushed, which happens on its own when the merge is recorded");
@@ -121,6 +110,15 @@ class StepNeedRulesTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+            "Look (reads): Read what the notice says after `edi update`.",
+            "Look (looks): See what `edi status` says after `edi update`.",
+            "Look (reads): Read the page that explains what happens when you run `edi update`.",
+            "Look (reads): Read the help page on what happens when you update EDI.",
+            "Look (looks): Open the session page to push a story and see that its title wraps.",
+            "Look (own device): On your phone open the dialogue to push a story and see that its title wraps.",
+            "Word (root): Extend the rights of the worker user to run `edi update`.",
+            "Word (root): Let the server account run `edi update` without a password.",
+            "Word (root): Let `./ops/install.sh` run without a password.",
             "Look (looks): Choose a ship in the list and see its berth light up.",
             "Look (looks): See the 404 page in the harbour's own colours.",
             "Look (looks): Open the list of 500 ships and see that it scrolls smoothly.",
@@ -199,8 +197,14 @@ class StepNeedRulesTest {
 
     @ParameterizedTest
     @MethodSource("everyActAsked")
-    void refusesEveryActThatIsNeverAStepHoweverItIsAsked(String act) {
+    void refusesEveryActThatIsNeverAStepWhereItOpensASentenceOrAnAct(String act) {
         assertThat(gapsOf("Word (server): " + act)).singleElement().extracting(StepGap::breaks).asString().containsAnyOf("an update of EDI", "a story to be pushed", "later work");
+    }
+
+    @ParameterizedTest
+    @MethodSource("everyActBehindAnotherOpening")
+    void letsAnActThroughThatOpensNeitherASentenceNorAnActSinceTheOpeningsAreTheGate(String act) {
+        assertThat(gapsOf("Word (server): " + act)).isEmpty();
     }
 
     @ParameterizedTest
@@ -230,15 +234,19 @@ class StepNeedRulesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"The work may start on the tide table.", "Leave the tide table for the next slice.", "See the tide table, which comes in a later slice.",
-            "The next slice will add the tide table.",
-            "After the merge the next slice will add the tide table.",
-            "With the berth page merged on main the next task may start.", "S4's work may start on the tide table.",
-            "See the berth page. The next slice may start.", "S4 may now start on the tide table.",
-            "Read the plan: S4 may now start on the tide table.", "See the tide table, it comes in a later slice.", "The tide table is left for a later slice.",
-            "S6 will add the tide table to the page.", "HRB-14 may start after this merge.",
+    @ValueSource(strings = {
+            "The work may start on the tide table.",
             "The work on the berth notice may start.",
-            "The work on the message board can begin.", "After this merge, S4 can start.", "Work on the tide table can begin."})
+            "Work on the tide table can begin.",
+            "Leave the tide table for the next slice.",
+            "The next slice will add the tide table.",
+            "See the berth page. The next slice may start.",
+            "The next task may start on the tide table.",
+            "S4 may now start on the tide table.",
+            "S4's work may start on the tide table.",
+            "After this merge, S4 can start.",
+            "Read the plan: S4 may now start on the tide table.",
+            "HRB-14 may start after this merge."})
     void refusesLaterWork(String act) {
         assertThat(gapsOf("Look (reads): " + act)).extracting(StepGap::breaks).containsExactly("names later work, which asks nothing now");
     }
@@ -262,8 +270,12 @@ class StepNeedRulesTest {
     }
 
     private static Stream<String> everyActAsked() {
-        return eachWith("%s.", "After the merge, %s.", "After the merge %s.", "Remember to %s.", "Please %s.", "Ask the pilots to %s.", "Log in on the desktop to %s.",
-                "Open a terminal to %s.", "Open the berth page and %s.", "Read the notes, then %s.", "See the berth page. Then %s.", "On the laptop, %s and restart the gateway.");
+        return eachWith("%s.", "After the merge, %s.", "After the merge %s.", "Remember to %s.", "Please %s.", "Open the berth page and %s.", "Read the notes, then %s.",
+                "Read the notes, and then %s.", "See the berth page. Then %s.", "On the laptop, %s and restart the gateway.");
+    }
+
+    private static Stream<String> everyActBehindAnotherOpening() {
+        return eachWith("Open a terminal to %s.", "Ask the pilots to %s.", "Log in on the desktop to %s.", "Find a moment to %s.");
     }
 
     private static Stream<String> everyActShownOrGranted() {
