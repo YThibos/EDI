@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   MAVEN_ARGS: --batch-mode --no-transfer-progress
@@ -125,16 +125,7 @@ jobs:
       - name: Scan the build with the deny-list
         env:
           PUBLISH_DENYLIST: ${{ secrets.PUBLISH_DENYLIST }}
-        run: |
-          mkdir "${RUNNER_TEMP}/edi-linux-x64"
-          tar --extract --gzip --file "${RUNNER_TEMP}/hand-out/edi-linux-x64.tar.gz" --directory "${RUNNER_TEMP}/edi-linux-x64"
-          edi_home="$(mktemp -d)"
-          if [[ -n "${PUBLISH_DENYLIST}" ]]; then
-            mkdir -p "${edi_home}/config"
-            printf '%s\n' "${PUBLISH_DENYLIST}" > "${edi_home}/config/publish-denylist"
-          fi
-          ./mvnw -Phand-out-guard -DskipTests -Dskip.npm -Dskip.installnodenpm -pl edi-core -am verify \
-            -Dhand-out.build="${RUNNER_TEMP}/edi-linux-x64" -Dhand-out.home="${edi_home}"
+        run: ops/ci-build/deny-list-scan.sh "${RUNNER_TEMP}/hand-out/edi-linux-x64.tar.gz"
 
   hand-out-withdrawal:
     name: Withdraw a build the scan did not clear

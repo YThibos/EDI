@@ -57,7 +57,7 @@ the_green_run_of_the_commit() {
     || refuse "CI's runs on ${short} could not be read"
   read -r run status conclusion <<< "${latest}"
   if [[ -z "${run}" ]]; then
-    refuse "CI has no run of a push to ${branch} on ${short}, as a newer push cancels a running one"
+    refuse "CI has no run of a push to ${branch} on ${short}, as a newer push replaces a run still waiting to start"
   fi
   if [[ "${status}" != "completed" ]]; then
     refuse "CI's run on ${short} has not finished"
@@ -79,14 +79,20 @@ require_every_check_green() {
 }
 
 the_artifact_of_the_run() {
-  local found id digest its_run its_commit
+  local found id digest expired its_run its_commit
   found="$(github api "repos/${repository}/actions/runs/${run}/artifacts?name=${artifact}" \
-    --jq '.artifacts[] | select(.expired == false) | "\(.id) \(.digest) \(.workflow_run.id) \(.workflow_run.head_sha)"' 2>/dev/null)" \
+    --jq '.artifacts[] | "\(.id) \(.digest) \(.expired) \(.workflow_run.id) \(.workflow_run.head_sha)"' 2>/dev/null)" \
     || refuse "the build of CI's run on ${short} could not be found"
   if [[ -z "${found}" ]]; then
-    refuse "CI's run on ${short} keeps no build, as it expired or was never handed out"
+    refuse "CI's run on ${short} keeps no build, as it was never handed out or was withdrawn"
   fi
-  read -r id digest its_run its_commit <<< "${found}"
+  if (( $(wc -l <<< "${found}") > 1 )); then
+    refuse "CI's run on ${short} holds more than one build named ${artifact}"
+  fi
+  read -r id digest expired its_run its_commit <<< "${found}"
+  if [[ "${expired}" != "false" ]]; then
+    refuse "CI's build of ${short} expired, as a build is kept 30 days"
+  fi
   if [[ "${its_run}" != "${run}" || "${its_commit}" != "${commit}" ]]; then
     refuse "GitHub's record of the build names another run or commit than CI's run on ${short}"
   fi

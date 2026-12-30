@@ -543,7 +543,7 @@ class InstallTest {
         StandInGitHub github = standInGitHub().signedIn().withoutARunOn(head(checkout)).handingOut(head(checkout), ciBuild(COMMAND_OF_THE_CI_BUILD));
 
         assertBuiltHere(install(checkout, github.searchPath()), checkout,
-                "No build from CI is installed: CI has no run of a push to main on " + commit + ", as a newer push cancels a running one.");
+                "No build from CI is installed: CI has no run of a push to main on " + commit + ", as a newer push replaces a run still waiting to start.");
         assertBuiltHere(install(checkout, github.withRunOn(head(checkout), "in_progress", "null").searchPath()), checkout,
                 "No build from CI is installed: CI's run on " + commit + " has not finished.");
         assertBuiltHere(install(checkout, github.withRunOn(head(checkout), "completed", "\"cancelled\"").searchPath()), checkout,
@@ -573,7 +573,45 @@ class InstallTest {
         InstallRun install = install(checkout, github.searchPath());
 
         assertBuiltHere(install, checkout, "No build from CI is installed: CI's run on " + shortOf(head(checkout))
-                + " keeps no build, as it expired or was never handed out.");
+                + " keeps no build, as it was never handed out or was withdrawn.");
+    }
+
+    @Test
+    void buildsHereWhenTheBuildOfTheRunExpiredOrIsNotTheOnlyOneOfItsName() throws IOException, InterruptedException {
+        assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
+        Path checkout = checkoutOnGitHub();
+        String commit = shortOf(head(checkout));
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout));
+
+        assertBuiltHere(install(checkout, github.handingOutExpired(head(checkout), ciBuild(COMMAND_OF_THE_CI_BUILD)).searchPath()), checkout,
+                "No build from CI is installed: CI's build of " + commit + " expired, as a build is kept 30 days.");
+        assertBuiltHere(install(checkout, github.handingOutTwice(head(checkout), ciBuild(COMMAND_OF_THE_CI_BUILD)).searchPath()), checkout,
+                "No build from CI is installed: CI's run on " + commit + " holds more than one build named edi-linux-x64.");
+    }
+
+    @Test
+    void buildsHereWhenTheBuildCannotBeDownloadedOrHoldsNoTarball() throws IOException, InterruptedException {
+        assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
+        Path checkout = checkoutOnGitHub();
+        String commit = shortOf(head(checkout));
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout));
+        byte[] withoutATarball = zipHolding("README.txt", "Not a build.".getBytes(StandardCharsets.UTF_8));
+
+        assertBuiltHere(install(checkout, github.handingOut(head(checkout), ciBuild(COMMAND_OF_THE_CI_BUILD)).servingNothing().searchPath()), checkout,
+                "No build from CI is installed: CI's build of " + commit + " could not be downloaded.");
+        assertBuiltHere(install(checkout, github.handingOut(head(checkout), withoutATarball).searchPath()), checkout,
+                "No build from CI is installed: CI's build of " + commit + " holds no edi-linux-x64.tar.gz.");
+    }
+
+    @Test
+    void buildsHereWhenTheCloneDoesNotComeFromGitHub() throws IOException, InterruptedException {
+        Path checkout = checkoutPinning(PINNED_TOOLCHAIN);
+        InstallRun withoutAnOrigin = install(checkout, withMise("", 0));
+        FixtureRepository.at(checkout).run("remote", "add", "origin", "https://forge.example/acme/edi.git");
+        InstallRun elsewhere = install(checkout, withMise("", 0));
+
+        assertThat(withoutAnOrigin.output()).contains("No build from CI is installed: the clone has no origin to find CI's build on.");
+        assertThat(elsewhere.output()).contains("No build from CI is installed: the clone's origin is not a repository on GitHub.");
     }
 
     @Test
@@ -872,10 +910,29 @@ class InstallTest {
         }
 
         StandInGitHub handingOut(String commit, byte[] zip) throws IOException {
-            answer(ARTIFACTS, """
-                    {"artifacts": [{"id": %s, "digest": "sha256:%s", "expired": false, "workflow_run": {"id": 42, "head_sha": "%s"}}]}
-                    """.formatted(ARTIFACT_ID, sha256Of(zip), commit));
+            answer(ARTIFACTS, "{\"artifacts\": [" + recordOf(commit, zip, false) + "]}");
             return servingInstead(zip);
+        }
+
+        StandInGitHub handingOutTwice(String commit, byte[] zip) throws IOException {
+            answer(ARTIFACTS, "{\"artifacts\": [" + recordOf(commit, zip, false) + ", " + recordOf(commit, zip, false) + "]}");
+            return servingInstead(zip);
+        }
+
+        StandInGitHub handingOutExpired(String commit, byte[] zip) throws IOException {
+            answer(ARTIFACTS, "{\"artifacts\": [" + recordOf(commit, zip, true) + "]}");
+            return servingInstead(zip);
+        }
+
+        StandInGitHub servingNothing() throws IOException {
+            Files.delete(answerFile("actions/artifacts/" + ARTIFACT_ID + "/zip"));
+            return this;
+        }
+
+        private static String recordOf(String commit, byte[] zip, boolean expired) {
+            return """
+                    {"id": %s, "digest": "sha256:%s", "expired": %s, "workflow_run": {"id": 42, "head_sha": "%s"}}"""
+                    .formatted(ARTIFACT_ID, sha256Of(zip), expired, commit);
         }
 
         StandInGitHub servingInstead(byte[] zip) throws IOException {

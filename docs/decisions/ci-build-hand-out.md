@@ -8,7 +8,7 @@ An update built and tested everything again on the machine although CI had built
 That job ran the core's tests twice, once per machine profile, in about 8 minutes, though the JVM job runs the same tests for the same commit.
 The repository is public, so whatever CI hands out can be read by anyone with a GitHub account, and the captain asked to be very sure nothing sensitive is in it.
 An artifact of a public repository downloads for any signed-in GitHub user and refuses an anonymous one, and its record names its run, commit and branch and the SHA-256 the runner computed when it uploaded it.
-A newer push to `main` cancels the running CI run, so not every commit on `main` has a build.
+A newer push to `main` no longer cancels a running CI run, so a build once uploaded is always scanned, but it replaces a run still waiting to start, so not every commit on `main` has a build.
 One machine's shell exports `GITHUB_TOKEN` with another account's token, which `gh` prefers over the account it is signed in to.
 ONNX Runtime's libraries, which the speech program loads, are MIT-licensed and come unchanged from its Maven artifact; espeak-ng and the NVIDIA libraries are installed by `ops/speech/install.sh` on the machine and never pass through the build ([speech-install](speech-install.md)).
 
@@ -30,7 +30,7 @@ CI hands out one file per push to `main`, the artifact `edi-linux-x64`, holding 
 - The native job, which holds no secret and only `contents: read`, builds with `./mvnw -Pnative,native-tests-only,hand-out verify`: the `native-tests-only` profile skips Surefire and the console's unit tests, which the JVM job runs for the same commit, and keeps the native smoke test.
 - Before anything is uploaded, the same job runs `HandOutGuard` through the `hand-out-guard` profile on the gathered files, on every run, pull requests included: gitleaks' standard rules on the printable strings of every file but ONNX Runtime's libraries, the building machine's home directory, workspace and host name in every file, and, in the files the build compiled, a home path, an e-mail address or a private network address (`HandOutVerdict`, `HandOutPart`, `MachineTraces`, `BuildMachine`); a finding names the string and the rule, never the value, and refuses the hand-out.
 - Only on a push to `main` does it pack the tarball with fixed owners and times and upload it, uncompressed in its zip.
-- `hand-out-scan`, the only job holding the `PUBLISH_DENYLIST` secret, downloads the tarball and runs `HandOutGuard` again with the captain's deny-list; `hand-out-withdrawal`, with `actions: write` alone, deletes the artifact whenever that scan does not succeed, a cancelled run included.
+- `hand-out-scan`, the only job holding the `PUBLISH_DENYLIST` secret, runs `ops/ci-build/deny-list-scan.sh`, which fails before scanning when the secret is empty, without naming an entry, and otherwise runs `HandOutGuard` again with the captain's deny-list; `hand-out-withdrawal`, with `actions: write` alone, deletes the artifact whenever that scan has any result but success: failed, timed out, cancelled or skipped.
 - `ops/install.sh` first runs `ops/ci-build/fetch.sh` for the commit it installs: from the clone's GitHub origin it finds the latest run of `ci.yml` for a push to `main` on that commit in that repository, a fork's excluded, requires it to have succeeded and every check run of the commit to be green or skipped, requires GitHub's record of the run's artifact to name that run and commit, downloads it and requires its SHA-256 to equal the digest GitHub recorded when the runner uploaded it.
 - Every `gh` call of the fetch runs without `GITHUB_TOKEN` and `GH_TOKEN`, so the signed-in account answers.
 - The install then starts the fetched command, core and speech program on a scratch home; when all start it says it installs the build CI made and tested for the commit, naming the run, and installs it.
@@ -58,6 +58,8 @@ Leaving the JVM tests to the JVM job removes the duplicate run that made up abou
 - Bad: a build is downloadable by any signed-in GitHub user from its upload until the deny-list scan ends, about two minutes, and when that scan refuses it until the withdrawal deletes it.
 - Bad: a commit whose run is still going, was cancelled or is older than 30 days is built locally; the update never waits for CI.
 - Bad: the proof trusts GitHub's answer alone, with no signature the machine checks itself.
+- Bad: pushes to `main` in quick succession run CI in turn instead of cancelling, which costs runner time.
+- Bad: a run cancelled by hand while the scan waits to start may not reach the withdrawal; the build then stays until it expires, scanned only by the checks that need no secret.
 - Bad: the fetch needs `gh` signed in and `unzip`; without them the machine builds locally.
 
 ## When to revisit
