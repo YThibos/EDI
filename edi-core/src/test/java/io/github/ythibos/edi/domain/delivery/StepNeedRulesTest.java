@@ -67,7 +67,12 @@ class StepNeedRulesTest {
             "Open a terminal and run `edi update` there.", "Read the notes, then update EDI on the laptop.",
             "Open a terminal and enter `edi update` there.", "Open a terminal to run `edi update` there.",
             "See the new berth page once you have run `edi update` on the desktop.", "Ask the pilots to run `edi update` on their desktop.",
-            "Bring the desktop up to date with `edi update`.", "Check that the page loads after `edi update` on the laptop."})
+            "Bring the desktop up to date with `edi update`.", "Check that the page loads after `edi update` on the laptop.",
+            "Run `edi stop` and then `edi update` on the desktop.",
+            "Run `git pull`, then `edi update` on the desktop.",
+            "Update the core on each machine: `edi update`.",
+            "Make sure `edi update` has run on the desktop.",
+            "Let `edi update` run on the desktop."})
     void refusesAnUpdateOfEdi(String act) {
         assertThat(gapsOf("Word (server): " + act)).extracting(StepGap::breaks).containsExactly("asks for an update of EDI, which is never a step");
     }
@@ -75,6 +80,7 @@ class StepNeedRulesTest {
     @ParameterizedTest
     @ValueSource(strings = {"Push the story file to the tracker.", "Let the stories sync to the tracker again.", "After the merge, push the story file.",
             "See to it that the story is pushed.", "After the merge push the story file.", "Open the tracker and push the story to it.", "Ask the desktop to push HRB-12's story.", "The story must be pushed to the tracker.", "Run the story push for HRB-12.",
+            "Find the story of HRB-12 and push it to the tracker.",
             "Push the new text of the story to the tracker."})
     void refusesAPushOfAStory(String act) {
         assertThat(gapsOf("Word (server): " + act)).extracting(StepGap::breaks)
@@ -93,6 +99,9 @@ class StepNeedRulesTest {
             "See the 503 answers of the closed harbour.",
             "See the page answer 404 Not Found for an unknown ship.", "See that a second berth is refused with a `409 Conflict`.",
             "See 401 without a login.", "See that a signed-out pilot gets 403.", "Post a berth twice and get a 409 back.", "See HTTP 500 no longer appear on the berth page.",
+            "Ask for a second berth and see the `409`.",
+            "Open an unknown ship and see the 404.",
+            "See the `409` when the berth is taken.",
             "See that the harbour answers the second ship with 409 and names the first.", "See that a closed berth returns 410 once.", "See that the export is the same byte for byte.", "Run the test suite on the laptop once.",
             "Run `npm test` in the console directory once.", "See that the migration of the berths ran."})
     void refusesAFixedAnswerUnderALookAlone(String act) {
@@ -145,6 +154,15 @@ class StepNeedRulesTest {
             "Word (database): Delete the 500 test ships from the test database.",
             "Word (another team): Ask the pilots whether the work on the pier can start on Monday.",
             "Word (server): Restart the sync service so the stories show their state.",
+            "Look (reads): Open the page on updating EDI in the guide and judge its wording.",
+            "Look (reads): Find the line about updating EDI in the guide.",
+            "Look (looks): Open the dialogue to push a story and see that its title wraps.",
+            "Look (signed in): Open the queue where each task can now start by hand.",
+            "Word (another team): Ask the pilots when the work on the pier can start.",
+            "Word (root): Let the worker user run `edi update` without a password.",
+            "Word (root): Add a sudoers line for the worker user to run `edi update`.",
+            "Look (reads): Read the notice the page shows after `edi update`.",
+            "Look (looks): See the notice that `edi status` prints after an `edi update`.",
             "Look (looks): Press sync on a story and see it light up.",
             "Look (looks): See the last push of each story beside its name.",
             "Look (looks): See the badge say that the story is pushed.",
