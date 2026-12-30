@@ -505,6 +505,7 @@ class StepsAfterLandingTest {
         assertThat(consoleSitrep().mergedDeliveries()).extracting(ConsoleSitrep.MergedDelivery::call)
                 .containsExactlyInAnyOrder("steps:fit-lamp", "steps:paint-lamp");
         assertThat(consoleSitrep().tickets()).isEmpty();
+        assertThat(home.stepsAfterLanding().openBeside(filedLater.id())).extracting(StepAfterLanding::call).containsExactly(restart);
 
         home.tickACall().tick(restart, Actor.CAPTAIN, "");
 

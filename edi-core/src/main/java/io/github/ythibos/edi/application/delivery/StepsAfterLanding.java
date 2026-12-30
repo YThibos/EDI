@@ -99,7 +99,7 @@ public class StepsAfterLanding {
     }
 
     private Set<TaskId> tasksBeside(Task task) {
-        return isOnAnEvergreenKey(task) ? otherShipsOnTheKeyOf(task) : otherSlicesOfTheTicketOf(task);
+        return isOnAnEvergreenKey(task) ? otherShipsOnTheKeyOf(task) : otherShipsOfTheTicketOf(task);
     }
 
     private boolean isOnAnEvergreenKey(Task task) {
@@ -116,9 +116,9 @@ public class StepsAfterLanding {
         return task.intake().kind() == TaskKind.SHIP && task.stage() != TaskStage.DROPPED;
     }
 
-    private Set<TaskId> otherSlicesOfTheTicketOf(Task task) {
-        return ticketOf(task).stream().flatMap(ticket -> ticket.slices().stream().map(Task::id))
-                .filter(slice -> !slice.equals(task.id()))
+    private Set<TaskId> otherShipsOfTheTicketOf(Task task) {
+        return ticketOf(task).stream().flatMap(ticket -> ticket.shipsOfEveryRound().stream().map(Task::id))
+                .filter(ship -> !ship.equals(task.id()))
                 .collect(Collectors.toSet());
     }
 

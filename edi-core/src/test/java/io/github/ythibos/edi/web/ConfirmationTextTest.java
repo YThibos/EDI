@@ -314,7 +314,7 @@ class ConfirmationTextTest {
     @Test
     void addsTheOpenTotalAndTheCallOfTheTicketToTheStepsOfAMergedDeliveryInATicketOfSeveralSlices() {
         List<StepAfterLanding> steps = List.of(new StepAfterLanding(LANTERN, 1, WrittenStep.unmarked("Run the simulator script.")));
-        StepsOfATicket ticket = new StepsOfATicket(new io.github.ythibos.edi.domain.ticket.Ticket(WorkKey.parse("HRN-3"), List.of(PresenterFixtures.lantern(), PresenterFixtures.heldHorn())),
+        StepsOfATicket ticket = new StepsOfATicket(new io.github.ythibos.edi.domain.ticket.Ticket(WorkKey.parse("HRN-3"), List.of(PresenterFixtures.lantern(), PresenterFixtures.heldHorn()), List.of()),
                 List.of(new StepsOfALanding(LANTERN, steps, Map.of(), List.of()),
                         new StepsOfALanding(PresenterFixtures.heldHorn().id(), List.of(new StepAfterLanding(PresenterFixtures.heldHorn().id(), 1,
                                 WrittenStep.unmarked("Tell the crew."))), Map.of(), List.of())));
@@ -331,7 +331,7 @@ class ConfirmationTextTest {
     @Test
     void addsOnlyTheTicketTotalWhenTheMergedDeliveryHasNoStepOfItsOwn() {
         Task horn = PresenterFixtures.heldHorn();
-        StepsOfATicket ticket = new StepsOfATicket(new io.github.ythibos.edi.domain.ticket.Ticket(WorkKey.parse("HRN-3"), List.of(PresenterFixtures.lantern(), horn)),
+        StepsOfATicket ticket = new StepsOfATicket(new io.github.ythibos.edi.domain.ticket.Ticket(WorkKey.parse("HRN-3"), List.of(PresenterFixtures.lantern(), horn), List.of()),
                 List.of(new StepsOfALanding(horn.id(), List.of(new StepAfterLanding(horn.id(), 1, WrittenStep.unmarked("Tell the crew."))), Map.of(), List.of())));
 
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(true, null, false), Optional.empty(), List.of(),

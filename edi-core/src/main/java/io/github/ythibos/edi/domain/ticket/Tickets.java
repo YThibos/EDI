@@ -34,7 +34,7 @@ public final class Tickets {
         Tickets tickets = new Tickets(tasks, plans, moments);
         return tickets.shipsOfEachTicket(tasks).entrySet().stream()
                 .filter(ships -> !evergreen.contains(ships.getKey()))
-                .map(ships -> new Ticket(ships.getKey(), tickets.slicesOfTheCurrentRound(ships.getValue())))
+                .map(ships -> tickets.ticketOf(ships.getKey(), ships.getValue()))
                 .filter(ticket -> !ticket.slices().isEmpty())
                 .toList();
     }
@@ -57,8 +57,9 @@ public final class Tickets {
                 .or(() -> Optional.ofNullable(ownKey));
     }
 
-    private List<Task> slicesOfTheCurrentRound(List<Task> ships) {
-        return ships.subList(startOfTheCurrentRound(ships), ships.size()).stream().filter(ship -> ship.stage() != TaskStage.DROPPED).toList();
+    private Ticket ticketOf(WorkKey key, List<Task> ships) {
+        int start = startOfTheCurrentRound(ships);
+        return new Ticket(key, withoutTheDropped(ships.subList(start, ships.size())), withoutTheDropped(ships.subList(0, start)));
     }
 
     private int startOfTheCurrentRound(List<Task> ships) {
@@ -73,6 +74,10 @@ public final class Tickets {
 
     private boolean wasOver(List<Task> round, Instant nextShipJoined) {
         return round.stream().allMatch(ship -> moments.wasCompleteBefore(ship, nextShipJoined));
+    }
+
+    private static List<Task> withoutTheDropped(List<Task> ships) {
+        return ships.stream().filter(ship -> ship.stage() != TaskStage.DROPPED).toList();
     }
 
     private static Map<TaskId, WorkKey> planOfEachSlice(Collection<Plan> plans) {
