@@ -69,6 +69,17 @@ class JsonAnswersTest {
     }
 
     @Test
+    void recordsAnAnswerWrittenOutsideACallAsTheCores() {
+        RequestContextHolder.resetRequestAttributes();
+
+        assertThatThrownBy(() -> answers.write(new LampThatFails("lit"), MediaType.APPLICATION_JSON, new MockHttpOutputMessage()))
+                .isInstanceOf(HttpMessageNotWritableException.class);
+
+        assertThat(unwritten.inTheLastDay()).map(UnwrittenAnswers.Recent::answers).contains(1L);
+        assertThat(home.jdbc().sql("select actor from rule_fired").query(String.class).single()).isEqualTo("core");
+    }
+
+    @Test
     void recordsNothingForAnAnswerItWrites() throws IOException {
         MockHttpOutputMessage written = new MockHttpOutputMessage();
 

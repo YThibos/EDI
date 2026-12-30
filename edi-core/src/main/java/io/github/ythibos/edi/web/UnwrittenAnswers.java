@@ -32,7 +32,9 @@ public class UnwrittenAnswers {
     }
 
     public void record(Object answer, Throwable unwritten) {
-        firings.refused(Rule.ANSWER_WRITTEN, theCallAnswered(), reasonOf(answer, unwritten));
+        String reason = reasonOf(answer, unwritten);
+        theCallAnswered().ifPresentOrElse(call -> firings.refused(Rule.ANSWER_WRITTEN, call, reason),
+                () -> firings.refusedOutsideACall(Rule.ANSWER_WRITTEN, reason));
     }
 
     public Optional<Recent> inTheLastDay() {
@@ -42,8 +44,8 @@ public class UnwrittenAnswers {
                 .map(UnwrittenAnswers::recentOf);
     }
 
-    private static HttpServletRequest theCallAnswered() {
-        return ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
+    private static Optional<HttpServletRequest> theCallAnswered() {
+        return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes call ? Optional.of(call.getRequest()) : Optional.empty();
     }
 
     private static String reasonOf(Object answer, Throwable unwritten) {
