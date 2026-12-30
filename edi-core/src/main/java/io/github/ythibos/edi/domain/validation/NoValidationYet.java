@@ -4,7 +4,6 @@ import java.util.Objects;
 import java.util.Optional;
 
 import io.github.ythibos.edi.domain.delivery.Delivery;
-import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 public record NoValidationYet(TaskId task) implements RunOfRecord {

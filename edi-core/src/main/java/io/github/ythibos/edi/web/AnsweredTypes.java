@@ -1,28 +1,41 @@
 package io.github.ythibos.edi.web;
 
+import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
-import org.springframework.aot.hint.BindingReflectionHintsRegistrar;
-import org.springframework.aot.hint.RuntimeHints;
-import org.springframework.aot.hint.RuntimeHintsRegistrar;
+import org.springframework.core.annotation.MergedAnnotations;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-final class ConfirmationBinding implements RuntimeHintsRegistrar {
+public final class AnsweredTypes {
 
     private static final String EDI_PACKAGES = "io.github.ythibos.edi";
 
-    @Override
-    public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
-        new BindingReflectionHintsRegistrar().registerReflectionHints(hints.reflection(), answeredTypes().toArray(Type[]::new));
+    private AnsweredTypes() {
     }
 
-    private static Set<Class<?>> answeredTypes() {
+    public static boolean isAController(Class<?> type) {
+        return MergedAnnotations.from(type).isPresent(RestController.class);
+    }
+
+    public static List<Method> answersOf(Class<?> controller) {
+        return Arrays.stream(controller.getDeclaredMethods()).filter(AnsweredTypes::answersACall).toList();
+    }
+
+    public static Set<Class<?>> reachedFrom(Type answer) {
         Set<Class<?>> reached = new LinkedHashSet<>();
-        reach(Confirmation.class, reached);
+        reach(answer, reached);
         return reached;
+    }
+
+    private static boolean answersACall(Method method) {
+        return MergedAnnotations.from(method).isPresent(RequestMapping.class);
     }
 
     private static void reach(Type type, Set<Class<?>> reached) {

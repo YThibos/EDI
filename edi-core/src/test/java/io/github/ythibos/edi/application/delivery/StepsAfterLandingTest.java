@@ -149,7 +149,7 @@ class StepsAfterLandingTest {
         String title = home.tasks().get(LAMP).intake().title();
 
         String boxed = PresenterFixtures.captainReportPresenter().text(new CaptainReport(fleet, ReportWidth.standard(),
-                Presence.presentSince(TestHome.START), null, null));
+                Presence.presentSince(TestHome.START), null, null, null));
         String digest = PresenterFixtures.sessionStartDigestText().text(home.sessionStartDigest().digestFor(UUID.randomUUID(), home.home().root()));
         ConsoleSitrep console = PresenterFixtures.sitrepConsolePresenter().present(fleet, TestHome.START, ManualClock.UTC, "laptop", CaptainAddress.DEFAULT,
                 Presence.presentSince(TestHome.START), SpeechState.off(TestHome.START), _ -> Map.of(), _ -> Map.of());
@@ -600,7 +600,7 @@ class StepsAfterLandingTest {
 
     private String sitrepText() {
         return PresenterFixtures.captainReportPresenter().text(new CaptainReport(home.fleetSnapshot().snapshot(), ReportWidth.standard(),
-                Presence.presentSince(TestHome.START), null, null));
+                Presence.presentSince(TestHome.START), null, null, null));
     }
 
     private String digestText() {

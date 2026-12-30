@@ -22,6 +22,7 @@ import io.github.ythibos.edi.domain.publish.PublishFinding;
 import io.github.ythibos.edi.domain.publish.PublishRule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.PipelineRun;
 
 class DeliveryClaimsTest {
 
@@ -289,8 +290,8 @@ class DeliveryClaimsTest {
         PipelineRun reviewing = new PipelineRun("01RUN", "running", "review", false, HEAD, null, false);
         PipelineRun completed = new PipelineRun("01RUN", "completed", null, false, HEAD, null, false);
 
-        assertThat(request(false).asTheForgeShowsIt(Optional.of(reviewing)).heldByItsRun()).contains("its latest pipeline run has not passed");
-        assertThat(request(false).asTheForgeShowsIt(Optional.of(completed)).heldByItsRun()).isEmpty();
+        assertThat(request(false).asTheForgeShowsIt(reviewing.whatHoldsTheReview(request(false))).heldByItsRun()).contains("its latest pipeline run has not passed");
+        assertThat(request(false).asTheForgeShowsIt(completed.whatHoldsTheReview(request(false))).heldByItsRun()).isEmpty();
         assertThat(request(false).asTheForgeShowsIt(Optional.empty()).heldByItsRun()).isEmpty();
     }
 

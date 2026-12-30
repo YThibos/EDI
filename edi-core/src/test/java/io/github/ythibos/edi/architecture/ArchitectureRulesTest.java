@@ -18,6 +18,7 @@ import java.util.TimeZone;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Profile;
+import org.springframework.web.bind.annotation.RestController;
 
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -148,6 +149,12 @@ class ArchitectureRulesTest {
     static final ArchRule nothingDependsOnTheWebLayer = noClasses()
             .that().resideOutsideOfPackage(WEB)
             .should().dependOnClassesThat().resideInAPackage(WEB);
+
+    @ArchTest
+    static final ArchRule noAnswerReachesAPartTheNativeBindingCannotFollow = noClasses()
+            .that().areMetaAnnotatedWith(RestController.class)
+            .should(new AnswerWithAPartTheBindingCannotFollow())
+            .because("the native image binds an answer's parts only through record components, enums and the subclasses a sealed type permits");
 
     @ArchTest
     static void everyProgramRunsOnlyFromTheAdapterThatOwnsIt(JavaClasses core) {

@@ -77,7 +77,7 @@ public final class PresenterFixtures {
     }
 
     public static CaptainReportPresenter captainReportPresenter() {
-        return new CaptainReportPresenter(presenceWords());
+        return new CaptainReportPresenter(presenceWords(), moments());
     }
 
     public static final Path INVENTED_HOME = Path.of("/srv/edi-home");

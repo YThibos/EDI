@@ -1,8 +1,10 @@
-package io.github.ythibos.edi.domain.delivery;
+package io.github.ythibos.edi.domain.validation;
 
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+
+import io.github.ythibos.edi.domain.delivery.Delivery;
 
 public record PipelineRun(String id, String status, String step, boolean stoppedByThePipelineService, String headCommit, String mergeRequestUrl,
         boolean checksPassed) implements RunOfRecord {

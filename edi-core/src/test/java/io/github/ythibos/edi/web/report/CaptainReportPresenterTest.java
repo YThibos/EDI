@@ -73,6 +73,7 @@ import io.github.ythibos.edi.domain.worker.WorkerWindow;
 import io.github.ythibos.edi.testing.BoardRounds;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.web.PresenterFixtures;
+import io.github.ythibos.edi.web.UnwrittenAnswers;
 
 class CaptainReportPresenterTest {
 
@@ -136,7 +137,7 @@ class CaptainReportPresenterTest {
 
         String report = presenter.text(new CaptainReport(
                 snapshot(waitingFor(decision), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
-                new ReportWidth(72), Presence.presentSince(TestHome.START), null, null));
+                new ReportWidth(72), Presence.presentSince(TestHome.START), null, null, null));
 
         assertThat(report).contains("""
                 ║  D58   Which lamp?
@@ -256,7 +257,7 @@ class CaptainReportPresenterTest {
                 research, false)))), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 
         String report = presenter.text(new CaptainReport(snapshot(waiting, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
-                ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, null));
+                ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, null, null));
 
         assertThat(report).startsWith("""
                 ╔══ NEEDS YOUR DECISION ══ 1 open ════════════════════════════
@@ -279,12 +280,27 @@ class CaptainReportPresenterTest {
                 new WorkerRun(WorkerId.first(new TaskId("mend-sail")), HeavyRun.NATIVE_BUILD)));
 
         String report = presenter.text(new CaptainReport(snapshot(new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
-                ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, atOnce));
+                ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, atOnce, null));
 
         assertThat(report).startsWith("""
                 Builds: fit-lamp's native build, tune-horn's test run and
                   mend-sail's native build run at once; I cap none of them, so
                   each is slower until they finish.
+
+                """);
+    }
+
+    @Test
+    void headsTheReportWithTheAnswersItCouldNotWriteInTheLastDay() {
+        UnwrittenAnswers.Recent unwritten = new UnwrittenAnswers.Recent(2, Instant.parse("2026-10-15T08:12:00Z"));
+
+        String report = presenter.text(new CaptainReport(snapshot(new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
+                ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, null, unwritten));
+
+        assertThat(report).startsWith("""
+                Answers: I could not write 2 answers as JSON in the last day,
+                  the last at 2026-10-15 08:12 UTC; edi rules counts them, and
+                  my log says why.
 
                 """);
     }
@@ -384,7 +400,7 @@ class CaptainReportPresenterTest {
 
     private String rendered(FleetSnapshot fleet) {
         return presenter.text(new CaptainReport(fleet, ReportWidth.standard(), Presence.presentSince(TestHome.START),
-                null, null));
+                null, null, null));
     }
 
     private static Worker stoppedOnAnError(Task task) {

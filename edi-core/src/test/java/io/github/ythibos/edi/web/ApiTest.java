@@ -29,10 +29,12 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.annotation.DirtiesContext.ClassMode;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerAdapter;
 
 import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
@@ -97,6 +99,9 @@ class ApiTest {
     @Autowired
     private TaskStore tasks;
 
+    @Autowired
+    private RequestMappingHandlerAdapter answering;
+
     @BeforeAll
     static void prepareTheHome() throws IOException {
         Files.createDirectories(home.resolve("config"));
@@ -118,6 +123,12 @@ class ApiTest {
         properties.add("edi.workers.socket", () -> "edi-test-" + UUID.randomUUID());
         properties.add("edi.supervision.round", () -> "PT1H");
         properties.add("edi.workers.claude-home", () -> home.resolve("claude-home").toString());
+    }
+
+    @Test
+    void writesEveryJsonAnswerThroughTheConverterThatRecordsAnAnswerItCannotWrite() {
+        assertThat(answering.getMessageConverters()).filteredOn(JacksonJsonHttpMessageConverter.class::isInstance).singleElement()
+                .isInstanceOf(JsonAnswers.class);
     }
 
     @Test

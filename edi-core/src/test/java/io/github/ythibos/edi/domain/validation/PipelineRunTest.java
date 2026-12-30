@@ -1,4 +1,4 @@
-package io.github.ythibos.edi.domain.delivery;
+package io.github.ythibos.edi.domain.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

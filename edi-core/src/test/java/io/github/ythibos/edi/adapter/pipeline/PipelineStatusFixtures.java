@@ -5,7 +5,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 import io.github.ythibos.edi.domain.branch.BranchName;
-import io.github.ythibos.edi.domain.delivery.PipelineRun;
+import io.github.ythibos.edi.domain.validation.PipelineRun;
 
 public final class PipelineStatusFixtures {
 

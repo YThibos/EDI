@@ -96,6 +96,6 @@ class PresenceTextsTest {
     }
 
     private static String report(TestHome home, Presence presence, UnreadableCalendar unreadable) {
-        return PresenterFixtures.captainReportPresenter().text(new CaptainReport(home.fleetSnapshot().snapshot(), ReportWidth.standard(), presence, unreadable, null));
+        return PresenterFixtures.captainReportPresenter().text(new CaptainReport(home.fleetSnapshot().snapshot(), ReportWidth.standard(), presence, unreadable, null, null));
     }
 }

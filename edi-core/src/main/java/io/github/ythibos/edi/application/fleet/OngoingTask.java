@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Optional;
 
 import io.github.ythibos.edi.domain.delivery.Delivery;
-import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.task.Task;
+import io.github.ythibos.edi.domain.validation.RunOfRecord;
 import io.github.ythibos.edi.domain.worker.Worker;
 
 public record OngoingTask(Task task, Worker worker, RunOfRecord runOfRecord, Delivery delivery, String whatMovedIt) {
