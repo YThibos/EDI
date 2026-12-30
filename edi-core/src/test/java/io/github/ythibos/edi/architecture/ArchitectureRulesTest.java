@@ -151,10 +151,10 @@ class ArchitectureRulesTest {
             .should().dependOnClassesThat().resideInAPackage(WEB);
 
     @ArchTest
-    static final ArchRule noAnswerReachesAnInterfaceThatIsNotSealed = noClasses()
+    static final ArchRule noAnswerReachesAPartTheNativeBindingCannotFollow = noClasses()
             .that().areMetaAnnotatedWith(RestController.class)
-            .should(new AnswerWithAnOpenInterface())
-            .because("the native image binds an answer's implementations only through the subclasses a sealed type permits");
+            .should(new AnswerWithAPartTheBindingCannotFollow())
+            .because("the native image binds an answer's parts only through record components, enums and the subclasses a sealed type permits");
 
     @ArchTest
     static void everyProgramRunsOnlyFromTheAdapterThatOwnsIt(JavaClasses core) {

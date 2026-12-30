@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.lang.reflect.RecordComponent;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -26,6 +27,7 @@ import org.springframework.javapoet.ClassName;
 import org.springframework.util.ClassUtils;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.ythibos.edi.domain.exchange.ExchangeView;
 import io.github.ythibos.edi.domain.tracker.TicketSettlement;
 import io.github.ythibos.edi.domain.validation.NoValidationYet;
 import io.github.ythibos.edi.domain.validation.PipelineRun;
@@ -38,6 +40,7 @@ class AnswerBindingTest {
     private static final ReflectionHintsPredicates REFLECTION = RuntimeHintsPredicates.reflection();
 
     private static RuntimeHints hints;
+    private static List<Class<?>> answered;
 
     @BeforeAll
     static void bindTheAnswersOfEveryController() {
@@ -45,10 +48,18 @@ class AnswerBindingTest {
         GenerationContext generation = new DefaultGenerationContext(new ClassNameGenerator(ClassName.get(AnswerBindingTest.class)),
                 new InMemoryGeneratedFiles(), hints);
         DefaultListableBeanFactory beans = new DefaultListableBeanFactory();
-        for (BeanDefinition controller : controllers()) {
-            beans.registerBeanDefinition(controller.getBeanClassName(), new RootBeanDefinition(classOf(controller)));
-            contributionFor(RegisteredBean.of(beans, controller.getBeanClassName())).applyTo(generation, null);
+        List<Class<?>> controllers = controllers().stream().map(AnswerBindingTest::classOf).toList();
+        for (Class<?> controller : controllers) {
+            beans.registerBeanDefinition(controller.getName(), new RootBeanDefinition(controller));
+            contributionFor(RegisteredBean.of(beans, controller.getName())).applyTo(generation, null);
         }
+        answered = controllers.stream().flatMap(AnswerBindingTest::typesAnsweredBy).distinct().toList();
+    }
+
+    @Test
+    void bindsEveryRecordAnAnswerReaches() {
+        assertThat(answered).contains(ExchangeView.Unread.class, ExchangeView.UnreadMessage.class, ExchangeView.NotSetUp.class)
+                .filteredOn(Class::isRecord).allSatisfy(AnswerBindingTest::assertBound);
     }
 
     @Test
@@ -89,6 +100,10 @@ class AnswerBindingTest {
 
     private static BeanRegistrationAotContribution contributionFor(RegisteredBean controller) {
         return Objects.requireNonNull(new AnswerBinding().processAheadOfTime(controller), controller.getBeanName());
+    }
+
+    private static Stream<Class<?>> typesAnsweredBy(Class<?> controller) {
+        return AnsweredTypes.answersOf(controller).stream().flatMap(answer -> AnsweredTypes.reachedFrom(answer.getGenericReturnType()).stream());
     }
 
     private static void assertBound(Class<?> record) {

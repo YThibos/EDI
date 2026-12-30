@@ -14,21 +14,29 @@ import org.springframework.web.bind.annotation.RestController;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
 
-class AnswerWithAnOpenInterfaceTest {
+class AnswerWithAPartTheBindingCannotFollowTest {
 
-    private static final ArchRule NO_OPEN_INTERFACE = noClasses().should(new AnswerWithAnOpenInterface());
+    private static final ArchRule EVERY_PART_FOLLOWED = noClasses().should(new AnswerWithAPartTheBindingCannotFollow());
 
     @Test
     void namesTheAnswerAndTheInterfaceItReachesThatIsNotSealed() {
-        assertThatThrownBy(() -> NO_OPEN_INTERFACE.check(new ClassFileImporter().importClasses(OpenAnswers.class)))
+        assertThatThrownBy(() -> EVERY_PART_FOLLOWED.check(new ClassFileImporter().importClasses(OpenAnswers.class)))
                 .isInstanceOf(AssertionError.class)
                 .hasMessageContaining("OpenAnswers.shipment answers " + List.class.getName() + "<" + Shipment.class.getName() + ">")
                 .hasMessageContaining("which reaches " + Carrier.class.getName() + ", an interface that is not sealed");
     }
 
     @Test
+    void namesTheAnswerAndTheClassItReachesThatIsNeitherARecordNorAnEnum() {
+        assertThatThrownBy(() -> EVERY_PART_FOLLOWED.check(new ClassFileImporter().importClasses(ClassAnswers.class)))
+                .isInstanceOf(AssertionError.class)
+                .hasMessageContaining("ClassAnswers.manifest answers " + Manifest.class.getName())
+                .hasMessageContaining("which reaches " + Cargo.class.getName() + ", a class that is neither a record nor an enum");
+    }
+
+    @Test
     void acceptsAnAnswerWhoseInterfacesAreSealed() {
-        assertThatCode(() -> NO_OPEN_INTERFACE.check(new ClassFileImporter().importClasses(SealedAnswers.class))).doesNotThrowAnyException();
+        assertThatCode(() -> EVERY_PART_FOLLOWED.check(new ClassFileImporter().importClasses(SealedAnswers.class))).doesNotThrowAnyException();
     }
 
     interface Carrier {
@@ -40,6 +48,16 @@ class AnswerWithAnOpenInterfaceTest {
     record Shipment(Optional<Carrier> carrier) {
     }
 
+    static final class Cargo {
+
+        public String getWeight() {
+            return "12 t";
+        }
+    }
+
+    record Manifest(Cargo cargo) {
+    }
+
     sealed interface Route permits Road, Rail {
     }
 
@@ -49,7 +67,11 @@ class AnswerWithAnOpenInterfaceTest {
     record Rail(String line) implements Route {
     }
 
-    record Journey(Route route) {
+    enum Gauge {
+        STANDARD, NARROW
+    }
+
+    record Journey(Route route, Gauge gauge) {
     }
 
     @RestController
@@ -62,11 +84,20 @@ class AnswerWithAnOpenInterfaceTest {
     }
 
     @RestController
+    static class ClassAnswers {
+
+        @GetMapping("/manifests")
+        Manifest manifest() {
+            return new Manifest(new Cargo());
+        }
+    }
+
+    @RestController
     static class SealedAnswers {
 
         @GetMapping("/journeys")
         Journey journey() {
-            return new Journey(new Road("A1"));
+            return new Journey(new Road("A1"), Gauge.STANDARD);
         }
     }
 }
