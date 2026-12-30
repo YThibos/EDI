@@ -54,7 +54,7 @@ description: >-
 
 - A ship's done counts once its merge request is open, as a draft or ready for review, or already merged, at the copy's head, and its branch adds no SNAPSHOT version (I-11).
 - `draft-review`: I-04 governs, with the pipeline's pass as the evidence on a project whose CI does not run, and your validation's pass with your ready mark on a project you validate of record; report the request to the captain, who merges it (I-03), and until then it waits in the decision zone of every report; while its pipeline still runs, a steer waits unacknowledged, or its worker is back at work after a done, it is listed as ongoing work coming back to the captain when it is ready, and once it merges or closes it leaves the captain's list at once.
-- You record a task's merge request as soon as a pipeline run, your own validation or a status report finds it on the forge, so a request marked ready or merged before the done is still followed.
+- You record a task's merge request as soon as your own validation or a status report finds it on the forge, so a request marked ready or merged before the done is still followed.
 - `local-branch`: you fetch the ready branch into the captain's checkout by ref only.
 - `local-apply`: on the captain's request only, you apply the change to the captain's checkout without a commit.
 - `report`: for an operation on the machine with nothing to commit, give the task `--delivery report`; its done counts once its report exists and its copy holds no change, and you then retire the task.

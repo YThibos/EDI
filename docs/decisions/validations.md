@@ -41,6 +41,7 @@ The store's `pipeline_run` table stays, and nothing reads it; a task's costs alr
 
 Making the validation of record the stage's pipeline run, rather than a second state beside it, keeps one answer to where a task is, and every guard the stage already had applies to EDI's own pipeline unchanged.
 One validation for every project removes a second pipeline to configure, observe and keep in step, and a fallback that kept another tool's configuration, proxy settings and state readings alive.
+The captain made the switch for every project at once and dropped the plan's condition of five deliveries per project before it ("We're doing the switch. No need to count deliveries per project."), once both machines validated every project with EDI and the end-to-end session that runs a project as its user would had landed ([validation-end-to-end](validation-end-to-end.md)).
 A stored record with its evidence lets a later slice judge a done, resume a stage after a stop and answer the captain without running anything again.
 Refusing a registry that still names another validation, before an update replaces the build, keeps a machine from running a core that would quietly validate a project differently from what its registry says.
 A worktree pinned at the head checks exactly the commit validated, while the worker keeps changing its copy.
@@ -54,7 +55,7 @@ The native quick build runs on every head because the blind spot of a judgement 
 - Running the checks in the worker's own copy - the worker may change it while the checks run, so the evidence would not belong to one commit.
 - Running the publish check as a child `edi` process - it needs the core's publication targets, and a child process would run a second time against the same core.
 - Letting validations run their checks at once - two full builds on one machine slow each other more than they gain.
-- Keeping the external pipeline as a per-project fallback - every project delivered on EDI's own validation, and the fallback kept a port, an adapter, a proxy guard and run observation alive for no project.
+- Keeping the external pipeline as a per-project fallback - every project is validated by EDI on both machines, so the fallback would keep a port, an adapter, a proxy guard and run observation alive for no project.
 - Dropping the `validation` key from the registry, or reading a missing key as `edi` - a machine whose registry still names another validation, or relied on the old default, would then run that project on EDI's validation without its captain changing the line.
 - Accepting a registry that names another validation and logging it - the captain would not see that the line no longer means anything until a delivery behaved differently.
 - Steering the worker when its own validation moves its task to CHANGING - it started that validation itself, so the steer would only tell it what it just did.
@@ -88,3 +89,4 @@ When a validation of record proves weaker than the captain's review needs, when 
 - 29/12/2026: on the captain's word, every registered project is validated by EDI and no-mistakes is removed: the `validation` key keeps only `edi`, any other value refuses the registry and the update, shadow validations are no longer started and pipeline runs are no longer read (EDI-350).
 - 30/12/2026: on the primary's answer to the first review, a registry entry without the `validation` key is refused too, with the line to add, and the shadow role and its branches are removed, a stored shadow validation staying readable as such and one left under way having its reviewer closed and its worktree discarded (EDI-350).
 - 30/12/2026: the Verify stage of a project that opts in ends with an end-to-end session ([validation-end-to-end](validation-end-to-end.md), EDI-380).
+- 30/12/2026: the captain dropped the condition of five deliveries per project and made the switch for every project at once, both machines validating every project with EDI (EDI-350).

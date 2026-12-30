@@ -32,7 +32,7 @@ It waits in the reviewers' queue, publishes nothing, and its findings are Verify
 The review rules live in the project's `.edi/review.md`: each `##` section is headed by the path globs it applies to, in backticks, or `Everywhere`, and every finding keeps the commit of the rules it was judged against.
 The reviewer's findings reach the worker as one inbox message.
 
-A validation of record is the task's pipeline run: starting one on a delivered or ready task makes it changing again, because its head is validated again, a done is refused while it runs, and the request reads as ready for review only once it passed at the request's head ([task-lifecycle](decisions/task-lifecycle.md)).
+A validation of record is the task's run of record: starting one on a delivered or ready task makes it changing again, because its head is validated again, a done is refused while it runs, and the request reads as ready for review only once it passed at the request's head ([task-lifecycle](decisions/task-lifecycle.md)).
 The worker is told in its inbox when its validation passed, after EDI marked the request ready, and then reports done.
 A shadow validation in the store is listed in `edi validation status` by its number, head and outcome, and moves no stage.
 
@@ -52,7 +52,7 @@ edi review report --findings -                      # a reviewer: report its fin
 
 ## Drafts and merges
 
-EDI records a task's merge request as soon as a pipeline run or a worker's status finds it on the forge, whether it is a draft, ready for review or already merged ([merge-following](decisions/merge-following.md)).
+EDI records a task's merge request as soon as its validation publishes it or a worker's status finds it on the forge, whether it is a draft, ready for review or already merged ([merge-following](decisions/merge-following.md)).
 EDI watches every open merge request, draft or ready for review, follows a merge into the base branch the forge reports by refreshing the clone before any follow-up work, and cleans up the task once its work is landed ([merge-following](decisions/merge-following.md), [cleanup](decisions/cleanup.md)).
 A merged task's steps after the merge come from its delivery note, show in the sitrep and in the outcome of `edi merged`, and stay until a check of the primary's that passed ticks one with its evidence, or the captain says he did it, which `edi tick step:<task>:<number>` records on his cited word, all of a delivery's at once with `edi tick steps:<task>`, or all of a ticket's merged slices with `edi tick ticket:<key>` ([merge-following](decisions/merge-following.md)).
 A step the primary checked shows under "Checked for you" on the sitrep page with the command, its answer and its time, and the captain puts it back on his list there; a check that failed, or could not be made, leaves the step his with what the primary found ([captains-list](decisions/captains-list.md)).
@@ -72,7 +72,7 @@ edi task recount-costs --since 2026-11-02           # recount the pipeline's spe
 ```
 
 `edi deliver` opens the draft the pipeline, or a validation, did not ([delivery](decisions/delivery.md)).
-`edi task show` names a task's stage and the stages it reached, a ship's draft, its latest pipeline run or, on a project set to `edi`, its latest validation of record, its active time and, once cleaned up, what it cost.
+`edi task show` names a task's stage and the stages it reached, a ship's draft, its latest validation of record, its active time and, once cleaned up, what it cost.
 `edi task recount-costs` reads the pipeline's spend of each task cost counted since a day again and records every cost it changes ([cleanup](decisions/cleanup.md)).
 A cleanup that finds unlanded work lists every uncommitted path and unlanded commit and changes nothing.
 
