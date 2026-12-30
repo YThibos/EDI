@@ -57,7 +57,8 @@ Leaving the JVM tests to the JVM job removes the duplicate run that made up abou
 
 - Good: an update of a commit with a green run takes the download, the checks and the install, a few minutes, and the local build remains for every other case.
 - Good: CI's native job no longer repeats the JVM tests, and every pull request proves the hand-out passes the scans that need no secret.
-- Bad: a build not yet cleared is downloadable by any signed-in GitHub user from its upload until the deny-list scan ends, about two minutes; on 30 December 2026 the captain accepted this window, and no more than this, once the deny-list secret is filled.
+- Bad: a build not yet checked against the deny-list is downloadable by any signed-in GitHub user from its upload until the deny-list scan ends, about two minutes; on 30 December 2026 the captain accepted this window, and no more than this, once the deny-list secret is filled.
+- Bad: `edi-linux-x64-not-cleared` stays downloadable after the scan ends until `hand-out-withdrawal` deletes it, a job that starts once the scan job is done, about half a minute more: after a clean scan it holds the bytes the scan cleared, and after a refusal the bytes it refused.
 - Bad: a commit whose run is still going, was cancelled or is older than 30 days is built locally; the update never waits for CI.
 - Bad: the proof trusts GitHub's answer alone, with no signature the machine checks itself.
 - Bad: pushes to `main` in quick succession run CI in turn instead of cancelling, which costs runner time.

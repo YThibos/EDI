@@ -58,6 +58,18 @@ record StringBatch(HandOutFile file, List<StringBatch.Piece> pieces) {
         return batches.stream();
     }
 
+    private static List<Piece> piecesOf(HandOutFile file) {
+        return IntStream.range(0, file.strings().size()).boxed().flatMap(string -> piecesOf(string, file.strings().get(string))).toList();
+    }
+
+    private static Stream<Piece> piecesOf(int string, String text) {
+        if (text.length() <= LONGEST_PIECE) {
+            return Stream.of(new Piece(string, text));
+        }
+        return IntStream.iterate(0, start -> start + OVERLAP < text.length(), start -> start + LONGEST_PIECE - OVERLAP)
+                .mapToObj(start -> new Piece(string, text.substring(start, Math.min(text.length(), start + LONGEST_PIECE))));
+    }
+
     private static List<Piece> lastBytesOf(List<Piece> batch) {
         List<Piece> carried = new ArrayList<>();
         int bytes = 0;
@@ -71,18 +83,6 @@ record StringBatch(HandOutFile file, List<StringBatch.Piece> pieces) {
 
     private static int bytesOf(List<Piece> batch) {
         return batch.stream().mapToInt(Piece::bytes).sum();
-    }
-
-    private static List<Piece> piecesOf(HandOutFile file) {
-        return IntStream.range(0, file.strings().size()).boxed().flatMap(string -> piecesOf(string, file.strings().get(string))).toList();
-    }
-
-    private static Stream<Piece> piecesOf(int string, String text) {
-        if (text.length() <= LONGEST_PIECE) {
-            return Stream.of(new Piece(string, text));
-        }
-        return IntStream.iterate(0, start -> start + OVERLAP < text.length(), start -> start + LONGEST_PIECE - OVERLAP)
-                .mapToObj(start -> new Piece(string, text.substring(start, Math.min(text.length(), start + LONGEST_PIECE))));
     }
 
     record Piece(int string, String text) {

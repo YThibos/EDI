@@ -135,6 +135,10 @@ jobs:
         env:
           PUBLISH_DENYLIST: ${{ secrets.PUBLISH_DENYLIST }}
         run: ops/ci-build/deny-list-scan.sh "${RUNNER_TEMP}/hand-out/edi-linux-x64.tar.gz"
+      - name: Require the scan to have cleared the build the native job packed
+        env:
+          BUILD_DIGEST: ${{ needs.native.outputs.build-digest }}
+        run: echo "${BUILD_DIGEST}  ${RUNNER_TEMP}/hand-out/edi-linux-x64.tar.gz" | sha256sum --check --strict
       - name: Hand out the cleared build
         id: clear
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
