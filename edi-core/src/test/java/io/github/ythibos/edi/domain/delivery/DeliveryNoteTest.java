@@ -121,10 +121,10 @@ class DeliveryNoteTest {
         DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
-                1. Do: Run the migration on the test server:
+                1. Word (server): Run the migration on the test server:
                    ```bash
                    psql -f migrate.sql
-                2. Do: Restart the gateway on the test server, as [the note says](#good-to-know-after-the-merge).
+                2. Word (server): Restart the gateway on the test server, as [the note says](#good-to-know-after-the-merge).
 
                 ## Good to know after the merge
 
@@ -158,11 +158,11 @@ class DeliveryNoteTest {
         DeliveryNote note = DeliveryNotes.read("""
                 ## After the merge
 
-                1. Do: Run the migration on the test server:
+                1. Word (server): Run the migration on the test server:
                    ```bash
                    psql -f migrate.sql
                 ```
-                2. Do: Check the log on the test server:
+                2. Word (server): Check the log on the test server:
                    ```sh
                    cat out.txt
                    ```

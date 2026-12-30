@@ -71,7 +71,7 @@ class StepNeedRulesTest {
     @ValueSource(strings = {"Push the story file to the tracker.", "Let the stories sync to the tracker again."})
     void refusesAPushOfAStory(String act) {
         assertThat(gapsOf("Word (server): " + act)).extracting(StepGap::breaks)
-                .containsExactly("asks for a story to be pushed, which EDI does itself when it records the merge");
+                .containsExactly("asks for a story to be pushed, which happens on its own when the merge is recorded");
     }
 
     @ParameterizedTest

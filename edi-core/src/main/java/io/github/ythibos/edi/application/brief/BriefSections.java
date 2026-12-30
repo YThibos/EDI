@@ -34,7 +34,7 @@ final class BriefSections {
 
     private static final String STEPS_SAY_WHOM_THEY_NEED = "Each step opens with whom it needs, since EDI refuses the done otherwise: `Look (<reason>):` is for the"
             + " captain's eyes, reason " + StepKind.LOOK.reasonsInWords() + "; `Word (<reason>):` is for the captain's authority, reason " + StepKind.WORD.reasonsInWords()
-            + "; and `Check:` is EDI's, and holds a command in a code span, ` -> `, and the answer that passes.\n";
+            + "; and `Check:` is EDI's, and holds a command in a code span, ` -> `, and the answer that passes.";
 
     private static final String STEPS_STAND_ON_THEIR_OWN = "Each step stands on its own: four words or more outside code"
             + " spans and links in a `Look` or a `Word`; no pointer such as \"above\", \"below\", \"earlier\", \"previous\", \"the following\", \"that directory\" or"
@@ -47,8 +47,8 @@ final class BriefSections {
             + "These pass: \"Look (signed in): Open a ship's page as harbour master and see its berth state beside the ship's name.\";"
             + " \"Look (looks): See the notice's message and its contact line sit under the title, in Dutch and in French.\";"
             + " \"Word (server): Make the folder for the tide files on the test server and name it in the application's settings.\";"
-            + " \"Check: `edi health` -> it names the worker user and a running service\".\n"
-            + "These are refused: \"Word (server): Run `edi update` on each machine that runs EDI.\" (an update is never a step);"
+            + " \"Check: `edi health` -> it names the worker user and a running service\"."
+            + " These are refused: \"Word (server): Run `edi update` on each machine that runs EDI.\" (an update is never a step);"
             + " \"Look (signed in): Ask for a second berth and see the `409` answer.\" (a fixed answer is proven by a test);"
             + " \"Look (to be sure): Open the harbour page and see that it works.\" (not one of the reasons);"
             + " \"Word (another team): Decide the wording of the berth notice.\" (a choice is a decision, raised before the done);"
@@ -339,7 +339,7 @@ final class BriefSections {
     }
 
     private static String whatADoneIsRefusedFor(BriefFacts facts) {
-        return "Prove what you can before the done; a note with a `Look` lists what was proven, and how, under `## " + DeliveryNote.PROVEN_HEADING + "`."
+        return " Prove what you can before the done; a note with a `Look` lists what was proven, and how, under `## " + DeliveryNote.PROVEN_HEADING + "`."
                 + " A done is refused for an update, a choice, a story push, later work, a fixed answer under `Look`, more than "
                 + facts.walkThrough().stops() + " looks for the ticket, and more than " + AsksOfTheCaptain.MOST_WORDS + " asks for the captain's word.\n";
     }

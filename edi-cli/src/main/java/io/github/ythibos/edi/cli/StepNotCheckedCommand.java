@@ -7,7 +7,7 @@ import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
 
-@Command(name = "not-checked", description = "Leaves a step after a merge on the captain's list, with the reason the primary could not check it.")
+@Command(name = "not-checked", description = "Puts a step after a merge on the captain's list, with the reason the primary could not check it.")
 final class StepNotCheckedCommand implements Callable<Integer> {
 
     @Mixin

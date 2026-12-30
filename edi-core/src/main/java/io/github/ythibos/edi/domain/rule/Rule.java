@@ -92,7 +92,7 @@ public enum Rule {
             + " answered."),
     NOT_MERGED_YET(RuleArea.DELIVERY, "A merged request is followed, never delivered again."),
     STEPS_AFTER_LANDING(RuleArea.DELIVERY, "A merged task's steps after the merge stay on the captain's list until he says he did each one, or a check"
-            + " that passed ticks it."),
+            + " that passed ticks it, and one that opens with `Check:` stays the primary's."),
     STEP_EVIDENCE(RuleArea.DELIVERY, "A step after a merge is ticked without the captain only on the command that was run, its answer and a verdict that"
             + " it passed, and never once he put it back on his list."),
     DELIVERY_RECORDED(RuleArea.DELIVERY, "Only a recorded delivery is followed."),

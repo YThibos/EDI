@@ -12,7 +12,7 @@ enum NeverAStep {
     CHOICE("asks for a choice, which is a decision and never a step",
             "raise it before the done with `edi status needs-decision` and drop it here",
             "^(?:decide|settle|say\\s+(?:whether|which))\\b|^choose\\b(?!.*\\b(?:and|then)\\s+(?:see|check|look|read)\\b)"),
-    STORY_PUSH("asks for a story to be pushed, which EDI does itself when it records the merge",
+    STORY_PUSH("asks for a story to be pushed, which happens on its own when the merge is recorded",
             "drop it",
             "\\b(?:push|sync)\\w*\\b.*\\bstor(?:y|ies)\\b|\\bstor(?:y|ies)\\b.*\\b(?:push|sync)\\w*\\b"),
     LATER_WORK("names later work, which asks nothing now",
