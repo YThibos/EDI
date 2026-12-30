@@ -54,7 +54,6 @@ jobs:
     timeout-minutes: 45
     outputs:
       artifact-id: ${{ steps.hand-out.outputs.artifact-id }}
-      build-digest: ${{ steps.pack.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
@@ -80,13 +79,11 @@ jobs:
           ./mvnw -Phand-out-guard -DskipTests -Dskip.npm -Dskip.installnodenpm -pl edi-core -am verify
           -Dhand-out.build="${RUNNER_TEMP}/edi-linux-x64" -Dhand-out.home="$(mktemp -d)"
       - name: Pack the build
-        id: pack
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           mkdir "${RUNNER_TEMP}/hand-out"
           tar --create --gzip --file "${RUNNER_TEMP}/hand-out/edi-linux-x64.tar.gz" --sort=name --owner=0 --group=0 --numeric-owner \
             --mtime=@0 --directory "${RUNNER_TEMP}/edi-linux-x64" .
-          echo "digest=sha256:$(sha256sum "${RUNNER_TEMP}/hand-out/edi-linux-x64.tar.gz" | cut -d' ' -f1)" >> "${GITHUB_OUTPUT}"
       - name: Hand out the build
         id: hand-out
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -153,21 +150,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT: ${{ needs.native.outputs.artifact-id }}
         run: gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${ARTIFACT}"
-
-  hand-out-attestation:
-    name: Attest the build CI hands out
-    needs: [native, hand-out-scan]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      id-token: write
-      attestations: write
-    steps:
-      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-        with:
-          subject-name: edi-linux-x64.tar.gz
-          subject-digest: ${{ needs.native.outputs.build-digest }}
 
   dependency-check:
     name: Dependency-Check

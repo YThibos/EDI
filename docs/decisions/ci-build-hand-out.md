@@ -1,4 +1,4 @@
-# An update installs the build CI made and tested for its commit, proven by an attestation, and builds locally only without one
+# An update installs the build CI made and tested for its commit, checked against GitHub's record of it, and builds locally only without one
 
 **Kind:** Architecture
 
@@ -31,8 +31,7 @@ CI hands out one file per push to `main`, the artifact `edi-linux-x64`, holding 
 - Before anything is uploaded, the same job runs `HandOutGuard` through the `hand-out-guard` profile on the gathered files, on every run, pull requests included: gitleaks' standard rules on the printable strings of every file but ONNX Runtime's libraries, the building machine's home directory, workspace and host name in every file, and, in the files the build compiled, a home path, an e-mail address or a private network address (`HandOutVerdict`, `HandOutPart`, `MachineTraces`, `BuildMachine`); a finding names the string and the rule, never the value, and refuses the hand-out.
 - Only on a push to `main` does it pack the tarball with fixed owners and times and upload it, uncompressed in its zip.
 - `hand-out-scan`, the only job holding the `PUBLISH_DENYLIST` secret, downloads the tarball and runs `HandOutGuard` again with the captain's deny-list; `hand-out-withdrawal`, with `actions: write` alone, deletes the artifact whenever that scan does not succeed, a cancelled run included.
-- `hand-out-attestation`, with `id-token: write`, `attestations: write` and `contents: read` and no secret, signs the tarball's digest with `actions/attest` once the scan succeeded; for a public repository the signature goes through Sigstore's public-good instance and is recorded in its public transparency log.
-- `ops/install.sh` first runs `ops/ci-build/fetch.sh` for the commit it installs: from the clone's GitHub origin it finds the latest run of `ci.yml` for a push to `main` on that commit, requires it to have succeeded and every check run of the commit to be green or skipped, downloads the artifact, requires its SHA-256 to equal the digest GitHub recorded, and requires `gh attestation verify` to prove that the repository's `ci.yml` built the tarball from `refs/heads/main` at that commit on a GitHub-hosted runner.
+- `ops/install.sh` first runs `ops/ci-build/fetch.sh` for the commit it installs: from the clone's GitHub origin it finds the latest run of `ci.yml` for a push to `main` on that commit in that repository, a fork's excluded, requires it to have succeeded and every check run of the commit to be green or skipped, requires GitHub's record of the run's artifact to name that run and commit, downloads it and requires its SHA-256 to equal the digest GitHub recorded when the runner uploaded it.
 - Every `gh` call of the fetch runs without `GITHUB_TOKEN` and `GH_TOKEN`, so the signed-in account answers.
 - The install then starts the fetched command, core and speech program on a scratch home; when all start it says it installs the build CI made and tested for the commit, naming the run, and installs it.
 - When there is no such build, or it cannot be downloaded, verified or started, the install says why in one line and builds and tests here with `./mvnw -Pnative,hand-out verify`, as before, and installs that.
@@ -41,13 +40,13 @@ CI hands out one file per push to `main`, the artifact `edi-linux-x64`, holding 
 ## Why
 
 The commit's own CI run already proved the build with the full test suite and the native smoke test, so installing what it built saves the machine its longest wait without testing less.
-The attestation ties the very bytes installed to this repository's workflow, branch and commit with a signature the machine checks itself, so neither a changed file nor a build of another commit or workflow is installed.
+GitHub's own record ties the artifact to the repository, the run and the commit, and the digest the runner recorded at upload ties the bytes installed to it, so neither a changed file nor a build of another commit, workflow or fork is installed, with no service beyond GitHub.
 Gathering files by name keeps everything else in the workspace out of the hand-out, and the scans before the upload leave the deny-list as the only part that waits for a job holding a secret.
 Leaving the JVM tests to the JVM job removes the duplicate run that made up about 8 minutes of the native job.
 
 ## Alternatives rejected
 
-- A build artifact verified against GitHub's API alone - proves the file is the one the run uploaded, but rests on GitHub's answer without a signature the machine can check.
+- An artifact attestation through `actions/attest`, checked with `gh attestation verify` - a signature the machine checks itself, but it adds Sigstore's public-good instance, its public log and its trust root, and the `id-token` and `attestations` permissions; the captain chose GitHub's record alone, which works wherever GitHub does.
 - A GitHub Release per commit - downloads without signing in, but needs `contents: write` in the job and keeps every build until someone deletes it.
 - Skipping the speech program when it did not change - saves 2 to 4 minutes, where the download saves the whole build.
 - Leaving out ONNX Runtime's CUDA provider, 290 MB of the 470 MB - the install would need a second source for it, while its MIT licence allows handing it out.
@@ -58,7 +57,8 @@ Leaving the JVM tests to the JVM job removes the duplicate run that made up abou
 - Good: CI's native job no longer repeats the JVM tests, and every pull request proves the hand-out passes the scans that need no secret.
 - Bad: a build is downloadable by any signed-in GitHub user from its upload until the deny-list scan ends, about two minutes, and when that scan refuses it until the withdrawal deletes it.
 - Bad: a commit whose run is still going, was cancelled or is older than 30 days is built locally; the update never waits for CI.
-- Bad: the fetch needs `gh` signed in, `unzip` and Sigstore's trust root from `tuf-repo-cdn.sigstore.dev`; without them the machine builds locally.
+- Bad: the proof trusts GitHub's answer alone, with no signature the machine checks itself.
+- Bad: the fetch needs `gh` signed in and `unzip`; without them the machine builds locally.
 
 ## When to revisit
 
@@ -66,4 +66,4 @@ When the repository becomes private, when the captain's machines need a build fo
 
 ## How we got here
 
-- 30/12/2026: an update installs the build CI made and tested for its commit, proven by an attestation, and CI's native job leaves the JVM tests to the JVM job (EDI-494).
+- 30/12/2026: an update installs the build CI made and tested for its commit, checked against GitHub's record, which the captain chose over an attestation, and CI's native job leaves the JVM tests to the JVM job (EDI-494).

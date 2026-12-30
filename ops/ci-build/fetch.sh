@@ -51,7 +51,9 @@ require_a_signed_in_gh() {
 the_green_run_of_the_commit() {
   local latest run status conclusion
   latest="$(github api "repos/${repository}/actions/runs?head_sha=${commit}&event=push&branch=${branch}&per_page=100" \
-    --jq "[.workflow_runs[] | select(.path == \"${workflow}\")] | max_by(.run_number) // empty | \"\(.id) \(.status) \(.conclusion)\"" 2>/dev/null)" \
+    --jq "[.workflow_runs[] | select(.path == \"${workflow}\" and (.repository.full_name | ascii_downcase) == \"${repository,,}\"
+      and (.head_repository.full_name | ascii_downcase) == \"${repository,,}\")] | max_by(.run_number) // empty | \"\(.id) \(.status) \(.conclusion)\"" \
+      2>/dev/null)" \
     || refuse "CI's runs on ${short} could not be read"
   read -r run status conclusion <<< "${latest}"
   if [[ -z "${run}" ]]; then
@@ -77,14 +79,18 @@ require_every_check_green() {
 }
 
 the_artifact_of_the_run() {
-  local found
+  local found id digest its_run its_commit
   found="$(github api "repos/${repository}/actions/runs/${run}/artifacts?name=${artifact}" \
-    --jq '.artifacts[] | select(.expired == false) | "\(.id) \(.digest)"' 2>/dev/null)" \
+    --jq '.artifacts[] | select(.expired == false) | "\(.id) \(.digest) \(.workflow_run.id) \(.workflow_run.head_sha)"' 2>/dev/null)" \
     || refuse "the build of CI's run on ${short} could not be found"
   if [[ -z "${found}" ]]; then
     refuse "CI's run on ${short} keeps no build, as it expired or was never handed out"
   fi
-  echo "${found}"
+  read -r id digest its_run its_commit <<< "${found}"
+  if [[ "${its_run}" != "${run}" || "${its_commit}" != "${commit}" ]]; then
+    refuse "GitHub's record of the build names another run or commit than CI's run on ${short}"
+  fi
+  echo "${id} ${digest}"
 }
 
 download_the_artifact() {
@@ -100,16 +106,9 @@ require_the_digest_github_recorded() {
   fi
 }
 
-require_the_attestation_of_the_commit() {
-  unzip -q -o "${download}/${artifact}.zip" "${tarball}" -d "${download}" 2>/dev/null || refuse "CI's build of ${short} holds no ${tarball}"
-  if ! github attestation verify "${download}/${tarball}" --repo "${repository}" --signer-workflow "github.com/${repository}/${workflow}" \
-      --source-ref "refs/heads/${branch}" --source-digest "${commit}" --deny-self-hosted-runners >/dev/null 2>&1; then
-    refuse "CI's build of ${short} carries no attestation that ${repository}'s CI built it from ${short}"
-  fi
-}
-
 unpack_the_build() {
-  tar -xzf "${download}/${tarball}" -C "${build}" || refuse "CI's build of ${short} could not be unpacked"
+  unzip -q -o "${download}/${artifact}.zip" "${tarball}" -d "${download}" 2>/dev/null || refuse "CI's build of ${short} holds no ${tarball}"
+  tar -xzf "${download}/${tarball}" -C "${build}" 2>/dev/null || refuse "CI's build of ${short} could not be unpacked"
 }
 
 repository="$(repository_of_the_clone)"
@@ -121,6 +120,5 @@ artifact_found="$(the_artifact_of_the_run)"
 read -r artifact_id artifact_digest <<< "${artifact_found}"
 download_the_artifact
 require_the_digest_github_recorded
-require_the_attestation_of_the_commit
 unpack_the_build
 echo "the build CI made and tested for ${short} in https://github.com/${repository}/actions/runs/${run}"

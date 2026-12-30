@@ -139,7 +139,6 @@ class InstallTest {
             fi
             case "$1" in
             auth) [ -e "$state/signed-in" ] ;;
-            attestation) echo "$*" >> "$state/attestations"; [ -e "$state/attested" ] ;;
             api)
                 answer="$state/api/$(printf '%%s' "$2" | tr '/?&=' '____')"
                 [ -e "$answer" ] || exit 1
@@ -522,7 +521,7 @@ class InstallTest {
     void installsTheBuildCiMadeForTheCommitWithoutBuildingItAndSaysSo() throws IOException, InterruptedException {
         assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
         Path checkout = checkoutOnGitHub();
-        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(ciBuild(COMMAND_OF_THE_CI_BUILD)).attested();
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(head(checkout), ciBuild(COMMAND_OF_THE_CI_BUILD));
 
         InstallRun install = install(checkout, github.searchPath(), withTokensOfAnotherAccount());
 
@@ -533,8 +532,6 @@ class InstallTest {
         assertThat(directory.resolve("bin/edi")).isExecutable().content().contains("as CI built it");
         assertThat(directory.resolve("bin/lib/libonnxruntime_providers_cuda.so")).hasContent("the CUDA provider CI handed out");
         assertThat(directory.resolve("home/state/installed-build")).hasContent(head(checkout));
-        assertThat(github.attestations()).content().contains("attestation verify ", " --repo acme/edi --signer-workflow github.com/acme/edi/.github/workflows/ci.yml",
-                " --source-ref refs/heads/main --source-digest " + head(checkout) + " --deny-self-hosted-runners");
         assertThat(github.callsWithAToken()).as("gh runs without GITHUB_TOKEN and GH_TOKEN").doesNotExist();
     }
 
@@ -543,7 +540,7 @@ class InstallTest {
         assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
         Path checkout = checkoutOnGitHub();
         String commit = shortOf(head(checkout));
-        StandInGitHub github = standInGitHub().signedIn().withoutARunOn(head(checkout)).handingOut(ciBuild(COMMAND_OF_THE_CI_BUILD)).attested();
+        StandInGitHub github = standInGitHub().signedIn().withoutARunOn(head(checkout)).handingOut(head(checkout), ciBuild(COMMAND_OF_THE_CI_BUILD));
 
         assertBuiltHere(install(checkout, github.searchPath()), checkout,
                 "No build from CI is installed: CI has no run of a push to main on " + commit + ", as a newer push cancels a running one.");
@@ -557,7 +554,7 @@ class InstallTest {
     void buildsHereNamingEveryCheckOfTheCommitThatIsNotGreen() throws IOException, InterruptedException {
         assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
         Path checkout = checkoutOnGitHub();
-        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(ciBuild(COMMAND_OF_THE_CI_BUILD)).attested()
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(head(checkout), ciBuild(COMMAND_OF_THE_CI_BUILD))
                 .withChecks(head(checkout), "{\"name\": \"Verify on the JVM\", \"conclusion\": \"success\"}",
                         "{\"name\": \"Dependency-Check\", \"conclusion\": null}", "{\"name\": \"SonarQube quality gate\", \"conclusion\": \"failure\"}");
 
@@ -571,7 +568,7 @@ class InstallTest {
     void buildsHereWhenTheGreenRunKeepsNoBuild() throws IOException, InterruptedException {
         assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
         Path checkout = checkoutOnGitHub();
-        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).keepingNoBuild().attested();
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).keepingNoBuild();
 
         InstallRun install = install(checkout, github.searchPath());
 
@@ -584,26 +581,26 @@ class InstallTest {
         assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
         Path checkout = checkoutOnGitHub();
         byte[] uploaded = ciBuild(COMMAND_OF_THE_CI_BUILD);
-        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(uploaded).attested()
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(head(checkout), uploaded)
                 .servingInstead(ciBuild(COMMAND_THAT_DOES_NOT_START));
 
         InstallRun install = install(checkout, github.searchPath());
 
         assertBuiltHere(install, checkout, "No build from CI is installed: CI's build of " + shortOf(head(checkout))
                 + " differs from the one its run uploaded.");
-        assertThat(github.attestations()).doesNotExist();
     }
 
     @Test
-    void refusesABuildWithoutTheAttestationThatThisRepositorysCiBuiltItFromTheCommit() throws IOException, InterruptedException {
+    void refusesABuildWhoseRecordNamesAnotherCommit() throws IOException, InterruptedException {
         assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
         Path checkout = checkoutOnGitHub();
-        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(ciBuild(COMMAND_OF_THE_CI_BUILD));
+        String another = "0123456789abcdef0123456789abcdef01234567";
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(another, ciBuild(COMMAND_OF_THE_CI_BUILD));
 
         InstallRun install = install(checkout, github.searchPath());
 
-        assertBuiltHere(install, checkout, "No build from CI is installed: CI's build of " + shortOf(head(checkout))
-                + " carries no attestation that acme/edi's CI built it from " + shortOf(head(checkout)) + ".");
+        assertBuiltHere(install, checkout, "No build from CI is installed: GitHub's record of the build names another run or commit than CI's run on "
+                + shortOf(head(checkout)) + ".");
     }
 
     @Test
@@ -622,7 +619,7 @@ class InstallTest {
     void buildsHereWhenTheBuildCiMadeDoesNotStartOnThisMachine() throws IOException, InterruptedException {
         assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
         Path checkout = checkoutOnGitHub();
-        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(ciBuild(COMMAND_THAT_DOES_NOT_START)).attested();
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(head(checkout), ciBuild(COMMAND_THAT_DOES_NOT_START));
 
         InstallRun install = install(checkout, github.searchPath());
 
@@ -635,7 +632,7 @@ class InstallTest {
     void leavesTheInstalledProgramsAloneWhenTheCoreCiBuiltWouldNotStartOnTheHome() throws IOException, InterruptedException {
         assumeTrue(InstalledPrograms.answers("jq", "--version"), "jq, which the stand-in for gh filters with, is not installed");
         Path checkout = checkoutOnGitHub();
-        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(ciBuild(COMMAND_OF_THE_CI_BUILD)).attested();
+        StandInGitHub github = standInGitHub().signedIn().greenRunOn(head(checkout)).handingOut(head(checkout), ciBuild(COMMAND_OF_THE_CI_BUILD));
         Files.createDirectories(directory.resolve("home"));
         Files.writeString(directory.resolve("home/refused"), "fit-lamp still has a copy in another place\n");
 
@@ -840,11 +837,6 @@ class InstallTest {
             return this;
         }
 
-        StandInGitHub attested() throws IOException {
-            Files.writeString(state.resolve("attested"), "");
-            return this;
-        }
-
         StandInGitHub greenRunOn(String commit) throws IOException {
             return withRunOn(commit, "completed", "\"success\"").withChecks(commit,
                     "{\"name\": \"Verify on the JVM\", \"conclusion\": \"success\"}", "{\"name\": \"npm audit\", \"conclusion\": \"skipped\"}");
@@ -858,8 +850,12 @@ class InstallTest {
         StandInGitHub withRunOn(String commit, String status, String conclusion) throws IOException {
             answer(runsOf(commit), """
                     {"workflow_runs": [
-                      {"id": 41, "run_number": 6, "path": ".github/workflows/renovate.yml", "status": "completed", "conclusion": "success"},
-                      {"id": 42, "run_number": 7, "path": ".github/workflows/ci.yml", "status": "%s", "conclusion": %s}
+                      {"id": 41, "run_number": 6, "path": ".github/workflows/renovate.yml", "status": "completed", "conclusion": "success",
+                       "repository": {"full_name": "acme/edi"}, "head_repository": {"full_name": "acme/edi"}},
+                      {"id": 43, "run_number": 8, "path": ".github/workflows/ci.yml", "status": "completed", "conclusion": "success",
+                       "repository": {"full_name": "acme/edi"}, "head_repository": {"full_name": "a-fork/edi"}},
+                      {"id": 42, "run_number": 7, "path": ".github/workflows/ci.yml", "status": "%s", "conclusion": %s,
+                       "repository": {"full_name": "acme/edi"}, "head_repository": {"full_name": "Acme/EDI"}}
                     ]}
                     """.formatted(status, conclusion));
             return this;
@@ -875,19 +871,16 @@ class InstallTest {
             return this;
         }
 
-        StandInGitHub handingOut(byte[] zip) throws IOException {
-            answer(ARTIFACTS,
-                    "{\"artifacts\": [{\"id\": " + ARTIFACT_ID + ", \"digest\": \"sha256:" + sha256Of(zip) + "\", \"expired\": false}]}");
+        StandInGitHub handingOut(String commit, byte[] zip) throws IOException {
+            answer(ARTIFACTS, """
+                    {"artifacts": [{"id": %s, "digest": "sha256:%s", "expired": false, "workflow_run": {"id": 42, "head_sha": "%s"}}]}
+                    """.formatted(ARTIFACT_ID, sha256Of(zip), commit));
             return servingInstead(zip);
         }
 
         StandInGitHub servingInstead(byte[] zip) throws IOException {
             Files.write(answerFile("actions/artifacts/" + ARTIFACT_ID + "/zip"), zip);
             return this;
-        }
-
-        Path attestations() {
-            return state.resolve("attestations");
         }
 
         Path callsWithAToken() {
