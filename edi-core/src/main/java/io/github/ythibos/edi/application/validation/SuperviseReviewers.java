@@ -51,14 +51,13 @@ public class SuperviseReviewers {
         this.transaction = transaction;
     }
 
-    public void supervise() {
-        endTheShadowsLeftUnderWay();
-        transaction.execute(_ -> reviewers.reviewing()).forEach(this::supervised);
-    }
-
-    private void endTheShadowsLeftUnderWay() {
+    public void endTheShadowsLeftUnderWay() {
         transaction.execute(_ -> reviewers.reviewingInShadow()).forEach(endReview::closeTheShadowReviewer);
         transaction.execute(_ -> validations.underWayInShadow()).forEach(worktrees::discardTheShadow);
+    }
+
+    public void supervise() {
+        transaction.execute(_ -> reviewers.reviewing()).forEach(this::supervised);
     }
 
     private void supervised(Reviewer reviewer) {

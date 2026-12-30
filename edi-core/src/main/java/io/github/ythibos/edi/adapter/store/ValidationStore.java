@@ -3,7 +3,6 @@ package io.github.ythibos.edi.adapter.store;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -91,7 +90,7 @@ public class ValidationStore {
     public List<ShadowValidation> underWayInShadow() {
         return store.sql("select id, task_id, head_commit, outcome from validation where role = :shadow and outcome in (:underWay) order by id")
                 .param("shadow", IN_SHADOW)
-                .param("underWay", Arrays.stream(ValidationOutcome.values()).filter(ValidationOutcome::isUnderWay).map(ValidationOutcome::words).toList())
+                .param("underWay", ValidationOutcome.wordsUnderWay())
                 .query((row, _) -> shadowOf(row))
                 .list();
     }

@@ -237,7 +237,7 @@ class ReviewersTest {
         home.leaveInShadow(home.validations().get(reviewer.validation()));
         assertThat(worktree).isDirectory();
 
-        home.superviseReviewers().supervise();
+        home.superviseReviewers().endTheShadowsLeftUnderWay();
 
         assertThat(worktree).doesNotExist();
         assertThat(home.runtime().check(reviewer.window())).isEqualTo(WindowCheck.WINDOW_CLOSED);
