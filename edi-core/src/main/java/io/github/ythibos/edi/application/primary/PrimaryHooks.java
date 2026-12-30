@@ -26,6 +26,7 @@ import io.github.ythibos.edi.domain.authority.AnsweredQuestion;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.PrimarySession;
 import io.github.ythibos.edi.domain.primary.Prompt;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionProcess;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.SessionStart;
@@ -89,10 +90,14 @@ public class PrimaryHooks {
     }
 
     public void promptSubmitted(UUID id, String text) {
+        promptSubmitted(id, PromptId.UNNAMED, text);
+    }
+
+    public void promptSubmitted(UUID id, PromptId promptId, String text) {
         transaction.executeWithoutResult(_ -> {
             Instant now = clock.now();
             Prompt prompt = new Prompt(text);
-            PrimarySession session = registered(id, now).promptSubmitted(prompt, now);
+            PrimarySession session = registered(id, now).promptSubmitted(prompt, promptId, now);
             sessions.save(session);
             if (prompt.isTypedByTheCaptain()) {
                 captainTyped(session, prompt, now);
@@ -110,7 +115,11 @@ public class PrimaryHooks {
     }
 
     public TurnStop stopping(UUID id, Reply reply) {
-        TurnStop stop = transaction.execute(_ -> sessions.get(id).map(session -> answeredStop(session, reply))
+        return stopping(id, PromptId.UNNAMED, reply);
+    }
+
+    public TurnStop stopping(UUID id, PromptId promptId, Reply reply) {
+        TurnStop stop = transaction.execute(_ -> sessions.get(id).map(session -> answeredStop(session.stopAnnounced(promptId, clock.now()), reply))
                 .orElseGet(() -> TurnStop.ofAnUnknownSession(reply)));
         TurnEnd end = stop.end();
         if (end.holdsTheStop()) {

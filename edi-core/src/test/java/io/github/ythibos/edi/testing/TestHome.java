@@ -336,6 +336,7 @@ public final class TestHome {
     private final ProcessTable processes = new ProcessTable();
     private final WakeStore wakes;
     private final PrimarySessionStore primarySessions;
+    private final ObservedReplyHearings replyHearings = new ObservedReplyHearings();
     private final NoticeStore notices;
     private final OutageStore outages;
     private final RecoveryCostStore recoveryCosts;
@@ -1353,12 +1354,16 @@ public final class TestHome {
                 runtime, firedRules(), undeliveredAnswers(), overtakenDecisions(), recordTheCaptainsLook(), clock, transaction);
     }
 
+    public ObservedReplyHearings replyHearings() {
+        return replyHearings;
+    }
+
     public SpeakFinishedReplies speakFinishedReplies(Speech speech) {
-        return new SpeakFinishedReplies(speech, new PersonalConfiguration(home), presenceQuery(), clock);
+        return new SpeakFinishedReplies(speech, new PersonalConfiguration(home), presenceQuery(), replyHearings, clock);
     }
 
     public ChangeSpeech changeSpeech(Speech speech) {
-        return new ChangeSpeech(new PersonalConfiguration(home), speech);
+        return new ChangeSpeech(new PersonalConfiguration(home), speech, replyHearings);
     }
 
     public CaptainsLookStore captainsLooks() {

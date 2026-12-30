@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.ythibos.edi.domain.OperationalText;
 import io.github.ythibos.edi.domain.look.CaptainsLook;
 import io.github.ythibos.edi.domain.look.LookSource;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.testing.TestHome;
 
@@ -33,6 +34,18 @@ class RecordTheCaptainsLookTest {
     void recordsTheLookAtTheSitrepShownInATurnTheCaptainTyped() {
         UUID session = startedSession();
         home.primaryHooks().promptSubmitted(session, "How is the lamp?");
+        home.clock().advance(Duration.ofMinutes(2));
+
+        home.primaryHooks().sitrepShown(session);
+
+        assertThat(home.captainsLooks().latest()).contains(new CaptainsLook(LookSource.REPORT, home.clock().now()));
+    }
+
+    @Test
+    void recordsTheLookAtTheSitrepShownInATypedTurnAfterAWakeWasTakenIntoIt() {
+        UUID session = startedSession();
+        home.primaryHooks().promptSubmitted(session, new PromptId("lamp"), "How is the lamp?");
+        home.primaryHooks().promptSubmitted(session, new PromptId("lamp"), "<task-notification>a background job ended</task-notification>");
         home.clock().advance(Duration.ofMinutes(2));
 
         home.primaryHooks().sitrepShown(session);

@@ -33,7 +33,7 @@ A wait registers with `WakeSignal` before it looks for wakes, so a wake committe
 `edi wait` keeps its stream across a restart of the core: it asks again every two seconds for up to a minute, naming what it printed, and the restarted core finds the stream in the store.
 Whenever the stream ends, by a refusal, a minute without the core or the session leaving the primary role, it says why on its standard output, so the Monitor's notification carries the reason; a stream that cannot print exits at once.
 While the captain keeps the chat quiet, `WaitForWakes` delivers at once the wakes the primary settles without the captain, a worker's `needs-decision`, `blocked` or `done`, pipeline gates included (`WakeKind.isSettledByThePrimary`), and holds every other wake until the oldest of them has waited `presence.quietBatch`, then delivers all that wait in one batch; `WakeDigestText` tells the primary to end each such turn without text.
-Each prompt starts a turn, with no stop held yet.
+A prompt starts a turn, with no stop held yet, unless its `prompt_id` is the running turn's, which Claude Code gives a wake it takes into a running turn, and then it joins that turn and leaves its held stops as they are; a prompt or a stop without a `prompt_id` is read as before, a prompt starting a turn ([speaking-finished-replies](speaking-finished-replies.md)).
 `TurnEnd.of` holds the primary's stop, at the turn's first stop only, for a reply to three asks or more numbered in rising order that lacks its headings ([reply-layout](reply-layout.md)).
 It holds the stop, next, while an answered decision leaves the question its task's worker asked no later than the decision was raised without a steer that resolves its key, and the hook names `edi steer <task> --resolves <key>` for each (`UndeliveredAnswersQuery`).
 It holds the stop, last, when a task is in flight and the core knows no live wake stream of the session, naming the Monitor tool and `edi wait --follow`.
@@ -96,3 +96,4 @@ When Claude Code's Monitor tool changes how it delivers lines or drops its timeo
 - 23/12/2026: the console's Fleet view shows whether the wait is live (EDI-61).
 - 23/12/2026: the stop began being held once, before the other reasons, for a reply to three asks or more numbered in rising order without its headings (EDI-266).
 - 29/12/2026: a wake may name no task, for a message from another instance and an exchange that cannot be reached (EDI-480).
+- 30/12/2026: a prompt carrying the running turn's `prompt_id` joins the turn instead of starting one, because Claude Code calls the prompt hook for a wake it takes into a running turn (EDI-505).

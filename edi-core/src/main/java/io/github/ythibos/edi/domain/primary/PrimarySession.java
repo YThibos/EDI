@@ -40,9 +40,13 @@ public record PrimarySession(
                 notification, notifiedAt, limit, limitReachedAt, endedAt, sitrepOpenedAt);
     }
 
-    public PrimarySession promptSubmitted(Prompt prompt, Instant at) {
-        return new PrimarySession(id, startedAt, process, claimedAt, PrimaryTurn.startedAt(at),
+    public PrimarySession promptSubmitted(Prompt prompt, PromptId promptId, Instant at) {
+        return new PrimarySession(id, startedAt, process, claimedAt, turnAfter(prompt, promptId, at),
                 prompt.isTypedByTheCaptain() ? at : typedAt, notification, notifiedAt, limit, limitReachedAt, endedAt, null);
+    }
+
+    public PrimarySession stopAnnounced(PromptId promptId, Instant at) {
+        return turn != null && turn.isNotTheTurnOf(promptId) ? withTurn(PrimaryTurn.startedBy(promptId, false, at)) : this;
     }
 
     public PrimarySession stopHeld(TurnEnd hold, Reply reply) {
@@ -71,7 +75,7 @@ public record PrimarySession(
     }
 
     public boolean isInATurnTheCaptainTyped() {
-        return turn != null && typedAt != null && !typedAt.isBefore(turn.startedAt());
+        return turn != null && turn.typedByTheCaptain();
     }
 
     public Reply answerEndedBy(Reply last) {
@@ -88,6 +92,11 @@ public record PrimarySession(
 
     public boolean showsTheSitrepItsStartOpened() {
         return sitrepOpenedAt != null;
+    }
+
+    private PrimaryTurn turnAfter(Prompt prompt, PromptId promptId, Instant at) {
+        boolean typed = prompt.isTypedByTheCaptain();
+        return turn != null && turn.runsOn(promptId) ? turn.joinedBy(typed) : PrimaryTurn.startedBy(promptId, typed, at);
     }
 
     private PrimarySession withTurn(PrimaryTurn newTurn) {

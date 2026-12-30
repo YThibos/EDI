@@ -12,10 +12,12 @@ public class ChangeSpeech {
 
     private final PersonalConfiguration personal;
     private final Speech speech;
+    private final ReplyHearings hearings;
 
-    public ChangeSpeech(PersonalConfiguration personal, Speech speech) {
+    public ChangeSpeech(PersonalConfiguration personal, Speech speech, ReplyHearings hearings) {
         this.personal = personal;
         this.speech = speech;
+        this.hearings = hearings;
     }
 
     public SpeechInForce change(SpeechChange change) {
@@ -31,6 +33,6 @@ public class ChangeSpeech {
     }
 
     public SpeechInForce inForce() {
-        return new SpeechInForce(personal.speech(), speech.state());
+        return hearings.inForce(personal.speech(), speech.state());
     }
 }

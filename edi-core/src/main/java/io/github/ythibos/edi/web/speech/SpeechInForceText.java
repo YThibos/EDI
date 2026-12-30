@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.speech.SpeechInForce;
 import io.github.ythibos.edi.domain.speech.Delivery;
+import io.github.ythibos.edi.domain.speech.HeardReply;
 import io.github.ythibos.edi.domain.speech.SpeechCondition;
 import io.github.ythibos.edi.domain.speech.SpeechSettings;
 import io.github.ythibos.edi.domain.speech.SpeechState;
@@ -29,7 +30,8 @@ class SpeechInForceText implements TextPresenter<SpeechInForce> {
 
     @Override
     public String text(SpeechInForce speech) {
-        return "Speech: " + switchOf(speech.settings()) + stateOf(speech.state()) + ".\n" + deliveryOf(speech.settings().delivery());
+        return "Speech: " + switchOf(speech.settings()) + stateOf(speech.state()) + ".\n" + lastRepliesOf(speech)
+                + deliveryOf(speech.settings().delivery());
     }
 
     private static String switchOf(SpeechSettings settings) {
@@ -49,6 +51,18 @@ class SpeechInForceText implements TextPresenter<SpeechInForce> {
         }
         String words = SpeechWords.wordsOf(state);
         return "; " + SpeechWords.stateOf(state) + " since " + moments.minute(state.since()) + (words.isEmpty() ? "" : " - " + words);
+    }
+
+    private String lastRepliesOf(SpeechInForce speech) {
+        if (!speech.settings().on()) {
+            return "";
+        }
+        return speech.lastToWhatTheCaptainTyped().map(reply -> lastReplyOf("Last reply to what the captain typed", reply)).orElse("")
+                + speech.lastOther().map(reply -> lastReplyOf("Last other reply", reply)).orElse("");
+    }
+
+    private String lastReplyOf(String label, HeardReply reply) {
+        return label + ": " + moments.minute(reply.at()) + " - " + SpeechWords.hearingOf(reply.hearing()) + ".\n";
     }
 
     private static String deliveryOf(Delivery delivery) {
