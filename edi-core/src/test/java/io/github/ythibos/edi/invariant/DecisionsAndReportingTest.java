@@ -56,6 +56,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.landing.AfterTheMergedHead;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.presence.Presence;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
 import io.github.ythibos.edi.domain.speech.SpeechState;
@@ -582,7 +583,7 @@ class DecisionsAndReportingTest {
         private static CallingSession captainSays(TestHome home, String words, String task) {
             UUID session = UUID.randomUUID();
             home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-            home.primaryHooks().promptSubmitted(session, words);
+            home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, words);
             CallingSession calling = new CallingSession(session);
             home.captainsWord().record(calling, new Citation.Verbatim(words), TaskReference.parse(task), null, null, Actor.PRIMARY);
             return calling;
@@ -653,11 +654,11 @@ class DecisionsAndReportingTest {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
             UUID primary = UUID.randomUUID();
             home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-            home.primaryHooks().promptSubmitted(primary, "Queue the brass lamp.");
+            home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, "Queue the brass lamp.");
             home.addTask().add(ship("fit-lamp", "Fit the brass lamp"), Actor.PRIMARY);
             home.raiseDecision().raise(TaskReference.parse("fit-lamp"), card("Which lamp?"), Actor.PRIMARY);
 
-            assertThat(home.primaryHooks().stopping(primary, new Reply("The lamp burns.")).end()).isEqualTo(TurnEnd.ENDS);
+            assertThat(home.primaryHooks().stopping(primary, PromptId.UNNAMED, new Reply("The lamp burns.")).end()).isEqualTo(TurnEnd.ENDS);
         }
     }
 

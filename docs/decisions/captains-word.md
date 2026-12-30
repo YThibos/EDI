@@ -12,7 +12,11 @@ In the week of 26 October 2026 the primary retyped the captain's words in 139 ca
 
 ## Decision
 
-The primary's `UserPromptSubmit` hook stores every prompt the captain types, verbatim, as a numbered `TypedMessage` of its session with the time it arrived (`PrimaryHooks.promptSubmitted`, `CaptainMessageStore`, table `captain_message`); a prompt opening with `<task-notification>` or EDI's operational mark is not the captain's and is not stored.
+The primary's `UserPromptSubmit` hook stores every prompt the captain types, verbatim, as a numbered `TypedMessage` of its session with the time it arrived (`PrimaryHooks.promptSubmitted`, `CaptainMessageStore`, table `captain_message`).
+A prompt has one origin, read from its text alone because the hook's payload names none (`Prompt.origin`, `PromptOrigin`): the captain, the wake stream, another monitor event, the primary's own background work, another agent or session, Claude Code's own continuation, or the core's operational text.
+Only a prompt of the captain is stored, moves his presence, claims the primary role, draws a voice note, stops a reading and counts as evidence of his word (`Prompt.isTypedByTheCaptain`); a skill or slash command he types stays his.
+A prompt opening with `<task-notification>`, with `<agent-message from=` (the report of a subagent or a message from another session) or with EDI's operational mark is not his.
+Claude Code's continuation after a usage limit resets is recognised by its sentence alone, the one opening "Your claude.ai usage limit has reset. Continue the task you were working on when the limit was reached", since nothing in the hook's payload marks it, and it counts as typed again if Claude Code changes that sentence.
 Its `PostToolUse` hook on `AskUserQuestion` stores each answered question as a numbered `DialogAnswer`: the question, the option the captain chose or the text they gave for "Other", and their notes (`PrimaryHooks.dialogAnswered`, `DialogAnswers` in the hook controller).
 Numbers count from 1 in each session, over both kinds; `edi captain messages` lists them compactly (`CaptainMessagesText`).
 A typed message that opens with `Spark:` or `spark:` is stored like any other and is also caught as the captain's spark ([sparks](sparks.md)).
@@ -69,6 +73,8 @@ An exchange that ends with its session keeps yesterday's approval from authorisi
 - Bad: a dialog option meant to authorise an act must open with the act's word and name the task, and a decision option must say so with `authorises`.
 - Bad: from their own shell outside a primary session the captain gives their word in the console or the primary session.
 - Bad: a process of the captain's own user that the guard does not see, such as a script a worker writes and then runs, can still type into the primary's pane on the captain's tmux server, and that text would count as typed.
+- Bad: the continuation after a usage limit is recognised by Claude Code's sentence alone, so a release that rewords it makes it count as a message the captain typed until `Prompt` follows.
+- Bad: only a subagent's report has been seen opening with `<agent-message from=`, so a message from another session is recognised on the assumption that it opens the same way, and would count as a message the captain typed if it does not ([claude-code](../verification/claude-code.md)).
 - Bad: the hooks rely on Claude Code's `AskUserQuestion` payload and its paste marks, which a release may change ([claude-code](../verification/claude-code.md)).
 
 ## When to revisit
@@ -89,3 +95,4 @@ When the console gains its own promote, drop or discard actions, the captain wan
 - 24/11/2026: a plan dispatches its slices by itself only under a go that cites the captain's stored word, a decision on the plan's umbrella key he answered with an option that authorises `promote` or a message he typed, checked each supervision round ([plans](plans.md), EDI-89).
 - 02/12/2026: one effort word on a plan lifts every slice of the plan to the plan's effort above the ceiling, lasts as long as the plan across primary sessions and keeps the lift on their relaunches, in place of one word per task (EDI-71).
 - 21/12/2026: the captain's word for `do-it-yourself`, on one task or on none, lets the primary take that one task and change its isolated copy, and a home word for one act no longer counts as a general word on the home (EDI-433).
+- 30/12/2026: a subagent's report and Claude Code's continuation after a usage limit, which the store had held as typed, and a message from another session, which it never held, are no longer recorded as the captain's message (EDI-510).

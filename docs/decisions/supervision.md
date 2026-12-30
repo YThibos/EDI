@@ -36,7 +36,7 @@ The silence rule covers a first launch only, a worker launched by a dispatch (`W
 It then reads, through `ClaudeTranscript.errorStop`, a turn whose last turn records are an API error followed by `turn_duration`, and counts it only once `NoticeMissedStops.HOOK_GRACE` (two minutes) has passed since the turn ended, so it never races a live `StopFailure` hook; it ends the turn at that moment unless a newer prompt arrived, records `WorkerStoppedOnAnError` as the hook would have, dated when it finds the stop so its reminders count from then, while the stop's own time stays in the event, where its wake and the task's worked time read it, and types no message, so `edi worker stop` then `edi worker relaunch` is the only remedy.
 `WorkerHooks` records a session's transcript path from `UserPromptSubmit` as well as `SessionStart`, so a worker whose session start was missed can still be read.
 The pipeline's spend on a task is the tokens its reviewers of record reported, which the task's cost reads from the store (`PipelineReadings`, [cleanup](cleanup.md)).
-Every round also supervises the reviewers of validations, parking one on its usage limit and resuming it at the reset, and launches the next reviewer in turn ([validation-reviewer](validation-reviewer.md)).
+Every round also supervises the reviewers of validations, parking one on its usage limit and resuming it at the reset, and launches the next reviewer in turn ([validation-reviewer](validation-reviewer.md)), an end-to-end session included ([validation-end-to-end](validation-end-to-end.md)).
 
 ## Why
 
@@ -97,3 +97,4 @@ When the round's tmux calls show up in its time, Claude Code reports a pending p
 - 22/12/2026: the report left a task stopped on an error out of STANDING STILL while the page and the digest listed it there, so the captain decided it stands still on every surface while the page and the digest have no place for it among what needs him, and the report keeps its failure line too (EDI-276).
 - 29/12/2026: a run is found in the pipeline's store and read from the pipeline's home, so no program runs in a worker's copy (EDI-317).
 - 29/12/2026: no-mistakes was removed, so `ObservePipelines` and its `edi.delivery.pipelines` reading went, a worker waits only on its validation of record, and the pipeline's spend comes from EDI's reviewers (EDI-350).
+- 30/12/2026: the round supervises and launches the end-to-end sessions of validations in the reviewers' queue (EDI-380).

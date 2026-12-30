@@ -27,6 +27,8 @@ Every project is validated by EDI: a ship's worker runs `edi validate` once its 
 Each validation runs its Verify stage in a worktree pinned at the head: the project's `quickChecks` and the publish check where its CI runs, and its `verify` command, its `nativeBuild` and the publish check where it does not.
 Beside Verify, a reviewer that EDI launches and supervises reads the change in the same worktree and judges it against the intent and the project's review rules ([validation-reviewer](decisions/validation-reviewer.md)).
 It only reads, takes the validation pipeline's model and effort, runs one at a time on the machine and never while a worker stands on the usage limit, and resumes at the reset when it hits the limit itself.
+On a project whose registry entry sets `endToEnd: true`, Verify ends with an end-to-end session: once its commands passed, EDI launches a session that starts the project in the same worktree, against a database and files made for that run, and tries what the change touches ([validation-end-to-end](decisions/validation-end-to-end.md)).
+It waits in the reviewers' queue, publishes nothing, and its findings are Verify's, which the worker answers with `edi validation answer Verify`.
 The review rules live in the project's `.edi/review.md`: each `##` section is headed by the path globs it applies to, in backticks, or `Everywhere`, and every finding keeps the commit of the rules it was judged against.
 The reviewer's findings reach the worker as one inbox message.
 
@@ -52,7 +54,8 @@ edi review report --findings -                      # a reviewer: report its fin
 
 EDI records a task's merge request as soon as a pipeline run or a worker's status finds it on the forge, whether it is a draft, ready for review or already merged ([merge-following](decisions/merge-following.md)).
 EDI watches every open merge request, draft or ready for review, follows a merge into the base branch the forge reports by refreshing the clone before any follow-up work, and cleans up the task once its work is landed ([merge-following](decisions/merge-following.md), [cleanup](decisions/cleanup.md)).
-A merged task's steps after the merge come from its delivery note, show in the sitrep and in the outcome of `edi merged`, and stay until the captain says he did each one, which `edi tick step:<task>:<number>` records on his cited word, all of a delivery's at once with `edi tick steps:<task>`, or all of a ticket's merged slices with `edi tick ticket:<key>` ([merge-following](decisions/merge-following.md)).
+A merged task's steps after the merge come from its delivery note, show in the sitrep and in the outcome of `edi merged`, and stay until a check of the primary's that passed ticks one with its evidence, or the captain says he did it, which `edi tick step:<task>:<number>` records on his cited word, all of a delivery's at once with `edi tick steps:<task>`, or all of a ticket's merged slices with `edi tick ticket:<key>` ([merge-following](decisions/merge-following.md)).
+A step the primary checked shows under "Checked for you" on the sitrep page with the command, its answer and its time, and the captain puts it back on his list there; a check that failed, or could not be made, leaves the step his with what the primary found ([captains-list](decisions/captains-list.md)).
 A link in a step opens from the captain's browser: `#<heading>` opens that section of the note on the console, a relative path the repository's file on the forge at the merged commit, and an absolute path inside the task's directory that file from the console, while any other path on the machine shows as code with a button that copies its `file:` address ([captains-list](decisions/captains-list.md)).
 A request that targets another branch, such as a slice branch, is named with its target on every surface, and its merge does not land the work, so the task stays in flight ([merge-following](decisions/merge-following.md)).
 
@@ -62,6 +65,8 @@ edi deliver fit-the-lamp                            # open the draft from the pu
 edi merged fit-the-lamp                             # the captain merged it: check the forge, refresh the clone, clean up
 edi merged https://github.com/owner/repo/pull/7     # the same, by the draft's address
 edi tick step:fit-the-lamp:1 --message 5            # close step 1 the delivery note listed for after the merge, on the captain's cited word
+edi step checked step:fit-the-lamp:2 --command "edi health" --answer "the core is running" --verdict passed  # tick step 2 on a check, with its evidence
+edi step not-checked step:fit-the-lamp:3 --because "The quay page is behind the captain's sign-in."        # leave step 3 the captain's, with the reason
 edi cleanup fit-the-lamp                            # retire a landed task's copy, branch and workers
 edi task recount-costs --since 2026-11-02           # recount the pipeline's spend of the task costs counted since that day
 ```

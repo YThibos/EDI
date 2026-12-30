@@ -73,6 +73,18 @@ class ValidationStoreTest {
     }
 
     @Test
+    void keepsThatAValidationsVerifyEndsWithItsEndToEndSession() {
+        Validation started = started(new ValidationId(1), "2222")
+                .withStage(ValidationStage.verifying(List.of(QUICK_CHECKS.startedAt(TestHome.START).exitedWith(0, TestHome.START)), true));
+
+        home.inOneTransaction(() -> validations.save(started));
+
+        Validation kept = home.transaction().execute(_ -> validations.get(started.id()));
+        assertThat(kept).isEqualTo(started);
+        assertThat(kept.verify().awaitsItsEndToEndSession()).isTrue();
+    }
+
+    @Test
     void numbersTheValidationsAndFindsTheLatestAndTheRunningOnes() {
         home.inOneTransaction(() -> {
             validations.save(started(validations.nextId(), "2222").superseded());
@@ -90,7 +102,7 @@ class ValidationStoreTest {
     @Test
     void keepsWhatAValidationPublishedAndGivesTheTaskThePublishedHeadOnlyOfItsLatestPassedValidationOfRecord() {
         RequestText composed = new RequestText("HRN-3 Fit the lamp", "## Verification\n\nVerify ran these checks on 2222:");
-        Validation passed = started(new ValidationId(1), "2222").withStage(ValidationStage.verifying(List.of()).finished())
+        Validation passed = started(new ValidationId(1), "2222").withStage(ValidationStage.verifying(List.of(), false).finished())
                 .afterAStageFinished().withStage(ValidationStage.publishing().published()).afterAStageFinished();
         home.inOneTransaction(() -> {
             validations.save(passed);
@@ -130,7 +142,7 @@ class ValidationStoreTest {
 
     private static Validation started(ValidationId id, String head) {
         return new Validation(id, LAMP, head, new BaseBranch("main"), "1111", new PipelineIntent("## Captain's intent\n\nFit the lamp."),
-                true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK))), ValidationOutcome.RUNNING,
+                true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of(QUICK_CHECKS, PUBLISH_CHECK), false)), ValidationOutcome.RUNNING,
                 TestHome.START);
     }
 }

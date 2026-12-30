@@ -23,6 +23,7 @@ import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.RoleReturn;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.Standing;
@@ -76,7 +77,7 @@ class WaitForWakesTest {
         Standing whileTaken = home.primarySessions().standingOf(captains);
         home.clock().advance(Duration.ofMinutes(1));
         Instant lastClaimedAt = home.clock().now();
-        home.primaryHooks().promptSubmitted(taker, "Look again.");
+        home.primaryHooks().promptSubmitted(taker, PromptId.UNNAMED, "Look again.");
         home.clock().advance(Duration.ofMinutes(2));
         Instant endedAt = home.clock().now();
         home.primaryHooks().sessionEnded(taker);
@@ -89,7 +90,7 @@ class WaitForWakesTest {
         home.recordStatus().report(worker.id(), StatusState.FAILED, null, null, "The lamp broke.");
         WakeDelivery second = home.waitForWakes().deliverTo(stream).orElseThrow();
         printed(captains, stream, second);
-        home.primaryHooks().promptSubmitted(captains, "Carry on.");
+        home.primaryHooks().promptSubmitted(captains, PromptId.UNNAMED, "Carry on.");
         home.recordStatus().report(worker.id(), StatusState.NEEDS_DECISION, new StatusKey("socket"), null, "Brass or oil?");
         WakeDelivery afterTyping = home.waitForWakes().deliverTo(stream).orElseThrow();
 
@@ -337,7 +338,7 @@ class WaitForWakesTest {
     private UUID primarySession() {
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, "Carry on.");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Carry on.");
         return session;
     }
 

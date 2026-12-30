@@ -188,6 +188,21 @@ class ProjectRegistryTest {
     }
 
     @Test
+    void givesTheEndToEndSessionOnlyToAProjectWhoseEntryOptsIn() throws IOException {
+        register("""
+                projects:
+                  - name: service
+                    validation: edi
+                  - name: harness
+                    validation: edi
+                    endToEnd: true
+                """);
+
+        assertThat(registry().entryOf(new ProjectName("service")).endToEnd()).isFalse();
+        assertThat(registry().entryOf(new ProjectName("harness")).endToEnd()).isTrue();
+    }
+
+    @Test
     void runsAProjectOnTheClaudeLoginItsEntryNamesAndOneThatNamesNoneOnTheDefault() throws IOException {
         profile("claude:\n  logins:\n    hobby: { configDirectory: /logins/hobby }\n");
         register("""

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.ythibos.edi.domain.OperationalText;
 import io.github.ythibos.edi.domain.look.CaptainsLook;
 import io.github.ythibos.edi.domain.look.LookSource;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.testing.TestHome;
 
@@ -32,7 +33,19 @@ class RecordTheCaptainsLookTest {
     @Test
     void recordsTheLookAtTheSitrepShownInATurnTheCaptainTyped() {
         UUID session = startedSession();
-        home.primaryHooks().promptSubmitted(session, "How is the lamp?");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "How is the lamp?");
+        home.clock().advance(Duration.ofMinutes(2));
+
+        home.primaryHooks().sitrepShown(session);
+
+        assertThat(home.captainsLooks().latest()).contains(new CaptainsLook(LookSource.REPORT, home.clock().now()));
+    }
+
+    @Test
+    void recordsTheLookAtTheSitrepShownInATypedTurnAfterAWakeWasTakenIntoIt() {
+        UUID session = startedSession();
+        home.primaryHooks().promptSubmitted(session, new PromptId("lamp"), "How is the lamp?");
+        home.primaryHooks().promptSubmitted(session, new PromptId("lamp"), "<task-notification>a background job ended</task-notification>");
         home.clock().advance(Duration.ofMinutes(2));
 
         home.primaryHooks().sitrepShown(session);
@@ -43,9 +56,9 @@ class RecordTheCaptainsLookTest {
     @Test
     void recordsNoLookForASitrepShownInATurnAWakeOrANoticeBegan() {
         UUID session = startedSession();
-        home.primaryHooks().promptSubmitted(session, OperationalText.marked("a worker reported done"));
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, OperationalText.marked("a worker reported done"));
         home.primaryHooks().sitrepShown(session);
-        home.primaryHooks().promptSubmitted(session, "<task-notification>a background job ended</task-notification>");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "<task-notification>a background job ended</task-notification>");
         home.primaryHooks().sitrepShown(session);
 
         assertThat(home.captainsLooks().latest()).isEmpty();
@@ -54,11 +67,11 @@ class RecordTheCaptainsLookTest {
     @Test
     void recordsNoLookForASitrepShownInATurnThatBeganAfterTheTypedOneEnded() {
         UUID session = startedSession();
-        home.primaryHooks().promptSubmitted(session, "How is the lamp?");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "How is the lamp?");
         home.primaryHooks().sitrepShown(session);
         CaptainsLook shown = home.captainsLooks().latest().orElseThrow();
         home.clock().advance(Duration.ofMinutes(10));
-        home.primaryHooks().promptSubmitted(session, OperationalText.marked("a worker reported done"));
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, OperationalText.marked("a worker reported done"));
 
         home.primaryHooks().sitrepShown(session);
 
@@ -78,7 +91,7 @@ class RecordTheCaptainsLookTest {
     @Test
     void keepsOnlyTheLastLookWhereverTheCaptainLooked() {
         UUID session = startedSession();
-        home.primaryHooks().promptSubmitted(session, "How is the lamp?");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "How is the lamp?");
         home.primaryHooks().sitrepShown(session);
         home.clock().advance(Duration.ofMinutes(1));
 

@@ -21,7 +21,7 @@ class ReviewController {
     @PostMapping("/api/reviews/report")
     Confirmation report(@RequestBody ReviewReportRequest request, Caller caller) {
         if (!(caller instanceof Caller.ReviewerCaller reviewer)) {
-            throw new NotPermitted("edi review report is a reviewer's: it runs under the token I give a reviewer at its launch.");
+            throw new NotPermitted("edi review report is a reviewer's or an end-to-end session's: it runs under the token I give it at its launch.");
         }
         return new Confirmation.ReviewReported(reports.report(reviewer.validation(), request.findings()));
     }

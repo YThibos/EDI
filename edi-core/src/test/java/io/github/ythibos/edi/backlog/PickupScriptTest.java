@@ -13,6 +13,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
 import io.github.ythibos.edi.testing.InstalledPrograms;
 import io.github.ythibos.edi.testing.StandInGitHub;
 import io.github.ythibos.edi.testing.TestProcesses;
@@ -28,6 +32,20 @@ class PickupScriptTest {
               {"number": 2, "title": "The harbour wall", "due_on": "2026-11-13T07:00:00Z", "state": "open"},
               {"number": 3, "title": "The far shore", "due_on": null, "state": "open"}
             ]""";
+
+    private static final String SPECIFIED_ITEM = String.join("\\n",
+            "## Goal", "", "Light the jetty.", "",
+            "## Context", "", "It is dark.", "",
+            "## Acceptance criteria", "", "1. When dusk falls, EDI lights the jetty.", "2. If it is lit, then EDI leaves it lit.", "",
+            "## Left out", "", "Nothing.", "",
+            "## Requirements from decisions and answers", "", "- None.", "",
+            "## Read first", "", "- AGENTS.md.", "",
+            "## How to verify", "", "- The tests.", "");
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final String BEFORE_THE_RULE = "2026-12-30T10:00:00Z";
+    private static final String THE_RULE_MERGED = "2026-12-31T10:00:00Z";
+    private static final String AFTER_THE_RULE = "2027-01-02T10:00:00Z";
 
     @RegisterExtension
     private final TestProcesses processes = new TestProcesses();
@@ -244,6 +262,76 @@ class PickupScriptTest {
     }
 
     @Test
+    void nextSkipsAnIssueOpenedAfterTheRuleMergedWhoseSpecLacksWhatIsLeftOutOrNumberedCriteria() throws IOException, InterruptedException {
+        StandInGitHub github = serving("""
+                "issues": [%s, %s, %s, %s, %s, %s, %s],
+                "events": {%s}""".formatted(
+                specifyingItem("closed"),
+                issueWithBody(1001, "EDI-1001 The jetty is lit", SPECIFIED_ITEM, AFTER_THE_RULE),
+                issueWithBody(1002, "EDI-1002 The jetty is oiled", SPECIFIED_ITEM.replace("## Left out\\n\\nNothing.\\n\\n", ""), AFTER_THE_RULE),
+                issueWithBody(1003, "EDI-1003 The jetty is swept", SPECIFIED_ITEM.replace("1. When", "- When").replace("2. If", "- If"), AFTER_THE_RULE),
+                issueWithBody(1004, "EDI-1004 The jetty is mended", SPECIFIED_ITEM.replace("Nothing.", ""), AFTER_THE_RULE),
+                issueWithBody(1005, "EDI-1005 The jetty is named", SPECIFIED_ITEM.replace("## Left out\\n\\nNothing.\\n\\n", "").replace("1. When", "- When"), AFTER_THE_RULE),
+                issueWithBody(1006, "EDI-1006 The jetty is crewed", SPECIFIED_ITEM.replace("\\n", "\\r\\n"), AFTER_THE_RULE),
+                approvals(1001, 1002, 1003, 1004, 1005, 1006)));
+
+        StandInGitHub.Run run = pickup(github, "--next");
+
+        assertThat(run.exitCode()).as(run.all()).isZero();
+        assertThat(run.output().lines()).extracting(line -> line.split(" ")[0]).containsExactly("#1001", "#1006");
+        assertThat(run.errors()).contains(
+                "#1002 is skipped: its body lacks the sections \"## Left out\".",
+                "#1003 is skipped: its body has acceptance criteria that are not a numbered list counting 1, 2, 3 and so on.",
+                "#1004 is skipped: its body lacks the sections \"## Left out\".",
+                "#1005 is skipped: its body lacks the sections \"## Left out\" and has acceptance criteria that are not a numbered list counting 1, 2, 3 and so on.");
+    }
+
+    @Test
+    void nextKeepsAnIssueOpenedBeforeTheRuleMergedWhateverItsBody() throws IOException, InterruptedException {
+        StandInGitHub github = serving("""
+                "issues": [%s, %s, %s],
+                "events": {%s}""".formatted(
+                specifyingItem("closed"),
+                issueWithBody(520, "EDI-520 The old jetty", "## Goal\\n\\nLight it.", BEFORE_THE_RULE),
+                issueWithBody(521, "EDI-521 The new jetty", "## Goal\\n\\nLight it.", AFTER_THE_RULE),
+                approvals(520, 521)));
+
+        StandInGitHub.Run run = pickup(github, "--next");
+
+        assertThat(run.output().lines()).extracting(line -> line.split(" ")[0]).containsExactly("#520");
+        assertThat(run.errors()).contains("#521 is skipped: its body lacks the sections");
+    }
+
+    @Test
+    void nextChecksNoSpecUntilTheRuleHasMerged() throws IOException, InterruptedException {
+        StandInGitHub github = serving("""
+                "issues": [%s, %s],
+                "events": {%s}""".formatted(
+                specifyingItem("open"),
+                issueWithBody(1001, "EDI-1001 The jetty is lit", "## Goal\\n\\nLight it.", AFTER_THE_RULE),
+                approvals(1001)));
+
+        StandInGitHub.Run run = pickup(github, "--next");
+
+        assertThat(run.output().lines()).extracting(line -> line.split(" ")[0]).containsExactly("#1001");
+        assertThat(run.errors()).isEmpty();
+    }
+
+    @Test
+    void nextSaysWhyWhenEveryCandidateWasSkippedForItsSpec() throws IOException, InterruptedException {
+        StandInGitHub github = serving("""
+                "issues": [%s, %s],
+                "events": {%s}""".formatted(
+                specifyingItem("closed"),
+                issueWithBody(1001, "EDI-1001 The jetty is lit", "## Goal\\n\\nLight it.", AFTER_THE_RULE),
+                approvals(1001)));
+
+        StandInGitHub.Run run = pickup(github, "--next");
+
+        assertThat(run.output().strip()).isEqualTo("No open issue may be taken: none is approved by the captain, cloud-ok, unheld, unclaimed, specified in full and free of open blockers.");
+    }
+
+    @Test
     void anUnknownArgumentIsRefused() throws IOException, InterruptedException {
         StandInGitHub github = serving("\"issues\": []");
 
@@ -255,10 +343,20 @@ class PickupScriptTest {
 
     private StandInGitHub serving(String world) throws IOException {
         assumeTrue(InstalledPrograms.answers("node", "--version"), "node is not installed");
-        return StandInGitHub.serving(directory, """
+        String repository = """
                 {"owner": {"login": "%s", "type": "User"},
                 %s,
-                %s}""".formatted(CAPTAIN, MILESTONES, world));
+                %s}""".formatted(CAPTAIN, MILESTONES, world);
+        return StandInGitHub.serving(directory, withTheSpecifyingItem(repository));
+    }
+
+    private static String withTheSpecifyingItem(String repository) {
+        ObjectNode tree = (ObjectNode) JSON.readTree(repository);
+        ArrayNode issues = (ArrayNode) tree.get("issues");
+        if (!repository.contains("\"number\": 497")) {
+            issues.add(JSON.readTree(specifyingItem("open")));
+        }
+        return JSON.writeValueAsString(tree);
     }
 
     private StandInGitHub.Run pickup(StandInGitHub github, String... arguments) throws IOException, InterruptedException {
@@ -267,6 +365,17 @@ class PickupScriptTest {
         withTheRepository[arguments.length] = "--repo";
         withTheRepository[arguments.length + 1] = "example/edi";
         return github.run(processes, directory, Map.of(), StandInGitHub.node(SCRIPT, withTheRepository));
+    }
+
+    private static String issueWithBody(int number, String title, String body, String createdAt) {
+        return issue(number, title, "open", null, "captain-approved", "cloud-ok")
+                .replace("\"body\": \"\"", "\"body\": \"" + body + "\", \"created_at\": \"" + createdAt + "\"");
+    }
+
+    private static String specifyingItem(String state) {
+        return """
+                {"number": 497, "id": 1497, "title": "The numbered criteria", "body": "", "state": "%s", "milestone": null, "labels": [], "closed_at": "%s"}"""
+                .formatted(state, THE_RULE_MERGED);
     }
 
     private static String issue(int number, String title, String state, Integer milestone, String... labels) {

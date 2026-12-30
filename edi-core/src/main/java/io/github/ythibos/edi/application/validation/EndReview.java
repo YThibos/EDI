@@ -8,9 +8,10 @@ import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.domain.validation.Reviewer;
-import io.github.ythibos.edi.domain.validation.StageName;
+import io.github.ythibos.edi.domain.validation.ReviewerKind;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
+import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 
 @Service
@@ -49,14 +50,15 @@ public class EndReview {
     public void failAsNotRun(Reviewer reviewer, String why) {
         runtime.close(reviewer.window());
         endedIfReviewing(reviewer);
-        reviewCouldNotRun(reviewer.validation(), why);
+        couldNotRun(reviewer.validation(), reviewer.kind(), why);
     }
 
-    public void reviewCouldNotRun(ValidationId id, String why) {
+    public void couldNotRun(ValidationId id, ReviewerKind reviewer, String why) {
         transaction.executeWithoutResult(_ -> {
             Validation validation = validations.get(id);
-            if (validation.isRunning() && validation.review().isRunning()) {
-                finishedStages.recorded(validation.withStage(validation.review().couldNotRun(why)), StageName.REVIEW);
+            ValidationStage judged = validation.judgedBy(reviewer);
+            if (validation.isRunning() && judged.isRunning()) {
+                finishedStages.recorded(validation.withStage(judged.couldNotRun(why)), reviewer.stage());
             }
         });
         worktrees.discardOnceNoLongerRead(id);

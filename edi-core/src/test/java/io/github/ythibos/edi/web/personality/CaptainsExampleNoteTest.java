@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.domain.OperationalText;
+import io.github.ythibos.edi.domain.primary.PromptId;
+import io.github.ythibos.edi.testing.PromptShapes;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.web.hook.MessageNotePlace;
 
@@ -86,6 +88,13 @@ class CaptainsExampleNoteTest {
     }
 
     @Test
+    void staysSilentOnASubagentsReportAnotherSessionsMessageAndAContinuationAfterAUsageLimit() {
+        assertThat(note.lineFor(SESSION, PromptShapes.SUBAGENT_REPORT + " ;)")).isEmpty();
+        assertThat(note.lineFor(SESSION, PromptShapes.ANOTHER_SESSIONS_MESSAGE + " ;)")).isEmpty();
+        assertThat(note.lineFor(SESSION, PromptShapes.USAGE_LIMIT_CONTINUATION + " ;)")).isEmpty();
+    }
+
+    @Test
     void namesTheRefusalWhenTheExamplesCannotBeRead() throws IOException {
         home.writing("config/personal.yaml", "edi-personality:\n  humour: 4\n  examples: the lamp\n");
 
@@ -95,7 +104,7 @@ class CaptainsExampleNoteTest {
     }
 
     private Optional<String> noteOnTheCaptainsMessage(String message) {
-        home.primaryHooks().promptSubmitted(SESSION, message);
+        home.primaryHooks().promptSubmitted(SESSION, PromptId.UNNAMED, message);
         return note.lineFor(SESSION, message);
     }
 }

@@ -19,6 +19,9 @@ public enum Rule {
             + " project change is a worker's, made in its own isolated copy."),
     CLAUDE_SETTINGS(RuleArea.GUARD, "A worker never writes its copy's Claude Code settings, which hold the hooks that guard it."),
     REVIEWER_READS_ONLY(RuleArea.GUARD, "A reviewer only reads: it writes no file, changes no repository and no forge, and fixes nothing it judges."),
+    END_TO_END_PUBLISHES_NOTHING(RuleArea.GUARD, "An end-to-end session runs the change and publishes nothing: no git command but a read, no forge"
+            + " client, no edi command but its report, no tool but its shell and file tools, no write of its file tools outside its worktree and its"
+            + " validation's directory, and no change to the variables that keep git and the forge logins away."),
     SECRET(RuleArea.GUARD, "Secret files and forge tokens are never read or printed (I-32)."),
     WORKER_IDENTITY(RuleArea.GUARD, "A worker never unsets or reassigns the variables that name it to the core."),
     UNLANDED_BRANCH_DELETION(RuleArea.GUARD, "The branch of a task still queued or in flight is never deleted."),
@@ -32,8 +35,9 @@ public enum Rule {
     TURN_END_WITH_WORK_PENDING(RuleArea.HOOK, "The primary's turn does not end while a wake or its own work is pending."),
     REPLY_WITHOUT_HEADINGS(RuleArea.HOOK, "A reply to three asks or more numbered in rising order stands under rendered headings, one per topic."),
     HOOK_NOT_TAKEN(RuleArea.HOOK, "A hook the core cannot take is reported to Claude Code, never dropped in silence."),
-    API_TOKEN(RuleArea.ACCESS, "Only the home token, a live worker's token, a reviewing reviewer's token or a console session reaches the core's API."),
-    REVIEWER_REACH(RuleArea.ACCESS, "A reviewer's token reaches only its own hooks and its review report."),
+    API_TOKEN(RuleArea.ACCESS, "Only the home token, a live worker's token, a reviewing reviewer's or end-to-end session's token or a console"
+            + " session reaches the core's API."),
+    REVIEWER_REACH(RuleArea.ACCESS, "A reviewer's or an end-to-end session's token reaches only its own hooks and its report."),
     CONSOLE_HEADER(RuleArea.ACCESS, "The console changes state only with its own header, so no other page submits as the captain."),
     LOOPBACK_HOST(RuleArea.ACCESS, "The core answers only requests addressed to its own loopback host."),
     CALLER_ROLE(RuleArea.ACCESS, "Each command runs only under the role it belongs to: the primary, a worker or the captain."),
@@ -83,13 +87,17 @@ public enum Rule {
     DELIVERED_FROM_THE_COPY(RuleArea.DELIVERY, "A delivery comes from an isolated copy that still exists."),
     VALIDATION_LINEAGE(RuleArea.DELIVERY, "A validation runs on a head that shares history with its target branch and keeps every commit the validation"
             + " before it on its task validated."),
-    REVIEW_REPORT(RuleArea.DELIVERY, "A review is reported once, by the reviewer of a running review, as findings that each name a severity, a"
+    REVIEW_REPORT(RuleArea.DELIVERY, "A review or an end-to-end run is reported once, by its own session while it runs, as findings that each name a"
+            + " severity, a"
             + " description and an action."),
     VALIDATION_ANSWER(RuleArea.DELIVERY, "A finding of a validation of record is answered once by its task's worker, as fixed after a commit on top"
             + " or dismissed with a reason, never an ask-captain finding dismissed, and the next validation starts only once every fix finding is"
             + " answered."),
     NOT_MERGED_YET(RuleArea.DELIVERY, "A merged request is followed, never delivered again."),
-    STEPS_AFTER_LANDING(RuleArea.DELIVERY, "A merged task's steps after the merge stay on the captain's list until he says he did each one."),
+    STEPS_AFTER_LANDING(RuleArea.DELIVERY, "A merged task's steps after the merge stay on the captain's list until he says he did each one, or a check"
+            + " that passed ticks it."),
+    STEP_EVIDENCE(RuleArea.DELIVERY, "A step after a merge is ticked without the captain only on the command that was run, its answer and a verdict that"
+            + " it passed, and never once he put it back on his list."),
     DELIVERY_RECORDED(RuleArea.DELIVERY, "Only a recorded delivery is followed."),
     REQUEST_FOLLOWED(RuleArea.DELIVERY, "A merge is followed only in the registered repository, and only once the forge shows it merged into the base branch."),
     OUTGOING_CLEAN(RuleArea.PUBLISH, "Nothing outgoing carries a secret, a denied term, a personal path, a network address, a SNAPSHOT version or, for a project other than EDI, internal vocabulary."),

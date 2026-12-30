@@ -191,12 +191,14 @@ public class ValidationStore {
 
     private void saveTheStage(ValidationId id, int position, ValidationStage stage) {
         store.sql("""
-                        insert into validation_stage (validation_id, position, name, state) values (:id, :position, :name, :state)
+                        insert into validation_stage (validation_id, position, name, state, end_to_end)
+                        values (:id, :position, :name, :state, :endToEnd)
                         on conflict (validation_id, position) do update set state = excluded.state""")
                 .param("id", id.value())
                 .param("position", position)
                 .param("name", stage.name().word())
                 .param("state", stage.state().word())
+                .param("endToEnd", stage.endToEnd())
                 .update();
         for (int evidence = 1; evidence <= stage.evidence().size(); evidence++) {
             saveTheEvidence(id, stage.name(), evidence, stage.evidence().get(evidence - 1));
@@ -273,14 +275,16 @@ public class ValidationStore {
     }
 
     private List<ValidationStage> stagesOf(ValidationId id) {
-        return store.sql("select name, state from validation_stage where validation_id = :id order by position")
+        return store.sql("select name, state, end_to_end from validation_stage where validation_id = :id order by position")
                 .param("id", id.value())
-                .query((row, _) -> stageOf(id, StageName.named(row.getString("name")), StageState.named(row.getString("state"))))
+                .query((row, _) -> stageOf(id, row))
                 .list();
     }
 
-    private ValidationStage stageOf(ValidationId id, StageName name, StageState state) {
-        return new ValidationStage(name, state, evidenceOf(id, name), findingsOf(id, name));
+    private ValidationStage stageOf(ValidationId id, ResultSet row) throws SQLException {
+        StageName name = StageName.named(row.getString("name"));
+        return new ValidationStage(name, StageState.named(row.getString("state")), evidenceOf(id, name), findingsOf(id, name),
+                row.getBoolean("end_to_end"));
     }
 
     private List<CommandEvidence> evidenceOf(ValidationId id, StageName stage) {

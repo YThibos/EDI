@@ -17,6 +17,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import picocli.CommandLine;
 
@@ -285,16 +287,17 @@ class WorkerCommandsTest {
         assertThat(core.received().body()).isEqualTo("{\"findings\":\"{\\\"findings\\\": []}\\n\"}");
     }
 
-    @Test
-    void refusesAReviewerWhoseTokenFileIsUnsetTheHomeTokenOfThePrimary() {
-        environment.put("EDI_ROLE", "reviewer");
+    @ParameterizedTest
+    @CsvSource({"reviewer, a reviewer's", "end-to-end, an end-to-end session's"})
+    void refusesASessionThatJudgesAValidationWhoseTokenFileIsUnsetTheHomeTokenOfThePrimary(String role, String whose) {
+        environment.put("EDI_ROLE", role);
         core.answering(200, "ok\n");
 
         int exitCode = edi("{\"findings\": []}", "review", "report", "--findings", "-");
 
         assertThat(exitCode).isOne();
         assertThat(core.requests()).isEmpty();
-        assertThat(err.toString()).startsWith("This shell is a reviewer's, yet EDI_TOKEN_FILE names no token file");
+        assertThat(err.toString()).startsWith("This shell is " + whose + ", yet EDI_TOKEN_FILE names no token file");
     }
 
     private int edi(String input, String... arguments) {

@@ -82,8 +82,11 @@ class TicketsTest {
 
         List<Ticket> tickets = Tickets.gather(tasks, List.of(), completedAtMinutes(Map.of("fit-lamp", 10, "hang-bell", 12)), NO_EVERGREEN);
 
-        assertThat(tickets).singleElement().extracting(ticket -> ticket.slices().stream().map(slice -> slice.id().value()).toList())
-                .isEqualTo(List.of("paint-buoy", "tune-horn"));
+        assertThat(tickets).singleElement().satisfies(ticket -> {
+            assertThat(ticket.slices()).extracting(slice -> slice.id().value()).containsExactly("paint-buoy", "tune-horn");
+            assertThat(ticket.shipsOfEveryRound()).extracting(ship -> ship.id().value())
+                    .containsExactly("fit-lamp", "hang-bell", "paint-buoy", "tune-horn");
+        });
     }
 
     @Test

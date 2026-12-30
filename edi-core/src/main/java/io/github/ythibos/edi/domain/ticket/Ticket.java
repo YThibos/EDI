@@ -1,16 +1,18 @@
 package io.github.ythibos.edi.domain.ticket;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 
-public record Ticket(WorkKey key, List<Task> slices) {
+public record Ticket(WorkKey key, List<Task> slices, List<Task> shipsOfEndedRounds) {
 
     public Ticket {
         slices = List.copyOf(slices);
+        shipsOfEndedRounds = List.copyOf(shipsOfEndedRounds);
     }
 
     public CallKey call() {
@@ -27,6 +29,10 @@ public record Ticket(WorkKey key, List<Task> slices) {
 
     public boolean holds(TaskId task) {
         return slices.stream().anyMatch(slice -> slice.id().equals(task));
+    }
+
+    public List<Task> shipsOfEveryRound() {
+        return Stream.concat(shipsOfEndedRounds.stream(), slices.stream()).toList();
     }
 
     public int orderOf(TaskId task) {

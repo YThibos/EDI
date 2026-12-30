@@ -44,6 +44,7 @@ record RegisteredProject(
         String quickChecks,
         Boolean largeBuilds,
         Boolean ciRuns,
+        Boolean endToEnd,
         String validation,
         List<String> shipBriefRules,
         String storyDirectory,
@@ -76,6 +77,7 @@ record RegisteredProject(
                 commandOrNone(quickChecks),
                 Boolean.TRUE.equals(largeBuilds),
                 !Boolean.FALSE.equals(ciRuns),
+                Boolean.TRUE.equals(endToEnd),
                 Objects.requireNonNullElse(shipBriefRules, List.<String>of()).stream().map(ShipBriefRule::named).toList(),
                 directoryOrNone(storyDirectory),
                 loginNamedIn(logins));

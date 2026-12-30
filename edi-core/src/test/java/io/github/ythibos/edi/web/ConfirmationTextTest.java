@@ -6,8 +6,8 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -34,7 +34,9 @@ import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
+import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepCheck;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
@@ -285,24 +287,41 @@ class ConfirmationTextTest {
 
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(work))).isEqualTo("""
                 The captain merged lantern locally; lantern is cleaned up and done.
-                The captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message:
+                The captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message, and check yourself, with edi step checked <call>, each one a command can answer:
                   step:lantern:1  Run the simulator script.
                   step:lantern:2  Restart the gateway.
                 """);
     }
 
     @Test
+    void saysWhatACheckDidToItsStep() {
+        CallKey step = CallKey.parse("step:lantern:1");
+
+        assertThat(text.text(new Confirmation.StepChecked(step, checkOfTheLantern("passed")))).isEqualTo(
+                "Ticked step:lantern:1 on your check; the sitrep page folds it under \"Checked for you\" with its evidence,"
+                        + " and the captain can put it back on his list.\n");
+        assertThat(text.text(new Confirmation.StepChecked(step, checkOfTheLantern("failed")))).isEqualTo(
+                "step:lantern:1 failed its check, so it stays on the captain's list with the evidence; file the bug, and check it again once it is fixed.\n");
+        assertThat(text.text(new Confirmation.StepNotChecked(step))).isEqualTo("step:lantern:1 stays on the captain's list, with the reason you could not check it.\n");
+        assertThat(text.text(new Confirmation.StepPutBack(step))).isEqualTo("step:lantern:1 is back on the captain's list, and only his own tick closes it.\n");
+    }
+
+    private static StepCheck checkOfTheLantern(String verdict) {
+        return StepCheck.reported("lantern --test", "the flame burns", verdict, PresenterFixtures.AT);
+    }
+
+    @Test
     void addsTheOpenTotalAndTheCallOfTheTicketToTheStepsOfAMergedDeliveryInATicketOfSeveralSlices() {
         List<StepAfterLanding> steps = List.of(new StepAfterLanding(LANTERN, 1, WrittenStep.unmarked("Run the simulator script.")));
-        StepsOfATicket ticket = new StepsOfATicket(new io.github.ythibos.edi.domain.ticket.Ticket(WorkKey.parse("HRN-3"), List.of(PresenterFixtures.lantern(), PresenterFixtures.heldHorn())),
-                List.of(new StepsOfALanding(LANTERN, steps, Set.of(), List.of()),
+        StepsOfATicket ticket = new StepsOfATicket(new io.github.ythibos.edi.domain.ticket.Ticket(WorkKey.parse("HRN-3"), List.of(PresenterFixtures.lantern(), PresenterFixtures.heldHorn()), List.of()),
+                List.of(new StepsOfALanding(LANTERN, steps, Map.of(), List.of()),
                         new StepsOfALanding(PresenterFixtures.heldHorn().id(), List.of(new StepAfterLanding(PresenterFixtures.heldHorn().id(), 1,
-                                WrittenStep.unmarked("Tell the crew."))), Set.of(), List.of())));
+                                WrittenStep.unmarked("Tell the crew."))), Map.of(), List.of())));
         MergedWork work = new MergedWork(LANTERN, null, new CleanUp(true, null, false), Optional.empty(), steps, Optional.of(ticket));
 
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(work))).isEqualTo("""
                 The captain merged lantern locally; lantern is cleaned up and done.
-                The captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message:
+                The captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message, and check yourself, with edi step checked <call>, each one a command can answer:
                   step:lantern:1  Run the simulator script.
                 Its ticket HRN-3 holds 2 steps open in all; close every one with edi tick ticket:HRN-3 and his cited message.
                 """);
@@ -311,8 +330,8 @@ class ConfirmationTextTest {
     @Test
     void addsOnlyTheTicketTotalWhenTheMergedDeliveryHasNoStepOfItsOwn() {
         Task horn = PresenterFixtures.heldHorn();
-        StepsOfATicket ticket = new StepsOfATicket(new io.github.ythibos.edi.domain.ticket.Ticket(WorkKey.parse("HRN-3"), List.of(PresenterFixtures.lantern(), horn)),
-                List.of(new StepsOfALanding(horn.id(), List.of(new StepAfterLanding(horn.id(), 1, WrittenStep.unmarked("Tell the crew."))), Set.of(), List.of())));
+        StepsOfATicket ticket = new StepsOfATicket(new io.github.ythibos.edi.domain.ticket.Ticket(WorkKey.parse("HRN-3"), List.of(PresenterFixtures.lantern(), horn), List.of()),
+                List.of(new StepsOfALanding(horn.id(), List.of(new StepAfterLanding(horn.id(), 1, WrittenStep.unmarked("Tell the crew."))), Map.of(), List.of())));
 
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(true, null, false), Optional.empty(), List.of(),
                 Optional.of(ticket))))).isEqualTo("""

@@ -40,6 +40,7 @@ public record ProjectEntry(
         String quickChecks,
         boolean largeBuilds,
         boolean ciRuns,
+        boolean endToEnd,
         List<ShipBriefRule> shipBriefRules,
         String storyDirectory,
         LoginName login) {

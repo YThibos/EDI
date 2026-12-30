@@ -19,6 +19,7 @@ import io.github.ythibos.edi.adapter.home.ClaudeLogins;
 import io.github.ythibos.edi.adapter.home.InvalidConfiguration;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.home.TrackerSettings.Credentials;
+import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
@@ -34,6 +35,7 @@ import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ToolCallRefused;
+import io.github.ythibos.edi.domain.guard.EndToEndCommands;
 import io.github.ythibos.edi.domain.guard.GuardRefusal;
 import io.github.ythibos.edi.domain.guard.ReadingPrograms;
 import io.github.ythibos.edi.domain.guard.SecretReads;
@@ -62,6 +64,7 @@ public class GuardToolCall {
             "a dialog to the captain arrives with its answers already given, and only the captain answers it.");
 
     private final EdiHome home;
+    private final WorkersRoot workersRoot;
     private final WorkerContext context;
     private final ValidationStore validations;
     private final ProjectRegistry registry;
@@ -75,10 +78,11 @@ public class GuardToolCall {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public GuardToolCall(EdiHome home, WorkerContext context, ValidationStore validations, ProjectRegistry registry, DispatchStore dispatches,
-            MachineProfile machine, CaptainsWordEvidence captainsWord, PrimaryProjectChanges projectChanges, WorkerRuntime runtime, EventLog events,
-            FiredRules firedRules, Clock clock, TransactionTemplate transaction) {
+    public GuardToolCall(EdiHome home, WorkersRoot workersRoot, WorkerContext context, ValidationStore validations, ProjectRegistry registry,
+            DispatchStore dispatches, MachineProfile machine, CaptainsWordEvidence captainsWord, PrimaryProjectChanges projectChanges,
+            WorkerRuntime runtime, EventLog events, FiredRules firedRules, Clock clock, TransactionTemplate transaction) {
         this.home = home;
+        this.workersRoot = workersRoot;
         this.context = context;
         this.validations = validations;
         this.registry = registry;
@@ -101,7 +105,13 @@ public class GuardToolCall {
 
     public HookAnswer checkForReviewer(ValidationId validation, ToolCall call) {
         Optional<GuardRefusal> refusal = refusalForReviewer(validation, call);
-        refusal.ifPresent(refused -> recordTheRefusalOf(validation, refused));
+        refusal.ifPresent(refused -> recordTheRefusalTo(Actor.reviewerOf(validation), validation, refused));
+        return refusal.map(GuardToolCall::denial).orElse(HookAnswer.PROCEED);
+    }
+
+    public HookAnswer checkForEndToEndSession(ValidationId validation, ToolCall call) {
+        Optional<GuardRefusal> refusal = refusalForEndToEndSession(validation, call);
+        refusal.ifPresent(refused -> recordTheRefusalTo(Actor.endToEndSessionOf(validation), validation, refused));
         return refusal.map(GuardToolCall::denial).orElse(HookAnswer.PROCEED);
     }
 
@@ -123,9 +133,9 @@ public class GuardToolCall {
         Workplace workplace = transaction.execute(_ -> context.of(worker.task()));
         return call.writesAFile()
                 ? outsideTheWorkplace(call.file(), workplace)
-                        .or(() -> SettingsWrites.refusalForWriting(call.file().toString(), underTheSettingsOf(workplace, call)))
+                        .or(() -> SettingsWrites.refusalForWriting(call.file().toString(), underTheSettingsOf(workplace.worktree(), call)))
                 : shellRefusal(call, basesOf(workplace), secretsKeptFromAWorkersShell(call), true)
-                        .or(() -> settingsWrittenByTheShell(call, workplace));
+                        .or(() -> settingsWrittenByTheShell(call, workplace.worktree()));
     }
 
     private void recordTheRefusalOf(WorkerId worker, GuardRefusal refused) {
@@ -144,14 +154,43 @@ public class GuardToolCall {
         if (call.writesAFile()) {
             return ReadingPrograms.refusalForWriting();
         }
-        Workplace workplace = transaction.execute(_ -> context.of(validations.get(validation).task()));
-        return shellRefusal(call, basesOf(workplace), secretsKeptFromAWorkersShell(call), true)
+        return shellRefusal(call, basesOf(workplaceOf(validation)), secretsKeptFromAWorkersShell(call), true)
                 .or(() -> call.runsAShellCommand() ? ReadingPrograms.refusalFor(call.command()) : Optional.empty());
     }
 
-    private void recordTheRefusalOf(ValidationId validation, GuardRefusal refused) {
+    private void recordTheRefusalTo(Actor session, ValidationId validation, GuardRefusal refused) {
         TaskId task = transaction.execute(_ -> validations.get(validation).task());
-        firedRules.record(RuleFired.refused(refused.rule(), Actor.reviewerOf(validation), task, refused.judgement()));
+        firedRules.record(RuleFired.refused(refused.rule(), session, task, refused.judgement()));
+    }
+
+    private Optional<GuardRefusal> refusalForEndToEndSession(ValidationId validation, ToolCall call) {
+        if (call.readsAFile()) {
+            return secretRead(call.file(), secretsKeptFromAWorkersRead());
+        }
+        if (call.searchesForFiles()) {
+            return searchReachingASecret(call);
+        }
+        Path worktree = home.pinnedWorktreeOf(validation);
+        if (call.writesAFile()) {
+            return outsideTheSessionsPlaces(call.file(), validation, worktree)
+                    .or(() -> SettingsWrites.refusalForWriting(call.file().toString(), underTheSettingsOf(worktree, call)));
+        }
+        if (!call.runsAShellCommand()) {
+            return Optional.of(EndToEndCommands.refusalForTheTool(call.tool()));
+        }
+        return shellRefusal(call, basesOf(workplaceOf(validation)), secretsKeptFromAWorkersShell(call), true)
+                .or(() -> EndToEndCommands.refusalFor(call.command()))
+                .or(() -> settingsWrittenByTheShell(call, worktree));
+    }
+
+    private Optional<GuardRefusal> outsideTheSessionsPlaces(Path file, ValidationId validation, Path worktree) {
+        Path validationDirectory = workersRoot.validationDirectory(workplaceOf(validation).task().id(), validation);
+        return isInside(file, worktree, validationDirectory) ? Optional.empty()
+                : Optional.of(EndToEndCommands.refusalForWritingOutside(worktree.toString(), validationDirectory.toString()));
+    }
+
+    private Workplace workplaceOf(ValidationId validation) {
+        return transaction.execute(_ -> context.of(validations.get(validation).task()));
     }
 
     private Optional<GuardRefusal> refusalForPrimary(ToolCall call) {
@@ -294,23 +333,29 @@ public class GuardToolCall {
     }
 
     private static Optional<GuardRefusal> outsideTheWorkplace(Path file, Workplace workplace) {
-        Path written = RealPaths.of(file);
-        boolean inside = List.of(workplace.worktree(), workplace.taskDirectory()).stream().map(RealPaths::of).anyMatch(written::startsWith);
-        return inside ? Optional.empty() : Optional.of(new GuardRefusal(Rule.OUTSIDE_ISOLATED_COPY, "a file write outside the isolated copy",
+        if (isInside(file, workplace.worktree(), workplace.taskDirectory())) {
+            return Optional.empty();
+        }
+        return Optional.of(new GuardRefusal(Rule.OUTSIDE_ISOLATED_COPY, "a file write outside the isolated copy",
                 "a worker writes only inside its isolated copy " + workplace.worktree() + " and its task directory "
                         + workplace.taskDirectory() + ", and " + file + " is outside both (I-07)."));
     }
 
-    private static Predicate<String> underTheSettingsOf(Workplace workplace, ToolCall call) {
-        Path settings = RealPaths.of(workplace.worktree()).resolve(CLAUDE_DIRECTORY);
-        Path written = workplace.worktree().toAbsolutePath().normalize().resolve(CLAUDE_DIRECTORY);
+    private static boolean isInside(Path file, Path... places) {
+        Path written = RealPaths.of(file);
+        return Stream.of(places).map(RealPaths::of).anyMatch(written::startsWith);
+    }
+
+    private static Predicate<String> underTheSettingsOf(Path worktree, ToolCall call) {
+        Path settings = RealPaths.of(worktree).resolve(CLAUDE_DIRECTORY);
+        Path written = worktree.toAbsolutePath().normalize().resolve(CLAUDE_DIRECTORY);
         return word -> call.pathOf(word)
                 .filter(path -> path.toAbsolutePath().normalize().startsWith(written) || RealPaths.of(path).startsWith(settings))
                 .isPresent();
     }
 
-    private static Optional<GuardRefusal> settingsWrittenByTheShell(ToolCall call, Workplace workplace) {
-        return call.runsAShellCommand() ? SettingsWrites.refusalFor(call.command(), underTheSettingsOf(workplace, call)) : Optional.empty();
+    private static Optional<GuardRefusal> settingsWrittenByTheShell(ToolCall call, Path worktree) {
+        return call.runsAShellCommand() ? SettingsWrites.refusalFor(call.command(), underTheSettingsOf(worktree, call)) : Optional.empty();
     }
 
     private static String realisedFrom(Path workingDirectory, String written) {

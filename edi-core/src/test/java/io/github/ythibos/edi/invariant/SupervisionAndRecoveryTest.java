@@ -37,6 +37,7 @@ import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.Standing;
 import io.github.ythibos.edi.domain.project.ProjectName;
@@ -278,7 +279,7 @@ class SupervisionAndRecoveryTest {
         private static CallingSession captainSays(TestHome home, String words, String task) {
             UUID session = UUID.randomUUID();
             home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-            home.primaryHooks().promptSubmitted(session, words);
+            home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, words);
             CallingSession calling = new CallingSession(session);
             home.captainsWord().record(calling, new Citation.Verbatim(words), TaskReference.parse(task), null, null, Actor.PRIMARY);
             return calling;

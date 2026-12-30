@@ -14,6 +14,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -24,8 +26,10 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.ReviewerKind;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.FixtureRepository;
+import io.github.ythibos.edi.testing.RecordingProjectBuild;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
@@ -90,16 +94,19 @@ class TurnedAwayCallersTest {
                 + "run edi console in the primary session to sign in again.\n");
     }
 
-    @Test
-    void letsAReviewersTokenReachOnlyItsHooksAndItsReport() throws IOException, ServletException {
+    @ParameterizedTest
+    @EnumSource(ReviewerKind.class)
+    void letsTheTokenOfAReviewerAndOfAnEndToEndSessionReachOnlyItsHooksAndItsReport(ReviewerKind kind) throws IOException, ServletException {
         TestHome fleet = WorkerFixtures.homeWithProjects(directory.resolve("fleet"));
-        WorkerFixtures.harnessWith(fleet).queueingValidationsByHand();
+        fleet.buildingWith(new RecordingProjectBuild(fleet.clock()));
+        WorkerFixtures.harnessWith(fleet, "endToEnd: true").queueingValidationsByHand();
         Worker worker = WorkerFixtures.dispatchedShip(fleet, "fit-lamp", "HRN-3");
         FixtureRepository.at(fleet.workersRoot().copyOf(new ProjectName("harness"), worker.id().task())).write("lamp.txt", "brass\n")
                 .commit("HRN-3 Fit the lamp");
         fleet.startValidation().validateTheCopyOf(worker.id().task(), Actor.worker(worker.id()));
-        Reviewer reviewer = fleet.reviewerLaunches().launchTheNextInTurn().orElseThrow();
-        String token = Files.readString(fleet.home().reviewerState(reviewer.validation()).resolve("token")).strip();
+        fleet.verifyTheQueuedValidations();
+        Reviewer reviewer = launched(fleet, kind);
+        String token = Files.readString(fleet.runtime().lastLaunch().stateDirectory().resolve("token")).strip();
         CallerFirings fleetFirings = new CallerFirings(fleet.firedRules(), fleet.clock());
         ApiTokenFilter filter = new ApiTokenFilter(ApiToken.issuedInto(directory.resolve("fleet-core.token")),
                 PrimaryLaunchKey.keptIn(directory.resolve("fleet-primary-launch.key")), fleet.workerTokens(), fleet.reportReview(),
@@ -114,10 +121,19 @@ class TurnedAwayCallersTest {
         assertThat(report.getStatus()).isEqualTo(200);
         assertThat(hook.getStatus()).isEqualTo(200);
         assertThat(status.getStatus()).isEqualTo(403);
-        assertThat(status.getContentAsString()).contains("a reviewer only answers its hooks and reports with edi review report.");
+        assertThat(status.getContentAsString()).contains("a reviewer or an end-to-end session only answers its hooks and reports with edi review report.");
         assertThat(fleet.jdbc().sql("select count(*) from rule_fired where rule = :rule").param("rule", Rule.REVIEWER_REACH.id())
                 .query(Long.class).single()).isOne();
         assertThat(afterTheReport.getStatus()).isEqualTo(401);
+    }
+
+    private static Reviewer launched(TestHome fleet, ReviewerKind kind) {
+        Reviewer reader = fleet.reviewerLaunches().launchTheNextInTurn().orElseThrow();
+        if (kind == ReviewerKind.READER) {
+            return reader;
+        }
+        fleet.reportReview().report(reader.validation(), "{\"findings\": []}");
+        return fleet.reviewerLaunches().launchTheNextInTurn().orElseThrow();
     }
 
     private static MockHttpServletResponse callWith(ApiTokenFilter filter, String token, String method, String path)

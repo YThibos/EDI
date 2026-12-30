@@ -160,7 +160,7 @@ public class StartValidation {
         Validation begun = begun(subject, plan, actor);
         Validation started = begun.startingItsStage(ValidationStage.syncedWithTheTarget())
                 .startingItsStage(plan.reviewStage())
-                .startingItsStage(ValidationStage.verifying(plannedEvidence(subject.workplace(), begun)));
+                .startingItsStage(ValidationStage.verifying(plannedEvidence(subject.workplace(), begun), subject.workplace().project().endToEnd()));
         validations.save(started);
         return plan.keepsTheApproval() ? finishedStages.recorded(started, StageName.REVIEW) : started;
     }

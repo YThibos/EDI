@@ -129,6 +129,7 @@ import io.github.ythibos.edi.application.delivery.RetireFinishedWork;
 import io.github.ythibos.edi.application.delivery.RequestStages;
 import io.github.ythibos.edi.application.delivery.RunsOfRecord;
 import io.github.ythibos.edi.application.delivery.RequestTextWatch;
+import io.github.ythibos.edi.application.delivery.CheckSteps;
 import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
 import io.github.ythibos.edi.application.delivery.TaskCosts;
 import io.github.ythibos.edi.application.dispatch.AwayLimit;
@@ -154,6 +155,7 @@ import io.github.ythibos.edi.application.dispatch.WorkerPlaces;
 import io.github.ythibos.edi.application.exchange.CheckTheExchange;
 import io.github.ythibos.edi.application.exchange.ConfirmExchangeMessage;
 import io.github.ythibos.edi.application.exchange.ExchangeQuery;
+import io.github.ythibos.edi.application.fleet.CheckedForTheCaptainQuery;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.fleet.FleetSnapshotQuery;
 import io.github.ythibos.edi.application.fleet.FleetViewQuery;
@@ -332,6 +334,7 @@ public final class TestHome {
     private final ProcessTable processes = new ProcessTable();
     private final WakeStore wakes;
     private final PrimarySessionStore primarySessions;
+    private final ObservedReplyHearings replyHearings = new ObservedReplyHearings();
     private final NoticeStore notices;
     private final OutageStore outages;
     private final RecoveryCostStore recoveryCosts;
@@ -1222,7 +1225,7 @@ public final class TestHome {
     }
 
     public GuardToolCall guardToolCall() {
-        return new GuardToolCall(home, workerContext(), validations, registry, dispatches, machineProfile(), captainsWord(), primaryProjectChanges(),
+        return new GuardToolCall(home, workersRoot, workerContext(), validations, registry, dispatches, machineProfile(), captainsWord(), primaryProjectChanges(),
                 runtime, events, firedRules(), clock, transaction);
     }
 
@@ -1292,12 +1295,16 @@ public final class TestHome {
                 runtime, firedRules(), undeliveredAnswers(), overtakenDecisions(), recordTheCaptainsLook(), clock, transaction);
     }
 
+    public ObservedReplyHearings replyHearings() {
+        return replyHearings;
+    }
+
     public SpeakFinishedReplies speakFinishedReplies(Speech speech) {
-        return new SpeakFinishedReplies(speech, new PersonalConfiguration(home), presenceQuery(), clock);
+        return new SpeakFinishedReplies(speech, new PersonalConfiguration(home), presenceQuery(), replyHearings, clock);
     }
 
     public ChangeSpeech changeSpeech(Speech speech) {
-        return new ChangeSpeech(new PersonalConfiguration(home), speech);
+        return new ChangeSpeech(new PersonalConfiguration(home), speech, replyHearings);
     }
 
     public CaptainsLookStore captainsLooks() {
@@ -1510,6 +1517,14 @@ public final class TestHome {
 
     public AskForARecheck askForARecheck() {
         return new AskForARecheck(tasks, decisions, events, clock, transaction);
+    }
+
+    public CheckedForTheCaptainQuery checkedForTheCaptain() {
+        return new CheckedForTheCaptainQuery(tasks, stepsAfterLanding(), transaction);
+    }
+
+    public CheckSteps checkSteps() {
+        return new CheckSteps(stepsAfterLanding(), events, clock, transaction);
     }
 
     public TickACall tickACall() {

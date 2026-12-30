@@ -43,7 +43,6 @@ public final class ReadingPrograms {
     private static final String OPTION = "-";
     private static final String VARIABLE_ASSIGNMENT = "-v";
     private static final String COMMAND_STRING = "-c";
-    private static final List<String> REVIEW_REPORT = List.of("review", "report");
     private static final Map<String, Predicate<ShellCommand>> READING_PROGRAMS = Map.ofEntries(
             Map.entry("git", command -> GitReads.readsOnly(command.argumentTexts())),
             Map.entry("cat", WHATEVER_IT_IS_GIVEN),
@@ -72,13 +71,10 @@ public final class ReadingPrograms {
             Map.entry("[", ReadingPrograms::asksOnlyAboutFilesAndValues),
             Map.entry("sh", ReadingPrograms::runsOnlyACommandString),
             Map.entry("bash", ReadingPrograms::runsOnlyACommandString),
-            Map.entry("edi", ReadingPrograms::reportsTheReview));
+            Map.entry(ReviewReports.PROGRAM, ReviewReports::areSentBy));
     private static final GuardRefusal REFUSED = new GuardRefusal(Rule.REVIEWER_READS_ONLY, "a write by a reviewer",
             "a reviewer only reads: its shell runs only reading programs, it writes no file, changes no repository and no forge, builds nothing"
                     + " and fixes nothing it judges; it reports its findings with edi review report.");
-    private static final String OPEN_EXPANSIONS = "$*?[{(";
-    private static final String ARITHMETIC = "$((";
-    private static final char ESCAPE = '\\';
 
     private ReadingPrograms() {
     }
@@ -105,23 +101,7 @@ public final class ReadingPrograms {
     }
 
     private static boolean runsOnlyLiteralWords(ShellCommand command) {
-        return command.arguments().stream().allMatch(ReadingPrograms::isLiteral);
-    }
-
-    private static boolean isLiteral(ShellWord word) {
-        return !word.isSubstituted() && !word.ansiCQuoted() && !word.text().contains(ARITHMETIC) && !holdsAnOpenExpansion(word.pattern());
-    }
-
-    private static boolean holdsAnOpenExpansion(String pattern) {
-        for (int at = 0; at < pattern.length(); at++) {
-            char character = pattern.charAt(at);
-            if (character == ESCAPE) {
-                at++;
-            } else if (OPEN_EXPANSIONS.indexOf(character) >= 0) {
-                return true;
-            }
-        }
-        return false;
+        return command.arguments().stream().allMatch(ShellWord::isLiteral);
     }
 
     private static boolean writesAFile(ShellCommand command) {
@@ -157,10 +137,5 @@ public final class ReadingPrograms {
 
     private static boolean isAnOption(String argument) {
         return argument.startsWith("-") || argument.startsWith("+");
-    }
-
-    private static boolean reportsTheReview(ShellCommand command) {
-        List<String> arguments = command.argumentTexts();
-        return arguments.size() >= REVIEW_REPORT.size() && arguments.subList(0, REVIEW_REPORT.size()).equals(REVIEW_REPORT);
     }
 }

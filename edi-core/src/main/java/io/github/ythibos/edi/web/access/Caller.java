@@ -9,6 +9,7 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.Standing;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.ReviewerKind;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
@@ -24,7 +25,8 @@ public sealed interface Caller {
         return switch (this) {
             case Primary _, Standby _, Terminal _ -> Actor.PRIMARY;
             case WorkerCaller caller -> Actor.worker(caller.worker());
-            case ReviewerCaller caller -> Actor.reviewerOf(caller.validation());
+            case ReviewerCaller caller -> caller.kind().runsTheChange() ? Actor.endToEndSessionOf(caller.validation())
+                    : Actor.reviewerOf(caller.validation());
             case Captain _ -> Actor.CAPTAIN;
         };
     }
@@ -134,9 +136,9 @@ public sealed interface Caller {
     record WorkerCaller(WorkerId worker) implements Caller {
     }
 
-    record ReviewerCaller(ValidationId validation) implements Caller {
+    record ReviewerCaller(ValidationId validation, ReviewerKind kind) implements Caller {
 
-        public static final String REACH = "a reviewer only answers its hooks and reports with edi review report.";
+        public static final String REACH = "a reviewer or an end-to-end session only answers its hooks and reports with edi review report.";
     }
 
     record Captain() implements Caller {

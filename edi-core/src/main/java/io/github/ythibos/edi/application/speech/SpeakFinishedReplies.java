@@ -10,6 +10,8 @@ import io.github.ythibos.edi.domain.primary.Prompt;
 import io.github.ythibos.edi.domain.primary.TurnStop;
 import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.speech.Delivery;
+import io.github.ythibos.edi.domain.speech.HeardReply;
+import io.github.ythibos.edi.domain.speech.Hearing;
 import io.github.ythibos.edi.domain.speech.SpeechSettings;
 import io.github.ythibos.edi.domain.speech.SpokenReply;
 
@@ -19,19 +21,25 @@ public class SpeakFinishedReplies {
     private final Speech speech;
     private final PersonalConfiguration personal;
     private final PresenceQuery presence;
+    private final ReplyHearings hearings;
     private final Clock clock;
 
-    public SpeakFinishedReplies(Speech speech, PersonalConfiguration personal, PresenceQuery presence, Clock clock) {
+    public SpeakFinishedReplies(Speech speech, PersonalConfiguration personal, PresenceQuery presence, ReplyHearings hearings, Clock clock) {
         this.speech = speech;
         this.personal = personal;
         this.presence = presence;
+        this.hearings = hearings;
         this.clock = clock;
     }
 
     public void turnStopped(TurnStop stop) {
-        SpeechSettings settings = personal.speech();
-        if (isHeardByTheCaptain(stop, settings)) {
-            speakTheWordsOf(stop.answer(), settings.delivery());
+        if (stop.endsAReplyOfThePrimary()) {
+            SpeechSettings settings = personal.speech();
+            Hearing hearing = hearingOf(stop, settings);
+            if (hearing.isHandedToSpeech()) {
+                speech.speak(spokenWordsOf(stop.answer(), settings.delivery()), settings.delivery());
+            }
+            hearings.keep(new HeardReply(clock.now(), hearing), stop.typedByTheCaptain());
         }
     }
 
@@ -41,14 +49,12 @@ public class SpeakFinishedReplies {
         }
     }
 
-    private boolean isHeardByTheCaptain(TurnStop stop, SpeechSettings settings) {
-        return settings.speaksTheReplyOf(stop, presence.current(), clock.now());
+    private Hearing hearingOf(TurnStop stop, SpeechSettings settings) {
+        Hearing hearing = settings.hearingOf(stop, presence.current(), clock.now());
+        return hearing.isHandedToSpeech() && spokenWordsOf(stop.answer(), settings.delivery()).isSilent() ? Hearing.REPLY_WITHOUT_WORDS : hearing;
     }
 
-    private void speakTheWordsOf(Reply reply, Delivery delivery) {
-        SpokenReply spoken = SpokenReply.of(reply, delivery.longest());
-        if (!spoken.isSilent()) {
-            speech.speak(spoken, delivery);
-        }
+    private static SpokenReply spokenWordsOf(Reply reply, Delivery delivery) {
+        return SpokenReply.of(reply, delivery.longest());
     }
 }

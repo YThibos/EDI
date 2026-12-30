@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.application.delivery;
 
+import java.util.Arrays;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -10,6 +11,7 @@ import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.ReviewerKind;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 
@@ -27,16 +29,17 @@ public class PipelineReadings {
     }
 
     public TokenUsage tokensSpentOn(Workplace workplace) {
-        return reviewsOfRecord(workplace).stream().map(Reviewer::tokens).reduce(TokenUsage.NONE, TokenUsage::plus);
+        return Arrays.stream(ReviewerKind.values()).flatMap(kind -> reviewersOfRecord(workplace, kind).stream()).map(Reviewer::tokens)
+                .reduce(TokenUsage.NONE, TokenUsage::plus);
     }
 
     public PipelineReview reviewOf(Workplace workplace) {
-        return reviewOfRecord(reviewsOfRecord(workplace).stream().filter(Reviewer::reported).toList());
+        return reviewOfRecord(reviewersOfRecord(workplace, ReviewerKind.READER).stream().filter(Reviewer::reported).toList());
     }
 
-    private List<Reviewer> reviewsOfRecord(Workplace workplace) {
+    private List<Reviewer> reviewersOfRecord(Workplace workplace, ReviewerKind kind) {
         return transaction.execute(_ -> validations.of(workplace.task().id()).stream()
-                .flatMap(validation -> reviewers.latestOf(validation.id()).stream())
+                .flatMap(validation -> reviewers.latestOf(validation.id(), kind).stream())
                 .toList());
     }
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import {
-    APPROVED, GitHub, Refusal, approverOf, captainOf, claimsOf, effectivePriorities, inPickupOrder, keyOf, openBlockersOf, plainTitleOf, priorityOf, refusalsReported, stateOf,
+    APPROVED, GitHub, Refusal, approverOf, captainOf, claimsOf, effectivePriorities, gapsOf, inPickupOrder, keyOf, openBlockersOf, plainTitleOf, priorityOf, refusalsReported, specifiedFromOf, stateOf,
 } from './backlog.mjs';
 
 const USAGE = 'Usage: pickup.mjs [--next] [--repo OWNER/NAME] [--captain LOGIN]';
@@ -15,7 +15,7 @@ function print(options) {
     const issues = inPickupOrder(listed, blockers);
     const priorities = effectivePriorities(listed, blockers);
     const claims = claimsOf(github.all('pulls?state=open'));
-    console.log(options.next ? nextOf(github, captain, issues, claims, priorities) : boardOf(issues, blockers, claims, priorities));
+    console.log(options.next ? nextOf(github, captain, issues, claims, priorities, specifiedFromOf(github)) : boardOf(issues, blockers, claims, priorities));
 }
 
 function optionsFrom(args) {
@@ -42,16 +42,25 @@ function openBlockersByIssue(github, issues) {
         github.all(`issues/${issue.number}/dependencies/blocked_by`).filter(blocker => blocker.state === 'open').map(blocker => blocker.number)]));
 }
 
-function nextOf(github, captain, issues, claims, priorities) {
+function nextOf(github, captain, issues, claims, priorities, specifiedFrom) {
     const next = issues
         .filter(issue => stateOf(issue) === 'open')
         .filter(issue => openBlockersOf(issue) === 0)
         .filter(issue => claims[issue.number] === undefined)
+        .filter(issue => specifiedFully(issue, specifiedFrom))
         .filter(issue => approvedByTheCaptain(github, captain, issue));
     if (next.length === 0) {
-        return 'No open issue may be taken: none is approved by the captain, cloud-ok, unheld, unclaimed and free of open blockers.';
+        return 'No open issue may be taken: none is approved by the captain, cloud-ok, unheld, unclaimed, specified in full and free of open blockers.';
     }
     return next.map(issue => `#${issue.number} ${issue.title} (${milestoneOf(issue)}) ${issue.html_url}${pulledNote(priorities.get(issue.number))}`).join('\n');
+}
+
+function specifiedFully(issue, specifiedFrom) {
+    const gaps = specifiedFrom !== null && Date.parse(issue.created_at) > specifiedFrom ? gapsOf(issue.body ?? '') : [];
+    if (gaps.length > 0) {
+        console.error(`#${issue.number} is skipped: its body ${gaps.join(' and ')}.`);
+    }
+    return gaps.length === 0;
 }
 
 function approvedByTheCaptain(github, captain, issue) {

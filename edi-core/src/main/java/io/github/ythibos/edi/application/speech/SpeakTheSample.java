@@ -17,10 +17,12 @@ public class SpeakTheSample {
 
     private final PersonalConfiguration personal;
     private final Speech speech;
+    private final ReplyHearings hearings;
 
-    public SpeakTheSample(PersonalConfiguration personal, Speech speech) {
+    public SpeakTheSample(PersonalConfiguration personal, Speech speech, ReplyHearings hearings) {
         this.personal = personal;
         this.speech = speech;
+        this.hearings = hearings;
     }
 
     public SpeechInForce speakIn(SpeechChange draft) {
@@ -30,6 +32,6 @@ public class SpeakTheSample {
         }
         Delivery delivery = draft.appliedTo(kept.delivery());
         speech.speak(SpokenReply.of(new Reply(SAMPLE), delivery.longest()), delivery);
-        return new SpeechInForce(kept, speech.state());
+        return hearings.inForce(kept, speech.state());
     }
 }

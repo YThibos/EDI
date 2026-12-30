@@ -16,18 +16,22 @@ public record TaskValidations(TaskId task, List<ShadowValidation> inShadow, List
         validations = List.copyOf(validations);
     }
 
-    public record Reading(Validation validation, Optional<Reviewer> reviewer, Optional<Publication> publication) {
+    public record Reading(Validation validation, Optional<Reviewer> reviewer, Optional<Reviewer> endToEnd, Optional<Publication> publication) {
 
         public static Reading unreviewed(Validation validation) {
-            return new Reading(validation, Optional.empty(), Optional.empty());
+            return new Reading(validation, Optional.empty(), Optional.empty(), Optional.empty());
         }
 
         Reading reviewedBy(Optional<Reviewer> latest) {
-            return new Reading(validation, latest, publication);
+            return new Reading(validation, latest, endToEnd, publication);
+        }
+
+        Reading runBy(Optional<Reviewer> latest) {
+            return new Reading(validation, reviewer, latest, publication);
         }
 
         Reading publishedAs(Optional<Publication> composed) {
-            return new Reading(validation, reviewer, composed);
+            return new Reading(validation, reviewer, endToEnd, composed);
         }
     }
 }

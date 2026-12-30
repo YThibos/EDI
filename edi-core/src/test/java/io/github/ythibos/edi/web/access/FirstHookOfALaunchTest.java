@@ -20,6 +20,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.ReviewerKind;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerId;
@@ -67,7 +68,7 @@ class FirstHookOfALaunchTest {
 
         fleet.reviewerLaunches().launchTheNextInTurn().orElseThrow();
 
-        assertThat(answerTo(firstHook)).contains(new Caller.ReviewerCaller(validation.id()));
+        assertThat(answerTo(firstHook)).contains(new Caller.ReviewerCaller(validation.id(), ReviewerKind.READER));
     }
 
     private Optional<Caller> callerAdmittedWith(String token) throws Exception {

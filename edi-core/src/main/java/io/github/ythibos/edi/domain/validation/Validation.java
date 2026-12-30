@@ -59,6 +59,10 @@ public record Validation(
         return stage(StageName.REVIEW).orElseThrow(() -> new IllegalStateException(id + " has no Review stage."));
     }
 
+    public ValidationStage judgedBy(ReviewerKind reviewer) {
+        return reviewer.runsTheChange() ? verify() : review();
+    }
+
     public ValidationStage publish() {
         return stage(StageName.PUBLISH).orElseThrow(() -> new IllegalStateException(id + " has no Publish stage."));
     }

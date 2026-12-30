@@ -125,4 +125,8 @@ public final class EdiHome {
     public Path reviewerState(ValidationId validation) {
         return root.resolve("state").resolve("reviewers").resolve(String.valueOf(validation.value()));
     }
+
+    public Path endToEndState(ValidationId validation) {
+        return root.resolve("state").resolve("end-to-end").resolve(String.valueOf(validation.value()));
+    }
 }

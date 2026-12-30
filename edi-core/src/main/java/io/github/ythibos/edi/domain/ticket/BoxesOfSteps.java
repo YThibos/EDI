@@ -21,7 +21,7 @@ public record BoxesOfSteps(List<StepsOfALanding> deliveries, List<StepsOfATicket
 
     private static List<StepsOfATicket> ticketsOfSeveralSlices(List<StepsOfALanding> landings, List<Ticket> tickets) {
         return tickets.stream().filter(Ticket::gathersSeveralSlices).map(ticket -> new StepsOfATicket(ticket, landings))
-                .filter(StepsOfATicket::listsAnyStep)
+                .filter(StepsOfATicket::listsAStepOfTheCaptain)
                 .toList();
     }
 

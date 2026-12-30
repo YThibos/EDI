@@ -13,6 +13,7 @@ export interface Sitrep {
   mergedDeliveries: MergedDelivery[];
   tickets: Ticket[];
   quietTickets: Ticket[];
+  checkedForYouTotal: number;
   workerQuestions: WorkerQuestion[];
   atWork: OngoingTask[];
   plansAtWork: OngoingPlan[];
@@ -140,6 +141,17 @@ export interface StepAfterLanding {
   checklist: string[];
   pieces: StepPiece[];
   done: boolean;
+  check: StepCheck | null;
+}
+
+export type StepCheck =
+  | { outcome: 'passed' | 'failed' | 'put-back'; command: string; answer: string; because: null; at: string }
+  | { outcome: 'not-checked'; command: null; answer: null; because: string; at: string };
+
+export interface CheckedStep {
+  title: string;
+  projects: string[];
+  step: StepAfterLanding;
 }
 
 export interface StepPiece {

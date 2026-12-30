@@ -76,7 +76,7 @@ edi rules                  # how often each rule fired over the last week, and w
 edi speech on              # read the primary's finished replies to what you typed aloud, from the next reply; edi speech off ends it
 edi speech set speed 1.0   # change how speech sounds from the next reply: voice, speed, melody, pitch, effect, character, longestSpoken
 edi speech sample          # speak a fixed sample sentence while speech is on, as the next reply would sound
-edi speech show            # whether speech is on, how it sounds, and its state: off, idle, speaking or error with its cause
+edi speech show            # whether speech is on, how it sounds, its state: off, idle, speaking or error with its cause, and why the last replies were not read aloud
 edi speech check           # which speech files are ready, missing or damaged, and whether the PulseAudio client is installed
 edi down                   # stop the core when no worker runs
 edi update                 # pull the repository, build, test and install it, restart the core, re-read the anchor

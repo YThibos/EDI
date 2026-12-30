@@ -88,7 +88,7 @@ A settings file with one recording hook per event drove two headless runs in a t
 - Every hook and every Bash command of a session carries `CLAUDE_CODE_SESSION_ID`, equal to the payload's `session_id` and to `--session-id`, and `CLAUDE_PID`, the process id of the session's own `claude`; hooks also get `CLAUDE_ENV_FILE` and `CLAUDE_PROJECT_DIR`.
 - The executable sets `CLAUDE_CODE_SESSION_ID` from the current session for each command, and resets it when a conversation is cleared.
 - `--resume <id>` with `--name`, `--settings` and a prompt after `--` kept the session id, fired `SessionStart` with `source: "resume"` and the name as `session_title`, and wrote into the same transcript file.
-- When a background job finished, Claude Code submitted a prompt opening with `<task-notification>` and fired `UserPromptSubmit` for it, so every turn of the primary opens with `UserPromptSubmit`, whether the captain typed or a job ended.
+- When a background job finished, Claude Code submitted a prompt opening with `<task-notification>` and fired `UserPromptSubmit` for it, so a turn a prompt starts opens with `UserPromptSubmit`, whether the captain typed or a job ended; the reply after a shell command typed with `!` is the one turn found without it (section "A turn and its prompt id, on 2.1.358").
 
 ### Stop
 
@@ -278,3 +278,33 @@ Read from `claude --help` on Claude Code 2.1.334 on WSL2 Ubuntu 24.04, 02/12/202
 | Flag | Result on 2.1.334 |
 | --- | --- |
 | `--tools <tools...>` | Documented as the built-in tools to make available: `""` for none, `default` for the default set, or tool names such as `Bash,Edit,Read`. EDI passes one comma-separated value and follows it with another flag. |
+
+## A turn and its prompt id, on 2.1.358
+
+Observed with Claude Code 2.1.358 on WSL2 Ubuntu 24.04, 30/12/2026, for the primary's turns ([speaking-finished-replies](../decisions/speaking-finished-replies.md), [wakes-and-turn-end](../decisions/wakes-and-turn-end.md)).
+The five cases below come from a headless session (`claude -p --input-format stream-json`, `claude-haiku-5-5`) with a hook that wrote every payload to a file, run for the research of EDI-505; its payloads hold the prompts and replies, so they stay outside the repository.
+A second run, with the hooks posting to a built core in a throwaway EDI home, covered the first two cases and showed the core joining a monitor event to the typed turn by its `prompt_id`; the core's hooks do not include `Interrupt`, so the last case rests on the first run alone.
+
+| Case | What Claude Code called |
+|---|---|
+| A monitor event arrives while a typed turn runs | `UserPromptSubmit` when the running tool call returns, carrying the typed turn's own `prompt_id`, and one `Stop` with the same `prompt_id` |
+| A monitor event arrives while the session is idle | `UserPromptSubmit` with a new `prompt_id`, then one `Stop` |
+| A message is sent while a turn runs | `UserPromptSubmit` when the running tool call returns, carrying the running turn's `prompt_id` |
+| A background command finishes while idle, or a monitor expires | `UserPromptSubmit` with a new `prompt_id` |
+| The turn is interrupted | No `Stop`; the `Interrupt` hook, which EDI does not use, with the turn's `prompt_id` |
+
+- Every hook of a turn carries the same `prompt_id`, from the prompt to the `Stop`; a prompt taken into a running turn does not start a new one, so the core joins it by the id.
+- A `Stop` hook that blocks, as EDI's does for a wait, headings or answers, continues the turn: in the primary's transcripts on this machine the next entry after a block carried the same `promptId` in 351 of 398 cases, the rest not read one by one, and no payload of the second `Stop` was recorded.
+- The reply after a shell command typed with `!` fires `Stop` without `UserPromptSubmit` (read from the transcripts of 16 to 30 December 2026); whether that `Stop` carries a new `prompt_id` was not verified, because the headless run has no terminal.
+- The documentation of Claude Code does not say that `UserPromptSubmit` runs for a monitor event; the behaviour is observed, and may change with a release.
+
+## Where a prompt came from, on 2.1.306 to 2.1.358
+
+Read on 30/12/2026 from the primary's session transcripts, which record a prompt's origin beside its text, from the core's store of the prompts its hook received, and from a recorded trial on 2.1.358; each fact names the releases it was recorded on, first and last, and not every release between them ([captains-word](../decisions/captains-word.md)).
+
+- On 2.1.358 the prompt hook's payload held `prompt`, `prompt_id`, `session_id`, `transcript_path`, `cwd`, `permission_mode` and `hook_event_name`, and nothing that names where the prompt came from, so a prompt's origin is read from its text.
+- A monitor's event was recorded from 2.1.312 to 2.1.358 as a `<task-notification>` whose summary opens `Monitor event`, with the core's own `EDI wake: N waiting.` line in `<event>` for a wake; on 2.1.358 the trial's expiry of a monitor was the same shape with an event opening `[Monitor expired`.
+- A monitor that ended was recorded from 2.1.312 to 2.1.355 with a summary opening `Monitor` and not `Monitor event`, and the words `stream ended` or `script failed`.
+- A background command was recorded from 2.1.306 to 2.1.358 with a summary opening `Background command`.
+- The final report of a subagent was recorded from 2.1.311 to 2.1.358 in the transcripts as a prompt of origin `peer`, shown there after the line `Another Claude session sent a message:`; the prompt the hook received opened with `<agent-message from=`, as the core's store holds it for five prompts from 17/11/2026 to 29/12/2026; every one of them is a subagent's report, and no message from another session was recorded, so that it opens with the same tag is not verified.
+- The prompt "Your claude.ai usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete." was recorded from 2.1.322 to 2.1.353 with the origin `auto-continuation`, which the hook's payload does not carry.

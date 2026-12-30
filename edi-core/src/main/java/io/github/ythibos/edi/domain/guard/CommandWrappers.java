@@ -1,9 +1,13 @@
 package io.github.ythibos.edi.domain.guard;
 
+import static java.util.Map.entry;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -11,28 +15,72 @@ final class CommandWrappers {
 
     private static final Set<String> KEYWORDS = Set.of(
             "if", "then", "else", "elif", "fi", "do", "done", "while", "until", "for", "select",
-            "case", "esac", "function", "coproc", "!", "{", "}", "[[", "]]");
-    private static final Set<String> SHELLS = Set.of("sh", "bash", "zsh", "dash", "ksh", "ash", "mksh");
-    private static final Set<String> PLAIN_WRAPPERS = Set.of("nohup", "builtin", "unbuffer", "chronic", "setsid", "exec");
-    private static final Set<String> SUDO_VALUES = Set.of("-u", "-g", "-h", "-p", "-C", "-D", "-r", "-t", "-U", "-T", "-R");
-    private static final Set<String> ENV_VALUES = Set.of("-u", "-C", "--unset", "--chdir");
-    private static final Set<String> TIMEOUT_VALUES = Set.of("-s", "-k", "--signal", "--kill-after");
-    private static final Set<String> NICE_VALUES = Set.of("-n", "--adjustment");
-    private static final Set<String> IONICE_VALUES = Set.of("-c", "-n", "--class", "--classdata");
-    private static final Set<String> STDBUF_VALUES = Set.of("-i", "-o", "-e");
-    private static final Set<String> TIME_VALUES = Set.of("-f", "-o", "--format", "--output");
-    private static final Set<String> XARGS_VALUES = Set.of("-I", "-L", "-n", "-P", "-s", "-d", "-E", "-a",
-            "--replace", "--max-lines", "--max-args", "--max-procs", "--max-chars", "--delimiter", "--eof", "--arg-file");
-    private static final Set<String> WATCH_VALUES = Set.of("-n", "-q", "--interval");
+            "case", "esac", "function", "coproc", "!", "{", "}", "]]");
+    static final OptionGrammar XARGS = new OptionGrammar("ILnPsdEa", "eil",
+            Set.of("max-args", "max-procs", "max-chars", "delimiter", "arg-file", "process-slot-var"), Set.of("replace", "eof", "max-lines"));
+
+    private static final OptionGrammar SUDO = OptionGrammar.withValuesFor("ughpCDrtUTR", "user", "group", "host", "prompt", "close-from", "chdir", "role",
+            "type", "other-user", "command-timeout", "chroot");
+    private static final OptionGrammar DOAS = OptionGrammar.withValuesFor("aCu");
+    private static final OptionGrammar TIMEOUT = OptionGrammar.withValuesFor("sk", "signal", "kill-after");
+    private static final OptionGrammar NICE = OptionGrammar.withValuesFor("n", "adjustment");
+    private static final OptionGrammar IONICE = OptionGrammar.withValuesFor("cn", "class", "classdata");
+    private static final OptionGrammar STDBUF = OptionGrammar.withValuesFor("ioe", "input", "output", "error");
+    private static final OptionGrammar TIME = OptionGrammar.withValuesFor("fo", "format", "output");
+    private static final OptionGrammar WATCH = new OptionGrammar("nq", "d", Set.of("interval", "equexit"), Set.of("differences"));
+    private static final OptionGrammar EXEC = OptionGrammar.withValuesFor("a");
+    private static final OptionGrammar NO_VALUES = OptionGrammar.withValuesFor("");
     private static final Set<String> EXECUTING_FIND_ACTIONS = Set.of("-exec", "-execdir", "-ok", "-okdir");
     private static final Set<String> FIND_ACTION_ENDS = Set.of(";", "+");
-    private static final Set<String> COMMAND_LOOKUPS = Set.of("-v", "-V");
+    private static final Set<String> COMMAND_LOOKUPS = Set.of("v", "V");
+    private static final Wrapper A_SHELL = new Wrapper(ShellInvocation::commandsRunBy, ShellInvocation::isFilledInByTheShell);
+    private static final Map<String, Wrapper> WRAPPERS = Map.ofEntries(
+            entry("sudo", runningAfter(SUDO)),
+            entry("doas", runningAfter(DOAS)),
+            entry("env", new Wrapper((arguments, nesting) -> unwrap(EnvOptions.read(arguments, nesting).command(), false, nesting),
+                    arguments -> EnvOptions.read(arguments, 0).areFilledInByTheShell())),
+            entry("timeout", new Wrapper((arguments, nesting) -> unwrap(afterTheDuration(arguments), false, nesting),
+                    arguments -> isFilledInBefore(afterTheDuration(arguments), arguments))),
+            entry("nice", runningAfter(NICE)),
+            entry("ionice", runningAfter(IONICE)),
+            entry("stdbuf", runningAfter(STDBUF)),
+            entry("time", runningAfter(TIME)),
+            entry("command", new Wrapper(CommandWrappers::commandBuiltin, isFilledInBeforeTheCommandAfter(NO_VALUES))),
+            entry("xargs", new Wrapper((arguments, nesting) -> unwrap(XARGS.read(arguments).rest(), true, nesting),
+                    isFilledInBeforeTheCommandAfter(XARGS))),
+            entry("watch", new Wrapper((arguments, nesting) -> ShellScript.commandsIn(joined(WATCH.read(arguments).rest()), nesting + 1),
+                    isFilledInBeforeTheCommandAfter(WATCH))),
+            entry("eval", new Wrapper((arguments, nesting) -> ShellScript.commandsIn(joined(arguments), nesting + 1), _ -> false)),
+            entry("find", new Wrapper((arguments, nesting) -> findActions(spreadByTheirBraces(arguments), nesting), _ -> false)),
+            entry("exec", runningAfter(EXEC)),
+            entry("nohup", runningAfter(NO_VALUES)),
+            entry("builtin", runningAfter(NO_VALUES)),
+            entry("unbuffer", runningAfter(NO_VALUES)),
+            entry("chronic", runningAfter(NO_VALUES)),
+            entry("setsid", runningAfter(NO_VALUES)),
+            entry("noglob", runningAfter(NO_VALUES)),
+            entry("nocorrect", runningAfter(NO_VALUES)),
+            entry("sh", A_SHELL),
+            entry("bash", A_SHELL),
+            entry("zsh", A_SHELL),
+            entry("dash", A_SHELL),
+            entry("ksh", A_SHELL),
+            entry("ash", A_SHELL),
+            entry("mksh", A_SHELL));
 
     private CommandWrappers() {
     }
 
     static List<ShellCommand> unwrapped(List<ShellWord> words, int nesting) {
         return unwrap(words, false, nesting);
+    }
+
+    static boolean runsAnotherCommand(String program) {
+        return WRAPPERS.containsKey(program);
+    }
+
+    static boolean leaveTheirCommandToTheShell(ShellCommand command) {
+        return Optional.ofNullable(WRAPPERS.get(command.program())).filter(wrapper -> wrapper.filledInByTheShell().test(command.arguments())).isPresent();
     }
 
     private static List<ShellCommand> unwrap(List<ShellWord> words, boolean argumentsFromInput, int nesting) {
@@ -45,8 +93,8 @@ final class CommandWrappers {
         if (start == words.size()) {
             return withoutAProgram(leadingSubstitutions, leadingRedirections, assigned);
         }
-        List<ShellWord> arguments = Stream.concat(words.subList(start + 1, words.size()).stream(), leadingRedirections.stream()).toList();
-        ShellCommand command = new ShellCommand(words.get(start).text(), arguments, argumentsFromInput, assigned);
+        List<ShellWord> arguments = redirectionsLast(words.subList(start + 1, words.size()), leadingRedirections);
+        ShellCommand command = new ShellCommand(words.get(start), arguments, argumentsFromInput, assigned);
         return Stream.concat(leadingSubstitutions.stream(), withWhatItRuns(command, nesting).stream()).toList();
     }
 
@@ -65,40 +113,47 @@ final class CommandWrappers {
         return Stream.concat(leadingSubstitutions.stream(), Stream.of(ShellCommand.withoutAProgram(redirections, assigned))).toList();
     }
 
-    private static List<ShellCommand> withWhatItRuns(ShellCommand command, int nesting) {
-        List<ShellWord> arguments = command.arguments();
-        List<ShellCommand> run = new ArrayList<>(List.of(command));
-        switch (command.program()) {
-            case "sudo", "doas" -> run.addAll(unwrap(afterOptions(arguments, SUDO_VALUES), false, nesting));
-            case "env" -> run.addAll(unwrap(withoutAssignments(afterOptions(arguments, ENV_VALUES)), false, nesting));
-            case "timeout" -> run.addAll(unwrap(afterFirst(afterOptions(arguments, TIMEOUT_VALUES)), false, nesting));
-            case "nice" -> run.addAll(unwrap(afterOptions(arguments, NICE_VALUES), false, nesting));
-            case "ionice" -> run.addAll(unwrap(afterOptions(arguments, IONICE_VALUES), false, nesting));
-            case "stdbuf" -> run.addAll(unwrap(afterOptions(arguments, STDBUF_VALUES), false, nesting));
-            case "time" -> run.addAll(unwrap(afterOptions(arguments, TIME_VALUES), false, nesting));
-            case "command" -> run.addAll(commandBuiltin(arguments, nesting));
-            case "xargs" -> run.addAll(unwrap(afterOptions(arguments, XARGS_VALUES), true, nesting));
-            case "watch" -> run.addAll(ShellScript.commandsIn(joined(afterOptions(arguments, WATCH_VALUES)), nesting + 1));
-            case "eval" -> run.addAll(ShellScript.commandsIn(joined(arguments), nesting + 1));
-            case "find" -> run.addAll(findActions(arguments, nesting));
-            default -> run.addAll(otherWrappers(command, nesting));
-        }
-        return run;
+    private static List<ShellWord> redirectionsLast(List<ShellWord> words, List<ShellWord> leadingRedirections) {
+        return Stream.of(words.stream().filter(word -> !word.redirectionTarget()), words.stream().filter(ShellWord::redirectionTarget),
+                leadingRedirections.stream()).flatMap(part -> part).toList();
     }
 
-    private static List<ShellCommand> otherWrappers(ShellCommand command, int nesting) {
-        if (PLAIN_WRAPPERS.contains(command.program())) {
-            return unwrap(afterOptions(command.arguments(), Set.of("-a")), false, nesting);
-        }
-        if (SHELLS.contains(command.program())) {
-            return ShellInvocation.commandsRunBy(command.arguments(), nesting);
-        }
-        return List.of();
+    private static List<ShellCommand> withWhatItRuns(ShellCommand command, int nesting) {
+        List<ShellCommand> run = Optional.ofNullable(WRAPPERS.get(command.program()))
+                .map(wrapper -> wrapper.running().commandsRunBy(command.arguments(), nesting))
+                .orElse(List.of());
+        return Stream.concat(Stream.of(command), run.stream()).toList();
+    }
+
+    private static Wrapper runningAfter(OptionGrammar options) {
+        return new Wrapper((arguments, nesting) -> unwrap(options.read(arguments).rest(), false, nesting), isFilledInBeforeTheCommandAfter(options));
+    }
+
+    private static Predicate<List<ShellWord>> isFilledInBeforeTheCommandAfter(OptionGrammar options) {
+        return arguments -> isFilledInBefore(options.read(arguments).rest(), arguments);
+    }
+
+    private static boolean isFilledInBefore(List<ShellWord> command, List<ShellWord> arguments) {
+        return arguments.subList(0, arguments.size() - command.size()).stream().anyMatch(ShellWord::isFilledInByTheShell);
+    }
+
+    private static List<ShellWord> afterTheDuration(List<ShellWord> arguments) {
+        List<ShellWord> durationAndCommand = TIMEOUT.read(arguments).rest();
+        return durationAndCommand.subList(Math.min(1, durationAndCommand.size()), durationAndCommand.size());
     }
 
     private static List<ShellCommand> commandBuiltin(List<ShellWord> arguments, int nesting) {
-        boolean onlyLooksUp = arguments.stream().takeWhile(CommandWrappers::isOption).anyMatch(word -> COMMAND_LOOKUPS.contains(word.text()));
-        return onlyLooksUp ? List.of() : unwrap(afterOptions(arguments, Set.of()), false, nesting);
+        OptionGrammar.Reading read = NO_VALUES.read(arguments);
+        boolean onlyLooksUp = read.options().stream().map(OptionGrammar.Option::name).anyMatch(COMMAND_LOOKUPS::contains);
+        return onlyLooksUp ? List.of() : unwrap(read.rest(), false, nesting);
+    }
+
+    private static List<ShellWord> spreadByTheirBraces(List<ShellWord> words) {
+        try {
+            return words.stream().flatMap(word -> word.spreadByItsBraces().stream()).toList();
+        } catch (UntraceablePaths untraceable) {
+            throw new UnreadableCommand("The guard cannot tell which words the command holds: " + untraceable.getMessage() + ".");
+        }
     }
 
     private static List<ShellCommand> findActions(List<ShellWord> arguments, int nesting) {
@@ -135,37 +190,6 @@ final class CommandWrappers {
         return word.redirectionTarget() || KEYWORDS.contains(word.text()) || isAssignment(word.text());
     }
 
-    private static List<ShellWord> afterOptions(List<ShellWord> arguments, Set<String> optionsWithValues) {
-        int index = 0;
-        while (index < arguments.size() && isOption(arguments.get(index))) {
-            String option = arguments.get(index).text();
-            index++;
-            if (option.equals("--")) {
-                break;
-            }
-            if (optionsWithValues.contains(option)) {
-                index++;
-            }
-        }
-        return arguments.subList(Math.min(index, arguments.size()), arguments.size());
-    }
-
-    private static List<ShellWord> afterFirst(List<ShellWord> arguments) {
-        return arguments.isEmpty() ? arguments : arguments.subList(1, arguments.size());
-    }
-
-    private static List<ShellWord> withoutAssignments(List<ShellWord> arguments) {
-        int index = 0;
-        while (index < arguments.size() && isAssignment(arguments.get(index).text())) {
-            index++;
-        }
-        return arguments.subList(index, arguments.size());
-    }
-
-    private static boolean isOption(ShellWord word) {
-        return word.text().length() > 1 && word.text().startsWith("-");
-    }
-
     static Optional<String> assignedVariable(String word) {
         int equals = word.indexOf('=');
         if (equals < 1) {
@@ -189,5 +213,13 @@ final class CommandWrappers {
 
     private static String joined(List<ShellWord> words) {
         return words.stream().map(ShellWord::text).collect(Collectors.joining(" "));
+    }
+
+    private record Wrapper(Running running, Predicate<List<ShellWord>> filledInByTheShell) {
+    }
+
+    private interface Running {
+
+        List<ShellCommand> commandsRunBy(List<ShellWord> arguments, int nesting);
     }
 }

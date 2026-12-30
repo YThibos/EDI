@@ -4,10 +4,12 @@ import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.application.delivery.DeliverDraft.DeliveredDraft;
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
+import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.ticket.StepsOfATicket;
 import io.github.ythibos.edi.domain.tracker.StoryPush;
+import io.github.ythibos.edi.web.Confirmation.StepChecked;
 import io.github.ythibos.edi.web.text.Words;
 
 final class DeliverySentences {
@@ -48,7 +50,8 @@ final class DeliverySentences {
             return "";
         }
         String steps = work.stepsAfterLanding().stream().map(DeliverySentences::stepOf).collect(Collectors.joining("\n"));
-        return "\nThe captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message:\n" + steps;
+        return "\nThe captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message,"
+                + " and check yourself, with edi step checked <call>, each one a command can answer:\n" + steps;
     }
 
     private static String ticketTotal(StepsOfATicket ticket) {
@@ -58,6 +61,20 @@ final class DeliverySentences {
 
     private static String stepOf(StepAfterLanding step) {
         return "  " + step.call() + "  " + step.wording();
+    }
+
+    static String stepChecked(StepChecked checked) {
+        return checked.check().passed()
+                ? "Ticked " + checked.call() + " on your check; the sitrep page folds it under \"Checked for you\" with its evidence, and the captain can put it back on his list."
+                : checked.call() + " failed its check, so it stays on the captain's list with the evidence; file the bug, and check it again once it is fixed.";
+    }
+
+    static String stepNotChecked(CallKey step) {
+        return step + " stays on the captain's list, with the reason you could not check it.";
+    }
+
+    static String stepPutBack(CallKey step) {
+        return step + " is back on the captain's list, and only his own tick closes it.";
     }
 
     static String cleanedUp(Task task) {

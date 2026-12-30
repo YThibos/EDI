@@ -28,6 +28,7 @@ import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.Recommendation;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.project.ProjectKey;
 import io.github.ythibos.edi.domain.project.WorkKey;
@@ -98,7 +99,7 @@ class ClosingATicketDecisionTest {
         home.jira().failsNextWith(new TrackerUnavailable("JIRA at tracker.example.org cannot be reached for the new ticket: ConnectException."));
         CallingSession session = session("B, create it");
         home.answerDecision().answer(THE_LAMPS, new GivenAnswer("B, create it", new OptionKey('B'), "", AnswerChannel.CHAT), Actor.PRIMARY);
-        home.primaryHooks().promptSubmitted(session.id(), "Drop the lamps after all.");
+        home.primaryHooks().promptSubmitted(session.id(), PromptId.UNNAMED, "Drop the lamps after all.");
         home.captainsWord().record(session, new Citation.Verbatim("Drop the lamps after all."), THE_LAMPS, null, null, Actor.PRIMARY);
 
         home.dropTask().drop(THE_LAMPS, false, session, Actor.PRIMARY);
@@ -432,7 +433,7 @@ class ClosingATicketDecisionTest {
     private CallingSession session(String typed) {
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, typed);
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, typed);
         return new CallingSession(session);
     }
 }

@@ -24,6 +24,7 @@ import io.github.ythibos.edi.domain.plan.PlanHeading;
 import io.github.ythibos.edi.domain.plan.SliceDraft;
 import io.github.ythibos.edi.domain.plan.SliceStanding;
 import io.github.ythibos.edi.domain.plan.SliceWait;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
@@ -113,7 +114,7 @@ class AddPlanTest {
         TestHome home = TestHome.in(directory).registering(REGISTRY);
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, "Ship the harbour plan.");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Ship the harbour plan.");
 
         assertThatThrownBy(() -> home.addPlan().add(threeSlices(2), new Citation.WholeMessage(2), new CallingSession(session), Actor.PRIMARY))
                 .isInstanceOf(Refusal.class).hasMessageContaining("The captain sent no message 2 in this session");

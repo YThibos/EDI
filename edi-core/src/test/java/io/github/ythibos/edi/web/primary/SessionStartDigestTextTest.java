@@ -27,6 +27,7 @@ import io.github.ythibos.edi.domain.plan.PlanDraft;
 import io.github.ythibos.edi.domain.plan.PlanGo;
 import io.github.ythibos.edi.domain.plan.PlanHeading;
 import io.github.ythibos.edi.domain.plan.SliceDraft;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.WorkKey;
@@ -137,7 +138,7 @@ class SessionStartDigestTextTest {
         UUID primary = UUID.randomUUID();
         UUID standby = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(primary, "Status?");
+        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, "Status?");
         home.primaryHooks().sessionStarted(standby, null, SessionSource.LAUNCH);
 
         String digest = PresenterFixtures.sessionStartDigestText().text(home.sessionStartDigest().digestFor(standby, home.home().root()));

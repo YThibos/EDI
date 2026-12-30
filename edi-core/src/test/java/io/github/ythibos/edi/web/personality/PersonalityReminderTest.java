@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.domain.OperationalText;
+import io.github.ythibos.edi.testing.PromptShapes;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.web.hook.MessageNotePlace;
 
@@ -68,5 +69,18 @@ class PersonalityReminderTest {
         assertThat(reminder.lineFor(SESSION, "<task-notification>The lamp is fitted.</task-notification>")).isEmpty();
         assertThat(reminder.lineFor(SESSION, OperationalText.marked("A worker asks for you."))).isEmpty();
         assertThat(reminder.lineFor(SESSION, "")).isEmpty();
+    }
+
+    @Test
+    void staysSilentOnASubagentsReportAnotherSessionsMessageAndAContinuationAfterAUsageLimit() {
+        assertThat(reminder.lineFor(SESSION, PromptShapes.SUBAGENT_REPORT)).isEmpty();
+        assertThat(reminder.lineFor(SESSION, PromptShapes.ANOTHER_SESSIONS_MESSAGE)).isEmpty();
+        assertThat(reminder.lineFor(SESSION, PromptShapes.USAGE_LIMIT_CONTINUATION)).isEmpty();
+    }
+
+    @Test
+    void remindsOnASkillOrSlashCommandTheCaptainTypes() {
+        assertThat(reminder.lineFor(SESSION, PromptShapes.TYPED_SLASH_COMMAND)).isPresent();
+        assertThat(reminder.lineFor(SESSION, PromptShapes.TYPED_SKILL)).isPresent();
     }
 }

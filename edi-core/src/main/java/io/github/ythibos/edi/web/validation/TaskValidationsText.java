@@ -53,6 +53,7 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
     private void readingOf(Reading reading, Table table) {
         validationOf(reading.validation(), table);
         reading.reviewer().ifPresent(reviewer -> table.line("  " + reviewerOf(reviewer)));
+        reading.endToEnd().ifPresent(session -> table.line("  " + endToEndSessionOf(session)));
         reading.publication().ifPresent(publication -> publicationOf(publication, table));
     }
 
@@ -107,9 +108,13 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
                 + parkOf(reviewer);
     }
 
+    private String endToEndSessionOf(Reviewer session) {
+        return "End-to-end session, round " + session.round() + ": " + progressOf(session) + parkOf(session);
+    }
+
     private static String progressOf(Reviewer reviewer) {
         if (reviewer.isReviewing()) {
-            return "reviewing";
+            return reviewer.kind().runsTheChange() ? "running" : "reviewing";
         }
         return (reviewer.reported() ? "reported" : "ended without a report") + ", " + reviewer.tokens().total() + " tokens";
     }

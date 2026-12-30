@@ -27,6 +27,7 @@ import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.status.StatusState;
@@ -321,7 +322,7 @@ class ChecksStageTest {
     private CallingSession captainSays(String words) {
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, words);
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, words);
         CallingSession calling = new CallingSession(session);
         home.captainsWord().record(calling, new Citation.Verbatim(words), new TaskReference.ById(LAMP), null, null, Actor.PRIMARY);
         return calling;

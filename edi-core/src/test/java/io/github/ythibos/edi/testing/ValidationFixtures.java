@@ -9,6 +9,7 @@ import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.ReviewRules;
 import io.github.ythibos.edi.domain.validation.ReviewScope;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.ReviewerKind;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
@@ -24,7 +25,7 @@ public final class ValidationFixtures {
     }
 
     public static Validation reviewing(TaskId task, long id, String head) {
-        return begun(task, id, head).startingItsStage(ValidationStage.verifying(List.of())).startingItsStage(ValidationStage.reviewing());
+        return begun(task, id, head).startingItsStage(ValidationStage.verifying(List.of(), false)).startingItsStage(ValidationStage.reviewing());
     }
 
     public static Validation readingItsChecks(TaskId task, long id, String head) {
@@ -36,13 +37,13 @@ public final class ValidationFixtures {
     }
 
     public static Validation failedItsVerify(TaskId task, long id, String head) {
-        return withOutcome(task, id, head, ValidationOutcome.FAILED).startingItsStage(ValidationStage.verifying(List.of()).couldNotRun("its build broke"));
+        return withOutcome(task, id, head, ValidationOutcome.FAILED).startingItsStage(ValidationStage.verifying(List.of(), false).couldNotRun("its build broke"));
     }
 
     public static void reviewedOfRecordSpending(TestHome home, TaskId task, TokenUsage spent) {
         Validation validation = reviewing(task, home.validations().nextId().value(), "1111");
         home.validations().save(validation);
-        Reviewer launched = Reviewer.launched(validation, UUID.randomUUID(), LoginName.DEFAULT, new WorkerWindow("edi", 1, TestHome.START, "@1", 2),
+        Reviewer launched = Reviewer.launched(validation, ReviewerKind.READER, UUID.randomUUID(), LoginName.DEFAULT, new WorkerWindow("edi", 1, TestHome.START, "@1", 2),
                 TestHome.START, new BootId("boot"), ReviewRules.NONE);
         home.reviewers().insert(launched, "digest-of-" + task);
         home.reviewers().update(launched.reported(spent, TestHome.START));

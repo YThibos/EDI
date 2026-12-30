@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.application.wake.StreamPoll;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
 import io.github.ythibos.edi.domain.primary.TurnStop;
@@ -23,6 +25,7 @@ import io.github.ythibos.edi.domain.reply.HeadingFrame;
 import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.speech.Delivery;
 import io.github.ythibos.edi.domain.speech.EffectCharacter;
+import io.github.ythibos.edi.domain.speech.Hearing;
 import io.github.ythibos.edi.domain.speech.LongestSpoken;
 import io.github.ythibos.edi.domain.speech.SpeechChange;
 import io.github.ythibos.edi.domain.speech.SpeechVoice;
@@ -131,8 +134,8 @@ class SpeakFinishedRepliesTest {
         UUID primary = primaryAsked(QUESTION);
         UUID standby = UUID.randomUUID();
         home.primaryHooks().sessionStarted(standby, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(standby, "Is the bell polished?");
-        home.primaryHooks().promptSubmitted(primary, QUESTION);
+        home.primaryHooks().promptSubmitted(standby, PromptId.UNNAMED, "Is the bell polished?");
+        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, QUESTION);
 
         stopWith(standby, ANSWER);
 
@@ -151,7 +154,7 @@ class SpeakFinishedRepliesTest {
         UUID primary = primaryAsked(QUESTION);
         stopWith(primary, ANSWER);
         home.clock().advance(Duration.ofMinutes(1));
-        home.primaryHooks().promptSubmitted(primary, WAKE);
+        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, WAKE);
 
         stopWith(primary, new Reply("The lamp is fitted."));
         speakEveryTurn();
@@ -175,6 +178,51 @@ class SpeakFinishedRepliesTest {
     }
 
     @Test
+    void keepsWhyEachReplyToATypedMessageWasNotReadAloud() throws InterruptedException {
+        UUID primary = primaryAsked(QUESTION);
+
+        home.changePresence().quiet();
+        stopWith(primary, ANSWER);
+        home.changePresence().away("Carry on with the lamp while I am out.");
+        stopWith(primary, ANSWER);
+        home.changePresence().demo();
+        stopWith(primary, ANSWER);
+        home.changeSpeech(speech).change(SpeechChange.switchingTo(false));
+        stopWith(primary, ANSWER);
+
+        assertThat(keptHearings(4)).containsExactly(Hearing.CAPTAIN_QUIET, Hearing.CAPTAIN_AWAY, Hearing.DEMO_HOLDS, Hearing.SPEECH_OFF);
+        assertThat(home.changeSpeech(speech).inForce().lastToWhatTheCaptainTyped()).hasValueSatisfying(reply -> assertThat(reply.hearing()).isEqualTo(Hearing.SPEECH_OFF));
+        assertThat(home.changeSpeech(speech).inForce().lastOther()).isEmpty();
+    }
+
+    @Test
+    void keepsThatTheReplyToATypedMessageHadNoWordsAndThatAWakeTurnWasNotTyped() throws InterruptedException {
+        UUID primary = primaryAsked(QUESTION);
+        stopWith(primary, new Reply(""));
+        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, WAKE);
+
+        stopWith(primary, ANSWER);
+
+        assertThat(keptHearings(2)).containsExactly(Hearing.REPLY_WITHOUT_WORDS, Hearing.TURN_NOT_TYPED);
+    }
+
+    @Test
+    void keepsNothingOfAHeldStopOrOfAStopOfAStandbySession() {
+        UUID primary = primaryAsked(THREE_NUMBERED_ASKS);
+        UUID standby = UUID.randomUUID();
+        home.primaryHooks().sessionStarted(standby, null, SessionSource.LAUNCH);
+        home.primaryHooks().promptSubmitted(standby, PromptId.UNNAMED, "Is the bell polished?");
+        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, THREE_NUMBERED_ASKS);
+
+        TurnStop held = stopWith(primary, ANSWER);
+        stopWith(standby, ANSWER);
+
+        assertThat(held.end().holdsTheStop()).isTrue();
+        assertThat(home.changeSpeech(speech).inForce().lastToWhatTheCaptainTyped()).isEmpty();
+        assertThat(home.changeSpeech(speech).inForce().lastOther()).isEmpty();
+    }
+
+    @Test
     void speaksNothingOfAReplyWithNoWordsInIt() {
         UUID primary = primaryAsked(QUESTION);
 
@@ -191,15 +239,23 @@ class SpeakFinishedRepliesTest {
         assertThat(speech.heard()).containsExactly(RecordingSpeech.STOPPED);
     }
 
+    private List<Hearing> keptHearings(int count) throws InterruptedException {
+        List<Hearing> kept = new ArrayList<>();
+        for (int judged = 0; judged < count; judged++) {
+            kept.add(home.replyHearings().nextKept().hearing());
+        }
+        return kept;
+    }
+
     private UUID primaryAsked(String message) {
         UUID primary = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(primary, message);
+        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, message);
         return primary;
     }
 
     private TurnStop stopWith(UUID session, Reply reply) {
-        TurnStop stop = home.primaryHooks().stopping(session, reply);
+        TurnStop stop = home.primaryHooks().stopping(session, PromptId.UNNAMED, reply);
         replies.turnStopped(stop);
         return stop;
     }

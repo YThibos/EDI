@@ -15,6 +15,7 @@ The rules are refused without a `pipeline` entry, so the pipeline's agent never 
 `ReviewerLaunches` resolves the route from the rules at every reviewer launch, so an edit to the rules reaches the next review without a restart.
 The reviewer runs under the guard and with the coding assistant's attribution switched off, through the settings `ClaudeLayer` gives it ([validation-reviewer](validation-reviewer.md)).
 The migration from the old harness adds the example's `pipeline` entry to a rules file that lacks one (`DispatchRulesFile.withWhatItLacks`).
+EDI's own reviewer of a validation runs on the `pipeline` route ([validation-reviewer](validation-reviewer.md)), and so does its end-to-end session ([validation-end-to-end](validation-end-to-end.md)).
 
 ## Why
 
@@ -47,3 +48,4 @@ When a project needs a reviewer route of its own, or when the pipeline runs anot
 - 01/12/2026: the pipeline's request step wrote the assistant's "Generated with" line into a merged request's description, so the settings file the agent's arguments name switches its attribution off too (EDI-331).
 - 02/12/2026: EDI's own reviewer takes the `pipeline` route too (EDI-145).
 - 29/12/2026: no-mistakes was removed, so EDI no longer writes its configuration or its agent's settings file, and the `pipeline` route serves EDI's own reviewer alone (EDI-350).
+- 30/12/2026: a validation's end-to-end session runs on the `pipeline` route too (EDI-380).

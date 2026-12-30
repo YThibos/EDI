@@ -9,6 +9,7 @@ import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.application.validation.TaskValidations.Reading;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.task.Task;
+import io.github.ythibos.edi.domain.validation.ReviewerKind;
 
 @Service
 public class ValidationStatusQuery {
@@ -31,7 +32,8 @@ public class ValidationStatusQuery {
 
     private TaskValidations recordedOf(Task task) {
         return new TaskValidations(task.id(), validations.inShadowOf(task.id()), validations.of(task.id()).stream()
-                .map(validation -> Reading.unreviewed(validation).reviewedBy(reviewers.latestOf(validation.id()))
+                .map(validation -> Reading.unreviewed(validation).reviewedBy(reviewers.latestOf(validation.id(), ReviewerKind.READER))
+                        .runBy(reviewers.latestOf(validation.id(), ReviewerKind.END_TO_END))
                         .publishedAs(validations.publicationOf(validation.id())))
                 .toList());
     }

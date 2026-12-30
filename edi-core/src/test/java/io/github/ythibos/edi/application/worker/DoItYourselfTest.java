@@ -39,6 +39,7 @@ import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.status.StatusState;
@@ -454,7 +455,7 @@ class DoItYourselfTest {
     private CallingSession primarySessionIn(String... typed) {
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        List.of(typed).forEach(prompt -> home.primaryHooks().promptSubmitted(session, prompt));
+        List.of(typed).forEach(prompt -> home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, prompt));
         return new CallingSession(session);
     }
 

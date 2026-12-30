@@ -53,6 +53,7 @@ A project's entry names:
 - `nativeBuild`, the command of its local native build, when its briefs say when a change needs one ([local-native-builds](decisions/local-native-builds.md));
 - `ciRuns: false` when its forge's CI does not run, so EDI's validation reads no check before it marks the request ready ([pipeline-steps](decisions/pipeline-steps.md), [validation-checks](decisions/validation-checks.md));
 - `quickChecks`, the command of its fast checks, which EDI's own validation runs in its Verify stage where the project's CI runs ([validations](decisions/validations.md));
+- `endToEnd: true` when EDI's own validation also starts the project and uses it as its user would, in a session of its own against a throwaway environment, once the commands of its Verify stage passed ([validation-end-to-end](decisions/validation-end-to-end.md));
 - `validation: edi`, which every entry carries: every project's worker runs `edi validate`, and EDI's own validation is the one of record; an entry without it, or with any other value, is refused, naming the line to add or change, and an update refuses on it before it replaces the installed build ([validations](decisions/validations.md)).
 
 A project keeps the rules EDI's reviewer judges its changes by in its own repository, in `.edi/review.md`, one `##` section per set of path globs or `Everywhere` ([validation-reviewer](decisions/validation-reviewer.md)).
@@ -143,7 +144,7 @@ speech:
 
 A value outside its range is refused with words that name the range, by the command and the panel before anything is written, and by the core when it reads a hand edit.
 `edi speech sample` speaks a fixed sample sentence while speech is on, with any settings given after it heard but not kept.
-`edi speech show` says whether speech is on, which replies it reads, how it sounds, and its state: off, idle, speaking or error with its cause, which the sitrep page shows beside the presence too.
+`edi speech show` says whether speech is on, which replies it reads, whether the last reply to a typed message and the last other reply were handed to speech and why not when they were not, how it sounds, and its state: off, idle, speaking or error with its cause, which the sitrep page shows beside the presence too.
 
 ## Claude logins
 
