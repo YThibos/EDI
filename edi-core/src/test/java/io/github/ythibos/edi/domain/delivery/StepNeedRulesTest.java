@@ -19,6 +19,9 @@ import io.github.ythibos.edi.testing.StepExamples;
 
 class StepNeedRulesTest {
 
+    private static final List<String> NEVER_A_STEP = List.of("run `edi update` on the laptop", "start `edi up` on the desktop", "run `./ops/install.sh` on the server",
+            "update EDI on both machines", "reinstall the installed build", "push the story to the tracker", "push the story file", "sync the stories of the harbour",
+            "start the next slice", "plan the next slice");
     private static final Pattern EXAMPLE = Pattern.compile("\"((?:Look|Word|Check)[^\"]*)\"|`` ((?:Look|Word|Check).*?) ``|`((?:Look|Word) \\([^`]*)`");
 
     @ParameterizedTest
@@ -72,7 +75,14 @@ class StepNeedRulesTest {
             "Run `git pull`, then `edi update` on the desktop.",
             "Update the core on each machine: `edi update`.",
             "Make sure `edi update` has run on the desktop.",
-            "Let `edi update` run on the desktop."})
+            "Let `edi update` run on the desktop.",
+            "See that the berth page shows the tide table after `edi update` on the laptop.",
+            "See that the page shows the new column once you have run `edi update`.",
+            "Ask the pilots to reload the page after `edi update`.",
+            "After updating EDI on the laptop, see the new berth page.",
+            "Restart the service after updating EDI on the laptop.",
+            "Enter the root password to run `edi update` on the desktop.",
+            "Let each machine run `edi update` tonight."})
     void refusesAnUpdateOfEdi(String act) {
         assertThat(gapsOf("Word (server): " + act)).extracting(StepGap::breaks).containsExactly("asks for an update of EDI, which is never a step");
     }
@@ -163,6 +173,12 @@ class StepNeedRulesTest {
             "Word (root): Add a sudoers line for the worker user to run `edi update`.",
             "Look (reads): Read the notice the page shows after `edi update`.",
             "Look (looks): See the notice that `edi status` prints after an `edi update`.",
+            "Word (root): Let `edi update` run without a password.",
+            "Word (root): Make sure `edi update` needs no password for the worker user.",
+            "Look (reads): Open the install guide: `edi update` must stand out as the second command.",
+            "Look (reads): Read the help on how to write a story and push it to the tracker.",
+            "Look (looks): See the story page offer to change the text and push it to the tracker.",
+            "Word (another team): Tell the pilots how to write a story and push it to the tracker.",
             "Look (looks): Press sync on a story and see it light up.",
             "Look (looks): See the last push of each story beside its name.",
             "Look (looks): See the badge say that the story is pushed.",
@@ -179,6 +195,18 @@ class StepNeedRulesTest {
             "Word (server): Ask that the harbour's gateway is up and running again."})
     void takesWordsThatOnlyResembleARefusedCase(String step) {
         assertThat(gapsOf(step)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @MethodSource("everyActAsked")
+    void refusesEveryActThatIsNeverAStepHoweverItIsAsked(String act) {
+        assertThat(gapsOf("Word (server): " + act)).singleElement().extracting(StepGap::breaks).asString().containsAnyOf("an update of EDI", "a story to be pushed", "later work");
+    }
+
+    @ParameterizedTest
+    @MethodSource("everyActShownOrGranted")
+    void takesEveryActThatIsNeverAStepWhereItIsOnlyShownExplainedOrGranted(String act) {
+        assertThat(gapsOf("Word (root): " + act)).isEmpty();
     }
 
     @ParameterizedTest
@@ -208,7 +236,9 @@ class StepNeedRulesTest {
             "With the berth page merged on main the next task may start.", "S4's work may start on the tide table.",
             "See the berth page. The next slice may start.", "S4 may now start on the tide table.",
             "Read the plan: S4 may now start on the tide table.", "See the tide table, it comes in a later slice.", "The tide table is left for a later slice.",
-            "S6 will add the tide table to the page.", "HRB-14 may start after this merge.", "After this merge, S4 can start.", "Work on the tide table can begin."})
+            "S6 will add the tide table to the page.", "HRB-14 may start after this merge.",
+            "The work on the berth notice may start.",
+            "The work on the message board can begin.", "After this merge, S4 can start.", "Work on the tide table can begin."})
     void refusesLaterWork(String act) {
         assertThat(gapsOf("Look (reads): " + act)).extracting(StepGap::breaks).containsExactly("names later work, which asks nothing now");
     }
@@ -229,6 +259,22 @@ class StepNeedRulesTest {
 
         assertThat(note.stepsAfterLanding()).extracting(WrittenStep::kind, WrittenStep::reason, WrittenStep::text, WrittenStep::wording).containsExactly(
                 tuple(StepKind.LOOK, "own device", "Hold the page at arm's length outside.", "Look (own device): Hold the page at arm's length outside."));
+    }
+
+    private static Stream<String> everyActAsked() {
+        return eachWith("%s.", "After the merge, %s.", "After the merge %s.", "Remember to %s.", "Please %s.", "Ask the pilots to %s.", "Log in on the desktop to %s.",
+                "Open a terminal to %s.", "Open the berth page and %s.", "Read the notes, then %s.", "See the berth page. Then %s.", "On the laptop, %s and restart the gateway.");
+    }
+
+    private static Stream<String> everyActShownOrGranted() {
+        return eachWith("Open the dialogue to %s and see that its title wraps.", "Find the button to %s in the header.", "Read the help on how to %s.",
+                "Tell the pilots how to %s.", "See the page offer to %s.", "See the notice tell the pilot to %s.", "Ask the pilots whether to %s.",
+                "Permit the worker user to %s.", "Authorise the worker user to %s.", "Allow the worker user to %s.", "Give the worker user the right to %s.",
+                "Let the worker user %s.");
+    }
+
+    private static Stream<String> eachWith(String... frames) {
+        return Stream.of(frames).flatMap(frame -> NEVER_A_STEP.stream().map(frame::formatted));
     }
 
     private static List<String> passing() {
