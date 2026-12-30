@@ -9,7 +9,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
-import io.github.ythibos.edi.domain.publish.EdiVocabulary;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
 
@@ -65,14 +64,13 @@ class RequestDescriptionTest {
     }
 
     @Test
-    void carriesWhatTheDeliveryAddedBeyondTheItemWithItsNoteInWordsThePublishCheckClears() {
+    void carriesWhatTheDeliveryAddedBeyondTheItemWithItsNote() {
         String note = "Fitted and lit.\n\n## After the merge\n\nNothing.\n\n## Added beyond the item\n\n- D212: a dimmer on the hall switch\n";
 
         String text = new RequestDescription(Optional.empty(), verified(), Optional.of(note)).text();
 
         assertThat(text).endsWith("## Delivery note\n\nFitted and lit.\n\n## After the merge\n\nNothing.\n\n## Added beyond the item\n\n"
                 + "- D212: a dimmer on the hall switch");
-        assertThat(EdiVocabulary.findInLines("description", text)).isEmpty();
     }
 
     @Test

@@ -120,6 +120,34 @@ class PublishStageTest {
     }
 
     @Test
+    void writesWhatTheDeliveryAddedBeyondTheItemWithoutItsDecisionsInTheDescriptionOfAnotherProject() throws IOException {
+        String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"),
+                DELIVERY_NOTE + "\n## Added beyond the item\n\n- D212: a dimmer on the hall switch\n");
+        validatedAndReviewed();
+        home.forge().pushed(BRANCH, head);
+
+        home.publishStage().publishTheValidatedHeads();
+
+        assertThat(home.forge().openedDrafts()).singleElement().extracting(DraftProposal::description).asString()
+                .contains("## Added beyond the item\n\n- a dimmer on the hall switch").doesNotContain("D212");
+    }
+
+    @Test
+    void refusesADescriptionOfAnotherProjectThatCarriesADecisionCodeBeforeAColonAndPublishesNothing() throws IOException {
+        committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"),
+                DELIVERY_NOTE + "\nBrass, as settled in D103: the hall wants it.\n");
+        Validation validation = validatedAndReviewed();
+
+        home.publishStage().publishTheValidatedHeads();
+
+        assertThat(home.validations().get(validation.id()).publish().findings()).singleElement()
+                .satisfies(finding -> assertThat(finding.description()).startsWith("Publish was refused: ").contains("\"D103\" is an internal decision"));
+        assertThat(home.forge().openedDrafts()).isEmpty();
+    }
+
+    @Test
     void refusesATitleOfTwoLinesBeforeAnythingIsPushed() throws IOException {
         TaskId mast = new TaskId("fit-mast");
         Worker rigger = WorkerFixtures.dispatched(home, Task.queued(mast, new Intake(TaskKind.SHIP, "Fit the mast\nand the sail", List.of(HARNESS),

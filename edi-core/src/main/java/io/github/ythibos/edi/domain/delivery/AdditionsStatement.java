@@ -15,7 +15,7 @@ public record AdditionsStatement(boolean isWritten, List<String> lines) {
     public static final String ADDITION_FORM = "- D<n>: <what a person sees or uses>";
     public static final AdditionsStatement UNWRITTEN = new AdditionsStatement(false, List.of());
 
-    private static final Pattern ADDITION = Pattern.compile("^[-*+]\\s+(D[1-9]\\d{0,8}):\\s+\\S.*$");
+    private static final Pattern ADDITION = Pattern.compile("^(?<indentation>\\s*)(?<bullet>[-*+])\\s+(?<decision>D[1-9]\\d{0,8}):\\s+(?<what>\\S.*)$");
 
     public AdditionsStatement {
         lines = lines.stream().filter(line -> !line.isBlank()).map(String::strip).toList();
@@ -33,6 +33,11 @@ public record AdditionsStatement(boolean isWritten, List<String> lines) {
             return List.of(sectionOf(note) + " is empty, so write in it " + theForm());
         }
         return saysNothingWasAdded() ? List.of() : lines.stream().flatMap(line -> gapOf(note, line, answeredDecisions).stream()).toList();
+    }
+
+    public static String inPlainWords(String line) {
+        Matcher addition = ADDITION.matcher(line);
+        return addition.matches() ? addition.group("indentation") + addition.group("bullet") + " " + addition.group("what") : line;
     }
 
     private static String theForm() {
@@ -64,6 +69,6 @@ public record AdditionsStatement(boolean isWritten, List<String> lines) {
 
     private static Optional<DecisionNumber> decisionOf(String line) {
         Matcher addition = ADDITION.matcher(line);
-        return addition.matches() ? Optional.of(DecisionNumber.parse(addition.group(1))) : Optional.empty();
+        return addition.matches() ? Optional.of(DecisionNumber.parse(addition.group("decision"))) : Optional.empty();
     }
 }

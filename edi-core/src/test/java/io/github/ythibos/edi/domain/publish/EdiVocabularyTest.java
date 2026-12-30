@@ -41,6 +41,8 @@ class EdiVocabularyTest {
         "The plan's PLAN2 A holds.",
         "For the lamp, see Q15.",
         "The developer answered Q10 with option A.",
+        "- D212: a dimmer on the hall switch",
+        "Settled as D103:",
         "D139's option text said otherwise."})
     void refusesTheDecisionAndQuestionCodes(String line) {
         assertThat(EdiVocabulary.findIn("the summary", line)).isNotEmpty().allSatisfy(finding ->

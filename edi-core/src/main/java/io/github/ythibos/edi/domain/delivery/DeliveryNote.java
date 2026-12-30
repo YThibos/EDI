@@ -42,6 +42,21 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
                 anchorsOf(headings), anchorOfTheSteps(headings), additionsIn(sections));
     }
 
+    public static String withTheAdditionsInPlainWords(String markdown) {
+        List<String> lines = new ArrayList<>();
+        CodeFence fence = new CodeFence();
+        int levelOfTheAdditions = 0;
+        for (String line : markdown.lines().toList()) {
+            boolean isText = fence.read(line) == CodeFence.Line.TEXT;
+            Matcher heading = HEADING.matcher(line);
+            if (isText && heading.matches()) {
+                levelOfTheAdditions = levelOfTheAdditionsAt(heading, levelOfTheAdditions);
+            }
+            lines.add(isText && levelOfTheAdditions > 0 ? AdditionsStatement.inPlainWords(line) : line);
+        }
+        return String.join("\n", lines);
+    }
+
     public boolean statesTheStepsAfterLanding() {
         return hasTheSectionAfterLanding && linesOutsideTheStepsFormat.isEmpty();
     }
@@ -135,6 +150,14 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
     private static AdditionsStatement additionsIn(List<Section> sections) {
         boolean written = sections.stream().anyMatch(section -> section.title().equals(ADDITIONS_TITLE));
         return written ? AdditionsStatement.written(sectionHeaded(sections, ADDITIONS_TITLE::equals)) : AdditionsStatement.UNWRITTEN;
+    }
+
+    private static int levelOfTheAdditionsAt(Matcher heading, int levelOfTheAdditions) {
+        int level = heading.group(1).length();
+        if (heading.group(2).strip().toLowerCase(Locale.ROOT).equals(ADDITIONS_TITLE)) {
+            return level;
+        }
+        return level > levelOfTheAdditions ? levelOfTheAdditions : 0;
     }
 
     private record Section(String title, int level, List<String> body) {

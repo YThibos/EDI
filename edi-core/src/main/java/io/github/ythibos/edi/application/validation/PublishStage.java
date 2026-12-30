@@ -22,6 +22,7 @@ import io.github.ythibos.edi.application.publish.PublishCheck;
 import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
@@ -122,7 +123,8 @@ public class PublishStage {
     }
 
     private RequestText composedFor(Workplace workplace, Validation validation) {
-        RequestDescription description = new RequestDescription(acceptanceCriteriaOf(workplace), validation, deliveryNoteOf(workplace));
+        RequestDescription description = new RequestDescription(acceptanceCriteriaOf(workplace), validation,
+                deliveryNoteOf(workplace).map(note -> asItsReadersSeeIt(workplace, note)));
         return new RequestText(DraftProposal.titleOf(workplace.dispatch().branch(), workplace.task().intake().title()), description.text());
     }
 
@@ -138,6 +140,10 @@ public class PublishStage {
         } catch (IOException unreadable) {
             throw new UncheckedIOException(unreadable);
         }
+    }
+
+    private static String asItsReadersSeeIt(Workplace workplace, String note) {
+        return workplace.project().project().name().isEdiItself() ? note : DeliveryNote.withTheAdditionsInPlainWords(note);
     }
 
     private Publication recorded(Validation validation, Publication publication) {
