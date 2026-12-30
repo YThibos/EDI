@@ -36,10 +36,6 @@ public class CallerFirings {
         firedRules.record(refusalOf(rule, request, reason));
     }
 
-    public void refusedOutsideACall(Rule rule, String reason) {
-        firedRules.record(new RuleFired(rule, RuleOutcome.REFUSED, Actor.CORE, null, null, RuleReason.of(reason)));
-    }
-
     public void fired(Rule rule, RuleOutcome outcome, Caller caller, String reason) {
         firedRules.record(firingOf(rule, outcome, caller, reason));
     }

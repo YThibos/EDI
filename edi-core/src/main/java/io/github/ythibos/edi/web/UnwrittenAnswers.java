@@ -9,9 +9,14 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import io.github.ythibos.edi.application.port.Clock;
+import io.github.ythibos.edi.application.rule.FiredRules;
 import io.github.ythibos.edi.application.rule.RuleReport.FiredRule;
 import io.github.ythibos.edi.application.rule.RuleReportQuery;
+import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.rule.Rule;
+import io.github.ythibos.edi.domain.rule.RuleFired;
+import io.github.ythibos.edi.domain.rule.RuleOutcome;
+import io.github.ythibos.edi.domain.rule.RuleReason;
 import io.github.ythibos.edi.web.access.CallerFirings;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,11 +27,13 @@ public class UnwrittenAnswers {
     private static final Duration SHOWN_IN_THE_SITREP_FOR = Duration.ofDays(1);
 
     private final CallerFirings firings;
+    private final FiredRules firedRules;
     private final RuleReportQuery rules;
     private final Clock clock;
 
-    public UnwrittenAnswers(CallerFirings firings, RuleReportQuery rules, Clock clock) {
+    public UnwrittenAnswers(CallerFirings firings, FiredRules firedRules, RuleReportQuery rules, Clock clock) {
         this.firings = firings;
+        this.firedRules = firedRules;
         this.rules = rules;
         this.clock = clock;
     }
@@ -34,7 +41,7 @@ public class UnwrittenAnswers {
     public void record(Object answer, Throwable unwritten) {
         String reason = reasonOf(answer, unwritten);
         theCallAnswered().ifPresentOrElse(call -> firings.refused(Rule.ANSWER_WRITTEN, call, reason),
-                () -> firings.refusedOutsideACall(Rule.ANSWER_WRITTEN, reason));
+                () -> firedRules.record(theCoresRefusal(reason)));
     }
 
     public Optional<Recent> inTheLastDay() {
@@ -46,6 +53,10 @@ public class UnwrittenAnswers {
 
     private static Optional<HttpServletRequest> theCallAnswered() {
         return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes call ? Optional.of(call.getRequest()) : Optional.empty();
+    }
+
+    private static RuleFired theCoresRefusal(String reason) {
+        return new RuleFired(Rule.ANSWER_WRITTEN, RuleOutcome.REFUSED, Actor.CORE, null, null, RuleReason.of(reason));
     }
 
     private static String reasonOf(Object answer, Throwable unwritten) {

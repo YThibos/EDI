@@ -37,7 +37,7 @@ class JsonAnswersTest {
     @BeforeEach
     void answerACall() throws IOException {
         home = TestHome.in(directory);
-        unwritten = new UnwrittenAnswers(new CallerFirings(home.firedRules(), home.clock()), home.ruleReport(), home.clock());
+        unwritten = new UnwrittenAnswers(new CallerFirings(home.firedRules(), home.clock()), home.firedRules(), home.ruleReport(), home.clock());
         answers = new JsonAnswers(JsonMapper.builder().build(), unwritten);
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest("GET", "/api/tasks/fit-lamp")));
     }
