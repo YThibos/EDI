@@ -23,7 +23,7 @@ class LaunchWatchTest {
 
     @Test
     void reportsALaunchWithNoHookAfterTwoMinutesOnceWithWhatThePaneShows() throws IOException {
-        TestHome home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        TestHome home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         Worker silent = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
         Worker started = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-horn", "harness", "HRN-4"), CategoryId.IMPLEMENTATION);
         home.workerHooks().sessionStarted(started.id(), started.session(), null);

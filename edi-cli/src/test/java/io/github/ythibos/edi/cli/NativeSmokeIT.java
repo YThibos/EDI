@@ -57,6 +57,7 @@ class NativeSmokeIT {
     private static final String REGISTRY = """
             projects:
               - name: harness
+                validation: edi
                 tracker: { kind: edi, projectKey: HRN }
                 base: main
                 delivery: local-branch
@@ -66,9 +67,6 @@ class NativeSmokeIT {
                 base: main
                 validation: edi
             """;
-    private static final String PIPELINE_RUN = """
-            insert into pipeline_run (run_id, task_id, status, seen_at, observed_at)
-            values ('native-run', 'native-pipeline', 'completed', '2026-12-30T09:00:00Z', '2026-12-30T09:00:00Z')""";
     private static final String VALIDATION = """
             insert into validation (id, task_id, head_commit, target_branch, base_commit, intent, role, outcome, started_at)
             values (4770, 'native-validation', 'feedface', 'main', 'cafebabe', 'Fit the native lamp.', 'record', 'failed', '2026-12-30T09:00:00Z')""";
@@ -124,7 +122,6 @@ class NativeSmokeIT {
                 "--edi.workers.socket=" + WORKER_SOCKET,
                 "--edi.workers.claude-code=" + stubClaudeCode(),
                 "--edi.workers.mise=" + stubMise(),
-                "--edi.pipeline.home=" + pipelineHome(),
                 "--edi.console.browser=" + stubBrowser(),
                 "--edi.console.windows-directory=" + home)
                 .directory(home.resolve("checkouts/harness").toFile())
@@ -331,16 +328,12 @@ class NativeSmokeIT {
 
     @Test
     void theCommandShowsInJsonATasksRunOfRecordOfEachKind() throws Exception {
-        edi("", "task", "add", "--kind", "ship", "--project", "harness", "--id", "native-pipeline", "--title", "Native pipeline", "--key", "HRN-8");
         edi("", "task", "add", "--kind", "ship", "--project", "beacon", "--id", "native-validation", "--title", "Native validation", "--key", "BCN-1");
         JsonNode beforeItsValidation = runOfRecordOf("native-validation");
-        recordInTheStore(PIPELINE_RUN, VALIDATION);
-        JsonNode pipelineRun = runOfRecordOf("native-pipeline");
+        recordInTheStore(VALIDATION);
         JsonNode validation = runOfRecordOf("native-validation");
 
         assertThat(beforeItsValidation.path("task").asString()).isEqualTo("native-validation");
-        assertThat(pipelineRun.path("id").asString()).isEqualTo("native-run");
-        assertThat(pipelineRun.path("status").asString()).isEqualTo("completed");
         assertThat(validation.path("head").asString()).isEqualTo("feedface");
         assertThat(validation.path("target").asString()).isEqualTo("main");
     }
@@ -571,12 +564,6 @@ class NativeSmokeIT {
 
         assertThat(dispatched.output()).startsWith("Dispatched native-worker to native-worker#1 (implementation, claude-sonnet-5-5 at high,"
                 + " chosen by the category implementation) on feature/HRN-7");
-        assertThat(home.resolve("no-mistakes/config.yaml")).content()
-                .isEqualTo("agent: auto\n\nagent_args_override:\n  claude:\n    - --model\n    - claude-opus-5-5\n    - --effort\n    - high\n"
-                        + "    - --settings\n    - " + home.resolve("state/pipeline/settings.json") + "\n");
-        JsonNode pipelineGuard = JSON.readTree(Files.readString(home.resolve("state/pipeline/settings.json"))).path("hooks").path("PreToolUse").get(0);
-        assertThat(pipelineGuard.path("matcher").asString()).isEqualTo("Bash|Monitor|Read");
-        assertThat(pipelineGuard.path("hooks").get(0).path("command").asString()).isEqualTo("EDI_HOME='" + home + "' edi hook pre-tool-use");
         assertThat(done.output()).contains("native-worker#1", "done, the worker's words: \"the stub worker finished\"");
         assertThat(fleet).contains("\"worker\":\"native-worker#1\"", "\"model\":\"claude-sonnet-5-5\",\"effort\":\"high\"",
                 "\"context\":{\"percentage\":84,\"high\":true}", "❯");
@@ -636,12 +623,6 @@ class NativeSmokeIT {
 
     private static Path claudeLogin() throws IOException {
         return Files.createDirectories(home.resolve("claude-config"));
-    }
-
-    private static Path pipelineHome() throws IOException {
-        Path pipelineHome = Files.createDirectories(home.resolve("no-mistakes"));
-        Files.writeString(pipelineHome.resolve("config.yaml"), "agent: auto\n");
-        return pipelineHome;
     }
 
     private static String signInLinkHandedToTheBrowser() throws Exception {

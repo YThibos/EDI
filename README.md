@@ -39,7 +39,6 @@ EDI runs on Linux and is developed on WSL2 Ubuntu.
   The optional workers' service starts `/usr/bin/tmux`, so it needs tmux installed system-wide, for example from the `tmux` package, version 3.2 or later.
 - [Claude Code](https://github.com/anthropics/claude-code), signed in.
 - The GitHub command `gh`, or the GitLab command `glab`, logged in to each account a project's forge names.
-- [no-mistakes](https://github.com/kunchenguid/no-mistakes), the validation pipeline that opens a ship's draft.
 - Optionally, [lavish-axi](https://github.com/kunchenguid/lavish-axi) for research boards, and on WSL, Windows PowerShell for notifications and the Outlook calendar.
 
 [Tools EDI drives](docs/tooling.md) says what each tool is used for and on which version it was verified.
@@ -56,7 +55,8 @@ ops/install.sh
 
 `mise trust` is needed once per clone: the pinned GraalVM sets `JAVA_HOME`, which mise does only for a configuration it trusts.
 
-`ops/install.sh` refuses to run until mise is installed; it installs the pinned tools the machine lacks, builds the native executables and runs every test with that toolchain, installs `edi`, `edi-core`, the speech program `edi-speech` with its libraries in `~/.local/bin/lib` and the `helloedi` launcher in `~/.local/bin`, and links the skills into the EDI home at `~/.edi`.
+`ops/install.sh` installs the native executables CI built and tested for the commit when `gh` is signed in and the commit has a green CI run; otherwise it says why and refuses to run until mise is installed, installs the pinned tools the machine lacks, builds the native executables and runs every test with that toolchain.
+Either way it installs `edi`, `edi-core`, the speech program `edi-speech` with its libraries in `~/.local/bin/lib` and the `helloedi` launcher in `~/.local/bin`, and links the skills into the EDI home at `~/.edi`.
 It also offers, in one root step it names before you confirm it, the worker user `edi-worker`, the group `edi-work`, the directory `/var/lib/edi-work` for the isolated copies and the workers' service ([configuration](docs/configuration.md#the-worker-user)), and records the commit it built last.
 Make sure `~/.local/bin` is on the `PATH`.
 
@@ -80,7 +80,7 @@ edi speech sample          # speak a fixed sample sentence while speech is on, a
 edi speech show            # whether speech is on, how it sounds, its state: off, idle, speaking or error with its cause, and why the last replies were not read aloud
 edi speech check           # which speech files are ready, missing or damaged, and whether the PulseAudio client is installed
 edi down                   # stop the core when no worker runs
-edi update                 # pull the repository, build, test and install it, restart the core, re-read the anchor
+edi update                 # pull the repository, install CI's build of it or build and test it here, restart the core, re-read the anchor
 ```
 
 Each new primary session opens the console's sitrep page in the browser, signed in; `console.openSitrepAtSessionStart: false` in the machine profile and `edi up --no-board` switch that off.
@@ -165,7 +165,6 @@ EDI stands on the ideas and the work of others.
 
 - [Claude Code](https://github.com/anthropics/claude-code), for the primary session and every worker.
 - [mise](https://mise.jdx.dev), which starts the workers of a project whose clone it trusts on the toolchain their copy pins.
-- [no-mistakes](https://github.com/kunchenguid/no-mistakes), the validation pipeline every ship runs before its draft opens.
 - [Lavish](https://github.com/kunchenguid/lavish-axi), the research boards scouts share with the captain.
 - [gh-axi](https://github.com/kunchenguid/gh-axi), which the upkeep skill reads the open Renovate pull requests with.
 - [git](https://git-scm.com), [tmux](https://github.com/tmux/tmux), the [GitHub CLI](https://cli.github.com) and the GitLab CLI `glab`.

@@ -52,14 +52,14 @@ public class RecountTaskCosts {
     }
 
     private Optional<Recount> recounted(TaskCost cost) {
-        return spentByThePipelineOn(cost)
+        return Optional.of(spentByThePipelineOn(cost))
                 .filter(RecountTaskCosts::stillHeldByThePipeline)
                 .map(cost::withPipelineSpend)
                 .filter(recount -> !recount.equals(cost))
                 .map(recount -> new Recount(cost, recount));
     }
 
-    private Optional<TokenUsage> spentByThePipelineOn(TaskCost cost) {
+    private TokenUsage spentByThePipelineOn(TaskCost cost) {
         Workplace workplace = transaction.execute(_ -> context.of(cost.task()));
         return readings.tokensSpentOn(workplace);
     }

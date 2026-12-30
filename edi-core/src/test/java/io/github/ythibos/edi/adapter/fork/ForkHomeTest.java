@@ -74,7 +74,7 @@ class ForkHomeTest {
 
                 - harbour [local-only] - base origin/master; the harbour app on an internal forge (added 2026-07-07)
                 - ledger [local-only] - captain-owned copy; base main; a database tool (added 2026-07-10)
-                - drafts [no-mistakes] - no base named here (added 2026-07-30)
+                - drafts [pipeline] - no base named here (added 2026-07-30)
                 Local-only flow: not a project line.
                 - two words [local-only] - base origin/main
                 """);

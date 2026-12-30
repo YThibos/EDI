@@ -60,7 +60,7 @@ class HookControllerTest {
     @BeforeEach
     void openAFleet() throws IOException {
         home = WorkerFixtures.homeWithProjects(directory);
-        WorkerFixtures.harnessWith(home, "validation: edi").queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         note = new RecordingNote();
         speech = new AnswerWitness();
         afterTheAnswer = new AfterTheAnswer();

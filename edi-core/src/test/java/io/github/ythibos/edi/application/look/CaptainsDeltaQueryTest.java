@@ -35,7 +35,7 @@ class CaptainsDeltaQueryTest {
 
     @BeforeEach
     void prepareAHomeWithALamp() throws IOException {
-        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queued("choose-lamp", TaskKind.CAPTAIN, "harness", null),
                 WorkerFixtures.queued("survey-lamps", TaskKind.SCOUT, "harness", null)));
     }

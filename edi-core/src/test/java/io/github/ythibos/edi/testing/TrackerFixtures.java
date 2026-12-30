@@ -18,12 +18,15 @@ public final class TrackerFixtures {
     public static final String REGISTRY = """
             projects:
               - name: service
+                validation: edi
                 tracker: { kind: jira, projectKey: SVC }
                 base: main
               - name: harness
+                validation: edi
                 tracker: { kind: edi, projectKey: HRN }
                 base: main
               - name: garden
+                validation: edi
                 base: main
             """;
 

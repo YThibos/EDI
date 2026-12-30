@@ -230,6 +230,7 @@ class StoryPushAfterMergeTest {
         home.registering("""
                 projects:
                   - name: harness
+                    validation: edi
                     tracker: %s
                     forge: { kind: github, path: example-owner/harness, account: example-owner }
                     base: main
@@ -237,6 +238,7 @@ class StoryPushAfterMergeTest {
                     verify: "true"
                     %s
                   - name: EDI
+                    validation: edi
                     tracker: { kind: edi, projectKey: EDI }
                     forge: { kind: github, path: example-owner/EDI, account: example-owner }
                     base: main

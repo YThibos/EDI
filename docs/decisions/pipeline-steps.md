@@ -1,47 +1,42 @@
-# Every pipeline run skips the rebase step, and the CI step on a project whose CI does not run, and the worker merges the base in itself
+# The validation never rewrites the worker's commits, the worker merges the base in itself, and a project whose CI does not run waits on no check
 
 **Kind:** Design
 
 ## Context
 
-The validation pipeline (no-mistakes) rebases the branch onto its base in its `rebase` step, rewriting the worker's commits.
-A run that fails after its own rebase leaves the gate on the commit from before the rebase, so the pipeline refuses every later run on that branch as work at risk of being lost; on 27/10/2026 two ships were stuck that way at once.
-No-mistakes 1.84.0 has no setting that makes it merge instead of rebase, but `axi run --skip` takes a comma-separated list of steps to leave out of the run ([docs/verification/no-mistakes.md](../verification/no-mistakes.md)).
-Its `ci` step waits for the forge's CI, and its monitor rebases the branch onto the base when the base moves into a conflict with it ([docs/verification/no-mistakes.md](../verification/no-mistakes.md)); on a project whose CI does not run, it only ever waits.
+Rebasing a branch onto its base rewrites the worker's commits, and a validation that fails after its own rebase leaves the branch where the next validation refuses it as work at risk of being lost; on 27/10/2026 two ships were stuck that way at once.
+A validation that waits for the forge's CI on a project whose CI does not run only ever waits.
 
 ## Decision
 
-`ProjectEntry.skippedPipelineSteps` is the one place that decides which `PipelineStep`s a project's pipeline runs leave out: always `rebase`, and `ci` as well when the project's registry entry says `ciRuns: false`.
-A ship's brief gives the pipeline call with `--skip` and that list (`BriefSections.delivery`), so every run a worker starts skips them.
-The brief tells the worker to fetch before each run and, when the branch is behind `origin/<base>`, to merge it in with `git merge --no-ff` and a message that starts with the work key, and never to rebase.
+EDI's validation never rebases and never commits: its `BaseSync` stage only checks that the head holds `origin/<target>`, and a head behind it fails the stage and gets the worker one steer to merge the target in ([validation-fix-loop](validation-fix-loop.md)).
+The brief tells the worker to fetch before each validation and, when the branch is behind `origin/<base>`, to merge it in with `git merge --no-ff` and a message that starts with the work key, and never to rebase (`BriefSections`).
 The hard rules forbid merging into a base branch, not merging the base into the worker's own branch.
-A project whose validation is EDI's runs no pipeline call at all, and EDI marks its requests ready itself ([validations](validations.md), [validation-checks](validation-checks.md)).
-On a project whose CI does not run, the brief has the worker mark the merge request ready for review once the pipeline passes, and its definition of done takes the local verification as the evidence instead of green CI: the project's verify command, or the JVM build and its tests when none is registered, plus the local native build when the change can reach the native image, reported in the task's report.
-A brief for a project whose CI runs keeps waiting for green checks.
-A run that skips its `ci` step ends completed once its last local step passes, and EDI reads its request as ready for review once the worker's done is accepted ([fleet-snapshot](fleet-snapshot.md)).
+A project's registry entry says `ciRuns: false` when its forge's CI does not run: Verify then runs the verify command and the local native quick build in place of the quick checks ([validations](validations.md)), and the Checks stage reads no check before EDI marks the request ready ([validation-checks](validation-checks.md)).
+On such a project Verify's run of the verify command and the native build is the evidence of done in place of green CI (`VerifyPlan`), and the brief has the worker run the local native build only when the change can reach the native image.
+On a project whose CI runs, Verify runs the quick checks and the Checks stage waits for green checks at the head EDI published.
 
 ## Why
 
-A merge commit adds to the worker's history instead of rewriting it, so a failed run leaves nothing the next run would refuse, and the captain asked for merges over rebases.
-Deciding the list from the registry keeps a project with working CI waiting on its checks, while a project whose CI never runs no longer has a run that waits on nothing and rebases behind the worker's back.
+A merge commit adds to the worker's history instead of rewriting it, so a failed validation leaves nothing the next one would refuse, and the captain asked for merges over rebases.
+Deciding the evidence from the registry keeps a project with working CI waiting on its checks, while a project whose CI never runs has no validation that waits on nothing.
 
 ## Alternatives rejected
 
-- A setting in the pipeline's configuration - 1.84.0 has none for the rebase strategy or for skipping steps.
-- Letting the pipeline rebase and recovering the gate after a failed run - every stuck run would need someone to clear it by hand.
-- Running the pipeline's steps from EDI's own code flow - the lasting answer, left to a research task; this change is the shortcut until then.
+- Letting the validation rebase and recovering the branch after a failed run - every stuck run would need someone to clear it by hand.
+- Merging the base in for the worker - the merge is part of the worker's change and goes through its own review; BaseSync only checks it.
+- Waiting on checks a project's CI never runs - the request would never become ready.
 
 ## Consequences
 
-- Good: a failed run no longer strands a branch, and on a project whose CI does not run the worker's commits reach the merge request as the worker wrote them.
-- Bad: on a project whose CI runs, the `ci` step still rebases the branch when the base moves into a conflict with it.
-- Bad: the pipeline's review and tests run on the branch as the worker last merged it, so a base that moves during the run is not part of what they checked.
-- Bad: a project whose CI starts running again needs `ciRuns: false` removed from its entry, or its runs keep skipping the wait for checks.
+- Good: no validation strands a branch, and the worker's commits reach the merge request as the worker wrote them.
+- Bad: a validation checks the branch as the worker last merged it, so a base that moves during it is caught only by the next BaseSync or a followed merge's steer.
+- Bad: a project whose CI starts running again needs `ciRuns: false` removed from its entry, or its validations keep reading no check.
 - Bad: on a project whose CI does not run, nothing builds the full optimised native image before the merge; the local quick build is the only native evidence.
 
 ## When to revisit
 
-When EDI drives the validation steps in its own code flow, as BaseSync does for a project EDI validates of record ([validation-fix-loop](validation-fix-loop.md)), or the pipeline gains a merge strategy for its base.
+When a project's validation needs the base merged in for it, or when a project whose CI does not run needs a full native build before the merge.
 
 ## How we got here
 
@@ -50,3 +45,4 @@ When EDI drives the validation steps in its own code flow, as BaseSync does for 
 - 02/12/2026: for a project EDI validates of record, BaseSync now checks in EDI's own code flow that the head holds its target and steers the worker to merge it in, which meets part of this record's trigger to revisit ([validation-fix-loop](validation-fix-loop.md), EDI-146).
 - 07/12/2026: EDI's own Checks stage reads a published request's checks in the delivery round and marks it ready, with no monitor and no rebase, which meets more of this record's trigger to revisit for a project EDI validates of record ([validation-checks](validation-checks.md), EDI-148).
 - 07/12/2026: a project whose validation is EDI's gets no pipeline call, so none of its runs skips anything ([validations](validations.md), EDI-149).
+- 29/12/2026: no-mistakes was removed, so no run skips a step any more: `PipelineStep` and the skip list went, and BaseSync, Verify and the Checks stage carry what the skipped steps stood for (EDI-350).

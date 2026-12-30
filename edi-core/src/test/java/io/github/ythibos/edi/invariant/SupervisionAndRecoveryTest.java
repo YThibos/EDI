@@ -327,7 +327,7 @@ class SupervisionAndRecoveryTest {
         @Test
         @DisplayName("AT-26 a worker whose last status is working but whose tmux server identity changed is reported dead")
         void aChangedServerIdentityMeansDead() throws IOException {
-            TestHome home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+            TestHome home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
             Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
             home.workerHooks().sessionStarted(worker.id(), worker.session(), null);
             home.workerHooks().promptSubmitted(worker.id(), "Fit the lamp.", null);
@@ -351,7 +351,7 @@ class SupervisionAndRecoveryTest {
         @Test
         @DisplayName("AT-27 an unacknowledged message raises a 'steer not received' event after the timeout")
         void anUnacknowledgedSteerRaisesAnEvent() throws IOException {
-            TestHome home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+            TestHome home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
             Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
             home.workerHooks().stopping(worker.id());
             home.runtime().showing(PaneState.DIALOG_PERMISSION);

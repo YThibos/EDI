@@ -10,6 +10,8 @@ import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.git.Git;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.application.worker.WorkerContext;
+import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.ShadowValidation;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 
@@ -46,7 +48,18 @@ public class PinnedWorktrees {
         }
     }
 
+    public synchronized void discardTheShadow(ShadowValidation shadow) {
+        Path worktree = home.pinnedWorktreeOf(shadow.id());
+        if (Files.isDirectory(worktree)) {
+            git.discardWorktree(cloneOf(shadow.task()), worktree);
+        }
+    }
+
     public Path cloneOf(Validation validation) {
-        return transaction.execute(_ -> context.of(validation.task())).project().projectClone();
+        return cloneOf(validation.task());
+    }
+
+    private Path cloneOf(TaskId task) {
+        return transaction.execute(_ -> context.of(task)).project().projectClone();
     }
 }

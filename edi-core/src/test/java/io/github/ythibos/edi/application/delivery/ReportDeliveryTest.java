@@ -101,7 +101,7 @@ class ReportDeliveryTest {
         assertThat(Files.readString(home.workersRoot().taskDirectory(SHELF).resolve("brief.md")))
                 .contains("- Delivery: report", "This work is delivered by its report: commit nothing, push nothing",
                         "the copy holds no commit or change beyond `origin/main`, and then retires the task.")
-                .doesNotContain("no-mistakes axi run");
+                .doesNotContain("edi validate");
         assertThat(home.workersRoot().taskDirectory(SHELF).resolve("intent.md")).doesNotExist();
     }
 

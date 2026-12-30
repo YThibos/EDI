@@ -45,7 +45,7 @@ class SparksTest {
 
     @BeforeEach
     void prepareAHome() throws IOException {
-        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         home.storing(List.of(WorkerFixtures.queued("fit-lamp", TaskKind.SHIP, "harness", null),
                 WorkerFixtures.queued("fit-door", TaskKind.SHIP, "harness", null)));
     }

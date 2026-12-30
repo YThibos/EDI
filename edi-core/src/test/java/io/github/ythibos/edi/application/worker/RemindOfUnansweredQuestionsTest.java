@@ -37,7 +37,7 @@ class RemindOfUnansweredQuestionsTest {
 
     @BeforeEach
     void askAQuestion() throws IOException {
-        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         lamp = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
         home.recordStatus().report(lamp.id(), StatusState.NEEDS_DECISION, SOCKET, null, "Which socket does the lamp take?");
     }

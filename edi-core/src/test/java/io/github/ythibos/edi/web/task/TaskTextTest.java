@@ -33,9 +33,9 @@ import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.task.TaskState;
 import io.github.ythibos.edi.domain.task.Wait;
 import io.github.ythibos.edi.domain.task.WorkedTime;
-import io.github.ythibos.edi.domain.validation.PipelineRun;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 import io.github.ythibos.edi.web.PresenterFixtures;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 
 class TaskTextTest {
 
@@ -84,18 +84,18 @@ class TaskTextTest {
     }
 
     @Test
-    void showsAShipsDraftItsPipelineRunItsCostAndItsWorkedTime() {
+    void showsAShipsDraftItsValidationItsCostAndItsWorkedTime() {
         MergeRequestAddress address = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 7);
         Delivery draft = Delivery.of(PresenterFixtures.lantern().id(),
                 new MergeRequestView(address, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "1111", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null), new BaseBranch("main"), AT);
-        TaskDetail detail = new TaskDetail(PresenterFixtures.lantern(), List.of(), List.of(), draft, new PipelineRun("01RUN", "running", "ci", false, "1111", null, false),
+        TaskDetail detail = new TaskDetail(PresenterFixtures.lantern(), List.of(), List.of(), draft, ValidationFixtures.readingItsChecks(PresenterFixtures.lantern().id(), 1, "1111"),
                 new TaskCost(PresenterFixtures.lantern().id(), null, new TokenUsage(1, 20, 3, 4), null, AT),
                 new WorkedTime(Duration.ofMinutes(139), Duration.ofMinutes(191)), List.of(), List.of());
 
         assertThat(new TaskDetailText(PresenterFixtures.moments(), PresenterFixtures.decisionLines()).text(detail)).contains("""
                 Worked: active 2h19m of 3h11m
                 """, """
-                Pipeline: run 01RUN running at ci
+                Validation 1 is still at work in its Checks stage
                 Draft: https://github.com/example-owner/harness/pull/7 open, a draft (seen 2026-10-15 09:30 UTC)
                 Cost: workers 28 tokens (1 in, 20 cache read, 3 cache write, 4 out); pipeline unknown
                 """);

@@ -130,50 +130,13 @@ class DispatchTaskTest {
     }
 
     @Test
-    void runsThePipelinesAgentOnTheRouteTheRulesGiveItAtEveryLaunch() throws IOException {
+    void briefsEdiValidateAndWritesTheIntentTheValidationIsJudgedAgainst() throws IOException {
         home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3")));
+
         dispatch("fit-lamp", "implementation");
-        assertThat(home.pipeline().agentRoute()).isEqualTo(new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH));
 
-        home.runtime().closeEveryWindow();
-        home.writing("config/dispatch-rules.json", ExampleHome.file("config/dispatch-rules.json")
-                .replace("\"pipeline\": {\n    \"use\": { \"model\": \"claude-opus-5-5\", \"effort\": \"high\" }",
-                        "\"pipeline\": {\n    \"use\": { \"model\": \"claude-sonnet-5-5\", \"effort\": \"medium\" }"));
-        dispatch("fit-lamp", null);
-
-        assertThat(home.pipeline().agentRoute()).isEqualTo(new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.MEDIUM));
-    }
-
-    @Test
-    void keysNoCommitsOfTheExternalPipelineAndBriefsEdiValidateOnAProjectWhoseValidationIsEdis() throws IOException {
-        WorkerFixtures.harnessOnTheForgeAt(home, "github.com", "validation: edi");
-        home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3")));
-        dispatch("fit-lamp", "implementation");
-        home.runtime().closeEveryWindow();
-        FixtureRepository.at(home.home().root().resolve("projects/harness")).run("remote", "set-url", "origin", "git@github.com:example-owner/harness.git");
-
-        dispatch("fit-lamp", null);
-
-        assertThat(home.pipeline().keyedRemotes()).isEmpty();
-        assertThat(Files.readString(home.home().root().resolve("data/tasks/fit-lamp/brief.md"))).contains("```sh\nedi validate\n```")
-                .doesNotContain("no-mistakes axi run");
+        assertThat(Files.readString(home.home().root().resolve("data/tasks/fit-lamp/brief.md"))).contains("```sh\nedi validate\n```");
         assertThat(home.home().root().resolve("data/tasks/fit-lamp/intent.md")).as("the intent the validation is judged against").isRegularFile();
-    }
-
-    @Test
-    void keysThePipelinesCommitsForTheRemoteItsForgeServesWhenAShipDeliversThroughIt() throws IOException {
-        home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queued("map-caves", TaskKind.SCOUT, "harness", "HRN-4")));
-        dispatch("fit-lamp", "implementation");
-        dispatch("map-caves", "research");
-        assertThat(home.pipeline().keyedRemotes()).as("an origin no forge serves").isEmpty();
-
-        home.runtime().closeEveryWindow();
-        FixtureRepository.at(home.home().root().resolve("projects/harness")).run("remote", "set-url", "origin", "git@github.com:example-owner/harness.git");
-        dispatch("map-caves", null);
-        home.runtime().closeEveryWindow();
-        dispatch("fit-lamp", null);
-
-        assertThat(home.pipeline().keyedRemotes()).containsExactly("git@github.com:example-owner/harness.git");
     }
 
     @Test

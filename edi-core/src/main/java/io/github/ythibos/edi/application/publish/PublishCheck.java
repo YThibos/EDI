@@ -101,6 +101,10 @@ public class PublishCheck {
     }
 
     private DenyList denyList() {
+        return denyListIn(home);
+    }
+
+    static DenyList denyListIn(EdiHome home) {
         try {
             return DenyList.parse(Files.readString(home.publishDenyList()));
         } catch (NoSuchFileException absent) {

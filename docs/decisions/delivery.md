@@ -14,9 +14,9 @@ A busy worker receives a steer only when its turn ends ([steering](steering.md))
 ## Decision
 
 A project's delivery mode is `draft-review`, `local-branch`, `local-apply` or `report`, and a task may carry its own; the registry refuses `local-apply` and `report` as defaults, so both are asked for per task (`DeliveryMode.registryDefault`).
-For `draft-review`, the worker runs the validation pipeline with the intent EDI wrote ([worker-brief](worker-brief.md)); the pipeline pushes the branch and opens the request as a draft, the worker marks it ready for review once its checks are green, or once the pipeline passes on a project whose CI does not run, where the local verification is the evidence ([pipeline-steps](pipeline-steps.md)), and the captain merges; on a project whose validation is EDI's, EDI marks it ready instead and the worker leaves it a draft ([validation-checks](validation-checks.md)).
+For `draft-review`, the worker runs `edi validate` against the intent EDI wrote ([worker-brief](worker-brief.md)); EDI's validation pushes the validated head and opens the request as a draft ([validation-publish](validation-publish.md)), marks it ready for review once its checks pass, or once Verify and Publish pass on a project whose CI does not run ([validation-checks](validation-checks.md)), the worker leaves the request to EDI, and the captain merges.
 `RecordStatus` asks `DoneClaims` before it records any `done`; `DoneClaims` gathers what the done claims and the guard on the move to DELIVERED names every gap ([task-lifecycle](task-lifecycle.md)).
-For a scout as for a ship, the done is refused while the task's inbox holds a message the worker has not acknowledged, naming every such message's number and how to acknowledge it, while the copy holds an uncommitted path, and while the task's run of record is still at work, the no-mistakes run read afresh at the done, or on a project whose validation is EDI's its latest validation of record ([task-lifecycle](task-lifecycle.md)); a run that only watches checks the pipeline has seen pass is not at work.
+For a scout as for a ship, the done is refused while the task's inbox holds a message the worker has not acknowledged, naming every such message's number and how to acknowledge it, while the copy holds an uncommitted path, and while the task's run of record, its latest validation of record, is still at work ([task-lifecycle](task-lifecycle.md)).
 For a ship it then checks that the branch adds no `-SNAPSHOT` word to any `pom.xml` line since `origin/<base>`, other than a module's parent reference to its own reactor's version ([publish-guard](publish-guard.md)) (`SnapshotVersions`), and for `draft-review` the open request from the task's branch, or else the latest merged one, comes from that branch, targets the base and shows the copy's head; it may be a draft, ready or merged, and a request closed without a merge, and an open one the forge shows conflicting with its target or with a check failing on its head, are gaps (`MergeRequestView.gapsAsTheHandOverOf`).
 For `report` the task directory holds `report.md` (`Workplace.report`) and the copy holds no change, which `LandedWorkCheck` decides as it does for cleanup: nothing uncommitted, no nested repository and no commit beyond what `origin/<base>` holds.
 For `draft-review` the task directory also holds `report.md` with a `## After the merge` section, which lists one numbered step per line or is the single line `Nothing.`; a done without that section is refused naming the heading, as a done without its request is (`DeliveryNote`, [merge-following](merge-following.md)).
@@ -32,15 +32,15 @@ These claims are checked when the done is reported, and for a mechanical task th
 `DeliverAcceptedWork` then delivers by mode, and for `report` runs `CleanUpTask` at once, since the report is the whole delivery and nothing waits for the captain.
 `local-branch` fetches the branch into the captain's checkout from the project's clone, which has fetched it from the copy ([isolated-copies](isolated-copies.md)), which moves one ref forward or is refused, and records `BranchDeliveredToCaptain` only when the checkout's branch holds the copy's head (`CaptainCheckouts`).
 `local-apply` merges the base and the branch in memory with `git merge-tree`, writes the diff from the base to the result as `change.patch`, and applies it with `git apply` only when it touches no file with uncommitted work and deletes, renames or changes the mode of nothing; otherwise it records `ChangeNotApplied` with the patch's path.
-On a project that EDI validates, a validation of record's Publish stage pushes the validated head and opens or updates the request ([validation-publish](validation-publish.md)), and once the Publish stage of the task's latest validation of record passed, the done's delivered head is the head it published.
-When the pipeline could not open the request, or a validation did not publish, `edi deliver <task>` does it behind the same guards: the push checks of `PublishCheck.checkPush` ([publish-guard](publish-guard.md)), a draft only, the key and title as its title, a body without agent attribution (`DraftProposal`), and every claim above.
+A validation of record's Publish stage pushes the validated head and opens or updates the request ([validation-publish](validation-publish.md)), and once the Publish stage of the task's latest validation of record passed, the done's delivered head is the head it published.
+When a validation did not publish, `edi deliver <task>` does it behind the same guards: the push checks of `PublishCheck.checkPush` ([publish-guard](publish-guard.md)), a draft only, the key and title as its title, a body without agent attribution (`DraftProposal`), and every claim above.
 The push itself is refused a SNAPSHOT version in any outgoing commit ([publish-guard](publish-guard.md)); the done checks the branch again, since a `local-branch` or `local-apply` delivery is never pushed.
 
 ## Why
 
 The captain keeps the merge, which may deploy, in their own hands, and every delivery is reviewable before it lands.
 The done checks what the captain needs, the work at its head on the forge from the right branch to the right base, whatever order the pipeline, the worker and the captain act in.
-A message that waits unacknowledged, an uncommitted path and a pipeline run still at work may each still change the work after the done, so the done waits for all three, and the refusal sends the worker to its inbox in its own terminal.
+A message that waits unacknowledged, an uncommitted path and a validation still at work may each still change the work after the done, so the done waits for all three, and the refusal sends the worker to its inbox in its own terminal.
 The captain's checkout changes only in the way they asked, and anything that could lose their work waits for their own look at the patch.
 A machine operation is a property of one task, and a project defaulting to `report` would have every code ship refused at its done.
 An operation finishes on what proves it, its report and a copy with nothing in it to lose, instead of staying in flight for want of a merge request.
@@ -76,7 +76,7 @@ Whether a step is truly an act of the captain is a judgement the rule's words le
 
 ## When to revisit
 
-Never for the merge authority; the claims are revisited when the pipeline itself marks requests ready.
+Never for the merge authority; the claims are revisited when a delivery mode other than `draft-review` needs a review before it lands.
 
 ## How we got here
 
@@ -98,5 +98,6 @@ Never for the merge authority; the claims are revisited when the pipeline itself
 - 15/12/2026: steps after the merge pointed elsewhere, were only a path, were no act of the captain or repeated an open step, so the done refuses a step that breaks the rule each step keeps (EDI-395).
 - 21/12/2026: the deliveries of one ticket gather into one box, so a step is refused when it asks the same as an open step of another slice of its ticket, or on an evergreen key another task on that key, which leaves out a dropped task and a task that is no ship, and takes in a task on the plan's own key or on a slice's own key ([captains-list](captains-list.md), EDI-397).
 - 29/12/2026: a local delivery fetches from the project's clone, which reads the copy by fetching (EDI-317).
+- 29/12/2026: with no-mistakes removed, every `draft-review` request is pushed, opened and marked ready by EDI's validation, and a done waits only on the task's latest validation of record (EDI-350).
 - 29/12/2026: 398 of 1,101 review findings said a change did not match what was asked, so every ship's note says what it added beyond the item, each addition naming a decision answered on its task, and a done without that is refused, while the description of a project other than EDI shows each addition without its code (EDI-496).
 - 30/12/2026: a step the captain put back in a ticket round that had ended was open on his list while a later ship of the ticket could list it again, so a done is refused for a step equal to an open step of another ship of its ticket, whichever round that ship belongs to ([merge-following](merge-following.md), EDI-458).

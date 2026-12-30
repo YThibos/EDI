@@ -489,7 +489,7 @@ class ApiTest {
         assertThat(shown.statusCode()).isEqualTo(200);
         assertThat(shown.body()).startsWith("api-show#1, implementation, on claude-sonnet-5-5 at high\nState: starting since ")
                 .contains("needs-decision (lamp-colour)\n  the worker's words: \"Brass or copper?\n  The brass one is heavier.\"\n",
-                        "Open question lamp-colour: it waits on the primary since ", "Steers (0)\nPipeline: no run yet.\n");
+                        "Open question lamp-colour: it waits on the primary since ", "Steers (0)\nNo validation has run yet.\n");
         assertRefusal(get("/api/tasks/api-never-dispatched/worker", TEXT), 404, "No task is called api-never-dispatched.");
     }
 
@@ -557,7 +557,8 @@ class ApiTest {
     void letsThePrimaryChangeTheIsolatedCopyOfATaskItTookOnTheCaptainsWordUntilTheSessionEnds() throws Exception {
         FixtureRepository.initialise(Files.createDirectories(home.resolve("upstream/garden"))).write("README.md", "Garden.\n").commit("Start the garden")
                 .clonedInto(home.resolve("projects/garden"));
-        post("/api/tasks", "{\"id\":\"api-latch\",\"kind\":\"ship\",\"projects\":[\"garden\"],\"title\":\"Fit the latch\",\"key\":\"EDI-12\",\"base\":\"main\"}",
+        post("/api/tasks", "{\"id\":\"api-latch\",\"kind\":\"ship\",\"projects\":[\"garden\"],\"title\":\"Fit the latch\",\"key\":\"EDI-12\",\"base\":\"main\","
+                + "\"delivery\":\"local-branch\"}",
                 TEXT);
         Path copy = home.resolve("workers/copies/garden/api-latch");
         String edit = "{\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"" + copy.resolve("latch.txt") + "\"},\"cwd\":\"" + copy + "\"}";
@@ -572,7 +573,6 @@ class ApiTest {
         HttpResponse<String> taken = takeInSession(primary, "api-latch");
         HttpResponse<String> onTheWord = primaryHook(primary, "pre-tool-use", edit);
         HttpResponse<String> inTheClone = primaryHook(primary, "pre-tool-use", cloneEdit);
-        HttpResponse<String> finishedEarly = send(inSession(primary, "/api/tasks/api-latch/finish", TEXT).POST(BodyPublishers.noBody()));
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
         UUID next = UUID.randomUUID();
         primaryHook(next, "session-start", "{}");
@@ -589,7 +589,6 @@ class ApiTest {
                 + " on feature/EDI-12;").contains("edi task finish api-latch");
         assertThat(onTheWord.statusCode()).isEqualTo(204);
         assertThat(inTheClone.body()).contains("\"permissionDecision\":\"deny\"", "a change to the project garden");
-        assertThat(finishedEarly.statusCode()).isEqualTo(409);
         assertThat(inTheNextSession.body()).contains("\"permissionDecision\":\"deny\"", "guard.primary-project-change");
     }
 

@@ -99,7 +99,7 @@ class TurnedAwayCallersTest {
     void letsTheTokenOfAReviewerAndOfAnEndToEndSessionReachOnlyItsHooksAndItsReport(ReviewerKind kind) throws IOException, ServletException {
         TestHome fleet = WorkerFixtures.homeWithProjects(directory.resolve("fleet"));
         fleet.buildingWith(new RecordingProjectBuild(fleet.clock()));
-        WorkerFixtures.harnessWith(fleet, "validation: edi", "endToEnd: true").queueingValidationsByHand();
+        WorkerFixtures.harnessWith(fleet, "endToEnd: true").queueingValidationsByHand();
         Worker worker = WorkerFixtures.dispatchedShip(fleet, "fit-lamp", "HRN-3");
         FixtureRepository.at(fleet.workersRoot().copyOf(new ProjectName("harness"), worker.id().task())).write("lamp.txt", "brass\n")
                 .commit("HRN-3 Fit the lamp");

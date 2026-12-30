@@ -35,9 +35,9 @@ import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.validation.FindingAction;
-import io.github.ythibos.edi.domain.validation.PipelineRun;
 import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.StageState;
+import io.github.ythibos.edi.domain.validation.ShadowValidation;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -69,7 +69,7 @@ class ChecksStageTest {
         home = WorkerFixtures.homeWithProjects(directory);
         home.buildingWith(new RecordingProjectBuild(home.clock()));
         forge = StandInGitServer.serving(directory.resolve("upstream/harness"), "example-owner/harness");
-        projectValidatedBy("edi");
+        projectOnTheStandInForge();
         FixtureRepository.at(home.registry().entryOf(HARNESS).projectClone()).run("remote", "set-url", "--push", "origin", forge.url());
         worker = WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
     }
@@ -212,7 +212,7 @@ class ChecksStageTest {
 
     @Test
     void marksTheRequestReadyAfterVerifyAndPublishWithoutReadingAnyCheckWhereTheProjectsCiDoesNotRun() throws IOException {
-        projectValidatedBy("edi", "ciRuns: false");
+        projectOnTheStandInForge("ciRuns: false");
         Validation validation = published();
         MergeRequestAddress request = requestAddress();
         home.forge().showsTheChecksOf(request, HeadChecks.FAILED);
@@ -227,25 +227,25 @@ class ChecksStageTest {
     }
 
     @Test
-    void readsTheChecksInShadowWithoutMarkingTheRequestReadyOrTellingTheWorker() throws IOException {
-        projectValidatedBy("shadow");
+    void leavesTheChecksOfAShadowValidationInTheStoreUnreadAndTheRequestAsItIs() throws IOException {
+        projectOnTheStandInForge();
         String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         MergeRequestView request = home.forge().opensADraft(registeredForge(home), BRANCH, new BaseBranch("main"), head);
-        home.pipeline().runs(BRANCH, new PipelineRun("RUN-1", "running", "review", false, head, null, false));
-        home.observePipelines().observe();
+        Validation started = home.startValidation().validateTheCopyOf(LAMP, Actor.CORE);
         home.verifyTheQueuedValidations();
         reviewedWithoutFindings();
         home.publishStage().publishTheValidatedHeads();
+        home.leaveInShadow(started);
+        int toldBeforeTheChecks = home.inbox().allOf(LAMP).size();
         home.forge().showsTheChecksOf(request.address(), HeadChecks.FAILED);
         home.forge().showsTheMergeabilityOf(request.address(), Mergeability.MERGEABLE);
 
         deliveryRound(home);
 
-        Validation shadow = home.validations().latestOf(LAMP).orElseThrow();
-        assertThat(shadow.outcome()).isEqualTo(ValidationOutcome.FAILED);
-        assertThat(shadow.checks().findings()).singleElement().satisfies(finding -> assertThat(finding.description()).startsWith("The checks of"));
+        assertThat(home.validations().inShadowOf(LAMP)).extracting(ShadowValidation::outcomeInWords).containsExactly("abandoned");
+        assertThat(home.validations().latestOf(LAMP)).isEmpty();
         assertThat(home.forge().markedReady()).isEmpty();
-        assertThat(home.inbox().allOf(LAMP)).isEmpty();
+        assertThat(home.inbox().allOf(LAMP)).hasSize(toldBeforeTheChecks);
     }
 
     @Test
@@ -286,11 +286,10 @@ class ChecksStageTest {
         assertThat(home.forge().markedReady()).isEmpty();
     }
 
-    private void projectValidatedBy(String validation, String... settings) throws IOException {
-        String[] all = new String[settings.length + 2];
-        all[0] = "validation: " + validation;
-        all[1] = "quickChecks: " + QUICK_CHECKS;
-        System.arraycopy(settings, 0, all, 2, settings.length);
+    private void projectOnTheStandInForge(String... settings) throws IOException {
+        String[] all = new String[settings.length + 1];
+        all[0] = "quickChecks: " + QUICK_CHECKS;
+        System.arraycopy(settings, 0, all, 1, settings.length);
         WorkerFixtures.harnessOnTheForgeAt(home, forge.host(), all).queueingValidationsByHand();
     }
 

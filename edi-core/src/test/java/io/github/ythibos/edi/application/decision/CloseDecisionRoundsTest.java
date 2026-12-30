@@ -46,7 +46,7 @@ class CloseDecisionRoundsTest {
 
     @BeforeEach
     void putFourShipsInFlight() throws IOException {
-        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         home.storing(List.of(
                 WorkerFixtures.queuedShip(FIT_LAMP.value(), "harness", "HRN-1"),
                 WorkerFixtures.queuedShip(PAINT_TOWER.value(), "harness", "HRN-2"),
