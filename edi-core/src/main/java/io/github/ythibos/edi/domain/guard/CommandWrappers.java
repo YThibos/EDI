@@ -11,18 +11,20 @@ final class CommandWrappers {
 
     private static final Set<String> KEYWORDS = Set.of(
             "if", "then", "else", "elif", "fi", "do", "done", "while", "until", "for", "select",
-            "case", "esac", "function", "coproc", "!", "{", "}", "[[", "]]");
+            "case", "esac", "function", "coproc", "!", "{", "}", "]]");
     private static final Set<String> SHELLS = Set.of("sh", "bash", "zsh", "dash", "ksh", "ash", "mksh");
-    private static final Set<String> PLAIN_WRAPPERS = Set.of("nohup", "builtin", "unbuffer", "chronic", "setsid", "exec");
+    private static final Set<String> PLAIN_WRAPPERS = Set.of("nohup", "builtin", "unbuffer", "chronic", "setsid", "exec", "noglob",
+            "nocorrect");
+    private static final Set<String> OTHER_WRAPPERS = Set.of("sudo", "doas", "env", "timeout", "nice", "ionice", "stdbuf", "time", "command",
+            "xargs", "watch", "eval", "find");
     private static final Set<String> SUDO_VALUES = Set.of("-u", "-g", "-h", "-p", "-C", "-D", "-r", "-t", "-U", "-T", "-R");
-    private static final Set<String> ENV_VALUES = Set.of("-u", "-C", "--unset", "--chdir");
     private static final Set<String> TIMEOUT_VALUES = Set.of("-s", "-k", "--signal", "--kill-after");
     private static final Set<String> NICE_VALUES = Set.of("-n", "--adjustment");
     private static final Set<String> IONICE_VALUES = Set.of("-c", "-n", "--class", "--classdata");
     private static final Set<String> STDBUF_VALUES = Set.of("-i", "-o", "-e");
     private static final Set<String> TIME_VALUES = Set.of("-f", "-o", "--format", "--output");
     private static final Set<String> XARGS_VALUES = Set.of("-I", "-L", "-n", "-P", "-s", "-d", "-E", "-a",
-            "--replace", "--max-lines", "--max-args", "--max-procs", "--max-chars", "--delimiter", "--eof", "--arg-file");
+            "--max-args", "--max-procs", "--max-chars", "--delimiter", "--arg-file");
     private static final Set<String> WATCH_VALUES = Set.of("-n", "-q", "--interval");
     private static final Set<String> EXECUTING_FIND_ACTIONS = Set.of("-exec", "-execdir", "-ok", "-okdir");
     private static final Set<String> FIND_ACTION_ENDS = Set.of(";", "+");
@@ -35,6 +37,18 @@ final class CommandWrappers {
         return unwrap(words, false, nesting);
     }
 
+    static boolean runsAnotherCommand(String program) {
+        return PLAIN_WRAPPERS.contains(program) || OTHER_WRAPPERS.contains(program) || SHELLS.contains(program);
+    }
+
+    static List<String> xargsOptionsOf(ShellCommand xargs) {
+        return xargs.argumentTexts().subList(0, xargs.argumentTexts().size() - commandRunByXargs(xargs).size());
+    }
+
+    private static List<ShellWord> commandRunByXargs(ShellCommand xargs) {
+        return afterOptions(xargs.arguments(), XARGS_VALUES).stream().filter(word -> !word.redirectionTarget()).toList();
+    }
+
     private static List<ShellCommand> unwrap(List<ShellWord> words, boolean argumentsFromInput, int nesting) {
         int start = firstCommandWord(words);
         List<ShellWord> leading = words.subList(0, start);
@@ -45,8 +59,8 @@ final class CommandWrappers {
         if (start == words.size()) {
             return withoutAProgram(leadingSubstitutions, leadingRedirections, assigned);
         }
-        List<ShellWord> arguments = Stream.concat(words.subList(start + 1, words.size()).stream(), leadingRedirections.stream()).toList();
-        ShellCommand command = new ShellCommand(words.get(start).text(), arguments, argumentsFromInput, assigned);
+        List<ShellWord> arguments = redirectionsLast(words.subList(start + 1, words.size()), leadingRedirections);
+        ShellCommand command = new ShellCommand(words.get(start), arguments, argumentsFromInput, assigned);
         return Stream.concat(leadingSubstitutions.stream(), withWhatItRuns(command, nesting).stream()).toList();
     }
 
@@ -65,12 +79,17 @@ final class CommandWrappers {
         return Stream.concat(leadingSubstitutions.stream(), Stream.of(ShellCommand.withoutAProgram(redirections, assigned))).toList();
     }
 
+    private static List<ShellWord> redirectionsLast(List<ShellWord> words, List<ShellWord> leadingRedirections) {
+        return Stream.of(words.stream().filter(word -> !word.redirectionTarget()), words.stream().filter(ShellWord::redirectionTarget),
+                leadingRedirections.stream()).flatMap(part -> part).toList();
+    }
+
     private static List<ShellCommand> withWhatItRuns(ShellCommand command, int nesting) {
         List<ShellWord> arguments = command.arguments();
         List<ShellCommand> run = new ArrayList<>(List.of(command));
         switch (command.program()) {
             case "sudo", "doas" -> run.addAll(unwrap(afterOptions(arguments, SUDO_VALUES), false, nesting));
-            case "env" -> run.addAll(unwrap(withoutAssignments(afterOptions(arguments, ENV_VALUES)), false, nesting));
+            case "env" -> run.addAll(unwrap(EnvOptions.read(arguments, nesting).command(), false, nesting));
             case "timeout" -> run.addAll(unwrap(afterFirst(afterOptions(arguments, TIMEOUT_VALUES)), false, nesting));
             case "nice" -> run.addAll(unwrap(afterOptions(arguments, NICE_VALUES), false, nesting));
             case "ionice" -> run.addAll(unwrap(afterOptions(arguments, IONICE_VALUES), false, nesting));
@@ -143,23 +162,26 @@ final class CommandWrappers {
             if (option.equals("--")) {
                 break;
             }
-            if (optionsWithValues.contains(option)) {
+            if (takesTheNextWord(option, optionsWithValues)) {
                 index++;
             }
         }
         return arguments.subList(Math.min(index, arguments.size()), arguments.size());
     }
 
-    private static List<ShellWord> afterFirst(List<ShellWord> arguments) {
-        return arguments.isEmpty() ? arguments : arguments.subList(1, arguments.size());
+    private static boolean takesTheNextWord(String option, Set<String> optionsWithValues) {
+        if (option.startsWith("--")) {
+            return optionsWithValues.contains(option);
+        }
+        int firstWithAValue = 1;
+        while (firstWithAValue < option.length() && !optionsWithValues.contains("-" + option.charAt(firstWithAValue))) {
+            firstWithAValue++;
+        }
+        return firstWithAValue == option.length() - 1;
     }
 
-    private static List<ShellWord> withoutAssignments(List<ShellWord> arguments) {
-        int index = 0;
-        while (index < arguments.size() && isAssignment(arguments.get(index).text())) {
-            index++;
-        }
-        return arguments.subList(index, arguments.size());
+    private static List<ShellWord> afterFirst(List<ShellWord> arguments) {
+        return arguments.isEmpty() ? arguments : arguments.subList(1, arguments.size());
     }
 
     private static boolean isOption(ShellWord word) {

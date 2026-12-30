@@ -42,6 +42,7 @@ import io.github.ythibos.edi.domain.OperationalText;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
+import io.github.ythibos.edi.domain.guard.NothingToPublishWith;
 import io.github.ythibos.edi.domain.validation.EndToEndBrief;
 import io.github.ythibos.edi.domain.validation.KeyedFinding;
 import io.github.ythibos.edi.domain.validation.ReviewBrief;
@@ -57,6 +58,7 @@ import io.github.ythibos.edi.domain.worker.WorkerWindow;
 public class ReviewerLaunches {
 
     private static final Logger LOG = LoggerFactory.getLogger(ReviewerLaunches.class);
+    private static final String NO_LOGINS = "no-forge-logins";
     private static final Comparator<AwaitedReviewer> IN_TURN = Comparator
             .<AwaitedReviewer>comparingLong(awaited -> awaited.validation().id().value()).thenComparing(AwaitedReviewer::kind);
 
@@ -151,22 +153,35 @@ public class ReviewerLaunches {
         Login login = machine.claudeLogins().named(project.login());
         runtime.requireReady(login);
         Path worktree = worktrees.pinnedAtTheHeadOf(validation);
-        ReviewRules rules = awaited.runsTheChange() ? ReviewRules.NONE : rulesAtTheHeadOf(project.projectClone(), validation);
-        Path brief = writtenBrief(awaited, awaited.runsTheChange() ? endToEndBrief(validation, project.projectClone())
-                : reviewBrief(validation, worktree, rules));
-        Path stateDirectory = awaited.runsTheChange() ? home.endToEndState(validation.id()) : home.reviewerState(validation.id());
+        ReviewRules rules = rulesFor(awaited, project.projectClone());
+        Path brief = writtenBrief(awaited, briefFor(awaited, project.projectClone(), worktree, rules));
+        Path stateDirectory = stateDirectoryOf(awaited);
         UUID session = UUID.randomUUID();
         return tokens.launchedWithATokenIn(stateDirectory, token -> {
             WorkerWindow window = runtime.launch(launchOf(awaited, session, login, worktree, project, brief, stateDirectory, token));
-            return transaction.execute(_ -> recorded(validation, Reviewer.launched(validation, awaited.kind(), session, login.name(), window,
-                    clock.now(), boot.current(), rules), token));
+            return recorded(validation, Reviewer.launched(validation, awaited.kind(), session, login.name(), window, clock.now(), boot.current(),
+                    rules), token);
         });
+    }
+
+    private ReviewRules rulesFor(AwaitedReviewer awaited, Path clone) {
+        return switch (awaited.kind()) {
+            case READER -> rulesAtTheHeadOf(clone, awaited.validation());
+            case END_TO_END -> ReviewRules.NONE;
+        };
     }
 
     private ReviewRules rulesAtTheHeadOf(Path clone, Validation validation) {
         return git.lastCommitTouching(clone, validation.head(), ReviewRules.FILE)
                 .map(commit -> ReviewRules.read(git.contentAt(clone, validation.head(), ReviewRules.FILE), commit))
                 .orElse(ReviewRules.NONE);
+    }
+
+    private String briefFor(AwaitedReviewer awaited, Path clone, Path worktree, ReviewRules rules) {
+        return switch (awaited.kind()) {
+            case READER -> reviewBrief(awaited.validation(), worktree, rules);
+            case END_TO_END -> endToEndBrief(awaited.validation(), clone);
+        };
     }
 
     private String reviewBrief(Validation validation, Path worktree, ReviewRules rules) {
@@ -199,6 +214,13 @@ public class ReviewerLaunches {
         }
     }
 
+    private Path stateDirectoryOf(AwaitedReviewer awaited) {
+        return switch (awaited.kind()) {
+            case READER -> home.reviewerState(awaited.validation().id());
+            case END_TO_END -> home.endToEndState(awaited.validation().id());
+        };
+    }
+
     private Launch launchOf(AwaitedReviewer awaited, UUID session, Login login, Path worktree, ProjectEntry project, Path brief, Path stateDirectory,
             IssuedToken token) {
         WorkerSettings settings = machine.workers();
@@ -212,10 +234,15 @@ public class ReviewerLaunches {
                 "EDI_HOME", home.root().toString(),
                 "EDI_ROLE", awaited.kind().role(),
                 "EDI_TOKEN_FILE", token.file().toString()));
-        if (awaited.runsTheChange()) {
-            environment.putAll(NothingToPublishWith.environmentIn(stateDirectory));
-        }
+        environment.putAll(whatKeepsFromPublishing(awaited, stateDirectory));
         return environment;
+    }
+
+    private static Map<String, String> whatKeepsFromPublishing(AwaitedReviewer awaited, Path stateDirectory) {
+        return switch (awaited.kind()) {
+            case READER -> Map.of();
+            case END_TO_END -> NothingToPublishWith.environmentWithLoginsIn(stateDirectory.resolve(NO_LOGINS).toString());
+        };
     }
 
     private Route pipelineRoute(WorkerSettings settings) {
@@ -227,15 +254,13 @@ public class ReviewerLaunches {
     }
 
     private Reviewer recorded(Validation validation, Reviewer launched, IssuedToken token) {
-        reviewers.insert(launched, token.digest());
-        events.record(new ReviewerLaunched(validation, launched), Actor.CORE, launched.launchedAt());
+        transaction.executeWithoutResult(_ -> {
+            reviewers.insert(launched, token.digest());
+            events.record(new ReviewerLaunched(validation, launched), Actor.CORE, launched.launchedAt());
+        });
         return launched;
     }
 
     private record AwaitedReviewer(Validation validation, ReviewerKind kind) {
-
-        boolean runsTheChange() {
-            return kind.runsTheChange();
-        }
     }
 }

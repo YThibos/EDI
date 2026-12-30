@@ -68,7 +68,7 @@ public class SuperviseReviewers {
     }
 
     private static String sessionLost(Reviewer reviewer) {
-        return "the " + reviewer.kind().words() + "'s session ended before it reported";
+        return "the " + reviewer.kind().session() + " ended before it reported";
     }
 
     private void resume(Validation validation, Reviewer reviewer) {

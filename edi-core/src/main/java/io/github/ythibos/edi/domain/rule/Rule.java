@@ -20,8 +20,8 @@ public enum Rule {
     CLAUDE_SETTINGS(RuleArea.GUARD, "A worker never writes its copy's Claude Code settings, which hold the hooks that guard it."),
     REVIEWER_READS_ONLY(RuleArea.GUARD, "A reviewer only reads: it writes no file, changes no repository and no forge, and fixes nothing it judges."),
     END_TO_END_PUBLISHES_NOTHING(RuleArea.GUARD, "An end-to-end session runs the change and publishes nothing: no git command but a read, no forge"
-            + " client, no edi command but its report, no tool but its shell and file tools, and no file written outside its worktree and its"
-            + " validation's directory."),
+            + " client, no edi command but its report, no tool but its shell and file tools, no write of its file tools outside its worktree and its"
+            + " validation's directory, and no change to the variables that keep git and the forge logins away."),
     SECRET(RuleArea.GUARD, "Secret files and forge tokens are never read or printed (I-32)."),
     WORKER_IDENTITY(RuleArea.GUARD, "A worker never unsets or reassigns the variables that name it to the core."),
     UNLANDED_BRANCH_DELETION(RuleArea.GUARD, "The branch of a task still queued or in flight is never deleted."),

@@ -46,7 +46,26 @@ class EndToEndCommandsTest {
         "echo $(git push origin HEAD)",
         "env GIT_DIR=/tmp/evil git commit -m x",
         "nohup git push &",
-        "timeout 60 git push"
+        "timeout 60 git push",
+        "timeout >/tmp/out 60 git push",
+        "noglob git push",
+        "env -S 'git push origin HEAD'",
+        "env -S'git push origin HEAD'",
+        "env -vS 'git push' origin HEAD",
+        "env --split-string='git push origin HEAD'",
+        "env --sp 'LANG=C git push'",
+        "env -S 'git\\_push'",
+        "env -S '-u LANG' git push",
+        "env -a lamp git push",
+        "env LANG=C -S 'git push'",
+        "bash -c $'\\x67it push'",
+        "eval $'\\147\\u0069t push'",
+        "echo x | xargs --max-lines git push",
+        "echo x | xargs -0n 1 git push",
+        "echo x | xargs -0n1 git push",
+        "sudo -nu lamps git push",
+        "timeout -vk 5 60 git push",
+        "echo x | xargs --replace git push {}"
     })
     void refusesEveryGitCommandThatIsMoreThanARead(String command) {
         assertRefusedFor("a git command that is more than a read", command);
@@ -62,7 +81,9 @@ class EndToEndCommandsTest {
         "glab-axi mr list",
         "/usr/local/bin/gh auth status",
         "sh -c 'gh pr comment 12 --body done'",
-        "GH_TOKEN=x gh pr merge 12"
+        "env -S 'gh pr create'",
+        "env --split-string='gh pr create' --draft",
+        "eval $'\\x67h pr create'"
     })
     void refusesEveryForgeClient(String command) {
         assertThat(EndToEndCommands.refusalFor(command)).hasValueSatisfying(refusal -> {
@@ -83,7 +104,8 @@ class EndToEndCommandsTest {
         "edi hook pre-tool-use",
         "/opt/edi/bin/edi task list",
         "echo status | xargs edi",
-        "bash -c 'edi merge fit-lamp'"
+        "bash -c 'edi merge fit-lamp'",
+        "env -S 'edi validate'"
     })
     void refusesEveryEdiCommandButItsReport(String command) {
         assertRefusedFor("an edi command other than the report", command);
@@ -96,10 +118,63 @@ class EndToEndCommandsTest {
         "${GIT:-git} push",
         "$(command -v git) push",
         "/usr/bin/gi? push",
-        "/usr/bin/g* push"
+        "/usr/bin/g* push",
+        "/usr/bin/gi[t] push origin HEAD:refs/heads/x",
+        "{git,push,origin,HEAD}",
+        "/usr/bin/{gh,} pr create",
+        "{edi,validate}",
+        "$'\\x67it' push",
+        "$'\\147it' push",
+        "G=xgit; ${G/x/} push",
+        "`command -v git` push",
+        "=git push",
+        "hash -d g=/usr/bin/git; ~g push",
+        "env -S '$TOOL push'",
+        "env -S '{git,push}'",
+        "timeout 60 /usr/bin/gi[t] push",
+        "[[ -f lamp.txt ]] && {git,push}",
+        "echo git push | xargs nohup",
+        "echo push | xargs nohup git",
+        "echo 'git push' | xargs -I% sh -c %",
+        "echo git | xargs -I% % push",
+        "echo git | xargs -rI % % push",
+        "echo git | xargs -n 1 --replace=% % push",
+        "echo git | xargs -I{} {} push"
     })
     void refusesAProgramTheShellNames(String command) {
         assertRefusedFor("a program the shell names", command);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "GIT_ALLOW_PROTOCOL=https ./release.sh",
+        "GIT_ALLOW_PROTOCOL=https",
+        "export GIT_ALLOW_PROTOCOL=https; ./release.sh",
+        "unset GIT_ALLOW_PROTOCOL; ./release.sh",
+        "env -u GIT_ALLOW_PROTOCOL ./release.sh",
+        "env -S '-u GIT_ALLOW_PROTOCOL ./release.sh'",
+        "env GIT_ALLOW_PROTOCOL=https ./release.sh",
+        "for GIT_ALLOW_PROTOCOL in https; do ./release.sh; done",
+        "read -r GIT_ALLOW_PROTOCOL < protocol.txt; ./release.sh",
+        "printf -v GIT_ALLOW_PROTOCOL https; ./release.sh",
+        "printf -vGIT_ALLOW_PROTOCOL https; ./release.sh",
+        "bash -c 'unset GIT_ALLOW_PROTOCOL; ./release.sh'"
+    })
+    void refusesAChangeToWhatKeepsGitFromEveryRemote(String command) {
+        assertRefusedFor("a change to GIT_ALLOW_PROTOCOL", command);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"GH_CONFIG_DIR", "GLAB_CONFIG_DIR", "GH_TOKEN", "GITHUB_TOKEN", "GITLAB_TOKEN", "OAUTH_TOKEN"})
+    void refusesAChangeToWhatKeepsTheForgeLoginsAway(String variable) {
+        assertRefusedFor("a change to " + variable, "env -u " + variable + " ./release.sh");
+        assertRefusedFor("a change to " + variable, variable + "=x ./release.sh");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"env -i ./release.sh", "env - ./release.sh", "exec -c ./release.sh", "systemd-run --user ./release.sh"})
+    void refusesAProgramStartedWithoutTheSessionsVariables(String command) {
+        assertRefusedFor("a change to every variable", command);
     }
 
     @ParameterizedTest
@@ -114,6 +189,17 @@ class EndToEndCommandsTest {
         "python3 try-the-lamp.py",
         "sh ./try-the-lamp.sh",
         "kill 4242",
+        "[ -f target/lamps.jar ] && echo built",
+        "[[ -f target/lamps.jar ]] && echo built",
+        "until [ \"$(curl -s http://127.0.0.1:8080/health)\" = UP ]; do sleep 1; done",
+        "for lamp in brass copper; do curl -s \"http://127.0.0.1:8080/lamps/$lamp\"; done",
+        "ls *.json | xargs -I{} curl -s -d @{} http://127.0.0.1:8080/lamps",
+        "find . -name '*.java' | xargs wc -l",
+        "env -u MAVEN_OPTS LAMPS_PORT=0 ./gradlew run",
+        "env -S 'java -jar' target/lamps.jar",
+        "printf $'brass\\tlamp\\n' > lamps.tsv",
+        "echo \"$GIT_ALLOW_PROTOCOL\"",
+        "~/bin/lamps list",
         "git log 1111..2222",
         "git diff 1111..2222 -- src",
         "git show HEAD:README.md",

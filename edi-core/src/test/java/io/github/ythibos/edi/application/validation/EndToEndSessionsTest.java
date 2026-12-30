@@ -240,7 +240,7 @@ class EndToEndSessionsTest {
 
         assertThat(turnedBack.blocksTheStop()).isTrue();
         assertThat(turnedBack.reason()).startsWith("Your end-to-end run is over only once you report it");
-        assertThat(onlyVerifyFindingOf(lost)).contains("the end-to-end session's session ended before it reported");
+        assertThat(onlyVerifyFindingOf(lost)).contains("the end-to-end session ended before it reported");
         assertThat(onlyVerifyFindingOf(silent)).contains("the end-to-end session stopped without a report 4 times");
         assertThat(home.runtime().isRunning(silentSession.window())).isFalse();
     }

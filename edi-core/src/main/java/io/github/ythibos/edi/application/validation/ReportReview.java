@@ -113,7 +113,7 @@ public class ReportReview {
     }
 
     private static String stoppedOnAnError(Reviewer reviewer, String error) {
-        return "the " + reviewer.kind().words() + "'s session stopped on an error before it reported: " + Objects.requireNonNullElse(error, "unknown");
+        return "the " + reviewer.kind().session() + " stopped on an error before it reported: " + Objects.requireNonNullElse(error, "unknown");
     }
 
     private Reviewer reviewingOf(ValidationId id) {

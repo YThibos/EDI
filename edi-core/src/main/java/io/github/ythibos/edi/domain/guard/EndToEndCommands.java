@@ -11,7 +11,8 @@ public final class EndToEndCommands {
     private static final String GIT = "git";
     private static final String GIT_SUBCOMMAND_PROGRAM = "git-";
     private static final Set<String> FORGE_CLIENTS = Set.of("gh", "glab", "gh-axi", "glab-axi", "hub");
-    private static final String EXPANSIONS = "$`*?";
+    private static final Set<String> TESTS = Set.of("[", "[[");
+    private static final Set<String> PATH_LOOKUPS = Set.of("=", "~");
 
     private EndToEndCommands() {
     }
@@ -38,8 +39,14 @@ public final class EndToEndCommands {
     }
 
     private static Optional<GuardRefusal> refusalFor(ShellCommand command) {
-        if (isNamedByTheShell(command.program())) {
-            return Optional.of(refused("a program the shell names", "write the program's own name, so the guard can tell what the command runs."));
+        if (isNamedByTheShell(command) || CommandsFromInput.hideWhatRuns(command)) {
+            return Optional.of(refused("a program the shell names", "write the program's own name or path, without a variable, a pattern or input that"
+                    + " fills it in, so the guard can tell what the command runs."));
+        }
+        Set<String> changed = VariableChanges.madeBy(command, NothingToPublishWith.VARIABLES);
+        if (!changed.isEmpty()) {
+            return Optional.of(refused("a change to " + String.join(", ", changed), "these variables keep git from every remote and hold no forge"
+                    + " login, so an end-to-end session runs everything with them as they are."));
         }
         if (changesARepository(command)) {
             return Optional.of(refused("a git command that is more than a read", "an end-to-end session writes no ref, commits nothing and pushes"
@@ -56,8 +63,12 @@ public final class EndToEndCommands {
         return Optional.empty();
     }
 
-    private static boolean isNamedByTheShell(String program) {
-        return program.chars().anyMatch(character -> EXPANSIONS.indexOf(character) >= 0);
+    private static boolean isNamedByTheShell(ShellCommand command) {
+        String program = command.programAsWritten();
+        if (program.isEmpty() || TESTS.contains(program)) {
+            return false;
+        }
+        return !command.programWord().isLiteral() || PATH_LOOKUPS.stream().anyMatch(command.program()::startsWith);
     }
 
     private static boolean changesARepository(ShellCommand command) {

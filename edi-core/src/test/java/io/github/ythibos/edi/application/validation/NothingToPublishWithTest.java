@@ -20,6 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import io.github.ythibos.edi.domain.guard.NothingToPublishWith;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.InstalledPrograms;
 import io.github.ythibos.edi.testing.Patience;
@@ -82,7 +83,7 @@ class NothingToPublishWithTest {
     }
 
     private Map<String, String> asTheSession() {
-        return NothingToPublishWith.environmentIn(directory.resolve("state"));
+        return NothingToPublishWith.environmentWithLoginsIn(directory.resolve("no-forge-logins").toString());
     }
 
     private Finished ran(Map<String, String> environment, String... command) throws IOException, InterruptedException {

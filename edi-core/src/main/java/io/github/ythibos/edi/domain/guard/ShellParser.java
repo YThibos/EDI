@@ -312,10 +312,13 @@ final class ShellParser {
         position++;
         while (!atEnd() && current() != '\'') {
             if (current() == '\\' && position + 1 < text.length()) {
+                AnsiCEscape escape = AnsiCEscape.after(text, position + 1);
+                written.quotedAnsiC(escape.characters());
+                position = escape.end();
+            } else {
+                written.quotedAnsiC(String.valueOf(current()));
                 position++;
             }
-            written.quotedAnsiC(current());
-            position++;
         }
         position = Math.min(position + 1, text.length());
     }
@@ -450,9 +453,9 @@ final class ShellParser {
             pattern.append(character);
         }
 
-        void quotedAnsiC(char character) {
+        void quotedAnsiC(String characters) {
             ansiCQuoted = true;
-            quoted(character);
+            quoted(characters);
         }
 
         String text() {

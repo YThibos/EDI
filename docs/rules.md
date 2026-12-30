@@ -22,7 +22,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `guard.primary-project-change` | `ProjectChanges` | The primary changes no project itself, unless the captain's word lets it do one task itself; every other project change is a worker's, made in its own isolated copy. |
 | `guard.claude-settings` | `SettingsWrites` | A worker never writes its copy's Claude Code settings, which hold the hooks that guard it. |
 | `guard.reviewer-reads-only` | `ReadingPrograms` | A reviewer only reads: it writes no file, changes no repository and no forge, and fixes nothing it judges. |
-| `guard.end-to-end-publishes-nothing` | `EndToEndCommands` | An end-to-end session runs the change and publishes nothing: no git command but a read, no forge client, no edi command but its report, no tool but its shell and file tools, and no file written outside its worktree and its validation's directory. |
+| `guard.end-to-end-publishes-nothing` | `EndToEndCommands` | An end-to-end session runs the change and publishes nothing: no git command but a read, no forge client, no edi command but its report, no tool but its shell and file tools, no write of its file tools outside its worktree and its validation's directory, and no change to the variables that keep git and the forge logins away. |
 | `guard.secret` | `GuardToolCall`, `SecretReads` | Secret files and forge tokens are never read or printed (I-32). |
 | `guard.worker-identity` | `WorkerIdentity` | A worker never unsets or reassigns the variables that name it to the core. |
 | `guard.unlanded-branch-deletion` | `BranchDeletions`, `GuardToolCall` | The branch of a task still queued or in flight is never deleted. |

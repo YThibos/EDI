@@ -5,18 +5,20 @@ import java.util.Arrays;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 
 public enum ReviewerKind {
-    READER("reviewer", "reviewer", "review", StageName.REVIEW, LaunchKind.REVIEW),
-    END_TO_END("end-to-end", "end-to-end session", "end-to-end run", StageName.VERIFY, LaunchKind.END_TO_END);
+    READER("reviewer", "reviewer", "reviewer's session", "review", StageName.REVIEW, LaunchKind.REVIEW),
+    END_TO_END("end-to-end", "end-to-end session", "end-to-end session", "end-to-end run", StageName.VERIFY, LaunchKind.END_TO_END);
 
     private final String role;
     private final String words;
+    private final String session;
     private final String work;
     private final StageName stage;
     private final LaunchKind launch;
 
-    ReviewerKind(String role, String words, String work, StageName stage, LaunchKind launch) {
+    ReviewerKind(String role, String words, String session, String work, StageName stage, LaunchKind launch) {
         this.role = role;
         this.words = words;
+        this.session = session;
         this.work = work;
         this.stage = stage;
         this.launch = launch;
@@ -39,6 +41,10 @@ public enum ReviewerKind {
 
     public String words() {
         return words;
+    }
+
+    public String session() {
+        return session;
     }
 
     public String work() {
