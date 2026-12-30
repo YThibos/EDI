@@ -6,7 +6,7 @@ EDI never merges: every change reaches the captain as a draft the captain merges
 
 A project's registry entry sets its `delivery` (see [Configuration](configuration.md#the-project-registry)):
 
-- `draft-review`, the default: the validation pipeline pushes the branch and opens a draft merge or pull request, which the worker marks ready for review once its checks are green, or once the pipeline passes on a project whose CI does not run ([pipeline-steps](decisions/pipeline-steps.md)); on a project whose validation is EDI's, EDI's own validation pushes the validated head, opens the draft and marks it ready itself ([validation-checks](decisions/validation-checks.md)).
+- `draft-review`, the default: EDI's own validation pushes the validated head, opens a draft merge or pull request and marks it ready for review itself ([validation-checks](decisions/validation-checks.md)).
 - `local-branch`: the work arrives in the project's `captainCheckout` by a ref-only fetch ([delivery](decisions/delivery.md)).
 - `local-apply`, which one task may ask for with `--delivery local-apply`: the work arrives in the captain's checkout as an uncommitted patch.
 - `report`, which one task may ask for with `--delivery report`, for an operation on the machine with nothing to commit: the worker's report in the task directory is the delivery, its done counts once the report exists and the copy holds no change, and EDI then retires the task.
@@ -71,7 +71,7 @@ edi cleanup fit-the-lamp                            # retire a landed task's cop
 edi task recount-costs --since 2026-11-02           # recount the pipeline's spend of the task costs counted since that day
 ```
 
-`edi deliver` opens the draft the pipeline, or a validation, did not ([delivery](decisions/delivery.md)).
+`edi deliver` opens the draft of a task whose validation did not publish ([delivery](decisions/delivery.md)).
 `edi task show` names a task's stage and the stages it reached, a ship's draft, its latest validation of record, its active time and, once cleaned up, what it cost.
 `edi task recount-costs` reads the pipeline's spend of each task cost counted since a day again and records every cost it changes ([cleanup](decisions/cleanup.md)).
 A cleanup that finds unlanded work lists every uncommitted path and unlanded commit and changes nothing.
