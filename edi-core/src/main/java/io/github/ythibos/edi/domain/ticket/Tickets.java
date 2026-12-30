@@ -63,19 +63,16 @@ public final class Tickets {
 
     private int startOfTheCurrentRound(List<Task> ships) {
         int start = 0;
-        Optional<Instant> everyEarlierShipCompleteAt = Optional.of(Instant.MIN);
-        for (int index = 0; index < ships.size(); index++) {
-            Task ship = ships.get(index);
-            if (everyEarlierShipCompleteAt.filter(moments.joinedItsKey(ship)::isAfter).isPresent()) {
+        for (int index = 1; index < ships.size(); index++) {
+            if (wasOver(ships.subList(start, index), moments.joinedItsKey(ships.get(index)))) {
                 start = index;
             }
-            everyEarlierShipCompleteAt = everyEarlierShipCompleteAt.flatMap(moment -> moments.completed(ship).map(completed -> later(moment, completed)));
         }
         return start;
     }
 
-    private static Instant later(Instant one, Instant other) {
-        return one.isAfter(other) ? one : other;
+    private boolean wasOver(List<Task> round, Instant nextShipJoined) {
+        return round.stream().allMatch(ship -> moments.wasCompleteBefore(ship, nextShipJoined));
     }
 
     private static Map<TaskId, WorkKey> planOfEachSlice(Collection<Plan> plans) {

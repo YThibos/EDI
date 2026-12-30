@@ -29,6 +29,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkBooked;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.delivery.CheckVerdict;
+import io.github.ythibos.edi.domain.delivery.RecordedStepEvent;
 import io.github.ythibos.edi.domain.delivery.StepCheck;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
@@ -302,9 +303,14 @@ public class EventLog {
     }
 
     public List<DomainEvent> stepEventsAfterMerges() {
-        return store.sql("select type, task_id, payload from event where type in (:types) order by sequence")
+        return recordedStepEventsAfterMerges().stream().map(RecordedStepEvent::event).toList();
+    }
+
+    public List<RecordedStepEvent> recordedStepEventsAfterMerges() {
+        return store.sql("select at, type, task_id, payload from event where type in (:types) order by sequence")
                 .param("types", STEP_EVENTS_AFTER_MERGES)
-                .query((row, _) -> stepEvent(row.getString("type"), new TaskId(row.getString("task_id")), json.readTree(row.getString("payload"))))
+                .query((row, _) -> new RecordedStepEvent(Columns.instant(row.getString("at")),
+                        stepEvent(row.getString("type"), new TaskId(row.getString("task_id")), json.readTree(row.getString("payload")))))
                 .list();
     }
 
