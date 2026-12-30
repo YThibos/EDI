@@ -87,9 +87,7 @@ class StepNeedRulesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Choose between the two notices for the pier.", "Say whether the berth notice should stay on the page.", "Settle the name of the new berth page.",
-            "Choose the wording of the berth notice.", "Decide which of the two berth pages stays.",
-            "Say which of the two notices should stand on the page.", "Choose between the red and the blue notice."})
+    @ValueSource(strings = {"Settle the name of the new berth page.", "Decide which of the two berth pages stays.", "Decide the wording of the berth notice."})
     void refusesAChoice(String act) {
         assertThat(gapsOf("Look (reads): " + act)).extracting(StepGap::breaks).containsExactly("asks for a choice, which is a decision and never a step");
     }
@@ -197,6 +195,12 @@ class StepNeedRulesTest {
             "Look (looks): Choose how the ships are sorted and the list must follow.",
             "Look (looks): Say whether the menu stays in place while you scroll.",
             "Look (looks): Say whether the map looks as it should.",
+            "Look (looks): Say whether every label stands where it should be.",
+            "Look (reads): Say whether the French text says what it should say.",
+            "Look (looks): Choose between the day and night view and the map follows at once.",
+            "Look (looks): Choose between the day and night view to see the map follow.",
+            "Look (looks): See the map follow each of these acts:\n   - choose between the day and night view\n   - settle a ship in its berth",
+            "Look (reads): Choose between the two notices for the pier.",
             "Look (looks): Press sync on a story and see it light up.",
             "Look (looks): See the last push of each story beside its name.",
             "Look (looks): See the badge say that the story is pushed.",
