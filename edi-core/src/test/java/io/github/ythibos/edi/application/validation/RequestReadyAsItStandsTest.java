@@ -174,7 +174,7 @@ class RequestReadyAsItStandsTest {
         home.registering("projects: [ { name: harness");
 
         assertThat(home.fleetSnapshot().snapshot().changing()).extracting(ChangingRequest::whyChanging)
-                .containsExactly("its release label not checked, since its project's registry entry cannot be read");
+                .containsExactly("its release label not checked, since its project has no readable registry entry");
     }
 
     @ParameterizedTest

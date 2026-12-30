@@ -23,7 +23,7 @@ class ReleaseLabelsTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "The lamp.", "The release label: release::minor is not on a line of its own.", "```\nRelease label: release::minor\n```"})
+    @ValueSource(strings = {"", "The lamp.", "Release label:  ", "The release label: release::minor is not on a line of its own.", "```\nRelease label: release::minor\n```"})
     void takesTheDefaultWhereTheNoteNamesNone(String note) {
         assertThat(LABELS.chosenBy(note)).isEqualTo("release::patch");
     }

@@ -12,7 +12,7 @@ public record ReleaseLabels(List<String> oneOf, String byDefault) {
 
     public static final String LINE_IN_THE_NOTE = "Release label:";
 
-    private static final Pattern NAMED_IN_THE_NOTE = Pattern.compile("^\\s{0,3}(?:[-*]\\s+)?" + LINE_IN_THE_NOTE + "\\s*`?([^`]+?)`?\\s*$",
+    private static final Pattern NAMED_IN_THE_NOTE = Pattern.compile("^\\s{0,3}(?:[-*]\\s++)?" + LINE_IN_THE_NOTE + "\\s*+`?+([^`]++)`?+\\s*+$",
             Pattern.CASE_INSENSITIVE);
 
     public ReleaseLabels {

@@ -47,7 +47,7 @@ public record ChangingRequest(Task task, Delivery delivery, String whatMovedIt, 
 
     private Optional<String> releaseLabelMissingOrUnchecked() {
         return readableProject.map(this::releaseLabelMissingOn)
-                .orElse(Optional.of("its release label not checked, since its project's registry entry cannot be read"));
+                .orElse(Optional.of("its release label not checked, since its project has no readable registry entry"));
     }
 
     private Optional<String> releaseLabelMissingOn(ProjectEntry project) {
