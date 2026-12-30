@@ -264,12 +264,12 @@ class WorkerBriefsTest {
         List<StepAfterLanding> open = List.of(new StepAfterLanding(new TaskId("hang-lamp"), 2, WrittenStep.unmarked("Restart the gateway.")),
                 new StepAfterLanding(new TaskId("paint-lamp"), 1, new WrittenStep(StepKind.TEST, "Open the board page.", List.of("the round", "the card"))));
 
-        assertThat(briefs.briefFor(BriefFixtures.shipWithOpenStepsBeside(open))).contains("The captain's list already holds these open steps of other tasks"
-                + " on `HRN-3` or in its plan, and EDI refuses a step equal to one of them, so never repeat one:\n"
+        assertThat(briefs.briefFor(BriefFixtures.shipWithOpenStepsBeside(open))).contains("These steps of other tasks"
+                + " on `HRN-3` or in its plan are already open, and EDI refuses a step equal to one of them, so never repeat one:\n"
                 + "- `step:hang-lamp:2` Restart the gateway.\n"
                 + "- `step:paint-lamp:1` Test: Open the board page. (the round; the card)\n"
                 + "Put any order the merge must keep under `## Merge order`");
-        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).doesNotContain("The captain's list already holds");
+        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).doesNotContain("These steps of other tasks");
     }
 
     @Test

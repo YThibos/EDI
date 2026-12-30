@@ -106,7 +106,7 @@ class StepTextRulesTest {
 
         assertThat(inWords(StepTextRules.gapsIn(note("Word (server): RUN `harbour load` on the desktop   machine."), List.of(open)))).containsExactly(
                 "step 1 after the merge repeats the open step `step:hang-lamp:2` of another ship of its ticket, or on an evergreen key another task on that key,"
-                        + " so drop it, since the captain's list holds that step until it is ticked");
+                        + " so drop it, since that step stays open until it is ticked");
     }
 
     @Test
@@ -157,6 +157,14 @@ class StepTextRulesTest {
                 tuple(1, "has fewer than 4 words outside code spans and links"),
                 tuple(3, "has fewer than 4 words outside code spans and links"),
                 tuple(3, "names `notes.md` outside a link"));
+    }
+
+    @Test
+    void refusesACheckThatAnotherShipOfTheTicketLeftOpenWithThePrimary() {
+        StepAfterLanding open = new StepAfterLanding(HANG_LAMP, 1, new WrittenStep(StepKind.CHECK, "`edi health` -> it names the worker user", List.of()));
+
+        assertThat(StepTextRules.gapsIn(note("Check: `edi health` -> it names the worker user"), List.of(open))).extracting(StepGap::breaks)
+                .containsExactly("repeats the open step `step:hang-lamp:1` of another ship of its ticket, or on an evergreen key another task on that key");
     }
 
     private static List<String> gapsOf(String step) {

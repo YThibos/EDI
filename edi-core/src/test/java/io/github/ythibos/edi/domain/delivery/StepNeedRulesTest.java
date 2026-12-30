@@ -44,8 +44,8 @@ class StepNeedRulesTest {
     void refusesAStepThatDoesNotSayWhomItNeedsAndOffersEachForm(String step) {
         assertThat(gapsOf(step)).singleElement().extracting(StepGap::inWords).isEqualTo("step 1 after the merge does not say whom it needs,"
                 + " so write `Look (signed in): Restart the gateway on the test server.` when it needs the captain's eyes, for `signed in`, `looks`, `reads`"
-                + " or `own device`; `Word (server): Restart the gateway on the test server.` when it needs the captain's authority, for `server`,"
-                + " `credential`, `database`, `release`, `root`, `deletion` or `another team`; or `` Check: `<command>` -> <the answer that passes> ``"
+                + " or `own device`; write `Word (server): Restart the gateway on the test server.` when it needs the captain's authority, for `server`,"
+                + " `credential`, `database`, `release`, `root`, `deletion` or `another team`; or write `` Check: `<command>` -> <the answer that passes> ``"
                 + " when a command can answer it");
     }
 
@@ -81,7 +81,7 @@ class StepNeedRulesTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"See the page answer 404 for an unknown ship.", "See that the export is the same byte for byte.", "Run the test suite on the laptop once.",
+    @ValueSource(strings = {"See the page answer 404 for an unknown ship.", "See that a second berth is refused with a `409`.", "See the 500 error on a closed harbour.", "See that the export is the same byte for byte.", "Run the test suite on the laptop once.",
             "Run `npm test` in the console directory once.", "See that the migration of the berths ran."})
     void refusesAFixedAnswerUnderALookAlone(String act) {
         assertThat(gapsOf("Look (looks): " + act)).extracting(StepGap::breaks).containsExactly("asks the captain's eyes for a fixed answer");
@@ -94,6 +94,15 @@ class StepNeedRulesTest {
             "Look (looks): See the 404 page in the harbour's own colours.",
             "Look (looks): Open the list of 500 ships and see that it scrolls smoothly.",
             "Look (looks): Open [the page of the next slice](https://example.org/409) in the browser once.",
+            "Look (looks): Open the harbour page at 500 px wide and see that nothing overlaps.",
+            "Look (looks): Zoom the page to 400% and see that the menu stays readable.",
+            "Look (looks): See the panel fold within 500 ms.",
+            "Look (looks): See the answer slide in at 500 px wide.",
+            "Look (looks): See the sync badge sit beside the story's title.",
+            "Look (looks): See the plan's row name the next slice in bold.",
+            "Look (looks): Press the push button beside the story and see it light up.",
+            "Look (reads): Read the notice that names `edi update` as the way forward.",
+            "Look (looks): See the updated EDI logo in the header of the page.",
             "Look (signed in): See EDI's updated berth page beside the ship's name.",
             "Word (server): Ask that the harbour's gateway is up and running again."})
     void takesWordsThatOnlyResembleARefusedCase(String step) {
@@ -113,9 +122,25 @@ class StepNeedRulesTest {
     }
 
     @Test
+    void offersNoLookForAFixedAnswerAndNoFormForWhatIsNeverAStep() {
+        assertThat(gapsOf("Test: Ask for a second berth and see the 409 answer.")).singleElement().extracting(StepGap::rewrite).asString()
+                .startsWith("prove it with a test before the done and list it under `## Proven before the merge`; write `Word (server): ").doesNotContain("Look (");
+        assertThat(gapsOf("Do: Run `edi update` on the laptop once.")).extracting(StepGap::breaks)
+                .containsExactly("asks for an update of EDI, which is never a step");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"The work may start on the tide table.", "Leave the tide table for the next slice.", "See the tide table, which comes in a later slice.",
+            "The next slice will add the tide table."})
+    void refusesLaterWork(String act) {
+        assertThat(gapsOf("Look (reads): " + act)).extracting(StepGap::breaks).containsExactly("names later work, which asks nothing now");
+    }
+
+    @Test
     void givesOnlyRewritesThatPassThemselves() {
         List<String> examples = Stream.of("Look (looks): See docs/store.md above.", "Restart the gateway on the test server.",
-                "Look (to be sure): Open the harbour page of the pilots.", "Check: the page shows it")
+                "Look (to be sure): Open the harbour page of the pilots.", "Check: the page shows it", "Test: Ask for a second berth and see the 409 answer.",
+                "Look (to be sure): Ask for a second berth and see the 409 answer.", "Do: Push the story to the tracker.", "Decide the wording of the notice.")
                 .flatMap(step -> gapsOf(step).stream()).flatMap(gap -> examplesIn(gap.rewrite())).toList();
 
         assertThat(examples).hasSizeGreaterThanOrEqualTo(8).allSatisfy(example -> assertThat(gapsOf(example)).as(example).isEmpty());

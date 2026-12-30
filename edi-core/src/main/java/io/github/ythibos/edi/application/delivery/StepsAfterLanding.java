@@ -108,7 +108,7 @@ public class StepsAfterLanding {
     public List<StepAfterLanding> openBeside(TaskId task) {
         return transaction.execute(_ -> {
             Set<TaskId> beside = tasksBeside(tasks.get(task));
-            return openForTheCaptain().stream().filter(step -> beside.contains(step.task())).toList();
+            return open().stream().filter(step -> beside.contains(step.task())).toList();
         });
     }
 

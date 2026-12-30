@@ -82,7 +82,7 @@ public final class StepTextRules {
         return openBeside.stream()
                 .filter(open -> open.written().asksTheSameAs(step))
                 .map(open -> new StepGap(number, "repeats the open step `" + open.call() + "` of another ship of its ticket, or on an evergreen key another task on that key",
-                        "drop it, since the captain's list holds that step until it is ticked"))
+                        "drop it, since that step stays open until it is ticked"))
                 .findFirst();
     }
 

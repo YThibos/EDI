@@ -348,8 +348,8 @@ final class BriefSections {
         if (facts.openStepsBeside().isEmpty()) {
             return "";
         }
-        return "The captain's list already holds these open steps of other tasks on `" + facts.dispatch().branch().workKey()
-                + "` or in its plan, and EDI refuses a step equal to one of them, so never repeat one:\n"
+        return "These steps of other tasks on `" + facts.dispatch().branch().workKey()
+                + "` or in its plan are already open, and EDI refuses a step equal to one of them, so never repeat one:\n"
                 + facts.openStepsBeside().stream().map(step -> "- `" + step.call() + "` " + step.wording() + "\n").collect(Collectors.joining());
     }
 
