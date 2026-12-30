@@ -9,6 +9,9 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
+import io.github.ythibos.edi.domain.primary.Prompt;
+import io.github.ythibos.edi.domain.primary.RecordedSource;
+
 class MessageNotesTest {
 
     private static final UUID SESSION = UUID.fromString("7f5e8c0a-3b1d-4c52-9a6e-2d4f8b1c0e93");
@@ -20,7 +23,7 @@ class MessageNotesTest {
                 new FixedNote(MessageNotePlace.SPARK, Optional.of("First.")),
                 new FixedNote(MessageNotePlace.MOOD, Optional.of("Second."))));
 
-        assertThat(notes.forTheCaptainsMessage(SESSION, "A message")).contains("First.\nSecond.\nThird.");
+        assertThat(notes.forTheCaptainsMessage(SESSION, typed("A message"))).contains("First.\nSecond.\nThird.");
     }
 
     @Test
@@ -29,21 +32,21 @@ class MessageNotesTest {
                 new FixedNote(MessageNotePlace.SPARK, Optional.empty()),
                 new FixedNote(MessageNotePlace.MOOD, Optional.of("Only."))));
 
-        assertThat(notes.forTheCaptainsMessage(SESSION, "A message")).contains("Only.");
+        assertThat(notes.forTheCaptainsMessage(SESSION, typed("A message"))).contains("Only.");
     }
 
     @Test
     void speaksNotAtAllWhenNoNoteSpeaks() {
         MessageNotes notes = new MessageNotes(List.of(new FixedNote(MessageNotePlace.SPARK, Optional.empty())));
 
-        assertThat(notes.forTheCaptainsMessage(SESSION, "A message")).isEmpty();
+        assertThat(notes.forTheCaptainsMessage(SESSION, typed("A message"))).isEmpty();
     }
 
     @Test
     void asksEachNoteWithTheSessionAndTheMessage() {
         RecordingNote recording = new RecordingNote();
 
-        new MessageNotes(List.of(recording)).forTheCaptainsMessage(SESSION, "Fit the lamp.");
+        new MessageNotes(List.of(recording)).forTheCaptainsMessage(SESSION, typed("Fit the lamp."));
 
         assertThat(recording.asked).containsExactly(SESSION + " Fit the lamp.");
     }
@@ -61,6 +64,10 @@ class MessageNotesTest {
         public Optional<String> lineFor(UUID session, String message) {
             return line;
         }
+    }
+
+    private static Prompt typed(String text) {
+        return new Prompt(text, RecordedSource.TYPED_BY_A_PERSON);
     }
 
     private static final class RecordingNote implements MessageNote {

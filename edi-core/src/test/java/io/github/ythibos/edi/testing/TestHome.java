@@ -199,6 +199,7 @@ import io.github.ythibos.edi.application.presence.NoticeTheUnreadableCalendar;
 import io.github.ythibos.edi.application.presence.NotifyTheCaptain;
 import io.github.ythibos.edi.application.presence.PresenceQuery;
 import io.github.ythibos.edi.application.primary.CheckTheSessionAnchor;
+import io.github.ythibos.edi.application.primary.DisownedMessages;
 import io.github.ythibos.edi.application.primary.FinishTaskItself;
 import io.github.ythibos.edi.application.primary.OpenTheConsoleOnRequest;
 import io.github.ythibos.edi.application.primary.OpenTheSitrepAtSessionStart;
@@ -359,6 +360,7 @@ public final class TestHome {
     private final PipelineReviewStore reviews;
     private final BoardStore boards;
     private final CaptainWordStore captainWords;
+    private final DisownedMessages disownedMessages;
     private final CaptainMessageStore captainMessages;
     private final SparkStore sparks;
     private final PresenceStore presence;
@@ -416,6 +418,7 @@ public final class TestHome {
         this.boards = new BoardStore(jdbc);
         this.captainWords = new CaptainWordStore(jdbc);
         this.captainMessages = new CaptainMessageStore(jdbc);
+        this.disownedMessages = new DisownedMessages(captainMessages, captainWords, runtime, clock, transaction);
         this.sparks = new SparkStore(jdbc);
         this.presence = new PresenceStore(jdbc, _ -> { });
         this.adoptions = new AdoptionStore(jdbc);
@@ -1060,6 +1063,10 @@ public final class TestHome {
         return new PromoteScout(tasks, addTask(), events, captainsWord(), workersRoot, clock, transaction);
     }
 
+    public DisownedMessages disownedMessages() {
+        return disownedMessages;
+    }
+
     public CaptainWordStore captainWords() {
         return captainWords;
     }
@@ -1352,7 +1359,7 @@ public final class TestHome {
     }
 
     public PrimaryHooks primaryHooks() {
-        return new PrimaryHooks(primarySessions, primarySessions(), captainMessages, changePresence(), tasks, processes, wakeStreams(), wakes,
+        return new PrimaryHooks(primarySessions, primarySessions(), captainMessages, disownedMessages, changePresence(), tasks, processes, wakeStreams(), wakes,
                 runtime, firedRules(), undeliveredAnswers(), overtakenDecisions(), recordTheCaptainsLook(), clock, transaction);
     }
 

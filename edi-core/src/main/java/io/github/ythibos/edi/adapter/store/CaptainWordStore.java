@@ -11,11 +11,14 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.domain.authority.Authorisation;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
+import io.github.ythibos.edi.domain.authority.NotTypedMessage;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 @Component
 public class CaptainWordStore {
+
+    private static final String STILL_STANDING = " and voided_at is null";
 
     private final JdbcClient store;
 
@@ -34,15 +37,26 @@ public class CaptainWordStore {
                 .update();
     }
 
+    public void voidWordsCited(UUID session, List<NotTypedMessage> messages, Instant at) {
+        messages.forEach(message -> store.sql("update captain_word set voided_at = :at where session_id = :session and voided_at is null"
+                        + " and (verbatim = :whole or instr(char(10) || :whole || char(10), char(10) || verbatim || char(10)) > 0)")
+                .param("at", Columns.text(at))
+                .param("session", session.toString())
+                .param("whole", message.wholeText())
+                .update());
+    }
+
     public List<Authorisation> heardIn(UUID session) {
-        return store.sql("select session_id, task_id, plan_key, act, verbatim, said_at from captain_word where session_id = :session order by number")
+        return store.sql("select session_id, task_id, plan_key, act, verbatim, said_at from captain_word where session_id = :session"
+                        + STILL_STANDING + " order by number")
                 .param("session", session.toString())
                 .query((row, _) -> authorisation(row))
                 .list();
     }
 
     public List<Authorisation> onThePlan(WorkKey plan) {
-        return store.sql("select session_id, task_id, plan_key, act, verbatim, said_at from captain_word where plan_key = :plan order by number")
+        return store.sql("select session_id, task_id, plan_key, act, verbatim, said_at from captain_word where plan_key = :plan"
+                        + STILL_STANDING + " order by number")
                 .param("plan", plan.toString())
                 .query((row, _) -> authorisation(row))
                 .list();

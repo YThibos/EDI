@@ -3,6 +3,7 @@ package io.github.ythibos.edi.adapter.store;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -12,6 +13,8 @@ import io.github.ythibos.edi.domain.authority.AnsweredQuestion;
 import io.github.ythibos.edi.domain.authority.CaptainMessage;
 import io.github.ythibos.edi.domain.authority.CaptainMessages;
 import io.github.ythibos.edi.domain.authority.DialogAnswer;
+import io.github.ythibos.edi.domain.authority.NotTypedMessage;
+import io.github.ythibos.edi.domain.authority.NotTypedReason;
 import io.github.ythibos.edi.domain.authority.TypedMessage;
 
 @Component
@@ -19,6 +22,7 @@ public class CaptainMessageStore {
 
     private static final String TYPED = "typed";
     private static final String DIALOG_ANSWER = "dialog-answer";
+    private static final String SCHEDULED = NotTypedReason.SCHEDULED_TASK.stored();
 
     private final JdbcClient store;
 
@@ -36,6 +40,44 @@ public class CaptainMessageStore {
                 .param("sent", Columns.text(sentAt))
                 .update();
         return message;
+    }
+
+    public NotTypedMessage recordNotTyped(UUID session, String text, NotTypedReason reason, Instant receivedAt) {
+        NotTypedMessage message = new NotTypedMessage(session, nextNumberIn(session), text, reason, receivedAt);
+        store.sql("insert into captain_message (session_id, number, kind, text, sent_at, told_at) values (:session, :number, :kind, :text, :sent, :sent)")
+                .param("session", session.toString())
+                .param("number", message.number())
+                .param("kind", reason.stored())
+                .param("text", message.text())
+                .param("sent", Columns.text(receivedAt))
+                .update();
+        return message;
+    }
+
+    public List<NotTypedMessage> disownedAsScheduled(UUID session, List<String> scheduledTexts) {
+        List<NotTypedMessage> disowned = typedIn(session).stream().filter(message -> scheduledTexts.contains(message.wholeText())).map(this::asScheduled).toList();
+        disowned.forEach(message -> store.sql("update captain_message set kind = :kind, told_at = null where session_id = :session and number = :number")
+                .param("kind", SCHEDULED)
+                .param("session", session.toString())
+                .param("number", message.number())
+                .update());
+        return disowned;
+    }
+
+    public List<NotTypedMessage> notYetToldOf(UUID session) {
+        return store.sql("select session_id, number, kind, text, question, chosen, notes, sent_at from captain_message"
+                        + " where session_id = :session and kind in ('scheduled', 'unplaced') and told_at is null order by number")
+                .param("session", session.toString())
+                .query((row, _) -> (NotTypedMessage) message(row))
+                .list();
+    }
+
+    public void told(UUID session, List<NotTypedMessage> messages, Instant at) {
+        messages.forEach(message -> store.sql("update captain_message set told_at = :at where session_id = :session and number = :number")
+                .param("at", Columns.text(at))
+                .param("session", session.toString())
+                .param("number", message.number())
+                .update());
     }
 
     public DialogAnswer recordDialogAnswer(UUID session, AnsweredQuestion answer, Instant sentAt) {
@@ -68,6 +110,14 @@ public class CaptainMessageStore {
                 .single();
     }
 
+    private List<TypedMessage> typedIn(UUID session) {
+        return sentIn(session).messages().stream().filter(TypedMessage.class::isInstance).map(TypedMessage.class::cast).toList();
+    }
+
+    private NotTypedMessage asScheduled(TypedMessage typed) {
+        return new NotTypedMessage(typed.session(), typed.number(), typed.text(), NotTypedReason.SCHEDULED_TASK, typed.sentAt());
+    }
+
     private int nextNumberIn(UUID session) {
         return store.sql("select coalesce(max(number), 0) + 1 from captain_message where session_id = :session")
                 .param("session", session.toString())
@@ -79,9 +129,13 @@ public class CaptainMessageStore {
         UUID session = UUID.fromString(row.getString("session_id"));
         int number = row.getInt("number");
         Instant sentAt = Columns.instant(row.getString("sent_at"));
-        return TYPED.equals(row.getString("kind"))
-                ? new TypedMessage(session, number, row.getString("text"), sentAt)
-                : new DialogAnswer(session, number, new AnsweredQuestion(row.getString("question"), row.getString("chosen"), row.getString("notes")),
-                        sentAt);
+        String kind = row.getString("kind");
+        if (TYPED.equals(kind)) {
+            return new TypedMessage(session, number, row.getString("text"), sentAt);
+        }
+        if (DIALOG_ANSWER.equals(kind)) {
+            return new DialogAnswer(session, number, new AnsweredQuestion(row.getString("question"), row.getString("chosen"), row.getString("notes")), sentAt);
+        }
+        return new NotTypedMessage(session, number, row.getString("text"), NotTypedReason.stored(kind), sentAt);
     }
 }

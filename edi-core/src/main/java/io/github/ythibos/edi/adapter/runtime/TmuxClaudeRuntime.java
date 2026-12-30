@@ -19,6 +19,8 @@ import io.github.ythibos.edi.adapter.runtime.Tmux.OpenedWindow;
 import io.github.ythibos.edi.adapter.runtime.Tmux.ServerIdentity;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.primary.PromptId;
+import io.github.ythibos.edi.domain.primary.RecordedSource;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.Keystroke;
@@ -164,6 +166,16 @@ public class TmuxClaudeRuntime implements WorkerRuntime {
     @Override
     public TokenUsage tokensSpentIn(String transcript, Instant since) {
         return transcript == null ? TokenUsage.NONE : transcripts.tokensSpent(Path.of(transcript), since);
+    }
+
+    @Override
+    public RecordedSource sourceRecordedOf(String transcript, PromptId prompt, String text) {
+        return transcript == null ? RecordedSource.NOT_RECORDED : transcripts.sourceRecorded(Path.of(transcript), prompt, text);
+    }
+
+    @Override
+    public List<String> scheduledPromptsIn(String transcript) {
+        return transcript == null ? List.of() : transcripts.scheduledPrompts(Path.of(transcript));
     }
 
     private Path ediCommand() {

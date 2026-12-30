@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.web.hook;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -15,13 +16,21 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import io.github.ythibos.edi.application.port.Speech;
+import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.authority.CaptainMessage;
+import io.github.ythibos.edi.domain.authority.CaptainMessages;
+import io.github.ythibos.edi.domain.authority.Citation;
+import io.github.ythibos.edi.domain.authority.NotTypedMessage;
+import io.github.ythibos.edi.domain.primary.RecordedSource;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.speech.Delivery;
 import io.github.ythibos.edi.domain.speech.SpeechChange;
@@ -41,6 +50,7 @@ class PromptOriginTest {
     private static final UUID HOLDER = UUID.fromString("7f5e8c0a-3b1d-4c52-9a6e-2d4f8b1c0e93");
     private static final UUID STANDBY = UUID.fromString("1c9a4e72-5d08-4f3b-b6a1-8e2d7c0f4a15");
     private static final String TYPED = "Is the lamp lit?";
+    private static final String ORDER = "Drop fit-lamp.";
     private static final String FOREIGN_REPLY = "The lamp is lit, said the foreign prompt.";
     private static final String TYPED_REPLY = "The lamp is lit.";
 
@@ -136,6 +146,94 @@ class PromptOriginTest {
         speech.awaitSpoken(1);
         assertThat(speech.stops()).isEqualTo(1);
         assertThat(speech.spoken()).containsExactly(TYPED_REPLY);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RecordedSource.class, names = { "SCHEDULED_TASK", "NOT_RECORDED" })
+    void countsAPromptThatIsNotRecordedAsTypedAsNoWordOfTheCaptain(RecordedSource source) throws Exception {
+        submitRecordedAs(source, HOLDER, ORDER);
+
+        assertThat(home.captainMessages().sentIn(HOLDER).lastTyped()).isEmpty();
+        assertThat(home.captainMessages().sentIn(HOLDER).typed(ORDER)).isFalse();
+        assertThat(home.captainMessages().sentIn(HOLDER).messages()).singleElement().isInstanceOf(NotTypedMessage.class);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RecordedSource.class, names = { "SCHEDULED_TASK", "NOT_RECORDED" })
+    void movesNoPresenceAndClaimsNoRoleForAPromptThatIsNotRecordedAsTyped(RecordedSource source) throws Exception {
+        home.changePresence().quiet();
+
+        submitRecordedAs(source, STANDBY, TYPED);
+
+        assertThat(home.presenceQuery().current().isPresent()).isFalse();
+        assertThat(home.primarySessions().holder()).hasValueSatisfying(holder -> assertThat(holder.id()).isEqualTo(HOLDER));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RecordedSource.class, names = { "SCHEDULED_TASK", "NOT_RECORDED" })
+    void stopsNoReadingAndReadsNoReplyAloudForAPromptThatIsNotRecordedAsTyped(RecordedSource source) throws Exception {
+        submit(HOLDER, TYPED);
+        stop(HOLDER, TYPED_REPLY);
+        submitRecordedAs(source, HOLDER, TYPED);
+        stop(HOLDER, FOREIGN_REPLY);
+        submit(HOLDER, TYPED);
+        stop(HOLDER, TYPED_REPLY);
+
+        speech.awaitSpoken(2);
+        assertThat(speech.spoken()).containsExactly(TYPED_REPLY, TYPED_REPLY);
+        assertThat(speech.stops()).isEqualTo(2);
+    }
+
+    @Test
+    void keepsATimerWhoseTextEqualsAnEarlierTypedMessageApartFromIt() throws Exception {
+        submit(HOLDER, ORDER);
+
+        submitRecordedAs(RecordedSource.SCHEDULED_TASK, HOLDER, ORDER);
+
+        CaptainMessages sent = home.captainMessages().sentIn(HOLDER);
+        assertThat(sent.messages()).extracting(CaptainMessage::number).containsExactly(1, 2);
+        assertThat(sent.messages().get(1)).isInstanceOf(NotTypedMessage.class);
+        assertThat(sent.cite(new Citation.Verbatim(ORDER)).source().number()).isEqualTo(1);
+        assertThatThrownBy(() -> sent.cite(new Citation.WholeMessage(2))).isInstanceOf(Refusal.class).hasMessageContaining("scheduled task");
+    }
+
+    @Test
+    void refusesToCiteATimersWordsAndSaysWhereTheyCameFrom() throws Exception {
+        submitRecordedAs(RecordedSource.SCHEDULED_TASK, HOLDER, ORDER);
+
+        CaptainMessages sent = home.captainMessages().sentIn(HOLDER);
+
+        assertThatThrownBy(() -> sent.cite(new Citation.Verbatim(ORDER))).isInstanceOf(Refusal.class)
+                .hasMessageContaining("Message 1 came from a scheduled task, a timer, and not from the captain");
+        assertThatThrownBy(() -> sent.cite(new Citation.OneLine(1, 1))).isInstanceOf(Refusal.class).hasMessageContaining("scheduled task");
+    }
+
+    @Test
+    void refusesToCiteAPromptWhoseSourceTheCoreCouldNotTellAndSaysSo() throws Exception {
+        submitRecordedAs(RecordedSource.NOT_RECORDED, HOLDER, ORDER);
+
+        CaptainMessages sent = home.captainMessages().sentIn(HOLDER);
+
+        assertThatThrownBy(() -> sent.cite(new Citation.WholeMessage(1))).isInstanceOf(Refusal.class)
+                .hasMessageContaining("arrived from a source the core could not tell")
+                .hasMessageContaining("the captain gives it again by typing it");
+        assertThatThrownBy(() -> sent.cite(new Citation.Verbatim(ORDER))).isInstanceOf(Refusal.class).hasMessageContaining("could not tell");
+    }
+
+    @Test
+    void keepsAMessageTheCaptainTypesWhileATimerIsDueATypedMessage() throws Exception {
+        submitRecordedAs(RecordedSource.SCHEDULED_TASK, HOLDER, "Check the build.");
+        submit(HOLDER, ORDER);
+
+        CaptainMessages sent = home.captainMessages().sentIn(HOLDER);
+
+        assertThat(sent.lastTyped()).hasValueSatisfying(message -> assertThat(message.text()).isEqualTo(ORDER));
+        assertThat(sent.cite(new Citation.Verbatim(ORDER)).source().number()).isEqualTo(2);
+    }
+
+    private void submitRecordedAs(RecordedSource source, UUID session, String prompt) throws Exception {
+        home.runtime().transcriptRecordsTheNextPromptAs(source);
+        submit(session, prompt);
     }
 
     private void submit(UUID session, String prompt) throws Exception {

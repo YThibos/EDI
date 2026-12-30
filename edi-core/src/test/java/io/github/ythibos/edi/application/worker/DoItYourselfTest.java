@@ -442,7 +442,7 @@ class DoItYourselfTest {
     private CallingSession primarySessionIn(String... typed) {
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        List.of(typed).forEach(prompt -> home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, prompt));
+        List.of(typed).forEach(prompt -> home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, prompt, null));
         return new CallingSession(session);
     }
 
