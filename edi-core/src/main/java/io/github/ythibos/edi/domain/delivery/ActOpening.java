@@ -10,12 +10,13 @@ final class ActOpening {
     private static final String THE_COMMAND = "`?(?:[^`\\n]{0,40}(?:&&|;)\\s*)?(?:\\./)?(?:edi\\s+(?:update|up)|ops/install\\.sh)\\b";
     private static final String A_LATER_SLICE = "(?:later|next|following)\\s+slices?\\b";
     private static final String A_PIECE_OF_WORK = "(?:(?:the\\s+)?next\\s+task|(?:slice\\s+)?S\\d+(?:['\u2019]s\\s+work)?|[A-Z]{2,}-\\d+|(?:the\\s+)?work(?:\\s+on\\s+[^.;:,\\n]{1,60})?)";
+    private static final String STARTS_BY_A_CLICK = "\\s+(?:may|can)\\s+(?:now\\s+)?(?:start|begin)\\s+(?:with|by|from)\\s+(?:one|an?|its|hand)\\b";
 
     private static final String RUN_THE_COMMAND = ACT + "(?:run|rerun|start|enter|type|execute)\\s+" + THE_COMMAND;
     private static final String UPDATE_EDI = ACT + "(?:update|upgrade|reinstall)\\s+(?:the\\s+)?(?:installed\\s+(?:build|core|edi)\\b|edi\\b(?!['\u2019]))";
     private static final String PUSH_THE_STORY = ACT + "(?:push|sync|synchronise)\\s+(?:(?:the|a|each|every|all|its|new|updated)\\s+){0,3}stor(?:y|ies)\\b";
-    private static final String A_LATER_SLICE_WILL = SENTENCE + "(?:(?:the|a)\\s+)?" + A_LATER_SLICE + "\\s+(?:may|can|will|builds?|adds?|brings?)\\b";
-    private static final String THE_WORK_MAY_START = SENTENCE + A_PIECE_OF_WORK + "\\s+(?:may|can)\\s+(?:now\\s+)?(?:start|begin)\\b";
+    private static final String A_LATER_SLICE_WILL = SENTENCE + "(?:(?:the|a)\\s+)?" + A_LATER_SLICE + "(?!" + STARTS_BY_A_CLICK + ")\\s+(?:may|can|will|builds?|adds?|brings?)\\b";
+    private static final String THE_WORK_MAY_START = SENTENCE + A_PIECE_OF_WORK + "(?!" + STARTS_BY_A_CLICK + ")\\s+(?:may|can)\\s+(?:now\\s+)?(?:start|begin)\\b";
     private static final String START_A_LATER_SLICE = ACT + "(?:start|plan|build)\\s+(?:the|a)\\s+" + A_LATER_SLICE;
     private static final String LEAVE_IT_FOR_A_LATER_SLICE = ACT + "leave\\s+[^.;:,\\n]{1,60}\\s(?:for|to)\\s+(?:the|a)\\s+" + A_LATER_SLICE;
 
