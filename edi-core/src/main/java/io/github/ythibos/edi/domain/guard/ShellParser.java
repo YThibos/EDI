@@ -18,6 +18,8 @@ final class ShellParser {
     private static final String EXTENDED_GLOB_OPENERS = "?*+@!";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
     private static final String EMPTY_GROUP = "()";
+    private static final Pattern SEVERAL_WORDS_IN_DOUBLE_QUOTES = Pattern.compile("\\$(?:[~^]*(?:[@=]|[A-Za-z_][A-Za-z0-9_]*\\[@)"
+            + "|\\{(?:[~^]*[@(=!]|[^}]*(?:\\[@\\]|\\$[~^]*[@=]|\\$\\{[~^]*[@(=!])))");
     private static final String EXPLICIT_QUALIFIERS = "#q";
     private static final Pattern CODE_RUNNING_QUALIFIER = Pattern.compile("\\+[A-Za-z_]");
     private static final Pattern FILE_DESCRIPTOR = Pattern.compile("[0-9]+|\\{[A-Za-z_][A-Za-z0-9_]*\\}");
@@ -231,6 +233,7 @@ final class ShellParser {
 
     private void readWordPart(WrittenWord written, List<ShellCommand> substitutions) {
         char character = current();
+        written.splitWhen(startsAnUnquotedExpansion(character));
         if (character == '\\') {
             readEscaped(written);
         } else if (character == '\'') {
@@ -255,6 +258,11 @@ final class ShellParser {
             written.open(character);
             position++;
         }
+    }
+
+    private boolean startsAnUnquotedExpansion(char character) {
+        boolean anArithmeticOrAQuote = peek(1) == '\'' || peek(1) == '"' || peek(1) == '(' && peek(2) == '(';
+        return character == '`' || character == '$' && !anArithmeticOrAQuote;
     }
 
     private int groupEnd(int open) {
@@ -310,14 +318,26 @@ final class ShellParser {
 
     private void readAnsiQuoted(WrittenWord written) {
         position++;
+        int start = position;
         while (!atEnd() && current() != '\'') {
             if (current() == '\\' && position + 1 < text.length()) {
+                AnsiCEscape escape = AnsiCEscape.after(text, position + 1);
+                requireNothingBeside(escape, start);
+                written.quotedAnsiC(escape.endsTheString() ? "" : escape.characters());
+                position = escape.end();
+            } else {
+                written.quotedAnsiC(String.valueOf(current()));
                 position++;
             }
-            written.quotedAnsiC(current());
-            position++;
         }
         position = Math.min(position + 1, text.length());
+    }
+
+    private void requireNothingBeside(AnsiCEscape escape, int start) {
+        boolean standsAlone = position == start && (escape.end() >= text.length() || text.charAt(escape.end()) == '\'');
+        if (escape.endsTheString() && !standsAlone) {
+            throw new UnreadableCommand("The command spells the end of a string inside a $'...' word, so the guard cannot tell which part of it runs.");
+        }
     }
 
     private void readDoubleQuoted(WrittenWord written, List<ShellCommand> substitutions) {
@@ -330,6 +350,7 @@ final class ShellParser {
 
     private void readExpandedPart(WrittenWord written, List<ShellCommand> substitutions, String escapable) {
         char character = current();
+        written.splitWhen(startsAListInDoubleQuotes());
         if (character == '\\' && position + 1 < text.length() && escapable.indexOf(peek(1)) >= 0) {
             position++;
             if (current() != '\n') {
@@ -352,6 +373,10 @@ final class ShellParser {
             written.quoted(character);
             position++;
         }
+    }
+
+    private boolean startsAListInDoubleQuotes() {
+        return SEVERAL_WORDS_IN_DOUBLE_QUOTES.matcher(text).region(position, text.length()).lookingAt();
     }
 
     private void readParameter(WrittenWord written) {
@@ -432,6 +457,7 @@ final class ShellParser {
         private final StringBuilder text = new StringBuilder();
         private final StringBuilder pattern = new StringBuilder();
         private boolean ansiCQuoted;
+        private boolean splitByTheShell;
 
         void open(char character) {
             text.append(character);
@@ -450,9 +476,13 @@ final class ShellParser {
             pattern.append(character);
         }
 
-        void quotedAnsiC(char character) {
+        void splitWhen(boolean split) {
+            splitByTheShell |= split;
+        }
+
+        void quotedAnsiC(String characters) {
             ansiCQuoted = true;
-            quoted(character);
+            quoted(characters);
         }
 
         String text() {
@@ -460,7 +490,7 @@ final class ShellParser {
         }
 
         ShellWord word(List<ShellCommand> substitutions, Redirection redirection) {
-            return new ShellWord(text(), pattern.toString(), substitutions, redirection, ansiCQuoted);
+            return new ShellWord(text(), pattern.toString(), substitutions, redirection, ansiCQuoted, splitByTheShell);
         }
     }
 }

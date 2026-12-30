@@ -13,6 +13,7 @@ import io.github.ythibos.edi.domain.worker.WorkerWindow;
 
 public record Reviewer(
         ValidationId validation,
+        ReviewerKind kind,
         int round,
         UUID session,
         LoginName login,
@@ -32,6 +33,7 @@ public record Reviewer(
 
     public Reviewer {
         Objects.requireNonNull(validation, "A reviewer reviews a validation.");
+        Objects.requireNonNull(kind, () -> "The reviewer of " + validation + " reads the change or runs it end to end.");
         if (round < Validation.FIRST_ROUND) {
             throw new IllegalArgumentException("The review rounds of " + validation + " are numbered from 1: " + round);
         }
@@ -45,39 +47,39 @@ public record Reviewer(
         }
     }
 
-    public static Reviewer launched(Validation validation, UUID session, LoginName login, WorkerWindow window, Instant at, BootId boot,
-            ReviewRules rules) {
-        return new Reviewer(validation.id(), validation.round(), session, login, window, at, boot, rules.commit(), null, null, null, TokenUsage.NONE,
-                0, null, null);
+    public static Reviewer launched(Validation validation, ReviewerKind kind, UUID session, LoginName login, WorkerWindow window, Instant at,
+            BootId boot, ReviewRules rules) {
+        return new Reviewer(validation.id(), kind, validation.round(), session, login, window, at, boot, rules.commit(), null, null, null,
+                TokenUsage.NONE, 0, null, null);
     }
 
     public Reviewer withTranscript(String path) {
-        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, path, limitPark, resumedAt, tokens, refusedStops,
-                reportedAt, endedAt);
+        return new Reviewer(validation, kind, round, session, login, window, launchedAt, boot, rulesCommit, path, limitPark, resumedAt, tokens,
+                refusedStops, reportedAt, endedAt);
     }
 
     public Reviewer parkedOn(UsageLimit limit, Instant at) {
-        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, new LimitPark(limit, at), resumedAt,
-                tokens, refusedStops, reportedAt, endedAt);
+        return new Reviewer(validation, kind, round, session, login, window, launchedAt, boot, rulesCommit, transcript, new LimitPark(limit, at),
+                resumedAt, tokens, refusedStops, reportedAt, endedAt);
     }
 
     public Reviewer resumed(Instant at) {
-        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, null, at, tokens, refusedStops, reportedAt,
-                endedAt);
+        return new Reviewer(validation, kind, round, session, login, window, launchedAt, boot, rulesCommit, transcript, null, at, tokens,
+                refusedStops, reportedAt, endedAt);
     }
 
     public Reviewer ended(TokenUsage spent, Instant at) {
-        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, null, resumedAt, spent, refusedStops,
-                reportedAt, at);
+        return new Reviewer(validation, kind, round, session, login, window, launchedAt, boot, rulesCommit, transcript, null, resumedAt, spent,
+                refusedStops, reportedAt, at);
     }
 
     public Reviewer reported(TokenUsage spent, Instant at) {
-        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, null, resumedAt, spent, refusedStops, at,
-                at);
+        return new Reviewer(validation, kind, round, session, login, window, launchedAt, boot, rulesCommit, transcript, null, resumedAt, spent,
+                refusedStops, at, at);
     }
 
     public Reviewer refusedAStop() {
-        return new Reviewer(validation, round, session, login, window, launchedAt, boot, rulesCommit, transcript, limitPark, resumedAt, tokens,
+        return new Reviewer(validation, kind, round, session, login, window, launchedAt, boot, rulesCommit, transcript, limitPark, resumedAt, tokens,
                 refusedStops + 1, reportedAt, endedAt);
     }
 

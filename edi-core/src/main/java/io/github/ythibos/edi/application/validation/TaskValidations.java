@@ -15,23 +15,28 @@ public record TaskValidations(TaskId task, List<Reading> validations) {
         validations = List.copyOf(validations);
     }
 
-    public record Reading(Validation validation, Optional<Reviewer> reviewer, Optional<List<PipelineFinding>> pipelineFindings,
+    public record Reading(Validation validation, Optional<Reviewer> reviewer, Optional<Reviewer> endToEnd,
+            Optional<List<PipelineFinding>> pipelineFindings,
             Optional<Publication> publication) {
 
         public static Reading unreviewed(Validation validation) {
-            return new Reading(validation, Optional.empty(), Optional.empty(), Optional.empty());
+            return new Reading(validation, Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
         }
 
         Reading reviewedBy(Optional<Reviewer> latest) {
-            return new Reading(validation, latest, pipelineFindings, publication);
+            return new Reading(validation, latest, endToEnd, pipelineFindings, publication);
+        }
+
+        Reading runBy(Optional<Reviewer> latest) {
+            return new Reading(validation, reviewer, latest, pipelineFindings, publication);
         }
 
         Reading besidePipelineFindings(Optional<List<PipelineFinding>> atTheSameHead) {
-            return new Reading(validation, reviewer, atTheSameHead, publication);
+            return new Reading(validation, reviewer, endToEnd, atTheSameHead, publication);
         }
 
         Reading publishedAs(Optional<Publication> composed) {
-            return new Reading(validation, reviewer, pipelineFindings, composed);
+            return new Reading(validation, reviewer, endToEnd, pipelineFindings, composed);
         }
     }
 }

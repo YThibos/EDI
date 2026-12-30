@@ -1,0 +1,70 @@
+package io.github.ythibos.edi.domain.guard;
+
+record AnsiCEscape(String characters, int end) {
+
+    private static final int HEXADECIMAL = 16;
+    private static final int OCTAL = 8;
+    private static final int LONGEST_OCTAL = 3;
+    private static final int ONE_BYTE = 0xff;
+    private static final String END_OF_STRING = "\0";
+
+    static AnsiCEscape after(String text, int position) {
+        char letter = text.charAt(position);
+        return switch (letter) {
+            case 'x' -> numbered(text, position + 1, 2, HEXADECIMAL);
+            case 'u' -> numbered(text, position + 1, 4, HEXADECIMAL);
+            case 'U' -> numbered(text, position + 1, 8, HEXADECIMAL);
+            case '0', '1', '2', '3', '4', '5', '6', '7' -> numbered(text, position, LONGEST_OCTAL, OCTAL).inOneByte();
+            case 'c' -> throw readInTwoWays();
+            default -> new AnsiCEscape(String.valueOf(standingFor(letter)), position + 1);
+        };
+    }
+
+    boolean endsTheString() {
+        return characters.equals(END_OF_STRING);
+    }
+
+    private AnsiCEscape inOneByte() {
+        return new AnsiCEscape(String.valueOf((char) (characters.codePointAt(0) & ONE_BYTE)), end);
+    }
+
+    private static AnsiCEscape numbered(String text, int start, int longest, int radix) {
+        int end = endOfDigits(text, start, start + longest, radix);
+        if (end == start) {
+            throw readInTwoWays();
+        }
+        return new AnsiCEscape(character(text.substring(start, end), radix), end);
+    }
+
+    private static int endOfDigits(String text, int start, int limit, int radix) {
+        int end = start;
+        while (end < Math.min(limit, text.length()) && Character.digit(text.charAt(end), radix) >= 0) {
+            end++;
+        }
+        return end;
+    }
+
+    private static String character(String digits, int radix) {
+        long value = Long.parseLong(digits, radix);
+        return value > Character.MAX_CODE_POINT ? "" : Character.toString((int) value);
+    }
+
+    private static UnreadableCommand readInTwoWays() {
+        return new UnreadableCommand("The command holds an escape in a $'...' word that bash and zsh read differently, so the guard cannot tell what it"
+                + " spells.");
+    }
+
+    private static char standingFor(char letter) {
+        return switch (letter) {
+            case 'a' -> '\u0007';
+            case 'b' -> '\b';
+            case 'e', 'E' -> '\u001b';
+            case 'f' -> '\f';
+            case 'n' -> '\n';
+            case 'r' -> '\r';
+            case 't' -> '\t';
+            case 'v' -> '\u000b';
+            default -> letter;
+        };
+    }
+}

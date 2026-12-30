@@ -1,5 +1,7 @@
 package io.github.ythibos.edi.domain.validation;
 
+import static io.github.ythibos.edi.domain.validation.BriefPassages.BREAK;
+
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -7,15 +9,14 @@ import java.util.stream.Stream;
 
 public record ReviewBrief(Validation validation, List<String> changedPaths, ReviewRules rules, List<KeyedFinding> answered) {
 
-    private static final String BREAK = "\n\n";
-
     public ReviewBrief {
         changedPaths = List.copyOf(changedPaths);
         answered = List.copyOf(answered);
     }
 
     public String text() {
-        return String.join(BREAK, title(), theChange(), theAnswers(), theIntent(), theReviewRules(), howToJudge(), howToReport()) + "\n";
+        return String.join(BREAK, title(), theChange(), theAnswers(), BriefPassages.intentOf(validation), theReviewRules(), howToJudge(),
+                BriefPassages.reportOf(ReviewerKind.READER, ", the only here-document the guard lets through")) + "\n";
     }
 
     private String title() {
@@ -73,19 +74,7 @@ public record ReviewBrief(Validation validation, List<String> changedPaths, Revi
                 + "Judge each fix in the change you read: a fix that does not hold is a new finding.\n"
                 + "A dismissal carries the worker's reason; when the fault still stands, raise it again with `\"raisedAgain\"` naming the dismissal's"
                 + " key, and it goes to the captain, never back to the worker." + BREAK
-                + answered.stream().map(ReviewBrief::answerOf).collect(Collectors.joining("\n"));
-    }
-
-    private static String answerOf(KeyedFinding keyed) {
-        Finding finding = keyed.finding();
-        return "- `" + keyed.key().text() + "`, " + finding.answer().words() + ": [" + finding.severity().word() + ", " + finding.action().word()
-                + "] " + finding.place().map(place -> place + ": ").orElse("") + finding.description();
-    }
-
-    private String theIntent() {
-        return "## What the change is judged against" + BREAK
-                + "The captain's intent, the spec and the craft rules the change must meet, as the worker's brief states them:" + BREAK
-                + validation.intent().text().strip();
+                + answered.stream().map(BriefPassages::answerOf).collect(Collectors.joining("\n"));
     }
 
     private String theReviewRules() {
@@ -125,24 +114,5 @@ public record ReviewBrief(Validation validation, List<String> changedPaths, Revi
                 + " a question of scope, of the intent or of a trade-off, and `note` for what needs no action.\n"
                 + "- The severity says how much it matters: `error` for a fault that breaks the intent, a rule or the code, `warning` for one that"
                 + " weakens them, and `info` for the rest.";
-    }
-
-    private static String howToReport() {
-        return "## How to report" + BREAK
-                + "Report once, when the review is complete, by sending JSON on standard input to `edi review report --findings -`, in one"
-                + " Bash command that ends with a here-document under a quoted delimiter, the only here-document the guard lets through:" + BREAK
-                + "```bash\n"
-                + "edi review report --findings - <<'EOF'\n"
-                + "{\"findings\": [{\"severity\": \"error\", \"file\": \"src/Example.java\", \"line\": 12, \"description\": \"What is wrong, and why.\","
-                + " \"action\": \"fix\"}]}\n"
-                + "EOF\n"
-                + "```" + BREAK
-                + "- `severity` is `error`, `warning` or `info`; `action` is `fix`, `ask-captain` or `note`; `description` is required.\n"
-                + "- `file` is a path relative to the worktree, and `line` a line of it numbered from 1; leave both out for a finding without a"
-                + " place.\n"
-                + "- `raisedAgain` is the key of a dismissed finding you raise again, such as `review-12-3`; leave it out for every other finding.\n"
-                + "- A change with no finding is reported with `{\"findings\": []}`.\n"
-                + "- A report the core refuses names the field it refused; correct it and report again.\n"
-                + "- Once the core accepts the report, your review is over, and I close this session.";
     }
 }

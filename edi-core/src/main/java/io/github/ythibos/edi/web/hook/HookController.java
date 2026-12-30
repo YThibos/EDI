@@ -97,7 +97,7 @@ class HookController {
         HookEvent hook = HookEvent.named(event);
         return switch (caller) {
             case Caller.WorkerCaller worker -> rendered(workerHook(hook, worker.worker(), payload));
-            case Caller.ReviewerCaller reviewer -> rendered(reviewerHook(hook, reviewer.validation(), payload));
+            case Caller.ReviewerCaller reviewer -> rendered(reviewerHook(hook, reviewer, payload));
             case Caller.Primary _, Caller.Standby _ -> primaryHook(hook, payload,
                     new PrimaryCall(claudePid, projectDirectory, ConsoleAddress.servedTo(request), originOf(launch), request));
             case Caller.Terminal terminal -> rendered(guardedOutsideThePrimarySession(hook, payload, terminal));
@@ -118,10 +118,12 @@ class HookController {
         };
     }
 
-    private HookAnswer reviewerHook(HookEvent hook, ValidationId validation, JsonNode payload) {
+    private HookAnswer reviewerHook(HookEvent hook, Caller.ReviewerCaller reviewer, JsonNode payload) {
+        ValidationId validation = reviewer.validation();
         return switch (hook) {
             case SESSION_START, USER_PROMPT_SUBMIT -> reviews.sessionSeen(validation, textIn(payload, "transcript_path"));
-            case PRE_TOOL_USE -> guard.checkForReviewer(validation, toolCallIn(payload));
+            case PRE_TOOL_USE -> reviewer.kind().runsTheChange() ? guard.checkForEndToEndSession(validation, toolCallIn(payload))
+                    : guard.checkForReviewer(validation, toolCallIn(payload));
             case STOP -> reviews.stopping(validation);
             case STOP_FAILURE -> reviews.stopFailed(validation, textIn(payload, "error"), textIn(payload, "transcript_path"));
             case POST_TOOL_USE, NOTIFICATION, SESSION_END -> HookAnswer.PROCEED;

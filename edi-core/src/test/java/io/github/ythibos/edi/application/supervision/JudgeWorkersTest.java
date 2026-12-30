@@ -67,7 +67,7 @@ class JudgeWorkersTest {
         Worker lamp = startedWorker("fit-lamp", "HRN-3");
         home.validations().save(new Validation(home.validations().nextId(), lamp.id().task(), "2222", new BaseBranch("main"), "1111",
                 new PipelineIntent("Fit the lamp."), ValidationRole.RECORD, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE,
-                List.of(ValidationStage.verifying(List.of())), ValidationOutcome.RUNNING, home.clock().now()));
+                List.of(ValidationStage.verifying(List.of(), false)), ValidationOutcome.RUNNING, home.clock().now()));
 
         home.clock().advance(Duration.ofMinutes(40));
         home.judgeWorkers().judge();

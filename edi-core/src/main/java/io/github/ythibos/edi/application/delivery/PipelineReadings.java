@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.application.delivery;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,6 +13,7 @@ import io.github.ythibos.edi.application.port.Pipeline;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.ReviewerKind;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationSetting;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
@@ -33,14 +35,15 @@ public class PipelineReadings {
 
     public Optional<TokenUsage> tokensSpentOn(Workplace workplace) {
         if (validatedByEdi(workplace)) {
-            return Optional.of(reviewsOfRecord(workplace).stream().map(Reviewer::tokens).reduce(TokenUsage.NONE, TokenUsage::plus));
+            return Optional.of(Arrays.stream(ReviewerKind.values()).flatMap(kind -> reviewersOfRecord(workplace, kind).stream()).map(Reviewer::tokens)
+                    .reduce(TokenUsage.NONE, TokenUsage::plus));
         }
         return pipeline.tokensSpentOn(workplace.validatedBranch());
     }
 
     public PipelineReview reviewOf(Workplace workplace) {
         if (validatedByEdi(workplace)) {
-            return reviewOfRecord(reviewsOfRecord(workplace).stream().filter(Reviewer::reported).toList());
+            return reviewOfRecord(reviewersOfRecord(workplace, ReviewerKind.READER).stream().filter(Reviewer::reported).toList());
         }
         return pipeline.reviewOf(workplace.validatedBranch()).orElse(PipelineReview.unknown());
     }
@@ -49,10 +52,10 @@ public class PipelineReadings {
         return workplace.project().validation() == ValidationSetting.EDI;
     }
 
-    private List<Reviewer> reviewsOfRecord(Workplace workplace) {
+    private List<Reviewer> reviewersOfRecord(Workplace workplace, ReviewerKind kind) {
         return transaction.execute(_ -> validations.of(workplace.task().id()).stream()
                 .filter(Validation::isOfRecord)
-                .flatMap(validation -> reviewers.latestOf(validation.id()).stream())
+                .flatMap(validation -> reviewers.latestOf(validation.id(), kind).stream())
                 .toList());
     }
 

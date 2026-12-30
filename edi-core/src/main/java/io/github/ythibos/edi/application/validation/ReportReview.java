@@ -19,20 +19,14 @@ import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.validation.Finding;
 import io.github.ythibos.edi.domain.validation.ReviewHistory;
 import io.github.ythibos.edi.domain.validation.Reviewer;
-import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
+import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class ReportReview {
-
-    static final String REPORT_BEFORE_STOPPING = "Your review is over only once you report it: run edi review report --findings - with your findings,"
-            + " or with {\"findings\": []} when you found nothing.";
-    static final String STOPPED_WITHOUT_A_REPORT = "the reviewer stopped without a report " + (Reviewer.STOPS_REFUSED_AT_MOST + 1)
-            + " times, though told to report each time";
-    static final String STOPPED_ON_AN_ERROR = "the reviewer's session stopped on an error before it reported: ";
 
     private final ReviewerStore reviewers;
     private final ValidationStore validations;
@@ -80,7 +74,7 @@ public class ReportReview {
     public HookAnswer stopFailed(ValidationId validation, String error, String transcript) {
         transaction.execute(_ -> reviewers.reviewingOf(validation))
                 .filter(reviewer -> !stoppedOnAUsageLimit(reviewer, transcript))
-                .ifPresent(reviewer -> endReview.failAsNotRun(reviewer, STOPPED_ON_AN_ERROR + Objects.requireNonNullElse(error, "unknown")));
+                .ifPresent(reviewer -> endReview.failAsNotRun(reviewer, stoppedOnAnError(reviewer, error)));
         return HookAnswer.PROCEED;
     }
 
@@ -91,21 +85,35 @@ public class ReportReview {
         Validation reviewed = transaction.execute(_ -> recorded(id, findings, spent));
         runtime.close(reviewer.window());
         worktrees.discardOnceNoLongerRead(id);
-        toTheWorker.tellAfter(reviewed, StageName.REVIEW);
+        toTheWorker.tellAfter(reviewed, reviewer.kind().stage());
         return reviewed;
     }
 
     private HookAnswer answerTheStopOf(Reviewer reviewer) {
         if (!reviewer.mayStillBeToldToReport()) {
-            endReview.failAsNotRun(reviewer, STOPPED_WITHOUT_A_REPORT);
+            endReview.failAsNotRun(reviewer, stoppedWithoutAReport(reviewer));
             return HookAnswer.PROCEED;
         }
         transaction.executeWithoutResult(_ -> reviewers.reviewingOf(reviewer.validation()).ifPresent(current -> reviewers.update(current.refusedAStop())));
-        return HookAnswer.blockTheStop(REPORT_BEFORE_STOPPING);
+        return HookAnswer.blockTheStop(reportBeforeStopping(reviewer));
+    }
+
+    private static String stoppedWithoutAReport(Reviewer reviewer) {
+        return "the " + reviewer.kind().words() + " stopped without a report " + (Reviewer.STOPS_REFUSED_AT_MOST + 1) + " times, though told to report"
+                + " each time";
+    }
+
+    private static String reportBeforeStopping(Reviewer reviewer) {
+        return "Your " + reviewer.kind().work() + " is over only once you report it: run edi review report --findings - with your findings, or with"
+                + " {\"findings\": []} when you found nothing.";
     }
 
     private boolean stoppedOnAUsageLimit(Reviewer reviewer, String transcript) {
         return runtime.usageLimitStopIn(Objects.requireNonNullElse(transcript, reviewer.transcript()), reviewer.turnStartedAt()).isPresent();
+    }
+
+    private static String stoppedOnAnError(Reviewer reviewer, String error) {
+        return "the " + reviewer.kind().session() + " stopped on an error before it reported: " + Objects.requireNonNullElse(error, "unknown");
     }
 
     private Reviewer reviewingOf(ValidationId id) {
@@ -119,12 +127,13 @@ public class ReportReview {
     private Validation recorded(ValidationId id, List<Finding> findings, TokenUsage spent) {
         Validation validation = validations.get(id);
         Reviewer reviewer = reviewers.reviewingOf(id).orElseThrow(() -> reviewIsOver(id));
-        if (!validation.isRunning() || !validation.review().isRunning()) {
+        ValidationStage judged = validation.judgedBy(reviewer.kind());
+        if (!validation.isRunning() || !judged.isRunning()) {
             throw reviewIsOver(id);
         }
         requireADismissalForEachFindingRaisedAgain(findings, ReviewHistory.before(id, validations.of(validation.task())));
         reviewers.update(reviewer.reported(spent, clock.now()));
-        return finishedStages.recorded(validation.withStage(validation.review().reviewed(findings)), StageName.REVIEW);
+        return finishedStages.recorded(validation.withStage(judged.reviewed(findings)), reviewer.kind().stage());
     }
 
     private static void requireADismissalForEachFindingRaisedAgain(List<Finding> findings, ReviewHistory history) {

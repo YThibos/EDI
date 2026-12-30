@@ -39,7 +39,7 @@ It then reads, through `ClaudeTranscript.errorStop`, a turn whose last turn reco
 It reads the same run once more at each done, so the done's guard sees the run as it stands, and a run it sees for the first time after a done moves the task to CHANGING ([task-lifecycle](task-lifecycle.md)).
 `NoMistakesPipeline.tokensSpentOn` opens the pipeline's `state.sqlite` read-only and sums each invocation's token deltas for the branch, or keeps the spend unknown ([cleanup](cleanup.md)).
 An invocation whose input is at least its cache reads and writes together counts them in its input, as the pipeline has since 2 November 2026; its uncached input is then its fresh input, the input less its cache reads, less its cache writes, so each token lands in one column of the task's cost (`PipelineSpend`).
-Every round also supervises the reviewers of validations, parking one on its usage limit and resuming it at the reset, and launches the next reviewer in turn ([validation-reviewer](validation-reviewer.md)).
+Every round also supervises the reviewers of validations, parking one on its usage limit and resuming it at the reset, and launches the next reviewer in turn ([validation-reviewer](validation-reviewer.md)), an end-to-end session included ([validation-end-to-end](validation-end-to-end.md)).
 
 ## Why
 
@@ -100,3 +100,4 @@ When the round's tmux calls show up in its time, Claude Code reports a pending p
 - 22/12/2026: a worker stopped on an error is not at work, so its task leaves the report's AT WORK, and the zone's failure line stays its only line there (EDI-276).
 - 22/12/2026: the report left a task stopped on an error out of STANDING STILL while the page and the digest listed it there, so the captain decided it stands still on every surface while the page and the digest have no place for it among what needs him, and the report keeps its failure line too (EDI-276).
 - 29/12/2026: a run is found in the pipeline's store and read from the pipeline's home, so no program runs in a worker's copy (EDI-317).
+- 30/12/2026: the round supervises and launches the end-to-end sessions of validations in the reviewers' queue (EDI-380).
