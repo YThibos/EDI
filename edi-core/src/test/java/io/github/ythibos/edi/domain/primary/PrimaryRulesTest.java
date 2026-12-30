@@ -37,6 +37,7 @@ class PrimaryRulesTest {
         assertThat(new Prompt(PromptShapes.TYPED_SKILL).origin()).isEqualTo(PromptOrigin.CAPTAIN);
         assertThat(new Prompt(PromptShapes.WAKE).origin()).isEqualTo(PromptOrigin.WAKE_STREAM);
         assertThat(new Prompt(PromptShapes.MONITOR_EXPIRY).origin()).isEqualTo(PromptOrigin.MONITOR_EVENT);
+        assertThat(new Prompt(PromptShapes.MONITOR_STREAM_ENDED).origin()).isEqualTo(PromptOrigin.MONITOR_EVENT);
         assertThat(new Prompt(PromptShapes.BACKGROUND_COMMAND).origin()).isEqualTo(PromptOrigin.PRIMARYS_OWN_BACKGROUND_WORK);
         assertThat(new Prompt(PromptShapes.SUBAGENT_REPORT).origin()).isEqualTo(PromptOrigin.ANOTHER_AGENT_OR_SESSION);
         assertThat(new Prompt(PromptShapes.ANOTHER_SESSIONS_MESSAGE).origin()).isEqualTo(PromptOrigin.ANOTHER_AGENT_OR_SESSION);
@@ -47,7 +48,7 @@ class PrimaryRulesTest {
     @Test
     void countsOnlyThePromptsOfTheCaptainAsTyped() {
         assertThat(Stream.of(PromptShapes.SUBAGENT_REPORT, PromptShapes.ANOTHER_SESSIONS_MESSAGE, PromptShapes.USAGE_LIMIT_CONTINUATION, PromptShapes.WAKE,
-                PromptShapes.MONITOR_EXPIRY, PromptShapes.BACKGROUND_COMMAND).map(Prompt::new).filter(Prompt::isTypedByTheCaptain)).isEmpty();
+                PromptShapes.MONITOR_EXPIRY, PromptShapes.MONITOR_STREAM_ENDED, PromptShapes.BACKGROUND_COMMAND).map(Prompt::new).filter(Prompt::isTypedByTheCaptain)).isEmpty();
         assertThat(Stream.of(PromptShapes.TYPED_SLASH_COMMAND, PromptShapes.TYPED_SKILL).map(Prompt::new)).allMatch(Prompt::isTypedByTheCaptain);
     }
 

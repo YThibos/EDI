@@ -10,7 +10,9 @@ public final class PromptShapes {
     public static final String TYPED_SKILL = "<command-message>speech</command-message>\n<command-name>/speech</command-name>\n<command-args>on</command-args>";
     public static final String WAKE = "<task-notification>\n<task-id>b1</task-id>\n<summary>Monitor event: \"EDI wake stream\"</summary>\n"
             + "<event>EDI wake: 1 waiting.\n7. fit-lamp#1 is done.</event>\n</task-notification>";
-    public static final String MONITOR_EXPIRY = "<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n"
+    public static final String MONITOR_EXPIRY = "<task-notification>\n<task-id>b1</task-id>\n<summary>Monitor event: \"EDI wake stream\"</summary>\n"
+            + "<event>[Monitor expired after 300000ms]</event>\n</task-notification>";
+    public static final String MONITOR_STREAM_ENDED = "<task-notification>\n<task-id>b1</task-id>\n<status>completed</status>\n"
             + "<summary>Monitor \"EDI wake stream\" stream ended</summary>\n<event>The wake stream ended.</event>\n</task-notification>";
     public static final String BACKGROUND_COMMAND = "<task-notification>\n<task-id>b2</task-id>\n<status>completed</status>\n"
             + "<summary>Background command \"Wait for the lamp\" completed (exit code 0)</summary>\n</task-notification>";
