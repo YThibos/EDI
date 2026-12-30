@@ -32,7 +32,7 @@ class AnchorIndexTest {
     private static final Path ANCHOR = REPOSITORY.resolve("claude/primary/CLAUDE.md");
     private static final Path SKILLS = REPOSITORY.resolve("claude/skills");
     private static final String CATALOGUE = "io.github.ythibos.edi.invariant";
-    private static final int ANCHOR_INDEX_BUDGET_BYTES = 7_500;
+    private static final int ANCHOR_INDEX_BUDGET_BYTES = 7_100;
     private static final int WORDS_IN_A_RESTATEMENT = 6;
     private static final Pattern ANCHOR_RULE = Pattern.compile("^- (I-\\d{2})\\*? (.+)$", Pattern.MULTILINE);
     private static final Pattern INVARIANT_NAME = Pattern.compile("(I-\\d{2}) (.+)");
