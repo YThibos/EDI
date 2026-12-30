@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 
 import {
-    APPROVED, CLOUD, DEFAULT_PRIORITY, GitHub, HELD, LABEL_DESCRIPTIONS, MACHINE, PRIORITIES, PROJECT, Refusal, command, keyOf, labelsOf, missingSectionsOf, plainTitleOf,
+    APPROVED, CLOUD, DEFAULT_PRIORITY, GitHub, HELD, LABEL_DESCRIPTIONS, MACHINE, PRIORITIES, PROJECT, Refusal, command, gapsOf, keyOf, labelsOf, plainTitleOf,
     refusalsReported,
 } from '../../../ops/backlog/backlog.mjs';
 
@@ -174,11 +174,11 @@ function listOf(field) {
 
 function specOf(path, text) {
     const spec = withSecondLevelHeadings(text.trim());
-    const missing = missingSectionsOf(spec);
-    if (missing.length > 0) {
-        throw new Refusal(`${path}: the spec lacks the sections ${missing.map(section => `"## ${section}"`).join(', ')}.`);
+    const gaps = gapsOf(spec);
+    if (gaps.length > 0) {
+        throw new Refusal(`${path}: the spec ${gaps.join(' and ')}.`);
     }
-    if (/^(- )?TODO:/m.test(spec)) {
+    if (/^(- |\d+\. )?TODO:/m.test(spec)) {
         throw new Refusal(`${path}: the spec still holds a TODO line; replace each one before the item is backlogged.`);
     }
     return spec;

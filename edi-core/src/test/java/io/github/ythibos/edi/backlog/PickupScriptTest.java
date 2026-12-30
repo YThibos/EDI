@@ -29,6 +29,15 @@ class PickupScriptTest {
               {"number": 3, "title": "The far shore", "due_on": null, "state": "open"}
             ]""";
 
+    private static final String SPECIFIED_ITEM = String.join("\\n",
+            "## Goal", "", "Light the jetty.", "",
+            "## Context", "", "It is dark.", "",
+            "## Acceptance criteria", "", "1. When dusk falls, EDI lights the jetty.", "2. If it is lit, then EDI leaves it lit.", "",
+            "## Left out", "", "Nothing.", "",
+            "## Requirements from decisions and answers", "", "- None.", "",
+            "## Read first", "", "- AGENTS.md.", "",
+            "## How to verify", "", "- The tests.", "");
+
     @RegisterExtension
     private final TestProcesses processes = new TestProcesses();
 
@@ -244,6 +253,45 @@ class PickupScriptTest {
     }
 
     @Test
+    void nextSkipsAnIssueAfterTheRuleWhoseSpecLacksWhatIsLeftOutOrNumberedCriteria() throws IOException, InterruptedException {
+        StandInGitHub github = serving("""
+                "issues": [%s, %s, %s, %s, %s, %s],
+                "events": {%s}""".formatted(
+                issueWithBody(1001, "EDI-1001 The jetty is lit", SPECIFIED_ITEM),
+                issueWithBody(1002, "EDI-1002 The jetty is oiled", SPECIFIED_ITEM.replace("## Left out\\n\\nNothing.\\n\\n", "")),
+                issueWithBody(1003, "EDI-1003 The jetty is swept", SPECIFIED_ITEM.replace("1. When", "- When").replace("2. If", "- If")),
+                issueWithBody(1004, "EDI-1004 The jetty is mended", SPECIFIED_ITEM.replace("Nothing.", "")),
+                issueWithBody(1005, "EDI-1005 The jetty is named", SPECIFIED_ITEM.replace("## Left out\\n\\nNothing.\\n\\n", "").replace("1. When", "- When")),
+                issueWithBody(1006, "EDI-1006 The jetty is crewed", SPECIFIED_ITEM.replace("\\n", "\\r\\n")),
+                approvals(1001, 1002, 1003, 1004, 1005, 1006)));
+
+        StandInGitHub.Run run = pickup(github, "--next");
+
+        assertThat(run.exitCode()).as(run.all()).isZero();
+        assertThat(run.output().lines()).extracting(line -> line.split(" ")[0]).containsExactly("#1001", "#1006");
+        assertThat(run.errors()).contains(
+                "#1002 is skipped: its body lacks the sections \"## Left out\".",
+                "#1003 is skipped: its body has acceptance criteria that are not a numbered list counting 1, 2, 3 and so on.",
+                "#1004 is skipped: its body lacks the sections \"## Left out\".",
+                "#1005 is skipped: its body lacks the sections \"## Left out\" and has acceptance criteria that are not a numbered list counting 1, 2, 3 and so on.");
+    }
+
+    @Test
+    void nextKeepsAnIssueFromBeforeTheRuleWhateverItsBody() throws IOException, InterruptedException {
+        StandInGitHub github = serving("""
+                "issues": [%s, %s],
+                "events": {%s}""".formatted(
+                issueWithBody(520, "EDI-520 The old jetty", "## Goal\\n\\nLight it."),
+                issueWithBody(521, "EDI-521 The new jetty", "## Goal\\n\\nLight it."),
+                approvals(520, 521)));
+
+        StandInGitHub.Run run = pickup(github, "--next");
+
+        assertThat(run.output().lines()).extracting(line -> line.split(" ")[0]).containsExactly("#520");
+        assertThat(run.errors()).contains("#521 is skipped: its body lacks the sections");
+    }
+
+    @Test
     void anUnknownArgumentIsRefused() throws IOException, InterruptedException {
         StandInGitHub github = serving("\"issues\": []");
 
@@ -267,6 +315,10 @@ class PickupScriptTest {
         withTheRepository[arguments.length] = "--repo";
         withTheRepository[arguments.length + 1] = "example/edi";
         return github.run(processes, directory, Map.of(), StandInGitHub.node(SCRIPT, withTheRepository));
+    }
+
+    private static String issueWithBody(int number, String title, String body) {
+        return issue(number, title, "open", null, "captain-approved", "cloud-ok").replace("\"body\": \"\"", "\"body\": \"" + body + "\"");
     }
 
     private static String issue(int number, String title, String state, Integer milestone, String... labels) {

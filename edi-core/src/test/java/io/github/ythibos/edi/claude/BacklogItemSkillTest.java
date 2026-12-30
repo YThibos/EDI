@@ -46,7 +46,12 @@ class BacklogItemSkillTest {
 
             ## Acceptance criteria
 
-            - Each lamp lights at dusk.
+            1. When dusk falls, EDI lights each lamp.
+            2. If a lamp is already lit, then EDI leaves it lit.
+
+            ## Left out
+
+            Nothing.
 
             ## Requirements from decisions and answers
 
@@ -304,13 +309,65 @@ class BacklogItemSkillTest {
     }
 
     @Test
-    void aDraftWhoseSpecStillHoldsATodoLineIsRefusedBeforeAnyChange() throws IOException, InterruptedException {
-        Files.writeString(draft, DRAFT.replace("## Read first\n", "## Read first\n\n- TODO: the code the rule changes.\n"));
+    void theTemplateAsksForWhatIsLeftOutAfterTheCriteriaAndTheSkillTeachesTheTwoTriggerForms() throws IOException {
+        Path repository = SCRIPT.getParent().getParent().getParent().getParent();
+        String template = Files.readString(repository.resolve(".github/ISSUE_TEMPLATE/backlog-item.md"));
+        String skill = Files.readString(SCRIPT.resolveSibling("SKILL.md"));
+
+        assertThat(template).containsSubsequence("## Acceptance criteria\n\n1.\n", "## Left out\n", "## Requirements from decisions and answers");
+        assertThat(skill).contains("a numbered list counting 1, 2, 3", "\"When ..., EDI ...\" or \"If ..., then EDI ...\"", "- \"When a draft names", "- \"If an issue with the item's key", "`## Left out`");
+    }
+
+    @Test
+    void aDraftWithoutWhatIsLeftOutOrWithItEmptyIsRefusedBeforeAnyChange() throws IOException, InterruptedException {
+        Files.writeString(draft, DRAFT.replace("## Left out\n\nNothing.\n\n", ""));
+        StandInGitHub.Run absent = backlogItem(draft.toString());
+        Files.writeString(draft, DRAFT.replace("## Left out\n\nNothing.\n", "## Left out\n"));
+        StandInGitHub.Run empty = backlogItem(draft.toString());
+
+        assertThat(absent.exitCode()).isEqualTo(1);
+        assertThat(absent.errors()).contains("the spec lacks the sections \"## Left out\".");
+        assertThat(empty.exitCode()).isEqualTo(1);
+        assertThat(empty.errors()).contains("the spec lacks the sections \"## Left out\".");
+        assertThat(github.writes()).isEmpty();
+    }
+
+    @Test
+    void aDraftWhoseCriteriaAreNotNumberedIsRefusedBeforeAnyChange() throws IOException, InterruptedException {
+        String bulleted = DRAFT.replace("1. When dusk", "- When dusk").replace("2. If a lamp", "- If a lamp");
+        String skipping = DRAFT.replace("2. If a lamp", "3. If a lamp");
+        String repeating = DRAFT.replace("2. If a lamp", "1. If a lamp");
+
+        for (String unnumbered : List.of(bulleted, skipping, repeating)) {
+            Files.writeString(draft, unnumbered);
+            StandInGitHub.Run run = backlogItem(draft.toString());
+
+            assertThat(run.exitCode()).isEqualTo(1);
+            assertThat(run.errors()).contains("the spec has acceptance criteria that are not a numbered list counting 1, 2, 3 and so on.");
+        }
+        assertThat(github.writes()).isEmpty();
+    }
+
+    @Test
+    void aDraftNamingBothGapsIsRefusedWithBothNamed() throws IOException, InterruptedException {
+        Files.writeString(draft, DRAFT.replace("## Left out\n\nNothing.\n\n", "").replace("1. When dusk", "- When dusk"));
 
         StandInGitHub.Run run = backlogItem(draft.toString());
 
-        assertThat(run.exitCode()).isEqualTo(1);
-        assertThat(run.errors()).contains("the spec still holds a TODO line; replace each one before the item is backlogged.");
+        assertThat(run.errors()).contains("the spec lacks the sections \"## Left out\" and has acceptance criteria that are not a numbered list");
+    }
+
+    @Test
+    void aDraftWhoseSpecStillHoldsATodoLineIsRefusedBeforeAnyChange() throws IOException, InterruptedException {
+        Files.writeString(draft, DRAFT.replace("## Read first\n", "## Read first\n\n- TODO: the code the rule changes.\n"));
+        StandInGitHub.Run inAList = backlogItem(draft.toString());
+        Files.writeString(draft, DRAFT.replace("2. If a lamp", "2. TODO: the second criterion.\n3. If a lamp"));
+        StandInGitHub.Run inTheCriteria = backlogItem(draft.toString());
+
+        for (StandInGitHub.Run run : List.of(inAList, inTheCriteria)) {
+            assertThat(run.exitCode()).isEqualTo(1);
+            assertThat(run.errors()).contains("the spec still holds a TODO line; replace each one before the item is backlogged.");
+        }
         assertThat(github.writes()).isEmpty();
     }
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import {
-    APPROVED, GitHub, Refusal, approverOf, captainOf, claimsOf, effectivePriorities, inPickupOrder, keyOf, openBlockersOf, plainTitleOf, priorityOf, refusalsReported, stateOf,
+    APPROVED, GitHub, Refusal, SPECIFIED_ABOVE, approverOf, captainOf, claimsOf, effectivePriorities, gapsOf, inPickupOrder, keyOf, openBlockersOf, plainTitleOf, priorityOf, refusalsReported, stateOf,
 } from './backlog.mjs';
 
 const USAGE = 'Usage: pickup.mjs [--next] [--repo OWNER/NAME] [--captain LOGIN]';
@@ -47,11 +47,20 @@ function nextOf(github, captain, issues, claims, priorities) {
         .filter(issue => stateOf(issue) === 'open')
         .filter(issue => openBlockersOf(issue) === 0)
         .filter(issue => claims[issue.number] === undefined)
+        .filter(issue => specifiedFully(issue))
         .filter(issue => approvedByTheCaptain(github, captain, issue));
     if (next.length === 0) {
         return 'No open issue may be taken: none is approved by the captain, cloud-ok, unheld, unclaimed and free of open blockers.';
     }
     return next.map(issue => `#${issue.number} ${issue.title} (${milestoneOf(issue)}) ${issue.html_url}${pulledNote(priorities.get(issue.number))}`).join('\n');
+}
+
+function specifiedFully(issue) {
+    const gaps = issue.number > SPECIFIED_ABOVE ? gapsOf(issue.body ?? '') : [];
+    if (gaps.length > 0) {
+        console.error(`#${issue.number} is skipped: its body ${gaps.join(' and ')}.`);
+    }
+    return gaps.length === 0;
 }
 
 function approvedByTheCaptain(github, captain, issue) {

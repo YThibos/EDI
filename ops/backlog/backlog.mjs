@@ -28,7 +28,9 @@ export const LABEL_DESCRIPTIONS = {
     [HELD]: "Held until the captain's word; the reason is on the issue",
     [SECURITY]: 'A security finding',
 };
-export const SPEC_SECTIONS = ['Goal', 'Context', 'Acceptance criteria', 'Requirements from decisions and answers', 'Read first', 'How to verify'];
+export const SPEC_SECTIONS = ['Goal', 'Context', 'Acceptance criteria', 'Left out', 'Requirements from decisions and answers', 'Read first', 'How to verify'];
+export const SECTIONS_THAT_SAY_SOMETHING = ['Left out'];
+export const SPECIFIED_ABOVE = 520;
 export const OPTIONAL_SECTIONS = ['Research and measurements'];
 export const HEADER_FIELDS = ['Kind', 'Source', 'Size'];
 
@@ -288,18 +290,40 @@ export function claimsOf(pulls) {
 }
 
 export function sectionsOf(body) {
+    return [...sectionBodiesOf(body).keys()];
+}
+
+function sectionBodiesOf(body) {
     let fenced = false;
-    const sections = [];
+    let current = null;
+    const sections = new Map();
     for (const line of body.split('\n')) {
         fenced = /^\s*(```|~~~)/.test(line) ? !fenced : fenced;
         if (!fenced && line.startsWith('## ')) {
-            sections.push(line.slice(3).trim());
+            current = [];
+            sections.set(line.slice(3).trim(), current);
+        } else if (current) {
+            current.push(line.trimEnd());
         }
     }
     return sections;
 }
 
 export function missingSectionsOf(body) {
-    const present = sectionsOf(body);
-    return SPEC_SECTIONS.filter(section => !present.includes(section));
+    const sections = sectionBodiesOf(body);
+    return SPEC_SECTIONS.filter(section => !sections.has(section)
+        || (SECTIONS_THAT_SAY_SOMETHING.includes(section) && sections.get(section).every(line => line === '')));
+}
+
+export function criteriaAreNumbered(body) {
+    const criteria = (sectionBodiesOf(body).get('Acceptance criteria') ?? []).filter(line => /^(\d+\.|[-*+])\s/.test(line));
+    return criteria.length > 0 && criteria.every((line, at) => Number.parseInt(line, 10) === at + 1 && /^\d+\.\s/.test(line));
+}
+
+export function gapsOf(body) {
+    const missing = missingSectionsOf(body);
+    return [
+        ...(missing.length > 0 ? [`lacks the sections ${missing.map(section => `"## ${section}"`).join(', ')}`] : []),
+        ...(missing.includes('Acceptance criteria') || criteriaAreNumbered(body) ? [] : ['has acceptance criteria that are not a numbered list counting 1, 2, 3 and so on']),
+    ];
 }
