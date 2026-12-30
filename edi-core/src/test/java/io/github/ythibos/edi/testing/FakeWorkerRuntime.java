@@ -59,7 +59,6 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
     private Instant missedStopInTheTranscript;
     private ErrorStop errorStopInTheTranscript;
     private TokenUsage tokensInTheTranscript = TokenUsage.NONE;
-    private final Map<String, RecordedSource> sourcesRecorded = new HashMap<>();
     private final Queue<RecordedSource> upcomingSources = new ArrayDeque<>();
     private final List<String> scheduledInTheTranscript = new ArrayList<>();
     private final Map<UUID, String> transcriptsOfSessions = new HashMap<>();
@@ -219,7 +218,7 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
     @Override
     public synchronized RecordedSource sourceRecordedOf(String transcript, PromptId prompt, String text) {
         RecordedSource next = upcomingSources.poll();
-        return next != null ? next : sourcesRecorded.getOrDefault(text, RecordedSource.TYPED_BY_A_PERSON);
+        return next != null ? next : RecordedSource.TYPED_BY_A_PERSON;
     }
 
     @Override
@@ -238,10 +237,6 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
 
     public synchronized void transcriptCannotBeRead(boolean unreadable) {
         transcriptUnreadable = unreadable;
-    }
-
-    public synchronized void transcriptRecords(String text, RecordedSource source) {
-        sourcesRecorded.put(text, source);
     }
 
     public synchronized void transcriptRecordsTheNextPromptAs(RecordedSource source) {
