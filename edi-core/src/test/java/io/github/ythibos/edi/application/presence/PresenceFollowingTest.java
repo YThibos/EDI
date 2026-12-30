@@ -18,6 +18,7 @@ import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.presence.PresenceMode;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusState;
@@ -115,13 +116,13 @@ class PresenceFollowingTest {
     void endsQuietAndAwayAtTheCaptainsNextTypedMessage() {
         UUID session = typed("Fit the lamp.");
         home.changePresence().quiet();
-        home.primaryHooks().promptSubmitted(session, "Back from the meeting.");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Back from the meeting.");
         PresenceMode afterQuiet = home.presenceQuery().current().mode();
-        home.primaryHooks().promptSubmitted(session, "/afk Carry on with the lamp.");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "/afk Carry on with the lamp.");
         home.changePresence().away("Carry on with the lamp.");
-        home.primaryHooks().promptSubmitted(session, "<task-notification>fit-lamp#1 is working</task-notification>");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "<task-notification>fit-lamp#1 is working</task-notification>");
         PresenceMode afterAWake = home.presenceQuery().current().mode();
-        home.primaryHooks().promptSubmitted(session, "Back from lunch.");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Back from lunch.");
 
         assertThat(afterQuiet).isEqualTo(PresenceMode.PRESENT);
         assertThat(afterAWake).isEqualTo(PresenceMode.AWAY);
@@ -144,7 +145,7 @@ class PresenceFollowingTest {
     private UUID typed(String prompt) {
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, prompt);
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, prompt);
         return session;
     }
 }

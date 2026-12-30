@@ -144,7 +144,7 @@ speech:
 
 A value outside its range is refused with words that name the range, by the command and the panel before anything is written, and by the core when it reads a hand edit.
 `edi speech sample` speaks a fixed sample sentence while speech is on, with any settings given after it heard but not kept.
-`edi speech show` says whether speech is on, which replies it reads, how it sounds, and its state: off, idle, speaking or error with its cause, which the sitrep page shows beside the presence too.
+`edi speech show` says whether speech is on, which replies it reads, whether the last reply to a typed message and the last other reply were handed to speech and why not when they were not, how it sounds, and its state: off, idle, speaking or error with its cause, which the sitrep page shows beside the presence too.
 
 ## Claude logins
 

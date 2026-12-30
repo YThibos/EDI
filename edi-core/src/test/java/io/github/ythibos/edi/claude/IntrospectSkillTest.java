@@ -150,7 +150,7 @@ class IntrospectSkillTest {
 
                 ```text
                 """, "- 2026-10-15 09:00 fit-lamp: fit-lamp#1 reports needs-decision (socket), the worker's words: \"Which socket?\"\n", "?\"\n```\n\n## Acceptance criteria",
-                "## Acceptance criteria", "## Requirements from decisions and answers", "## Read first", "## How to verify");
+                "## Acceptance criteria", "1. TODO: the refusal or invariant", "## Left out", "## Requirements from decisions and answers", "## Read first", "## How to verify");
     }
 
     private void printAndAcknowledgeTheWake(long number, Duration after) {

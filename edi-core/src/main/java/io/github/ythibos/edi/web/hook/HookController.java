@@ -29,6 +29,7 @@ import io.github.ythibos.edi.application.worker.ToolCall;
 import io.github.ythibos.edi.application.worker.WorkerHooks;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.primary.LaunchOrigin;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.SessionStart;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
@@ -138,10 +139,10 @@ class HookController {
         return switch (hook) {
             case SESSION_START -> sessionStarted(sessionIn(payload), projectDirectoryOf(call.projectDirectory(), payload), call.claudePid(), sourceOf(payload),
                     call.origin(), call.console());
-            case USER_PROMPT_SUBMIT -> promptSubmitted(sessionIn(payload), payload.path("prompt").asString(""), call.request());
+            case USER_PROMPT_SUBMIT -> promptSubmitted(sessionIn(payload), promptIdIn(payload), payload.path("prompt").asString(""), call.request());
             case PRE_TOOL_USE -> rendered(guard.checkForPrimary(toolCallIn(payload), callingSessionIn(payload)));
             case POST_TOOL_USE -> rendered(toolUsed(sessionIn(payload), payload));
-            case STOP -> rendered(turnStopped(sessionIn(payload), new Reply(textIn(payload, "last_assistant_message")), call.request()));
+            case STOP -> rendered(turnStopped(sessionIn(payload), promptIdIn(payload), new Reply(textIn(payload, "last_assistant_message")), call.request()));
             case STOP_FAILURE -> rendered(primaryHooks.stopFailed(sessionIn(payload), textIn(payload, "transcript_path")));
             case NOTIFICATION -> rendered(primaryHooks.notified(sessionIn(payload), textIn(payload, "notification_type")));
             case SESSION_END -> rendered(primaryHooks.sessionEnded(sessionIn(payload)));
@@ -157,16 +158,16 @@ class HookController {
         return asJson(additionalContext(HookEvent.SESSION_START, digestText.text(told)));
     }
 
-    private ResponseEntity<String> promptSubmitted(UUID session, String prompt, HttpServletRequest request) {
-        primaryHooks.promptSubmitted(session, prompt);
+    private ResponseEntity<String> promptSubmitted(UUID session, PromptId promptId, String prompt, HttpServletRequest request) {
+        primaryHooks.promptSubmitted(session, promptId, prompt);
         afterTheAnswer.hand(request, () -> replies.messageArrived(prompt));
         return notes.forTheCaptainsMessage(session, prompt)
                 .map(lines -> asJson(additionalContext(HookEvent.USER_PROMPT_SUBMIT, lines)))
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
-    private HookAnswer turnStopped(UUID session, Reply reply, HttpServletRequest request) {
-        TurnStop stop = primaryHooks.stopping(session, reply);
+    private HookAnswer turnStopped(UUID session, PromptId promptId, Reply reply, HttpServletRequest request) {
+        TurnStop stop = primaryHooks.stopping(session, promptId, reply);
         afterTheAnswer.hand(request, () -> replies.turnStopped(stop));
         return answerTo(stop.end());
     }
@@ -217,6 +218,10 @@ class HookController {
 
     private static UUID optionalSessionIn(JsonNode payload) {
         return payload.path("session_id").isString() ? sessionIn(payload) : null;
+    }
+
+    private static PromptId promptIdIn(JsonNode payload) {
+        return new PromptId(textIn(payload, "prompt_id"));
     }
 
     private static String textIn(JsonNode payload, String field) {

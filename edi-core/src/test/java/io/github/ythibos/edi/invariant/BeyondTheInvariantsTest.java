@@ -70,6 +70,7 @@ import io.github.ythibos.edi.domain.event.RecordedEvent;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.presence.PresenceCause;
 import io.github.ythibos.edi.domain.presence.PresenceMode;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
@@ -331,19 +332,19 @@ class BeyondTheInvariantsTest {
                 .writing("config/personal.yaml", "presence:\n  calendarIgnore: [Example at the office]\n");
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, "Fit the brass lamp.");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Fit the brass lamp.");
         home.addTask().add(Intakes.ship("fit-lamp", "Fit the brass lamp"), Actor.PRIMARY);
 
         Presence beforeTheThreshold = followedAfter(home, Duration.ofMinutes(14));
         Presence afterTheThreshold = followedAfter(home, Duration.ofMinutes(1));
-        home.primaryHooks().promptSubmitted(session, "<task-notification><status>completed</status></task-notification>");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "<task-notification><status>completed</status></task-notification>");
         home.raiseDecision().raise(TaskReference.parse("fit-lamp"), Cards.card("Which lamp?"), Actor.PRIMARY);
         home.waitForWakes().heard(session, new StreamPoll(UUID.randomUUID(), home.processes().ownId(), true, List.of(), false));
-        TurnEnd quietStop = home.primaryHooks().stopping(session, new Reply("The lamp burns.")).end();
+        TurnEnd quietStop = home.primaryHooks().stopping(session, PromptId.UNNAMED, new Reply("The lamp burns.")).end();
         home.eventFollowers().followTheLog();
         home.eventFollowers().followTheLog();
         Presence afterAMonth = followedAfter(home, Duration.ofDays(30));
-        home.primaryHooks().promptSubmitted(session, "I am back.");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "I am back.");
 
         assertThat(beforeTheThreshold.mode()).isEqualTo(PresenceMode.PRESENT);
         assertThat(afterTheThreshold).extracting(Presence::mode, Presence::cause, Presence::since)
@@ -360,7 +361,7 @@ class BeyondTheInvariantsTest {
                 calendarEntry("Sprint review", meetingStart, meetingStart.plus(Duration.ofHours(1)), false, 3, 2)));
         Presence underPresenceMarkers = followedAfter(home, Duration.ofMinutes(4));
         Presence inTheMeeting = followedAfter(home, Duration.ofMinutes(2));
-        home.primaryHooks().promptSubmitted(session, "/demo");
+        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "/demo");
         Presence demo = home.changePresence().demo();
         Presence demoThroughTheMeeting = followedAfter(home, Duration.ofMinutes(50));
         Presence afterTheMeeting = followedAfter(home, Duration.ofMinutes(10));
