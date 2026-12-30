@@ -76,6 +76,7 @@ class TrackerApiTest {
         Files.writeString(home.resolve("config/projects.yaml"), """
                 projects:
                   - name: service
+                    validation: edi
                     tracker: { kind: jira, projectKey: SVC }
                     base: main
                 """);

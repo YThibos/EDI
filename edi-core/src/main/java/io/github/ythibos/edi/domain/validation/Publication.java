@@ -5,7 +5,7 @@ import java.util.Optional;
 
 import io.github.ythibos.edi.domain.publish.RequestText;
 
-public record Publication(RequestText composed, String publishedHead, RequestText posted) {
+public record Publication(RequestText composed, String publishedHead) {
 
     public Publication {
         Objects.requireNonNull(composed, "A publication holds the composed text of its request.");
@@ -13,22 +13,14 @@ public record Publication(RequestText composed, String publishedHead, RequestTex
     }
 
     public static Publication composed(RequestText composed) {
-        return new Publication(composed, null, null);
-    }
-
-    public Publication besideThePosted(Optional<RequestText> text) {
-        return new Publication(composed, publishedHead, text.orElse(null));
+        return new Publication(composed, null);
     }
 
     public Publication pushedAt(String head) {
-        return new Publication(composed, head, posted);
+        return new Publication(composed, head);
     }
 
     public Optional<String> head() {
         return Optional.ofNullable(publishedHead);
-    }
-
-    public Optional<RequestText> postedBeside() {
-        return Optional.ofNullable(posted);
     }
 }

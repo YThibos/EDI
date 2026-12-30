@@ -18,18 +18,17 @@ import io.github.ythibos.edi.domain.recovery.OutageEntry;
 
 public record SessionStartDigest(SessionAnchor anchor, Standing standing, PersonalityInForce personality, PrimarySession previousLimitStop,
         FleetSnapshot fleet, List<OpenCheck> openChecks, WorkerList workers, List<OutageEntry> outage, int wakesWaiting, Presence presence, MemoryCheck memory,
-        WorkaroundCount workarounds, boolean gardeningDue, List<String> missingFromTheHome, List<String> validationService,
+        WorkaroundCount workarounds, boolean gardeningDue, List<String> missingFromTheHome,
         Optional<ExchangeStanding> exchange, ConsoleOpening sitrep) {
 
     public SessionStartDigest {
         openChecks = List.copyOf(openChecks);
         outage = List.copyOf(outage);
         missingFromTheHome = List.copyOf(missingFromTheHome);
-        validationService = List.copyOf(validationService);
     }
 
     public SessionStartDigest withSitrep(ConsoleOpening opening) {
         return new SessionStartDigest(anchor, standing, personality, previousLimitStop, fleet, openChecks, workers, outage, wakesWaiting, presence, memory,
-                workarounds, gardeningDue, missingFromTheHome, validationService, exchange, opening);
+                workarounds, gardeningDue, missingFromTheHome, exchange, opening);
     }
 }

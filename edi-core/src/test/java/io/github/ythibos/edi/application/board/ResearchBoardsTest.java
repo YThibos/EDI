@@ -69,7 +69,7 @@ class ResearchBoardsTest {
 
     @BeforeEach
     void prepareAScoutWithABoardAndADecision() throws IOException {
-        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         scout = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queued(SCOUT.value(), TaskKind.SCOUT, "harness", "HRN-4"), CategoryId.RESEARCH);
         boardFile = Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(SCOUT)).resolve("board.html"), "<!doctype html>\n");
         home.storing(List.of(WorkerFixtures.queued(LAMP_CHOICE.value(), TaskKind.CAPTAIN, "harness", null)));

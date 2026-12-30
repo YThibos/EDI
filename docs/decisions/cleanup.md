@@ -5,7 +5,7 @@
 ## Context
 
 Cleanup refuses while any commit or file is not provably landed, and only the captain's explicit word discards (I-12).
-The pipeline rebuilds or rebases commits, and the forge squash-merges, so ancestry alone would call landed work unlanded.
+A rebased or rebuilt commit has another id, and the forge squash-merges, so ancestry alone would call landed work unlanded.
 A squash matches no commit of a branch with several by patch, and once the base changes the same lines again its content no longer matches either.
 A scout is cleaned up only once its report exists and its done passed, and its nested repositories go first.
 At cleanup EDI records the task's cost, the workers' transcript usage plus the pipeline's spend, and never routes by it (I-17).
@@ -33,7 +33,7 @@ Dropping a task and discarding work share the same retirement steps on the capta
 A discard, or a drop with its work, whose word is the answer that chose a follow-up task for the commits after a merged head is refused until the branch of a task dispatched since that decision holds them on the forge, by patch or by content (`FollowUpCarriage`, in the retirement step both share), and the refusal names what is missing, so nothing is lost by the order the two tasks are handled in.
 A merge the card named carries no patch of its own, so only a follow-up branch holding the copy's content carries it (`FollowUpBranch`).
 That answer discards only what the card named, the commits after the merged head, so the discard is also refused while the copy holds an uncommitted path or a nested repository, which needs the captain's own word.
-`edi task recount-costs --since <date>` recounts the pipeline's spend of every task cost counted since that day (`RecountTaskCosts`): it reads the spend of each task's branch again, keeps what the workers spent and when the cost was counted, and saves each cost it changes with `TaskCostRecounted`, the cost before and after; a spend the pipeline no longer knows, because its store is unreadable or holds no run of the branch any more, leaves the recorded one.
+`edi task recount-costs --since <date>` recounts the pipeline's spend of every task cost counted since that day (`RecountTaskCosts`): it sums again the tokens the task's reviewers of record reported (`PipelineReadings`), keeps what the workers spent and when the cost was counted, and saves each cost it changes with `TaskCostRecounted`, the cost before and after; a task with no reviewer of record keeps the recorded spend.
 
 ## Why
 
@@ -44,7 +44,7 @@ A recount through the core keeps the core the only writer of the store and the e
 
 ## Alternatives rejected
 
-- Ancestry alone - every squash merge and pipeline rebuild would look unlanded.
+- Ancestry alone - every squash merge and rebuilt commit would look unlanded.
 - Retiring a scout on any answered decision - an answer that chose to dig further or to drop would retire it within a round, and a drop would end as done.
 - Retiring every delivered scout - the captain may not have read the report of one nobody promoted and he answered nothing on, and a rule that retires it hides what is waiting for his eyes.
 - Taking the forge's merge as the landing of the whole branch - a merged request can still leave commits after its head and unpushed work in the copy.
@@ -85,3 +85,4 @@ When a delivery mode lands work without its commits or content reaching the base
 - 14/12/2026: the turn report went from the chat, so a task retired on its own, and a scout whose owed promotion was run, is told to the captain once in the primary's reply (EDI-385).
 - 21/12/2026: a merge of the base adding content of its own is named on the follow-up card, and `git cherry` lists no merge, so the follow-up branch carried it whatever it held; a named merge is now carried only by a follow-up branch holding the copy's content, and a merge the base lacks counts as not landed unless the base holds the copy's content (EDI-426).
 - 29/12/2026: a copy is a clone of its own, so the test reads it by fetching, runs again once the worker's window is closed, and retirement deletes the copy's directory and the refs read from it but keeps its stashes in the project's clone, since no landed-work test reads them (EDI-317).
+- 29/12/2026: no-mistakes was removed, so the pipeline's spend is what EDI's reviewers of record reported, and a cost the external pipeline's store gave stays as recorded (EDI-350).

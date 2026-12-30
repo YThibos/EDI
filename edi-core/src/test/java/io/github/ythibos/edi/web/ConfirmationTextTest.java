@@ -68,7 +68,6 @@ import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
 import io.github.ythibos.edi.domain.validation.ReviewScope;
-import io.github.ythibos.edi.domain.validation.ValidationRole;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.worker.BootId;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
@@ -372,6 +371,6 @@ class ConfirmationTextTest {
 
     private static Validation reviewed(List<Finding> findings) {
         return new Validation(new ValidationId(7), LANTERN, "2222", new BaseBranch("main"), "1111", new PipelineIntent("Light the lantern."),
-                ValidationRole.SHADOW, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.reviewing().reviewed(findings)), ValidationOutcome.RUNNING, PresenterFixtures.AT);
+                true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.reviewing().reviewed(findings)), ValidationOutcome.RUNNING, PresenterFixtures.AT);
     }
 }

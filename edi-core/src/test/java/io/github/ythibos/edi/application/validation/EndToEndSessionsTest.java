@@ -54,7 +54,6 @@ class EndToEndSessionsTest {
     private static final TaskId LAMP = new TaskId("fit-lamp");
     private static final TaskId BUOY = new TaskId("paint-buoy");
     private static final ProjectName HARNESS = new ProjectName("harness");
-    private static final String VALIDATED_BY_EDI = "validation: edi";
     private static final String QUICK_CHECKS = "./mvnw -B -ntp test -Pfast";
     private static final String OPTED_IN = "endToEnd: true";
     private static final String NO_FINDINGS = "{\"findings\": []}";
@@ -82,7 +81,7 @@ class EndToEndSessionsTest {
 
     @Test
     void launchesNoSessionForAProjectThatDoesNotOptIn() throws IOException {
-        harnessWith(VALIDATED_BY_EDI);
+        harnessWith();
         Validation validation = validated(LAMP, "HRN-3");
 
         home.verifyTheQueuedValidations();
@@ -209,7 +208,7 @@ class EndToEndSessionsTest {
                 .startsWith("Verify of " + first.id() + " at " + first.head() + " raised 1 finding")
                 .contains("1. [error, fix] lamp.txt:1: The lamp stays dark once lit.", "edi validation answer Verify --fixed"));
         assertThat(home.pipelineReadings().reviewOf(home.workerContext().of(LAMP))).isEqualTo(new PipelineReview(1, 0));
-        assertThat(home.pipelineReadings().tokensSpentOn(home.workerContext().of(LAMP))).contains(SPENT);
+        assertThat(home.pipelineReadings().tokensSpentOn(home.workerContext().of(LAMP))).isEqualTo(SPENT);
 
         home.answerFindings().answer(LAMP, StageName.VERIFY, List.of(1), FindingAnswer.dismissed("The lamp has no oil yet."), byTheWorkerOf(LAMP));
         committed(LAMP, "oil.txt", "HRN-3 Fill the lamp");
@@ -307,7 +306,7 @@ class EndToEndSessionsTest {
     }
 
     private void optedIn() throws IOException {
-        harnessWith(VALIDATED_BY_EDI, OPTED_IN);
+        harnessWith(OPTED_IN);
     }
 
     private void harnessWith(String... settings) throws IOException {

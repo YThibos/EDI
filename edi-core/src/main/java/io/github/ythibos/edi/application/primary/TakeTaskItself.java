@@ -100,7 +100,7 @@ public class TakeTaskItself {
 
     private TakenByThePrimary takenByThePrimary(Task task, ProjectEntry project) {
         List<TaskId> unmetWaits = tasks.waitsOf(task).stream().filter(wait -> !wait.isMet()).map(Wait::task).toList();
-        return new TakenByThePrimary(task.holds(), unmetWaits, project.validation().isEdisOfRecord());
+        return new TakenByThePrimary(task.holds(), unmetWaits, project.validatesItsDraftsForReview(task.intake()));
     }
 
     private Dispatch firstDispatchOf(Task task, ProjectEntry project, CategoryId category) {

@@ -140,7 +140,7 @@ class ConfirmationText implements TextPresenter<Confirmation> {
 
     private static String validating(Validation validation) {
         return "Validation " + validation.id().value() + " of " + validation.task() + " at " + validation.head() + ", against " + validation.target()
-                + " and " + validation.role().words() + ", is " + validation.outcome().words() + "; edi validation status " + validation.task()
+                + ", is " + validation.outcome().words() + "; edi validation status " + validation.task()
                 + " shows its stages.";
     }
 

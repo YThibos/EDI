@@ -95,6 +95,33 @@ class CopiesOutsideTheHomeTest {
     }
 
     @Test
+    void refusesTheUpdateWhileTheRegistryNamesAValidationOtherThanEdis() throws IOException {
+        Files.createDirectories(home.projectRegistry().getParent());
+        Files.writeString(home.projectRegistry(), "projects:\n  - name: harness\n    validation: shadow\n");
+
+        assertThat(StartCheck.refusalOf(home, workersRoot.directory().toString())).contains(
+                "harness names validation: shadow in the project registry, and every project is validated by edi validate; change that line to validation: edi.");
+    }
+
+    @Test
+    void refusesTheUpdateWhileARegistryEntryNamesNoValidation() throws IOException {
+        Files.createDirectories(home.projectRegistry().getParent());
+        Files.writeString(home.projectRegistry(), "projects:\n  - name: harness\n");
+
+        assertThat(StartCheck.refusalOf(home, workersRoot.directory().toString())).contains(
+                "harness names no validation in the project registry, and every project is validated by edi validate; add the line validation: edi"
+                        + " to its entry.");
+    }
+
+    @Test
+    void leavesARegistryItCannotReadToTheCore() throws IOException {
+        Files.createDirectories(home.projectRegistry().getParent());
+        Files.writeString(home.projectRegistry(), "projects: [unclosed\n");
+
+        assertThat(StartCheck.refusalOf(home, workersRoot.directory().toString())).isEmpty();
+    }
+
+    @Test
     void isAskedForByItsOneWord() {
         assertThat(StartCheck.isAskedForBy("check-start")).isTrue();
         assertThat(StartCheck.isAskedForBy()).isFalse();

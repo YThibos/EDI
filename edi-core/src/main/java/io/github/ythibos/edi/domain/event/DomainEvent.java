@@ -33,7 +33,6 @@ import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.StageChange;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.FindingAnswer;
-import io.github.ythibos.edi.domain.validation.PipelineRun;
 import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
@@ -301,12 +300,6 @@ public sealed interface DomainEvent {
     }
 
     record TaskCostRecounted(TaskId task, TaskCost before, TaskCost after) implements DomainEvent {
-    }
-
-    record PipelineRunSeen(TaskId task, PipelineRun run) implements DomainEvent {
-    }
-
-    record PipelineRunFinished(TaskId task, PipelineRun run) implements DomainEvent {
     }
 
     record ValidationStarted(Validation validation) implements DomainEvent {

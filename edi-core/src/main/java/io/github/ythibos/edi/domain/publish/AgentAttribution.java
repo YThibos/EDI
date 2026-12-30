@@ -12,7 +12,7 @@ public enum AgentAttribution {
     CO_AUTHOR_TRAILER(Rule.CO_AUTHOR_TRAILER, "^co-authored-by:", "a co-author trailer"),
     TOOL_SIGN_OFF(Rule.MODEL_SIGN_OFF,
             "^signed-off-by:(.*[^a-zA-Z0-9])?(claude|anthropic|openai|chatgpt|gpt|codex|copilot|gemini|cursor|devin|aider|agent|assistant|bot|llm|ai"
-                    + "|model|edi|firstmate|firstofficer|no-mistakes|renovate|dependabot)([^a-zA-Z0-9]|$)",
+                    + "|model|edi|firstmate|firstofficer|renovate|dependabot)([^a-zA-Z0-9]|$)",
             "a sign-off naming a model, an agent or a tool"),
     ASSISTANT_ADDRESS(Rule.ASSISTANT_ADDRESS, "noreply@anthropic\\.com", "the coding assistant's address");
 

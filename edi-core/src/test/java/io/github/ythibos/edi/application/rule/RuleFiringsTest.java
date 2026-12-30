@@ -46,7 +46,7 @@ class RuleFiringsTest {
 
     @BeforeEach
     void serveAWorker() throws IOException {
-        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip(LAMP.value(), "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
         worktree = Files.createDirectories(home.workersRoot().copyOf(new ProjectName("harness"), LAMP));
     }

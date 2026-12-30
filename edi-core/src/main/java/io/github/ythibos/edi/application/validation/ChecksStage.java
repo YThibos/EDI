@@ -108,22 +108,18 @@ public class ChecksStage {
     }
 
     private void markedReady(Workplace workplace, Validation validation, Delivery request) {
-        if (validation.isOfRecord() && request.draft()) {
+        if (request.draft()) {
             RegisteredForge forge = workplace.project().requireForge();
             forges.serving(forge).markReady(forge, request.address());
         }
         finished(validation, validation.checks().readyForReview());
-        if (validation.isOfRecord()) {
-            merges.followTheRequestOf(validation.task());
-            toTheWorker.tellAfter(transaction.execute(_ -> validations.get(validation.id())), StageName.CHECKS);
-        }
+        merges.followTheRequestOf(validation.task());
+        toTheWorker.tellAfter(transaction.execute(_ -> validations.get(validation.id())), StageName.CHECKS);
     }
 
     private void sentBackWithItsFailingChecks(Validation validation, Delivery request) {
         finished(validation, validation.checks().failedOnTheRequest(Finding.ofFailingChecks(request.address(), validation.head())));
-        if (validation.isOfRecord()) {
-            toldItsChecksFail(validation, request);
-        }
+        toldItsChecksFail(validation, request);
     }
 
     private void toldItsChecksFail(Validation validation, Delivery request) {
@@ -150,9 +146,7 @@ public class ChecksStage {
 
     private void sentBackBehindTheTarget(Workplace workplace, Validation validation, Delivery request, String targetRef, String targetCommit) {
         finished(validation, validation.checks().failedOnTheRequest(Finding.ofAConflictWithTheTarget(request.address(), targetRef, targetCommit)));
-        if (validation.isOfRecord()) {
-            targetMoves.steerTheWorkerOf(workplace, validation.target(), targetCommit, Actor.CORE);
-        }
+        targetMoves.steerTheWorkerOf(workplace, validation.target(), targetCommit, Actor.CORE);
     }
 
     private static String noLongerOpen(Delivery request) {

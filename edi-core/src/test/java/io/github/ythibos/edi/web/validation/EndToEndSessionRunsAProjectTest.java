@@ -77,7 +77,7 @@ class EndToEndSessionRunsAProjectTest {
         installTheStandIns();
         home = WorkerFixtures.homeWithProjects(directory);
         home.buildingWith(new RecordingProjectBuild(home.clock()));
-        WorkerFixtures.harnessWith(home, "validation: edi", "endToEnd: true").queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home, "endToEnd: true").queueingValidationsByHand();
         awaitingItsSession = validated(commitTheLamps(WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3")));
     }
 

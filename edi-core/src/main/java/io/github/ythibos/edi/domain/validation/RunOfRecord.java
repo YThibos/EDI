@@ -4,7 +4,7 @@ import java.util.Optional;
 
 import io.github.ythibos.edi.domain.delivery.Delivery;
 
-public sealed interface RunOfRecord permits PipelineRun, Validation, NoValidationYet {
+public sealed interface RunOfRecord permits Validation, NoValidationYet {
 
     boolean isRunning();
 

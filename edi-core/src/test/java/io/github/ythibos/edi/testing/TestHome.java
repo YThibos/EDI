@@ -6,9 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import javax.sql.DataSource;
@@ -30,10 +28,8 @@ import io.github.ythibos.edi.adapter.health.CoreMeters;
 import io.github.ythibos.edi.adapter.home.DispatchRulesFile;
 import io.github.ythibos.edi.adapter.home.HomeSetup;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
-import io.github.ythibos.edi.adapter.home.MachineProxies;
 import io.github.ythibos.edi.adapter.home.TaskDirectories;
 import io.github.ythibos.edi.adapter.home.WorkersRoot;
-import io.github.ythibos.edi.adapter.pipeline.ValidationServiceDefinition;
 import io.github.ythibos.edi.adapter.home.MemoryFiles;
 import io.github.ythibos.edi.adapter.home.PersonalConfiguration;
 import io.github.ythibos.edi.adapter.home.PersonalLayer;
@@ -65,7 +61,6 @@ import io.github.ythibos.edi.adapter.store.NoticeStore;
 import io.github.ythibos.edi.adapter.store.OneTransactionAtATime;
 import io.github.ythibos.edi.adapter.store.OutageStore;
 import io.github.ythibos.edi.adapter.store.PipelineReviewStore;
-import io.github.ythibos.edi.adapter.store.PipelineRunStore;
 import io.github.ythibos.edi.adapter.store.PlanStore;
 import io.github.ythibos.edi.adapter.store.PresenceStore;
 import io.github.ythibos.edi.adapter.store.PrimarySessionStore;
@@ -128,7 +123,6 @@ import io.github.ythibos.edi.application.delivery.FollowUpCarriage;
 import io.github.ythibos.edi.application.delivery.FollowUpDecision;
 import io.github.ythibos.edi.application.delivery.Forges;
 import io.github.ythibos.edi.application.delivery.LandedWorkCheck;
-import io.github.ythibos.edi.application.delivery.ObservePipelines;
 import io.github.ythibos.edi.application.delivery.PipelineReadings;
 import io.github.ythibos.edi.application.delivery.PushedWorkCheck;
 import io.github.ythibos.edi.application.delivery.RecountTaskCosts;
@@ -155,7 +149,6 @@ import io.github.ythibos.edi.application.publish.ReadOutgoingWork;
 import io.github.ythibos.edi.application.speech.SpeakFinishedReplies;
 import io.github.ythibos.edi.application.speech.ChangeSpeech;
 import io.github.ythibos.edi.application.statusline.BranchesOnTheStatusLine;
-import io.github.ythibos.edi.application.validation.ValidationServiceProxyGuard;
 import io.github.ythibos.edi.application.dispatch.RewriteBrief;
 import io.github.ythibos.edi.application.dispatch.RoomForAWorker;
 import io.github.ythibos.edi.application.dispatch.TaskBranches;
@@ -302,6 +295,9 @@ import io.github.ythibos.edi.domain.task.Holds;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
+import io.github.ythibos.edi.domain.validation.Validation;
+import io.github.ythibos.edi.domain.validation.ValidationId;
+import io.github.ythibos.edi.domain.validation.ValidationOutcome;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -344,13 +340,11 @@ public final class TestHome {
     private final OutageStore outages;
     private final RecoveryCostStore recoveryCosts;
     private final DeliveryStore deliveries;
-    private final PipelineRunStore pipelineRuns;
     private final CloneRefreshStore cloneRefreshes;
     private final TaskCostStore taskCosts;
     private final FakeForge forge;
     private final FakeForge gitLabForge;
     private final WorkersRoot workersRoot;
-    private final FakePipeline pipeline = new FakePipeline();
     private final FakeJira jira = new FakeJira();
     private Tracker jiraAdapter = jira;
     private final WorkKeySequenceStore workKeySequences;
@@ -377,7 +371,6 @@ public final class TestHome {
     private BoardListeners boardListeners;
     private NoticeHeavyRunsAtOnce heavyRunsAtOnce;
     private CheckTheExchange exchangeCheck;
-    private final Map<String, String> machineEnvironment = new HashMap<>();
 
     private TestHome(EdiHome home, DataSource store, FakeWorkerRuntime runtime, ManualClock clock) {
         this.home = home;
@@ -406,7 +399,6 @@ public final class TestHome {
         this.outages = new OutageStore(jdbc);
         this.recoveryCosts = new RecoveryCostStore(jdbc);
         this.deliveries = new DeliveryStore(jdbc);
-        this.pipelineRuns = new PipelineRunStore(jdbc);
         this.cloneRefreshes = new CloneRefreshStore(jdbc);
         this.taskCosts = new TaskCostStore(jdbc);
         this.workKeySequences = new WorkKeySequenceStore(jdbc);
@@ -451,14 +443,9 @@ public final class TestHome {
         if (!Files.exists(bootIdFile(directory))) {
             Files.writeString(bootIdFile(directory), UUID.randomUUID().toString());
         }
-        Files.createDirectories(systemdRuntimeIn(directory));
         EdiHome home = new EdiHome(directory);
         new TaskDirectories(home, workersRootIn(home)).moveToTheWorkersRoot();
         return new TestHome(home, store, runtime, clock);
-    }
-
-    private static Path systemdRuntimeIn(Path directory) {
-        return directory.resolve("run-systemd");
     }
 
     private static Path bootIdFile(Path directory) {
@@ -789,49 +776,6 @@ public final class TestHome {
         return machineProfile;
     }
 
-    public Path validationServiceDirectory() {
-        return home.root().resolve("systemd-user");
-    }
-
-    public Path pipelineHome() {
-        return home.root().resolve("no-mistakes");
-    }
-
-    public Map<String, String> machineEnvironment() {
-        return machineEnvironment;
-    }
-
-    public ValidationServiceDefinition validationServiceDefinition() {
-        return new ValidationServiceDefinition(validationServiceDirectory(), systemdRuntimeIn(home.root()), pipelineHome());
-    }
-
-    public ValidationServiceDefinition validationServiceOnAMachineWithoutSystemd() {
-        return new ValidationServiceDefinition(validationServiceDirectory(), systemdRuntimeIn(home.root()).resolve("absent"), pipelineHome());
-    }
-
-    public ValidationServiceProxyGuard validationServiceProxyGuard() {
-        return validationServiceProxyGuard(validationServiceDefinition());
-    }
-
-    public ValidationServiceProxyGuard validationServiceProxyGuard(ValidationServiceDefinition definition) {
-        return new ValidationServiceProxyGuard(definition, new MachineProxies(machineProfile(), machineEnvironment));
-    }
-
-    public TestHome installingTheValidationService(String environmentLines) throws IOException {
-        Files.createDirectories(validationServiceDirectory());
-        Files.writeString(validationServiceDirectory().resolve("no-mistakes-daemon-0a1b2c3d.service"), """
-                [Unit]
-                Description=no-mistakes background daemon
-
-                [Service]
-                Type=simple
-                ExecStart=/opt/tools/no-mistakes daemon run --root %s
-                %s
-                Restart=always
-                """.formatted(pipelineHome(), environmentLines));
-        return this;
-    }
-
     public PrepareThePrimary prepareThePrimary(Path checkout) {
         return new PrepareThePrimary(home, new MemoryFiles(home), new PersonalLayer(checkout), clock);
     }
@@ -935,7 +879,7 @@ public final class TestHome {
         return new LaunchWorker(home, workersRoot, tasks, dispatches, workers, adoptions, boards, leaveTheOutageList(), events, registry, machineProfile(),
                 dispatchRulesFile(), isolatedCopies(), new WorkerPlaces(workers, tasks, primaryTasks, runsOfRecord(), workerRuntime, processes), new WorkerBriefs(),
                 writtenBriefs(), gatherBriefFacts(), resumeNotes(), new Handovers(git, workersCopies, resumeNotes(), runsOfRecord(), researchBeforeImplementation(), transaction),
-                workerTokens(), workerRuntime, pipeline, processes, machineBoot(), taskStages(), meters, clock, transaction);
+                workerTokens(), workerRuntime, processes, machineBoot(), taskStages(), meters, clock, transaction);
     }
 
     private ResumeNotes resumeNotes() {
@@ -948,11 +892,11 @@ public final class TestHome {
 
     public DispatchTask dispatchTask() {
         return new DispatchTask(tasks, dispatches, taskBranches(), primaryTasks, plans(), events, registry, machineProfile(), dispatchRulesFile(), workerPlaces(),
-                launchWorker(), cloneRefreshes(), researchBeforeImplementation(), awayLimit(), validationServiceProxyGuard(), captainsWord(), clock, transaction);
+                launchWorker(), cloneRefreshes(), researchBeforeImplementation(), awayLimit(), captainsWord(), clock, transaction);
     }
 
     public LaunchDeferredDispatches launchDeferredDispatches() {
-        return new LaunchDeferredDispatches(dispatches, tasks, registry, roomForAWorker(), validationServiceProxyGuard(), launchWorker(), events, clock,
+        return new LaunchDeferredDispatches(dispatches, tasks, roomForAWorker(), launchWorker(), events, clock,
                 transaction);
     }
 
@@ -990,7 +934,7 @@ public final class TestHome {
     }
 
     public DoneClaims doneClaims() {
-        return new DoneClaims(workerContext(), git, workersCopies, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), observePipelines(), runsOfRecord(), notesOfTheDone(),
+        return new DoneClaims(workerContext(), git, workersCopies, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), runsOfRecord(), notesOfTheDone(),
                 new ClaimsOnTheSteps(stepsAfterLanding(), machineProfile), decisions, events, clock, transaction);
     }
 
@@ -1107,11 +1051,6 @@ public final class TestHome {
         return new FollowUpDecision(raiseDecision(), tasks, decisions, events, transaction);
     }
 
-    public ObservePipelines observePipelines() {
-        return new ObservePipelines(workers, pipelineRuns, events, workerContext(), pipeline, followMerges(), steerWorker(), startValidation(), clock,
-                transaction);
-    }
-
     public ValidationStore validations() {
         return validations;
     }
@@ -1122,7 +1061,7 @@ public final class TestHome {
     }
 
     public RunsOfRecord runsOfRecord() {
-        return new RunsOfRecord(tasks, registry, pipelineRuns, validations);
+        return new RunsOfRecord(tasks, registry, validations);
     }
 
     public TargetMoves targetMoves() {
@@ -1146,6 +1085,14 @@ public final class TestHome {
             validationQueue = new ValidationQueue(verifyStage(), validations, transaction);
         }
         return validationQueue;
+    }
+
+    public void settleInShadow(ValidationId validation, ValidationOutcome outcome) {
+        jdbc().sql("update validation set outcome = :outcome where id = :id").param("outcome", outcome.words()).param("id", validation.value()).update();
+    }
+
+    public void leaveInShadow(Validation validation) {
+        jdbc().sql("update validation set role = 'shadow' where id = :id").param("id", validation.id().value()).update();
     }
 
     public TestHome queueingValidationsByHand() {
@@ -1193,7 +1140,7 @@ public final class TestHome {
     }
 
     public SuperviseReviewers superviseReviewers() {
-        return new SuperviseReviewers(reviewers, validations, endReview(), runtime, machineBoot(), events, clock, transaction);
+        return new SuperviseReviewers(reviewers, validations, endReview(), pinnedWorktrees(), runtime, machineBoot(), events, clock, transaction);
     }
 
     public ReportReview reportReview() {
@@ -1206,11 +1153,11 @@ public final class TestHome {
     }
 
     public PipelineReadings pipelineReadings() {
-        return new PipelineReadings(pipeline, validations, reviewers, transaction);
+        return new PipelineReadings(validations, reviewers, transaction);
     }
 
     public ValidationStatusQuery validationStatus() {
-        return new ValidationStatusQuery(tasks, validations, reviewers, workerContext(), pipeline, transaction);
+        return new ValidationStatusQuery(tasks, validations, reviewers, transaction);
     }
 
     public FakeForge forge() {
@@ -1244,16 +1191,8 @@ public final class TestHome {
         return reviews;
     }
 
-    public FakePipeline pipeline() {
-        return pipeline;
-    }
-
     public DeliveryStore deliveries() {
         return deliveries;
-    }
-
-    public PipelineRunStore pipelineRuns() {
-        return pipelineRuns;
     }
 
     public CloneRefreshStore cloneRefreshStore() {
@@ -1279,7 +1218,7 @@ public final class TestHome {
     }
 
     public ShowTheVisor showTheVisor() {
-        return new ShowTheVisor(fleetSnapshot(), workers, workerList(), runsOfRecord(), observePipelines(), new VisorFile(home), transaction);
+        return new ShowTheVisor(fleetSnapshot(), workers, workerList(), runsOfRecord(), new VisorFile(home), transaction);
     }
 
     public TaskBranches taskBranches() {
@@ -1400,7 +1339,7 @@ public final class TestHome {
 
     public SessionStartDigestQuery sessionStartDigest() {
         return new SessionStartDigestQuery(new CheckTheSessionAnchor(home, home.root().resolve("checkout")), primarySessions(), primarySessions, fleetSnapshot(), stepsAfterLanding(), workerList(), outages,
-                wakes, presenceQuery(), memory(), new HomeSetup(home), personalityQuery(), validationServiceProxyGuard(), exchangeQuery(), clock, transaction);
+                wakes, presenceQuery(), memory(), new HomeSetup(home), personalityQuery(), exchangeQuery(), clock, transaction);
     }
 
     public ExchangeStore exchangeStore() {

@@ -34,6 +34,7 @@ class RegistryImportTest {
     private static final String REGISTERED = """
             projects:
               - name: lighthouse
+                validation: edi
                 forge: { kind: gitlab, host: forge.example.org, path: team/lighthouse, account: keeper }
                 tracker: { kind: edi, projectKey: LHT }
             """;
@@ -85,7 +86,7 @@ class RegistryImportTest {
 
         assertThat(content).as("the registry as the captain wrote it, then the new entry").startsWith(REGISTERED)
                 .endsWith("  - name: ledger\n    tracker:\n      kind: edi\n      projectKey: LDG\n    base: main\n    delivery: local-branch\n"
-                        + "    craftRules: true\n");
+                        + "    craftRules: true\n    validation: edi\n");
         assertThat(registry.contentWith(List.of())).isEqualTo(content);
         assertThat(registry.entries()).extracting(entry -> entry.project().name().value(), entry -> entry.project().workKeys(), entry -> entry.delivery())
                 .containsExactly(tuple("lighthouse", new ProjectKey("LHT"), DeliveryMode.DRAFT_REVIEW),

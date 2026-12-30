@@ -22,7 +22,6 @@ public record Validation(
         BaseBranch target,
         String baseCommit,
         PipelineIntent intent,
-        ValidationRole role,
         boolean publishes,
         int round,
         ReviewScope scope,
@@ -39,7 +38,6 @@ public record Validation(
         Objects.requireNonNull(target, () -> id + " names the branch its request targets.");
         requireACommit(baseCommit, id + " names the base commit its head is compared with.");
         Objects.requireNonNull(intent, () -> id + " is judged against the captain's intent.");
-        Objects.requireNonNull(role, () -> id + " is of record or in shadow.");
         if (round < FIRST_ROUND) {
             throw new IllegalArgumentException("The review rounds of " + task + " are numbered from 1: " + round);
         }
@@ -74,12 +72,12 @@ public record Validation(
     }
 
     public Validation startingItsStage(ValidationStage stage) {
-        return new Validation(id, task, head, target, baseCommit, intent, role, publishes, round, scope,
+        return new Validation(id, task, head, target, baseCommit, intent, publishes, round, scope,
                 Stream.concat(stages.stream(), Stream.of(stage)).toList(), outcome, started);
     }
 
     public Validation withStage(ValidationStage changed) {
-        return new Validation(id, task, head, target, baseCommit, intent, role, publishes, round, scope,
+        return new Validation(id, task, head, target, baseCommit, intent, publishes, round, scope,
                 stages.stream().map(stage -> stage.name() == changed.name() ? changed : stage).toList(), outcome, started);
     }
 
@@ -202,10 +200,6 @@ public record Validation(
         return !isRunning() && !passed();
     }
 
-    public boolean isOfRecord() {
-        return role == ValidationRole.RECORD;
-    }
-
     public boolean validates(String commit) {
         return head.equals(commit);
     }
@@ -223,7 +217,7 @@ public record Validation(
     }
 
     private Validation withOutcome(ValidationOutcome concluded) {
-        return new Validation(id, task, head, target, baseCommit, intent, role, publishes, round, scope, stages, concluded, started);
+        return new Validation(id, task, head, target, baseCommit, intent, publishes, round, scope, stages, concluded, started);
     }
 
     private String whereItStands() {

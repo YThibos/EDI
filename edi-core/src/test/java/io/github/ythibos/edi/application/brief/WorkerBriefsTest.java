@@ -16,7 +16,6 @@ import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskId;
-import io.github.ythibos.edi.domain.validation.ValidationSetting;
 import io.github.ythibos.edi.testing.BriefFixtures;
 import io.github.ythibos.edi.testing.StepExamples;
 
@@ -27,7 +26,7 @@ class WorkerBriefsTest {
             + " meanwhile without stopping, leave out an addition still unanswered at your done, and make every technical choice yourself.\n";
     private static final String WHAT_WAS_ADDED = "`## Added beyond the item` the single line `Nothing.` or one line `- D<n>: <what a person sees or uses>`"
             + " per addition, naming the answered decision that allowed it";
-    private static final int LINES_OF_THE_LARGEST_SHIP_BRIEF = 115;
+    private static final int LINES_OF_THE_LARGEST_SHIP_BRIEF = 116;
     private static final String PLAN = "Follow the plan that research task `plan-lamp` settled; its report follows verbatim.\n\n1. Fit the brass lamp.";
 
     private final WorkerBriefs briefs = new WorkerBriefs();
@@ -80,11 +79,11 @@ class WorkerBriefsTest {
         assertThat(brief).contains("## Validation and delivery\n\n"
                 + "Leave the full build to CI: locally, run the tests the change touches and the change's own end-to-end checks, and neither"
                 + " `./mvnw -B verify` nor `./mvnw -B -Pnative,quick-build verify`.\n"
-                + "Push early: run the pipeline as soon as those checks pass, so CI starts on the merge request; its run on your last commit is the"
-                + " full-build evidence.\n"
+                + "Validate early: run `edi validate` as soon as those checks pass, so CI starts on the merge request EDI publishes; its run on your"
+                + " last commit is the full-build evidence.\n"
                 + "Run a wider local build only to diagnose a CI failure.\n"
-                + "The merge request body names the CI run it rests on and the targeted checks run locally, and never says a step passed that was not"
-                + " run.\n\n"
+                + "Write the delivery note before you validate, since EDI puts it in the merge request's description: it names the targeted checks"
+                + " run locally, and never says a step passed that was not run.\n\n"
                 + "Commit on `feature/HRN-3`")
                 .doesNotContain("Run the local native build", "local evidence", "local verification");
     }
@@ -96,7 +95,7 @@ class WorkerBriefsTest {
         assertThat(brief).contains("## Validation and delivery\n\n"
                 + "Leave the full build to CI: locally, run the tests the change touches and the change's own end-to-end checks, and not"
                 + " `./mvnw -B verify`.\n"
-                + "Push early:")
+                + "Validate early:")
                 .contains("Run a wider local build only to diagnose a CI failure.\n")
                 .doesNotContain("native", "local verification");
     }
@@ -107,7 +106,7 @@ class WorkerBriefsTest {
 
         assertThat(brief).contains("and neither `./mvnw -B verify` nor `./mvnw -B -Pnative,quick-build verify`.\n"
                 + "EDI runs `./mvnw -B verify` itself when it checks the done of this mechanical task, so you do not run it.\n"
-                + "Push early:")
+                + "Validate early:")
                 .contains("EDI accepts the done only when the project's verify command, which EDI runs itself, passes and the change touches only the"
                         + " named files;");
         assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).doesNotContain("EDI runs", "mechanical task");
@@ -131,81 +130,42 @@ class WorkerBriefsTest {
         String brief = briefs.briefFor(BriefFixtures.shipWithoutANativeImageWhereCi(false));
 
         assertThat(brief).contains("## Validation and delivery\n\nCommit on `feature/HRN-3`")
-                .contains("## Definition of done\n\nYour last commit passes the local verification (`./mvnw -B verify`), and")
                 .doesNotContain("native", "Leave the full build to CI", "Run a wider local build");
     }
 
     @Test
-    void runsThePipelineWithoutItsRebaseStepAndWithoutItsCiStepWhereTheProjectsCiDoesNotRun() {
-        String intent = " --intent \"$(cat '/home/developer/.edi/data/tasks/fit-lamp/intent.md')\"";
-
-        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains("no-mistakes init --skip-user-skill && no-mistakes axi run --base-branch main --skip rebase" + intent);
-        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(false))).contains("no-mistakes axi run --base-branch main --skip rebase,ci" + intent);
-    }
-
-    @Test
-    void tellsTheWorkerToCatchUpWithTheBaseByAMergeCommitBeforeEachPipelineRun() {
+    void tellsTheWorkerToCatchUpWithTheBaseByAMergeCommitBeforeEachValidation() {
         String brief = briefs.briefFor(BriefFixtures.shipWhereCi(true));
 
-        assertThat(brief).contains("```\n\nBefore each run, fetch, and when the branch is behind `origin/main` run"
+        assertThat(brief).contains("```\n\nBefore each validation, fetch, and when the branch is behind `origin/main` run"
                 + " `git merge --no-ff -m \"HRN-3 Merge origin/main into feature/HRN-3\" origin/main`; never rebase.\n");
     }
 
     @Test
-    void marksTheMergeRequestReadyForReviewOnceThePipelinePassesWhereTheProjectsCiDoesNotRun() {
-        String draft = "The pipeline pushes the branch and opens the merge request as a draft; mark it ready for review once ";
-
-        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains(draft + "its checks are green.\n");
-        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(false))).contains(draft + "the pipeline passes.\n").doesNotContain("checks are green");
-    }
-
-    @Test
-    void givesAProjectWhoseValidationIsEdisEdiValidateAndItsInboxMessagesInPlaceOfThePipeline() {
-        String brief = briefs.briefFor(BriefFixtures.shipValidatedByEdiWhereCi(true));
+    void givesEdiValidateAndItsInboxMessagesAsTheWayToValidateAndDeliver() {
+        String brief = briefs.briefFor(BriefFixtures.shipWithoutANativeImageWhereCi(true));
 
         assertThat(brief).contains("## Validation and delivery\n\n", "then validate and deliver through EDI's own validation from the isolated copy:\n\n"
                         + "```sh\nedi validate\n```\n\nBefore each validation, fetch, and when the branch is behind `origin/main` run"
                         + " `git merge --no-ff -m \"HRN-3 Merge origin/main into feature/HRN-3\" origin/main`; never rebase.\n",
-                "Never run no-mistakes, never push the branch or open, edit or mark the merge request yourself",
+                "Never push the branch or open, edit or mark the merge request yourself",
                 "marks the request ready for review once its checks pass at the head EDI published.\n",
                 "answer it with `edi validation answer <stage> --fixed <numbers>`, or dismiss one you judge wrong with `--dismiss <numbers> --why",
                 "raise an ask-captain finding with `edi status needs-decision --key <its key>` and stop; then run `edi validate` again.\n",
                 "when the validation passed; `edi validation status fit-lamp` shows where it stands.",
                 "Validate early: run `edi validate` as soon as those checks pass",
                 "Write the delivery note before you validate, since EDI puts it in the merge request's description")
-                .doesNotContain("no-mistakes axi run", "--intent", "Answer each gate", "mark it ready for review once", "Push early",
+                .doesNotContain("--intent", "Answer each gate", "mark it ready for review once", "Push early",
                         "The merge request body names the CI run");
-        assertThat(briefs.briefFor(BriefFixtures.shipValidatedByEdiWhereCi(false))).contains("marks the request ready for review once its validation passes.\n");
+        assertThat(briefs.briefFor(BriefFixtures.shipWithoutANativeImageWhereCi(false))).contains("marks the request ready for review once its validation passes.\n");
     }
 
     @Test
-    void keepsTheNoMistakesCallOnAProjectWhoseValidationIsInShadow() {
-        String brief = briefs.briefFor(BriefFixtures.shipValidatedBy(ValidationSetting.SHADOW, true));
-
-        assertThat(brief).contains("no-mistakes axi run --base-branch main --skip rebase --intent",
-                "The pipeline pushes the branch and opens the merge request as a draft; mark it ready for review once its checks are green.\n")
-                .doesNotContain("```sh\nedi validate\n```", "edi validation answer");
-    }
-
-    @Test
-    void takesTheValidationsPassAndTheReadyMarkAsTheEvidenceOfDoneOnAProjectWhoseValidationIsEdis() {
-        assertThat(briefs.briefFor(BriefFixtures.shipValidatedByEdiWhereCi(true)))
+    void takesTheValidationsPassAndTheReadyMarkAsTheEvidenceOfDone() {
+        assertThat(briefs.briefFor(BriefFixtures.shipWithoutANativeImageWhereCi(true)))
                 .contains("## Definition of done\n\nYour last validation passed at your last commit and EDI marked its merge request ready for review, and"
                         + " `/home/developer/.edi/data/tasks/fit-lamp/report.md` holds a short delivery note.\n",
                         "is open, as a draft or ready for review, or merged, at your last commit, while no validation of it runs, and the branch adds no")
-                .doesNotContain("CI is green");
-    }
-
-    @Test
-    void takesTheLocalVerificationAsTheEvidenceOfDoneWhereTheProjectsCiDoesNotRun() {
-        String report = "`/home/developer/.edi/data/tasks/fit-lamp/report.md`";
-
-        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true)))
-                .contains("## Definition of done\n\nCI is green on the merge request for your last commit, and " + report + " holds a short delivery note.\n");
-        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(false)))
-                .contains("## Definition of done\n\nYour last commit passes the local verification (`./mvnw -B verify`, plus"
-                        + " `./mvnw -B -Pnative,quick-build verify` when the change can reach the native image), and " + report
-                        + " holds a short delivery note with that evidence.\n")
                 .doesNotContain("CI is green");
     }
 
@@ -312,7 +272,7 @@ class WorkerBriefsTest {
         assertThatThrownBy(() -> briefs.requireWithinItsLength(BriefFixtures.shipFollowing(null, buildInstructions(specLinesWithinTheBudget + 1), false)))
                 .isInstanceOf(Refusal.class)
                 .hasMessage("Counting the captain's intent as one line and leaving out any research plan and the steps already open, the brief would run to 121"
-                        + " lines, over the 120 a brief holds; its longest section is Validation and delivery, at 18"
+                        + " lines, over the 120 a brief holds; its longest section is Validation and delivery, at 19"
                         + " lines: shorten it, or point the worker to a file in the task directory.");
     }
 

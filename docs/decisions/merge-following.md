@@ -11,7 +11,7 @@ The captain may mark a request ready and merge it before the worker reports done
 ## Decision
 
 `Forge.mergeRequestsFrom` lists every request from a branch, and `DeliveryRecords.requestFrom` takes the open one as the task's, or a merged one only when it was merged at or after the task's dispatch and EDI has not recorded it for another task.
-`FollowMerges` records a `draft-review` ship's request as soon as it exists (`DraftRecorded`): each time the task's pipeline run changes, each time its worker reports a status, and when a done is accepted.
+A `draft-review` ship's request is recorded as soon as it exists: by the Publish stage that opens or updates it (`DraftOpened`, `DraftRecorded`, [validation-publish](validation-publish.md)), and by `FollowMerges` each time its worker reports a status and when a done is accepted.
 Once it is recorded, each such run change and status report views the open request again, so EDI keeps its draft flag as the forge shows it and follows a merge or a closure it finds (`FollowMerges.followTheRequestOf`).
 `DeliveryRound` asks `FollowMerges` every `edi.delivery.drafts` (PT10M by default) to view each open delivery of a task in flight, on the account its project binds now; only an exact `merged` state counts.
 Each view of an open request saves its head, draft flag, head checks and mergeability as the forge shows them, so the request stays current after the done as before it, and the validation's Checks stage reads them from there right after ([validation-checks](validation-checks.md)).
@@ -72,7 +72,7 @@ No brief is written on a base that lacks the work just merged, however the merge
 ## Consequences
 
 - Good: the whole tail of a delivery, from merge to a cleaned-up task, runs without the captain saying anything.
-- Bad: up to ten minutes pass between a merge and EDI's notice when the captain says nothing and the task's pipeline and worker are quiet, and each status report and run change of a task with an open request costs two forge calls, one for the request and one for its text.
+- Bad: up to ten minutes pass between a merge and EDI's notice when the captain says nothing and the task's pipeline and worker are quiet, and each status report of a task with an open request costs two forge calls, one for the request and one for its text.
 - Bad: a merge commit that never reaches the base, such as one rewritten on the forge, blocks the project until the captain clears it.
 
 ## When to revisit
@@ -105,6 +105,7 @@ When the forges offer a cheap local notification of a new or merged request.
 - 21/12/2026: a ticket split into several tasks showed one box per delivery, so `edi tick ticket:<key>` closes every open step of the ticket's merged slices with one message and ticks the merged request of every slice the box holds, and a step is checked against the open steps of the other slices of its ticket, or on an evergreen key of the other tasks on that key ([captains-list](captains-list.md), EDI-397).
 - 22/12/2026: `edi merged` gives the ticket of a delivery in a ticket of several slices its total of open steps and its call after the delivery's own steps, so one tick can close them all (EDI-399).
 - 29/12/2026: a merged request left the list only once its last step was ticked, so it leaves when its merge is recorded and no step's tick ticks a request any more; the steps keep their ticks (EDI-458).
+- 29/12/2026: no-mistakes was removed, so no pipeline run's change records a request any more; the Publish stage records the request it opens (EDI-350).
 - 29/12/2026: the primary could tick a step only on the captain's word, also one a command answers, so `edi step checked` ticks it on the command, its answer and a verdict that it passed, the outcome of `edi merged` says so, and the core still runs no step itself ([captains-list](captains-list.md), EDI-458).
 - 30/12/2026: a step the captain put back in a ticket round that had ended was open on his list but unseen by the ships of the running round, which could list it again, so a step is checked against the open steps of every round of its ticket ([captains-list](captains-list.md), EDI-458).
 - 30/12/2026: what a command answers waited on the captain's list until the primary took it off, so a `Check` goes to the primary with a wake at the merge and reaches the captain only when the primary could not check it (EDI-458).

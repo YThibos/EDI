@@ -110,6 +110,7 @@ class ResearchBeforeImplementationTest {
         home.registering("""
                 projects:
                   - name: harness
+                    validation: edi
                     tracker: { kind: edi, projectKey: HRN }
                     forge: { kind: github, path: example-owner/harness, account: example-owner }
                     base: main
@@ -132,6 +133,7 @@ class ResearchBeforeImplementationTest {
         home.registering("""
                 projects:
                   - name: harness
+                    validation: edi
                     tracker: { kind: edi, projectKey: HRN }
                     base: main
                     delivery: local-branch

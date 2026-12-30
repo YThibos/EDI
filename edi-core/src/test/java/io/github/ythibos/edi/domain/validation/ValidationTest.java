@@ -191,13 +191,6 @@ class ValidationTest {
                 .contains("its validation passed at 2222, not at its request's head");
     }
 
-    @Test
-    void givesEachProjectSettingItsRole() {
-        assertThat(ValidationSetting.named("no-mistakes").roleOfEdisValidations()).isEmpty();
-        assertThat(ValidationSetting.named("shadow").roleOfEdisValidations()).contains(ValidationRole.SHADOW);
-        assertThat(ValidationSetting.named("edi").roleOfEdisValidations()).contains(ValidationRole.RECORD);
-    }
-
     private static Delivery requestAt(String head) {
         MergeRequestAddress address = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 7);
         MergeRequestView view = new MergeRequestView(address, MergeRequestState.OPEN, false, "feature/HRN-3", "main", head, HeadChecks.PASSED,
@@ -222,12 +215,12 @@ class ValidationTest {
 
     private static Validation validationWith(ValidationStage verify, boolean publishes) {
         return new Validation(new ValidationId(7), new TaskId("fit-lamp"), "2222", new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."),
-                ValidationRole.SHADOW, publishes, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(verify), ValidationOutcome.RUNNING, START);
+                publishes, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(verify), ValidationOutcome.RUNNING, START);
     }
 
     private static Validation validationIn(ValidationOutcome outcome) {
         return new Validation(new ValidationId(7), new TaskId("fit-lamp"), "2222", new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."),
-                ValidationRole.RECORD, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of(), false)), outcome,
+                true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of(), false)), outcome,
                 START);
     }
 }

@@ -34,6 +34,7 @@ class TicketDriftsTest {
     private static final String WITH_FORGE_AND_PRODUCTION = """
             projects:
               - name: service
+                validation: edi
                 tracker: { kind: jira, projectKey: SVC }
                 forge: { kind: github, path: example-owner/service, account: example-owner }
                 base: main
