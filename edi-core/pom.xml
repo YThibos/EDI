@@ -179,6 +179,38 @@
             </build>
         </profile>
         <profile>
+            <id>hand-out-guard</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>hand-out-guard</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>java</executable>
+                                    <arguments>
+                                        <argument>--enable-preview</argument>
+                                        <argument>-classpath</argument>
+                                        <classpath/>
+                                        <argument>io.github.ythibos.edi.application.publish.HandOutGuard</argument>
+                                        <argument>${hand-out.build}</argument>
+                                        <argument>${hand-out.home}</argument>
+                                        <argument>${session.rootDirectory}</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
             <id>native</id>
             <build>
                 <plugins>

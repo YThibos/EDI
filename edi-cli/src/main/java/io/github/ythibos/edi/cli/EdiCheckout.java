@@ -23,7 +23,7 @@ record EdiCheckout(Path root) {
         git("pull", "--ff-only", "--quiet");
     }
 
-    void buildTestAndInstall(Path home) {
+    void install(Path home) {
         int installed = LocalPrograms.runAttached(List.of(root.resolve("ops").resolve("install.sh").toString()), root,
                 Map.of("EDI_HOME", home.toString()));
         if (installed != 0) {
