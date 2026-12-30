@@ -89,10 +89,6 @@ A settings file with one recording hook per event drove two headless runs in a t
 - The executable sets `CLAUDE_CODE_SESSION_ID` from the current session for each command, and resets it when a conversation is cleared.
 - `--resume <id>` with `--name`, `--settings` and a prompt after `--` kept the session id, fired `SessionStart` with `source: "resume"` and the name as `session_title`, and wrote into the same transcript file.
 - When a background job finished, Claude Code submitted a prompt opening with `<task-notification>` and fired `UserPromptSubmit` for it, so every turn of the primary opens with `UserPromptSubmit`, whether the captain typed or a job ended.
-- Verified on Claude Code 2.1.358, 30/12/2026, from the primary's transcripts of 16 to 30 December and a recorded trial: the prompt hook's payload holds `prompt`, `prompt_id`, `session_id`, `transcript_path`, `cwd`, `permission_mode` and `hook_event_name`, and nothing that names where the prompt came from, so a prompt's origin is read from its text.
-- A monitor's event reaches the hook as a `<task-notification>` whose summary opens `Monitor event`, with the core's own `EDI wake: N waiting.` line in `<event>` for a wake and, for an expiry, an event opening `[Monitor expired`; a monitor that ended carries a summary opening `Monitor` and the words `stream ended` or `script failed`; a background command carries a summary opening `Background command`.
-- The final report of a subagent and a message from another session reach the hook as a prompt opening `<agent-message from=`.
-- After a usage limit resets, Claude Code continues by itself with the prompt "Your claude.ai usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete.", which its transcript gives the origin `auto-continuation`; the hook's payload does not.
 
 ### Stop
 
@@ -282,3 +278,14 @@ Read from `claude --help` on Claude Code 2.1.334 on WSL2 Ubuntu 24.04, 02/12/202
 | Flag | Result on 2.1.334 |
 | --- | --- |
 | `--tools <tools...>` | Documented as the built-in tools to make available: `""` for none, `default` for the default set, or tool names such as `Bash,Edit,Read`. EDI passes one comma-separated value and follows it with another flag. |
+
+## Where a prompt came from, on 2.1.311 to 2.1.358
+
+Read on 30/12/2026 from the primary's session transcripts, which record a prompt's origin beside its text, for the releases that wrote them, and from a recorded trial on 2.1.358 for what the hook receives ([captains-word](../decisions/captains-word.md)).
+
+- On 2.1.358 the prompt hook's payload held `prompt`, `prompt_id`, `session_id`, `transcript_path`, `cwd`, `permission_mode` and `hook_event_name`, and nothing that names where the prompt came from, so a prompt's origin is read from its text.
+- From 2.1.318 to 2.1.358 a monitor's event was a `<task-notification>` whose summary opens `Monitor event`, with the core's own `EDI wake: N waiting.` line in `<event>` for a wake; on 2.1.358 the trial's expiry of a monitor was the same shape with an event opening `[Monitor expired`.
+- On 2.1.318, 2.1.323, 2.1.326, 2.1.334, 2.1.345, 2.1.348, 2.1.352 and 2.1.355 a monitor that ended carried a summary opening `Monitor` and not `Monitor event`, with the words `stream ended` or `script failed`.
+- From 2.1.306 to 2.1.358 a background command carried a summary opening `Background command`.
+- From 2.1.311 to 2.1.358 the final report of a subagent and a message from another session reached the session as a prompt of origin `peer` whose text opens `<agent-message from=`.
+- From 2.1.322 to 2.1.353 the prompt "Your claude.ai usage limit has reset. Continue the task you were working on when the limit was reached; do not repeat work that is already complete." came with the origin `auto-continuation`, which the hook's payload does not carry.
