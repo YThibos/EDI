@@ -30,7 +30,7 @@ export const LABEL_DESCRIPTIONS = {
 };
 export const SPEC_SECTIONS = ['Goal', 'Context', 'Acceptance criteria', 'Left out', 'Requirements from decisions and answers', 'Read first', 'How to verify'];
 export const SECTIONS_THAT_SAY_SOMETHING = ['Left out'];
-export const SPECIFIED_ABOVE = 520;
+export const SPECIFYING_ITEM = 497;
 export const OPTIONAL_SECTIONS = ['Research and measurements'];
 export const HEADER_FIELDS = ['Kind', 'Source', 'Size'];
 
@@ -289,8 +289,28 @@ export function claimsOf(pulls) {
     return claims;
 }
 
-export function sectionsOf(body) {
-    return [...sectionBodiesOf(body).keys()];
+export function gapsOf(body) {
+    const missing = missingSectionsOf(body);
+    return [
+        ...(missing.length > 0 ? [`lacks the sections ${missing.map(section => `"## ${section}"`).join(', ')}`] : []),
+        ...(missing.includes('Acceptance criteria') || criteriaAreNumbered(body) ? [] : ['has acceptance criteria that are not a numbered list counting 1, 2, 3 and so on']),
+    ];
+}
+
+export function specifiedFromOf(github) {
+    const specifying = github.get(`issues/${SPECIFYING_ITEM}`);
+    return specifying.state === 'closed' ? Date.parse(specifying.closed_at) : null;
+}
+
+function missingSectionsOf(body) {
+    const sections = sectionBodiesOf(body);
+    return SPEC_SECTIONS.filter(section => !sections.has(section)
+        || (SECTIONS_THAT_SAY_SOMETHING.includes(section) && sections.get(section).every(line => line === '')));
+}
+
+function criteriaAreNumbered(body) {
+    const criteria = (sectionBodiesOf(body).get('Acceptance criteria') ?? []).filter(line => /^(\d+\.|[-*+])\s/.test(line));
+    return criteria.length > 0 && criteria.every((line, at) => Number.parseInt(line, 10) === at + 1 && /^\d+\.\s/.test(line));
 }
 
 function sectionBodiesOf(body) {
@@ -307,23 +327,4 @@ function sectionBodiesOf(body) {
         }
     }
     return sections;
-}
-
-export function missingSectionsOf(body) {
-    const sections = sectionBodiesOf(body);
-    return SPEC_SECTIONS.filter(section => !sections.has(section)
-        || (SECTIONS_THAT_SAY_SOMETHING.includes(section) && sections.get(section).every(line => line === '')));
-}
-
-export function criteriaAreNumbered(body) {
-    const criteria = (sectionBodiesOf(body).get('Acceptance criteria') ?? []).filter(line => /^(\d+\.|[-*+])\s/.test(line));
-    return criteria.length > 0 && criteria.every((line, at) => Number.parseInt(line, 10) === at + 1 && /^\d+\.\s/.test(line));
-}
-
-export function gapsOf(body) {
-    const missing = missingSectionsOf(body);
-    return [
-        ...(missing.length > 0 ? [`lacks the sections ${missing.map(section => `"## ${section}"`).join(', ')}`] : []),
-        ...(missing.includes('Acceptance criteria') || criteriaAreNumbered(body) ? [] : ['has acceptance criteria that are not a numbered list counting 1, 2, 3 and so on']),
-    ];
 }
