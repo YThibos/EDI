@@ -582,9 +582,7 @@ public class EventLog {
     }
 
     private static ObjectNode withValidation(ObjectNode payload, Validation validation) {
-        return payload.put("validation", validation.id().value())
-                .put("head", validation.head())
-                .put("role", validation.role().word());
+        return payload.put("validation", validation.id().value()).put("head", validation.head());
     }
 
     private static ObjectNode withReviewer(ObjectNode payload, Reviewer reviewer) {

@@ -33,7 +33,6 @@ import io.github.ythibos.edi.domain.validation.StageState;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
-import io.github.ythibos.edi.domain.validation.ValidationRole;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.validation.VerifyCheck;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -81,7 +80,6 @@ class ValidationsTest {
         reviewedWithoutFindings(home);
 
         Validation validation = onlyValidationOf(LAMP);
-        assertThat(validation.role()).isEqualTo(ValidationRole.RECORD);
         assertThat(validation.head()).isEqualTo(head);
         assertThat(validation.target()).isEqualTo(new BaseBranch("main"));
         assertThat(validation.baseCommit()).isEqualTo(originMain());
@@ -170,7 +168,6 @@ class ValidationsTest {
                 .hasMessageContaining(polished.substring(0, 12) + " \"HRN-3 Polish the brass\"")
                 .extracting(refused -> ((Refusal) refused).rule()).isEqualTo(Rule.VALIDATION_LINEAGE);
         assertThat(home.validations().of(LAMP)).containsExactly(first);
-        assertThat(first.role()).isEqualTo(ValidationRole.RECORD);
     }
 
     @Test

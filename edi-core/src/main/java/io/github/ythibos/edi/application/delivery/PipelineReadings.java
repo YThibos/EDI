@@ -36,7 +36,6 @@ public class PipelineReadings {
 
     private List<Reviewer> reviewsOfRecord(Workplace workplace) {
         return transaction.execute(_ -> validations.of(workplace.task().id()).stream()
-                .filter(Validation::isOfRecord)
                 .flatMap(validation -> reviewers.latestOf(validation.id()).stream())
                 .toList());
     }

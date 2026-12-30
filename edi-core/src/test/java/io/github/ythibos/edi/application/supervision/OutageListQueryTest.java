@@ -30,6 +30,7 @@ class OutageListQueryTest {
     private static final String HARNESS_UNREGISTERED = """
             projects:
               - name: EDI
+                validation: edi
                 tracker: { kind: edi, projectKey: EDI }
             """;
 

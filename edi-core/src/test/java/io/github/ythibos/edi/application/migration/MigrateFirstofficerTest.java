@@ -35,7 +35,7 @@ class MigrateFirstofficerTest {
     @Test
     void leavesADecisionNumberEdiAlreadyUsesWithItsOwnTaskAndContinuesAfterTheLargerSequence() throws IOException {
         Path oldHome = copyOfTheOldHome();
-        TestHome home = TestHome.in(directory.resolve("edi-home")).registering("projects:\n  - name: harbour\n    tracker: { kind: edi, projectKey: HRB }\n")
+        TestHome home = TestHome.in(directory.resolve("edi-home")).registering("projects:\n  - name: harbour\n    validation: edi\n    tracker: { kind: edi, projectKey: HRB }\n")
                 .storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harbour", "HRB-1"))).continuingDecisionsFrom(56);
         home.raiseDecision().raise(TaskReference.parse("fit-lamp"), Cards.card("Which lamp?"), Actor.PRIMARY);
         home.continuingDecisionsFrom(80);

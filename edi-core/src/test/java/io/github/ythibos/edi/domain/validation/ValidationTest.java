@@ -214,12 +214,12 @@ class ValidationTest {
 
     private static Validation validationWith(ValidationStage verify, boolean publishes) {
         return new Validation(new ValidationId(7), new TaskId("fit-lamp"), "2222", new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."),
-                ValidationRole.SHADOW, publishes, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(verify), ValidationOutcome.RUNNING, START);
+                publishes, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(verify), ValidationOutcome.RUNNING, START);
     }
 
     private static Validation validationIn(ValidationOutcome outcome) {
         return new Validation(new ValidationId(7), new TaskId("fit-lamp"), "2222", new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."),
-                ValidationRole.RECORD, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of())), outcome,
+                true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of())), outcome,
                 START);
     }
 }

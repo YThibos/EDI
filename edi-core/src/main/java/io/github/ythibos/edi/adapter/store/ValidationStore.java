@@ -21,12 +21,12 @@ import io.github.ythibos.edi.domain.validation.FindingKey;
 import io.github.ythibos.edi.domain.validation.FindingSeverity;
 import io.github.ythibos.edi.domain.validation.Publication;
 import io.github.ythibos.edi.domain.validation.ReviewScope;
+import io.github.ythibos.edi.domain.validation.ShadowValidation;
 import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.StageState;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
-import io.github.ythibos.edi.domain.validation.ValidationRole;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.validation.VerifyCheck;
 import io.github.ythibos.edi.domain.validation.VerifyCommand;
@@ -34,9 +34,11 @@ import io.github.ythibos.edi.domain.validation.VerifyCommand;
 @Component
 public class ValidationStore {
 
+    private static final String OF_RECORD = "record";
+    private static final String IN_SHADOW = "shadow";
     private static final String SELECT_VALIDATIONS =
-            "select id, task_id, head_commit, target_branch, base_commit, intent, role, publishes, review_round, review_scope, scope_from, scope_merge, outcome,"
-                    + " started_at from validation ";
+            "select id, task_id, head_commit, target_branch, base_commit, intent, publishes, review_round, review_scope, scope_from, scope_merge, outcome,"
+                    + " started_at from validation where role = '" + OF_RECORD + "' ";
 
     private final JdbcClient store;
 
@@ -56,7 +58,7 @@ public class ValidationStore {
     }
 
     public Validation get(ValidationId id) {
-        return store.sql(SELECT_VALIDATIONS + "where id = :id")
+        return store.sql(SELECT_VALIDATIONS + "and id = :id")
                 .param("id", id.value())
                 .query((row, _) -> validationOf(row))
                 .optional()
@@ -64,16 +66,25 @@ public class ValidationStore {
     }
 
     public Optional<Validation> latestOf(TaskId task) {
-        return store.sql(SELECT_VALIDATIONS + "where task_id = :task order by id desc limit 1")
+        return store.sql(SELECT_VALIDATIONS + "and task_id = :task order by id desc limit 1")
                 .param("task", task.value())
                 .query((row, _) -> validationOf(row))
                 .optional();
     }
 
     public List<Validation> of(TaskId task) {
-        return store.sql(SELECT_VALIDATIONS + "where task_id = :task order by id")
+        return store.sql(SELECT_VALIDATIONS + "and task_id = :task order by id")
                 .param("task", task.value())
                 .query((row, _) -> validationOf(row))
+                .list();
+    }
+
+    public List<ShadowValidation> inShadowOf(TaskId task) {
+        return store.sql("select id, head_commit, outcome from validation where role = :shadow and task_id = :task order by id")
+                .param("shadow", IN_SHADOW)
+                .param("task", task.value())
+                .query((row, _) -> new ShadowValidation(new ValidationId(row.getLong("id")), row.getString("head_commit"),
+                        ValidationOutcome.named(row.getString("outcome"))))
                 .list();
     }
 
@@ -91,29 +102,21 @@ public class ValidationStore {
 
     public void savePublication(ValidationId id, Publication publication) {
         store.sql("""
-                        insert into validation_publication (validation_id, title, description, published_head, posted_title, posted_description)
-                        values (:id, :title, :description, :head, :postedTitle, :postedDescription)
+                        insert into validation_publication (validation_id, title, description, published_head)
+                        values (:id, :title, :description, :head)
                         on conflict (validation_id) do update set title = excluded.title, description = excluded.description,
-                            published_head = excluded.published_head, posted_title = excluded.posted_title,
-                            posted_description = excluded.posted_description""")
+                            published_head = excluded.published_head""")
                 .param("id", id.value())
                 .param("title", publication.composed().title())
                 .param("description", publication.composed().description())
                 .param("head", publication.publishedHead())
-                .param("postedTitle", publication.postedBeside().map(RequestText::title).orElse(null))
-                .param("postedDescription", publication.postedBeside().map(RequestText::description).orElse(null))
                 .update();
     }
 
     public Optional<Publication> publicationOf(ValidationId id) {
-        return store.sql("""
-                        select title, description, published_head, posted_title, posted_description from validation_publication
-                        where validation_id = :id""")
+        return store.sql("select title, description, published_head from validation_publication where validation_id = :id")
                 .param("id", id.value())
-                .query((row, _) -> new Publication(
-                        new RequestText(row.getString("title"), row.getString("description")),
-                        row.getString("published_head"),
-                        postedTextOf(row)))
+                .query((row, _) -> new Publication(new RequestText(row.getString("title"), row.getString("description")), row.getString("published_head")))
                 .optional();
     }
 
@@ -125,7 +128,7 @@ public class ValidationStore {
                         where validation.id = (select max(id) from validation where task_id = :task and role = :record)
                           and publication.published_head is not null""")
                 .param("task", task.value())
-                .param("record", ValidationRole.RECORD.word())
+                .param("record", OF_RECORD)
                 .param("publish", StageName.PUBLISH.word())
                 .param("passed", StageState.PASSED.word())
                 .query((row, _) -> row.getString("published_head"))
@@ -136,17 +139,13 @@ public class ValidationStore {
         return store.sql("""
                         select validation.id from validation
                         join validation_stage running on running.validation_id = validation.id and running.name = :stage and running.state = :running
-                        where validation.outcome = :outcome order by validation.id""")
+                        where validation.role = :record and validation.outcome = :outcome order by validation.id""")
+                .param("record", OF_RECORD)
                 .param("stage", stage.word())
                 .param("running", StageState.RUNNING.word())
                 .param("outcome", ValidationOutcome.RUNNING.words())
                 .query((row, _) -> new ValidationId(row.getLong("id")))
                 .list();
-    }
-
-    private static RequestText postedTextOf(ResultSet row) throws SQLException {
-        String title = row.getString("posted_title");
-        return title == null ? null : new RequestText(title, row.getString("posted_description"));
     }
 
     private void saveTheValidation(Validation validation) {
@@ -162,7 +161,7 @@ public class ValidationStore {
                 .param("target", validation.target().name())
                 .param("base", validation.baseCommit())
                 .param("intent", validation.intent().text())
-                .param("role", validation.role().word())
+                .param("role", OF_RECORD)
                 .param("publishes", validation.publishes())
                 .param("round", validation.round())
                 .param("scope", validation.scope().kind().words())
@@ -244,7 +243,6 @@ public class ValidationStore {
                 new BaseBranch(row.getString("target_branch")),
                 row.getString("base_commit"),
                 new PipelineIntent(row.getString("intent")),
-                ValidationRole.named(row.getString("role")),
                 row.getBoolean("publishes"),
                 row.getInt("review_round"),
                 scopeOf(row),

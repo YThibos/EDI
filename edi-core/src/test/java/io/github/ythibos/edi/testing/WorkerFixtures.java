@@ -48,6 +48,7 @@ public final class WorkerFixtures {
     private static final String REGISTRY = """
             projects:
               - name: harness
+                validation: edi
                 tracker: { kind: edi, projectKey: HRN }
                 forge: { kind: github, path: example-owner/harness, account: example-owner }
                 base: main
@@ -55,6 +56,7 @@ public final class WorkerFixtures {
                 aiScaffolding: committed
                 verify: "true"
               - name: EDI
+                validation: edi
                 tracker: { kind: edi, projectKey: EDI }
                 forge: { kind: github, path: example-owner/EDI, account: example-owner }
                 base: main

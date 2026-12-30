@@ -104,6 +104,16 @@ class CopiesOutsideTheHomeTest {
     }
 
     @Test
+    void refusesTheUpdateWhileARegistryEntryNamesNoValidation() throws IOException {
+        Files.createDirectories(home.projectRegistry().getParent());
+        Files.writeString(home.projectRegistry(), "projects:\n  - name: harness\n");
+
+        assertThat(StartCheck.refusalOf(home, workersRoot.directory().toString())).contains(
+                "harness names no validation in the project registry, and every project is validated by edi validate; add the line validation: edi"
+                        + " to its entry.");
+    }
+
+    @Test
     void leavesARegistryItCannotReadToTheCore() throws IOException {
         Files.createDirectories(home.projectRegistry().getParent());
         Files.writeString(home.projectRegistry(), "projects: [unclosed\n");

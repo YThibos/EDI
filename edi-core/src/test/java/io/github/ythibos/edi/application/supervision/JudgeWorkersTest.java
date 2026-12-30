@@ -25,7 +25,6 @@ import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.ReviewScope;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
-import io.github.ythibos.edi.domain.validation.ValidationRole;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -42,7 +41,7 @@ class JudgeWorkersTest {
 
     @BeforeEach
     void prepareAHome() throws IOException {
-        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
     }
 
     @Test
@@ -63,10 +62,10 @@ class JudgeWorkersTest {
 
     @Test
     void neverCountsAWorkerStaleWhileItsValidationOfRecordRuns() throws IOException {
-        home.registering("projects:\n  - name: harness\n    base: main\n");
+        home.registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         Worker lamp = startedWorker("fit-lamp", "HRN-3");
         home.validations().save(new Validation(home.validations().nextId(), lamp.id().task(), "2222", new BaseBranch("main"), "1111",
-                new PipelineIntent("Fit the lamp."), ValidationRole.RECORD, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE,
+                new PipelineIntent("Fit the lamp."), true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE,
                 List.of(ValidationStage.verifying(List.of())), ValidationOutcome.RUNNING, home.clock().now()));
 
         home.clock().advance(Duration.ofMinutes(40));

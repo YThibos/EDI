@@ -32,7 +32,6 @@ import io.github.ythibos.edi.domain.validation.ReviewScope;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
-import io.github.ythibos.edi.domain.validation.ValidationRole;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerActivity;
@@ -104,7 +103,7 @@ class ShowTheVisorTest {
     @ParameterizedTest
     @CsvSource({ "RUNNING, working", "AWAITING_THE_WORKER, working", "AWAITING_THE_CAPTAIN, working", "PASSED, idle", "FAILED, idle", "SUPERSEDED, idle" })
     void showsAnIdleWorkersOwnValidationUnderWayUntilItEndsAndTheQuestionOverIt(ValidationOutcome outcome, String word) throws IOException {
-        home.registering("projects:\n  - name: harness\n    base: main\n");
+        home.registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         Worker lamp = idleWorker();
         home.validations().save(validationOf(lamp, outcome));
 
@@ -168,7 +167,7 @@ class ShowTheVisorTest {
 
     private static Validation validationOf(Worker worker, ValidationOutcome outcome) {
         return new Validation(new ValidationId(1), worker.id().task(), "2222", new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."),
-                ValidationRole.RECORD, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of())), outcome,
+                true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(ValidationStage.verifying(List.of())), outcome,
                 TestHome.START);
     }
 

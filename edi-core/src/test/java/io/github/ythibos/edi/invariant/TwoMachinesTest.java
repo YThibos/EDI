@@ -96,10 +96,12 @@ class TwoMachinesTest {
     private static final String EMPLOYERS_PROJECT_AND_EDI = """
             projects:
               - name: service
+                validation: edi
                 tracker: { kind: jira, projectKey: SVC }
                 forge: { kind: gitlab, host: forge.example.org, path: team/service, account: keeper }
                 base: main
               - name: EDI
+                validation: edi
                 tracker: { kind: edi, projectKey: EDI }
                 forge: { kind: github, path: example-owner/EDI, account: example-owner }
                 base: main

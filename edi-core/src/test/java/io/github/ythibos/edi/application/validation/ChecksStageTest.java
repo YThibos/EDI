@@ -36,6 +36,7 @@ import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.validation.FindingAction;
 import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.StageState;
+import io.github.ythibos.edi.domain.validation.ShadowValidation;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -225,7 +226,7 @@ class ChecksStageTest {
     }
 
     @Test
-    void readsTheChecksOfAValidationLeftInShadowWithoutMarkingTheRequestReadyOrTellingTheWorker() throws IOException {
+    void leavesTheChecksOfAShadowValidationInTheStoreUnreadAndTheRequestAsItIs() throws IOException {
         projectOnTheStandInForge();
         String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         MergeRequestView request = home.forge().opensADraft(registeredForge(home), BRANCH, new BaseBranch("main"), head);
@@ -240,9 +241,8 @@ class ChecksStageTest {
 
         deliveryRound(home);
 
-        Validation shadow = home.validations().latestOf(LAMP).orElseThrow();
-        assertThat(shadow.outcome()).isEqualTo(ValidationOutcome.FAILED);
-        assertThat(shadow.checks().findings()).singleElement().satisfies(finding -> assertThat(finding.description()).startsWith("The checks of"));
+        assertThat(home.validations().inShadowOf(LAMP)).extracting(ShadowValidation::outcomeInWords).containsExactly("abandoned");
+        assertThat(home.validations().latestOf(LAMP)).isEmpty();
         assertThat(home.forge().markedReady()).isEmpty();
         assertThat(home.inbox().allOf(LAMP)).hasSize(toldBeforeTheChecks);
     }

@@ -6,11 +6,13 @@ import java.util.Optional;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.Publication;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.ShadowValidation;
 import io.github.ythibos.edi.domain.validation.Validation;
 
-public record TaskValidations(TaskId task, List<Reading> validations) {
+public record TaskValidations(TaskId task, List<ShadowValidation> inShadow, List<Reading> validations) {
 
     public TaskValidations {
+        inShadow = List.copyOf(inShadow);
         validations = List.copyOf(validations);
     }
 

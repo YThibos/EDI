@@ -30,7 +30,6 @@ The Checks stage takes no answer (`StageName.whyItTakesNoAnswer`): the next vali
 A request ready for review is marked ready on the forge first, when it is still a draft, through `Forge.markReady` (`gh pr ready`, or `glab mr update --ready`), then the stage passes, and the validation with it, and `FollowMerges.followTheRequestOf` views the request again, so the READY guard of the task's stage reads the forge's own view of the undrafted request ([task-lifecycle](task-lifecycle.md)).
 A ready mark that fails leaves the stage running, so the next round tries again.
 A passed validation is not watched any longer: nothing reads a request once its Checks stage has finished.
-A shadow validation in the store reads the checks the same way and records its verdict, but marks nothing ready and sends the worker nothing.
 A `draft-review` ship's brief tells the worker never to mark the request itself, since EDI marks it ready ([worker-brief](worker-brief.md)).
 On a validation of record the ready mark is followed by a message telling the worker its validation passed and its done is due (`PassedMessage`), and the done is refused until then, since the validation runs until its Checks stage has passed ([validations](validations.md)).
 The pinned worktree is discarded once no running stage reads it, Review and Verify being the only ones that do (`StageName.readsThePinnedHead`), so a validation waiting on its checks keeps no worktree.

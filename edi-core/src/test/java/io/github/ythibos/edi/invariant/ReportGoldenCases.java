@@ -59,12 +59,19 @@ final class ReportGoldenCases {
     private static final String REGISTRY = """
             projects:
               - name: HarbourMaster
+                validation: edi
               - name: Gatehouse
+                validation: edi
               - name: Lighthouse-Lantern-Kit
+                validation: edi
               - name: deckhand
+                validation: edi
               - name: quayside
+                validation: edi
               - name: sample
+                validation: edi
               - name: A-project-title-of-forty-one-characters-x
+                validation: edi
             """;
     private static final String REVIEW_LINK = "https://github.com/example-organisation/example-repository-with-a-long-name/pull/12345";
     private static final LocalDate AFTER_THE_DEMO = LocalDate.of(2026, 10, 20);

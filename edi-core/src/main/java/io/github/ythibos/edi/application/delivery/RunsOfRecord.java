@@ -12,7 +12,6 @@ import io.github.ythibos.edi.domain.delivery.RunOfRecord;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.NoValidationYet;
-import io.github.ythibos.edi.domain.validation.Validation;
 
 @Component
 public class RunsOfRecord {
@@ -41,10 +40,7 @@ public class RunsOfRecord {
     }
 
     private Optional<RunOfRecord> latestValidationOfRecord(Task task) {
-        return validations.of(task.id()).stream()
-                .filter(Validation::isOfRecord)
-                .reduce((_, later) -> later)
-                .map(RunOfRecord.class::cast);
+        return validations.latestOf(task.id()).map(RunOfRecord.class::cast);
     }
 
     private Optional<RunOfRecord> noValidationYetOf(Task task) {

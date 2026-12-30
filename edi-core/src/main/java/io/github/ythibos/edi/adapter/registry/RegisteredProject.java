@@ -49,7 +49,7 @@ record RegisteredProject(
         String storyDirectory,
         String login) {
 
-    private static final String VALIDATED_BY_EDI = "edi";
+    static final String VALIDATED_BY_EDI = "edi";
 
     Project asProject() {
         return new Project(new ProjectName(name), workKeys());
@@ -82,7 +82,11 @@ record RegisteredProject(
     }
 
     void requireValidationByEdi() {
-        if (validation != null && !VALIDATED_BY_EDI.equals(validation)) {
+        if (validation == null) {
+            throw new Refusal(Rule.CONFIGURATION_VALID, name + " names no validation in the project registry, and every project is validated by"
+                    + " edi validate; add the line validation: " + VALIDATED_BY_EDI + " to its entry.");
+        }
+        if (!VALIDATED_BY_EDI.equals(validation)) {
             throw new Refusal(Rule.CONFIGURATION_VALID, name + " names validation: " + validation + " in the project registry, and every project"
                     + " is validated by edi validate; change that line to validation: " + VALIDATED_BY_EDI + ".");
         }

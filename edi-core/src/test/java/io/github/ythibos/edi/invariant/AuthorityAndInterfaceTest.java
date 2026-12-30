@@ -124,7 +124,7 @@ class AuthorityAndInterfaceTest {
         @Test
         @DisplayName("AT-01b edi status rejects text that begins with the address word or 'Captain,' and tells the worker why")
         void statusRejectsTextAddressedToTheCaptain() throws IOException {
-            TestHome home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+            TestHome home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
             Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
 
             for (String addressed : List.of("Commander, the lamp is fitted.", "captain, the lamp is fitted.", "  CAPTAIN, done.")) {

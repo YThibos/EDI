@@ -71,7 +71,7 @@ class GardeningSkillTest {
     void inventAHome() throws IOException {
         assumeTrue(InstalledPrograms.answers("node", "-e", "require('node:sqlite')"), "node with node:sqlite is not installed");
         assumeTrue(InstalledPrograms.answers("git", "--version"), "git is not installed");
-        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queuedShip("tune-horn", "harness", "HRN-4"),
                 WorkerFixtures.queuedShip("paint-hull", "harness", "HRN-5"), WorkerFixtures.queuedShip("light-beacon", "harness", "HRN-6"),
                 WorkerFixtures.queuedShip("sink-buoy", "harness", "HRN-8")));

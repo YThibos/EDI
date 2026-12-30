@@ -175,7 +175,7 @@ class FullContextTest {
     }
 
     private TestHome homeWithAHarness() throws IOException {
-        return TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        return TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
     }
 
     private static Worker busyWorker(TestHome home) {

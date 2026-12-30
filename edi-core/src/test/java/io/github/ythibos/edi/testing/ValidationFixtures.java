@@ -12,7 +12,6 @@ import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
-import io.github.ythibos.edi.domain.validation.ValidationRole;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 import io.github.ythibos.edi.domain.worker.BootId;
 import io.github.ythibos.edi.domain.worker.LoginName;
@@ -54,7 +53,6 @@ public final class ValidationFixtures {
     }
 
     private static Validation withOutcome(TaskId task, long id, String head, ValidationOutcome outcome) {
-        return new Validation(new ValidationId(id), task, head, new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."), ValidationRole.RECORD,
-                false, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(), outcome, TestHome.START);
+        return new Validation(new ValidationId(id), task, head, new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."), false, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(), outcome, TestHome.START);
     }
 }

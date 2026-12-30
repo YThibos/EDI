@@ -305,6 +305,7 @@ class CleanUpTaskTest {
         home.registering("""
                 projects:
                   - name: harness
+                    validation: edi
                     tracker: { kind: edi, projectKey: HRN }
                     base: main
                     delivery: local-branch

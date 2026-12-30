@@ -28,7 +28,8 @@ public class ReviewerStore {
             select validation_id, round, session_id, login, tmux_socket, server_pid, server_started_at, window_id, pane_pid, launched_at, boot_id,
                    rules_commit, transcript, limit_name, limit_resets_at, limit_parked_at, resumed_at, input_tokens, cache_read_tokens, cache_write_tokens,
                    output_tokens, refused_stops, reported_at, ended_at
-            from validation_reviewer\s""";
+            from validation_reviewer
+            where exists (select 1 from validation where validation.id = validation_reviewer.validation_id and validation.role = 'record')\s""";
 
     private final JdbcClient store;
 
@@ -85,27 +86,27 @@ public class ReviewerStore {
     }
 
     public Optional<Reviewer> latestOf(ValidationId validation) {
-        return store.sql(SELECT_REVIEWERS + "where validation_id = :validation order by round desc limit 1")
+        return store.sql(SELECT_REVIEWERS + "and validation_id = :validation order by round desc limit 1")
                 .param("validation", validation.value())
                 .query((row, _) -> reviewerOf(row))
                 .optional();
     }
 
     public Optional<Reviewer> reviewingOf(ValidationId validation) {
-        return store.sql(SELECT_REVIEWERS + "where validation_id = :validation and ended_at is null")
+        return store.sql(SELECT_REVIEWERS + "and validation_id = :validation and ended_at is null")
                 .param("validation", validation.value())
                 .query((row, _) -> reviewerOf(row))
                 .optional();
     }
 
     public List<Reviewer> reviewing() {
-        return store.sql(SELECT_REVIEWERS + "where ended_at is null order by validation_id")
+        return store.sql(SELECT_REVIEWERS + "and ended_at is null order by validation_id")
                 .query((row, _) -> reviewerOf(row))
                 .list();
     }
 
     public Optional<Reviewer> reviewingWithToken(String tokenDigest) {
-        return store.sql(SELECT_REVIEWERS + "where token_hash = :token and ended_at is null")
+        return store.sql(SELECT_REVIEWERS + "and token_hash = :token and ended_at is null")
                 .param("token", tokenDigest)
                 .query((row, _) -> reviewerOf(row))
                 .optional();
@@ -115,7 +116,7 @@ public class ReviewerStore {
         return store.sql("""
                         select validation.id from validation
                         join validation_stage review on review.validation_id = validation.id and review.name = :review and review.state = :running
-                        where validation.outcome = :outcome
+                        where validation.role = 'record' and validation.outcome = :outcome
                           and not exists (select 1 from validation_reviewer reviewer where reviewer.validation_id = validation.id)
                         order by validation.id""")
                 .param("review", StageName.REVIEW.word())

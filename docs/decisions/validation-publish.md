@@ -21,7 +21,7 @@ Once every other stage of a validation that publishes has passed, `Validation.af
 - then the worker's delivery note, the task directory's `report.md`, when it holds one;
 - and nothing else of the record: neither the intent nor the rest of the notes or the spec, and no log path.
 
-`V47__edi_publishes_a_validated_head.sql` adds whether a validation publishes, false for every validation started before it, the `Publish` stage and `validation_publication`, which keeps the composed text, the published head and, beside a shadow validation's text, the text the external pipeline posted (`Publication`, `ValidationStore.savePublication`); `edi validation status` prints them (`TaskValidationsText`).
+`V47__edi_publishes_a_validated_head.sql` adds whether a validation publishes, false for every validation started before it, the `Publish` stage and `validation_publication`, which keeps the composed text and the published head (`Publication`, `ValidationStore.savePublication`); `edi validation status` prints them (`TaskValidationsText`).
 On a validation of record the text must pass the request-text check, whose refusal names its place, such as `line 12 of the description` (`PublishCheck.requireACleanText`); in EDI's own repository that check keeps sparing EDI's decision and board codes, as for a push ([publish-guard](publish-guard.md)).
 The draft's own rules, a one-line title that starts with the work key and no attribution line, are checked next (`DraftProposal`), so a title they refuse, such as one of two lines, fails the stage as one that could not run before anything is pushed.
 The outgoing commits from the base commit to the head must pass the push checks on the push URL of the project's registered clone (`PublishCheck.requireACleanPush`): `PublicationTargets` finds the project from its registered clone as from an isolated copy, so the registered-target and `workflow`-scope checks apply to the clone too.
@@ -32,7 +32,6 @@ The pushed head is recorded on the validation as its published head, and EDI ope
 The done's delivered head is the published head of the task's latest validation of record when its Publish stage passed, whether or not its Checks stage has finished ([validation-checks](validation-checks.md)), and the request's head otherwise (`DeliveryRecords.deliveredAt`, `ValidationStore.publishedHeadOf`).
 A refusal, from the checks or from reading the task's record, such as a project no longer registered, fails the Publish stage, and so the validation, with a `note` finding that names the cause, such as `Publish was refused: This work is published only to ...` (`Finding.ofARefusal`); a draft the record cannot make, a forge failure or a git failure fails it as a stage that could not run, and the worker answers neither (`StageName.isAnsweredByTheWorker`).
 A validation whose publication fails in any other way is logged and left to the next round, and the round goes on to the next validation.
-A shadow validation in the store composes the text, records it beside the text already posted on the open request (`Forge.textOf`) and checks it, and pushes, posts and updates nothing.
 `edi deliver` still opens a draft by hand for a task whose validation did not publish, behind the same checks ([delivery](delivery.md)).
 
 ## Why
@@ -42,7 +41,6 @@ Pushing the validated commit, not the copy's branch, publishes exactly what Veri
 A text composed from the record alone, in the project's own words, cannot carry the worker's instructions or the notes' internal codes, and a text EDI checks before it posts is never seen on the forge in a state the check refuses.
 A refusal comes from the text the record gave or from the repository's settings, which a commit on top does not answer, so the cause is named and the validation fails instead of sending the worker findings.
 Landing compares the merged head with the head EDI published, so a commit the worker pushed after it is named instead of counted as validated.
-A shadow validation records what EDI would post beside what is already posted, so the two compare on a real request without changing it.
 
 ## Alternatives rejected
 
@@ -78,3 +76,4 @@ When a project publishes to more than one repository.
 - 04/12/2026: the captain chose that the bound account is checked before the push, so a GitLab publication is refused before anything leaves the machine while `glab` is logged in as someone else, and left binding GitLab's git transport to its own item (EDI-147).
 - 07/12/2026: the Checks stage follows Publish and marks the request ready ([validation-checks](validation-checks.md)), so the delivered head is the published head once Publish passed rather than once the whole validation passed (EDI-148).
 - 29/12/2026: with the external pipeline removed, every request of a draft-review ship is published here, and its verification page went (EDI-350).
+- 30/12/2026: the shadow branch went with the shadow role, so the text already posted beside a shadow validation's is no longer kept or printed (EDI-350).

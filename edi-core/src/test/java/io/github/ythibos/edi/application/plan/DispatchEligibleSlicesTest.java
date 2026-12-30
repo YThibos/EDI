@@ -109,6 +109,7 @@ class DispatchEligibleSlicesTest {
         TestHome home = WorkerFixtures.homeWithProjects(directory).registering("""
                 projects:
                   - name: harness
+                    validation: edi
                     tracker: { kind: edi, projectKey: HRN }
                     forge: { kind: github, path: example-owner/harness, account: example-owner }
                     base: main

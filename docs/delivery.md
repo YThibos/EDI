@@ -23,7 +23,7 @@ Its done counts only once its merge request is at the copy's head and either mer
 
 ## EDI's own validation
 
-Every project is validated by EDI: a ship's worker runs `edi validate` once its change is ready, and the project's registry entry may leave `validation` out or say `edi`; any other value is refused, naming the line to change ([validations](decisions/validations.md)).
+Every project is validated by EDI: a ship's worker runs `edi validate` once its change is ready, and every project's registry entry says `validation: edi`; an entry without it, or with any other value, is refused, naming the line to change ([validations](decisions/validations.md)).
 Each validation runs its Verify stage in a worktree pinned at the head: the project's `quickChecks` and the publish check where its CI runs, and its `verify` command, its `nativeBuild` and the publish check where it does not.
 Beside Verify, a reviewer that EDI launches and supervises reads the change in the same worktree and judges it against the intent and the project's review rules ([validation-reviewer](decisions/validation-reviewer.md)).
 It only reads, takes the validation pipeline's model and effort, runs one at a time on the machine and never while a worker stands on the usage limit, and resumes at the reset when it hits the limit itself.
@@ -32,7 +32,7 @@ The reviewer's findings reach the worker as one inbox message.
 
 A validation of record is the task's pipeline run: starting one on a delivered or ready task makes it changing again, because its head is validated again, a done is refused while it runs, and the request reads as ready for review only once it passed at the request's head ([task-lifecycle](decisions/task-lifecycle.md)).
 The worker is told in its inbox when its validation passed, after EDI marked the request ready, and then reports done.
-A shadow validation in the store stays readable in `edi validation status`, and moves no stage.
+A shadow validation in the store is listed in `edi validation status` by its number, head and outcome, and moves no stage.
 
 Each validation first checks that the head holds its target branch, and when it does not, tells the worker once per move of the target to merge it with a merge commit, never a rebase ([validation-fix-loop](decisions/validation-fix-loop.md)).
 The worker fixes each finding with a commit on top and answers it, or dismisses it with a reason the next review round reads; a finding raised again after its dismissal goes to the captain.

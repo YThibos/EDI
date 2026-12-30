@@ -37,8 +37,7 @@ The Review stage fails when any finding calls for an action, `fix` or `ask-capta
 A reviewer that stops before it has reported is turned back by its `Stop` hook with the command to report, at most three times, counted on its record (`Reviewer.refusedStops`); at the fourth stop without a report `EndReview` ends it, fails its Review stage as not run, closes its window and discards the pinned worktree once the validation settles, so the next reviewer can start.
 A reviewer whose `StopFailure` is not a usage limit ends the same way at once; one on a usage limit is left to supervision to park and resume.
 `SupervisionRound` supervises the reviewers in every round (`SuperviseReviewers`): a reviewer whose transcript ends on a usage limit is parked on it, and at the reset the round types one line that resumes it, so its validation stays running; a reviewer whose session is gone fails its Review stage as not run; a reviewer whose validation was superseded is closed.
-On a shadow validation in the store, the findings, the round and the tokens stay on the validation and its reviewer, `edi validation status` prints them, and nothing reaches the worker, `task_cost` or `PipelineReviewStore`.
-On a validation of record the findings reach the worker as one inbox message (`FindingsMessage`), numbered for its answers, each `ask-captain` finding with a key to raise it as a decision, never one the worker may dismiss, and `PipelineReadings` takes the pipeline's tokens and its review from the reviewers of the task's validations of record.
+The findings reach the worker as one inbox message (`FindingsMessage`), numbered for its answers, each `ask-captain` finding with a key to raise it as a decision, never one the worker may dismiss, and `PipelineReadings` takes the pipeline's tokens and its review from the reviewers of the task's validations of record.
 
 ## Why
 
@@ -47,7 +46,6 @@ One review at a time, and none while the fleet stands on the limit, keeps EDI's 
 A record of its own keeps the reviewer out of the worker's capacity, inbox and recovery, and out of the worker's session: the independence that catches mistakes is the reviewer's.
 Three layers keep the reviewer read-only, because each alone can be got round: the tool set Claude Code offers it, the guard on every tool call and the reach of its token.
 Rules read at the head and stamped with their commit make every finding traceable to the exact rules it was judged against, and a project's rules travel with its code.
-Leaving a shadow validation's findings on the validation keeps them readable without changing a delivery.
 
 ## Alternatives rejected
 
@@ -55,7 +53,6 @@ Leaving a shadow validation's findings on the validation keeps them readable wit
 - A `claude -p` reviewer - a usage limit ends the process and fails the run, failure mode 2 of the plan.
 - Relying on `--tools` alone for read-only - Bash stays available, and Bash writes files.
 - Keeping the review rules in the registry - they belong to the project's code and change with it, and the registry is the captain's machine configuration.
-- Letting a shadow reviewer's findings reach the worker - the worker would act on a pipeline that does not yet validate its project.
 - A typed nudge and a 30-minute idle wait for a reviewer that stops without a report - the queue stays blocked meanwhile.
 - Failing the review at the first stop without a report - one early stop would fail a review that only needed telling.
 - Keeping `Grep` and sending it to the guard - that is the EDI-113 gap for workers too and belongs to that item.

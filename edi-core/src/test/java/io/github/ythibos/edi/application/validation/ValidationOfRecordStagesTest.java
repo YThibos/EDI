@@ -37,8 +37,8 @@ import io.github.ythibos.edi.domain.task.StageReached;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.ShadowValidation;
 import io.github.ythibos.edi.domain.validation.Validation;
-import io.github.ythibos.edi.domain.validation.ValidationRole;
 import io.github.ythibos.edi.domain.worker.DoneCheck;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.FixtureRepository;
@@ -95,7 +95,6 @@ class ValidationOfRecordStagesTest {
         Validation again = home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
 
         assertThat(before).isEqualTo(TaskStage.READY);
-        assertThat(again.role()).isEqualTo(ValidationRole.RECORD);
         assertThat(stage()).isEqualTo(TaskStage.CHANGING);
         assertThat(home.fleetSnapshot().snapshot().changing()).extracting(ChangingRequest::whyChanging)
                 .containsExactly("its head is validated again; its validation is still at work in its Review and Verify stages");
@@ -166,7 +165,7 @@ class ValidationOfRecordStagesTest {
     }
 
     @Test
-    void aValidationLeftInShadowBeforeTheCutOverMovesNoStageAndRefusesNoDone() throws IOException {
+    void aShadowValidationInTheStoreMovesNoStageAndRefusesNoDone() throws IOException {
         projectOnTheStandInForge();
         String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"), DELIVERY_NOTE);
@@ -180,8 +179,7 @@ class ValidationOfRecordStagesTest {
         home.leaveInShadow(shadow);
         reportedDone(request.address());
 
-        assertThat(home.validations().get(shadow.id()).role()).isEqualTo(ValidationRole.SHADOW);
-        assertThat(home.validations().get(shadow.id()).isRunning()).isTrue();
+        assertThat(home.validations().inShadowOf(LAMP)).extracting(ShadowValidation::outcomeInWords).containsExactly("abandoned");
         assertThat(home.workers().get(worker.id()).orElseThrow().doneCheck()).isEqualTo(DoneCheck.ACCEPTED);
         assertThat(stage()).isEqualTo(TaskStage.DELIVERED);
         assertThat(home.deliveries().of(LAMP)).hasValueSatisfying(delivery -> assertThat(delivery.address()).isEqualTo(request.address()));

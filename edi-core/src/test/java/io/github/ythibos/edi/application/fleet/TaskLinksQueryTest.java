@@ -38,10 +38,12 @@ class TaskLinksQueryTest {
     private static final String REGISTRY = """
             projects:
               - name: harness
+                validation: edi
                 tracker: { kind: jira, projectKey: SVC }
                 forge: { kind: gitlab, host: forge.example.org, path: team/harness, account: example-owner }
                 base: main
               - name: garden
+                validation: edi
                 tracker: { kind: edi, projectKey: GRD }
                 forge: { kind: github, path: example-owner/garden, account: example-owner }
                 base: main

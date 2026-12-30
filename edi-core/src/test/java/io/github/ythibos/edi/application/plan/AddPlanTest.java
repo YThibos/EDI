@@ -42,6 +42,7 @@ class AddPlanTest {
     private static final String REGISTRY = """
             projects:
               - name: harness
+                validation: edi
                 tracker: { kind: edi, projectKey: HRN }
                 capacity: 2
             """;

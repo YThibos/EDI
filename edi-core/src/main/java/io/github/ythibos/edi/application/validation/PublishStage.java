@@ -94,11 +94,7 @@ public class PublishStage {
     private ValidationStage publishedOrRefused(Validation validation) {
         try {
             Workplace workplace = transaction.execute(_ -> context.of(validation.task()));
-            if (validation.isOfRecord()) {
-                publishOnTheForge(workplace, validation);
-            } else {
-                composeInShadow(workplace, validation);
-            }
+            publishOnTheForge(workplace, validation);
             return validation.publish().published();
         } catch (Refusal refused) {
             return validation.publish().refused(refused.getMessage());
@@ -163,18 +159,6 @@ public class PublishStage {
     private static MergeRequestView describedAgain(Forge serving, RegisteredForge forge, MergeRequestView posted, RequestText text) {
         serving.updateText(forge, posted, text);
         return serving.view(forge, posted.address());
-    }
-
-    private void composeInShadow(Workplace workplace, Validation validation) {
-        RequestText text = composedFor(workplace, validation);
-        Publication composed = recorded(validation, Publication.composed(text));
-        recorded(validation, composed.besideThePosted(postedTextOf(workplace)));
-        publishCheck.requireACleanText(workplace.project().projectClone(), text);
-    }
-
-    private Optional<RequestText> postedTextOf(Workplace workplace) {
-        RegisteredForge forge = workplace.project().requireForge();
-        return records.requestFrom(workplace).map(request -> forges.serving(forge).textOf(forge, request.address()));
     }
 
     private void finished(Validation validation, ValidationStage published) {

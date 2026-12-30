@@ -1,5 +1,6 @@
 projects:
   - name: example-service
+    validation: edi
     clone: ~/.edi/projects/example-service
     captainCheckout: /path/to/checkouts/example-service
     forge: { kind: gitlab, host: gitlab.example.org, path: team/example-service, account: example-user }
@@ -16,6 +17,7 @@ projects:
     quickChecks: ./mvnw -B test -Pfast
     shipBriefRules: [decision-log-adr, no-explanatory-comments]
   - name: EDI
+    validation: edi
     forge: { kind: github, path: example-owner/EDI, account: example-owner }
     base: main
     delivery: draft-review
@@ -26,6 +28,7 @@ projects:
     nativeBuild: ./mvnw -B -Pnative,quick-build verify
     ciRuns: false
   - name: hobby-tool
+    validation: edi
     clone: ~/.edi/projects/hobby-tool
     captainCheckout: /path/to/checkouts/hobby-tool
     base: main

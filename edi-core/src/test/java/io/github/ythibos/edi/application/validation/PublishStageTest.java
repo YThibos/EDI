@@ -36,6 +36,7 @@ import io.github.ythibos.edi.domain.validation.Publication;
 import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.StageState;
+import io.github.ythibos.edi.domain.validation.ShadowValidation;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
 import io.github.ythibos.edi.domain.worker.DoneCheck;
@@ -57,6 +58,7 @@ class PublishStageTest {
     private static final String WITHOUT_THE_HARNESS = """
             projects:
               - name: EDI
+                validation: edi
                 tracker: { kind: edi, projectKey: EDI }
                 forge: { kind: github, path: example-owner/EDI, account: example-owner }
                 base: main
@@ -231,26 +233,21 @@ class PublishStageTest {
     }
 
     @Test
-    void composesAndChecksTheTextOfAValidationLeftInShadowBesideTheDescriptionAlreadyPostedAndPushesAndPostsNothing() throws IOException {
+    void publishesNothingForAShadowValidationInTheStore() throws IOException {
         projectOnTheStandInForge();
         String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         MergeRequestView open = home.forge().opensADraft(registeredForge(), BRANCH, new BaseBranch("main"), head);
         RequestText posted = new RequestText("HRN-3 Fit the lamp", "An earlier pipeline wrote this.");
         home.forge().describes(open.address(), posted);
-        home.leaveInShadow(home.startValidation().validateTheCopyOf(LAMP, Actor.CORE));
+        Validation validation = home.startValidation().validateTheCopyOf(LAMP, Actor.CORE);
         home.verifyTheQueuedValidations();
         reviewedWithoutFindings();
-        Validation validation = home.validations().latestOf(LAMP).orElseThrow();
+        home.leaveInShadow(validation);
 
         home.publishStage().publishTheValidatedHeads();
 
-        assertThat(home.validations().get(validation.id()).isReadingItsChecks()).isTrue();
-        assertThat(home.validations().publicationOf(validation.id())).hasValueSatisfying(publication -> {
-            assertThat(publication.head()).isEmpty();
-            assertThat(publication.composed().title()).isEqualTo("HRN-3 Work on fit-lamp");
-            assertThat(publication.composed().description()).contains("Verify ran these checks on " + head);
-            assertThat(publication.postedBeside()).contains(posted);
-        });
+        assertThat(home.validations().inShadowOf(LAMP)).extracting(ShadowValidation::outcomeInWords).containsExactly("abandoned");
+        assertThat(home.validations().publicationOf(validation.id())).isEmpty();
         assertThat(upstreamBranches()).doesNotContain(BRANCH.toString());
         assertThat(home.forge().openedDrafts()).isEmpty();
         assertThat(home.forge().updatedTexts()).isEmpty();

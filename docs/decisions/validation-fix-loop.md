@@ -12,8 +12,6 @@ The captain also asked that a merge of the base and the commits that make it pas
 
 ## Decision
 
-Everything here acts only on a validation of record; a shadow validation in the store keeps reviewing the whole change of each head in round 1, has no BaseSync stage and takes no answer.
-
 A validation of record starts with the `BaseSync` stage: once the clone has fetched, it passes when `origin/<target>` is an ancestor of the head, the target being the request's target branch.
 When it is not, the validation fails at once on that stage, with a `fix` finding that names where the target moved to, and neither Review nor Verify starts.
 The worker then gets the base-moved steer, which tells it to merge the target with a merge commit whose subject starts with the work key, never a rebase (`SteerWorker.baseMovedPast`).

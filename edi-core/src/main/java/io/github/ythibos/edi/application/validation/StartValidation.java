@@ -39,7 +39,6 @@ import io.github.ythibos.edi.domain.validation.ReviewPlan;
 import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
-import io.github.ythibos.edi.domain.validation.ValidationRole;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
 
 @Service
@@ -103,7 +102,7 @@ public class StartValidation {
     }
 
     private static boolean standsForTheHead(Validation latest, String head) {
-        return latest.isOfRecord() && latest.validates(head) && !latest.settledShortOfAPass();
+        return latest.validates(head) && !latest.settledShortOfAPass();
     }
 
     private static void requireEveryFixAnswered(ReviewHistory history) {
@@ -171,7 +170,7 @@ public class StartValidation {
         TaskId task = subject.workplace().task().id();
         validations.latestOf(task).filter(Validation::isRunning).map(Validation::superseded).ifPresent(validations::save);
         Validation begun = new Validation(validations.nextId(), task, subject.head(), subject.target(), subject.baseCommit(),
-                intentOf(subject.workplace()), ValidationRole.RECORD, subject.workplace().followsARequest(), plan.round(), plan.scope(), List.of(), ValidationOutcome.RUNNING, now);
+                intentOf(subject.workplace()), subject.workplace().followsARequest(), plan.round(), plan.scope(), List.of(), ValidationOutcome.RUNNING, now);
         validations.save(begun);
         events.record(new ValidationStarted(begun), actor, now);
         handovers.changed(task, ChangeCause.HEAD_VALIDATED_AGAIN, actor, now);

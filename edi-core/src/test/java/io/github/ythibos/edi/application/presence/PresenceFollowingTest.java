@@ -38,7 +38,7 @@ class PresenceFollowingTest {
 
     @BeforeEach
     void prepareAHomeWithToasts() throws IOException {
-        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n")
+        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n")
                 .writing("config/machine.yaml", "notify:\n  windowsToast: true\n");
     }
 
