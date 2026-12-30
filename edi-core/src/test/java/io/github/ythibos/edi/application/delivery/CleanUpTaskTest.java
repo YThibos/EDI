@@ -36,6 +36,7 @@ import io.github.ythibos.edi.testing.FakeBoardHost;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.Intakes;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
 @Tag("adapter")
@@ -147,7 +148,7 @@ class CleanUpTaskTest {
         Worker worker = dispatched.launched().worker();
         home.workerHooks().sessionStarted(worker.id(), worker.session(), directory.resolve("transcript.jsonl").toString());
         home.runtime().transcriptSpent(new TokenUsage(10, 200, 30, 4));
-        home.pipeline().spent(new TokenUsage(1, 2, 3, 4));
+        ValidationFixtures.reviewedOfRecordSpending(home, LAMP, new TokenUsage(1, 2, 3, 4));
         FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         DeliveryFixtures.deliveredAsADraft(home, dispatched);
         upstream.run("fetch", "--quiet", copy.root().toString(), "HEAD");
@@ -304,6 +305,7 @@ class CleanUpTaskTest {
         home.registering("""
                 projects:
                   - name: harness
+                    validation: edi
                     tracker: { kind: edi, projectKey: HRN }
                     base: main
                     delivery: local-branch

@@ -20,13 +20,13 @@ import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskId;
-import io.github.ythibos.edi.domain.validation.PipelineRun;
 import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerHealth;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
 class FullContextTest {
@@ -128,7 +128,7 @@ class FullContextTest {
         home.workerHooks().promptSubmitted(lamp.id(), "Fit the lamp.", null);
         home.recordStatus().report(lamp.id(), StatusState.WORKING, null, null, "commit 1 of 2 done; next: the brass horn");
         FixtureRepository.at(copy).write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp").write("horn.txt", "half a horn\n");
-        home.pipelineRuns().save(lamp.id().task(), new PipelineRun("01RUN", "awaiting_approval", "review", false, null, null, false), home.clock().now());
+        home.validations().save(ValidationFixtures.reviewing(lamp.id().task(), 1, "1111"));
         home.runtime().transcriptEndsOnAFullContextAt(home.clock().now());
         home.noticeFullContexts().notice();
         home.workers().update(home.workers().get(lamp.id()).orElseThrow().stopRequested(home.clock().now()));
@@ -150,7 +150,7 @@ class FullContextTest {
                 "Commits beyond origin/main, oldest first:\n\n- ",
                 " HRN-3 Fit the lamp\n",
                 "Uncommitted changes:\n\n- horn.txt\n",
-                "The latest pipeline run, 01RUN, is awaiting_approval, at its review step.",
+                "The latest validation, 1, is still at work in its Verify and Review stages.",
                 "The brief: " + taskDirectory.resolve("brief.md") + ".",
                 "Its last status, in its own words:\n\n```text\nworking: commit 1 of 2 done; next: the brass horn\n```\n",
                 "Answered since the task started: nothing.",
@@ -175,7 +175,7 @@ class FullContextTest {
     }
 
     private TestHome homeWithAHarness() throws IOException {
-        return TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        return TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
     }
 
     private static Worker busyWorker(TestHome home) {

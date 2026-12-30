@@ -39,7 +39,7 @@ class ValidationStatusQueryTest {
     @BeforeEach
     void createTheHome() throws IOException {
         home = WorkerFixtures.homeWithProjects(directory);
-        WorkerFixtures.harnessWith(home, "validation: edi").queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
     }
 
     @Test

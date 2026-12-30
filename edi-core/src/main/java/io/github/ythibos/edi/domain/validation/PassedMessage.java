@@ -3,7 +3,7 @@ package io.github.ythibos.edi.domain.validation;
 public record PassedMessage(Validation validation) {
 
     public boolean isDue() {
-        return validation.isOfRecord() && validation.passed();
+        return validation.passed();
     }
 
     public String text() {

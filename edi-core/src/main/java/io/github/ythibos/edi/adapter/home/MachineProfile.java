@@ -4,14 +4,12 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 import org.springframework.stereotype.Component;
@@ -33,7 +31,6 @@ import io.github.ythibos.edi.domain.tracker.TrackerKind;
 import io.github.ythibos.edi.domain.tracker.Workflow;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.PermissionMode;
-import io.github.ythibos.edi.domain.validation.ProxySettings;
 import io.github.ythibos.edi.domain.worker.SupervisionRules;
 import io.github.ythibos.edi.domain.worker.WorkerAccount;
 import tools.jackson.core.JacksonException;
@@ -46,11 +43,11 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
 @RegisterReflectionForBinding({MachineProfile.ProfileDocument.class, MachineProfile.WorkersSection.class, MachineProfile.ModelEntry.class,
     MachineProfile.SupervisionSection.class, MachineProfile.TrackerSection.class, MachineProfile.CredentialsSection.class,
     MachineProfile.TimeSection.class, MachineProfile.MemorySection.class, MachineProfile.NotifySection.class,
-    MachineProfile.PresenceSection.class, MachineProfile.ConsoleSection.class, MachineProfile.ClaudeSection.class, MachineProfile.LoginEntry.class, MachineProfile.ProxySection.class,
+    MachineProfile.PresenceSection.class, MachineProfile.ConsoleSection.class, MachineProfile.ClaudeSection.class, MachineProfile.LoginEntry.class,
     MachineProfile.SpeechSection.class, MachineProfile.ExchangeSection.class})
 public class MachineProfile {
 
-    private static final ProfileDocument EMPTY = new ProfileDocument(null, null, null, null, null, null, null, null, null, null, null, null, null);
+    private static final ProfileDocument EMPTY = new ProfileDocument(null, null, null, null, null, null, null, null, null, null, null, null);
     private static final String OUTLOOK = "outlook";
     private static final int STARTUP_MEMORY_BUDGET_TOKENS = 18_000;
     private static final String UNNAMED = "this machine";
@@ -153,10 +150,6 @@ public class MachineProfile {
 
     public Optional<String> wslDistribution() {
         return Optional.ofNullable(document().console()).map(ConsoleSection::wslDistribution).map(String::strip).filter(name -> !name.isEmpty());
-    }
-
-    public Optional<ProxySettings> proxy() {
-        return Optional.ofNullable(document().proxy()).filter(ProxySection::isNamed).map(ProxySection::settings);
     }
 
     public SpeechDevice speechDevice() {
@@ -349,7 +342,7 @@ public class MachineProfile {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ProfileDocument(String machine, WorkersSection workers, SupervisionSection supervision, TrackerSection tracker, TimeSection time,
             MemorySection memory, @JsonProperty("notify") NotifySection notifications, PresenceSection presence, ConsoleSection console,
-            ClaudeSection claude, ProxySection proxy, SpeechSection speech, ExchangeSection exchange) {
+            ClaudeSection claude, SpeechSection speech, ExchangeSection exchange) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -360,22 +353,6 @@ public class MachineProfile {
     record SpeechSection(String device, Integer threads, Integer priority, String staleAfter, String player) {
 
         static final SpeechSection NONE = new SpeechSection(null, null, null, null, null);
-    }
-
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    record ProxySection(String http, String https, String noProxy) {
-
-        boolean isNamed() {
-            return Stream.of(http, https, noProxy).anyMatch(written -> written != null && !written.isBlank());
-        }
-
-        ProxySettings settings() {
-            Map<String, String> variables = new HashMap<>();
-            variables.put("HTTP_PROXY", http);
-            variables.put("HTTPS_PROXY", https);
-            variables.put("NO_PROXY", noProxy);
-            return new ProxySettings(variables);
-        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

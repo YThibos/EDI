@@ -10,7 +10,6 @@ import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
-import io.github.ythibos.edi.application.port.Pipeline.ValidatedBranch;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
@@ -50,10 +49,6 @@ public class WorkerContext {
 
         public WorkersCopy copy() {
             return new WorkersCopy(project.projectClone(), worktree, task.id(), dispatch.branch());
-        }
-
-        public ValidatedBranch validatedBranch() {
-            return new ValidatedBranch(worktree, project.projectClone(), dispatch.branch());
         }
 
         public String baseRef() {

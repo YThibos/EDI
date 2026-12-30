@@ -2,7 +2,6 @@ package io.github.ythibos.edi.application.dispatch;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
@@ -82,11 +81,6 @@ public class IsolatedCopies {
         if (!git.isRepository(project.projectClone())) {
             throw new Refusal(Rule.ISOLATED_COPY, project.project().name() + " has no clone at " + project.projectClone() + "; clone it there first.");
         }
-    }
-
-    public Optional<String> forgeRemoteOf(ProjectEntry project) {
-        RegisteredForge forge = project.forge();
-        return git.fetchUrlOf(project.projectClone(), ORIGIN).filter(remote -> forge != null && forge.isServedAt(remote));
     }
 
     private WorkersCopy copyOf(ProjectEntry project, TaskId task, BranchName branch) {

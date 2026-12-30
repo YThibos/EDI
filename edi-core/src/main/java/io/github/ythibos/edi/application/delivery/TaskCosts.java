@@ -58,6 +58,6 @@ public class TaskCosts {
     }
 
     private TokenUsage spentByThePipelineOn(Workplace workplace) {
-        return readings.tokensSpentOn(workplace).orElse(null);
+        return readings.tokensSpentOn(workplace);
     }
 }

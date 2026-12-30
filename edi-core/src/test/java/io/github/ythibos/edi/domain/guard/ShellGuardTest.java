@@ -265,7 +265,7 @@ class ShellGuardTest {
     @ValueSource(strings = {
         "git push",
         "git push -u origin feature/EDI-5",
-        "git push no-mistakes feature/EDI-5",
+        "git push gate feature/EDI-5",
         "git push origin HEAD",
         "git commit -m \"$(cat <<'EOF'\nEDI-5 Fix the worker's guard (twice)\nEOF\n)\" && git push -u origin feature/EDI-5",
         "git status && git log --oneline -3"})

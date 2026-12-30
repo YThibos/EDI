@@ -38,7 +38,7 @@ class AskForARecheckTest {
 
     @BeforeEach
     void raiseADecision() throws IOException {
-        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         home.storing(List.of(WorkerFixtures.queued(LAMP_CHOICE.value(), TaskKind.CAPTAIN, "harness", null)));
         decision = home.raiseDecision().raise(new TaskReference.ById(LAMP_CHOICE), Cards.card("Which lamp?"), Actor.PRIMARY);
     }

@@ -131,6 +131,6 @@ class RequestDescriptionTest {
                 .withEvidence(QUICK_CHECKS.startedAt(START).exitedWith(0, START.plusSeconds(200)))
                 .withEvidence(PUBLISH_CHECK.startedAt(START).exitedWith(0, START.plusSeconds(4)));
         return new Validation(new ValidationId(7), new TaskId("fit-lamp"), "2222", new BaseBranch("main"), "1111", new PipelineIntent("Fit the lamp."),
-                ValidationRole.RECORD, true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(verify.finished()), ValidationOutcome.RUNNING, START);
+                true, Validation.FIRST_ROUND, ReviewScope.WHOLE_CHANGE, List.of(verify.finished()), ValidationOutcome.RUNNING, START);
     }
 }

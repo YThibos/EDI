@@ -7,7 +7,7 @@ import java.util.Objects;
 public record FindingsMessage(Validation validation, StageName stage) {
 
     public boolean isDue() {
-        return validation.isOfRecord() && stage.isAnsweredByTheWorker() && findings().stream().anyMatch(keyed -> keyed.finding().callsForAction());
+        return stage.isAnsweredByTheWorker() && findings().stream().anyMatch(keyed -> keyed.finding().callsForAction());
     }
 
     public String text() {

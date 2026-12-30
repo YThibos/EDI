@@ -53,7 +53,7 @@ class SpeakFinishedRepliesTest {
 
     @BeforeEach
     void prepareAHomeWithSpeechOn() throws IOException {
-        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         speech = new RecordingSpeech(TestHome.START);
         replies = home.speakFinishedReplies(speech);
         home.changeSpeech(speech).change(SpeechChange.switchingTo(true));

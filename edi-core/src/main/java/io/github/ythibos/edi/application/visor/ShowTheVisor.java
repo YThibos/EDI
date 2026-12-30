@@ -1,7 +1,5 @@
 package io.github.ythibos.edi.application.visor;
 
-import static java.util.function.Predicate.not;
-
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -21,7 +19,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import io.github.ythibos.edi.adapter.store.EventRecorded;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.adapter.visor.VisorFile;
-import io.github.ythibos.edi.application.delivery.ObservePipelines;
 import io.github.ythibos.edi.application.delivery.RunsOfRecord;
 import io.github.ythibos.edi.application.fleet.FleetSnapshotQuery;
 import io.github.ythibos.edi.application.worker.WorkerListQuery;
@@ -37,19 +34,17 @@ public class ShowTheVisor implements AutoCloseable {
     private final WorkerStore workers;
     private final WorkerListQuery workerList;
     private final RunsOfRecord runsOfRecord;
-    private final ObservePipelines pipelines;
     private final VisorFile file;
     private final TransactionTemplate transaction;
     private final ExecutorService runs = Executors.newVirtualThreadPerTaskExecutor();
     private boolean coreStopped;
 
-    public ShowTheVisor(FleetSnapshotQuery fleet, WorkerStore workers, WorkerListQuery workerList, RunsOfRecord runsOfRecord, ObservePipelines pipelines,
+    public ShowTheVisor(FleetSnapshotQuery fleet, WorkerStore workers, WorkerListQuery workerList, RunsOfRecord runsOfRecord,
             VisorFile file, TransactionTemplate transaction) {
         this.fleet = fleet;
         this.workers = workers;
         this.workerList = workerList;
         this.runsOfRecord = runsOfRecord;
-        this.pipelines = pipelines;
         this.file = file;
         this.transaction = transaction;
     }
@@ -66,7 +61,6 @@ public class ShowTheVisor implements AutoCloseable {
 
     @Scheduled(fixedDelay = 10, initialDelay = 10, timeUnit = TimeUnit.SECONDS)
     public void followTheFleet() {
-        attempt("read the pipelines of its idle workers", this::readThePipelinesOfTheIdleWorkers);
         show();
     }
 
@@ -91,13 +85,6 @@ public class ShowTheVisor implements AutoCloseable {
         } catch (RuntimeException failed) {
             LOG.warn("The visor could not {}: {}", part, failed.getMessage());
         }
-    }
-
-    private void readThePipelinesOfTheIdleWorkers() {
-        servingWorkers().stream()
-                .filter(not(Worker::isBusy))
-                .filter(this::stillServes)
-                .forEach(idle -> pipelines.observeAfreshThePipelineOf(idle.id().task()));
     }
 
     private List<Worker> servingWorkers() {

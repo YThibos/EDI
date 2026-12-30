@@ -8,7 +8,6 @@ public enum Program {
     MISE("mise"),
     GH("gh"),
     GLAB("glab"),
-    NO_MISTAKES("no-mistakes"),
     SHELL("sh"),
     LAVISH("lavish-axi"),
     CMD("cmd.exe"),

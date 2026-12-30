@@ -30,7 +30,6 @@ import org.springframework.web.bind.annotation.RestController;
 import io.github.ythibos.edi.domain.exchange.ExchangeView;
 import io.github.ythibos.edi.domain.tracker.TicketSettlement;
 import io.github.ythibos.edi.domain.validation.NoValidationYet;
-import io.github.ythibos.edi.domain.validation.PipelineRun;
 import io.github.ythibos.edi.domain.validation.RunOfRecord;
 import io.github.ythibos.edi.domain.validation.Validation;
 
@@ -64,8 +63,7 @@ class AnswerBindingTest {
 
     @Test
     void bindsTheRecordComponentsOfEveryKindOfRunOfRecord() {
-        assertThat(RunOfRecord.class.getPermittedSubclasses()).containsExactlyInAnyOrder(PipelineRun.class, Validation.class, NoValidationYet.class);
-        assertBound(PipelineRun.class);
+        assertThat(RunOfRecord.class.getPermittedSubclasses()).containsExactlyInAnyOrder(Validation.class, NoValidationYet.class);
         assertBound(Validation.class);
         assertBound(NoValidationYet.class);
     }

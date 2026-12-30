@@ -26,10 +26,10 @@ import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
-import io.github.ythibos.edi.domain.validation.PipelineRun;
 import io.github.ythibos.edi.testing.BoardRounds;
 import io.github.ythibos.edi.testing.MachineFixture;
 import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
 @Tag("adapter")
@@ -38,10 +38,12 @@ class TaskLinksQueryTest {
     private static final String REGISTRY = """
             projects:
               - name: harness
+                validation: edi
                 tracker: { kind: jira, projectKey: SVC }
                 forge: { kind: gitlab, host: forge.example.org, path: team/harness, account: example-owner }
                 base: main
               - name: garden
+                validation: edi
                 tracker: { kind: edi, projectKey: GRD }
                 forge: { kind: github, path: example-owner/garden, account: example-owner }
                 base: main
@@ -59,19 +61,19 @@ class TaskLinksQueryTest {
     }
 
     @Test
-    void linksAJiraKeyToTheTrackerAndTheRequestWithItsStateAndPipelineStepAndTheBranchOnGitLab() {
+    void linksAJiraKeyToTheTrackerAndTheRequestWithItsStateAndValidationStageAndTheBranchOnGitLab() {
         Task lamp = WorkerFixtures.queuedShip("fit-lamp", "harness", "SVC-7");
         WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
         MergeRequestAddress request = new MergeRequestAddress(HARNESS, 13);
         home.deliveries().save(Delivery.of(lamp.id(), new MergeRequestView(request, MergeRequestState.OPEN, true, "feature/SVC-7", "main", "2222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null,
                 null), new BaseBranch("main"), TestHome.START));
-        home.pipelineRuns().save(lamp.id(), new PipelineRun("01RUN", "running", "review", false, "2222", request.url(), false), TestHome.START);
+        home.validations().save(ValidationFixtures.reviewing(lamp.id(), 1, "2222"));
 
         TaskLinks links = linksOf(lamp);
 
         assertThat(links.key()).isEqualTo("SVC-7");
         assertThat(links.tracker()).isEqualTo("https://jira.example.org/browse/SVC-7");
-        assertThat(links.request()).isEqualTo(new TaskLinks.Request("https://forge.example.org/team/harness/-/merge_requests/13", 13, "open", "review"));
+        assertThat(links.request()).isEqualTo(new TaskLinks.Request("https://forge.example.org/team/harness/-/merge_requests/13", 13, "open", "Verify and Review"));
         assertThat(links.branch()).isEqualTo(new TaskLinks.Branch("feature/SVC-7", "https://forge.example.org/team/harness/-/tree/feature/SVC-7"));
         assertThat(links.filesAsLanded()).isNull();
     }

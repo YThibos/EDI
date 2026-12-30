@@ -48,6 +48,7 @@ public final class WorkerFixtures {
     private static final String REGISTRY = """
             projects:
               - name: harness
+                validation: edi
                 tracker: { kind: edi, projectKey: HRN }
                 forge: { kind: github, path: example-owner/harness, account: example-owner }
                 base: main
@@ -55,6 +56,7 @@ public final class WorkerFixtures {
                 aiScaffolding: committed
                 verify: "true"
               - name: EDI
+                validation: edi
                 tracker: { kind: edi, projectKey: EDI }
                 forge: { kind: github, path: example-owner/EDI, account: example-owner }
                 base: main
@@ -79,6 +81,10 @@ public final class WorkerFixtures {
 
     public static TestHome harnessWith(TestHome home, String... settings) throws IOException {
         return home.registering(withHarnessSettings(REGISTRY, settings));
+    }
+
+    public static TestHome harnessWithoutAForge(TestHome home, String... settings) throws IOException {
+        return home.registering(withHarnessSettings(REGISTRY.replace("    " + GITHUB_HARNESS + "\n", ""), settings));
     }
 
     public static TestHome harnessOnTheForgeAt(TestHome home, String host, String... settings) throws IOException {
@@ -176,6 +182,7 @@ public final class WorkerFixtures {
         BranchName branch = home.dispatches().of(task).orElseThrow().branch();
         String head = FixtureRepository.at(home.workersRoot().copyOf(project.project().name(), task)).head();
         RegisteredForge forge = project.requireForge();
+        home.validations().save(ValidationFixtures.passed(task, home.validations().nextId().value(), head));
         return home.forge(forge.repository().kind()).opensADraft(forge, branch, project.requireBase(), head);
     }
 }

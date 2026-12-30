@@ -41,6 +41,7 @@ class AdoptForkTaskTest {
     private static final String REGISTRY = """
             projects:
               - name: lighthouse
+                validation: edi
                 tracker: { kind: edi, projectKey: LHT }
                 base: main
             """;

@@ -29,7 +29,6 @@ The session-start digest lists any of the machine profile, the personal configur
 - `claude.logins` names each Claude login a project's workers may run on, with its configuration directory (see [Claude logins](#claude-logins)).
 - `supervision.staleAfter` and `supervision.pauseResurface` tune the supervision round, PT20M and PT4H by default, and `supervision.questionReminder` sets how often a worker's unanswered question, its stop on an error or its silence since its launch is raised to the primary again, PT10M by default (see [Workers](workers.md)).
 - `tracker` says whether this machine reaches a JIRA instance or none, and `time` switches the activity ledger and the brief's `worked:` line (see [Trackers and time](trackers-and-time.md)).
-- `proxy` (`http`, `https`, `noProxy`) names the machine's own proxy settings, which stand in for the environment the core runs in; EDI compares them with the proxy variables of the validation service's definition, and refuses to dispatch a ship that validates through no-mistakes while they differ ([validation-service-proxies](decisions/validation-service-proxies.md)).
 - `memory.startupBudgetTokens` caps the startup memory, 18,000 by default.
 - `notify.windowsToast: true` raises Windows notifications while the captain is quiet or away.
 - `presence.calendar: outlook` turns presence quiet during a meeting in the classic Outlook calendar (see [Memory and presence](memory-and-presence.md)).
@@ -52,12 +51,12 @@ A project's entry names:
 - `production`, the branch its released work reaches, which `edi tracker drift` compares its Done tickets with ([trackers-and-time-booking](decisions/trackers-and-time-booking.md));
 - `craftRules: true` when its briefs carry the craftsmanship rules;
 - `nativeBuild`, the command of its local native build, when its briefs say when a change needs one ([local-native-builds](decisions/local-native-builds.md));
-- `ciRuns: false` when its forge's CI does not run, so its validation pipeline runs skip the CI step as well as the rebase step every run skips ([pipeline-steps](decisions/pipeline-steps.md)), and EDI's own validation reads no check before it marks the request ready ([validation-checks](decisions/validation-checks.md));
-- `skippedPipelinePasses: true` when a pipeline the forge skipped counts as passed, as on a project that runs none for changes to its documents; without it, a skipped pipeline fails EDI's own validation with a finding that says so ([validation-checks](decisions/validation-checks.md));
-- `releaseLabels: { oneOf: [release::patch, release::minor], default: release::patch }` when a request needs one of these labels before it is ready; EDI's own validation sets the one the delivery note names on a line `Release label: <label>`, or the default, and the labels must exist on the forge ([validation-publish](decisions/validation-publish.md));
+- `ciRuns: false` when its forge's CI does not run, so EDI's validation reads no check before it marks the request ready ([pipeline-steps](decisions/pipeline-steps.md), [validation-checks](decisions/validation-checks.md));
+- `skippedPipelinePasses: true` when a pipeline the forge skipped counts as passed, as on a project that runs none for changes to its documents; without it, a skipped pipeline fails EDI's validation with a finding that says so ([validation-checks](decisions/validation-checks.md));
+- `releaseLabels: { oneOf: [release::patch, release::minor], default: release::patch }` when a request needs one of these labels before it is ready; EDI's validation sets the one the delivery note names on a line `Release label: <label>`, or the default, and the labels must exist on the forge ([validation-publish](decisions/validation-publish.md));
 - `quickChecks`, the command of its fast checks, which EDI's own validation runs in its Verify stage where the project's CI runs ([validations](decisions/validations.md));
 - `endToEnd: true` when EDI's own validation also starts the project and uses it as its user would, in a session of its own against a throwaway environment, once the commands of its Verify stage passed ([validation-end-to-end](decisions/validation-end-to-end.md));
-- `validation`, who validates its changes: `no-mistakes` (the default), `shadow`, where EDI also validates each head a no-mistakes run validates and only records the outcome, or `edi`, where the worker runs `edi validate` in place of the pipeline and EDI's own validation is the one of record ([validations](decisions/validations.md)).
+- `validation: edi`, which every entry carries: every project's worker runs `edi validate`, and EDI's own validation is the one of record; an entry without it, or with any other value, is refused, naming the line to add or change, and an update refuses on it before it replaces the installed build ([validations](decisions/validations.md)).
 
 A project keeps the rules EDI's reviewer judges its changes by in its own repository, in `.edi/review.md`, one `##` section per set of path globs or `Everywhere` ([validation-reviewer](decisions/validation-reviewer.md)).
 
@@ -178,7 +177,7 @@ The refusal names the login, what it lacks and the command that fixes it.
 A second login is set up once, by hand:
 
 1. Finish its first run: `CLAUDE_CONFIG_DIR=~/.claude-hobby claude`, sign in, choose the theme and pass the first screens; a directory logged in without that run still stops a worker on the theme picker.
-2. Link your own skills into it one by one, such as `ln -s ~/.claude/skills/no-mistakes ~/.claude-hobby/skills/no-mistakes`; never link the `skills` folder itself, because Claude Code keeps a folder of each account's own in it.
+2. Link your own skills into it one by one, such as `ln -s ~/.claude/skills/my-skill ~/.claude-hobby/skills/my-skill`; never link the `skills` folder itself, because Claude Code keeps a folder of each account's own in it.
 3. Link your user settings: `ln -s ~/.claude/settings.json ~/.claude-hobby/settings.json`, which carries the bypass-permissions acceptance, your permissions and your hooks.
 4. Name the login in the machine profile and on the projects that run on it in the registry, as above.
 
@@ -279,6 +278,4 @@ The publish check refuses outgoing commits that carry any of them (see [Delivery
 | `EDI_SYSTEMD_UNITS` | `/etc/systemd/system` | where the install puts the workers' service unit |
 | `SERVER_PORT` | `5490` | the core's port |
 
-The core's own setting `edi.pipeline.home` names the validation pipeline's home when it is not `~/.no-mistakes`.
-`edi.pipeline.service-directory` names the directory of the validation service's definition when it is not `~/.config/systemd/user`, and `edi.pipeline.systemd-runtime` the directory whose presence shows that systemd runs, `/run/systemd/system` by default; both let a check use a throwaway definition ([validation-service-proxies](decisions/validation-service-proxies.md)).
 The `default` login moves to another directory through `claude.logins.default` in the machine profile (see [Claude logins](#claude-logins)), never through a setting of the core.

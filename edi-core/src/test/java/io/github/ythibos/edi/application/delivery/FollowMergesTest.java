@@ -1110,6 +1110,7 @@ class FollowMergesTest {
         home.registering("""
                 projects:
                   - name: harness
+                    validation: edi
                     tracker: { kind: edi, projectKey: HRN }
                     base: main
                     captainCheckout: %s
@@ -1137,6 +1138,7 @@ class FollowMergesTest {
         home.registering("""
                 projects:
                   - name: harness
+                    validation: edi
                     tracker: { kind: edi, projectKey: HRN }
                     base: main
                     captainCheckout: %s

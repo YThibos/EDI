@@ -157,17 +157,15 @@ public class ChecksStage {
 
     private void readyForReview(Workplace workplace, Validation validation, Delivery request) {
         finished(validation, outOfDraftUnlessAPersonPutItBack(workplace, validation, request));
-        if (validation.isOfRecord()) {
-            merges.followTheRequestOf(validation.task());
-            toTheWorker.tellAfter(transaction.execute(_ -> validations.get(validation.id())), StageName.CHECKS);
-        }
+        merges.followTheRequestOf(validation.task());
+        toTheWorker.tellAfter(transaction.execute(_ -> validations.get(validation.id())), StageName.CHECKS);
     }
 
     private ValidationStage outOfDraftUnlessAPersonPutItBack(Workplace workplace, Validation validation, Delivery request) {
         if (request.wasPutBackToDraft()) {
             return validation.checks().passedLeavingADraft(Finding.ofARequestPutBackToDraft(request.address()));
         }
-        if (validation.isOfRecord() && request.draft()) {
+        if (request.draft()) {
             RegisteredForge forge = workplace.project().requireForge();
             forges.serving(forge).markReady(forge, request.address());
         }
@@ -176,9 +174,7 @@ public class ChecksStage {
 
     private void sentBackWithItsFailingChecks(Validation validation, Delivery request) {
         finished(validation, validation.checks().failedOnTheRequest(Finding.ofFailingChecks(request.address(), validation.head())));
-        if (validation.isOfRecord()) {
-            told(validation, () -> steering.checksFailOn(validation.task(), request.address(), validation.head(), Actor.CORE));
-        }
+        told(validation, () -> steering.checksFailOn(validation.task(), request.address(), validation.head(), Actor.CORE));
     }
 
     private static Finding missingLabelOf(Workplace workplace, Delivery request) {
@@ -187,9 +183,7 @@ public class ChecksStage {
 
     private void sentBack(Validation validation, Finding finding) {
         finished(validation, validation.checks().failedOnTheRequest(finding));
-        if (validation.isOfRecord()) {
-            told(validation, () -> steering.requestHeldBack(validation.task(), finding.description(), Actor.CORE));
-        }
+        told(validation, () -> steering.requestHeldBack(validation.task(), finding.description(), Actor.CORE));
     }
 
     private void told(Validation validation, Supplier<Optional<StoredSteer>> steer) {
@@ -215,9 +209,7 @@ public class ChecksStage {
 
     private void sentBackBehindTheTarget(Workplace workplace, Validation validation, Delivery request, String targetRef, String targetCommit) {
         finished(validation, validation.checks().failedOnTheRequest(Finding.ofAConflictWithTheTarget(request.address(), targetRef, targetCommit)));
-        if (validation.isOfRecord()) {
-            targetMoves.steerTheWorkerOf(workplace, validation.target(), targetCommit, Actor.CORE);
-        }
+        targetMoves.steerTheWorkerOf(workplace, validation.target(), targetCommit, Actor.CORE);
     }
 
     private static String noLongerOpen(Delivery request) {

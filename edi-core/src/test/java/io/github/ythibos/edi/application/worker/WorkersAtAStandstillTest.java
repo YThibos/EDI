@@ -203,7 +203,7 @@ class WorkersAtAStandstillTest {
     }
 
     private TestHome harness() throws IOException {
-        return TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+        return TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
     }
 
     private static Worker briefed(TestHome home, String task, String key) {

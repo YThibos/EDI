@@ -28,7 +28,6 @@ import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
-import io.github.ythibos.edi.domain.validation.PipelineRun;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 import io.github.ythibos.edi.testing.Stages;
 import io.github.ythibos.edi.testing.TestHome;
@@ -87,15 +86,6 @@ class DeliveryStoresTest {
         home.jdbc().sql("update delivery set url = 'https://forge.example.org/elsewhere/-/merge_requests/5'").update();
 
         assertThatIllegalStateException().isThrownBy(() -> home.deliveries().of(LAMP)).withMessageContaining("the record is refused");
-    }
-
-    @Test
-    void keepsTheLatestReadingOfAPipelineRun() {
-        home.pipelineRuns().save(LAMP, new PipelineRun("01A", "running", "review", false, "2222", null, false), TestHome.START);
-        home.pipelineRuns().save(LAMP, new PipelineRun("01A", "failed", "ci", true, "2222", DRAFT.url(), false), TestHome.START.plusSeconds(60));
-
-        assertThat(home.pipelineRuns().latestOf(LAMP)).contains(new PipelineRun("01A", "failed", "ci", true, "2222", DRAFT.url(), false));
-        assertThat(home.pipelineRuns().latestOf(new TaskId("tune-horn"))).isEmpty();
     }
 
     @Test

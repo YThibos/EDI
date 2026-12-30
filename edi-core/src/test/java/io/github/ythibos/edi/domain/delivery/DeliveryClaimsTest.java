@@ -16,7 +16,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.project.ProjectName;
-import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.publish.AddedLine;
 import io.github.ythibos.edi.domain.publish.OutgoingChanges;
 import io.github.ythibos.edi.domain.publish.OutgoingCommit;
@@ -24,7 +23,6 @@ import io.github.ythibos.edi.domain.publish.PublishFinding;
 import io.github.ythibos.edi.domain.publish.PublishRule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
-import io.github.ythibos.edi.domain.validation.PipelineRun;
 
 class DeliveryClaimsTest {
 
@@ -266,75 +264,12 @@ class DeliveryClaimsTest {
     }
 
     @Test
-    void composesThePipelineIntentFromTheCaptainsIntentTheSpecAndTheKeyedCommitsWithTheCraftRulesVerbatim() {
-        WorkKey key = WorkKey.parse("HRN-3");
-        String commits = "## Commits\n\nThe pipeline starts every commit subject it writes, and the pull request's title, with the work key `HRN-3`.\n"
-                + "A fix summary or a title it asks for is one short line that never starts with a work key: not `HRN-3`,"
-                + " which the pipeline would then write twice, and no other key either.";
-        assertThat(PipelineIntent.of(key, "Fit the lamp.\nAcceptance: it lights.\n", "\nThe switch also dims it.\n", "  Craft rules:\n- Short methods.\n").text())
-                .isEqualTo("## Captain's intent\n\nFit the lamp.\nAcceptance: it lights.\n\n## Spec\n\nThe switch also dims it.\n\n" + commits
-                        + "\n\nCraft rules:\n- Short methods.");
-        assertThat(PipelineIntent.of(key, "Fit the lamp.", "The switch also dims it.", null).text())
-                .isEqualTo("## Captain's intent\n\nFit the lamp.\n\n## Spec\n\nThe switch also dims it.\n\n" + commits);
-        assertThatIllegalArgumentException().isThrownBy(() -> PipelineIntent.of(key, "  ", "The switch also dims it.", null));
-    }
-
-    @Test
-    void countsEveryRunStatusButAFinishedOneAsRunning() {
-        for (String finished : List.of("completed", "failed", "cancelled", "aborted", "checks_passed", "handed_off", "ci_monitor_interrupted")) {
-            assertThat(new PipelineRun("01RUN", finished, null, false, HEAD, null, false).isRunning()).as(finished).isFalse();
-        }
-        for (String running : List.of("pending", "running", "fixing", "awaiting-review")) {
-            assertThat(new PipelineRun("01RUN", running, "ci", false, HEAD, "", false).isRunning()).as(running).isTrue();
-        }
-        assertThat(new PipelineRun("01RUN", "running", " ", false, HEAD, "", false).step()).isNull();
-    }
-
-    @Test
-    void stopsChangingTheRequestWhileRunningOnlyWhenItsOnlyStepWatchesChecksThatPassed() {
-        PipelineRun watching = new PipelineRun("01RUN", "running", "ci", false, HEAD, ADDRESS.url(), true);
-
-        assertThat(watching.stillChanges(request(false))).isFalse();
-        assertThat(watching.withChecksPassed(false).stillChanges(request(false))).as("a watch on pending, failing or fixed checks").isTrue();
-        assertThat(new PipelineRun("01RUN", "running", "review", false, HEAD, null, true).stillChanges(request(true))).as("another step").isTrue();
-        assertThat(new PipelineRun("01RUN", "completed", null, false, HEAD, null, false).stillChanges(request(false))).as("a completed run").isFalse();
-    }
-
-    @Test
-    void holdsTheReviewOfARequestWhosePipelineRunHasNotPassedInThePipelinesWords() {
-        PipelineRun reviewing = new PipelineRun("01RUN", "running", "review", false, HEAD, null, false);
-        PipelineRun completed = new PipelineRun("01RUN", "completed", null, false, HEAD, null, false);
-
-        assertThat(request(false).asTheForgeShowsIt(reviewing.whatHoldsTheReview(request(false)), Optional.empty()).heldByItsRun()).contains("its latest pipeline run has not passed");
-        assertThat(request(false).asTheForgeShowsIt(completed.whatHoldsTheReview(request(false)), Optional.empty()).heldByItsRun()).isEmpty();
-        assertThat(request(false).asTheForgeShowsIt(Optional.empty(), Optional.empty()).heldByItsRun()).isEmpty();
-    }
-
-    @Test
-    void stopsChangingTheRequestOnceItEndsWhateverItsCiStepEndedIn() {
-        for (String ended : List.of("checks_passed", "handed_off", "ci_monitor_interrupted", "failed", "cancelled")) {
-            assertThat(new PipelineRun("01RUN", ended, "ci", false, HEAD, ADDRESS.url(), false).stillChanges(request(false))).as(ended + " in its CI step")
-                    .isFalse();
-            assertThat(new PipelineRun("01RUN", ended, null, false, HEAD, ADDRESS.url(), false).stillChanges(request(false)))
-                    .as(ended + " with every step of its own passed").isFalse();
-        }
-    }
-
-    @Test
-    void keepsChangingTheRequestAfterFailingInAStepOfItsOwnUntilTheForgeShowsItsChecksPassed() {
-        for (String ended : List.of("failed", "cancelled", "aborted")) {
-            PipelineRun failedItsTests = new PipelineRun("01RUN", ended, "test", false, HEAD, ADDRESS.url(), false);
-
-            assertThat(failedItsTests.stillChanges(request(false))).as(ended + " in its test step").isTrue();
-            assertThat(failedItsTests.stillChanges(request(true))).as(ended + " in its test step on green checks").isFalse();
-        }
-    }
-
-    @Test
-    void stopsChangingTheRequestWhenAStopOfThePipelineServiceEndedItsOwnStep() {
-        PipelineRun stopped = new PipelineRun("01RUN", "failed", "review", true, HEAD, ADDRESS.url(), false);
-
-        assertThat(stopped.stillChanges(request(false))).isFalse();
+    void composesThePipelineIntentFromTheCaptainsIntentAndTheSpecWithTheCraftRulesVerbatim() {
+        assertThat(PipelineIntent.of("Fit the lamp.\nAcceptance: it lights.\n", "\nThe switch also dims it.\n", "  Craft rules:\n- Short methods.\n").text())
+                .isEqualTo("## Captain's intent\n\nFit the lamp.\nAcceptance: it lights.\n\n## Spec\n\nThe switch also dims it.\n\nCraft rules:\n- Short methods.");
+        assertThat(PipelineIntent.of("Fit the lamp.", "The switch also dims it.", null).text())
+                .isEqualTo("## Captain's intent\n\nFit the lamp.\n\n## Spec\n\nThe switch also dims it.");
+        assertThatIllegalArgumentException().isThrownBy(() -> PipelineIntent.of("  ", "The switch also dims it.", null));
     }
 
     @Test
@@ -361,11 +296,6 @@ class DeliveryClaimsTest {
         assertThat(refresh.isPending()).isTrue();
         assertThat(refresh.baseRef()).isEqualTo("origin/main");
         assertThat(refresh.verified(asked).isPending()).isFalse();
-    }
-
-    private static Delivery request(boolean checksPassed) {
-        return Delivery.of(new TaskId("fit-lamp"), new MergeRequestView(ADDRESS, MergeRequestState.OPEN, false, BRANCH.toString(), MAIN.name(), HEAD,
-                checksPassed ? HeadChecks.PASSED : HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null), new BaseBranch("main"), MERGED_AT);
     }
 
     private static MergeRequestView view(MergeRequestState state, boolean draft, String source, String target, String head) {

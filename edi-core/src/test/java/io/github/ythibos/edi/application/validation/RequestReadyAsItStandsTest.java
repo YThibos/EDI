@@ -337,17 +337,16 @@ class RequestReadyAsItStandsTest {
         home.buildingWith(new RecordingProjectBuild(home.clock()));
         server = StandInGitServer.serving(directory.resolve("upstream/harness"), "example-owner/harness");
         forge = home.forge(kind);
-        WorkerFixtures.harnessOnTheForgeAt(home, kind, server.host(), withTheValidation(settings)).queueingValidationsByHand();
+        WorkerFixtures.harnessOnTheForgeAt(home, kind, server.host(), withTheQuickChecks(settings)).queueingValidationsByHand();
         FixtureRepository.at(home.registry().entryOf(HARNESS).projectClone()).run("remote", "set-url", "--push", "origin", server.url());
         Intake intake = new Intake(TaskKind.SHIP, title, List.of(HARNESS), WorkKey.parse("HRN-3"), null, List.of(), null, null);
         worker = WorkerFixtures.dispatched(home, Task.queued(LAMP, intake, "Fit the lamp.", TestHome.START));
     }
 
-    private static String[] withTheValidation(String... settings) {
-        String[] all = new String[settings.length + 2];
-        all[0] = "validation: edi";
-        all[1] = "quickChecks: " + QUICK_CHECKS;
-        System.arraycopy(settings, 0, all, 2, settings.length);
+    private static String[] withTheQuickChecks(String... settings) {
+        String[] all = new String[settings.length + 1];
+        all[0] = "quickChecks: " + QUICK_CHECKS;
+        System.arraycopy(settings, 0, all, 1, settings.length);
         return all;
     }
 

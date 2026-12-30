@@ -1,14 +1,14 @@
-package io.github.ythibos.edi.domain.validation;
+package io.github.ythibos.edi.adapter.home;
 
-public final class ProxyCredentials {
+final class AddressCredentials {
 
     private static final String MASK = "***";
     private static final String SCHEME_END = "://";
 
-    private ProxyCredentials() {
+    private AddressCredentials() {
     }
 
-    public static String maskedIn(String address) {
+    static String maskedIn(String address) {
         int lastAt = address.lastIndexOf('@');
         return lastAt < 0 ? address : schemeBefore(address, lastAt) + MASK + address.substring(lastAt);
     }

@@ -9,7 +9,6 @@ import java.util.Set;
 
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.branch.BranchKind;
-import io.github.ythibos.edi.domain.delivery.PipelineStep;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.project.AiScaffolding;
@@ -22,7 +21,6 @@ import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
 import io.github.ythibos.edi.domain.validation.ChecksRule;
-import io.github.ythibos.edi.domain.validation.ValidationSetting;
 import io.github.ythibos.edi.domain.validation.VerifyPlan;
 import io.github.ythibos.edi.domain.worker.LoginName;
 
@@ -47,7 +45,6 @@ public record ProjectEntry(
         boolean skippedPipelinePasses,
         ReleaseLabels releaseLabels,
         boolean endToEnd,
-        ValidationSetting validation,
         List<ShipBriefRule> shipBriefRules,
         String storyDirectory,
         LoginName login) {
@@ -59,7 +56,6 @@ public record ProjectEntry(
         branchKinds = Set.copyOf(branchKinds);
         shipBriefRules = List.copyOf(shipBriefRules);
         Objects.requireNonNull(login, () -> project.name() + " runs on a named Claude login.");
-        Objects.requireNonNull(validation, () -> project.name() + " names who validates its changes.");
         if (capacity != null && capacity < 1) {
             throw new IllegalArgumentException(project.name() + " runs at least one worker at a time when it names a capacity: " + capacity);
         }
@@ -80,8 +76,8 @@ public record ProjectEntry(
         return forge;
     }
 
-    public boolean deliversThroughNoMistakes(Intake intake) {
-        return intake.kind() == TaskKind.SHIP && intake.deliveryOr(delivery) == DeliveryMode.DRAFT_REVIEW && !validation.isEdisOfRecord();
+    public boolean validatesItsDraftsForReview(Intake intake) {
+        return intake.kind() == TaskKind.SHIP && intake.deliveryOr(delivery) == DeliveryMode.DRAFT_REVIEW;
     }
 
     public boolean buildsANativeImage() {
@@ -106,9 +102,5 @@ public record ProjectEntry(
 
     public VerifyPlan verifyPlan() {
         return new VerifyPlan(ciRuns, quickChecks, verify, nativeBuild);
-    }
-
-    public List<PipelineStep> skippedPipelineSteps() {
-        return ciRuns ? List.of(PipelineStep.REBASE) : List.of(PipelineStep.REBASE, PipelineStep.CI);
     }
 }

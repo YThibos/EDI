@@ -87,7 +87,6 @@ import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskState;
-import io.github.ythibos.edi.domain.validation.PipelineRun;
 import io.github.ythibos.edi.domain.worker.DoneCheck;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.BoardRounds;
@@ -127,7 +126,7 @@ class AuthorityAndInterfaceTest {
         @Test
         @DisplayName("AT-01b edi status rejects text that begins with the address word or 'Captain,' and tells the worker why")
         void statusRejectsTextAddressedToTheCaptain() throws IOException {
-            TestHome home = TestHome.in(directory).registering("projects:\n  - name: harness\n    base: main\n");
+            TestHome home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
             Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
 
             for (String addressed : List.of("Commander, the lamp is fitted.", "captain, the lamp is fitted.", "  CAPTAIN, done.")) {
@@ -313,29 +312,6 @@ class AuthorityAndInterfaceTest {
                     .containsSubsequence("StatusReported", "DraftRecorded", "DraftMerged", "CloneRefreshed", "TaskCleanedUp");
             assertThat(home.tasks().get(LAMP).state()).isEqualTo(TaskState.DONE);
             assertThat(copy.root()).doesNotExist();
-        }
-
-        @ParameterizedTest(name = "{0}")
-        @EnumSource(ForgeKind.class)
-        @DisplayName("AT-04c a request merged before the pipeline finished is recorded from the pipeline's run, and the merge hands the work over")
-        @Tag("adapter")
-        void aRequestMergedBeforeThePipelineFinishedIsFollowed(ForgeKind kind) throws IOException {
-            TestHome home = WorkerFixtures.homeWithProjectsOn(directory, kind);
-            Worker worker = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
-            FixtureRepository copy = committedIn(home, LAMP, "HRN-3", "lamp.txt");
-            BranchName branch = home.dispatches().of(LAMP).orElseThrow().branch();
-            home.pipeline().runs(branch, new PipelineRun("01RUN", "running", "review", false, copy.head(), null, false));
-            home.observePipelines().observe();
-            MergeRequestView draft = WorkerFixtures.opensTheDraftOf(home, worker);
-            home.forge(kind).merges(draft.address(), landedOnMain(copy));
-
-            home.pipeline().runs(branch, new PipelineRun("01RUN", "completed", null, false, copy.head(), draft.address().url(), false));
-            home.observePipelines().observe();
-
-            assertThat(home.eventTypesOf(LAMP)).containsSubsequence("PipelineRunSeen", "PipelineRunFinished", "DraftRecorded", "DraftMerged",
-                    "CloneRefreshed", "TaskCleanedUp");
-            assertThat(home.tasks().get(LAMP).state()).isEqualTo(TaskState.DONE);
-            assertThat(home.runtime().isRunning(worker.window())).isFalse();
         }
 
         @ParameterizedTest(name = "{0}")

@@ -17,7 +17,7 @@ public sealed interface StageTrigger {
         }
     }
 
-    record TakenByThePrimary(Holds holds, List<TaskId> unmetWaits, boolean validatedByEdi) implements StageTrigger {
+    record TakenByThePrimary(Holds holds, List<TaskId> unmetWaits, boolean deliversADraftForReview) implements StageTrigger {
 
         public TakenByThePrimary {
             unmetWaits = List.copyOf(unmetWaits);

@@ -67,7 +67,7 @@ class FixLoopTest {
     void dispatchAShipOnAProjectEdiValidates() throws IOException {
         home = WorkerFixtures.homeWithProjects(directory);
         home.buildingWith(new RecordingProjectBuild(home.clock()));
-        WorkerFixtures.harnessWith(home, "validation: edi", "quickChecks: " + QUICK_CHECKS).queueingValidationsByHand();
+        WorkerFixtures.harnessWith(home, "quickChecks: " + QUICK_CHECKS).queueingValidationsByHand();
         worker = WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
     }
 

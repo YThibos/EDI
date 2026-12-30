@@ -12,6 +12,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import io.github.ythibos.edi.adapter.home.ClaudeLogins;
 import io.github.ythibos.edi.adapter.home.HomeRelativePath;
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.branch.BranchKind;
 import io.github.ythibos.edi.domain.project.AiScaffolding;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
@@ -19,9 +20,9 @@ import io.github.ythibos.edi.domain.project.Project;
 import io.github.ythibos.edi.domain.project.ProjectKey;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.ShipBriefRule;
+import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
-import io.github.ythibos.edi.domain.validation.ValidationSetting;
 import io.github.ythibos.edi.domain.worker.LoginName;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -51,11 +52,14 @@ record RegisteredProject(
         String storyDirectory,
         String login) {
 
+    static final String VALIDATED_BY_EDI = "edi";
+
     Project asProject() {
         return new Project(new ProjectName(name), workKeys());
     }
 
     ProjectEntry asEntry(Path ediHome, ClaudeLogins logins) {
+        requireValidationByEdi();
         Project project = asProject();
         return new ProjectEntry(
                 project,
@@ -78,10 +82,20 @@ record RegisteredProject(
                 Boolean.TRUE.equals(skippedPipelinePasses),
                 releaseLabels == null ? null : releaseLabels.asReleaseLabels(),
                 Boolean.TRUE.equals(endToEnd),
-                validation == null ? ValidationSetting.NO_MISTAKES : ValidationSetting.named(validation),
                 Objects.requireNonNullElse(shipBriefRules, List.<String>of()).stream().map(ShipBriefRule::named).toList(),
                 directoryOrNone(storyDirectory),
                 loginNamedIn(logins));
+    }
+
+    void requireValidationByEdi() {
+        if (validation == null) {
+            throw new Refusal(Rule.CONFIGURATION_VALID, name + " names no validation in the project registry, and every project is validated by"
+                    + " edi validate; add the line validation: " + VALIDATED_BY_EDI + " to its entry.");
+        }
+        if (!VALIDATED_BY_EDI.equals(validation)) {
+            throw new Refusal(Rule.CONFIGURATION_VALID, name + " names validation: " + validation + " in the project registry, and every project"
+                    + " is validated by edi validate; change that line to validation: " + VALIDATED_BY_EDI + ".");
+        }
     }
 
     private TrackerKind trackerKind() {

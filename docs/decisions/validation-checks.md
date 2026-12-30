@@ -5,7 +5,7 @@
 ## Context
 
 A validation of a `draft-review` ship of a project with a forge ends with its Publish stage, which pushes the validated head and opens or updates the draft ([validation-publish](validation-publish.md)).
-No-mistakes then watched CI with a monitor in its daemon, which ended with the daemon on a restart, rebased an open request when its base moved into a conflict, and waited on CI jobs that never started ([pipeline-steps](pipeline-steps.md)).
+A monitor that watches CI from a daemon ends with the daemon on a restart, a watch that rebases an open request when its base moves into a conflict rewrites the worker's commits, and a watch on CI jobs that never start waits for ever ([pipeline-steps](pipeline-steps.md)).
 The plan in `docs/research/EDI-105-validation-pipeline.md` brings that watch into EDI's own pipeline as its fifth slice, the `Checks` stage, and the captain chose EDI, not the worker, to mark a request ready for review once its checks pass, or once Verify and Publish pass on a project whose CI does not run.
 EDI already views every open request in its delivery round and keeps the checks the forge shows on its head ([merge-following](merge-following.md)), and a task enters READY only from that view of the forge ([task-lifecycle](task-lifecycle.md)).
 
@@ -37,8 +37,7 @@ A request ready for review is marked ready on the forge first, when it is still 
 A ready mark that fails leaves the stage running, so the next round tries again until the longest wait is over.
 A request that is a draft after EDI saw it out of draft (`Delivery.wasPutBackToDraft`) was put back by a person, since EDI never makes a request a draft again, so the stage passes with a note and leaves it a draft, and the worker's message says so.
 A passed validation is not watched any longer: nothing reads a request once its Checks stage has finished.
-A shadow validation reads the checks the same way and records its verdict, but marks nothing ready and sends the worker nothing.
-A worker's brief on a project whose validation is EDI's (`ValidationSetting.isEdisOfRecord`) tells the worker never to mark the request itself, since EDI marks it ready; a brief on a project validated by no-mistakes or in shadow still asks the worker to mark it ready, since no validation of EDI's publishes there.
+A `draft-review` ship's brief tells the worker never to mark the request itself, since EDI marks it ready ([worker-brief](worker-brief.md)).
 On a validation of record the ready mark is followed by a message telling the worker its validation passed and its done is due (`PassedMessage`), and the done is refused until then, since the validation runs until its Checks stage has passed ([validations](validations.md)).
 The pinned worktree is discarded once no running stage reads it, Review and Verify being the only ones that do (`StageName.readsThePinnedHead`), so a validation waiting on its checks keeps no worktree.
 
@@ -60,7 +59,6 @@ A project whose CI never runs has no check to wait for, and its full local build
 - A Checks stage the worker answers like Verify - a merge of the target is its own answer, and a failing check cannot be dismissed.
 - Skipping the mergeability on a project whose CI does not run - a conflicting request would be marked ready for a merge that cannot happen.
 - Keeping the pinned worktree until the validation settles - the Checks stage may wait hours on CI and reads no file.
-- Telling the worker of no-mistakes and shadow projects to leave the request a draft now - nothing would mark their requests ready until those projects are cut over.
 
 ## Consequences
 
@@ -72,10 +70,11 @@ A project whose CI never runs has no check to wait for, and its full local build
 
 ## When to revisit
 
-When a project is cut over from no-mistakes to `edi` and its briefs drop the pipeline, or when the delay of a delivery round before the ready mark costs the captain reviews.
+When the delay of a delivery round before the ready mark costs the captain reviews.
 
 ## How we got here
 
 - 07/12/2026: the Checks stage, the request's mergeability, the ready mark and the brief that leaves it to EDI landed as the fifth slice of the plan in `docs/research/EDI-105-validation-pipeline.md` (EDI-148).
 - 07/12/2026: the worker's done waits for the Checks stage of its validation of record, and the worker is told once the request is marked ready (EDI-149).
+- 29/12/2026: every project moved to EDI and no-mistakes was removed, so every `draft-review` brief leaves the ready mark to EDI and this record's trigger to revisit on a cut-over is spent (EDI-350).
 - 30/12/2026: a request whose pipeline was skipped waited without end and was marked ready by hand, so a skipped pipeline follows the project's rule, a missing release label holds the ready mark, and every wait ends within two hours with a finding naming what it waited for (EDI-535).

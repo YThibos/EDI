@@ -3,7 +3,6 @@ package io.github.ythibos.edi.adapter.home;
 import java.util.ArrayList;
 import java.util.List;
 
-import io.github.ythibos.edi.domain.validation.ProxyCredentials;
 import tools.jackson.core.JacksonException;
 
 final class UnreadableProfileReason {
@@ -27,7 +26,7 @@ final class UnreadableProfileReason {
             return reason;
         }
         int valueStart = start + QUOTED_VALUE_START.length();
-        return reason.substring(0, valueStart) + ProxyCredentials.maskedIn(reason.substring(valueStart, end)) + reason.substring(end);
+        return reason.substring(0, valueStart) + AddressCredentials.maskedIn(reason.substring(valueStart, end)) + reason.substring(end);
     }
 
     private static String withoutQuotedLines(String reason) {

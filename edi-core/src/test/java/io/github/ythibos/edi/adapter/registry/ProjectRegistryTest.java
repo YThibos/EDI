@@ -18,7 +18,6 @@ import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
-import io.github.ythibos.edi.domain.delivery.PipelineStep;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.project.Project;
@@ -39,11 +38,13 @@ class ProjectRegistryTest {
         register("""
                 projects:
                   - name: harness
+                    validation: edi
                     clone: ~/.edi/projects/harness
                     forge: { kind: github, path: someone/harness, account: someone }
                     tracker: { kind: edi, projectKey: HRN }
                     craftRules: true
                   - name: garden
+                    validation: edi
                     delivery: local-branch
                 """);
 
@@ -57,11 +58,14 @@ class ProjectRegistryTest {
         register("""
                 projects:
                   - name: service
+                    validation: edi
                     tracker: { kind: jira, projectKey: SVC }
                     storyDirectory: docs/stories/
                   - name: tool
+                    validation: edi
                     storyDirectory: " "
                   - name: notes
+                    validation: edi
                 """);
 
         assertThat(registry().entryOf(new ProjectName("service")).stories()).contains("docs/stories");
@@ -87,7 +91,7 @@ class ProjectRegistryTest {
 
     @Test
     void refusesAProjectNameEdiCannotUse() throws IOException {
-        register("projects:\n  - name: two words\n");
+        register("projects:\n  - name: two words\n    validation: edi\n");
 
         assertThatThrownBy(() -> registry().projects()).isInstanceOf(UnreadableRegistry.class).hasMessageContaining("two words");
     }
@@ -97,10 +101,13 @@ class ProjectRegistryTest {
         register("""
                 projects:
                   - name: service
+                    validation: edi
                     forge: { kind: gitlab, host: forge.example.org, path: team/service, account: example-user }
                   - name: tool
+                    validation: edi
                     forge: { kind: github, path: example-owner/tool, account: example-owner }
                   - name: notes
+                    validation: edi
                     delivery: local-branch
                 """);
 
@@ -114,15 +121,15 @@ class ProjectRegistryTest {
 
     @Test
     void refusesAPerTaskDeliveryAsAProjectsDefaultAndAForgeWithoutItsAccount() throws IOException {
-        register("projects:\n  - name: service\n    delivery: local-apply\n");
+        register("projects:\n  - name: service\n    validation: edi\n    delivery: local-apply\n");
         assertThatThrownBy(() -> registry().entryOf(new ProjectName("service"))).isInstanceOf(UnreadableRegistry.class)
                 .hasMessageContaining("never a project's default");
 
-        register("projects:\n  - name: service\n    delivery: report\n");
+        register("projects:\n  - name: service\n    validation: edi\n    delivery: report\n");
         assertThatThrownBy(() -> registry().entryOf(new ProjectName("service"))).isInstanceOf(UnreadableRegistry.class)
                 .hasMessageContaining("report is a delivery the captain asks for on one task, never a project's default");
 
-        register("projects:\n  - name: service\n    forge: { kind: github, path: example-owner/service }\n");
+        register("projects:\n  - name: service\n    validation: edi\n    forge: { kind: github, path: example-owner/service }\n");
         assertThatThrownBy(() -> registry().entryOf(new ProjectName("service"))).isInstanceOf(UnreadableRegistry.class)
                 .hasMessageContaining("registered with the account every forge call for it runs under");
     }
@@ -132,10 +139,13 @@ class ProjectRegistryTest {
         register("""
                 projects:
                   - name: service
+                    validation: edi
                     tracker: { kind: jira, projectKey: SVC }
                   - name: harness
+                    validation: edi
                     tracker: { kind: edi, projectKey: HRN }
                   - name: notes
+                    validation: edi
                     delivery: local-branch
                 """);
 
@@ -143,22 +153,42 @@ class ProjectRegistryTest {
         assertThat(registry().entryOf(new ProjectName("harness")).tracker()).isEqualTo(TrackerKind.EDI);
         assertThat(registry().entryOf(new ProjectName("notes")).tracker()).isEqualTo(TrackerKind.NONE);
 
-        register("projects:\n  - name: service\n    tracker: { projectKey: SVC }\n");
+        register("projects:\n  - name: service\n    validation: edi\n    tracker: { projectKey: SVC }\n");
         assertThatThrownBy(() -> registry().entryOf(new ProjectName("service"))).isInstanceOf(UnreadableRegistry.class)
                 .hasMessageContaining("A project's tracker names its kind: jira, edi, github or none.");
     }
 
     @Test
-    void skipsThePipelinesRebaseForEveryProjectAndItsCiForAProjectWhoseCiDoesNotRun() throws IOException {
+    void acceptsEdisValidationAndRefusesAnyOtherWithTheLineToChange() throws IOException {
         register("""
                 projects:
                   - name: service
+                    validation: edi
                   - name: harness
-                    ciRuns: false
+                    validation: shadow
                 """);
+        String refusal = "harness names validation: shadow in the project registry, and every project is validated by edi validate;"
+                + " change that line to validation: edi.";
 
-        assertThat(registry().entryOf(new ProjectName("service")).skippedPipelineSteps()).containsExactly(PipelineStep.REBASE);
-        assertThat(registry().entryOf(new ProjectName("harness")).skippedPipelineSteps()).containsExactly(PipelineStep.REBASE, PipelineStep.CI);
+        assertThat(registry().entryOf(new ProjectName("service")).project().name()).isEqualTo(new ProjectName("service"));
+        assertThatThrownBy(() -> registry().entries()).isInstanceOf(Refusal.class).hasMessage(refusal);
+        assertThatThrownBy(() -> registry().requireEveryReadableProjectValidatedByEdi()).isInstanceOf(Refusal.class).hasMessage(refusal);
+    }
+
+    @Test
+    void refusesAnEntryThatNamesNoValidationWithTheLineToAdd() throws IOException {
+        register("""
+                projects:
+                  - name: service
+                    validation: edi
+                  - name: tool
+                """);
+        String refusal = "tool names no validation in the project registry, and every project is validated by edi validate;"
+                + " add the line validation: edi to its entry.";
+
+        assertThatThrownBy(() -> registry().entryOf(new ProjectName("tool"))).isInstanceOf(Refusal.class).hasMessage(refusal);
+        assertThatThrownBy(() -> registry().entries()).isInstanceOf(Refusal.class).hasMessage(refusal);
+        assertThatThrownBy(() -> registry().requireEveryReadableProjectValidatedByEdi()).isInstanceOf(Refusal.class).hasMessage(refusal);
     }
 
     @Test
@@ -166,9 +196,11 @@ class ProjectRegistryTest {
         register("""
                 projects:
                   - name: service
+                    validation: edi
                     skippedPipelinePasses: true
                     releaseLabels: { oneOf: [release::patch, release::minor], default: release::patch }
                   - name: harness
+                    validation: edi
                 """);
 
         assertThat(registry().entryOf(new ProjectName("service")).checksRule()).isEqualTo(new ChecksRule(true, true,
@@ -181,6 +213,7 @@ class ProjectRegistryTest {
         register("""
                 projects:
                   - name: harness
+                    validation: edi
                     releaseLabels: { oneOf: ['release::patch'] }
                 """);
 
@@ -192,7 +225,9 @@ class ProjectRegistryTest {
         register("""
                 projects:
                   - name: service
+                    validation: edi
                   - name: harness
+                    validation: edi
                     endToEnd: true
                 """);
 
@@ -206,9 +241,12 @@ class ProjectRegistryTest {
         register("""
                 projects:
                   - name: service
+                    validation: edi
                   - name: tool
+                    validation: edi
                     login: hobby
                   - name: harness
+                    validation: edi
                     login: default
                 """);
 
@@ -220,7 +258,7 @@ class ProjectRegistryTest {
     @Test
     void refusesARegistryWhoseEntryNamesALoginTheMachineProfileDoesNotName() throws IOException {
         profile("claude:\n  logins:\n    hobby: { configDirectory: /logins/hobby }\n");
-        register("projects:\n  - name: service\n  - name: tool\n    login: garden\n");
+        register("projects:\n  - name: service\n    validation: edi\n  - name: tool\n    validation: edi\n    login: garden\n");
 
         assertThatThrownBy(() -> registry().entries()).isInstanceOf(UnreadableRegistry.class)
                 .hasMessageContaining("tool runs on the Claude login garden, which the machine profile does not name under claude.logins.");

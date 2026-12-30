@@ -34,7 +34,6 @@ import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
-import io.github.ythibos.edi.domain.validation.ValidationSetting;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
@@ -98,22 +97,10 @@ public final class BriefFixtures {
                 false, openStepsBeside);
     }
 
-    public static BriefFacts shipValidatedByEdiWhereCi(boolean ciRuns) {
-        return shipValidatedBy(ValidationSetting.EDI, ciRuns);
-    }
-
-    public static BriefFacts shipValidatedByEdiReleasedBy(ReleaseLabels releaseLabels) {
-        return shipValidatedBy(ValidationSetting.EDI, true, releaseLabels);
-    }
-
-    public static BriefFacts shipValidatedBy(ValidationSetting validation, boolean ciRuns) {
-        return shipValidatedBy(validation, ciRuns, null);
-    }
-
-    private static BriefFacts shipValidatedBy(ValidationSetting validation, boolean ciRuns, ReleaseLabels releaseLabels) {
+    public static BriefFacts shipReleasedBy(ReleaseLabels releaseLabels) {
         Task task = Task.queued(TASK, intake(TaskKind.SHIP), "Fit the lamp in the hall.", TestHome.START);
         ProjectEntry harness = project(new Project(new ProjectName("harness"), new ProjectKey("HRN")), DeliveryMode.DRAFT_REVIEW, AiScaffolding.COMMITTED,
-                null, ciRuns, validation, releaseLabels);
+                null, true, releaseLabels);
         return new BriefFacts(task, WorkerId.first(TASK), harness, dispatch(CategoryId.IMPLEMENTATION, ""), ROUTE, new BaseBranch("main"), worktree(),
                 taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null, false, List.of());
     }
@@ -151,14 +138,14 @@ public final class BriefFixtures {
     }
 
     private static ProjectEntry project(Project project, DeliveryMode delivery, AiScaffolding aiScaffolding, String nativeBuild, boolean ciRuns) {
-        return project(project, delivery, aiScaffolding, nativeBuild, ciRuns, ValidationSetting.NO_MISTAKES, null);
+        return project(project, delivery, aiScaffolding, nativeBuild, ciRuns, null);
     }
 
     private static ProjectEntry project(Project project, DeliveryMode delivery, AiScaffolding aiScaffolding, String nativeBuild, boolean ciRuns,
-            ValidationSetting validation, ReleaseLabels releaseLabels) {
+            ReleaseLabels releaseLabels) {
         return new ProjectEntry(project, TrackerKind.EDI, HOME.resolve("projects/harness"),
                 Path.of("/checkouts/harness"), new BaseBranch("main"), null, FORGE, delivery, EnumSet.allOf(BranchKind.class), true, aiScaffolding, null,
-                "./mvnw -B verify", nativeBuild, null, true, ciRuns, false, releaseLabels, false, validation,
+                "./mvnw -B verify", nativeBuild, null, true, ciRuns, false, releaseLabels, false,
                 List.of(ShipBriefRule.DECISION_LOG_ADR, ShipBriefRule.NO_EXPLANATORY_COMMENTS), null, LoginName.DEFAULT);
     }
 

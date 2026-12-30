@@ -107,9 +107,11 @@ class WorkIsolationAndGitHygieneTest {
             home.registering("""
                     projects:
                       - name: harness
+                        validation: edi
                         tracker: { kind: edi, projectKey: HRN }
                         base: main
                       - name: EDI
+                        validation: edi
                         clone: %s
                         tracker: { kind: edi, projectKey: EDI }
                         base: main
@@ -128,7 +130,7 @@ class WorkIsolationAndGitHygieneTest {
             assumeTrue(InstalledPrograms.answers("gitleaks", "version"), "gitleaks is not installed");
             TestHome home = WorkerFixtures.homeWithProjects(directory);
             home.buildingWith(new RecordingProjectBuild(home.clock()));
-            WorkerFixtures.harnessWith(home, "validation: edi", "quickChecks: ./mvnw -B -ntp test -Pfast").queueingValidationsByHand();
+            WorkerFixtures.harnessWith(home, "quickChecks: ./mvnw -B -ntp test -Pfast").queueingValidationsByHand();
             Worker worker = WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
             TaskId lamp = worker.id().task();
             FixtureRepository copy = FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("harness"), lamp));
@@ -195,6 +197,7 @@ class WorkIsolationAndGitHygieneTest {
             home.registering("""
                     projects:
                       - name: harness
+                        validation: edi
                         tracker: { kind: edi, projectKey: HRN }
                         base: main
                         delivery: local-branch
@@ -235,9 +238,11 @@ class WorkIsolationAndGitHygieneTest {
             TestHome home = TestHome.in(directory).registering("""
                     projects:
                       - name: harness
+                        validation: edi
                         tracker: { kind: edi, projectKey: HRN }
                         base: main
                       - name: EDI
+                        validation: edi
                         tracker: { kind: edi, projectKey: EDI }
                         base: main
                     """).writing("config/dispatch-rules.json", ExampleHome.file("config/dispatch-rules.json"));
