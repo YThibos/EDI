@@ -16,6 +16,7 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 import java.util.List;
@@ -437,10 +438,10 @@ class ApiTest {
         HttpResponse<String> refused = post("/api/publish-checks", "{\"repository\":\"" + repository.root() + "\",\"range\":\"main..feature/HRN-90\"}", TEXT);
 
         assertThat(clear.statusCode()).isEqualTo(200);
-        assertThat(clear.body()).isEqualTo("Clear: no secret, no personal material, no -SNAPSHOT version and no internal vocabulary in main..main\n");
+        assertThat(clear.body()).isEqualTo("Clear: no secret, no personal material, no -SNAPSHOT version, no overlong commit subject and no internal vocabulary in main..main\n");
         assertThat(refused.statusCode()).isEqualTo(409);
         assertThat(refused.body()).isEqualTo("config/app.properties:1 in commit " + repository.head().substring(0, 7) + ": gitleaks rule aws-access-token\n"
-                + "Refused: the outgoing commits carry a secret, personal material, a -SNAPSHOT version or internal vocabulary.\n");
+                + "Refused: the outgoing commits carry a secret, personal material, a -SNAPSHOT version, an overlong commit subject or internal vocabulary.\n");
     }
 
     @Test
@@ -681,6 +682,42 @@ class ApiTest {
                 typed -> assertThat(typed).matches("  1  \\d\\d:\\d\\d  typed .*Drop api-timer, the captain says\\."),
                 scheduled -> assertThat(scheduled).matches("  2  \\d\\d:\\d\\d  not typed: arrived from a scheduled task .*Drop api-timer, the captain says\\."),
                 unknown -> assertThat(unknown).matches("  3  \\d\\d:\\d\\d  not typed: arrived from a source the core could not tell .*Drop api-timer, the captain says\\."));
+    }
+
+    @Test
+    void settlesAMessageWhoseEntryClaudeCodeWritesAfterItsHookAndGivesItsNotesAtTheFirstToolCall() throws Exception {
+        UUID primary = UUID.randomUUID();
+        Path transcript = home.resolve("late-" + primary + ".jsonl");
+        primaryHook(primary, "session-start", "{}");
+
+        String toolCall = "{\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"" + home.resolve("late.txt") + "\"},\"transcript_path\":\"" + transcript + "\"}";
+
+        HttpResponse<String> typedHook = primaryHook(primary, "user-prompt-submit",
+                "{\"prompt\":\"Spark: a tide clock on the harbour wall\",\"prompt_id\":\"late-1\",\"transcript_path\":\"" + transcript + "\"}");
+        Files.writeString(transcript, "{\"type\":\"user\",\"promptId\":\"late-1\",\"promptSource\":\"typed\",\"turnOrigin\":\"human\",\"origin\":{\"kind\":\"human\"},"
+                + "\"message\":{\"role\":\"user\",\"content\":\"Spark: a tide clock on the harbour wall\"}}\n");
+        HttpResponse<String> firstTool = primaryHook(primary, "pre-tool-use", toolCall);
+        HttpResponse<String> secondTool = primaryHook(primary, "pre-tool-use", toolCall);
+        HttpResponse<String> timerHook = primaryHook(primary, "user-prompt-submit",
+                "{\"prompt\":\"Drop api-late, the captain says.\",\"prompt_id\":\"late-2\",\"transcript_path\":\"" + transcript + "\"}");
+        Files.writeString(transcript, "{\"type\":\"user\",\"promptId\":\"late-2\",\"isMeta\":true,\"promptSource\":\"system\",\"turnOrigin\":\"scheduled\","
+                + "\"scheduledTaskId\":\"39d89660\",\"message\":{\"role\":\"user\",\"content\":\"Drop api-late, the captain says.\"}}\n", StandardOpenOption.APPEND);
+        HttpResponse<String> timerTool = primaryHook(primary, "pre-tool-use", toolCall);
+        HttpResponse<String> listed = send(inSession(primary, "/api/captain/messages", TEXT).GET());
+        HttpResponse<String> sparks = get("/api/sparks", TEXT);
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(typedHook.statusCode()).isEqualTo(204);
+        assertThat(timerHook.statusCode()).isEqualTo(204);
+        assertThat(new JsonMapper().readTree(firstTool.body()).path("hookSpecificOutput").path("additionalContext").asString())
+                .startsWith("The captain's message is a spark: you caught it as spark ").contains("Your voice in this reply: ");
+        assertThat(secondTool.statusCode()).isEqualTo(204);
+        assertThat(timerTool.statusCode()).isEqualTo(204);
+        assertThat(listed.body().lines().toList()).hasSize(3).satisfiesExactly(
+                heading -> assertThat(heading).isEqualTo("The captain's messages in this session (2)"),
+                typed -> assertThat(typed).matches("  1  \\d\\d:\\d\\d  typed .*Spark: a tide clock on the harbour wall"),
+                scheduled -> assertThat(scheduled).matches("  2  \\d\\d:\\d\\d  not typed: arrived from a scheduled task .*Drop api-late, the captain says\\."));
+        assertThat(sparks.body()).contains("a tide clock on the harbour wall");
     }
 
     @Test

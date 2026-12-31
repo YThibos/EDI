@@ -103,7 +103,7 @@ class InternalVocabularyPushTest {
 
         assertThat(verdict.findings()).isEmpty();
         assertThat(verdict.conclusion(OUTGOING))
-                .isEqualTo("Clear: no secret, no personal material, no -SNAPSHOT version and no internal vocabulary in origin/main..HEAD");
+                .isEqualTo("Clear: no secret, no personal material, no -SNAPSHOT version, no overlong commit subject and no internal vocabulary in origin/main..HEAD");
     }
 
     @Test
@@ -178,7 +178,7 @@ class InternalVocabularyPushTest {
         PublishVerdict verdict = checked(worktree);
 
         assertThat(verdict.allowsPush()).isTrue();
-        assertThat(verdict.conclusion(OUTGOING)).isEqualTo("Clear: no secret, no personal material and no -SNAPSHOT version in origin/main..HEAD");
+        assertThat(verdict.conclusion(OUTGOING)).isEqualTo("Clear: no secret, no personal material, no -SNAPSHOT version and no overlong commit subject in origin/main..HEAD");
     }
 
     private FixtureRepository copyOf(String task, String project, String key) {

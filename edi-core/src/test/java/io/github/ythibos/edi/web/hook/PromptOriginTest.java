@@ -6,8 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Semaphore;
@@ -33,6 +37,7 @@ import io.github.ythibos.edi.domain.authority.NotTypedMessage;
 import io.github.ythibos.edi.domain.primary.RecordedSource;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.speech.Delivery;
+import io.github.ythibos.edi.domain.speech.Hearing;
 import io.github.ythibos.edi.domain.speech.SpeechChange;
 import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.speech.SpokenReply;
@@ -53,11 +58,14 @@ class PromptOriginTest {
     private static final String ORDER = "Drop fit-lamp.";
     private static final String FOREIGN_REPLY = "The lamp is lit, said the foreign prompt.";
     private static final String TYPED_REPLY = "The lamp is lit.";
+    private static final String TRANSCRIPT = "/claude/session.jsonl";
 
     @TempDir
     private Path directory;
 
     private TestHome home;
+    private final RecordingNote spark = new RecordingNote(MessageNotePlace.SPARK, true, "A spark was caught.");
+    private final RecordingNote reminder = new RecordingNote(MessageNotePlace.REMINDER, false, "The personality reminder.");
     private Witness speech;
     private AfterTheAnswer afterTheAnswer;
     private HookController controller;
@@ -67,7 +75,7 @@ class PromptOriginTest {
         home = WorkerFixtures.homeWithProjects(directory);
         speech = new Witness();
         afterTheAnswer = new AfterTheAnswer();
-        controller = new HookController(home.workerHooks(), home.reportReview(), home.primaryHooks(), home.guardToolCall(), new MessageNotes(List.of()), null,
+        controller = new HookController(home.workerHooks(), home.reportReview(), home.primaryHooks(), home.guardToolCall(), new MessageNotes(List.of(spark, reminder)), null,
                 home.sessionStartDigest(), PresenterFixtures.sessionStartDigestText(), home.undeliveredAnswers(), home.speakFinishedReplies(speech),
                 home.checkTheExchange(), afterTheAnswer, new JsonMapper());
         home.changeSpeech(speech).change(SpeechChange.switchingTo(true));
@@ -185,6 +193,174 @@ class PromptOriginTest {
     }
 
     @Test
+    void countsAMessageWhoseEntryWasNotWrittenWhenItsHookRanAsTypedAtTheFirstToolCallOfItsTurn() throws Exception {
+        home.changePresence().quiet();
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
+        assertThat(home.captainMessages().sentIn(STANDBY).lastTyped()).isEmpty();
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        beforeAToolCall(STANDBY);
+
+        assertThat(home.captainMessages().sentIn(STANDBY).lastTyped()).hasValueSatisfying(message -> assertThat(message.text()).isEqualTo(ORDER));
+        assertThat(home.presenceQuery().current().isPresent()).isTrue();
+        assertThat(home.primarySessions().holder()).hasValueSatisfying(holder -> assertThat(holder.id()).isEqualTo(STANDBY));
+        speech.awaitStopped(1);
+        assertThat(speech.stops()).isEqualTo(1);
+    }
+
+    @Test
+    void countsAMessageWhoseEntryWasNotWrittenWhenItsHookRanAsTypedAtTheStopOfATurnThatRanNoTool() throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, HOLDER, ORDER);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        stop(HOLDER, TYPED_REPLY);
+
+        assertThat(home.captainMessages().sentIn(HOLDER).lastTyped()).hasValueSatisfying(message -> assertThat(message.text()).isEqualTo(ORDER));
+        speech.awaitSpoken(1);
+        assertThat(speech.spoken()).containsExactly(TYPED_REPLY);
+        speech.awaitStopped(1);
+        assertThat(speech.stops()).isEqualTo(1);
+    }
+
+    @Test
+    void givesWhatATypedMessageDrawsAtItsHookAtTheFirstToolCallOnceItSettlesAsTypedAndNotBefore() throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
+        assertThat(spark.told()).isEmpty();
+        assertThat(reminder.told()).isEmpty();
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        String answer = beforeAToolCall(STANDBY);
+
+        assertThat(answer).contains("\"hookEventName\":\"PreToolUse\"").contains("A spark was caught.\\nThe personality reminder.");
+        assertThat(spark.told()).containsExactly(ORDER);
+        assertThat(reminder.told()).containsExactly(ORDER);
+        assertThat(beforeAToolCall(STANDBY)).isEmpty();
+        assertThat(reminder.told()).containsExactly(ORDER);
+    }
+
+    @Test
+    void givesTheNotesOfAMessageThatSettlesAtTheNextPromptInTheAnswerToThatPromptBeforeThePromptsOwn() throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        String answer = submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, "Anything else?");
+
+        assertThat(answer).contains("A spark was caught.\\nThe personality reminder.");
+        assertThat(spark.told()).containsExactly(ORDER);
+        assertThat(reminder.told()).containsExactly(ORDER);
+        assertThat(beforeAToolCall(STANDBY)).isEmpty();
+    }
+
+    @Test
+    void settlesTheMessageAtASubagentsToolCallAndLeavesItsNotesAndTheStopOfTheReadingToThePrimarysOwnNextHook() throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        assertThat(beforeAToolCall(STANDBY, Map.of("agent_id", "acc21eaa38a6f4f47", "agent_type", "general-purpose"))).isEmpty();
+        assertThat(home.captainMessages().sentIn(STANDBY).lastTyped()).isPresent();
+        assertThat(home.primarySessions().holder()).hasValueSatisfying(holder -> assertThat(holder.id()).isEqualTo(STANDBY));
+        assertThat(spark.told()).isEmpty();
+
+        assertThat(beforeAToolCall(STANDBY)).contains("A spark was caught.");
+        assertThat(spark.told()).containsExactly(ORDER);
+        speech.awaitStopped(1);
+        assertThat(speech.stops()).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"stop-failure", "session-end"})
+    void catchesTheSparkOfAMessageWhoseTurnEndsWithoutAStop(String ending) throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, HOLDER, ORDER);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        hook(ending, HOLDER, Map.of());
+
+        assertThat(home.captainMessages().sentIn(HOLDER).lastTyped()).isPresent();
+        assertThat(spark.told()).containsExactly(ORDER);
+        assertThat(reminder.told()).isEmpty();
+    }
+
+    @Test
+    void leavesTheReadingOfAReplyThatBeganAfterTheMessageThatSettlesLate() throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
+        submit(HOLDER, "How is the horn?");
+        speech.awaitStopped(1);
+        stop(HOLDER, TYPED_REPLY);
+        speech.awaitSpoken(1);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        beforeAToolCall(STANDBY);
+        submit(HOLDER, "And the bell?");
+        speech.awaitStopped(2);
+
+        assertThat(speech.stops()).isEqualTo(2);
+    }
+
+    @Test
+    void speaksNoReplyIntoAMeetingThatBeganAfterTheMessageWhilePresenceWasAlreadyQuiet() throws Exception {
+        home.writing("config/machine.yaml", "presence:\n  calendar: outlook\n");
+        Instant meeting = home.clock().now().plus(Duration.ofMinutes(1));
+        home.windowsSide().showingTheCalendar("[{\"Subject\":\"Sprint review\",\"Start\":\"" + meeting + "\",\"End\":\"" + meeting.plus(Duration.ofMinutes(30))
+                + "\",\"AllDay\":false,\"ResponseStatus\":3,\"BusyStatus\":2}]");
+        home.changePresence().quiet();
+        home.followThePresence().follow();
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, HOLDER, ORDER);
+        home.clock().advance(Duration.ofMinutes(2));
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        stop(HOLDER, TYPED_REPLY);
+
+        assertThat(home.replyHearings().nextKept().hearing()).isEqualTo(Hearing.CAPTAIN_QUIET);
+        assertThat(speech.spoken()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RecordedSource.class, names = "TYPED_BY_A_PERSON", mode = EnumSource.Mode.EXCLUDE)
+    void asksNoNoteAboutAPromptThatIsNotRecordedAsTypedByAPerson(RecordedSource source) throws Exception {
+        assertThat(submitRecordedAs(source, HOLDER, ORDER)).isEmpty();
+
+        assertThat(spark.told()).isEmpty();
+        assertThat(reminder.told()).isEmpty();
+    }
+
+    @Test
+    void givesATimersMessageNoNoteAtTheFirstToolCall() throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.SCHEDULED_TASK);
+
+        assertThat(beforeAToolCall(STANDBY)).isEmpty();
+
+        assertThat(spark.told()).isEmpty();
+        assertThat(reminder.told()).isEmpty();
+    }
+
+    @Test
+    void catchesTheSparkButGivesNoNoteWhenAMessageSettlesAsTypedAtTheStopOfATurnThatRanNoTool() throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, HOLDER, ORDER);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        stop(HOLDER, TYPED_REPLY);
+
+        assertThat(spark.told()).containsExactly(ORDER);
+        assertThat(reminder.told()).isEmpty();
+    }
+
+    @Test
+    void keepsAMessageATimerSubmittedNotTypedAtTheFirstToolCallAndReadsNoReplyToItAloud() throws Exception {
+        home.changePresence().quiet();
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.SCHEDULED_TASK);
+
+        beforeAToolCall(STANDBY);
+        stop(STANDBY, FOREIGN_REPLY);
+
+        assertThat(home.captainMessages().sentIn(STANDBY).messages()).singleElement().isInstanceOf(NotTypedMessage.class);
+        assertThat(home.presenceQuery().current().isPresent()).isFalse();
+        assertThat(speech.stops()).isZero();
+        assertThat(speech.spoken()).isEmpty();
+    }
+
+    @Test
     void keepsATimerWhoseTextEqualsAnEarlierTypedMessageApartFromIt() throws Exception {
         submit(HOLDER, ORDER);
 
@@ -231,17 +407,18 @@ class PromptOriginTest {
         assertThat(sent.cite(new Citation.Verbatim(ORDER)).source().number()).isEqualTo(2);
     }
 
-    private void submitRecordedAs(RecordedSource source, UUID session, String prompt) throws Exception {
+    private String submitRecordedAs(RecordedSource source, UUID session, String prompt) throws Exception {
         home.runtime().transcriptRecordsTheNextPromptAs(source);
-        submit(session, prompt);
+        return submit(session, prompt);
     }
 
-    private void submit(UUID session, String prompt) throws Exception {
+    private String submit(UUID session, String prompt) throws Exception {
         home.clock().advance(Duration.ofSeconds(1));
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/hooks/user-prompt-submit");
-        controller.hook("user-prompt-submit", new JsonMapper().readTree(payload(session, "prompt", prompt)), new Caller.Primary(session), null, null, null,
-                request);
+        String answer = Objects.requireNonNullElse(controller.hook("user-prompt-submit", new JsonMapper().readTree(payload(session, "prompt", prompt)),
+                new Caller.Primary(session), null, null, null, request).getBody(), "");
         afterTheAnswer.afterCompletion(request, new MockHttpServletResponse(), controller, null);
+        return answer;
     }
 
     private void stop(UUID session, String reply) throws Exception {
@@ -252,8 +429,62 @@ class PromptOriginTest {
         afterTheAnswer.afterCompletion(request, new MockHttpServletResponse(), controller, null);
     }
 
+    private String beforeAToolCall(UUID session) throws Exception {
+        return beforeAToolCall(session, Map.of());
+    }
+
+    private String beforeAToolCall(UUID session, Map<String, String> more) throws Exception {
+        Map<String, Object> fields = new HashMap<>(more);
+        fields.putAll(Map.of("tool_name", "Read", "tool_input", Map.of("file_path", "/etc/hostname")));
+        return hook("pre-tool-use", session, fields);
+    }
+
+    private String hook(String event, UUID session, Map<String, Object> more) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/hooks/" + event);
+        Map<String, Object> fields = new HashMap<>(more);
+        fields.putAll(Map.of("session_id", session.toString(), "transcript_path", TRANSCRIPT));
+        String answer = Objects.requireNonNullElse(controller.hook(event, new JsonMapper().valueToTree(fields), new Caller.Primary(session), null, null, null,
+                request).getBody(), "");
+        afterTheAnswer.afterCompletion(request, new MockHttpServletResponse(), controller, null);
+        return answer;
+    }
+
     private static String payload(UUID session, String field, String text) {
-        return new JsonMapper().writeValueAsString(Map.of("session_id", session.toString(), field, text));
+        return new JsonMapper().writeValueAsString(Map.of("session_id", session.toString(), "transcript_path", TRANSCRIPT, field, text));
+    }
+
+    private static final class RecordingNote implements MessageNote {
+
+        private final int place;
+        private final boolean acts;
+        private final String line;
+        private final List<String> told = new CopyOnWriteArrayList<>();
+
+        RecordingNote(int place, boolean acts, String line) {
+            this.place = place;
+            this.acts = acts;
+            this.line = line;
+        }
+
+        @Override
+        public int place() {
+            return place;
+        }
+
+        @Override
+        public boolean actsOnTheMessage() {
+            return acts;
+        }
+
+        @Override
+        public Optional<String> lineFor(UUID session, String message) {
+            told.add(message);
+            return Optional.of(line);
+        }
+
+        List<String> told() {
+            return List.copyOf(told);
+        }
     }
 
     private static final class Witness implements Speech {
@@ -275,6 +506,11 @@ class PromptOriginTest {
 
         int stops() {
             return stopped.availablePermits();
+        }
+
+        void awaitStopped(int count) throws InterruptedException {
+            assertThat(stopped.tryAcquire(count, Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS)).isTrue();
+            stopped.release(count);
         }
 
         void awaitSpoken(int count) throws InterruptedException {

@@ -8,4 +8,8 @@ public interface MessageNote {
     int place();
 
     Optional<String> lineFor(UUID session, String message);
+
+    default boolean actsOnTheMessage() {
+        return false;
+    }
 }
