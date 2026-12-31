@@ -54,9 +54,8 @@ public class InstalledBuild {
     private Optional<Set<String>> judged(String recorded, Collection<String> changes) {
         Reading current = readingOf(recorded);
         List<String> unjudged = changes.stream().filter(change -> !current.isJudged(change)).distinct().toList();
-        if (!unjudged.isEmpty() && !judge(recorded, unjudged, current)) {
-            forgetWhatWasJudged();
-            return Optional.empty();
+        if (!unjudged.isEmpty()) {
+            judge(recorded, unjudged, current);
         }
         return Optional.of(current.lackingAmong(changes));
     }
@@ -70,17 +69,11 @@ public class InstalledBuild {
         return current;
     }
 
-    private void forgetWhatWasJudged() {
-        reading = new Reading("", new ConcurrentHashMap<>());
-    }
-
-    private boolean judge(String recorded, List<String> unjudged, Reading current) {
+    private void judge(String recorded, List<String> unjudged, Reading current) {
         try {
-            Optional<String> build = git.commitAt(checkout, recorded);
-            build.ifPresent(commit -> current.remember(unjudged, lackingBeyond(commit, unjudged)));
-            return build.isPresent();
+            git.commitAt(checkout, recorded).ifPresent(build -> current.remember(unjudged, lackingBeyond(build, unjudged)));
         } catch (ProgramFailure unreadable) {
-            return false;
+            return;
         }
     }
 

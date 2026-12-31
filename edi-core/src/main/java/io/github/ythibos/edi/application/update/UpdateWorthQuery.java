@@ -34,6 +34,10 @@ public class UpdateWorthQuery {
         return lackingAmong(mergedChangesOfEdi());
     }
 
+    public void judgeWhatTheInstalledBuildHolds() {
+        update();
+    }
+
     public UpdateWorth lackingOf(Collection<TaskId> taskIds) {
         return lackingAmong(changesOf(taskIds));
     }
@@ -47,8 +51,12 @@ public class UpdateWorthQuery {
         return deliveries.inState(MergeRequestState.MERGED).stream().flatMap(delivery -> changeOf(delivery).stream()).toList();
     }
 
-    private List<Landed> changesOf(Collection<TaskId> taskIds) {
-        return taskIds.stream().flatMap(task -> deliveries.of(task).flatMap(this::changeOf).stream()).toList();
+    private Optional<Landed> changeOf(Delivery delivery) {
+        return Optional.of(delivery)
+                .filter(Delivery::isLanded)
+                .filter(landed -> Objects.nonNull(landed.landedCommit()))
+                .map(landed -> new Landed(tasks.get(landed.task()), landed.landedCommit()))
+                .filter(Landed::isDeliveredToEdiItself);
     }
 
     private UpdateWorth lackingAmong(List<Landed> changes) {
@@ -63,12 +71,8 @@ public class UpdateWorthQuery {
         return new UpdateWorth(changes.stream().filter(change -> lacking.contains(change.commit())).map(Landed::notInstalled).toList());
     }
 
-    private Optional<Landed> changeOf(Delivery delivery) {
-        return Optional.of(delivery)
-                .filter(Delivery::isLanded)
-                .filter(landed -> Objects.nonNull(landed.landedCommit()))
-                .map(landed -> new Landed(tasks.get(landed.task()), landed.landedCommit()))
-                .filter(Landed::isDeliveredToEdiItself);
+    private List<Landed> changesOf(Collection<TaskId> taskIds) {
+        return taskIds.stream().flatMap(task -> deliveries.of(task).flatMap(this::changeOf).stream()).toList();
     }
 
     private record Landed(Task task, String commit) {

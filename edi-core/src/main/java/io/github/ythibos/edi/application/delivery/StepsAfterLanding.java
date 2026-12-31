@@ -92,7 +92,7 @@ public class StepsAfterLanding {
 
     public List<StepsOfALanding> landings() {
         List<StepsOfALanding> landings = transaction.execute(_ -> StepsOfALanding.amongEvents(events.stepEventsAfterMerges()));
-        UpdateWorth notInstalled = notInstalledAmong(landings.stream().filter(StepsOfALanding::hasAnOpenLook).map(StepsOfALanding::task).toList());
+        UpdateWorth notInstalled = awaitingTheInstall(landings.stream().filter(StepsOfALanding::hasAnOpenLook).map(StepsOfALanding::task).toList());
         return landings.stream().map(landing -> notInstalled.lacks(landing.task()) ? landing.withLooksHeldBack() : landing).toList();
     }
 
@@ -113,7 +113,7 @@ public class StepsAfterLanding {
     }
 
     public Optional<StepsOfATicket> ticketWaitingOnTheCaptainWith(TaskId task) {
-        updates.update();
+        updates.judgeWhatTheInstalledBuildHolds();
         return transaction.execute(_ -> ticketOf(tasks.get(task)).filter(Ticket::gathersSeveralSlices).map(ticket -> new StepsOfATicket(ticket, landings()))
                 .filter(StepsOfATicket::waitsOnTheCaptain));
     }
@@ -132,7 +132,7 @@ public class StepsAfterLanding {
         });
     }
 
-    private UpdateWorth notInstalledAmong(List<TaskId> tasksWithALook) {
+    private UpdateWorth awaitingTheInstall(List<TaskId> tasksWithALook) {
         return TransactionSynchronizationManager.isActualTransactionActive() ? updates.lackingAsJudged(tasksWithALook) : updates.lackingOf(tasksWithALook);
     }
 
@@ -198,7 +198,7 @@ public class StepsAfterLanding {
     }
 
     public void closeEveryOpenStep(TaskId task, String verbatim, Actor actor) {
-        updates.update();
+        updates.judgeWhatTheInstalledBuildHolds();
         transaction.executeWithoutResult(_ -> {
             List<StepAfterLanding> open = openForTheCaptainOf(task);
             if (open.isEmpty()) {
@@ -210,7 +210,7 @@ public class StepsAfterLanding {
     }
 
     public void closeEveryOpenStepOfTheTicket(WorkKey key, String verbatim, Actor actor) {
-        updates.update();
+        updates.judgeWhatTheInstalledBuildHolds();
         transaction.executeWithoutResult(_ -> {
             refuseAnEvergreenKey(key);
             Optional<StepsOfATicket> box = tickets.ticket(key).map(ticket -> new StepsOfATicket(ticket, landings()));

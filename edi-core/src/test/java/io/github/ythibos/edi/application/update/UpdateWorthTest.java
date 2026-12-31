@@ -31,6 +31,7 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.task.BaseBranch;
@@ -50,6 +51,8 @@ class UpdateWorthTest {
 
     private static final TaskId LANTERN = new TaskId("fit-lantern");
     private static final TaskId BUOY = new TaskId("paint-buoy");
+    private static final TaskId HANG_BELL = new TaskId("hang-bell");
+    private static final TaskId RING_BELL = new TaskId("ring-bell");
     private static final TaskId GARDEN = new TaskId("water-garden");
     private static final String HEADLINE = "An update is worth it: 2 changes wait";
 
@@ -186,18 +189,18 @@ class UpdateWorthTest {
 
     @Test
     void stillCountsAHeldBackLookTowardTheLooksOfItsTicketAtAWorkersDone() throws IOException {
-        mergedForProjects(new TaskId("hang-bell"), List.of(ProjectName.EDI), "EDI-12", "Hang the bell", buoy, 5);
-        mergedForProjects(new TaskId("ring-bell"), List.of(ProjectName.EDI), "EDI-12", "Ring the bell", lantern, 6);
-        listed(new TaskId("hang-bell"), StepKind.LOOK, "looks", "See the bell hang in the harbour.");
+        mergedForProjects(HANG_BELL, List.of(ProjectName.EDI), "EDI-12", "Hang the bell", buoy, 5);
+        mergedForProjects(RING_BELL, List.of(ProjectName.EDI), "EDI-12", "Ring the bell", lantern, 6);
+        listed(HANG_BELL, StepKind.LOOK, "looks", "See the bell hang in the harbour.");
         install(lantern);
 
-        assertThat(home.stepsAfterLanding().openForTheCaptainOf(new TaskId("hang-bell"))).isEmpty();
-        assertThat(home.stepsAfterLanding().openLooksOfItsTicketBeside(new TaskId("ring-bell"))).extracting(StepAfterLanding::task)
-                .containsExactly(new TaskId("hang-bell"));
+        assertThat(home.stepsAfterLanding().openForTheCaptainOf(HANG_BELL)).isEmpty();
+        assertThat(home.stepsAfterLanding().openLooksOfItsTicketBeside(RING_BELL)).extracting(StepAfterLanding::task)
+                .containsExactly(HANG_BELL);
     }
 
     @Test
-    void holdsNothingBackWhenGitFailsAfterAnEarlierJudgement() throws IOException {
+    void keepsWhatWasJudgedWhenGitFailsOnALaterChange() throws IOException {
         listed(BUOY, StepKind.LOOK, "looks", "See the buoy shine in the harbour.");
         install(lantern);
         assertThat(home.fleetSnapshot().snapshot().waiting().mergedDeliveries()).isEmpty();
@@ -206,8 +209,27 @@ class UpdateWorthTest {
 
         FleetSnapshot fleet = home.fleetSnapshot().snapshot();
 
-        assertThat(fleet.update()).isEqualTo(UpdateWorth.nothing());
-        assertThat(fleet.waiting().mergedDeliveries()).extracting(waiting -> waiting.task().id()).containsExactly(BUOY);
+        assertThat(fleet.update().titles()).containsExactly("Paint the buoy");
+        assertThat(fleet.waiting().mergedDeliveries()).isEmpty();
+    }
+
+    @Test
+    void neverClosesAHeldBackLookWithTheTickOfItsTicket() throws IOException {
+        aTicketOfTwoBellsWhoseLookIsNotInstalled();
+
+        home.stepsAfterLanding().closeEveryOpenStepOfTheTicket(WorkKey.parse("EDI-12"), "I made the folder", Actor.CAPTAIN);
+        install(buoy);
+
+        assertThat(home.stepsAfterLanding().openForTheCaptainOf(HANG_BELL)).extracting(open -> open.written().kind()).containsExactly(StepKind.LOOK);
+        assertThat(home.stepsAfterLanding().openForTheCaptainOf(RING_BELL)).isEmpty();
+    }
+
+    @Test
+    void leavesAHeldBackLookOutOfTheTicketWaitingOnTheCaptain() throws IOException {
+        aTicketOfTwoBellsWhoseLookIsNotInstalled();
+
+        assertThat(home.stepsAfterLanding().ticketWaitingOnTheCaptainWith(RING_BELL)).hasValueSatisfying(steps -> assertThat(steps.open())
+                .extracting(open -> open.written().kind()).containsExactly(StepKind.WORD));
     }
 
     @Test
@@ -259,6 +281,14 @@ class UpdateWorthTest {
 
         assertThat(PresenterFixtures.sessionStartDigestText().text(home.sessionStartDigest().digestFor(UUID.randomUUID(), home.home().root())))
                 .contains("An update is worth it: 1 change waits\n  Paint the buoy\n");
+    }
+
+    private void aTicketOfTwoBellsWhoseLookIsNotInstalled() throws IOException {
+        mergedForProjects(HANG_BELL, List.of(ProjectName.EDI), "EDI-12", "Hang the bell", buoy, 5);
+        mergedForProjects(RING_BELL, List.of(ProjectName.EDI), "EDI-12", "Ring the bell", lantern, 6);
+        listed(HANG_BELL, StepKind.LOOK, "looks", "See the bell hang in the harbour.");
+        listed(RING_BELL, StepKind.WORD, "server", "Make the folder for the tide files on the test server.");
+        install(lantern);
     }
 
     private String commit(String file, String message) throws IOException {
