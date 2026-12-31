@@ -207,12 +207,14 @@ class UpdateWorthTest {
         install(lantern);
         assertThat(home.fleetSnapshot().snapshot().waiting().mergedDeliveries()).isEmpty();
         merged(new TaskId("tune-horn"), "EDI", "Tune the horn", "f".repeat(40), 4);
+        listed(new TaskId("tune-horn"), StepKind.LOOK, "looks", "Hear the horn sound in the harbour.");
         FileSystemUtils.deleteRecursively(home.checkout());
 
         FleetSnapshot fleet = home.fleetSnapshot().snapshot();
 
         assertThat(fleet.update()).isEqualTo(UpdateWorth.nothing());
-        assertThat(fleet.waiting().mergedDeliveries()).isEmpty();
+        assertThat(fleet.waiting().mergedDeliveries()).extracting(waiting -> waiting.task().id()).containsExactly(new TaskId("tune-horn"));
+        assertThat(home.stepsAfterLanding().openForTheCaptainOf(BUOY)).isEmpty();
     }
 
     @Test

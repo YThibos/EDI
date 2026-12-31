@@ -44,7 +44,9 @@ public class UpdateWorthQuery {
     }
 
     public UpdateWorth lackingOf(Collection<TaskId> taskIds) {
-        return lackingAmong(changesOf(taskIds));
+        List<Landed> changes = changesOf(taskIds);
+        List<String> commits = commitsOf(changes);
+        return notInstalledAmong(changes, installed.lacking(commits).orElseGet(() -> installed.lackingAsJudged(commits)));
     }
 
     public UpdateWorth lackingAsJudged(Collection<TaskId> taskIds) {

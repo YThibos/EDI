@@ -223,14 +223,14 @@ public class StepsAfterLanding {
         });
     }
 
-    private List<TaskId> slicesOfTheTicket(WorkKey key) {
-        return transaction.execute(_ -> tickets.ticket(key).stream().flatMap(ticket -> ticket.slices().stream()).map(Task::id).toList());
-    }
-
     private void requireTheInstalledBuildJudgedFor(List<TaskId> tasksToClose) {
         if (!updates.canJudgeWhatTheInstalledBuildHoldsOf(tasksToClose)) {
             throw new Refusal(Rule.STEPS_AFTER_LANDING, "The installed build cannot be read, so a look that waits for it might be closed unseen; tick again once it can be read.");
         }
+    }
+
+    private List<TaskId> slicesOfTheTicket(WorkKey key) {
+        return transaction.execute(_ -> tickets.ticket(key).stream().flatMap(ticket -> ticket.slices().stream()).map(Task::id).toList());
     }
 
     private void refuseAnEvergreenKey(WorkKey key) {

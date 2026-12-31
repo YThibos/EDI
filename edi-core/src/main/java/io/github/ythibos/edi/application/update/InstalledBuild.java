@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -30,6 +31,7 @@ public class InstalledBuild {
     private final EdiHome home;
     private final Path checkout;
     private final Git git;
+    private final AtomicBoolean failing = new AtomicBoolean();
     private volatile Reading reading = new Reading("", new ConcurrentHashMap<>());
 
     public InstalledBuild(EdiHome home, @Value("${edi.checkout}") Path checkout, Git git) {
@@ -79,13 +81,23 @@ public class InstalledBuild {
     private boolean judge(String recorded, List<String> unjudged, Reading current) {
         try {
             Optional<String> build = git.commitAt(checkout, recorded);
-            build.ifPresentOrElse(commit -> current.remember(unjudged, lackingBeyond(commit, unjudged)),
-                    () -> LOG.warn("The checkout {} does not know the installed build {}.", checkout, recorded));
-            return build.isPresent();
+            build.ifPresent(commit -> current.remember(unjudged, lackingBeyond(commit, unjudged)));
+            return build.isPresent() ? judgementWorks() : judgementFails("The checkout " + checkout + " does not know the installed build " + recorded + ".");
         } catch (ProgramFailure unreadable) {
-            LOG.warn("Could not judge the installed build {}: {}", recorded, unreadable.getMessage());
-            return false;
+            return judgementFails("Could not judge the installed build " + recorded + ": " + unreadable.getMessage());
         }
+    }
+
+    private boolean judgementWorks() {
+        failing.set(false);
+        return true;
+    }
+
+    private boolean judgementFails(String why) {
+        if (failing.compareAndSet(false, true)) {
+            LOG.warn("{}", why);
+        }
+        return false;
     }
 
     private Set<String> lackingBeyond(String build, List<String> changes) {
