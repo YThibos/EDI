@@ -190,10 +190,13 @@ class WakeRuleTest {
     void wakesThePrimaryWithoutATaskForAMessageFromAnotherInstanceAndForAnExchangeLostUntilItsConfirmation() {
         MessageName name = new MessageName("20261222T193500Z-hall-lamp.md");
         ExchangeMessage message = new ExchangeMessage(name, new InstanceName("laptop"), RESET, true, true);
+        ExchangeMessage information = new ExchangeMessage(name, new InstanceName("laptop"), RESET, false, true);
         ExchangeOutage outage = new ExchangeOutage(RESET, "fatal: Could not read from remote repository.");
 
         assertThat(WakeRule.wakeFor(new ExchangeMessageArrived(message), Actor.CORE))
-                .contains(new Wake(WakeKind.EXCHANGE_MESSAGE, null, null, "20261222T193500Z-hall-lamp.md from laptop, which wants a reply", RESET));
+                .contains(new Wake(WakeKind.EXCHANGE_REPLY_WANTED, null, null, "20261222T193500Z-hall-lamp.md from laptop, which wants a reply", RESET));
+        assertThat(WakeRule.wakeFor(new ExchangeMessageArrived(information), Actor.CORE))
+                .contains(new Wake(WakeKind.EXCHANGE_MESSAGE, null, null, "20261222T193500Z-hall-lamp.md from laptop, which wants no reply", RESET));
         assertThat(WakeRule.wakeFor(new ExchangeOutageBegan(outage), Actor.CORE))
                 .contains(new Wake(WakeKind.EXCHANGE_UNREACHABLE, null, null, "fatal: Could not read from remote repository.", RESET));
         assertThat(WakeRule.wakeFor(new ExchangeMessageConfirmed(name), Actor.PRIMARY)).isEmpty();

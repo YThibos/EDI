@@ -51,10 +51,11 @@ public enum WakeKind {
     SLICE_DISPATCHED,
     SLICE_NOT_DISPATCHED,
     EXCHANGE_MESSAGE,
+    EXCHANGE_REPLY_WANTED,
     EXCHANGE_UNREACHABLE;
 
-    private static final Set<WakeKind> SETTLED_BY_THE_PRIMARY = EnumSet.of(NEEDS_DECISION, BLOCKED, DONE, CHECKS_TO_RUN);
-    private static final Set<WakeKind> OF_THE_EXCHANGE = EnumSet.of(EXCHANGE_MESSAGE, EXCHANGE_UNREACHABLE);
+    private static final Set<WakeKind> DELIVERED_AT_ONCE_IN_QUIET = EnumSet.of(NEEDS_DECISION, BLOCKED, DONE, CHECKS_TO_RUN, EXCHANGE_REPLY_WANTED);
+    private static final Set<WakeKind> OF_THE_EXCHANGE = EnumSet.of(EXCHANGE_MESSAGE, EXCHANGE_REPLY_WANTED, EXCHANGE_UNREACHABLE);
 
     public static WakeKind named(String word) {
         return Arrays.stream(values())
@@ -63,8 +64,8 @@ public enum WakeKind {
                 .orElseThrow(() -> new IllegalArgumentException("No wake is called " + word + "."));
     }
 
-    public boolean isSettledByThePrimary() {
-        return SETTLED_BY_THE_PRIMARY.contains(this);
+    public boolean isDeliveredAtOnceInQuiet() {
+        return DELIVERED_AT_ONCE_IN_QUIET.contains(this);
     }
 
     public boolean concernsATask() {

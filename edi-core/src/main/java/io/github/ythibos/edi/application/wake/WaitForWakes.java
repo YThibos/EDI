@@ -95,12 +95,12 @@ public class WaitForWakes {
         if (!captain.keepsTheChatQuiet() || theBatchIsDue(pending, now)) {
             return pending;
         }
-        return pending.stream().filter(queued -> queued.wake().kind().isSettledByThePrimary()).toList();
+        return pending.stream().filter(queued -> queued.wake().kind().isDeliveredAtOnceInQuiet()).toList();
     }
 
     private boolean theBatchIsDue(List<QueuedWake> pending, Instant now) {
         return pending.stream()
-                .filter(queued -> !queued.wake().kind().isSettledByThePrimary())
+                .filter(queued -> !queued.wake().kind().isDeliveredAtOnceInQuiet())
                 .map(QueuedWake::raisedAt)
                 .min(Instant::compareTo)
                 .filter(gatheredSince -> !now.isBefore(gatheredSince.plus(personal.presence().quietBatch())))
