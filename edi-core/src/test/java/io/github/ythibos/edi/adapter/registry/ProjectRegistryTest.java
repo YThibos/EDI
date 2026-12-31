@@ -23,6 +23,7 @@ import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.project.Project;
 import io.github.ythibos.edi.domain.project.ProjectKey;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.publish.DenyListName;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
 import io.github.ythibos.edi.domain.validation.ChecksRule;
 import io.github.ythibos.edi.domain.worker.LoginName;
@@ -264,6 +265,29 @@ class ProjectRegistryTest {
                 .hasMessageContaining("tool runs on the Claude login garden, which the machine profile does not name under claude.logins.");
         assertThatThrownBy(() -> registry().entryOf(new ProjectName("tool"))).isInstanceOf(UnreadableRegistry.class)
                 .hasMessageContaining("tool runs on the Claude login garden");
+    }
+
+    @Test
+    void readsTheDenyListsAProjectsPushesAreCheckedAgainst() throws IOException {
+        register("""
+                projects:
+                  - name: service
+                    validation: edi
+                  - name: tool
+                    validation: edi
+                    denyLists: [harbour-names, crew, crew]
+                """);
+
+        assertThat(registry().entries()).extracting(ProjectEntry::denyLists)
+                .containsExactly(List.of(), List.of(new DenyListName("harbour-names"), new DenyListName("crew")));
+    }
+
+    @Test
+    void refusesARegistryWhoseEntryNamesADenyListByAPath() throws IOException {
+        register("projects:\n  - name: tool\n    validation: edi\n    denyLists: [../machine.yaml]\n");
+
+        assertThatThrownBy(() -> registry().entries()).isInstanceOf(UnreadableRegistry.class)
+                .hasMessageContaining("A deny-list is named in lower-case letters, digits and dashes, and ../machine.yaml is not.");
     }
 
     private ProjectRegistry registry() {

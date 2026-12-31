@@ -1,4 +1,4 @@
-# Every outgoing commit and every request text EDI posts or follows passes the publish guard, which spares only the pushing project's own names
+# Every outgoing commit and every request text EDI posts or follows passes the publish guard, against the machine-wide deny-list and the lists its project names
 
 **Kind:** Architecture
 
@@ -11,6 +11,7 @@ An employer's project names its own forge host, tracker host and keys file in it
 No pushed `pom.xml` may carry a SNAPSHOT version (I-11), and a ship's done, which checks for one, comes after the push that published it.
 A project's business team reads its tracker's stories and tasks and its wiki, where the project's story files and decision records are published, and on 9 November 2026 one project's story files held 73 references to the captain, copied from briefs that quote him; EDI's own way of addressing the captain, and its internal decision and question codes, must stay invisible to those readers, while in EDI's own repository they are part of the domain.
 A pull request's or merge request's title and description are published too, and the review of 29 October 2026 found internal addresses, hostnames, an account, home paths and work keys in 17 of 87 descriptions whose every commit had passed the guard.
+On 30 December 2026 one machine's single list held none of the words that matter most for the public repository, since a private project writes them every day and one list for every project would have refused its own pushes, and on another machine the list was empty and the guard passed without a word.
 Everything is delivered in the captain's name alone, with no co-author, agent or tool attribution, in any repository (I-09).
 gitleaks 8.30.1 reads a file in a chunk of 100,000 bytes and then reads ahead up to 25,000 bytes for a blank line; when it finds none it cuts the file at that byte, mid-line, so a secret across the cut lands in two fragments and neither matches, and every later cut falls where its buffering leaves it (gitleaks issue 1651, open, with no release that fixes it).
 On 2 December 2026 a scan of one file of 100,000 generated keys missed 47 at those cuts in every run, while the push scan found all 100,000 committed in one commit and every key in 400 trials of 5,000 run side by side; the push misses EDI-168 saw came before EDI-177 and match the odds of a key drawn with FALSE in it.
@@ -21,17 +22,20 @@ On 24 November 2026 the external pipeline's agent rewrote a merged request's des
 Before any push, `PublishCheck` checks the outgoing commits of a revision range five ways:
 
 - a secret scan with gitleaks and its standard rules only, which a repository cannot weaken with its own configuration, ignore file or allow comments, read from a redacted report (`Gitleaks`);
-- the captain's deny-list `config/publish-denylist`, matched as case-insensitive literals in every added line, every added or changed path, every message and every author and committer identity, and reported by entry number (`DenyList`), except the harness's own name `EDI`, which matches as a word of its own, so `edi validate` is refused and "medium" is not, and whose finding says that it names the harness (`DeniedTerm`);
+- the captain's deny-lists, the machine-wide `config/publish-denylist` and each `config/publish-denylists/<name>` the project's registry entry names under `denyLists` (`DenyLists`), matched as case-insensitive literals in every added line, every added or changed path, every message and every author and committer identity, and reported by list and entry number, such as `deny-list entry 4` of the machine-wide list and `deny-list public-names entry 2` of a named one (`DenyList`), except the harness's own name `EDI`, which matches as a word of its own, so `edi validate` is refused and "medium" is not, and whose finding says that it names the harness (`DeniedTerm`);
 - a path check refusing the gitignored `personal/` layer and anything under the EDI home (`PersonalPaths`);
 - a build-file check refusing every line an outgoing commit adds to a `pom.xml` with a `-SNAPSHOT` word, the rule a ship's done applies to its branch (`SnapshotVersions.findIn`), except a line inside a module's `<parent>` element that names a `pom.xml` of the same repository, at the commit, by its groupId and artifactId and that pom's own version (`Reactor`); the poms are read, with a parser that refuses a DOCTYPE, only for a commit that adds a SNAPSHOT line (`Git.reactorAt`);
 - for a project other than EDI, an internal-vocabulary check refusing "captain" and "commander" in any case, at the start of a word, the word "brief" or "briefs" in any case, which names a worker's instructions, and EDI's internal decision and question codes, such as `D103`, `D139 B`, `Q15`, `Q10 A` or `PLAN2 A`, though not a quarter followed by its year such as `Q1 2027`, in every outgoing commit's message and in every line it adds to a story file or a decision record (`EdiVocabulary`): a story file is a Markdown file that holds a `key: <work key>` line at that commit, read with `Git.contentAt`, and a decision record a Markdown file under a `decisions`, `adr` or `adrs` directory or named `adr-` (`PublishedDocument`).
 
-The list a push is checked against leaves out every term equal, whatever its case, to one of the pushing project's own names: its forge host and account from the registry and, when it books on the machine's JIRA, the tracker's host and keys-file name, and in EDI's own project the harness's name (`DenyList.sparing`, `OwnNames`).
+The machine-wide list a push is checked against leaves out every term equal, whatever its case, to one of the pushing project's own names: its forge host and account from the registry and, when it books on the machine's JIRA, the tracker's host and keys-file name, and in EDI's own project the harness's name (`DenyList.sparing`, `OwnNames`).
+A named list applies only to the projects that name it, several may share one, and it spares nothing, since naming it is the declaration.
+A named list that is missing or holds no term refuses the check under `core.configuration-valid` with a message that names the list, in the copy's hook, in `edi deliver`, in a validation and at the done, and a name that is no plain file name makes the registry unreadable (`DenyListName`).
+The machine-wide list may be empty, and `edi health` says from `GET /api/publish-checks/terms` how many terms each project is checked against, its own names spared, or that its every push is refused, never a term (`CheckedTermsQuery`).
 The list in the Actions secret `PUBLISH_DENYLIST` never holds the harness's name, since CI scans EDI's own repository from a checkout that no registry names, which spares nothing.
-`PublicationTargets.ownNamesOf` finds the project only from the repository's top level, its isolated copy or its registered clone, never from a remote URL; any other repository spares nothing.
+`PublicationTargets.projectClonedTo` finds the project only from the repository's top level, its isolated copy or its registered clone, never from a remote URL; any other repository spares nothing and is checked against the machine-wide list alone.
 A path that carries a term of that list is never named: every finding on it names it by its position, such as `line 1 of path 2 of commit abc1234` (`PublishVerdict.hidingPathsDeniedBy`); deleted paths publish nothing and are not checked.
 A push judges only the commits new to both the remote branch and the base: the copy's hook checks `origin/<base>..<local head>` excluding the remote branch's head, an exclusion `RevisionRange` hands to both `git rev-list` and gitleaks.
-`edi publish-check` exposes the guard, each copy's `pre-push` hook runs it ([isolated-copies](isolated-copies.md)), `edi deliver` runs it, and CI runs the same guard over every pushed range through `PublishGuard` with the deny-list from the Actions secret `PUBLISH_DENYLIST`.
+`edi publish-check` exposes the guard, each copy's `pre-push` hook runs it ([isolated-copies](isolated-copies.md)), `edi deliver` runs it, and CI runs the same guard over every pushed range through `PublishGuard` with the deny-list from the Actions secret `PUBLISH_DENYLIST`, which `ops/ci-build/write-deny-list.sh` writes into a throwaway home as the machine-wide list and without which, absent or holding no term, the job fails naming the secret.
 `POST /api/publish-checks` runs git only in a registered project's clone or a task's isolated copy, `copies/<project>/<task>` in the workers' root ([isolated-copies](isolated-copies.md)), compared by real path after the request's path is normalised, and refuses any other path before git runs (`PublicationTargets.requireCheckable`); a worker may check only its own task's copy, and the console's session is refused.
 The copy's place and its task are taken from the listing of the copies EDI made, never from the path the caller sent, which is only compared with them.
 A check on a copy never runs git in it: `ReadOutgoingWork` fetches the copy's commits into the project's clone, translates `HEAD`, `@{upstream}`, the copy's branches and commit hashes in the range to the commits it fetched, and reads a branch of the origin, such as `origin/main`, in the clone after a fetch of its origin.
@@ -42,7 +46,7 @@ A generated secret is drawn again while the global allowlist of gitleaks' defaul
 A request's title and description pass the same guard before EDI posts or accepts them (`PublishCheck.checkText`, `TextVerdict`):
 
 - the gitleaks scan, over the title and the description written to a scan workspace (`Gitleaks.secretsIn(RequestText)`), which refuses a title or a description longer than the 100,000 bytes gitleaks reads whole, counted in UTF-8 bytes, as too long to scan, naming the part and the limit;
-- the deny-list, sparing the project's own names as for a push, on the title and every line of the description;
+- the deny-lists, as for a push, on the title and every line of the description;
 - a home path, such as `/home/<name>`, `/Users/<name>`, `/root`, `/mnt/<drive>/Users/<name>` or `C:\Users\<name>` (`HomePaths`);
 - an IP address outside the documentation ranges (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 and 2001:db8::/32), loopback and private ranges included, and any host given with its port, such as `localhost:5490`, whatever the deny-list names (`NetworkAddresses`); a file name with its line number, such as `ApiTest.java:192`, is not a host;
 - an attribution line, for every project, EDI included: a "Generated with" line, a co-author trailer, a sign-off trailer naming a model, an agent or a tool, or the coding assistant's address (`AgentAttribution`);
@@ -66,7 +70,8 @@ The forges read a request's text through `Forge.textOf`; EDI posts no comment, a
 A leak is stopped before it leaves the machine, whoever pushes, and the guard itself never becomes the leak.
 A SNAPSHOT version is stopped at the push that would publish it, not at a done that comes after it, and every commit is checked because each commit a push publishes carries its own `pom.xml`.
 A module must name its parent's version, and the parent of a module in the same reactor is released together with it, so that reference is no SNAPSHOT dependency (D82 A).
-The registry and the profile already state each project's own names, so sparing them needs no new configuration, while every other term and every secret is refused as before.
+The registry and the profile already state each project's own names, so sparing them needs no new configuration, while every other term and every secret is refused.
+A list belongs to the target it protects, so the public repository can refuse a private project's everyday words while that project keeps writing them, and a list that guards nothing is refused rather than trusted.
 Git reads a repository's own configuration, which can name programs to run, so the core runs it only in the repositories EDI keeps for its registered projects.
 An agent the pipeline starts writes a request's text outside EDI and after the done, so only a check that reads the text again whenever it changes catches what it writes, and one list keeps the commit hook and the text check from drifting apart.
 The setting only lowers how often a line is written, since an agent's own configuration may differ, so the refusals stay the guarantee.
@@ -84,6 +89,9 @@ A sentence in memory did not keep the captain out of a project's story files, si
 - A per-project exemption list, or sparing a term that contains an own name - more configuration, or a broader term such as an employer's domain let through.
 - Scanning a long description in overlapping pieces that gitleaks reads whole, or as a commit in a throwaway repository with `gitleaks git` - machinery for a text no forge holds in practice, since GitHub accepts at most 65,536 characters.
 - Leaving the text scan as it is until a gitleaks release fixes the cut - a secret at a cut passes silently, and a silent miss becomes a refusal.
+- One list whose lines each name the projects they apply to - every reader of a term must parse a scope, and a mistyped scope guards nothing in silence.
+- Sparing a project's own names from the lists it names too - a term the person put on that very project's list would pass without a word.
+- Refusing every push while the machine-wide list is empty - a fresh home could publish nothing before its person has a term to list; `edi health` says the count instead.
 - gitleaks alone, regular expressions in the list, or honouring a repository's gitleaks configuration - no personal terms, patterns mistyped into matching nothing, or a branch that switches the scan off.
 - The internal-vocabulary check on every added line of a project - refuses a project's own code, such as a field or a library named for a commander, which no tracker or wiki reader sees.
 - A story file known by its path - each project keeps its stories where it likes, while the `key:` line is what its sync script reads.
@@ -107,6 +115,8 @@ A sentence in memory did not keep the captain out of a project's story files, si
 - Bad: a sign-off naming a person whose name is one of the listed words, such as "Devin", is refused and must be written without the trailer.
 - Bad: `edi publish-check` runs only in a registered clone or an isolated copy, from its top level, so a checkout outside EDI's home, the captain's own checkout included, is checked through its push's hook only once it is registered; and a listed term equal to a project's own name no longer guards that project.
 - Bad: the path check keeps the core from running git in a directory a caller chose; a worker runs as the captain's own user and can still run git anywhere itself.
+- Bad: a key of a registry entry mistyped, such as `denylists`, is ignored like any unknown key, and only the count in `edi health` shows it.
+- Bad: a pull request from a fork fails the publish guard in CI, since GitHub gives its run no secret.
 - Bad: the CI job builds `edi-core` before it scans.
 - Bad: a SNAPSHOT version committed and then removed again before a push must be squashed out of the unpushed commits.
 - Bad: the parent's lines are found as the first `<parent>` to the first `</parent>` after it in the file, so a `pom.xml` that writes either in a comment above the real one may have its parent misplaced, which refuses the reference rather than admitting another line.
@@ -117,7 +127,7 @@ A sentence in memory did not keep the captain out of a project's story files, si
 
 ## When to revisit
 
-When the deny-list is reworked, which the captain has asked for, or EDI pushes from a repository other than an isolated copy or a registered clone.
+When EDI pushes from a repository other than an isolated copy or a registered clone.
 When a gitleaks release reads a file without cutting a line, which gitleaks issue 1651 tracks: the request text's size limit can then go.
 
 ## How we got here
@@ -137,3 +147,4 @@ When a gitleaks release reads a file without cutting a line, which gitleaks issu
 - 29/12/2026: the check reads a copy's outgoing commits in the project's clone, after fetching them from the copy (EDI-317).
 - 30/12/2026: a decision code followed by a colon and a space, such as `D103: brass`, passed the internal-vocabulary check, so it is refused like any other code, while a code inside a time or a colon-separated value, such as `65:53:D3`, still passes (EDI-496).
 - 30/12/2026: a published description named the harness's commands on a client's forge, so the deny-list can hold the harness's name, matched as a word and spared in EDI's own project (EDI-535).
+- 31/12/2026: a private project's everyday words could not go on the one list, and an empty list passed in silence, so a project's registry entry names the lists it is checked against, a named list without a term refuses the check, `edi health` counts the terms, and CI fails without its secret (EDI-530).

@@ -31,7 +31,7 @@ final class DenyListImport {
 
     private static Set<String> termsIn(String list) {
         Set<String> terms = new LinkedHashSet<>();
-        DenyList.parse(list).terms().stream().map(DeniedTerm::term).forEach(terms::add);
+        DenyList.machineWide(list).terms().stream().map(DeniedTerm::term).forEach(terms::add);
         return terms;
     }
 

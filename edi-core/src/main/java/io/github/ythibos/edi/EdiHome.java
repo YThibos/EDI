@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.domain.primary.PrimaryOutputStyle;
+import io.github.ythibos.edi.domain.publish.DenyListName;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 
@@ -72,6 +73,10 @@ public final class EdiHome {
 
     public Path publishDenyList() {
         return root.resolve("config").resolve("publish-denylist");
+    }
+
+    public Path publishDenyList(DenyListName name) {
+        return root.resolve("config").resolve("publish-denylists").resolve(name.value());
     }
 
     public Path machineProfile() {

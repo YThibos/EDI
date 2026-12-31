@@ -2,7 +2,6 @@ package io.github.ythibos.edi.application.publish;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.List;
@@ -33,13 +32,15 @@ public class PublishCheck {
     private final Git git;
     private final Gitleaks gitleaks;
     private final PublicationTargets targets;
+    private final DenyLists denyLists;
     private final ReadOutgoingWork outgoingWork;
 
-    public PublishCheck(EdiHome home, Git git, Gitleaks gitleaks, PublicationTargets targets, ReadOutgoingWork outgoingWork) {
+    public PublishCheck(EdiHome home, Git git, Gitleaks gitleaks, PublicationTargets targets, DenyLists denyLists, ReadOutgoingWork outgoingWork) {
         this.home = home;
         this.git = git;
         this.gitleaks = gitleaks;
         this.targets = targets;
+        this.denyLists = denyLists;
         this.outgoingWork = outgoingWork;
     }
 
@@ -59,7 +60,7 @@ public class PublishCheck {
     }
 
     public TextVerdict checkText(Path repository, RequestText text) {
-        TextVerdict verdict = TextVerdict.of(text, denyList().sparing(targets.ownNamesOf(repository)), gitleaks.secretsIn(text));
+        TextVerdict verdict = TextVerdict.of(text, denyLists.checkedIn(repository), gitleaks.secretsIn(text));
         return targets.publishesToAProjectsReaders(repository) ? verdict.andEdiVocabularyIn(text) : verdict;
     }
 
@@ -77,7 +78,7 @@ public class PublishCheck {
 
     private PublishVerdict verdictOn(OutgoingWork work, OutgoingChanges changes) {
         Path repository = work.repository();
-        DenyList denyList = denyList().sparing(targets.ownNamesOf(repository));
+        DenyList denyList = denyLists.checkedIn(repository);
         VocabularyCheck vocabularyCheck = vocabularyCheckOf(repository);
         return PublishVerdict.of(
                         vocabularyCheck,
@@ -98,20 +99,6 @@ public class PublishCheck {
             case CHECKED -> EdiVocabulary.findIn(changes, (commit, path) -> git.contentAt(repository, commit, path));
             case SPARED -> List.of();
         };
-    }
-
-    private DenyList denyList() {
-        return denyListIn(home);
-    }
-
-    static DenyList denyListIn(EdiHome home) {
-        try {
-            return DenyList.parse(Files.readString(home.publishDenyList()));
-        } catch (NoSuchFileException absent) {
-            return DenyList.empty();
-        } catch (IOException unreadable) {
-            throw new UncheckedIOException(unreadable);
-        }
     }
 
     private PersonalPaths personalPathsOf(Path repository) {

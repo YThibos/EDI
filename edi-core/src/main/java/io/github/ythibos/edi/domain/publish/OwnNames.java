@@ -10,10 +10,6 @@ public record OwnNames(Set<String> names) {
         names = names.stream().map(name -> name.toLowerCase(Locale.ROOT)).collect(Collectors.toUnmodifiableSet());
     }
 
-    public static OwnNames none() {
-        return new OwnNames(Set.of());
-    }
-
     boolean include(DeniedTerm term) {
         return names.contains(term.term());
     }

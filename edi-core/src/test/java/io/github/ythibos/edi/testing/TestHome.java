@@ -203,6 +203,8 @@ import io.github.ythibos.edi.application.primary.PrimarySessions;
 import io.github.ythibos.edi.application.primary.PrimaryWaitQuery;
 import io.github.ythibos.edi.application.primary.SessionStartDigestQuery;
 import io.github.ythibos.edi.application.primary.TakeTaskItself;
+import io.github.ythibos.edi.application.publish.CheckedTermsQuery;
+import io.github.ythibos.edi.application.publish.DenyLists;
 import io.github.ythibos.edi.application.publish.PublicationTargets;
 import io.github.ythibos.edi.application.publish.PublishCheck;
 import io.github.ythibos.edi.application.rule.FiredRules;
@@ -946,9 +948,13 @@ public final class TestHome {
         return new DeliverAcceptedWork(workerContext(), deliveryRecords(), followMerges(), captainCheckouts(), cleanUpTask(), transaction);
     }
 
+    public CheckedTermsQuery checkedTerms() {
+        return new CheckedTermsQuery(registry, new DenyLists(home, new PublicationTargets(workersRoot, git, workersCopies, registry, machineProfile(), forges())));
+    }
+
     public PublishCheck publishCheck() {
         PublicationTargets targets = new PublicationTargets(workersRoot, git, workersCopies, registry, machineProfile(), forges());
-        return new PublishCheck(home, git, new GitleaksWhereInstalled(programs, json), targets, new ReadOutgoingWork(git, workersCopies, targets));
+        return new PublishCheck(home, git, new GitleaksWhereInstalled(programs, json), targets, new DenyLists(home, targets), new ReadOutgoingWork(git, workersCopies, targets));
     }
 
     public DeliverDraft deliverDraft() {

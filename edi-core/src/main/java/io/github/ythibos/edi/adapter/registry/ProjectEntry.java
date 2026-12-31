@@ -15,6 +15,7 @@ import io.github.ythibos.edi.domain.project.AiScaffolding;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.project.Project;
 import io.github.ythibos.edi.domain.project.ShipBriefRule;
+import io.github.ythibos.edi.domain.publish.DenyListName;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.Intake;
@@ -47,7 +48,8 @@ public record ProjectEntry(
         boolean endToEnd,
         List<ShipBriefRule> shipBriefRules,
         String storyDirectory,
-        LoginName login) {
+        LoginName login,
+        List<DenyListName> denyLists) {
 
     public ProjectEntry {
         Objects.requireNonNull(project, "A registry entry is for a project.");
@@ -55,6 +57,7 @@ public record ProjectEntry(
         Objects.requireNonNull(projectClone, () -> project.name() + " has a clone.");
         branchKinds = Set.copyOf(branchKinds);
         shipBriefRules = List.copyOf(shipBriefRules);
+        denyLists = List.copyOf(denyLists);
         Objects.requireNonNull(login, () -> project.name() + " runs on a named Claude login.");
         if (capacity != null && capacity < 1) {
             throw new IllegalArgumentException(project.name() + " runs at least one worker at a time when it names a capacity: " + capacity);

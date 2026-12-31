@@ -20,6 +20,7 @@ import io.github.ythibos.edi.domain.project.Project;
 import io.github.ythibos.edi.domain.project.ProjectKey;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.project.ShipBriefRule;
+import io.github.ythibos.edi.domain.publish.DenyListName;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
@@ -50,7 +51,8 @@ record RegisteredProject(
         String validation,
         List<String> shipBriefRules,
         String storyDirectory,
-        String login) {
+        String login,
+        List<String> denyLists) {
 
     static final String VALIDATED_BY_EDI = "edi";
 
@@ -84,7 +86,8 @@ record RegisteredProject(
                 Boolean.TRUE.equals(endToEnd),
                 Objects.requireNonNullElse(shipBriefRules, List.<String>of()).stream().map(ShipBriefRule::named).toList(),
                 directoryOrNone(storyDirectory),
-                loginNamedIn(logins));
+                loginNamedIn(logins),
+                Objects.requireNonNullElse(denyLists, List.<String>of()).stream().map(DenyListName::new).distinct().toList());
     }
 
     void requireValidationByEdi() {

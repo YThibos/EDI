@@ -8,6 +8,7 @@ import java.util.stream.Stream;
 public record DenyList(List<DeniedTerm> terms) {
 
     private static final String COMMENT = "#";
+    private static final String MACHINE_WIDE = "deny-list";
 
     public DenyList {
         terms = List.copyOf(terms);
@@ -17,16 +18,24 @@ public record DenyList(List<DeniedTerm> terms) {
         return new DenyList(List.of());
     }
 
-    public static DenyList parse(String entries) {
-        List<String> lines = entries.lines().map(String::strip).toList();
-        return new DenyList(IntStream.range(0, lines.size())
-                .filter(index -> declaresATerm(lines.get(index)))
-                .mapToObj(index -> new DeniedTerm(index + 1, lines.get(index)))
-                .toList());
+    public static DenyList machineWide(String entries) {
+        return parse(MACHINE_WIDE, entries);
+    }
+
+    public static DenyList named(DenyListName name, String entries) {
+        return parse(MACHINE_WIDE + " " + name, entries);
     }
 
     public DenyList sparing(OwnNames ownNames) {
         return new DenyList(terms.stream().filter(term -> !ownNames.include(term)).toList());
+    }
+
+    public DenyList and(DenyList other) {
+        return new DenyList(Stream.concat(terms.stream(), other.terms.stream()).toList());
+    }
+
+    public boolean holdsNoTerm() {
+        return terms.isEmpty();
     }
 
     public List<PublishFinding> findIn(OutgoingChanges changes) {
@@ -35,6 +44,14 @@ public record DenyList(List<DeniedTerm> terms) {
 
     boolean appearsIn(String text) {
         return termsIn(text).findAny().isPresent();
+    }
+
+    private static DenyList parse(String list, String entries) {
+        List<String> lines = entries.lines().map(String::strip).toList();
+        return new DenyList(IntStream.range(0, lines.size())
+                .filter(index -> declaresATerm(lines.get(index)))
+                .mapToObj(index -> new DeniedTerm(list, index + 1, lines.get(index)))
+                .toList());
     }
 
     private static boolean declaresATerm(String line) {
