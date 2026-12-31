@@ -21,7 +21,8 @@ case "$subject" in
     "$work_key" | "$work_key "* | "$work_key:"*) ;;
     *) refuse commit.work-key "the subject starts with the work key $work_key." ;;
 esac
-subject_length=$(printf '%s' "$subject" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d '[:space:]')
+paragraph=$(printf '%s\n' "$message" | sed -n '/[^[:space:]]/,${/^[[:space:]]*$/q;p;}' | paste -s -d ' ' -)
+subject_length=$(printf '%s' "$paragraph" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d '[:space:]')
 if [ "$subject_length" -gt @SUBJECT_BOUND@ ]; then
     refuse commit.subject-length "the subject is $subject_length characters long, over the @SUBJECT_BOUND@ allowed; @SUBJECT_ADVICE@."
 fi

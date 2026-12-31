@@ -191,6 +191,37 @@ class PublishCheckTest {
     }
 
     @Test
+    void countsTheSubjectAsGitDoesTheFirstParagraphWithItsLinesJoinedBySpaces() throws IOException {
+        repository.branch("report")
+                .write("lamp.txt", "Brass.\n")
+                .commit("x".repeat(120) + "\n" + "y".repeat(120));
+
+        PublishVerdict verdict = check("main..report", elsewhereHome);
+
+        assertThat(verdict.findings())
+                .extracting(PublishFinding::rule, PublishFinding::reason)
+                .containsExactly(tuple(PublishRule.SUBJECT_LENGTH, "is 241 characters long, over the 200 allowed; " + SubjectLength.ADVICE));
+    }
+
+    @Test
+    void refusesAMergeCommitWhoseSubjectIsOverTheBound() throws IOException {
+        repository.run("branch", "base");
+        repository.branch("side")
+                .write("lamp.txt", "Brass.\n")
+                .commit("Fit the lamp")
+                .switchTo("main")
+                .write("horn.txt", "Tin.\n")
+                .commit("Fit the horn")
+                .run("merge", "--no-ff", "--message", "x".repeat(SubjectLength.BOUND + 1), "side");
+
+        PublishVerdict verdict = check("base..main", elsewhereHome);
+
+        assertThat(verdict.findings())
+                .extracting(PublishFinding::rule, PublishFinding::location)
+                .containsExactly(tuple(PublishRule.SUBJECT_LENGTH, "subject of commit " + shortHead()));
+    }
+
+    @Test
     void allowsASubjectAtTheBoundAndAShortSubjectWithALongBody() throws IOException {
         repository.branch("report")
                 .write("lamp.txt", "Brass.\n")

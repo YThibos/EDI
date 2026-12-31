@@ -1,8 +1,6 @@
 package io.github.ythibos.edi.domain.publish;
 
 import java.util.List;
-import java.util.Optional;
-import java.util.stream.Stream;
 
 public final class SubjectLength {
 
@@ -12,19 +10,16 @@ public final class SubjectLength {
     private SubjectLength() {
     }
 
-    public static List<PublishFinding> findIn(OutgoingChanges changes) {
-        return changes.commits().stream().flatMap(SubjectLength::findingIn).toList();
+    public static List<PublishFinding> findIn(List<OutgoingSubject> subjects) {
+        return subjects.stream().filter(SubjectLength::isOverTheBound).map(SubjectLength::findingOn).toList();
     }
 
-    private static Stream<PublishFinding> findingIn(OutgoingCommit commit) {
-        return overlongSubjectLengthOf(commit.message())
-                .map(length -> PublishFinding.onCommit(PublishRule.SUBJECT_LENGTH, "subject", commit.id(), reasonFor(length)))
-                .stream();
+    private static boolean isOverTheBound(OutgoingSubject subject) {
+        return subject.length() > BOUND;
     }
 
-    private static Optional<Integer> overlongSubjectLengthOf(String message) {
-        int length = message.lines().findFirst().map(subject -> subject.codePointCount(0, subject.length())).orElse(0);
-        return length > BOUND ? Optional.of(length) : Optional.empty();
+    private static PublishFinding findingOn(OutgoingSubject subject) {
+        return PublishFinding.onCommit(PublishRule.SUBJECT_LENGTH, "subject", subject.commitId(), reasonFor(subject.length()));
     }
 
     private static String reasonFor(int length) {

@@ -87,7 +87,7 @@ public class PublishCheck {
                         personalPathsOf(repository).findIn(changes),
                         SnapshotVersions.findIn(changes, commit -> git.reactorAt(repository, commit)),
                         ediVocabularyIn(repository, changes, vocabularyCheck),
-                        SubjectLength.findIn(changes))
+                        SubjectLength.findIn(git.outgoingSubjects(repository, work.outgoing())))
                 .hidingPathsDeniedBy(denyList, changes);
     }
 

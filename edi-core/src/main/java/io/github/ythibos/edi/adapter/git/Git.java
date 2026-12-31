@@ -26,6 +26,7 @@ import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.publish.AddedLine;
 import io.github.ythibos.edi.domain.publish.OutgoingChanges;
 import io.github.ythibos.edi.domain.publish.OutgoingCommit;
+import io.github.ythibos.edi.domain.publish.OutgoingSubject;
 import io.github.ythibos.edi.domain.publish.RevisionRange;
 import io.github.ythibos.edi.domain.validation.NewCommit;
 
@@ -300,6 +301,16 @@ public class Git {
         return new OutgoingChanges(commitIds(repository, outgoing).stream()
                 .map(id -> commit(repository, id))
                 .toList());
+    }
+
+    public List<OutgoingSubject> outgoingSubjects(Path repository, RevisionRange outgoing) {
+        List<String> arguments = new ArrayList<>(List.of("log", "--reverse", "--format=%H%x00%s"));
+        arguments.addAll(outgoing.revisions());
+        arguments.add("--");
+        return git(repository, arguments.toArray(String[]::new)).lines()
+                .map(line -> line.split(NUL, 2))
+                .map(commit -> new OutgoingSubject(commit[0], commit.length > 1 ? commit[1] : ""))
+                .toList();
     }
 
     private List<String> commitIds(Path repository, RevisionRange outgoing) {

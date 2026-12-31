@@ -71,6 +71,18 @@ class CommitMsgHookFiringsTest {
     }
 
     @Test
+    void countsTheSubjectAsGitDoesTheFirstParagraphWithItsLinesJoinedBySpaces() throws IOException, InterruptedException {
+        Path hook = StandInScripts.installed(directory.resolve("hooks/commit-msg"), CopyHooks.commitMsgHookFor(WorkKey.parse("HRN-3")));
+        Path stubs = StandInScripts.installed(directory.resolve("stubs/edi"), RECORDING_EDI).getParent();
+
+        HookRun refused = runCapturing(hook, "HRN-3 " + "x".repeat(114) + "\n" + "y".repeat(120) + "\n\nThe brass one.\n", stubs,
+                directory.resolve("edi-calls"));
+
+        assertThat(refused.exitCode()).isEqualTo(1);
+        assertThat(refused.output()).contains("the subject is 241 characters long, over the 200 allowed");
+    }
+
+    @Test
     void countsCharactersNotBytesAndPassesASubjectAtTheBoundAndAShortSubjectWithALongBody() throws IOException, InterruptedException {
         Path hook = StandInScripts.installed(directory.resolve("hooks/commit-msg"), CopyHooks.commitMsgHookFor(WorkKey.parse("HRN-3")));
         Path calls = directory.resolve("edi-calls");
