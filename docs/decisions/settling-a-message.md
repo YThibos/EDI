@@ -15,11 +15,13 @@ The core stores such a prompt as a message awaiting its source, with the prompt 
 ### When a message settles
 
 `MessagesAwaitingTheirSource` looks for the entry at every hook of the session that the table below names, and at every read of the captain's messages (`CaptainsWordEvidence`), through `WorkerRuntime.sourceRecordedOfTheMessage`.
-It reads the entries of the message's prompt id that say its words, and never orders an entry against its hook by time, since an entry's timestamp is the moment of the prompt and not of the write; only when the hook named no prompt id does it read the entries that say the words and are at most a minute older than the message.
+Claude Code writes a prompt in one of two shapes, and `TranscriptPrompt` reads both: a `user` entry that names its prompt id, or, for a message typed while a turn runs and taken into it, a `queued_command` attachment that names no prompt id and belongs to the turn of the last entry before it that does ([claude-code](../verification/claude-code.md)).
+The core reads those of the message's prompt id that say its words.
+It never orders an entry against its hook by time, since an entry's timestamp is the moment of the prompt and not of the write; only when the hook named no prompt id does it read the entries that say the words and are at most a minute older than the message.
 
 | What the transcript holds | What the message becomes |
 |---|---|
-| An entry that says a person typed it | Typed, and everything below follows |
+| An entry or attachment that says a person typed it | Typed, and everything below follows |
 | An entry of a scheduled task, alone or beside a typed one with the same words and prompt id | A scheduled task's message, for good |
 | Entries that say its words and name no origin, or another one | A message whose source the core could not tell, for good |
 | No entry that says its words | Still awaiting, and looked for again at the next hook or read |
@@ -98,6 +100,7 @@ Applying the round's own rule keeps one definition of quiet, so the settling and
 - Waiting in the `UserPromptSubmit` hook for the entry - Claude Code writes it only once the hook has returned.
 - Taking every prompt for typed until its entry says otherwise - a timer would move the presence and give the captain's word in between (EDI-526).
 - Ordering entries and prompts by time - an entry's timestamp was 50 to 300 ms earlier than the moment the core recorded the prompt, and two prompts can be closer than that.
+- Reading `user` entries only - a message typed while a turn runs would never settle, and its reply would stay unspoken.
 - Listing in code which causes of quiet a settling may override - each combination with a meeting or a silence needed a case of its own.
 - Reading the calendar at the settling - it may start a program that takes seconds in the primary's hook, while the entries held are minutes old at most.
 - Watching the transcript after the hook's answer - a second clock beside the hooks for a wait that the first tool call or the stop ends.
@@ -117,4 +120,4 @@ When Claude Code names a prompt's origin in the hook's payload, or writes the en
 
 ## How we got here
 
-- 31/12/2026: every message the captain typed listed as not typed, because its entry was looked for at its own hook only; it settles once the entry is written, and after five reviews found one more case each in what a late settling does to the presence, the cases were enumerated and one rule took the place of the exceptions (EDI-538).
+- 31/12/2026: every message the captain typed listed as not typed, because its entry was looked for at its own hook only; it settles once the entry is written, and after five reviews found one more case each in what a late settling does to the presence, the cases were enumerated and one rule took the place of the exceptions; a run with a real session then showed that a message typed while a turn runs has no entry of its own, so its attachment is read too (EDI-538).
