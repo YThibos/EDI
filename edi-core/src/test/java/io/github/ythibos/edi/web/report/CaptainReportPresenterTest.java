@@ -189,7 +189,7 @@ class CaptainReportPresenterTest {
         Board board = new Board(new BoardId(3), research.id(), "/tmp/board.html", BoardRounds.LINK, List.of(), 0, 1, FIRST_DAY, null, null);
         MergeRequestAddress request = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 14);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(new WaitingBoard(board, research, List.of())),
-                List.of(new ReadyForReview(lamp, new Delivery(lamp.id(), request, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null, null, null, FIRST_DAY, FIRST_DAY, null, false), 0)), List.of(), List.of(), List.of(), List.of(), List.of());
+                List.of(new ReadyForReview(lamp, new Delivery(lamp.id(), request, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null, null, null, FIRST_DAY, FIRST_DAY, null, false, List.of(), false), 0)), List.of(), List.of(), List.of(), List.of(), List.of());
 
         String report = rendered(snapshot(waiting, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 

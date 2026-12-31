@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
@@ -19,6 +20,7 @@ import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
+import io.github.ythibos.edi.domain.delivery.LabelChange;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
@@ -34,7 +36,9 @@ public class GitLabForge implements Forge {
 
     private static final String PASSED_PIPELINE = "success";
     private static final String FAILED_PIPELINE = "failed";
+    private static final String SKIPPED_PIPELINE = "skipped";
     private static final String CONFLICT = "conflict";
+    private static final Pattern DRAFT_MARK = Pattern.compile("^(?:\\s*(?:draft:|\\[draft]|\\(draft\\)))+\\s*", Pattern.CASE_INSENSITIVE);
     private static final Set<String> UNSETTLED_MERGE_STATUSES = Set.of("", "unchecked", "checking", "preparing", "approvals_syncing");
     private static final int REQUESTS_PER_PAGE = 100;
 
@@ -83,9 +87,12 @@ public class GitLabForge implements Forge {
     @Override
     public MergeRequestView openDraft(RegisteredForge forge, DraftProposal proposal) {
         requireTheBoundAccount(forge);
-        calls.run(ForgeCommand.GLAB_MR_CREATE, List.of("-R", forge.repository().url(), "--draft",
+        List<String> arguments = new ArrayList<>(List.of("-R", forge.repository().url(), "--draft",
                 "--source-branch", proposal.branch().toString(), "--target-branch", proposal.base().name(),
-                "--title", proposal.title(), "--description", proposal.description(), "--yes"), Map.of(), null);
+                "--title", proposal.title(), "--description", proposal.description()));
+        proposal.releaseLabel().ifPresent(label -> arguments.addAll(List.of("--label", label)));
+        arguments.add("--yes");
+        calls.run(ForgeCommand.GLAB_MR_CREATE, arguments, Map.of(), null);
         return MergeRequestView.openAmong(mergeRequestsFrom(forge, proposal.branch()))
                 .orElseThrow(() -> new ProgramFailure("glab opened no merge request from " + proposal.branch() + " on " + forge.repository() + "."));
     }
@@ -101,17 +108,20 @@ public class GitLabForge implements Forge {
     public RequestText textOf(RegisteredForge forge, MergeRequestAddress address) {
         JsonNode request = json.readTree(calls.run(ForgeCommand.GLAB_MR_VIEW,
                 List.of(String.valueOf(address.number()), "-R", forge.repository().url(), "-F", "json"), Map.of(), null));
-        return new RequestText(request.path("title").asString(""), request.path("description").asString(""));
+        return new RequestText(withoutTheDraftMark(request.path("title").asString("")), request.path("description").asString(""));
     }
 
     @Override
-    public void updateText(RegisteredForge forge, MergeRequestView open, RequestText text) {
+    public void update(RegisteredForge forge, MergeRequestView open, RequestText text, LabelChange labels) {
         requireTheBoundAccount(forge);
         List<String> arguments = new ArrayList<>(List.of(String.valueOf(open.address().number()), "-R", forge.repository().url()));
         if (open.draft()) {
             arguments.add("--draft");
         }
-        arguments.addAll(List.of("--title", text.title(), "--description", text.description(), "--yes"));
+        arguments.addAll(List.of("--title", text.title(), "--description", text.description()));
+        labels.added().forEach(label -> arguments.addAll(List.of("--label", label)));
+        labels.removed().forEach(label -> arguments.addAll(List.of("--unlabel", label)));
+        arguments.add("--yes");
         calls.run(ForgeCommand.GLAB_MR_UPDATE, arguments, Map.of(), null);
     }
 
@@ -133,6 +143,10 @@ public class GitLabForge implements Forge {
     @Override
     public Optional<String> credentialHelperFor(RegisteredForge forge) {
         return Optional.empty();
+    }
+
+    private static String withoutTheDraftMark(String title) {
+        return DRAFT_MARK.matcher(title).replaceFirst("");
     }
 
     private List<MergeRequestView> openPage(RegisteredForge forge, int number) {
@@ -161,15 +175,21 @@ public class GitLabForge implements Forge {
                 checksOn(request),
                 mergeabilityOf(request),
                 state == MergeRequestState.MERGED ? landedCommitOf(request) : null,
-                state == MergeRequestState.MERGED ? mergedAtOf(address, request) : null);
+                state == MergeRequestState.MERGED ? mergedAtOf(address, request) : null,
+                labelsOf(request));
     }
 
     private static HeadChecks checksOn(JsonNode request) {
-        String pipeline = request.path("head_pipeline").path("status").asString("");
-        if (PASSED_PIPELINE.equals(pipeline)) {
-            return HeadChecks.PASSED;
-        }
-        return FAILED_PIPELINE.equals(pipeline) ? HeadChecks.FAILED : HeadChecks.UNDECIDED;
+        return switch (request.path("head_pipeline").path("status").asString("")) {
+            case PASSED_PIPELINE -> HeadChecks.PASSED;
+            case FAILED_PIPELINE -> HeadChecks.FAILED;
+            case SKIPPED_PIPELINE -> HeadChecks.SKIPPED;
+            default -> HeadChecks.UNDECIDED;
+        };
+    }
+
+    private static List<String> labelsOf(JsonNode request) {
+        return StreamSupport.stream(request.path("labels").spliterator(), false).map(label -> label.asString("")).toList();
     }
 
     private static Mergeability mergeabilityOf(JsonNode request) {

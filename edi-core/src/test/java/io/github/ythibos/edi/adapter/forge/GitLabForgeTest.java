@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,6 +21,7 @@ import io.github.ythibos.edi.domain.delivery.DraftProposal;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
+import io.github.ythibos.edi.domain.delivery.LabelChange;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
@@ -69,7 +71,7 @@ class GitLabForgeTest {
                 .answering("mr-view", withAHeadPipeline(REQUEST.formatted("opened", "null", "null", "null"), "success"));
 
         assertThat(forge.mergeRequestsFrom(FORGE, BRANCH)).containsExactly(new MergeRequestView(new MergeRequestAddress(FORGE.repository(), 5), MergeRequestState.OPEN, true,
-                "feature/HRN-3", "main", "2222", HeadChecks.PASSED, Mergeability.UNDECIDED, null, null));
+                "feature/HRN-3", "main", "2222", HeadChecks.PASSED, Mergeability.UNDECIDED, null, null, List.of()));
         assertThat(standIns.calls()).containsExactly("mr list -R https://forge.example.org/team/harness --source-branch feature/HRN-3 --all -F json",
                 "mr view 5 -R https://forge.example.org/team/harness -F json");
     }
@@ -78,6 +80,7 @@ class GitLabForgeTest {
     void readsTheChecksOnTheHeadFromItsPipeline() throws IOException {
         assertThat(checksWithAPipeline("success")).isEqualTo(HeadChecks.PASSED);
         assertThat(checksWithAPipeline("failed")).isEqualTo(HeadChecks.FAILED);
+        assertThat(checksWithAPipeline("skipped")).isEqualTo(HeadChecks.SKIPPED);
         assertThat(checksWithAPipeline("canceled")).isEqualTo(HeadChecks.UNDECIDED);
         assertThat(checksWithAPipeline("running")).isEqualTo(HeadChecks.UNDECIDED);
 
@@ -167,17 +170,49 @@ class GitLabForgeTest {
         RequestText text = new RequestText("HRN-3 Fit the lamp", "The brass lamp.");
         standIns.answering("api-user", "{\"username\":\"someone-else\"}");
 
-        assertThatThrownBy(() -> forge.updateText(FORGE, draft, text)).isInstanceOf(Refusal.class)
+        assertThatThrownBy(() -> forge.update(FORGE, draft, text, LabelChange.NONE)).isInstanceOf(Refusal.class)
                 .hasMessageContaining("glab is logged in to forge.example.org as someone-else");
         assertThat(standIns.calls()).noneMatch(call -> call.startsWith("mr update"));
 
         standIns.answering("api-user", "{\"username\":\"example-owner\"}");
-        forge.updateText(FORGE, draft, text);
+        forge.update(FORGE, draft, text, LabelChange.NONE);
         assertThat(standIns.calls()).last().isEqualTo("mr update 5 -R https://forge.example.org/team/harness --draft --title HRN-3 Fit the lamp"
                 + " --description The brass lamp. --yes");
-        forge.updateText(FORGE, openRequest(false), text);
+        forge.update(FORGE, openRequest(false), text, LabelChange.NONE);
         assertThat(standIns.calls()).last().isEqualTo("mr update 5 -R https://forge.example.org/team/harness --title HRN-3 Fit the lamp"
                 + " --description The brass lamp. --yes");
+    }
+
+    @Test
+    void readsTheTitleOfADraftWithoutTheMarkThatHoldsItsDraftState() throws IOException {
+        for (String title : List.of("Draft: HRN-3 Fit the lamp", "[Draft] HRN-3 Fit the lamp", "(draft) Draft: HRN-3 Fit the lamp")) {
+            standIns.answering("mr-view", "{\"iid\":5,\"title\":\"" + title + "\",\"description\":\"\"}");
+
+            assertThat(forge.textOf(FORGE, new MergeRequestAddress(FORGE.repository(), 5)).title()).as(title).isEqualTo("HRN-3 Fit the lamp");
+        }
+    }
+
+    @Test
+    void readsTheLabelsOfAMergeRequest() throws IOException {
+        standIns.answering("mr-view", REQUEST.formatted("opened", "null", "null", "null").replace("\"sha\":\"2222\"",
+                "\"sha\":\"2222\",\"labels\":[\"release::patch\",\"lamps\"]"));
+
+        assertThat(forge.view(FORGE, new MergeRequestAddress(FORGE.repository(), 5)).labels()).containsExactly("release::patch", "lamps");
+    }
+
+    @Test
+    void opensADraftWithItsReleaseLabelAndChangesTheLabelsWithTheText() throws IOException {
+        standIns.answering("api-user", "{\"username\":\"example-owner\"}").answering("mr-list", "[" + REQUEST.formatted("opened", "null", "null", "null") + "]")
+                .answering("mr-view", REQUEST.formatted("opened", "null", "null", "null"));
+        DraftProposal proposal = DraftProposal.forWork(BRANCH, new BaseBranch("main"), "Fit the lamp", "The brass lamp.");
+
+        forge.openDraft(FORGE, proposal.carrying(Optional.of("release::patch")));
+        forge.update(FORGE, openRequest(false), proposal.text(), new LabelChange(List.of("release::minor"), List.of("release::patch")));
+
+        assertThat(standIns.calls()).contains("mr create -R https://forge.example.org/team/harness --draft --source-branch feature/HRN-3"
+                        + " --target-branch main --title HRN-3 Fit the lamp --description The brass lamp. --label release::patch --yes")
+                .last().isEqualTo("mr update 5 -R https://forge.example.org/team/harness --title HRN-3 Fit the lamp"
+                        + " --description The brass lamp. --label release::minor --unlabel release::patch --yes");
     }
 
     @Test
@@ -196,7 +231,7 @@ class GitLabForgeTest {
 
     private static MergeRequestView openRequest(boolean draft) {
         return new MergeRequestView(new MergeRequestAddress(FORGE.repository(), 5), MergeRequestState.OPEN, draft, "feature/HRN-3", "main", "2222",
-                HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
+                HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null, List.of());
     }
 
     @Test

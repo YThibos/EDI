@@ -87,7 +87,7 @@ class TaskTextTest {
     void showsAShipsDraftItsValidationItsCostAndItsWorkedTime() {
         MergeRequestAddress address = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 7);
         Delivery draft = Delivery.of(PresenterFixtures.lantern().id(),
-                new MergeRequestView(address, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "1111", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null), new BaseBranch("main"), AT);
+                new MergeRequestView(address, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "1111", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null, List.of()), new BaseBranch("main"), AT);
         TaskDetail detail = new TaskDetail(PresenterFixtures.lantern(), List.of(), List.of(), draft, ValidationFixtures.readingItsChecks(PresenterFixtures.lantern().id(), 1, "1111"),
                 new TaskCost(PresenterFixtures.lantern().id(), null, new TokenUsage(1, 20, 3, 4), null, AT),
                 new WorkedTime(Duration.ofMinutes(139), Duration.ofMinutes(191)), List.of(), List.of());

@@ -77,12 +77,12 @@ public class PublishCheck {
 
     private PublishVerdict verdictOn(OutgoingWork work, OutgoingChanges changes) {
         Path repository = work.repository();
-        DenyList denyList = denyList();
+        DenyList denyList = denyList().sparing(targets.ownNamesOf(repository));
         VocabularyCheck vocabularyCheck = vocabularyCheckOf(repository);
         return PublishVerdict.of(
                         vocabularyCheck,
                         gitleaks.secretsIn(repository, work.outgoing()),
-                        denyList.sparing(targets.ownNamesOf(repository)).findIn(changes),
+                        denyList.findIn(changes),
                         personalPathsOf(repository).findIn(changes),
                         SnapshotVersions.findIn(changes, commit -> git.reactorAt(repository, commit)),
                         ediVocabularyIn(repository, changes, vocabularyCheck))

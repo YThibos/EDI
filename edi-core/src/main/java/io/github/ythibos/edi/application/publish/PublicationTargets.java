@@ -3,6 +3,7 @@ package io.github.ythibos.edi.application.publish;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -20,6 +21,7 @@ import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.publish.DeniedTerm;
 import io.github.ythibos.edi.domain.publish.OutgoingChanges;
 import io.github.ythibos.edi.domain.publish.OwnNames;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -123,7 +125,8 @@ public class PublicationTargets {
     }
 
     private OwnNames ownNamesOf(ProjectEntry project) {
-        return new OwnNames(Stream.concat(forgeNamesOf(project), trackerNamesOf(project)).collect(Collectors.toSet()));
+        return new OwnNames(Stream.of(forgeNamesOf(project), trackerNamesOf(project), theHarnessWhereItIsTheProject(project)).flatMap(Function.identity())
+                .collect(Collectors.toSet()));
     }
 
     private static Stream<String> forgeNamesOf(ProjectEntry project) {
@@ -132,6 +135,10 @@ public class PublicationTargets {
 
     private Stream<String> trackerNamesOf(ProjectEntry project) {
         return project.tracker().isExternal() ? machine.tracker().identifyingNames().stream() : Stream.empty();
+    }
+
+    private static Stream<String> theHarnessWhereItIsTheProject(ProjectEntry project) {
+        return project.project().name().isEdiItself() ? Stream.of(DeniedTerm.THE_HARNESS) : Stream.empty();
     }
 
     private static Path realPathOf(Path path) {

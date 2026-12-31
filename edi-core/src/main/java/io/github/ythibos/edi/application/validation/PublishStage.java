@@ -24,6 +24,7 @@ import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
+import io.github.ythibos.edi.domain.delivery.LabelChange;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.event.Actor;
@@ -34,6 +35,7 @@ import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.publish.RevisionRange;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.AcceptanceCriteria;
+import io.github.ythibos.edi.domain.validation.PersonsRepairs;
 import io.github.ythibos.edi.domain.validation.Publication;
 import io.github.ythibos.edi.domain.validation.RequestDescription;
 import io.github.ythibos.edi.domain.validation.StageName;
@@ -107,12 +109,14 @@ public class PublishStage {
     private void publishOnTheForge(Workplace workplace, Validation validation) {
         Path clone = workplace.project().projectClone();
         RequestText text = composedFor(workplace, validation);
-        Publication composed = recorded(validation, Publication.composed(text));
+        Publication composed = recorded(validation, Publication.composed(text, releaseLabelOf(workplace)));
         publishCheck.requireACleanText(clone, text);
-        DraftProposal proposal = new DraftProposal(workplace.dispatch().branch(), validation.target(), text.title(), text.description());
+        DraftProposal proposal = new DraftProposal(workplace.dispatch().branch(), validation.target(), text.title(), text.description(),
+                composed.releaseLabel());
         publishCheck.requireACleanPush(clone, new RevisionRange(validation.outgoing()), git.pushUrlOf(clone, ORIGIN), validation.head());
         requireTheBoundAccountOf(workplace);
-        Optional<MergeRequestView> open = records.openRequestFrom(workplace);
+        Optional<OpenRequest> open = records.openRequestFrom(workplace).map(request -> asAPersonLeftIt(workplace, request, text));
+        open.ifPresent(request -> publishCheck.requireACleanText(clone, request.text()));
         git.publishHead(clone, validation.head(), proposal.branch());
         recorded(validation, composed.pushedAt(validation.head()));
         delivered(workplace, proposal, open);
@@ -142,6 +146,10 @@ public class PublishStage {
         return workplace.project().project().name().isEdiItself() ? note : DeliveryNote.withTheAdditionsInPlainWords(note);
     }
 
+    private static Optional<String> releaseLabelOf(Workplace workplace) {
+        return workplace.project().labelsForItsRelease().map(labels -> labels.chosenBy(deliveryNoteOf(workplace).orElse("")));
+    }
+
     private Publication recorded(Validation validation, Publication publication) {
         transaction.executeWithoutResult(_ -> validations.savePublication(validation.id(), publication));
         return publication;
@@ -152,24 +160,40 @@ public class PublishStage {
         forges.serving(forge).requireTheBoundAccount(forge);
     }
 
-    private void delivered(Workplace workplace, DraftProposal proposal, Optional<MergeRequestView> open) {
+    private OpenRequest asAPersonLeftIt(Workplace workplace, MergeRequestView request, RequestText composed) {
+        RegisteredForge forge = workplace.project().requireForge();
+        PersonsRepairs repairs = new PersonsRepairs(transaction.execute(_ -> validations.lastPublishedOf(workplace.task().id())));
+        return new OpenRequest(request, repairs.keptIn(composed, forges.serving(forge).textOf(forge, request.address())), repairs);
+    }
+
+    private void delivered(Workplace workplace, DraftProposal proposal, Optional<OpenRequest> open) {
         RegisteredForge forge = workplace.project().requireForge();
         Forge serving = forges.serving(forge);
-        MergeRequestView request = open.map(posted -> describedAgain(serving, forge, posted, proposal.text()))
+        MergeRequestView request = open.map(posted -> updated(workplace, serving, posted, proposal.releaseLabel()))
                 .orElseGet(() -> serving.openDraft(forge, proposal));
         TaskId task = workplace.task().id();
         DomainEvent event = open.isPresent() ? new DraftRecorded(task, request.address()) : new DraftOpened(task, request.address());
         transaction.executeWithoutResult(_ -> records.recorded(task, request, event, Actor.CORE));
     }
 
-    private static MergeRequestView describedAgain(Forge serving, RegisteredForge forge, MergeRequestView posted, RequestText text) {
-        serving.updateText(forge, posted, text);
-        return serving.view(forge, posted.address());
+    private static MergeRequestView updated(Workplace workplace, Forge serving, OpenRequest open, Optional<String> releaseLabel) {
+        RegisteredForge forge = workplace.project().requireForge();
+        serving.update(forge, open.request(), open.text(), labelChangeOn(workplace, open, releaseLabel));
+        return serving.view(forge, open.request().address());
+    }
+
+    private static LabelChange labelChangeOn(Workplace workplace, OpenRequest open, Optional<String> releaseLabel) {
+        return workplace.project().labelsForItsRelease()
+                .flatMap(labels -> releaseLabel.map(composed -> open.repairs().labelChange(labels, composed, open.request().labels())))
+                .orElse(LabelChange.NONE);
     }
 
     private void finished(Validation validation, ValidationStage published) {
         if (validation.isPublishing()) {
             finishedStages.recorded(validation.withStage(published), StageName.PUBLISH);
         }
+    }
+
+    private record OpenRequest(MergeRequestView request, RequestText text, PersonsRepairs repairs) {
     }
 }

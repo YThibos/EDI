@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +20,7 @@ import io.github.ythibos.edi.domain.delivery.DraftProposal;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
+import io.github.ythibos.edi.domain.delivery.LabelChange;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
@@ -56,11 +59,11 @@ class GitHubForgeTest {
         standIns.answering("pr-list", "[" + OPEN_DRAFT + "]");
 
         assertThat(forge.mergeRequestsFrom(FORGE, BRANCH)).containsExactly(new MergeRequestView(new MergeRequestAddress(FORGE.repository(), 7), MergeRequestState.OPEN, true,
-                "feature/HRN-3", "main", "1111111111111111111111111111111111111111", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null));
+                "feature/HRN-3", "main", "1111111111111111111111111111111111111111", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null, List.of()));
         assertThat(standIns.calls()).containsExactly(
                 "auth token --hostname github.com --user example-owner",
                 "pr list --repo github.com/example-owner/harness --head feature/HRN-3 --state all --json "
-                        + "number,url,state,isDraft,headRefName,baseRefName,headRefOid,statusCheckRollup,mergeable,mergeCommit,mergedAt");
+                        + "number,url,state,isDraft,headRefName,baseRefName,headRefOid,statusCheckRollup,mergeable,mergeCommit,mergedAt,labels");
         assertThat(standIns.tokens()).containsExactly("none", ForgeStandIns.TOKEN);
     }
 
@@ -102,6 +105,7 @@ class GitHubForgeTest {
         String passedStatus = statusContext("sonar", "SUCCESS", "2026-11-17T10:00:00Z");
 
         assertThat(checksWith("[" + success + "," + skipped + "," + passedStatus + "]")).isEqualTo(HeadChecks.PASSED);
+        assertThat(checksWith("[" + skipped + "]")).as("every check skipped").isEqualTo(HeadChecks.SKIPPED);
         assertThat(checksWith("[" + success + "," + failure + "," + inProgress + "]")).as("a failed check").isEqualTo(HeadChecks.FAILED);
         assertThat(checksWith("[" + success + "," + failedStatus + "]")).as("a failed status").isEqualTo(HeadChecks.FAILED);
         assertThat(checksWith("[" + success + "," + inProgress + "]")).as("a check still running").isEqualTo(HeadChecks.UNDECIDED);
@@ -205,11 +209,27 @@ class GitHubForgeTest {
     }
 
     @Test
+    void opensADraftWithItsReleaseLabelAndChangesTheLabelsWithTheText() throws IOException {
+        standIns.answering("pr-create", "https://github.com/example-owner/harness/pull/7\n")
+                .answering("pr-list", "[" + OPEN_DRAFT.replaceFirst("\\{", "{\"labels\":[{\"name\":\"release-patch\"}],") + "]");
+        DraftProposal proposal = DraftProposal.forWork(BRANCH, new BaseBranch("main"), "Fit the lamp", "The brass lamp.");
+
+        MergeRequestView opened = forge.openDraft(FORGE, proposal.carrying(Optional.of("release-patch")));
+        forge.update(FORGE, opened, proposal.text(), new LabelChange(List.of("release-minor"), List.of("release-patch")));
+
+        assertThat(opened.labels()).containsExactly("release-patch");
+        assertThat(standIns.calls()).contains("pr create --repo github.com/example-owner/harness --draft --base main --head feature/HRN-3"
+                        + " --title HRN-3 Fit the lamp --body-file - --label release-patch")
+                .last().isEqualTo("pr edit 7 --repo github.com/example-owner/harness --title HRN-3 Fit the lamp --body-file -"
+                        + " --add-label release-minor --remove-label release-patch");
+    }
+
+    @Test
     void updatesTheTitleAndDescriptionOfAPullRequestUnderTheBoundAccountWithItsBodyOnStandardInput() throws IOException {
         MergeRequestView open = new MergeRequestView(new MergeRequestAddress(FORGE.repository(), 7), MergeRequestState.OPEN, true, "feature/HRN-3", "main",
-                "1111111111111111111111111111111111111111", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
+                "1111111111111111111111111111111111111111", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null, List.of());
 
-        forge.updateText(FORGE, open, new RequestText("HRN-3 Fit the lamp", "The brass lamp.\nAt the bow."));
+        forge.update(FORGE, open, new RequestText("HRN-3 Fit the lamp", "The brass lamp.\nAt the bow."), LabelChange.NONE);
 
         assertThat(standIns.calls()).containsExactly("auth token --hostname github.com --user example-owner",
                 "pr edit 7 --repo github.com/example-owner/harness --title HRN-3 Fit the lamp --body-file -");

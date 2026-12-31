@@ -10,12 +10,13 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
-import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.testing.BriefFixtures;
 import io.github.ythibos.edi.testing.StepExamples;
 
@@ -158,6 +159,15 @@ class WorkerBriefsTest {
                 .doesNotContain("--intent", "Answer each gate", "mark it ready for review once", "Push early",
                         "The merge request body names the CI run");
         assertThat(briefs.briefFor(BriefFixtures.shipWithoutANativeImageWhereCi(false))).contains("marks the request ready for review once its validation passes.\n");
+    }
+
+    @Test
+    void tellsTheWorkerOfAProjectThatReleasesByLabelWhereToNameTheLabelAndWhichIsTheDefault() {
+        ReleaseLabels labels = new ReleaseLabels(List.of("release::patch", "release::minor"), "release::patch");
+
+        assertThat(briefs.briefFor(BriefFixtures.shipReleasedBy(labels))).contains("carries one of release::patch, release::minor: name the one"
+                + " this change needs on a line `Release label: <label>` of its own in your delivery note, or EDI sets release::patch.\n");
+        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).doesNotContain("Release label:");
     }
 
     @Test

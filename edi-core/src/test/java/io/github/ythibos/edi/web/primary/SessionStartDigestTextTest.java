@@ -211,7 +211,7 @@ class SessionStartDigestTextTest {
     private static MergeRequestView openRequest() {
         MergeRequestAddress address = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITLAB, "forge.example.org", "team/harness"), 5);
         return new MergeRequestView(address, MergeRequestState.OPEN, false, "feature/HRN-41", "main", "2222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED,
-                null, null);
+                null, null, List.of());
     }
 
     private static String memoryLineOf(TestHome home) {

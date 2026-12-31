@@ -721,15 +721,15 @@ class FleetSnapshotQueryTest {
 
     private static MergeRequestView requestIn(MergeRequestState state) {
         boolean merged = state == MergeRequestState.MERGED;
-        return new MergeRequestView(REQUEST, state, false, "feature/HRN-3", "main", "2222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, merged ? "3333" : null, merged ? TestHome.START : null);
+        return new MergeRequestView(REQUEST, state, false, "feature/HRN-3", "main", "2222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, merged ? "3333" : null, merged ? TestHome.START : null, List.of());
     }
 
     private static MergeRequestView stillADraft() {
-        return new MergeRequestView(REQUEST, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "2222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
+        return new MergeRequestView(REQUEST, MergeRequestState.OPEN, true, "feature/HRN-3", "main", "2222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null, List.of());
     }
 
     private static MergeRequestView withChecks(HeadChecks checks) {
-        return new MergeRequestView(REQUEST, MergeRequestState.OPEN, false, "feature/HRN-3", "main", "2222", checks, Mergeability.UNDECIDED, null, null);
+        return new MergeRequestView(REQUEST, MergeRequestState.OPEN, false, "feature/HRN-3", "main", "2222", checks, Mergeability.UNDECIDED, null, null, List.of());
     }
 
     @Test
@@ -1021,7 +1021,7 @@ class FleetSnapshotQueryTest {
 
     private static MergeRequestView firstPassDraft() {
         MergeRequestAddress draft = new MergeRequestAddress(REQUEST.repository(), 6);
-        return new MergeRequestView(draft, MergeRequestState.OPEN, true, "feature/HRN-4", "main", "4444", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null);
+        return new MergeRequestView(draft, MergeRequestState.OPEN, true, "feature/HRN-4", "main", "4444", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null, null, List.of());
     }
 
     private static PlanDraft harbourPlan() {

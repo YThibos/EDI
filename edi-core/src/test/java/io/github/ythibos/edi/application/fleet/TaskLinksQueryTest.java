@@ -66,7 +66,7 @@ class TaskLinksQueryTest {
         WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
         MergeRequestAddress request = new MergeRequestAddress(HARNESS, 13);
         home.deliveries().save(Delivery.of(lamp.id(), new MergeRequestView(request, MergeRequestState.OPEN, true, "feature/SVC-7", "main", "2222", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, null,
-                null), new BaseBranch("main"), TestHome.START));
+                null, List.of()), new BaseBranch("main"), TestHome.START));
         home.validations().save(ValidationFixtures.reviewing(lamp.id(), 1, "2222"));
 
         TaskLinks links = linksOf(lamp);
@@ -84,7 +84,7 @@ class TaskLinksQueryTest {
         WorkerFixtures.servingWorkerOn(home, lamp, CategoryId.IMPLEMENTATION);
         MergeRequestAddress request = new MergeRequestAddress(HARNESS, 13);
         home.deliveries().save(Delivery.of(lamp.id(), new MergeRequestView(request, MergeRequestState.MERGED, false, "feature/SVC-7", "main", "2222",
-                HeadChecks.PASSED, Mergeability.MERGEABLE, "3333", TestHome.START), new BaseBranch("main"), TestHome.START));
+                HeadChecks.PASSED, Mergeability.MERGEABLE, "3333", TestHome.START, List.of()), new BaseBranch("main"), TestHome.START));
 
         assertThat(linksOf(lamp).filesAsLanded()).isEqualTo("https://forge.example.org/team/harness/-/blob/3333/");
     }

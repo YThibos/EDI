@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -27,7 +28,6 @@ import io.github.ythibos.edi.application.fleet.TaskLinks;
 import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.application.fleet.WaitingOnTheCaptain;
 import io.github.ythibos.edi.application.fleet.WorkerQuestion;
-import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.board.BoardId;
 import io.github.ythibos.edi.domain.delivery.AdditionsStatement;
@@ -64,6 +64,7 @@ import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.task.Wait;
+import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.worker.BootId;
 import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
@@ -74,11 +75,12 @@ import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.domain.worker.WorkerLaunch;
 import io.github.ythibos.edi.domain.worker.WorkerWindow;
 import io.github.ythibos.edi.testing.BoardRounds;
+import io.github.ythibos.edi.testing.BriefFixtures;
 import io.github.ythibos.edi.testing.ManualClock;
 import io.github.ythibos.edi.testing.PlanFixtures;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 import io.github.ythibos.edi.web.PresenterFixtures;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.SpeechShown;
-import io.github.ythibos.edi.testing.ValidationFixtures;
 import tools.jackson.databind.json.JsonMapper;
 
 class SitrepConsolePresenterTest {
@@ -223,7 +225,7 @@ class SitrepConsolePresenterTest {
         Task lamp = ship("fit-lamp", "Fit the lamp");
         Task horn = ship("horn", "Tune the horn");
         Validation running = ValidationFixtures.readingItsChecks(lamp.id(), 1, "abc123");
-        ChangingRequest changing = new ChangingRequest(lamp, delivery(lamp), "a steer was sent", running, List.of(2));
+        ChangingRequest changing = new ChangingRequest(lamp, delivery(lamp), "a steer was sent", running, Optional.of(BriefFixtures.shipWhereCi(true).project()), List.of(2));
 
         ConsoleSitrep sitrep = presented(snapshot(NOTHING_WAITING, List.of(
                 new OngoingTask(lamp, doneOn(lamp), running, delivery(lamp), null), new OngoingTask(horn, doneOn(horn), null, null, null)),
@@ -280,7 +282,7 @@ class SitrepConsolePresenterTest {
         Instant stoppedAt = NOW.minus(Duration.ofMinutes(15));
         Validation reviewing = ValidationFixtures.reviewing(horn.id(), 1, "abc123");
         Delivery stacked = new Delivery(bell.id(), DRAFT, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null,
-                "feature/EDI-7", null, NOW, NOW, null, false);
+                "feature/EDI-7", null, NOW, NOW, null, false, List.of(), false);
 
         ConsoleSitrep sitrep = presented(snapshot(stoppedOnAnErrorAt(stoppedAt, horn, bell), List.of(
                 new OngoingTask(horn, stoppedOnAnError(horn, stoppedAt), reviewing, null, null),
@@ -540,7 +542,7 @@ class SitrepConsolePresenterTest {
     }
 
     private static Delivery delivery(Task task) {
-        return new Delivery(task.id(), DRAFT, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null, null, null, NOW, NOW, null, false);
+        return new Delivery(task.id(), DRAFT, true, "abc123", HeadChecks.UNDECIDED, Mergeability.UNDECIDED, MergeRequestState.OPEN, null, null, null, NOW, NOW, null, false, List.of(), false);
     }
 
     private static LandedTask landed(String id) {
