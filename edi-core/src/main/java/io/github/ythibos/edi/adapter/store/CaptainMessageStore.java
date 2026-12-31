@@ -23,6 +23,7 @@ public class CaptainMessageStore {
     private static final String TYPED = "typed";
     private static final String DIALOG_ANSWER = "dialog-answer";
     private static final String SCHEDULED = NotTypedReason.SCHEDULED_TASK.stored();
+    private static final String UNPLACED = NotTypedReason.UNKNOWN_SOURCE.stored();
 
     private final JdbcClient store;
 
@@ -43,16 +44,41 @@ public class CaptainMessageStore {
     }
 
     public NotTypedMessage recordNotTyped(UUID session, String text, NotTypedReason reason, Instant receivedAt) {
-        NotTypedMessage message = new NotTypedMessage(session, nextNumberIn(session), text, reason, receivedAt);
-        store.sql("insert into captain_message (session_id, number, kind, text, sent_at, told_at, checked_against_transcript)"
-                        + " values (:session, :number, :kind, :text, :sent, :sent, 1)")
+        return recordNotTyped(session, text, reason, receivedAt, true);
+    }
+
+    public NotTypedMessage recordAwaitingItsSource(UUID session, String text, Instant receivedAt) {
+        return recordNotTyped(session, text, NotTypedReason.UNKNOWN_SOURCE, receivedAt, false);
+    }
+
+    public List<NotTypedMessage> awaitingTheirSource(UUID session) {
+        return store.sql("select session_id, number, kind, text, question, chosen, notes, sent_at from captain_message"
+                        + " where session_id = :session and kind = :kind and checked_against_transcript = 0 order by number")
                 .param("session", session.toString())
-                .param("number", message.number())
-                .param("kind", reason.stored())
-                .param("text", message.text())
-                .param("sent", Columns.text(receivedAt))
-                .update();
-        return message;
+                .param("kind", UNPLACED)
+                .query((row, _) -> (NotTypedMessage) message(row))
+                .list();
+    }
+
+    public boolean holdsMessagesAwaitingTheirSource(UUID session) {
+        return store.sql("select count(*) from captain_message where session_id = :session and kind = :kind and checked_against_transcript = 0")
+                .param("session", session.toString())
+                .param("kind", UNPLACED)
+                .query(Integer.class)
+                .single() > 0;
+    }
+
+    public TypedMessage settledAsTyped(NotTypedMessage awaiting) {
+        settled(awaiting, TYPED);
+        return new TypedMessage(awaiting.session(), awaiting.number(), awaiting.text(), awaiting.sentAt());
+    }
+
+    public void settledAsScheduled(NotTypedMessage awaiting) {
+        settled(awaiting, SCHEDULED);
+    }
+
+    public void settledAsUnplaced(NotTypedMessage awaiting) {
+        settled(awaiting, UNPLACED);
     }
 
     public List<NotTypedMessage> disownedAsScheduled(UUID session, List<String> scheduledTexts) {
@@ -123,6 +149,28 @@ public class CaptainMessageStore {
                 .param("kind", TYPED)
                 .query((row, _) -> row.getInt(1))
                 .single();
+    }
+
+    private NotTypedMessage recordNotTyped(UUID session, String text, NotTypedReason reason, Instant receivedAt, boolean placed) {
+        NotTypedMessage message = new NotTypedMessage(session, nextNumberIn(session), text, reason, receivedAt);
+        store.sql("insert into captain_message (session_id, number, kind, text, sent_at, told_at, checked_against_transcript)"
+                        + " values (:session, :number, :kind, :text, :sent, :sent, :placed)")
+                .param("session", session.toString())
+                .param("number", message.number())
+                .param("kind", reason.stored())
+                .param("text", message.text())
+                .param("sent", Columns.text(receivedAt))
+                .param("placed", placed ? 1 : 0)
+                .update();
+        return message;
+    }
+
+    private void settled(NotTypedMessage awaiting, String kind) {
+        store.sql("update captain_message set kind = :kind, checked_against_transcript = 1 where session_id = :session and number = :number")
+                .param("kind", kind)
+                .param("session", awaiting.session().toString())
+                .param("number", awaiting.number())
+                .update();
     }
 
     private void checked(UUID session) {

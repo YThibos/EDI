@@ -4,6 +4,7 @@ import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.http.MediaType;
@@ -28,9 +29,11 @@ import io.github.ythibos.edi.application.worker.HookAnswer;
 import io.github.ythibos.edi.application.worker.ToolCall;
 import io.github.ythibos.edi.application.worker.WorkerHooks;
 import io.github.ythibos.edi.domain.authority.CallingSession;
+import io.github.ythibos.edi.domain.authority.TypedMessage;
 import io.github.ythibos.edi.domain.primary.LaunchOrigin;
 import io.github.ythibos.edi.domain.primary.Prompt;
 import io.github.ythibos.edi.domain.primary.PromptId;
+import io.github.ythibos.edi.domain.primary.RecordedSource;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.SessionStart;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
@@ -139,6 +142,7 @@ class HookController {
     }
 
     private ResponseEntity<String> primaryHook(HookEvent hook, JsonNode payload, PrimaryCall call) {
+        messagesSettledBefore(hook, payload, call.request());
         return switch (hook) {
             case SESSION_START -> sessionStarted(sessionIn(payload), projectDirectoryOf(call.projectDirectory(), payload), call.claudePid(), sourceOf(payload),
                     call.origin(), call.console());
@@ -151,6 +155,17 @@ class HookController {
             case NOTIFICATION -> rendered(primaryHooks.notified(sessionIn(payload), textIn(payload, "notification_type")));
             case SESSION_END -> rendered(primaryHooks.sessionEnded(sessionIn(payload)));
         };
+    }
+
+    private void messagesSettledBefore(HookEvent hook, JsonNode payload, HttpServletRequest request) {
+        UUID session = optionalSessionIn(payload);
+        if (session == null || hook != HookEvent.PRE_TOOL_USE && hook != HookEvent.STOP) {
+            return;
+        }
+        List<TypedMessage> typed = primaryHooks.messagesSettled(session, textIn(payload, "transcript_path"));
+        if (!typed.isEmpty()) {
+            afterTheAnswer.hand(request, () -> typed.forEach(message -> replies.messageArrived(new Prompt(message.text(), RecordedSource.TYPED_BY_A_PERSON))));
+        }
     }
 
     private ResponseEntity<String> sessionStarted(UUID session, Path projectDirectory, Long claudePid, SessionSource source, LaunchOrigin origin,

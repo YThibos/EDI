@@ -174,6 +174,11 @@ public class TmuxClaudeRuntime implements WorkerRuntime {
     }
 
     @Override
+    public RecordedSource sourceRecordedOfTheMessageSentAt(String transcript, String text, Instant sentAt) {
+        return transcript == null ? RecordedSource.NOT_RECORDED : transcripts.sourceRecordedOfTheMessageSentAt(Path.of(transcript), text, sentAt);
+    }
+
+    @Override
     public Optional<List<String>> scheduledPromptsIn(String transcript) {
         return transcript == null ? Optional.empty() : transcripts.scheduledPrompts(Path.of(transcript));
     }

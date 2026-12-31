@@ -24,6 +24,7 @@ import io.github.ythibos.edi.application.wake.WakeStreams;
 import io.github.ythibos.edi.application.worker.HookAnswer;
 import io.github.ythibos.edi.domain.authority.AnsweredQuestion;
 import io.github.ythibos.edi.domain.authority.NotTypedReason;
+import io.github.ythibos.edi.domain.authority.TypedMessage;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.PrimarySession;
 import io.github.ythibos.edi.domain.primary.Prompt;
@@ -51,6 +52,7 @@ public class PrimaryHooks {
     private final PrimarySessions roles;
     private final CaptainMessageStore captainMessages;
     private final DisownedMessages disowned;
+    private final MessagesAwaitingTheirSource awaiting;
     private final ChangePresence presence;
     private final TaskStore tasks;
     private final ProcessTable processes;
@@ -64,7 +66,8 @@ public class PrimaryHooks {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public PrimaryHooks(PrimarySessionStore sessions, PrimarySessions roles, CaptainMessageStore captainMessages, DisownedMessages disowned, ChangePresence presence, TaskStore tasks,
+    public PrimaryHooks(PrimarySessionStore sessions, PrimarySessions roles, CaptainMessageStore captainMessages, DisownedMessages disowned, MessagesAwaitingTheirSource awaiting,
+            ChangePresence presence, TaskStore tasks,
             ProcessTable processes, WakeStreams streams, WakeStore wakes, WorkerRuntime runtime, FiredRules firedRules,
             UndeliveredAnswersQuery undeliveredAnswers, OvertakenDecisions overtaken, RecordTheCaptainsLook captainsLook, Clock clock,
             TransactionTemplate transaction) {
@@ -72,6 +75,7 @@ public class PrimaryHooks {
         this.roles = roles;
         this.captainMessages = captainMessages;
         this.disowned = disowned;
+        this.awaiting = awaiting;
         this.presence = presence;
         this.tasks = tasks;
         this.processes = processes;
@@ -93,6 +97,7 @@ public class PrimaryHooks {
     }
 
     public Prompt promptSubmitted(UUID id, PromptId promptId, String text, String transcript) {
+        awaiting.settledForGoodIn(id, transcript);
         disowned.timerMessagesRecordedAsTypedIn(id, transcript);
         Prompt prompt = new Prompt(text, runtime.sourceRecordedOf(transcript, promptId, text));
         transaction.executeWithoutResult(_ -> {
@@ -102,6 +107,10 @@ public class PrimaryHooks {
             recorded(session, prompt, now);
         });
         return prompt;
+    }
+
+    public List<TypedMessage> messagesSettled(UUID id, String transcript) {
+        return awaiting.settledIn(id, transcript);
     }
 
     public HookAnswer dialogAnswered(UUID id, List<AnsweredQuestion> answers) {
@@ -182,9 +191,17 @@ public class PrimaryHooks {
         switch (prompt.origin()) {
             case CAPTAIN -> captainTyped(session, prompt, at);
             case SCHEDULED_TASK -> notTyped(session, prompt, NotTypedReason.SCHEDULED_TASK, at);
-            case UNKNOWN_SOURCE -> notTyped(session, prompt, NotTypedReason.UNKNOWN_SOURCE, at);
+            case UNKNOWN_SOURCE -> unplaced(session, prompt, at);
             default -> {
             }
+        }
+    }
+
+    private void unplaced(PrimarySession session, Prompt prompt, Instant at) {
+        if (prompt.awaitsItsSource()) {
+            captainMessages.recordAwaitingItsSource(session.id(), prompt.text(), at);
+        } else {
+            notTyped(session, prompt, NotTypedReason.UNKNOWN_SOURCE, at);
         }
     }
 

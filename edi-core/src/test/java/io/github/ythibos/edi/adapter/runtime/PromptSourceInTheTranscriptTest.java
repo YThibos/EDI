@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.time.Instant;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -77,12 +79,40 @@ class PromptSourceInTheTranscriptTest {
     }
 
     @Test
-    void readsAPromptThatIsNotInTheTranscriptNorATranscriptThatIsNotThereAsNotRecorded() throws IOException {
+    void readsAPromptThatIsNotInTheTranscriptNorATranscriptThatIsNotThereAsNotYetWritten() throws IOException {
         Path transcript = recording(entry("p1", WORDS, TYPED));
 
-        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p2"), "Something else.")).isEqualTo(RecordedSource.NOT_RECORDED);
-        assertThat(transcripts.sourceRecorded(directory.resolve("absent.jsonl"), new PromptId("p1"), WORDS)).isEqualTo(RecordedSource.NOT_RECORDED);
-        assertThat(transcripts.sourceRecorded(recording("not json at all"), new PromptId("p1"), WORDS)).isEqualTo(RecordedSource.NOT_RECORDED);
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p2"), "Something else.")).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
+        assertThat(transcripts.sourceRecorded(directory.resolve("absent.jsonl"), new PromptId("p1"), WORDS)).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
+        assertThat(transcripts.sourceRecorded(recording("not json at all"), new PromptId("p1"), WORDS)).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
+    }
+
+    @Test
+    void readsThePromptOfAHookThatRunsBeforeClaudeCodeWritesItsEntryAsNotYetWrittenAndThenAsTyped() throws IOException {
+        String earlierTurn = String.join("\n", entry("p0", "Fit the lamp.", TYPED), assistantToolUse("t1"), toolResult("p0", "t1"), assistantText());
+        Path transcript = recording(earlierTurn);
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), WORDS)).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
+
+        Files.writeString(transcript, entry("p1", WORDS, TYPED) + "\n" + hookAttachment() + "\n", StandardOpenOption.APPEND);
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), WORDS)).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
+    }
+
+    @Test
+    void readsATypedPromptAsTypedWhateverToolResultsAndAttachmentsFollowItUnderTheSamePromptId() throws IOException {
+        Path transcript = recording(entry("p1", WORDS, TYPED), hookAttachment(), assistantToolUse("t1"), toolResult("p1", "t1"), assistantToolUse("t2"),
+                toolResult("p1", "t2"), entry("p1", "Stop hook feedback: carry on.", "\"isMeta\":true"), assistantText());
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), WORDS)).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
+        assertThat(transcripts.sourceRecorded(transcript, PromptId.UNNAMED, WORDS)).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
+    }
+
+    @Test
+    void readsATimersPromptAsScheduledWhateverToolResultsFollowIt() throws IOException {
+        Path transcript = recording(entry("p1", WORDS, SCHEDULED), assistantToolUse("t1"), toolResult("p1", "t1"), assistantText());
+
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), WORDS)).isEqualTo(RecordedSource.SCHEDULED_TASK);
     }
 
     @Test
@@ -113,7 +143,7 @@ class PromptSourceInTheTranscriptTest {
         Path transcript = recording(entry("p1", WORDS, TYPED), entry("p2", WORDS, SCHEDULED));
 
         assertThat(transcripts.sourceRecorded(transcript, PromptId.UNNAMED, WORDS)).isEqualTo(RecordedSource.SCHEDULED_TASK);
-        assertThat(transcripts.sourceRecorded(transcript, PromptId.UNNAMED, "Never said.")).isEqualTo(RecordedSource.NOT_RECORDED);
+        assertThat(transcripts.sourceRecorded(transcript, PromptId.UNNAMED, "Never said.")).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
     }
 
     @Test
@@ -132,10 +162,10 @@ class PromptSourceInTheTranscriptTest {
     }
 
     @Test
-    void readsAPromptWhoseWordsNoEntryOfItsIdHoldsAsNotRecordedWhateverElseTheTurnHolds() throws IOException {
+    void readsAPromptWhoseWordsNoEntryOfItsIdHoldsAsNotYetWrittenWhateverElseTheTurnHolds() throws IOException {
         Path transcript = recording(entry("p1", "Fit the lamp.", TYPED), entry("p1", "Stop hook feedback: carry on.", "\"isMeta\":true"));
 
-        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), "Check the build.")).isEqualTo(RecordedSource.NOT_RECORDED);
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), "Check the build.")).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
     }
 
     @Test
@@ -144,7 +174,7 @@ class PromptSourceInTheTranscriptTest {
         Path transcript = recording(entry("p1", command, "\"turnOrigin\":\"human\",\"origin\":{\"kind\":\"human\"}"));
 
         assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), "/speech on")).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
-        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), "/speech off")).isEqualTo(RecordedSource.NOT_RECORDED);
+        assertThat(transcripts.sourceRecorded(transcript, new PromptId("p1"), "/speech off")).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
     }
 
     @Test
@@ -156,12 +186,75 @@ class PromptSourceInTheTranscriptTest {
     }
 
     @Test
+    void readsTheSourceOfAMessageByItsWordsAndTheMomentItWasSentWhenTheHookNamedNoPromptEntry() throws IOException {
+        Instant sentAt = Instant.parse("2026-12-31T09:50:00Z");
+        Path transcript = recording(
+                timed("2026-12-31T08:00:00.000Z", entry("p0", WORDS, TYPED)),
+                timed("2026-12-31T09:50:00.200Z", entry("p1", "Fit the lamp.", TYPED)),
+                timed("2026-12-31T09:49:59.800Z", entry("p2", "Check the build.", SCHEDULED)));
+
+        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(transcript, "Fit the lamp.", sentAt)).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
+        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(transcript, "Check the build.", sentAt)).isEqualTo(RecordedSource.SCHEDULED_TASK);
+    }
+
+    @Test
+    void neverReadsTheSourceOfAMessageFromAnEarlierEntryThatSaysTheSameWords() throws IOException {
+        Instant sentAt = Instant.parse("2026-12-31T09:50:00Z");
+        Path transcript = recording(timed("2026-12-31T08:00:00.000Z", entry("p0", WORDS, TYPED)), assistantText());
+
+        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(transcript, WORDS, sentAt)).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
+
+        Files.writeString(transcript, timed("2026-12-31T09:50:00.100Z", entry("p1", WORDS, SCHEDULED)) + "\n", StandardOpenOption.APPEND);
+
+        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(transcript, WORDS, sentAt)).isEqualTo(RecordedSource.SCHEDULED_TASK);
+    }
+
+    @Test
+    void takesTheMoreDoubtfulSourceWhenTwoEntriesWrittenSinceSayTheSameWords() throws IOException {
+        Instant sentAt = Instant.parse("2026-12-31T09:50:00Z");
+        Path transcript = recording(timed("2026-12-31T09:50:00.100Z", entry("p1", WORDS, TYPED)), timed("2026-12-31T09:50:01.100Z", entry("p2", WORDS, SCHEDULED)));
+
+        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(transcript, WORDS, sentAt)).isEqualTo(RecordedSource.SCHEDULED_TASK);
+    }
+
+    @Test
+    void readsAnEntryNamingNoOriginAsNotRecordedAndAMissingOrUnreadableTranscriptAsNotYetWritten() throws IOException {
+        Instant sentAt = Instant.parse("2026-12-31T09:50:00Z");
+
+        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(recording(timed("2026-12-31T09:50:00.100Z", entry("p1", WORDS, "\"version\":\"2.1.358\""))), WORDS, sentAt))
+                .isEqualTo(RecordedSource.NOT_RECORDED);
+        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(directory.resolve("absent.jsonl"), WORDS, sentAt)).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
+        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(recording("not json at all"), WORDS, sentAt)).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
+    }
+
+    @Test
     void listsEveryDistinctPromptATimerSubmittedAndNoOtherPrompt() throws IOException {
         Path transcript = recording(entry("p1", "Fit the lamp.", TYPED), entry("p2", "Check the build.", SCHEDULED), entry("p3", "Check the build.", SCHEDULED),
                 entry("p4", "Drop fit-lamp.", SCHEDULED));
 
         assertThat(transcripts.scheduledPrompts(transcript)).hasValue(List.of("Check the build.", "Drop fit-lamp."));
         assertThat(transcripts.scheduledPrompts(directory.resolve("absent.jsonl"))).isEmpty();
+    }
+
+    private static String timed(String timestamp, String entry) {
+        return entry.replaceFirst("^\\{", "{\"timestamp\":\"" + timestamp + "\",");
+    }
+
+    private static String assistantToolUse(String toolUse) {
+        return "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"tool_use\",\"id\":\"" + toolUse + "\",\"name\":\"Bash\",\"input\":{}}]}}";
+    }
+
+    private static String assistantText() {
+        return "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Done.\"}]}}";
+    }
+
+    private static String toolResult(String promptId, String toolUse) {
+        return "{\"type\":\"user\",\"promptId\":\"" + promptId + "\",\"sourceToolAssistantUUID\":\"a1\",\"toolUseResult\":{\"stdout\":\"ok\"},"
+                + "\"message\":{\"role\":\"user\",\"content\":[{\"type\":\"tool_result\",\"tool_use_id\":\"" + toolUse + "\",\"content\":\"ok\"}]}}";
+    }
+
+    private static String hookAttachment() {
+        return "{\"type\":\"attachment\",\"attachment\":{\"type\":\"hook_additional_context\",\"hookEvent\":\"UserPromptSubmit\",\"content\":[\"Note.\"]}}";
     }
 
     private static String entry(String promptId, String text, String origin) {

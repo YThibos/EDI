@@ -19,6 +19,10 @@ public record PrimaryTurn(PromptId promptId, Instant startedAt, boolean typedByT
         return new PrimaryTurn(promptId, at, typedByTheCaptain, 0, null);
     }
 
+    public PrimaryTurn typedAfterwards() {
+        return new PrimaryTurn(promptId, startedAt, true, stopsBlocked, answer);
+    }
+
     public boolean runsOn(PromptId id) {
         return promptId.namesTheSameTurnAs(id);
     }

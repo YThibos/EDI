@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.DateTimeException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
@@ -44,6 +45,8 @@ final class ClaudeTranscript {
     private static final String SCHEDULED_ORIGIN = "scheduled";
     private static final Set<String> TYPED_SOURCES = Set.of("typed", "queued");
     private static final String HUMAN = "human";
+    private static final String USER_RECORD = "\"type\":\"user\"";
+    private static final Duration ENTRY_MADE_BEFORE_ITS_HOOK_ARRIVED = Duration.ofMinutes(1);
     private static final Pattern COMMAND_NAME = Pattern.compile("<command-name>\\s*([^<\\s]+)\\s*</command-name>");
     private static final Pattern COMMAND_ARGUMENTS = Pattern.compile("<command-args>(.*?)</command-args>", Pattern.DOTALL);
 
@@ -103,7 +106,16 @@ final class ClaudeTranscript {
 
     RecordedSource sourceRecorded(Path transcript, PromptId prompt, String text) {
         List<JsonNode> entries = prompt.isNamed() ? entriesNamed(transcript, prompt, text) : latestSayingTheSame(promptEntriesIn(tailOf(transcript)), text);
-        return entries.stream().map(ClaudeTranscript::sourceOf).reduce(RecordedSource::orTheMoreDoubtful).orElse(RecordedSource.NOT_RECORDED);
+        return entries.stream().map(ClaudeTranscript::sourceOf).reduce(RecordedSource::orTheMoreDoubtful).orElse(RecordedSource.NOT_YET_WRITTEN);
+    }
+
+    RecordedSource sourceRecordedOfTheMessageSentAt(Path transcript, String text, Instant sentAt) {
+        return entriesWrittenSince(transcript, sentAt.minus(ENTRY_MADE_BEFORE_ITS_HOOK_ARRIVED))
+                .stream()
+                .filter(entry -> says(entry, text))
+                .map(ClaudeTranscript::sourceOf)
+                .reduce(RecordedSource::orTheMoreDoubtful)
+                .orElse(RecordedSource.NOT_YET_WRITTEN);
     }
 
     Optional<List<String>> scheduledPrompts(Path transcript) {
@@ -128,6 +140,14 @@ final class ClaudeTranscript {
                     .filter(entry -> prompt.value().equals(entry.path("promptId").asString("")))
                     .filter(entry -> says(entry, text))
                     .toList();
+        } catch (IOException | UncheckedIOException unreadable) {
+            return List.of();
+        }
+    }
+
+    private List<JsonNode> entriesWrittenSince(Path transcript, Instant earliest) {
+        try (Stream<String> lines = Files.lines(transcript, StandardCharsets.UTF_8)) {
+            return promptEntriesIn(lines.filter(line -> line.contains(USER_RECORD))).stream().filter(entry -> writtenAtOrAfter(entry, earliest)).toList();
         } catch (IOException | UncheckedIOException unreadable) {
             return List.of();
         }

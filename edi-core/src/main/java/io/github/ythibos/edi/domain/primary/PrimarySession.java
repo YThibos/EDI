@@ -45,6 +45,11 @@ public record PrimarySession(
                 prompt.isTypedByTheCaptain() ? at : typedAt, notification, notifiedAt, limit, limitReachedAt, endedAt, null);
     }
 
+    public PrimarySession typedAfterwards(Instant at) {
+        return new PrimarySession(id, startedAt, process, claimedAt, turn == null ? null : turn.typedAfterwards(), typedAt == null || at.isAfter(typedAt) ? at : typedAt,
+                notification, notifiedAt, limit, limitReachedAt, endedAt, sitrepOpenedAt);
+    }
+
     public PrimarySession movedToTheTurnOf(PromptId promptId, Instant at) {
         return turn != null && turn.isNotTheTurnOf(promptId) ? withTurn(PrimaryTurn.startedBy(promptId, false, at)) : this;
     }

@@ -53,6 +53,7 @@ class PromptOriginTest {
     private static final String ORDER = "Drop fit-lamp.";
     private static final String FOREIGN_REPLY = "The lamp is lit, said the foreign prompt.";
     private static final String TYPED_REPLY = "The lamp is lit.";
+    private static final String TRANSCRIPT = "/claude/session.jsonl";
 
     @TempDir
     private Path directory;
@@ -185,6 +186,48 @@ class PromptOriginTest {
     }
 
     @Test
+    void countsAMessageWhoseEntryWasNotWrittenWhenItsHookRanAsTypedAtTheFirstToolCallOfItsTurn() throws Exception {
+        home.changePresence().quiet();
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
+        assertThat(home.captainMessages().sentIn(STANDBY).lastTyped()).isEmpty();
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        beforeAToolCall(STANDBY);
+
+        assertThat(home.captainMessages().sentIn(STANDBY).lastTyped()).hasValueSatisfying(message -> assertThat(message.text()).isEqualTo(ORDER));
+        assertThat(home.presenceQuery().current().isPresent()).isTrue();
+        assertThat(home.primarySessions().holder()).hasValueSatisfying(holder -> assertThat(holder.id()).isEqualTo(STANDBY));
+        assertThat(speech.stops()).isEqualTo(1);
+    }
+
+    @Test
+    void countsAMessageWhoseEntryWasNotWrittenWhenItsHookRanAsTypedAtTheStopOfATurnThatRanNoTool() throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, HOLDER, ORDER);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        stop(HOLDER, TYPED_REPLY);
+
+        assertThat(home.captainMessages().sentIn(HOLDER).lastTyped()).hasValueSatisfying(message -> assertThat(message.text()).isEqualTo(ORDER));
+        speech.awaitSpoken(1);
+        assertThat(speech.spoken()).containsExactly(TYPED_REPLY);
+    }
+
+    @Test
+    void keepsAMessageATimerSubmittedNotTypedAtTheFirstToolCallAndReadsNoReplyToItAloud() throws Exception {
+        home.changePresence().quiet();
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.SCHEDULED_TASK);
+
+        beforeAToolCall(STANDBY);
+        stop(STANDBY, FOREIGN_REPLY);
+
+        assertThat(home.captainMessages().sentIn(STANDBY).messages()).singleElement().isInstanceOf(NotTypedMessage.class);
+        assertThat(home.presenceQuery().current().isPresent()).isFalse();
+        assertThat(speech.stops()).isZero();
+        assertThat(speech.spoken()).isEmpty();
+    }
+
+    @Test
     void keepsATimerWhoseTextEqualsAnEarlierTypedMessageApartFromIt() throws Exception {
         submit(HOLDER, ORDER);
 
@@ -252,8 +295,16 @@ class PromptOriginTest {
         afterTheAnswer.afterCompletion(request, new MockHttpServletResponse(), controller, null);
     }
 
+    private void beforeAToolCall(UUID session) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/hooks/pre-tool-use");
+        String toolCall = new JsonMapper().writeValueAsString(Map.of("session_id", session.toString(), "transcript_path", TRANSCRIPT, "tool_name", "Read",
+                "tool_input", Map.of("file_path", "/etc/hostname")));
+        controller.hook("pre-tool-use", new JsonMapper().readTree(toolCall), new Caller.Primary(session), null, null, null, request);
+        afterTheAnswer.afterCompletion(request, new MockHttpServletResponse(), controller, null);
+    }
+
     private static String payload(UUID session, String field, String text) {
-        return new JsonMapper().writeValueAsString(Map.of("session_id", session.toString(), field, text));
+        return new JsonMapper().writeValueAsString(Map.of("session_id", session.toString(), "transcript_path", TRANSCRIPT, field, text));
     }
 
     private static final class Witness implements Speech {
