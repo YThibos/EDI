@@ -85,6 +85,7 @@ import io.github.ythibos.edi.web.console.ConsoleSitrep.Slice;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.SpeechShown;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.StandingStill;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Step;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.UpdateLine;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.StepCheckShown;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.WaitsOnShown;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Question;
@@ -93,6 +94,7 @@ import io.github.ythibos.edi.web.speech.SpeechWords;
 import io.github.ythibos.edi.web.text.BoardWords;
 import io.github.ythibos.edi.web.text.WaitingWords;
 import io.github.ythibos.edi.web.text.Words;
+import io.github.ythibos.edi.web.update.UpdateWords;
 
 @Component
 public class SitrepConsolePresenter {
@@ -139,6 +141,7 @@ public class SitrepConsolePresenter {
                 fleet.waiting().tickets().stream().map(waiting -> ticket(waiting, links)).toList(),
                 fleet.waiting().quietTickets().stream().map(waiting -> ticket(waiting, links)).toList(),
                 fleet.stepsCheckedForTheCaptain(),
+                updateOf(fleet),
                 fleet.waiting().workerQuestions().stream().map(SitrepConsolePresenter::workerQuestion).toList(),
                 fleet.atWork().stream().map(ongoing -> ongoing(ongoing, fleet)).toList(),
                 fleet.plansAtWork().stream().map(standings -> ongoingPlan(standings, fleet)).toList(),
@@ -156,6 +159,10 @@ public class SitrepConsolePresenter {
     public List<CheckedStep> checkedForYou(List<StepCheckedForTheCaptain> checked, Function<Collection<Task>, Map<TaskId, TaskLinks>> linksOf) {
         Map<TaskId, TaskLinks> links = linksOf.apply(checked.stream().map(StepCheckedForTheCaptain::task).distinct().toList());
         return checked.stream().map(ticked -> checkedStep(ticked, links)).toList();
+    }
+
+    private static UpdateLine updateOf(FleetSnapshot fleet) {
+        return fleet.update().isWorthIt() ? new UpdateLine(UpdateWords.headline(fleet.update()), fleet.update().titles()) : null;
     }
 
     private static List<TaskId> reviewedTasks(FleetSnapshot fleet) {

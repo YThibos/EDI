@@ -238,6 +238,8 @@ import io.github.ythibos.edi.application.task.TaskStages;
 import io.github.ythibos.edi.application.task.WeekOfWork;
 import io.github.ythibos.edi.application.task.WorkedTimes;
 import io.github.ythibos.edi.application.ticket.TicketsQuery;
+import io.github.ythibos.edi.application.update.InstalledBuild;
+import io.github.ythibos.edi.application.update.UpdateWorthQuery;
 import io.github.ythibos.edi.application.tracker.BookWorkedTime;
 import io.github.ythibos.edi.application.tracker.FollowTickets;
 import io.github.ythibos.edi.application.tracker.PushStory;
@@ -334,6 +336,7 @@ public final class TestHome {
     private final ConsoleHandOffs consoleHandOffs;
     private final ExternalPrograms programs = new ExternalPrograms();
     private final Git git = new Git(programs);
+    private InstalledBuild installedBuild;
     private final WorkersCopies workersCopies = new WorkersCopies(git);
     private ProjectBuild build = new ProjectBuild(programs);
     private final ProcessTable processes = new ProcessTable();
@@ -712,7 +715,22 @@ public final class TestHome {
 
     public FleetSnapshotQuery fleetSnapshot() {
         return new FleetSnapshotQuery(tasks, decisions, workers, runsOfRecord(), deliveries, inbox, boards, events, deliveryNotes(), stepsAfterLanding(), planQuery(),
-                ticketsQuery(), registry(), clock, transaction);
+                ticketsQuery(), registry(), updateWorthQuery(), clock, transaction);
+    }
+
+    public Path checkout() {
+        return home.root().resolve("checkout");
+    }
+
+    public InstalledBuild installedBuild() {
+        if (installedBuild == null) {
+            installedBuild = new InstalledBuild(home, checkout(), git);
+        }
+        return installedBuild;
+    }
+
+    public UpdateWorthQuery updateWorthQuery() {
+        return new UpdateWorthQuery(installedBuild(), deliveries, tasks);
     }
 
     public ForkMigrationPlanner forkMigrationPlanner() {
@@ -1042,7 +1060,7 @@ public final class TestHome {
     }
 
     public StepsAfterLanding stepsAfterLanding() {
-        return new StepsAfterLanding(events, deliveryNotes(), tasks, ticketsQuery(), clock, transaction);
+        return new StepsAfterLanding(events, deliveryNotes(), tasks, ticketsQuery(), updateWorthQuery(), clock, transaction);
     }
 
     public TicketsQuery ticketsQuery() {
@@ -1352,7 +1370,7 @@ public final class TestHome {
     }
 
     public SessionStartDigestQuery sessionStartDigest() {
-        return new SessionStartDigestQuery(new CheckTheSessionAnchor(home, home.root().resolve("checkout")), primarySessions(), primarySessions, fleetSnapshot(), stepsAfterLanding(), workerList(), outages,
+        return new SessionStartDigestQuery(new CheckTheSessionAnchor(home, checkout()), primarySessions(), primarySessions, fleetSnapshot(), stepsAfterLanding(), workerList(), outages,
                 wakes, presenceQuery(), memory(), new HomeSetup(home), personalityQuery(), exchangeQuery(), clock, transaction);
     }
 

@@ -48,6 +48,15 @@ A check that failed ticks nothing: the step stays open in its box with the faile
 `edi step not-checked <step> --because` records `StepAfterLandingNotChecked` for a step the primary could not check, which stays the captain's with the reason under it.
 "Put it back on my list" sends `POST /api/calls/{call}/put-back`, the captain's alone, and records `StepAfterLandingPutBack`: the step is open again in its box with the check he did not take and its time under it, and every later check of it is refused, so only his own tick closes it.
 How each step stands is `StepStanding`, read from the step's recorded events, the last one deciding (`StepsOfALanding`), so no table holds it; a ticket whose steps were all checked for the captain has no box and no quiet line, and a slice also completes at its last check (`SliceCompletion`).
+An update of EDI is never an entry and never a step: one line above the lists says "An update is worth it: n changes wait" and unfolds to the titles of the merged changes of EDI that the installed build lacks (`UpdateWorth`, `UpdateWorthQuery`).
+`InstalledBuild` reads the commit `edi update` recorded in `state/installed-build`, and a merged change of EDI is lacking when its delivery's landed commit is not an ancestor of that commit in the clone `edi.checkout` names, which git answers in one call for every change not judged yet.
+A change counts as EDI's when EDI is the first project of its task, the project its delivery is made in.
+The line has no tick, is in no count and is not an entry: `edi-sitrep.v1` carries it as `update`, null when nothing is lacking, `FleetSnapshot` carries it beside the waiting entries, and it goes once the installed build holds every change.
+The session-start digest prints the same line, with each title beneath it (`UpdateWords`).
+A look at EDI itself waits for its change: while the installed build lacks the change a merged delivery of EDI brought, `StepsAfterLanding.landings` holds back that delivery's looks, so no box, count, tick, report or merge outcome holds them, and its steps that ask for the captain's word are listed at once.
+A held-back look still counts toward the looks of its ticket at a worker's done, so the walk-through cap holds once the build holds the change.
+When no build is recorded, nothing is counted and nothing is held back.
+When the clone does not know the recorded commit or git cannot run in it, no line shows, the looks of a change not judged yet are shown and what was judged before stays held back, and a tick that would close steps of a change it cannot judge is refused with the reason, so the list shows a look early at worst and never closes one unseen.
 When nothing waits and nothing is left to tick, the block shrinks to a strip that says nothing needs the captain, and at work takes the room ([console-look](console-look.md)).
 A changing request is ongoing work marked as coming back to the captain when it is ready, and a worker's question to EDI shows under its task's row in At work or Standing still ([fleet-snapshot](fleet-snapshot.md)); neither is an entry.
 While workers stand still on a usage limit (`Worker.limitPark`), the document carries `usageLimit` with the earliest reset and the tasks that wait for it, the page names the moment in the machine's zone above the glance, each stopped task reads `usage limit` under standing still with its reset, and the notice goes once a prompt reaches the worker again.
@@ -84,6 +93,8 @@ An entry that settles leaves at once, so the captain's tick only ever says that 
 - Bad: a ship that joins a key while an earlier ship on it is still open joins that ship's round, so a follow-up keyed before the last step of the round is ticked shows in the same box.
 - Bad: a relative link opens nothing on the forge until the delivery's landed commit is recorded, so until then it shows as code.
 - Bad: a delivery note's headings are read by their words, so a note that names its steps differently shows none.
+- Good: an update is one line that says what it brings, so the list holds no step to run it.
+- Bad: a change the clone has not fetched is counted as lacking, and a recorded build the clone no longer holds shows no line.
 
 ## When to revisit
 
@@ -108,3 +119,4 @@ When the list grows long enough to need grouping or search, or another kind of e
 - 29/12/2026: 29 of the 77 steps open on 23 December were a machine's to check or the primary's to do, and the captain answered the board of EDI-458 that the primary ticks such a step only with the command, its answer and a verdict, so it does with `edi step checked`, the page folds every one of those steps under "Checked for you" in no count, he puts one back with one press, and a step that failed its check or could not be checked stays his with what the primary found (EDI-458).
 - 30/12/2026: putting a step back made a finished ship open again and pulled its ended round into the running one, for good once he ticked it, so a round is read from how its ships stood when the next ship joined, and the step waits in the box of its own delivery (EDI-458).
 - 30/12/2026: a step says whom it needs and why, so a box groups and counts looks and asks for the captain's word, and a check is not on the list at all (EDI-458).
+- 31/12/2026: seven wordings of "run the update" stood among the 77 steps of 23 December, so an update is one line above the lists that says how many merged changes of EDI the installed build lacks and unfolds to their titles, has no tick and is in no count, a look at EDI itself waits until the installed build holds its change, and the session-start digest prints the same line (EDI-458).

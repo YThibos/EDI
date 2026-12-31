@@ -14,6 +14,7 @@ export interface Sitrep {
   tickets: Ticket[];
   quietTickets: Ticket[];
   checkedForYouTotal: number;
+  update: UpdateLine | null;
   workerQuestions: WorkerQuestion[];
   atWork: OngoingTask[];
   plansAtWork: OngoingPlan[];
@@ -26,6 +27,11 @@ export interface Sitrep {
   charted: ChartedTask[];
   chartedTotal: number;
   links?: Record<string, TaskLinks>;
+}
+
+export interface UpdateLine {
+  headline: string;
+  titles: string[];
 }
 
 export interface TaskLinks {

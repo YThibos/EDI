@@ -43,6 +43,7 @@ import io.github.ythibos.edi.web.text.Moments;
 import io.github.ythibos.edi.web.text.TextPresenter;
 import io.github.ythibos.edi.web.text.WaitingWords;
 import io.github.ythibos.edi.web.text.Words;
+import io.github.ythibos.edi.web.update.UpdateWords;
 import io.github.ythibos.edi.web.worker.HealthWords;
 import io.github.ythibos.edi.web.worker.WorkerListText;
 
@@ -80,6 +81,7 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         lines.addAll(memoryOf(digest.memory(), digest.workarounds()));
         lines.addAll(setupOf(digest.missingFromTheHome()));
         lines.addAll(limitStop(digest.previousLimitStop()));
+        lines.addAll(UpdateWords.lines(digest.fleet().update()));
         lines.addAll(waitingOnTheCaptain(digest.fleet()));
         lines.addAll(checksOf(digest.openChecks()));
         lines.addAll(atWork(digest.fleet()));

@@ -16,10 +16,11 @@ import io.github.ythibos.edi.domain.plan.SliceStanding;
 import io.github.ythibos.edi.domain.task.Holds;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.update.UpdateWorth;
 
 public record FleetSnapshot(WaitingOnTheCaptain waiting, List<OngoingTask> ongoing, List<ChangingRequest> changing,
         List<FinishingTask> finishing, List<ParkedTask> parked, List<Task> queued, List<LandedTask> landed, List<PlanStandings> plans, Instant takenAt,
-        Map<TaskId, Instant> lastMoves, int stepsCheckedForTheCaptain) {
+        Map<TaskId, Instant> lastMoves, int stepsCheckedForTheCaptain, UpdateWorth update) {
 
     public FleetSnapshot {
         ongoing = List.copyOf(ongoing);
@@ -31,6 +32,7 @@ public record FleetSnapshot(WaitingOnTheCaptain waiting, List<OngoingTask> ongoi
         plans = List.copyOf(plans);
         Objects.requireNonNull(takenAt, "A fleet snapshot is taken at a moment.");
         lastMoves = Map.copyOf(lastMoves);
+        Objects.requireNonNull(update, "A fleet snapshot says whether an update is worth it, if only that none is.");
     }
 
     public boolean isQuiet() {
