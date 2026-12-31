@@ -1193,6 +1193,16 @@ class ApiTest {
     }
 
     @Test
+    void saysNothingOfWindowsPowerShellUnderTheHomesOwnTokenWhileTheProfileUsesNoWindowsSideAndRefusesAWorker() throws Exception {
+        HttpResponse<String> windows = get("/api/windows", TEXT);
+        HttpResponse<String> toAWorker = send(as(workerTokenFor("api-windows"), "/api/windows", TEXT).GET());
+
+        assertThat(windows.statusCode()).isEqualTo(200);
+        assertThat(windows.body()).isEmpty();
+        assertRefusal(toAWorker, 403, "edi health runs under the EDI home's own token, in the captain's terminal or the primary session.");
+    }
+
+    @Test
     void checksTheSpeechFilesUnderTheHomesOwnTokenAndToNoWorkerAndFailsWhileTheyAreNotInstalled() throws Exception {
         HttpResponse<String> check = get("/api/speech/check", TEXT);
         HttpResponse<String> toAWorker = send(as(workerTokenFor("api-speech"), "/api/speech/check", TEXT).GET());

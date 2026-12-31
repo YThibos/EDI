@@ -45,10 +45,10 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
     MachineProfile.SupervisionSection.class, MachineProfile.TrackerSection.class, MachineProfile.CredentialsSection.class,
     MachineProfile.TimeSection.class, MachineProfile.MemorySection.class, MachineProfile.NotifySection.class,
     MachineProfile.PresenceSection.class, MachineProfile.ConsoleSection.class, MachineProfile.ClaudeSection.class, MachineProfile.LoginEntry.class,
-    MachineProfile.SpeechSection.class, MachineProfile.ExchangeSection.class, MachineProfile.WalkThroughSection.class})
+    MachineProfile.SpeechSection.class, MachineProfile.ExchangeSection.class, MachineProfile.WalkThroughSection.class, MachineProfile.WindowsSection.class})
 public class MachineProfile {
 
-    private static final ProfileDocument EMPTY = new ProfileDocument(null, null, null, null, null, null, null, null, null, null, null, null, null);
+    private static final ProfileDocument EMPTY = new ProfileDocument(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     private static final String OUTLOOK = "outlook";
     private static final int STARTUP_MEMORY_BUDGET_TOKENS = 18_000;
     private static final String UNNAMED = "this machine";
@@ -136,7 +136,7 @@ public class MachineProfile {
         ProfileDocument profile = document();
         boolean toasts = profile.notifications() != null && Boolean.TRUE.equals(profile.notifications().windowsToast());
         boolean outlook = profile.presence() != null && OUTLOOK.equals(profile.presence().calendar());
-        return toasts || outlook ? new WindowsSide(toasts, outlook) : WindowsSide.NONE;
+        return toasts || outlook ? new WindowsSide(toasts, outlook, powershellOf(profile)) : WindowsSide.NONE;
     }
 
     public int startupMemoryBudgetTokens() {
@@ -238,6 +238,19 @@ public class MachineProfile {
         ProfileDocument document = yaml.readValue(content, ProfileDocument.class);
         lastRead.set(new ReadProfile(content, document));
         return document;
+    }
+
+    private Optional<Path> powershellOf(ProfileDocument profile) {
+        return Optional.ofNullable(profile.windows()).map(WindowsSection::powershell).map(String::strip).filter(written -> !written.isEmpty())
+                .map(this::absolutePowershell);
+    }
+
+    private Path absolutePowershell(String written) {
+        Path place = HomeRelativePath.expanded(written);
+        if (!place.isAbsolute()) {
+            throw new InvalidConfiguration(file, "windows.powershell is \"" + written + "\", which is neither an absolute path nor one under ~/.");
+        }
+        return place.normalize();
     }
 
     private Path absoluteWorkersDirectory(String written) {
@@ -355,11 +368,15 @@ public class MachineProfile {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ProfileDocument(String machine, WorkersSection workers, SupervisionSection supervision, TrackerSection tracker, TimeSection time,
             MemorySection memory, @JsonProperty("notify") NotifySection notifications, PresenceSection presence, ConsoleSection console,
-            ClaudeSection claude, SpeechSection speech, ExchangeSection exchange, WalkThroughSection walkThrough) {
+            ClaudeSection claude, SpeechSection speech, ExchangeSection exchange, WalkThroughSection walkThrough, WindowsSection windows) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record WalkThroughSection(Integer mostStops) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record WindowsSection(String powershell) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

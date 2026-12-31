@@ -56,6 +56,7 @@ final class HealthCommand implements Callable<Integer> {
         if (reported("/api/primary/wait", "whether the primary's edi wait is live")) {
             reported("/api/workers/questions", "which worker questions wait on an answer");
             reported("/api/workers/user", "which user the workers launch as");
+            reported("/api/windows", "whether Windows PowerShell can be found");
         }
         boolean measured = !metrics || reported("/api/telemetry", "the core's own health");
         boolean dumped = !dumpRecording || written("/api/telemetry/recordings", "for the core's flight recording");
@@ -98,10 +99,16 @@ final class HealthCommand implements Callable<Integer> {
 
     private boolean printed(CoreReply reply, String what) {
         if (reply.succeeded()) {
-            spec.commandLine().getOut().println(reply.body().stripTrailing());
+            printedWhenItSaysAnything(reply.body());
             return true;
         }
         return cannotAsk(what, reply.body().stripTrailing());
+    }
+
+    private void printedWhenItSaysAnything(String body) {
+        if (!body.isBlank()) {
+            spec.commandLine().getOut().println(body.stripTrailing());
+        }
     }
 
     private boolean cannotAsk(String what, String reason) {

@@ -1,6 +1,13 @@
 package io.github.ythibos.edi.adapter.home;
 
-public record WindowsSide(boolean toasts, boolean outlookCalendar) {
+import java.nio.file.Path;
+import java.util.Optional;
 
-    static final WindowsSide NONE = new WindowsSide(false, false);
+public record WindowsSide(boolean toasts, boolean outlookCalendar, Optional<Path> powershell) {
+
+    static final WindowsSide NONE = new WindowsSide(false, false, Optional.empty());
+
+    public boolean isUsed() {
+        return toasts || outlookCalendar;
+    }
 }

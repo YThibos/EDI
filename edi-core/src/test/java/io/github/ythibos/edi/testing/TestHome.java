@@ -83,6 +83,7 @@ import io.github.ythibos.edi.adapter.tracker.GitHubIssuesTracker;
 import io.github.ythibos.edi.adapter.tracker.NoTracker;
 import io.github.ythibos.edi.adapter.visor.VisorFile;
 import io.github.ythibos.edi.adapter.windows.OutlookCalendar;
+import io.github.ythibos.edi.adapter.windows.WindowsPowerShell;
 import io.github.ythibos.edi.adapter.windows.WindowsToasts;
 import io.github.ythibos.edi.application.access.ConsoleAccess;
 import io.github.ythibos.edi.application.access.ConsoleHandOffs;
@@ -370,6 +371,7 @@ public final class TestHome {
     private String oldPauseResurfaceSeconds = "";
     private final FakeBoardHost boardHost = new FakeBoardHost();
     private WindowsStandIn windowsSide;
+    private String searchPath;
     private MeetingCalendar meetingCalendar;
     private BoardListeners boardListeners;
     private NoticeHeavyRunsAtOnce heavyRunsAtOnce;
@@ -814,8 +816,7 @@ public final class TestHome {
 
     public synchronized MeetingCalendar meetingCalendar() {
         if (meetingCalendar == null) {
-            meetingCalendar = new MeetingCalendar(new OutlookCalendar(programs, machineProfile(), json, windowsSide().executable(),
-                    windowsSide().windowsDirectory(), clock), new PersonalConfiguration(home), clock);
+            meetingCalendar = new MeetingCalendar(new OutlookCalendar(programs, machineProfile(), json, windowsPowerShell(), clock), new PersonalConfiguration(home), clock);
         }
         return meetingCalendar;
     }
@@ -825,7 +826,16 @@ public final class TestHome {
     }
 
     public WindowsToasts windowsToasts() {
-        return new WindowsToasts(programs, machineProfile(), windowsSide().executable(), windowsSide().windowsDirectory());
+        return new WindowsToasts(programs, machineProfile(), windowsPowerShell());
+    }
+
+    public WindowsPowerShell windowsPowerShell() {
+        return new WindowsPowerShell(machineProfile(), windowsSide().windowsDirectory(), searchPath == null ? windowsSide().windowsDirectory().toString() : searchPath);
+    }
+
+    public TestHome searchingThePath(String searchPath) {
+        this.searchPath = searchPath;
+        return this;
     }
 
     public synchronized WindowsStandIn windowsSide() {

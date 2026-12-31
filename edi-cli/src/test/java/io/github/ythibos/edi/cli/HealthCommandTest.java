@@ -53,6 +53,7 @@ class HealthCommandTest {
     private final List<String> asked = new ArrayList<>();
     private String primaryWait = LIVE_WAIT;
     private String openQuestions = NO_QUESTION;
+    private String windowsSide = "";
     private final StringWriter out = new StringWriter();
     private final StringWriter err = new StringWriter();
 
@@ -111,6 +112,18 @@ class HealthCommandTest {
 
         assertThat(exitCode).isZero();
         assertThat(out).hasToString("EDI core is up on 127.0.0.1:" + port + ".\n" + LIVE_WAIT + openQuestions + SAME_USER);
+    }
+
+    @Test
+    void namesTheSettingThatWouldLetTheCoreFindWindowsPowerShellWhenItFindsNone() throws IOException {
+        windowsSide = "powershell.exe is neither on the PATH nor at /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe;"
+                + " name its place under windows.powershell in the machine profile.\n";
+        int port = startStubCoreAnswering(200);
+
+        int exitCode = edi("health");
+
+        assertThat(exitCode).isZero();
+        assertThat(out).hasToString("EDI core is up on 127.0.0.1:" + port + ".\n" + LIVE_WAIT + NO_QUESTION + SAME_USER + windowsSide);
     }
 
     @Test
@@ -232,6 +245,12 @@ class HealthCommandTest {
         core.createContext("/api/workers/user", exchange -> {
             byte[] body = SAME_USER.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        core.createContext("/api/windows", exchange -> {
+            byte[] body = windowsSide.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length == 0 ? -1 : body.length);
             exchange.getResponseBody().write(body);
             exchange.close();
         });
