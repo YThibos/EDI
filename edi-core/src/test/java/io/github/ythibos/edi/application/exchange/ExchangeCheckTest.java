@@ -60,7 +60,7 @@ class ExchangeCheckTest {
 
         checked(home);
 
-        assertThat(exchangeWakesOf(home)).extracting(Wake::kind, Wake::task, Wake::detail, Wake::moment).containsExactly(tuple(WakeKind.EXCHANGE_MESSAGE,
+        assertThat(exchangeWakesOf(home)).extracting(Wake::kind, Wake::task, Wake::detail, Wake::moment).containsExactly(tuple(WakeKind.EXCHANGE_REPLY_WANTED,
                 null, HALL_LAMP + " from laptop, which wants a reply", Instant.parse("2026-12-22T19:35:00Z")));
     }
 
@@ -409,7 +409,8 @@ class ExchangeCheckTest {
     }
 
     private static List<Wake> exchangeWakesOf(TestHome home) {
-        return wakesOf(home, WakeKind.EXCHANGE_MESSAGE);
+        return home.wakes().unacknowledged().stream().map(queued -> queued.wake())
+                .filter(wake -> wake.kind() == WakeKind.EXCHANGE_MESSAGE || wake.kind() == WakeKind.EXCHANGE_REPLY_WANTED).toList();
     }
 
     private static List<Wake> wakesOf(TestHome home, WakeKind kind) {
@@ -417,7 +418,7 @@ class ExchangeCheckTest {
     }
 
     private static int raisedExchangeWakes(TestHome home) {
-        return raisedWakes(home, WakeKind.EXCHANGE_MESSAGE);
+        return raisedWakes(home, WakeKind.EXCHANGE_MESSAGE) + raisedWakes(home, WakeKind.EXCHANGE_REPLY_WANTED);
     }
 
     private static int raisedWakes(TestHome home, WakeKind kind) {

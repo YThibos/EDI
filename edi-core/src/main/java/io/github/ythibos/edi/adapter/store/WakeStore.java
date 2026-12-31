@@ -116,10 +116,11 @@ public class WakeStore {
     public void settleTheArrivalOf(MessageName message, Instant at) {
         store.sql("""
                         update wake set acknowledged_at = :at, offered_to = null
-                        where acknowledged_at is null and kind = :kind
+                        where acknowledged_at is null and kind in (:information, :replyWanted)
                           and event_sequence in (select sequence from event where type = :arrived and json_extract(payload, '$.name') = :name)""")
                 .param("at", Columns.text(at))
-                .param("kind", WakeKind.EXCHANGE_MESSAGE.word())
+                .param("information", WakeKind.EXCHANGE_MESSAGE.word())
+                .param("replyWanted", WakeKind.EXCHANGE_REPLY_WANTED.word())
                 .param("arrived", ExchangeMessageArrived.class.getSimpleName())
                 .param("name", message.value())
                 .update();

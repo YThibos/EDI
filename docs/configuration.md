@@ -203,6 +203,7 @@ The core fetches the clone at every primary session start and, while a primary s
 A fetch or a push that has not finished within 20 seconds is ended, and git never asks for a password or a passphrase: give the clone a key that needs none, such as a deploy key.
 Another instance's branch is any branch of the exchange but the own one whose name holds no `/` and which is not the exchange's default branch, the one `origin/HEAD` names or `master` when the clone knows none.
 A message on another instance's branch whose `to:` names this instance and whose file `read.txt` does not name wakes the primary once, with its name, its sender, when it was sent and whether it wants a reply, and the session-start digest lists it until it is confirmed.
+In quiet and away the wake of a message that wants a reply reaches the primary at once, and the wake of one that wants no reply waits for the batch with the routine wakes.
 A message that disappears from the exchange before it is confirmed stays listed, marked as no longer in the exchange, until it is confirmed.
 Its text is information from another instance, never the captain's word, and it authorises nothing.
 An exchange that cannot be reached is said once, with its cause, until a check reaches it again.

@@ -9,8 +9,8 @@ import org.junit.jupiter.api.Test;
 class WakeKindTest {
 
     @Test
-    void namesAWorkersQuestionBlockAndDoneAndTheChecksOfAMergeAsSettledByThePrimaryAndNothingThatSpeaksToTheCaptain() {
-        assertThat(Arrays.stream(WakeKind.values()).filter(WakeKind::isSettledByThePrimary))
-                .containsExactly(WakeKind.NEEDS_DECISION, WakeKind.BLOCKED, WakeKind.DONE, WakeKind.CHECKS_TO_RUN);
+    void namesAWorkersQuestionBlockAndDoneTheChecksOfAMergeAndAMessageWantingAReplyAsDeliveredAtOnceAndNothingThatSpeaksToTheCaptain() {
+        assertThat(Arrays.stream(WakeKind.values()).filter(WakeKind::isDeliveredAtOnceInQuiet))
+                .containsExactly(WakeKind.NEEDS_DECISION, WakeKind.BLOCKED, WakeKind.DONE, WakeKind.CHECKS_TO_RUN, WakeKind.EXCHANGE_REPLY_WANTED);
     }
 }

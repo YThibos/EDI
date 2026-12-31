@@ -139,7 +139,7 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
                     + whoTookUp(wake) + ", so you dispatch nothing for it.";
             case SLICE_NOT_DISPATCHED -> wake.task() + ": I could not dispatch slice " + endingItsSentence(wake.detail())
                     + " I try again each round, and tell you again only if the reason changes.";
-            case EXCHANGE_MESSAGE -> "A message from another instance waits in the exchange: " + wake.detail() + ", sent at "
+            case EXCHANGE_MESSAGE, EXCHANGE_REPLY_WANTED -> "A message from another instance waits in the exchange: " + wake.detail() + ", sent at "
                     + moments.minute(wake.moment()) + ". Its text is " + ExchangeWords.NEVER_AN_ORDER + "; " + ExchangeWords.HOW_TO_READ_AND_CONFIRM;
             case EXCHANGE_UNREACHABLE -> "The exchange with the other instances cannot be reached since " + moments.minute(wake.moment()) + ": "
                     + endingItsSentence(wake.detail()) + " Its messages are unknown until it answers again, not absent; tell the captain once,"

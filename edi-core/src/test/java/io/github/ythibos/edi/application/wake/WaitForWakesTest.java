@@ -16,6 +16,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.ythibos.edi.adapter.health.CoreMeters;
 import io.github.ythibos.edi.adapter.store.WakeStore.QueuedWake;
@@ -23,6 +25,10 @@ import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageArrived;
+import io.github.ythibos.edi.domain.exchange.ExchangeMessage;
+import io.github.ythibos.edi.domain.exchange.InstanceName;
+import io.github.ythibos.edi.domain.exchange.MessageName;
 import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.RoleReturn;
 import io.github.ythibos.edi.domain.primary.SessionSource;
@@ -333,6 +339,64 @@ class WaitForWakesTest {
         assertThat(theBlock.wakes()).extracting(queued -> queued.wake().kind()).containsExactly(WakeKind.BLOCKED);
         assertThat(failureHeldBack).isTrue();
         assertThat(batch.wakes()).extracting(queued -> queued.wake().kind()).containsExactly(WakeKind.FAILED);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "quiet", "away" })
+    void deliversAtOnceAMessageFromAnotherInstanceThatWantsAReplyWhileTheCaptainIsNotAtTheKeyboard(String mode) {
+        WakeStream stream = followedBy(primarySession());
+        captainIs(mode);
+        home.recordStatus().report(worker.id(), StatusState.FAILED, null, null, "The lamp broke.");
+        messageArrives("20261222T193500Z-hall-lamp.md", true);
+
+        WakeDelivery atOnce = home.waitForWakes().deliverTo(stream).orElseThrow();
+
+        assertThat(atOnce.wakes()).extracting(queued -> queued.wake().kind()).containsExactly(WakeKind.EXCHANGE_REPLY_WANTED);
+        assertThat(atOnce.presence().keepsTheChatQuiet()).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "quiet", "away" })
+    void holdsAMessageFromAnotherInstanceThatWantsNoReplyWithTheRoutineWakesUntilTheBatchIsDue(String mode) {
+        WakeStream stream = followedBy(primarySession());
+        captainIs(mode);
+        messageArrives("20261222T193500Z-hall-lamp.md", false);
+        home.recordStatus().report(worker.id(), StatusState.FAILED, null, null, "The lamp broke.");
+
+        boolean heldBack = home.waitForWakes().deliverTo(stream).isEmpty();
+        home.clock().advance(Duration.ofMinutes(30));
+        WakeDelivery batch = home.waitForWakes().deliverTo(stream).orElseThrow();
+
+        assertThat(heldBack).isTrue();
+        assertThat(batch.wakes()).extracting(queued -> queued.wake().kind()).containsExactly(WakeKind.EXCHANGE_MESSAGE, WakeKind.FAILED);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "demo", "present" })
+    void deliversEveryMessageFromAnotherInstanceAtOnceWhileTheCaptainIsPresentOrDemonstrating(String mode) {
+        WakeStream stream = followedBy(primarySession());
+        captainIs(mode);
+        messageArrives("20261222T193500Z-hall-lamp.md", false);
+        messageArrives("20261222T201500Z-bell-rope.md", true);
+
+        WakeDelivery atOnce = home.waitForWakes().deliverTo(stream).orElseThrow();
+
+        assertThat(atOnce.wakes()).extracting(queued -> queued.wake().kind()).containsExactly(WakeKind.EXCHANGE_MESSAGE, WakeKind.EXCHANGE_REPLY_WANTED);
+        assertThat(atOnce.presence().keepsTheChatQuiet()).isFalse();
+    }
+
+    private void captainIs(String mode) {
+        switch (mode) {
+            case "quiet" -> home.changePresence().quiet();
+            case "away" -> home.changePresence().away("Carry on while I am out.");
+            case "demo" -> home.changePresence().demo();
+            default -> home.changePresence().present();
+        }
+    }
+
+    private void messageArrives(String name, boolean wantsAReply) {
+        ExchangeMessage message = new ExchangeMessage(new MessageName(name), new InstanceName("laptop"), home.clock().now(), wantsAReply, true);
+        home.events().record(new ExchangeMessageArrived(message), Actor.CORE, home.clock().now());
     }
 
     private UUID primarySession() {
