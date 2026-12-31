@@ -24,7 +24,7 @@ class SparkNote implements MessageNote {
     }
 
     @Override
-    public boolean actsWithoutBeingTold() {
+    public boolean actsOnTheMessage() {
         return true;
     }
 

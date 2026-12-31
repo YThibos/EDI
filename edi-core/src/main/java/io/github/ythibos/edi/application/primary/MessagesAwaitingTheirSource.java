@@ -12,12 +12,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 import io.github.ythibos.edi.adapter.store.CaptainMessageStore;
 import io.github.ythibos.edi.adapter.store.PrimarySessionStore;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
-import io.github.ythibos.edi.application.presence.ChangePresence;
+import io.github.ythibos.edi.application.presence.FollowThePresence;
 import io.github.ythibos.edi.domain.authority.MessageAwaitingItsSource;
 import io.github.ythibos.edi.domain.authority.NotTypedMessage;
 import io.github.ythibos.edi.domain.authority.TypedMessage;
-import io.github.ythibos.edi.domain.primary.PrimaryRole;
-import io.github.ythibos.edi.domain.primary.PrimarySession;
 import io.github.ythibos.edi.domain.primary.RecordedSource;
 
 @Service
@@ -28,11 +26,11 @@ public class MessagesAwaitingTheirSource {
     private final CaptainMessageStore messages;
     private final PrimarySessionStore sessions;
     private final PrimarySessions roles;
-    private final ChangePresence presence;
+    private final FollowThePresence presence;
     private final WorkerRuntime runtime;
     private final TransactionTemplate transaction;
 
-    public MessagesAwaitingTheirSource(CaptainMessageStore messages, PrimarySessionStore sessions, PrimarySessions roles, ChangePresence presence,
+    public MessagesAwaitingTheirSource(CaptainMessageStore messages, PrimarySessionStore sessions, PrimarySessions roles, FollowThePresence presence,
             WorkerRuntime runtime, TransactionTemplate transaction) {
         this.messages = messages;
         this.sessions = sessions;
@@ -88,15 +86,11 @@ public class MessagesAwaitingTheirSource {
 
     private void settledAsTyped(NotTypedMessage message) {
         if (messages.settledAsTyped(message)) {
-            sessions.get(message.session()).ifPresent(session -> sessions.save(typedAndClaimed(session, message.sentAt())));
-            presence.captainTypedAt(message.sentAt());
+            Instant typedAt = message.sentAt();
+            Instant claimMoment = roles.role().claimMomentOfTheMessageTypedAt(typedAt);
+            sessions.get(message.session()).ifPresent(session -> sessions.save(session.settledAsTypedAt(typedAt, claimMoment)));
+            presence.messageSettledAsTypedAt(typedAt);
         }
-    }
-
-    private PrimarySession typedAndClaimed(PrimarySession session, Instant sentAt) {
-        PrimaryRole role = roles.role();
-        PrimarySession typed = session.typedAfterwards(sentAt);
-        return role.wasTakenFromAfter(session.id(), sentAt) ? typed : typed.claimed(role.claimMomentAt(sentAt));
     }
 
     private void unsettled(UUID session, RuntimeException failure) {

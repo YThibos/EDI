@@ -114,6 +114,10 @@ public class PrimaryHooks {
         return notesClaimedIn(id);
     }
 
+    public void messagesSettledLeavingTheirNotesOwed(UUID id, String transcript) {
+        awaiting.settledIn(id, transcript);
+    }
+
     public List<TypedMessage> notesClaimedIn(UUID id) {
         return awaiting.notesClaimedIn(id);
     }

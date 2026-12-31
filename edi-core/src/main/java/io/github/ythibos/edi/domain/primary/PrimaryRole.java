@@ -27,11 +27,11 @@ public record PrimaryRole(Optional<PrimarySession> holder) {
         return holder.isEmpty();
     }
 
-    public boolean wasTakenFromAfter(UUID session, Instant at) {
-        return holder.filter(taker -> !taker.id().equals(session)).map(PrimarySession::claimedAt).filter(claimed -> claimed.isAfter(at)).isPresent();
-    }
-
     public Instant claimMomentAt(Instant now) {
         return holder.map(PrimarySession::claimedAt).filter(held -> !now.isAfter(held)).map(held -> held.plusNanos(1)).orElse(now);
+    }
+
+    public Instant claimMomentOfTheMessageTypedAt(Instant at) {
+        return holder.filter(held -> held.wasTypedInAfter(at)).isPresent() ? at : claimMomentAt(at);
     }
 }

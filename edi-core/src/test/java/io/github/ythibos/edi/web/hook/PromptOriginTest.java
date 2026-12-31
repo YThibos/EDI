@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +37,7 @@ import io.github.ythibos.edi.domain.authority.NotTypedMessage;
 import io.github.ythibos.edi.domain.primary.RecordedSource;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.speech.Delivery;
+import io.github.ythibos.edi.domain.speech.Hearing;
 import io.github.ythibos.edi.domain.speech.SpeechChange;
 import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.speech.SpokenReply;
@@ -250,15 +252,75 @@ class PromptOriginTest {
     }
 
     @Test
-    void leavesTheMessageAndItsNotesToThePrimaryWhenASubagentMakesTheFirstToolCall() throws Exception {
+    void settlesTheMessageAtASubagentsToolCallAndLeavesItsNotesAndTheStopOfTheReadingToThePrimarysOwnNextHook() throws Exception {
         submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
         home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
 
         assertThat(beforeAToolCall(STANDBY, Map.of("agent_id", "acc21eaa38a6f4f47", "agent_type", "general-purpose"))).isEmpty();
-        assertThat(home.captainMessages().sentIn(STANDBY).lastTyped()).isEmpty();
+        assertThat(home.captainMessages().sentIn(STANDBY).lastTyped()).isPresent();
+        assertThat(home.primarySessions().holder()).hasValueSatisfying(holder -> assertThat(holder.id()).isEqualTo(STANDBY));
+        assertThat(spark.told()).isEmpty();
 
         assertThat(beforeAToolCall(STANDBY)).contains("A spark was caught.");
         assertThat(spark.told()).containsExactly(ORDER);
+        speech.awaitStopped(1);
+        assertThat(speech.stops()).isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"stop-failure", "session-end"})
+    void catchesTheSparkOfAMessageWhoseTurnEndsWithoutAStop(String ending) throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, HOLDER, ORDER);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        hook(ending, HOLDER, Map.of());
+
+        assertThat(home.captainMessages().sentIn(HOLDER).lastTyped()).isPresent();
+        assertThat(spark.told()).containsExactly(ORDER);
+        assertThat(reminder.told()).isEmpty();
+    }
+
+    @Test
+    void leavesTheReadingOfAReplyThatBeganAfterTheMessageThatSettlesLate() throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
+        submit(HOLDER, "How is the horn?");
+        speech.awaitStopped(1);
+        stop(HOLDER, TYPED_REPLY);
+        speech.awaitSpoken(1);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        beforeAToolCall(STANDBY);
+        submit(HOLDER, "And the bell?");
+        speech.awaitStopped(2);
+
+        assertThat(speech.stops()).isEqualTo(2);
+    }
+
+    @Test
+    void speaksNoReplyIntoAMeetingThatBeganAfterTheMessageWhilePresenceWasAlreadyQuiet() throws Exception {
+        home.writing("config/machine.yaml", "presence:\n  calendar: outlook\n");
+        Instant meeting = home.clock().now().plus(Duration.ofMinutes(1));
+        home.windowsSide().showingTheCalendar("[{\"Subject\":\"Sprint review\",\"Start\":\"" + meeting + "\",\"End\":\"" + meeting.plus(Duration.ofMinutes(30))
+                + "\",\"AllDay\":false,\"ResponseStatus\":3,\"BusyStatus\":2}]");
+        home.changePresence().quiet();
+        home.followThePresence().follow();
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, HOLDER, ORDER);
+        home.clock().advance(Duration.ofMinutes(2));
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        stop(HOLDER, TYPED_REPLY);
+
+        assertThat(home.replyHearings().nextKept().hearing()).isEqualTo(Hearing.CAPTAIN_QUIET);
+        assertThat(speech.spoken()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RecordedSource.class, names = "TYPED_BY_A_PERSON", mode = EnumSource.Mode.EXCLUDE)
+    void asksNoNoteAboutAPromptThatIsNotRecordedAsTypedByAPerson(RecordedSource source) throws Exception {
+        assertThat(submitRecordedAs(source, HOLDER, ORDER)).isEmpty();
+
+        assertThat(spark.told()).isEmpty();
+        assertThat(reminder.told()).isEmpty();
     }
 
     @Test
@@ -372,11 +434,16 @@ class PromptOriginTest {
     }
 
     private String beforeAToolCall(UUID session, Map<String, String> more) throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/hooks/pre-tool-use");
         Map<String, Object> fields = new HashMap<>(more);
-        fields.putAll(Map.of("session_id", session.toString(), "transcript_path", TRANSCRIPT, "tool_name", "Read", "tool_input", Map.of("file_path", "/etc/hostname")));
-        String toolCall = new JsonMapper().writeValueAsString(fields);
-        String answer = Objects.requireNonNullElse(controller.hook("pre-tool-use", new JsonMapper().readTree(toolCall), new Caller.Primary(session), null, null, null,
+        fields.putAll(Map.of("tool_name", "Read", "tool_input", Map.of("file_path", "/etc/hostname")));
+        return hook("pre-tool-use", session, fields);
+    }
+
+    private String hook(String event, UUID session, Map<String, Object> more) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/hooks/" + event);
+        Map<String, Object> fields = new HashMap<>(more);
+        fields.putAll(Map.of("session_id", session.toString(), "transcript_path", TRANSCRIPT));
+        String answer = Objects.requireNonNullElse(controller.hook(event, new JsonMapper().valueToTree(fields), new Caller.Primary(session), null, null, null,
                 request).getBody(), "");
         afterTheAnswer.afterCompletion(request, new MockHttpServletResponse(), controller, null);
         return answer;
@@ -405,7 +472,7 @@ class PromptOriginTest {
         }
 
         @Override
-        public boolean actsWithoutBeingTold() {
+        public boolean actsOnTheMessage() {
             return acts;
         }
 

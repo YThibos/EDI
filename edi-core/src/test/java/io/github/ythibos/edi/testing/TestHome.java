@@ -1306,7 +1306,7 @@ public final class TestHome {
     }
 
     public MessagesAwaitingTheirSource messagesAwaitingTheirSource() {
-        return new MessagesAwaitingTheirSource(captainMessages, primarySessions, primarySessions(), changePresence(), runtime, transaction);
+        return new MessagesAwaitingTheirSource(captainMessages, primarySessions, primarySessions(), followThePresence(), runtime, transaction);
     }
 
     public ObservedReplyHearings replyHearings() {

@@ -9,7 +9,7 @@ public interface MessageNote {
 
     Optional<String> lineFor(UUID session, String message);
 
-    default boolean actsWithoutBeingTold() {
+    default boolean actsOnTheMessage() {
         return false;
     }
 }

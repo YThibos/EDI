@@ -26,6 +26,10 @@ public record Presence(PresenceMode mode, Instant since, PresenceCause cause, Ma
         return isPresent() ? this : new Presence(PresenceMode.PRESENT, at, PresenceCause.CAPTAIN, null, null);
     }
 
+    public boolean standsOverAMessageTypedAt(Instant at) {
+        return !isPresent() && cause != PresenceCause.SILENCE && since.isAfter(at);
+    }
+
     public Presence present(Instant at) {
         return new Presence(PresenceMode.PRESENT, isPresent() ? since : at, PresenceCause.CAPTAIN, null, demoUntil);
     }

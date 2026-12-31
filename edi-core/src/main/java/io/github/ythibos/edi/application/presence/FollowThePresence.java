@@ -5,9 +5,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import io.github.ythibos.edi.adapter.home.InvalidConfiguration;
 import io.github.ythibos.edi.adapter.home.PersonalConfiguration;
 import io.github.ythibos.edi.adapter.home.PresenceSettings;
 import io.github.ythibos.edi.adapter.store.PresenceStore;
@@ -19,6 +22,8 @@ import io.github.ythibos.edi.domain.primary.PrimarySession;
 
 @Component
 public class FollowThePresence {
+
+    private static final Logger LOG = LoggerFactory.getLogger(FollowThePresence.class);
 
     private final PresenceStore presence;
     private final PrimarySessionStore sessions;
@@ -50,6 +55,17 @@ public class FollowThePresence {
         });
     }
 
+    public void messageSettledAsTypedAt(Instant typedAt) {
+        Instant now = clock.now();
+        transaction.executeWithoutResult(_ -> {
+            Presence current = presence.current().orElseGet(() -> Presence.presentSince(typedAt));
+            Presence settled = current.standsOverAMessageTypedAt(typedAt) ? current : followedSince(typedAt, current.captainTyped(typedAt), now);
+            if (!settled.equals(current)) {
+                presence.save(settled);
+            }
+        });
+    }
+
     private Presence followed(Presence current, List<CalendarEntry> meetings, Instant now) {
         Presence demoEnded = current.demoEndedBy(now);
         Instant lastSign = lastSignOfTheCaptain(demoEnded);
@@ -64,5 +80,14 @@ public class FollowThePresence {
 
     private Optional<Instant> lastTypedPrompt() {
         return sessions.all().stream().map(PrimarySession::typedAt).filter(Objects::nonNull).max(Instant::compareTo);
+    }
+
+    private Presence followedSince(Instant typedAt, Presence typed, Instant now) {
+        try {
+            return followed(typed, calendar.latestMeetingKnownToHaveBegunBetween(typedAt, now).stream().toList(), now);
+        } catch (InvalidConfiguration unreadable) {
+            LOG.warn("Presence follows the message the captain typed alone, without meetings or silence: {}", unreadable.getMessage());
+            return typed;
+        }
     }
 }

@@ -19,8 +19,8 @@ public record PrimaryTurn(PromptId promptId, Instant startedAt, boolean typedByT
         return new PrimaryTurn(promptId, at, typedByTheCaptain, 0, null);
     }
 
-    public PrimaryTurn typedAfresh(Instant at) {
-        return startedBy(promptId, true, at);
+    public PrimaryTurn countedAsTypedAt(Instant at) {
+        return startedAt.equals(at) ? new PrimaryTurn(promptId, startedAt, true, stopsBlocked, answer) : startedBy(promptId, true, at);
     }
 
     public boolean startedAfter(Instant at) {

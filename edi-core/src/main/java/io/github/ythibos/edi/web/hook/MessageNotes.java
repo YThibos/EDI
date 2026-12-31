@@ -4,14 +4,11 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
-
-import io.github.ythibos.edi.domain.authority.TypedMessage;
-import io.github.ythibos.edi.domain.primary.Prompt;
-import io.github.ythibos.edi.domain.primary.RecordedSource;
 
 @Component
 class MessageNotes {
@@ -24,31 +21,21 @@ class MessageNotes {
         this.inPlace = notes.stream().sorted(Comparator.comparingInt(MessageNote::place)).toList();
     }
 
-    Optional<String> forTheSettledMessages(UUID session, List<TypedMessage> settled) {
-        return joined(settled.stream().map(message -> forTheCaptainsMessage(session, typed(message))).flatMap(Optional::stream));
-    }
-
-    Optional<String> forTheMessages(UUID session, List<TypedMessage> settled, Prompt prompt) {
-        return joined(Stream.concat(forTheSettledMessages(session, settled).stream(), forTheCaptainsMessage(session, prompt).stream()));
-    }
-
-    void actedOnTheSettledMessages(UUID session, List<TypedMessage> settled) {
-        settled.forEach(message -> inPlace.stream().filter(MessageNote::actsWithoutBeingTold).forEach(note -> note.lineFor(session, message.text())));
-    }
-
-    Optional<String> forTheCaptainsMessage(UUID session, Prompt prompt) {
-        if (!prompt.isTypedByTheCaptain()) {
+    Optional<String> forTheCaptainsMessages(UUID session, List<String> messages) {
+        if (messages.isEmpty()) {
             return Optional.empty();
         }
-        return joined(inPlace.stream().flatMap(note -> note.lineFor(session, prompt.text()).stream()));
+        List<String> earlier = messages.subList(0, messages.size() - 1);
+        String lines = Stream.concat(earlier.stream().flatMap(message -> linesOf(MessageNote::actsOnTheMessage, session, message)),
+                linesOf(_ -> true, session, messages.getLast())).collect(Collectors.joining(BETWEEN_NOTES));
+        return lines.isEmpty() ? Optional.empty() : Optional.of(lines);
     }
 
-    private static Optional<String> joined(Stream<String> lines) {
-        String text = lines.collect(Collectors.joining(BETWEEN_NOTES));
-        return text.isEmpty() ? Optional.empty() : Optional.of(text);
+    void actOnTheCaptainsMessages(UUID session, List<String> messages) {
+        messages.forEach(message -> linesOf(MessageNote::actsOnTheMessage, session, message).toList());
     }
 
-    private static Prompt typed(TypedMessage message) {
-        return new Prompt(message.text(), RecordedSource.TYPED_BY_A_PERSON);
+    private Stream<String> linesOf(Predicate<MessageNote> chosen, UUID session, String message) {
+        return inPlace.stream().filter(chosen).flatMap(note -> note.lineFor(session, message).stream());
     }
 }

@@ -24,6 +24,10 @@ public record CalendarEntry(String subject, Instant start, Instant end, boolean 
         return !now.isBefore(start) && now.isBefore(end) && isAMeeting(ignored);
     }
 
+    public boolean isAMeetingBegunBetween(Instant after, Instant now, List<String> ignored) {
+        return start.isAfter(after) && !start.isAfter(now) && isAMeeting(ignored);
+    }
+
     public boolean isAMeeting(List<String> ignored) {
         return !allDay
                 && end.isAfter(start)
