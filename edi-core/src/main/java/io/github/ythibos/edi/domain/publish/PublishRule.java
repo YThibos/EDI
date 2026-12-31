@@ -9,5 +9,6 @@ public enum PublishRule {
     EDI_VOCABULARY,
     AGENT_ATTRIBUTION,
     ACCOUNT,
-    BUILD_MACHINE
+    BUILD_MACHINE,
+    SUBJECT_LENGTH
 }

@@ -18,6 +18,7 @@ import io.github.ythibos.edi.domain.publish.PublishFinding;
 import io.github.ythibos.edi.domain.publish.PublishRule;
 import io.github.ythibos.edi.domain.publish.PublishVerdict;
 import io.github.ythibos.edi.domain.publish.RevisionRange;
+import io.github.ythibos.edi.domain.publish.SubjectLength;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.InstalledPrograms;
 import io.github.ythibos.edi.testing.SyntheticSecrets;
@@ -172,6 +173,34 @@ class PublishCheckTest {
                 .containsExactlyInAnyOrder(
                         tuple(PublishRule.PERSONAL_PATH, "personal/anchor.local.md in commit " + shortHead(), "inside the personal layer"),
                         tuple(PublishRule.PERSONAL_PATH, ".edi/config/personal.yaml in commit " + shortHead(), "inside the EDI home"));
+    }
+
+    @Test
+    void refusesACommitWhoseSubjectIsOverTheBoundNamingItsLengthAndTheCommit() throws IOException {
+        repository.branch("report")
+                .write("lamp.txt", "Brass.\n")
+                .commit("x".repeat(SubjectLength.BOUND + 1));
+
+        PublishVerdict verdict = check("main..report", elsewhereHome);
+
+        assertThat(verdict.allowsPush()).isFalse();
+        assertThat(verdict.findings())
+                .extracting(PublishFinding::rule, PublishFinding::location, PublishFinding::reason)
+                .containsExactly(tuple(PublishRule.SUBJECT_LENGTH, "subject of commit " + shortHead(),
+                        "is 201 characters long, over the 200 allowed; " + SubjectLength.ADVICE));
+    }
+
+    @Test
+    void allowsASubjectAtTheBoundAndAShortSubjectWithALongBody() throws IOException {
+        repository.branch("report")
+                .write("lamp.txt", "Brass.\n")
+                .commit("x".repeat(SubjectLength.BOUND))
+                .write("horn.txt", "Tin.\n")
+                .commit("Fit the horn\n\n" + "A long report. ".repeat(100));
+
+        PublishVerdict verdict = check("main..report", elsewhereHome);
+
+        assertThat(verdict.allowsPush()).isTrue();
     }
 
     @Test

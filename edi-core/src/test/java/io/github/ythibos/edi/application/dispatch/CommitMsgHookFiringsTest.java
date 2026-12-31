@@ -3,6 +3,7 @@ package io.github.ythibos.edi.application.dispatch;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -20,6 +21,7 @@ import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.publish.AgentAttribution;
+import io.github.ythibos.edi.domain.publish.SubjectLength;
 import io.github.ythibos.edi.testing.AttributionLines;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.Patience;
@@ -48,12 +50,39 @@ class CommitMsgHookFiringsTest {
                 run(hook, "HRN-3 Fit the lamp\n\nSigned-off-by: Claude Opus <noreply@example.org>\n", stubs, calls),
                 run(hook, "HRN-3 Fit the lamp\n\nGenerated with an AI assistant\n", stubs, calls),
                 run(hook, "HRN-3 Fit the lamp\n\nReviewed with help from noreply@anthropic.com\n", stubs, calls),
+                run(hook, overlongSubject() + "\n", stubs, calls),
                 run(hook, "HRN-3 Fit the lamp\n", stubs, calls));
 
-        assertThat(exitCodes).containsExactly(1, 1, 1, 1, 1, 0);
+        assertThat(exitCodes).containsExactly(1, 1, 1, 1, 1, 1, 0);
         assertThat(Files.readAllLines(calls)).allSatisfy(call -> assertThat(call).startsWith("rules fired ").contains(" --reason "))
                 .extracting(call -> call.split(" ")[2])
                 .containsExactlyInAnyOrderElementsOf(RuleCatalogue.ofTheRepository().rulesFiredBy("commit-msg"));
+    }
+
+    @Test
+    void refusesASubjectOverTheBoundNamingItsLengthAndTheBoundAndTellsWhereTheReportGoes() throws IOException, InterruptedException {
+        Path hook = StandInScripts.installed(directory.resolve("hooks/commit-msg"), CopyHooks.commitMsgHookFor(WorkKey.parse("HRN-3")));
+        Path stubs = StandInScripts.installed(directory.resolve("stubs/edi"), RECORDING_EDI).getParent();
+
+        HookRun refused = runCapturing(hook, overlongSubject() + "\n\nThe brass one.\n", stubs, directory.resolve("edi-calls"));
+
+        assertThat(refused.exitCode()).isEqualTo(1);
+        assertThat(refused.output()).contains("the subject is 201 characters long, over the 200 allowed; " + SubjectLength.ADVICE);
+    }
+
+    @Test
+    void countsCharactersNotBytesAndPassesASubjectAtTheBoundAndAShortSubjectWithALongBody() throws IOException, InterruptedException {
+        Path hook = StandInScripts.installed(directory.resolve("hooks/commit-msg"), CopyHooks.commitMsgHookFor(WorkKey.parse("HRN-3")));
+        Path calls = directory.resolve("edi-calls");
+        Path stubs = StandInScripts.installed(directory.resolve("stubs/edi"), RECORDING_EDI).getParent();
+        String atTheBound = "HRN-3 " + "é".repeat(SubjectLength.BOUND - "HRN-3 ".length());
+
+        List<Integer> exitCodes = List.of(
+                run(hook, atTheBound + "\n", stubs, calls),
+                run(hook, "HRN-3 Fit the lamp\n\n" + "A long report. ".repeat(100) + "\n", stubs, calls));
+
+        assertThat(exitCodes).containsExactly(0, 0);
+        assertThat(calls).doesNotExist();
     }
 
     @ParameterizedTest
@@ -77,18 +106,29 @@ class CommitMsgHookFiringsTest {
         return Path.of(FixtureRepository.at(launched.worktree()).run("config", "core.hooksPath").strip()).resolve("commit-msg");
     }
 
+    private static String overlongSubject() {
+        return "HRN-3 " + "x".repeat(SubjectLength.BOUND + 1 - "HRN-3 ".length());
+    }
+
     private int run(Path hook, String message, Path stubs, Path calls) throws IOException, InterruptedException {
+        return runCapturing(hook, message, stubs, calls).exitCode();
+    }
+
+    private HookRun runCapturing(Path hook, String message, Path stubs, Path calls) throws IOException, InterruptedException {
         Path messageFile = Files.writeString(Files.createTempFile(directory, "COMMIT_EDITMSG", ""), message);
         ProcessBuilder commitMsg = new ProcessBuilder("sh", hook.toString(), messageFile.toString()).redirectErrorStream(true);
         commitMsg.environment().keySet().removeIf(variable -> variable.startsWith("EDI_"));
         commitMsg.environment().put("PATH", stubs + ":" + System.getenv("PATH"));
         commitMsg.environment().put("EDI_CALLS", calls.toString());
         Process process = commitMsg.start();
-        process.getInputStream().readAllBytes();
+        String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         if (!process.waitFor(Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS)) {
             process.destroyForcibly();
             throw new IOException("The commit-msg hook did not finish.");
         }
-        return process.exitValue();
+        return new HookRun(process.exitValue(), output);
+    }
+
+    private record HookRun(int exitCode, String output) {
     }
 }

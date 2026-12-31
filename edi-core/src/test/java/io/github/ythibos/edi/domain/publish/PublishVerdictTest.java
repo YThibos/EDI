@@ -41,12 +41,12 @@ class PublishVerdictTest {
         List<PublishFinding> secret = List.of(PublishFinding.onLine(PublishRule.SECRET, CLEAN_PATH, 2, COMMIT_ID, "gitleaks rule generic-api-key"));
 
         assertThat(new PublishVerdict(List.of(), VocabularyCheck.CHECKED).conclusion(outgoing))
-                .isEqualTo("Clear: no secret, no personal material, no -SNAPSHOT version and no internal vocabulary in origin/main..HEAD");
+                .isEqualTo("Clear: no secret, no personal material, no -SNAPSHOT version, no overlong commit subject and no internal vocabulary in origin/main..HEAD");
         assertThat(new PublishVerdict(List.of(), VocabularyCheck.SPARED).conclusion(outgoing))
-                .isEqualTo("Clear: no secret, no personal material and no -SNAPSHOT version in origin/main..HEAD");
+                .isEqualTo("Clear: no secret, no personal material, no -SNAPSHOT version and no overlong commit subject in origin/main..HEAD");
         assertThat(new PublishVerdict(secret, VocabularyCheck.CHECKED).conclusion(outgoing))
-                .isEqualTo("Refused: the outgoing commits carry a secret, personal material, a -SNAPSHOT version or internal vocabulary.");
+                .isEqualTo("Refused: the outgoing commits carry a secret, personal material, a -SNAPSHOT version, an overlong commit subject or internal vocabulary.");
         assertThat(new PublishVerdict(secret, VocabularyCheck.SPARED).conclusion(outgoing))
-                .isEqualTo("Refused: the outgoing commits carry a secret, personal material or a -SNAPSHOT version.");
+                .isEqualTo("Refused: the outgoing commits carry a secret, personal material, a -SNAPSHOT version or an overlong commit subject.");
     }
 }

@@ -21,6 +21,7 @@ import io.github.ythibos.edi.adapter.git.WorkersCopy;
 import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.publish.AgentAttribution;
+import io.github.ythibos.edi.domain.publish.SubjectLength;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 
 @Component
@@ -47,7 +48,11 @@ public class CopyHooks {
     }
 
     public static String commitMsgHookFor(WorkKey workKey) {
-        return template(COMMIT_MSG).replace("@WORK_KEY@", workKey.toString()).replace("@ATTRIBUTION_CHECKS@", attributionChecks());
+        return template(COMMIT_MSG)
+                .replace("@WORK_KEY@", workKey.toString())
+                .replace("@SUBJECT_BOUND@", Integer.toString(SubjectLength.BOUND))
+                .replace("@SUBJECT_ADVICE@", SubjectLength.ADVICE)
+                .replace("@ATTRIBUTION_CHECKS@", attributionChecks());
     }
 
     private static String template(String hook) {
