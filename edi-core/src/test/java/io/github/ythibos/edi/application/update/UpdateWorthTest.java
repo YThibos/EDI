@@ -24,6 +24,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
+import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.event.Actor;
@@ -168,6 +169,7 @@ class UpdateWorthTest {
         listed(BUOY, step(StepKind.LOOK, "looks", "See the buoy shine in the harbour."),
                 step(StepKind.WORD, "server", "Make the folder for the tide files on the test server."));
         install(lantern);
+        home.updateWorthQuery().update();
 
         home.stepsAfterLanding().closeEveryOpenStep(BUOY, "I made the folder", Actor.CAPTAIN);
         install(buoy);
@@ -179,14 +181,36 @@ class UpdateWorthTest {
     void leavesAHeldBackLookOutOfWhatTheMergeTellsThePrimaryToPutBeforeTheCaptain() throws IOException {
         listed(BUOY, StepKind.LOOK, "looks", "See the buoy shine in the harbour.");
         install(lantern);
+        home.updateWorthQuery().update();
 
         assertThat(home.stepsAfterLanding().openForTheCaptainOf(BUOY)).isEmpty();
     }
 
     @Test
+    void stillCountsAHeldBackLookTowardTheLooksOfItsTicketAtAWorkersDone() throws IOException {
+        mergedForProjects(new TaskId("hang-bell"), List.of(ProjectName.EDI), "EDI-12", "Hang the bell", buoy, 5);
+        mergedForProjects(new TaskId("ring-bell"), List.of(ProjectName.EDI), "EDI-12", "Ring the bell", lantern, 6);
+        listed(new TaskId("hang-bell"), StepKind.LOOK, "looks", "See the bell hang in the harbour.");
+        install(lantern);
+        home.updateWorthQuery().update();
+
+        assertThat(home.stepsAfterLanding().openForTheCaptainOf(new TaskId("hang-bell"))).isEmpty();
+        assertThat(home.stepsAfterLanding().openLooksOfItsTicketBeside(new TaskId("ring-bell"))).extracting(StepAfterLanding::task)
+                .containsExactly(new TaskId("hang-bell"));
+    }
+
+    @Test
+    void startsNoGitForAHeldBackLookWhoseChangeWasNeverJudged() throws IOException {
+        listed(BUOY, StepKind.LOOK, "looks", "See the buoy shine in the harbour.");
+        install(lantern);
+
+        assertThat(home.stepsAfterLanding().openForTheCaptainOf(BUOY)).hasSize(1);
+    }
+
+    @Test
     void countsNoChangeOfAnotherProjectThatOnlyNamesEdi() throws IOException {
         install(base);
-        mergedForProjects(new TaskId("tune-horn"), List.of(new ProjectName("garden"), ProjectName.EDI), "Tune the horn", lantern, 4);
+        mergedForProjects(new TaskId("tune-horn"), List.of(new ProjectName("garden"), ProjectName.EDI), "EDI-14", "Tune the horn", lantern, 4);
 
         assertThat(home.updateWorthQuery().update().titles()).doesNotContain("Tune the horn");
     }
@@ -245,15 +269,15 @@ class UpdateWorthTest {
     }
 
     private void merged(TaskId id, String project, String title, String landedCommit, int number) {
-        mergedForProjects(id, List.of(new ProjectName(project)), title, landedCommit, number);
+        mergedForProjects(id, List.of(new ProjectName(project)), "EDI-" + (10 + number), title, landedCommit, number);
     }
 
-    private void mergedForProjects(TaskId id, List<ProjectName> projects, String title, String landedCommit, int number) {
+    private void mergedForProjects(TaskId id, List<ProjectName> projects, String key, String title, String landedCommit, int number) {
         String project = projects.getFirst().value();
-        Task task = withProjects(titled(WorkerFixtures.queuedShip(id.value(), project, "EDI-" + (10 + number)), title), projects);
+        Task task = withProjects(titled(WorkerFixtures.queuedShip(id.value(), project, key), title), projects);
         home.storing(List.of(task));
         MergeRequestAddress request = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, "github.com", "team/" + project), number);
-        MergeRequestView view = new MergeRequestView(request, MergeRequestState.MERGED, false, "feature/EDI-" + (10 + number), "main", "2222", HeadChecks.PASSED,
+        MergeRequestView view = new MergeRequestView(request, MergeRequestState.MERGED, false, "feature/" + key, "main", "2222", HeadChecks.PASSED,
                 Mergeability.UNDECIDED, landedCommit, TestHome.START, List.of());
         home.deliveries().save(Delivery.of(id, view, new BaseBranch("main"), TestHome.START));
     }

@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 
@@ -30,20 +31,21 @@ public class UpdateWorthQuery {
     }
 
     public UpdateWorth update() {
-        return lackingAmong(deliveries.inState(MergeRequestState.MERGED).stream().flatMap(delivery -> changeOf(delivery).stream()).toList());
+        List<Landed> changes = deliveries.inState(MergeRequestState.MERGED).stream().flatMap(delivery -> changeOf(delivery).stream()).toList();
+        return changes.isEmpty() ? UpdateWorth.nothing() : installed.lacking(commitsOf(changes)).map(lacking -> notInstalledAmong(changes, lacking)).orElse(UpdateWorth.nothing());
     }
 
-    public UpdateWorth lackingOf(Collection<TaskId> taskIds) {
-        return lackingAmong(taskIds.stream().flatMap(task -> deliveries.of(task).flatMap(this::changeOf).stream()).toList());
+    public UpdateWorth lackingAsJudged(Collection<TaskId> taskIds) {
+        List<Landed> changes = taskIds.stream().flatMap(task -> deliveries.of(task).flatMap(this::changeOf).stream()).toList();
+        return notInstalledAmong(changes, installed.lackingAsJudged(commitsOf(changes)));
     }
 
-    private UpdateWorth lackingAmong(List<Landed> changes) {
-        if (changes.isEmpty()) {
-            return UpdateWorth.nothing();
-        }
-        return installed.lacking(changes.stream().map(Landed::commit).toList())
-                .map(lacking -> new UpdateWorth(changes.stream().filter(change -> lacking.contains(change.commit())).map(Landed::notInstalled).toList()))
-                .orElse(UpdateWorth.nothing());
+    private static List<String> commitsOf(List<Landed> changes) {
+        return changes.stream().map(Landed::commit).toList();
+    }
+
+    private static UpdateWorth notInstalledAmong(List<Landed> changes, Set<String> lacking) {
+        return new UpdateWorth(changes.stream().filter(change -> lacking.contains(change.commit())).map(Landed::notInstalled).toList());
     }
 
     private Optional<Landed> changeOf(Delivery delivery) {

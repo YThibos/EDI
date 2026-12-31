@@ -334,6 +334,7 @@ public final class TestHome {
     private final ConsoleHandOffs consoleHandOffs;
     private final ExternalPrograms programs = new ExternalPrograms();
     private final Git git = new Git(programs);
+    private InstalledBuild installedBuild;
     private final WorkersCopies workersCopies = new WorkersCopies(git);
     private ProjectBuild build = new ProjectBuild(programs);
     private final ProcessTable processes = new ProcessTable();
@@ -720,7 +721,10 @@ public final class TestHome {
     }
 
     public InstalledBuild installedBuild() {
-        return new InstalledBuild(home, checkout(), git);
+        if (installedBuild == null) {
+            installedBuild = new InstalledBuild(home, checkout(), git);
+        }
+        return installedBuild;
     }
 
     public UpdateWorthQuery updateWorthQuery() {

@@ -91,7 +91,7 @@ public class StepsAfterLanding {
 
     public List<StepsOfALanding> landings() {
         List<StepsOfALanding> landings = transaction.execute(_ -> StepsOfALanding.amongEvents(events.stepEventsAfterMerges()));
-        UpdateWorth notInstalled = updates.lackingOf(landings.stream().filter(StepsOfALanding::hasAnOpenLook).map(StepsOfALanding::task).toList());
+        UpdateWorth notInstalled = updates.lackingAsJudged(landings.stream().filter(StepsOfALanding::hasAnOpenLook).map(StepsOfALanding::task).toList());
         return landings.stream().map(landing -> notInstalled.lacks(landing.task()) ? landing.withLooksHeldBack() : landing).toList();
     }
 
@@ -126,7 +126,7 @@ public class StepsAfterLanding {
     public List<StepAfterLanding> openLooksOfItsTicketBeside(TaskId task) {
         return transaction.execute(_ -> {
             Set<TaskId> slices = otherSlicesOfTheTicketOf(tasks.get(task));
-            return openForTheCaptain().stream().filter(step -> slices.contains(step.task()) && step.written().kind() == StepKind.LOOK).toList();
+            return open().stream().filter(step -> slices.contains(step.task()) && step.written().kind() == StepKind.LOOK).toList();
         });
     }
 

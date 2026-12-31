@@ -54,6 +54,7 @@ A change counts as EDI's when EDI is the first project of its task, the project 
 The line has no tick, is in no count and is not an entry: `edi-sitrep.v1` carries it as `update`, null when nothing is lacking, `FleetSnapshot` carries it beside the waiting entries, and it goes once the installed build holds every change.
 The session-start digest prints the same line, with each title beneath it (`UpdateWords`).
 A look at EDI itself waits for its change: while the installed build lacks the change a merged delivery of EDI brought, `StepsAfterLanding.landings` holds back that delivery's looks, so no box, count, tick, report or merge outcome holds them, and its steps that ask for the captain's word are listed at once.
+A held-back look still counts toward the looks of its ticket at a worker's done, so the walk-through cap holds once the build holds the change.
 When no build is recorded, the clone does not know the recorded commit or git cannot run in it, nothing is counted and nothing is held back, so the list never hides a look for a reason it cannot show.
 When nothing waits and nothing is left to tick, the block shrinks to a strip that says nothing needs the captain, and at work takes the room ([console-look](console-look.md)).
 A changing request is ongoing work marked as coming back to the captain when it is ready, and a worker's question to EDI shows under its task's row in At work or Standing still ([fleet-snapshot](fleet-snapshot.md)); neither is an entry.
