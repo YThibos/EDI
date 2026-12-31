@@ -240,11 +240,6 @@ public class MachineProfile {
         return document;
     }
 
-    private static Optional<Path> powershellOf(ProfileDocument profile) {
-        return Optional.ofNullable(profile.windows()).map(WindowsSection::powershell).map(String::strip).filter(written -> !written.isEmpty())
-                .map(HomeRelativePath::expanded).map(Path::normalize);
-    }
-
     private Path absoluteWorkersDirectory(String written) {
         Path directory = HomeRelativePath.expanded(written);
         if (!directory.isAbsolute()) {
@@ -288,6 +283,11 @@ public class MachineProfile {
                     + "\", which is neither an absolute path nor one under ~/.");
         }
         return directory.normalize();
+    }
+
+    private static Optional<Path> powershellOf(ProfileDocument profile) {
+        return Optional.ofNullable(profile.windows()).map(WindowsSection::powershell).map(String::strip).filter(written -> !written.isEmpty())
+                .map(HomeRelativePath::expanded).map(Path::normalize);
     }
 
     private static Path cloneOf(ExchangeSection exchange) {
