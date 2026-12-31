@@ -1050,7 +1050,7 @@ public final class TestHome {
     }
 
     public StepsAfterLanding stepsAfterLanding() {
-        return new StepsAfterLanding(events, deliveryNotes(), tasks, ticketsQuery(), clock, transaction);
+        return new StepsAfterLanding(events, deliveryNotes(), tasks, ticketsQuery(), updateWorthQuery(), clock, transaction);
     }
 
     public TicketsQuery ticketsQuery() {

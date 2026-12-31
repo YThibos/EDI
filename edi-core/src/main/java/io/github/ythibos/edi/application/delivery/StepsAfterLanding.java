@@ -15,6 +15,7 @@ import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.ticket.TicketsQuery;
+import io.github.ythibos.edi.application.update.UpdateWorthQuery;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
@@ -36,6 +37,7 @@ import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.ticket.StepsOfATicket;
 import io.github.ythibos.edi.domain.ticket.Ticket;
+import io.github.ythibos.edi.domain.update.UpdateWorth;
 
 @Service
 public class StepsAfterLanding {
@@ -44,15 +46,17 @@ public class StepsAfterLanding {
     private final DeliveryNotesQuery notes;
     private final TaskStore tasks;
     private final TicketsQuery tickets;
+    private final UpdateWorthQuery updates;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public StepsAfterLanding(EventLog events, DeliveryNotesQuery notes, TaskStore tasks, TicketsQuery tickets, Clock clock,
-            TransactionTemplate transaction) {
+    public StepsAfterLanding(EventLog events, DeliveryNotesQuery notes, TaskStore tasks, TicketsQuery tickets, UpdateWorthQuery updates,
+            Clock clock, TransactionTemplate transaction) {
         this.events = events;
         this.notes = notes;
         this.tasks = tasks;
         this.tickets = tickets;
+        this.updates = updates;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -86,7 +90,9 @@ public class StepsAfterLanding {
     }
 
     public List<StepsOfALanding> landings() {
-        return transaction.execute(_ -> StepsOfALanding.amongEvents(events.stepEventsAfterMerges()));
+        List<StepsOfALanding> landings = transaction.execute(_ -> StepsOfALanding.amongEvents(events.stepEventsAfterMerges()));
+        UpdateWorth notInstalled = updates.lackingOf(landings.stream().filter(StepsOfALanding::hasAnOpenLook).map(StepsOfALanding::task).toList());
+        return landings.stream().map(landing -> notInstalled.lacks(landing.task()) ? landing.withLooksHeldBack() : landing).toList();
     }
 
     public List<StepAfterLanding> openOf(TaskId task) {

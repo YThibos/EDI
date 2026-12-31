@@ -21,7 +21,8 @@ import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.task.TaskId;
 
-public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Integer, StepStanding> standings, List<String> goodToKnow) {
+public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Integer, StepStanding> standings, List<String> goodToKnow,
+        boolean looksHeldBack) {
 
     private static final StepStanding WAITING = new Waiting();
 
@@ -29,6 +30,10 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         steps = List.copyOf(steps);
         standings = Map.copyOf(standings);
         goodToKnow = List.copyOf(goodToKnow);
+    }
+
+    public StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Integer, StepStanding> standings, List<String> goodToKnow) {
+        this(task, steps, standings, goodToKnow, false);
     }
 
     public static List<StepsOfALanding> amongEvents(List<DomainEvent> stepEvents) {
@@ -47,8 +52,16 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         return steps.stream().filter(step -> standingOf(step).isOpen()).toList();
     }
 
+    public StepsOfALanding withLooksHeldBack() {
+        return new StepsOfALanding(task, steps, standings, goodToKnow, true);
+    }
+
+    public boolean hasAnOpenLook() {
+        return open().stream().anyMatch(StepsOfALanding::isALook);
+    }
+
     public List<StepAfterLanding> openForTheCaptain() {
-        return open().stream().filter(step -> !isForThePrimary(step)).toList();
+        return open().stream().filter(this::isForTheCaptain).toList();
     }
 
     public List<StepAfterLanding> openForThePrimary() {
@@ -60,7 +73,7 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
     }
 
     public List<StepAfterLanding> stepsOfTheCaptain() {
-        return steps.stream().filter(step -> checkThatTicked(step).isEmpty() && !isForThePrimary(step)).toList();
+        return steps.stream().filter(step -> checkThatTicked(step).isEmpty() && isForTheCaptain(step)).toList();
     }
 
     public List<CheckedStep> stepsTickedOnACheck() {
@@ -75,12 +88,16 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         return !openForTheCaptain().isEmpty();
     }
 
-    public boolean asksALook() {
-        return openForTheCaptain().stream().anyMatch(step -> step.written().kind() == StepKind.LOOK);
-    }
-
     public boolean listsAStepOfTheCaptain() {
         return !stepsOfTheCaptain().isEmpty();
+    }
+
+    private boolean isForTheCaptain(StepAfterLanding step) {
+        return !isForThePrimary(step) && !(looksHeldBack && isALook(step));
+    }
+
+    private static boolean isALook(StepAfterLanding step) {
+        return step.written().kind() == StepKind.LOOK;
     }
 
     private boolean isForThePrimary(StepAfterLanding step) {

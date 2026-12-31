@@ -49,11 +49,12 @@ A check that failed ticks nothing: the step stays open in its box with the faile
 "Put it back on my list" sends `POST /api/calls/{call}/put-back`, the captain's alone, and records `StepAfterLandingPutBack`: the step is open again in its box with the check he did not take and its time under it, and every later check of it is refused, so only his own tick closes it.
 How each step stands is `StepStanding`, read from the step's recorded events, the last one deciding (`StepsOfALanding`), so no table holds it; a ticket whose steps were all checked for the captain has no box and no quiet line, and a slice also completes at its last check (`SliceCompletion`).
 An update of EDI is never an entry and never a step: one line above the lists says "An update is worth it: n changes wait" and unfolds to the titles of the merged changes of EDI that the installed build lacks (`UpdateWorth`, `UpdateWorthQuery`).
-`InstalledBuild` reads the commit `edi update` recorded in `state/installed-build`, and a merged change of EDI is lacking when its delivery's landed commit is not an ancestor of that commit in the clone `edi.checkout` names.
+`InstalledBuild` reads the commit `edi update` recorded in `state/installed-build`, and a merged change of EDI is lacking when its delivery's landed commit is not an ancestor of that commit in the clone `edi.checkout` names, which git answers in one call for every change not judged yet.
+A change counts as EDI's when EDI is the first project of its task, the project its delivery is made in.
 The line has no tick, is in no count and is not an entry: `edi-sitrep.v1` carries it as `update`, null when nothing is lacking, `FleetSnapshot` carries it beside the waiting entries, and it goes once the installed build holds every change.
 The session-start digest prints the same line, with each title beneath it (`UpdateWords`).
-A look at EDI itself waits for its change: a merged delivery of EDI whose landed commit the installed build lacks and whose open steps for the captain include a look is left out of every box until the build holds it, while a step that asks for his word is listed at once.
-When no build is recorded, or the clone does not know the recorded commit, nothing is counted and nothing is held back, so the list never hides a look for a reason it cannot show.
+A look at EDI itself waits for its change: while the installed build lacks the change a merged delivery of EDI brought, `StepsAfterLanding.landings` holds back that delivery's looks, so no box, count, tick, report or merge outcome holds them, and its steps that ask for the captain's word are listed at once.
+When no build is recorded, the clone does not know the recorded commit or git cannot run in it, nothing is counted and nothing is held back, so the list never hides a look for a reason it cannot show.
 When nothing waits and nothing is left to tick, the block shrinks to a strip that says nothing needs the captain, and at work takes the room ([console-look](console-look.md)).
 A changing request is ongoing work marked as coming back to the captain when it is ready, and a worker's question to EDI shows under its task's row in At work or Standing still ([fleet-snapshot](fleet-snapshot.md)); neither is an entry.
 While workers stand still on a usage limit (`Worker.limitPark`), the document carries `usageLimit` with the earliest reset and the tasks that wait for it, the page names the moment in the machine's zone above the glance, each stopped task reads `usage limit` under standing still with its reset, and the notice goes once a prompt reaches the worker again.
@@ -91,7 +92,7 @@ An entry that settles leaves at once, so the captain's tick only ever says that 
 - Bad: a relative link opens nothing on the forge until the delivery's landed commit is recorded, so until then it shows as code.
 - Bad: a delivery note's headings are read by their words, so a note that names its steps differently shows none.
 - Good: an update is one line that says what it brings, so the list holds no step to run it.
-- Bad: the line counts the merged changes the clone's history places after the installed build, so a change merged after the last fetch of the clone is counted from its landed commit alone, and a recorded build the clone no longer holds shows no line.
+- Bad: a change the clone has not fetched is counted as lacking, and a recorded build the clone no longer holds shows no line.
 
 ## When to revisit
 

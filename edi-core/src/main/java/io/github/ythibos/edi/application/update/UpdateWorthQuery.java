@@ -1,6 +1,9 @@
 package io.github.ythibos.edi.application.update;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
@@ -8,8 +11,8 @@ import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
-import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.task.Task;
+import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.update.ChangeNotInstalled;
 import io.github.ythibos.edi.domain.update.UpdateWorth;
 
@@ -27,24 +30,34 @@ public class UpdateWorthQuery {
     }
 
     public UpdateWorth update() {
-        return installed.commit().map(this::changesBeyond).orElse(UpdateWorth.nothing());
+        return lackingAmong(deliveries.inState(MergeRequestState.MERGED).stream().flatMap(delivery -> changeOf(delivery).stream()).toList());
     }
 
-    private UpdateWorth changesBeyond(String build) {
-        return new UpdateWorth(deliveries.inState(MergeRequestState.MERGED).stream()
+    public UpdateWorth lackingOf(Collection<TaskId> taskIds) {
+        return lackingAmong(taskIds.stream().flatMap(task -> deliveries.of(task).flatMap(this::changeOf).stream()).toList());
+    }
+
+    private UpdateWorth lackingAmong(List<Landed> changes) {
+        if (changes.isEmpty()) {
+            return UpdateWorth.nothing();
+        }
+        return installed.lacking(changes.stream().map(Landed::commit).toList())
+                .map(lacking -> new UpdateWorth(changes.stream().filter(change -> lacking.contains(change.commit())).map(Landed::notInstalled).toList()))
+                .orElse(UpdateWorth.nothing());
+    }
+
+    private Optional<Landed> changeOf(Delivery delivery) {
+        return Optional.of(delivery)
                 .filter(Delivery::isLanded)
-                .filter(delivery -> Objects.nonNull(delivery.landedCommit()))
-                .map(delivery -> new Landed(tasks.get(delivery.task()), delivery.landedCommit()))
-                .filter(Landed::isOfEdiItself)
-                .filter(landed -> !installed.holds(build, landed.commit()))
-                .map(Landed::notInstalled)
-                .toList());
+                .filter(landed -> Objects.nonNull(landed.landedCommit()))
+                .map(landed -> new Landed(tasks.get(landed.task()), landed.landedCommit()))
+                .filter(Landed::isDeliveredToEdiItself);
     }
 
     private record Landed(Task task, String commit) {
 
-        boolean isOfEdiItself() {
-            return task.intake().projects().contains(ProjectName.EDI);
+        boolean isDeliveredToEdiItself() {
+            return !task.intake().projects().isEmpty() && task.intake().projects().getFirst().isEdiItself();
         }
 
         ChangeNotInstalled notInstalled() {

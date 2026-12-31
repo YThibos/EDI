@@ -95,6 +95,7 @@ public class FleetSnapshotQuery {
     }
 
     public FleetSnapshot snapshot() {
+        UpdateWorth update = updates.update();
         return transaction.execute(_ -> {
             Instant now = clock.now();
             List<Task> inFlight = tasks.inState(TaskState.IN_FLIGHT);
@@ -105,16 +106,11 @@ public class FleetSnapshotQuery {
             List<ReadyForReview> reviews = readyForReviewAmong(inFlight);
             List<Task> unheldInFlight = unheld(inFlight);
             List<StepsOfALanding> landings = stepsAfterLanding.landings();
-            UpdateWorth update = updates.update();
-            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, boxesOfSteps(installedAmong(landings, update), openWork), reviews, now),
+            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, boxesOfSteps(landings, openWork), reviews, now),
                     ongoingAmong(unheldInFlight, changing), changing, finishingAmong(unheldInFlight), parkedAmong(openWork, openDecisions), unheld(queued),
                     landedSince(now.minus(LANDED_RECENTLY)), plans.underway(), now, lastMovesOf(inFlight),
                     stepsCheckedAmong(landings), update);
         });
-    }
-
-    private static List<StepsOfALanding> installedAmong(List<StepsOfALanding> landings, UpdateWorth update) {
-        return landings.stream().filter(landing -> !(update.lacks(landing.task()) && landing.asksALook())).toList();
     }
 
     private Map<TaskId, Instant> lastMovesOf(List<Task> inFlight) {

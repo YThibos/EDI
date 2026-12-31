@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.util.FileSystemUtils;
 
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.domain.delivery.Delivery;
@@ -28,6 +29,7 @@ import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.presence.Presence;
+import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.task.BaseBranch;
@@ -67,9 +69,9 @@ class UpdateWorthTest {
         lantern = commit("lantern.txt", "EDI-2 Fit the lantern");
         buoy = commit("buoy.txt", "EDI-3 Paint the buoy");
         String garden = commit("garden.txt", "GRD-1 Water the garden");
-        merged(LANTERN, "EDI", "EDI-2", "Fit the lantern", lantern, 1);
-        merged(BUOY, "EDI", "EDI-3", "Paint the buoy", buoy, 2);
-        merged(GARDEN, "garden", "GRD-1", "Water the garden", garden, 3);
+        merged(LANTERN, "EDI", "Fit the lantern", lantern, 1);
+        merged(BUOY, "EDI", "Paint the buoy", buoy, 2);
+        merged(GARDEN, "garden", "Water the garden", garden, 3);
     }
 
     @Test
@@ -99,7 +101,7 @@ class UpdateWorthTest {
     @Test
     void countsAChangeTheCheckoutHasNotFetchedYet() throws IOException {
         install(buoy);
-        merged(new TaskId("tune-horn"), "EDI", "EDI-4", "Tune the horn", "f".repeat(40), 4);
+        merged(new TaskId("tune-horn"), "EDI", "Tune the horn", "f".repeat(40), 4);
 
         assertThat(home.updateWorthQuery().update().titles()).containsExactly("Tune the horn");
     }
@@ -152,6 +154,52 @@ class UpdateWorthTest {
     }
 
     @Test
+    void holdsBackOnlyTheLooksOfADeliveryThatAlsoAsksForTheCaptainsWord() throws IOException {
+        listed(BUOY, step(StepKind.LOOK, "looks", "See the buoy shine in the harbour."),
+                step(StepKind.WORD, "server", "Make the folder for the tide files on the test server."));
+        install(lantern);
+
+        assertThat(home.fleetSnapshot().snapshot().waiting().mergedDeliveries()).singleElement().satisfies(waiting -> assertThat(waiting.openSteps())
+                .extracting(open -> open.step().written().kind()).containsExactly(StepKind.WORD));
+    }
+
+    @Test
+    void neverClosesAHeldBackLookWithTheTickOfItsBoxAndShowsItOnceTheBuildHoldsTheChange() throws IOException {
+        listed(BUOY, step(StepKind.LOOK, "looks", "See the buoy shine in the harbour."),
+                step(StepKind.WORD, "server", "Make the folder for the tide files on the test server."));
+        install(lantern);
+
+        home.stepsAfterLanding().closeEveryOpenStep(BUOY, "I made the folder", Actor.CAPTAIN);
+        install(buoy);
+
+        assertThat(home.stepsAfterLanding().openForTheCaptainOf(BUOY)).extracting(open -> open.written().kind()).containsExactly(StepKind.LOOK);
+    }
+
+    @Test
+    void leavesAHeldBackLookOutOfWhatTheMergeTellsThePrimaryToPutBeforeTheCaptain() throws IOException {
+        listed(BUOY, StepKind.LOOK, "looks", "See the buoy shine in the harbour.");
+        install(lantern);
+
+        assertThat(home.stepsAfterLanding().openForTheCaptainOf(BUOY)).isEmpty();
+    }
+
+    @Test
+    void countsNoChangeOfAnotherProjectThatOnlyNamesEdi() throws IOException {
+        install(base);
+        mergedForProjects(new TaskId("tune-horn"), List.of(new ProjectName("garden"), ProjectName.EDI), "Tune the horn", lantern, 4);
+
+        assertThat(home.updateWorthQuery().update().titles()).doesNotContain("Tune the horn");
+    }
+
+    @Test
+    void saysNothingAndBreaksNothingWhenGitCannotRunInTheCheckout() throws IOException {
+        install(base);
+        FileSystemUtils.deleteRecursively(home.checkout());
+
+        assertThat(home.fleetSnapshot().snapshot().update()).isEqualTo(UpdateWorth.nothing());
+    }
+
+    @Test
     void carriesTheSameLineOnTheConsoleAndInTheSessionStartDigest() throws IOException {
         install(base);
         FleetSnapshot fleet = home.fleetSnapshot().snapshot();
@@ -196,13 +244,24 @@ class UpdateWorthTest {
         Files.writeString(record, commit + "\n");
     }
 
-    private void merged(TaskId id, String project, String key, String title, String landedCommit, int number) {
-        Task task = titled(WorkerFixtures.queuedShip(id.value(), project, key), title);
+    private void merged(TaskId id, String project, String title, String landedCommit, int number) {
+        mergedForProjects(id, List.of(new ProjectName(project)), title, landedCommit, number);
+    }
+
+    private void mergedForProjects(TaskId id, List<ProjectName> projects, String title, String landedCommit, int number) {
+        String project = projects.getFirst().value();
+        Task task = withProjects(titled(WorkerFixtures.queuedShip(id.value(), project, "EDI-" + (10 + number)), title), projects);
         home.storing(List.of(task));
         MergeRequestAddress request = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, "github.com", "team/" + project), number);
-        MergeRequestView view = new MergeRequestView(request, MergeRequestState.MERGED, false, "feature/" + key, "main", "2222", HeadChecks.PASSED,
+        MergeRequestView view = new MergeRequestView(request, MergeRequestState.MERGED, false, "feature/EDI-" + (10 + number), "main", "2222", HeadChecks.PASSED,
                 Mergeability.UNDECIDED, landedCommit, TestHome.START, List.of());
         home.deliveries().save(Delivery.of(id, view, new BaseBranch("main"), TestHome.START));
+    }
+
+    private static Task withProjects(Task task, List<ProjectName> projects) {
+        Intake intake = task.intake();
+        Intake retargeted = new Intake(intake.kind(), intake.title(), projects, intake.workKey(), intake.base(), intake.blockedBy(), intake.delivery(), intake.size());
+        return new Task(task.id(), retargeted, task.stage(), task.notes(), task.holds(), task.created(), task.closed());
     }
 
     private static Task titled(Task task, String title) {
@@ -212,7 +271,14 @@ class UpdateWorthTest {
     }
 
     private void listed(TaskId task, StepKind kind, String reason, String text) {
-        home.events().record(new StepsAfterLandingListed(task, List.of(new WrittenStep(kind, reason, text, List.of())), List.of()), Actor.PRIMARY,
-                TestHome.START);
+        listed(task, step(kind, reason, text));
+    }
+
+    private void listed(TaskId task, WrittenStep... steps) {
+        home.events().record(new StepsAfterLandingListed(task, List.of(steps), List.of()), Actor.PRIMARY, TestHome.START);
+    }
+
+    private static WrittenStep step(StepKind kind, String reason, String text) {
+        return new WrittenStep(kind, reason, text, List.of());
     }
 }
