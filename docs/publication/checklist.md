@@ -40,7 +40,7 @@ The captain decided on 30 October 2026 that only what could publish credentials 
 
 - [x] The workflows were read for what a public repository changes:
   - CI runs on `push`, `pull_request` and `workflow_dispatch`, never `pull_request_target`, with `contents: read`, so a fork's pull request runs without secrets and cannot write;
-  - the publish guard's deny-list comes from the `PUBLISH_DENYLIST` secret, which a fork's run does not get, and is written to a file, never printed;
+  - the publish guard's deny-list comes from the `PUBLISH_DENYLIST` secret, which a fork's run does not get, so its publish guard fails, and is written to a file, never printed;
   - Renovate runs on a schedule and on demand only, with its own token.
 - [ ] *Captain's machine*: decide whether the Dependency-Check report stays an artefact of every run, since artefacts of a public repository can be downloaded by anyone signed in; it names known vulnerabilities of public dependencies only.
 - [ ] *Captain's machine*: delete every workflow run, with its logs, and every artefact.

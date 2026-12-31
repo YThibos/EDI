@@ -16,6 +16,7 @@ import { LimitStop, Sitrep } from '../console/sitrep';
 import { SitrepReading } from '../console/sitrep-reading';
 import { shipMoment, shipTime } from '../console/stardate';
 import { StandingStillList } from '../console/standing-still-list';
+import { UpdateLine } from '../console/update-line';
 import { stepsOpenIn } from '../console/waiting';
 import { WaitingOnOthersList } from '../console/waiting-on-others-list';
 import { ColumnBorderHandle } from './column-border';
@@ -25,7 +26,7 @@ const STRIP = '52px';
 
 @Component({
   selector: 'app-sitrep-page',
-  imports: [RouterOutlet, AccessNotice, ConsoleHeader, SettingsPanel, HudStrip, CaptainsList, CheckedForYou, OngoingList, ChartedList, ResearchDoneList, WaitingOnOthersList, StandingStillList, ColumnBorderHandle],
+  imports: [RouterOutlet, AccessNotice, ConsoleHeader, SettingsPanel, HudStrip, CaptainsList, CheckedForYou, OngoingList, ChartedList, ResearchDoneList, WaitingOnOthersList, StandingStillList, UpdateLine, ColumnBorderHandle],
   templateUrl: './sitrep-page.html',
   styleUrl: './sitrep-page.css',
   providers: [SitrepReading, PageLook],

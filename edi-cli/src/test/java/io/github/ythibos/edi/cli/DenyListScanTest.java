@@ -24,6 +24,7 @@ class DenyListScanTest {
 
     private static final Path REPOSITORY = Path.of(System.getProperty("edi.repository.root", "..")).toAbsolutePath().normalize();
     private static final String SCAN = "ops/ci-build/deny-list-scan.sh";
+    private static final String DENY_LIST_WRITER = "ops/ci-build/write-deny-list.sh";
     private static final String MAVEN_NOTING_WHAT_IT_SCANS = """
             #!/bin/sh
             for argument; do
@@ -41,15 +42,15 @@ class DenyListScanTest {
     private Path directory;
 
     @ParameterizedTest
-    @ValueSource(strings = {"", " \n\t\n"})
-    void failsWithoutScanningWhenTheDenyListSecretIsEmpty(String secret) throws IOException, InterruptedException {
+    @ValueSource(strings = {"", " \n\t\n", "# to be filled\n\n  # later\n"})
+    void failsWithoutScanningWhenTheDenyListSecretHoldsNoTerm(String secret) throws IOException, InterruptedException {
         Path checkout = checkout();
 
         ScanRun scan = scan(checkout, secret);
 
         assertThat(scan.exitCode()).isEqualTo(1);
-        assertThat(scan.output()).contains("The deny-list secret PUBLISH_DENYLIST is empty, so the build cannot be scanned against it; the scan fails,"
-                + " and the build is withdrawn.");
+        assertThat(scan.output()).contains("The deny-list secret PUBLISH_DENYLIST is missing or holds no term, so nothing can be checked against it;"
+                + " the check fails.");
         assertThat(checkout.resolve("scanned-build")).doesNotExist();
     }
 
@@ -68,6 +69,7 @@ class DenyListScanTest {
     private Path checkout() throws IOException {
         Path checkout = directory.resolve("EDI");
         StandInScripts.installed(checkout.resolve(SCAN), Files.readString(REPOSITORY.resolve(SCAN)));
+        StandInScripts.installed(checkout.resolve(DENY_LIST_WRITER), Files.readString(REPOSITORY.resolve(DENY_LIST_WRITER)));
         StandInScripts.installed(checkout.resolve("mvnw"), MAVEN_NOTING_WHAT_IT_SCANS);
         return checkout;
     }

@@ -2,10 +2,12 @@ package io.github.ythibos.edi.adapter.git;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -137,6 +139,14 @@ public class Git {
 
     public boolean isAncestor(Path repository, String commit, String ref) {
         return run(repository, "merge-base", "--is-ancestor", commit, ref).succeeded();
+    }
+
+    public Set<String> knownCommitsAmong(Path repository, Collection<String> commits) {
+        return commits.isEmpty() ? Set.of() : linesOf(git(repository, argumentsOf(List.of("rev-list", "--no-walk", "--ignore-missing"), commits, List.of("--"))));
+    }
+
+    public Set<String> commitsReachableFromAnyOf(Path repository, Collection<String> commits, String excluded) {
+        return commits.isEmpty() ? Set.of() : linesOf(git(repository, argumentsOf(List.of("rev-list", "--ignore-missing"), commits, List.of("^" + excluded, "--"))));
     }
 
     public Optional<String> commonAncestor(Path repository, String commit, String ref) {
@@ -357,6 +367,14 @@ public class Git {
 
     static Set<String> nulSeparated(String output) {
         return Stream.of(output.split(NUL)).filter(path -> !path.isEmpty()).collect(Collectors.toSet());
+    }
+
+    private static String[] argumentsOf(List<String> before, Collection<String> commits, List<String> after) {
+        return Stream.of(before.stream(), commits.stream(), after.stream()).flatMap(Function.identity()).toArray(String[]::new);
+    }
+
+    private static Set<String> linesOf(String output) {
+        return output.lines().map(String::strip).filter(line -> !line.isEmpty()).collect(Collectors.toSet());
     }
 
     String git(Path repository, String... arguments) {

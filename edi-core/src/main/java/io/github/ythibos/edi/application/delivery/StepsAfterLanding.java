@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.store.EventLog;
@@ -15,6 +16,7 @@ import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.ticket.TicketsQuery;
+import io.github.ythibos.edi.application.update.UpdateWorthQuery;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
@@ -36,6 +38,7 @@ import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.ticket.StepsOfATicket;
 import io.github.ythibos.edi.domain.ticket.Ticket;
+import io.github.ythibos.edi.domain.update.UpdateWorth;
 
 @Service
 public class StepsAfterLanding {
@@ -44,15 +47,17 @@ public class StepsAfterLanding {
     private final DeliveryNotesQuery notes;
     private final TaskStore tasks;
     private final TicketsQuery tickets;
+    private final UpdateWorthQuery updates;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public StepsAfterLanding(EventLog events, DeliveryNotesQuery notes, TaskStore tasks, TicketsQuery tickets, Clock clock,
-            TransactionTemplate transaction) {
+    public StepsAfterLanding(EventLog events, DeliveryNotesQuery notes, TaskStore tasks, TicketsQuery tickets, UpdateWorthQuery updates,
+            Clock clock, TransactionTemplate transaction) {
         this.events = events;
         this.notes = notes;
         this.tasks = tasks;
         this.tickets = tickets;
+        this.updates = updates;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -86,7 +91,9 @@ public class StepsAfterLanding {
     }
 
     public List<StepsOfALanding> landings() {
-        return transaction.execute(_ -> StepsOfALanding.amongEvents(events.stepEventsAfterMerges()));
+        List<StepsOfALanding> landings = transaction.execute(_ -> StepsOfALanding.amongEvents(events.stepEventsAfterMerges()));
+        UpdateWorth notInstalled = awaitingTheInstall(landings.stream().filter(StepsOfALanding::hasAnOpenLook).map(StepsOfALanding::task).toList());
+        return landings.stream().map(landing -> notInstalled.lacks(landing.task()) ? landing.withLooksHeldBack() : landing).toList();
     }
 
     public List<StepAfterLanding> openOf(TaskId task) {
@@ -106,6 +113,7 @@ public class StepsAfterLanding {
     }
 
     public Optional<StepsOfATicket> ticketWaitingOnTheCaptainWith(TaskId task) {
+        updates.judgeWhatTheInstalledBuildHolds();
         return transaction.execute(_ -> ticketOf(tasks.get(task)).filter(Ticket::gathersSeveralSlices).map(ticket -> new StepsOfATicket(ticket, landings()))
                 .filter(StepsOfATicket::waitsOnTheCaptain));
     }
@@ -120,8 +128,12 @@ public class StepsAfterLanding {
     public List<StepAfterLanding> openLooksOfItsTicketBeside(TaskId task) {
         return transaction.execute(_ -> {
             Set<TaskId> slices = otherSlicesOfTheTicketOf(tasks.get(task));
-            return openForTheCaptain().stream().filter(step -> slices.contains(step.task()) && step.written().kind() == StepKind.LOOK).toList();
+            return open().stream().filter(step -> slices.contains(step.task()) && step.written().kind() == StepKind.LOOK).toList();
         });
+    }
+
+    private UpdateWorth awaitingTheInstall(List<TaskId> tasksWithALook) {
+        return TransactionSynchronizationManager.isActualTransactionActive() ? updates.lackingAsJudged(tasksWithALook) : updates.lackingOf(tasksWithALook);
     }
 
     private Set<TaskId> otherSlicesOfTheTicketOf(Task task) {
@@ -186,6 +198,7 @@ public class StepsAfterLanding {
     }
 
     public void closeEveryOpenStep(TaskId task, String verbatim, Actor actor) {
+        requireTheInstalledBuildJudgedFor(List.of(task));
         transaction.executeWithoutResult(_ -> {
             List<StepAfterLanding> open = openForTheCaptainOf(task);
             if (open.isEmpty()) {
@@ -197,6 +210,7 @@ public class StepsAfterLanding {
     }
 
     public void closeEveryOpenStepOfTheTicket(WorkKey key, String verbatim, Actor actor) {
+        requireTheInstalledBuildJudgedFor(slicesOfTheTicket(key));
         transaction.executeWithoutResult(_ -> {
             refuseAnEvergreenKey(key);
             Optional<StepsOfATicket> box = tickets.ticket(key).map(ticket -> new StepsOfATicket(ticket, landings()));
@@ -207,6 +221,16 @@ public class StepsAfterLanding {
             Instant now = clock.now();
             open.forEach(step -> events.record(new StepAfterLandingClosed(step.task(), step.number(), verbatim), actor, now));
         });
+    }
+
+    private void requireTheInstalledBuildJudgedFor(List<TaskId> tasksToClose) {
+        if (!updates.canJudgeWhatTheInstalledBuildHoldsOf(tasksToClose)) {
+            throw new Refusal(Rule.STEPS_AFTER_LANDING, "The installed build cannot be read, so a look that waits for it might be closed unseen; tick again once it can be read.");
+        }
+    }
+
+    private List<TaskId> slicesOfTheTicket(WorkKey key) {
+        return transaction.execute(_ -> tickets.ticket(key).stream().flatMap(ticket -> ticket.slices().stream()).map(Task::id).toList());
     }
 
     private void refuseAnEvergreenKey(WorkKey key) {

@@ -1,0 +1,11 @@
+<details class="sr-panel sr-update">
+  <summary class="sr-update__summary">
+    <span class="sr-sign sr-update__headline">{{ update().headline }}</span>
+    <svg class="sr-update__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+  </summary>
+  <ul class="sr-update__changes">
+    @for (title of update().titles; track $index) {
+      <li class="sr-update__change">{{ title }}</li>
+    }
+  </ul>
+</details>

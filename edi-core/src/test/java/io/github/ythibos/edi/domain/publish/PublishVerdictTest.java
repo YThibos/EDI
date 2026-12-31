@@ -14,7 +14,7 @@ class PublishVerdictTest {
 
     @Test
     void namesEveryPathThatCarriesADeniedTermOnlyByItsPositionInTheCommit() {
-        DenyList denyList = DenyList.parse("intranet.example\n");
+        DenyList denyList = DenyList.machineWide("intranet.example\n");
         OutgoingChanges changes = new OutgoingChanges(List.of(
                 new OutgoingCommit(COMMIT_ID, "a <a@b.c>", "a <a@b.c>", "message", List.of(CLEAN_PATH, DENIED_PATH), List.of())));
         PublishVerdict verdict = new PublishVerdict(List.of(

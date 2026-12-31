@@ -12,7 +12,8 @@ import picocli.CommandLine.Option;
 import picocli.CommandLine.ParentCommand;
 import picocli.CommandLine.Spec;
 
-@Command(name = "health", description = "Reports whether EDI's core is running and healthy, whether the primary's edi wait is live and which user the workers launch as;"
+@Command(name = "health", description = "Reports whether EDI's core is running and healthy, whether the primary's edi wait is live, which user the workers launch as and"
+        + " how many deny-list terms each project's pushes are checked against;"
         + " --metrics adds the core's own health over the last seven days, and --dump-recording writes out its flight recording for profiling.")
 final class HealthCommand implements Callable<Integer> {
 
@@ -56,6 +57,7 @@ final class HealthCommand implements Callable<Integer> {
         if (reported("/api/primary/wait", "whether the primary's edi wait is live")) {
             reported("/api/workers/questions", "which worker questions wait on an answer");
             reported("/api/workers/user", "which user the workers launch as");
+            reported("/api/publish-checks/terms", "how many deny-list terms each project's pushes are checked against");
         }
         boolean measured = !metrics || reported("/api/telemetry", "the core's own health");
         boolean dumped = !dumpRecording || written("/api/telemetry/recordings", "for the core's flight recording");

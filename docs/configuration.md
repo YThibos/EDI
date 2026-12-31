@@ -1,7 +1,7 @@
 # Configuration
 
 Everything that differs between machines or people lives in the EDI home, never in the repository ([machine-and-person-specifics](decisions/machine-and-person-specifics.md)).
-[examples/edi-home/](../examples/edi-home/) shows each file but the publish deny-list with placeholder values, the memory files included.
+[examples/edi-home/](../examples/edi-home/) shows each file but the publish deny-lists with placeholder values, the memory files included.
 
 ## The EDI home
 
@@ -11,7 +11,8 @@ Everything that differs between machines or people lives in the EDI home, never 
 | `config/projects.yaml` | the project registry |
 | `config/dispatch-rules.json` | the dispatch categories, the project overrides and the validation pipeline's agent |
 | `config/personal.yaml` | the personal configuration |
-| `config/publish-denylist` | the terms EDI never publishes |
+| `config/publish-denylist` | the terms EDI publishes from no project |
+| `config/publish-denylists/<name>` | the terms of a deny-list a project's registry entry names |
 | `memory/` | the captain's memory and the craftsmanship rules |
 | `projects/<name>` | a project's clone, unless its registry entry names another |
 | `data/tasks/<task-id>/` | a task's brief and report, through a link to the [workers' root](#the-workers-root) |
@@ -49,6 +50,7 @@ A project's entry names:
 - its `tracker`, `{ kind: jira|edi|github|none, projectKey: KEY }`;
 - its `login`, the Claude login its workers run on, `default` when the entry names none (see [Claude logins](#claude-logins));
 - `storyDirectory`, the directory of its repository that holds its story files, which a merged task's ticket takes its description from when the tracker is JIRA ([trackers-and-time](trackers-and-time.md));
+- `denyLists: [public-names]`, the deny-lists its pushes and request texts are checked against besides the machine-wide one, each a file under `config/publish-denylists/` (see [The publish deny-lists](#the-publish-deny-lists));
 - `production`, the branch its released work reaches, which `edi tracker drift` compares its Done tickets with ([trackers-and-time-booking](decisions/trackers-and-time-booking.md));
 - `craftRules: true` when its briefs carry the craftsmanship rules;
 - `nativeBuild`, the command of its local native build, when its briefs say when a change needs one ([local-native-builds](decisions/local-native-builds.md));
@@ -258,11 +260,31 @@ edi personality example forget 3          # forgets the third
 `memory/archive.md` is their cold tier, where `/stow` retires what no longer needs loading, and it is never loaded.
 `memory/craft-rules.md` holds the craftsmanship rules for projects with `craftRules: true`.
 
-## The publish deny-list
+## The publish deny-lists
 
-`config/publish-denylist` holds one term per line, matched whatever its case; a line that starts with `#` is a comment.
+A deny-list holds one term per line, matched whatever its case; a line that starts with `#` is a comment.
+
+- `config/publish-denylist` is the machine-wide list, checked for every project, which spares each project its own names.
+- `config/publish-denylists/<name>` is checked only for the projects whose registry entry names it under `denyLists`, and several projects may name the same one.
+
+So a public repository can refuse the names a private one writes every day:
+
+```yaml
+# config/projects.yaml
+projects:
+  - name: hobby-tool
+    denyLists: [public-names, crew]
+```
+
+A key that is a near miss of `denyLists`, the same letters in another case, with or without the final s, a dash or an underscore, makes the registry unreadable, naming the key to write; any other unknown key is ignored.
+A list's name is made of lower-case letters, digits and dashes.
+A finding prints that name, so name a list for what it guards and never by one of its terms.
+A named list spares nothing, not even the project's own names.
+A list a project names that is missing, cannot be read or holds no term refuses every push of that project, and every request text EDI posts or a done rests on, naming the list, until it holds one.
+`edi health` says how many terms each project's pushes are checked against, and never prints a term.
+
 The term `EDI` keeps the harness and its commands out of every other project's commits and request texts: it matches only as a word of its own, and EDI's own project is spared it.
-The publish check refuses outgoing commits that carry any of them (see [Delivery](delivery.md#the-publish-check)).
+The publish check refuses outgoing commits that carry any term of a list it checks (see [Delivery](delivery.md#the-publish-check)).
 
 ## Environment
 
