@@ -17,7 +17,10 @@ final class ShellParser {
     private static final String HEREDOC_ESCAPES = "\\$`\n";
     private static final String EXTENDED_GLOB_OPENERS = "?*+@!";
     private static final char LOCALE_STRING_MARK = '#';
-    private static final char UNREADABLE_PARAMETER_MARK = '*';
+    private static final char UNREADABLE_EXPANSION_MARK = '*';
+    private static final String PARAMETER_OPENING = "${";
+    private static final String ARITHMETIC_OPENING = "$((";
+    private static final Pattern UNPAIRABLE = Pattern.compile("[\"'\\\\`$()<>\\[\\]]");
     private static final String QUOTES = "'\"";
     private static final String QUOTING_CHARACTERS = QUOTES + "\\";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
@@ -402,22 +405,23 @@ final class ShellParser {
         int stop = closing < 0 ? text.length() : closing + 1;
         String parameter = text.substring(position, stop);
         parameter.chars().forEach(character -> written.open((char) character));
-        if (holdsWhatTheParserCannotPair(parameter)) {
-            written.open(UNREADABLE_PARAMETER_MARK);
-        }
+        markWhenTheParserCannotPair(written, parameter.substring(Math.min(PARAMETER_OPENING.length(), parameter.length())));
         position = stop;
-    }
-
-    private static boolean holdsWhatTheParserCannotPair(String parameter) {
-        return parameter.chars().anyMatch(character -> QUOTING_CHARACTERS.indexOf(character) >= 0 || character == '`')
-                || parameter.indexOf('$', 1) > 0;
     }
 
     private void readArithmetic(WrittenWord written) {
         int end = text.indexOf("))", position + 3);
         int stop = end < 0 ? text.length() : end + 2;
-        written.quoted(text.substring(position, stop));
+        String arithmetic = text.substring(position, stop);
+        written.quoted(arithmetic);
+        markWhenTheParserCannotPair(written, arithmetic.substring(Math.min(ARITHMETIC_OPENING.length(), arithmetic.length())));
         position = stop;
+    }
+
+    private static void markWhenTheParserCannotPair(WrittenWord written, String body) {
+        if (UNPAIRABLE.matcher(body).find()) {
+            written.open(UNREADABLE_EXPANSION_MARK);
+        }
     }
 
     private void readParenthesisedSubstitution(WrittenWord written, List<ShellCommand> substitutions) {

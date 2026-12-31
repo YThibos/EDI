@@ -16,7 +16,7 @@ final class FixedVariables {
     private static final FixedVariables NONE = new FixedVariables(Map.of());
     private static final Set<String> PROGRAMS_THAT_LEAVE_VARIABLES_ALONE = Set.of("mkdir", "touch", "truncate", "cp", "mv", "rm", "rmdir", "ln", "cat",
             "echo", "tee", "ls", "sed", "perl", "grep", "git", "chmod", "install", "rsync", "tar", "head", "tail", "wc", "sort", "find", "dd", "diff",
-            "stat", "realpath", "dirname", "basename", "cd", "pwd", "true", "false", "mvn", "mvnw", "npm", "node", "java", "make");
+            "stat", "realpath", "dirname", "basename", "cd", "pwd", "true", "false", "test", "[", "mvn", "mvnw", "npm", "node", "java", "make");
     private static final Set<String> NAMES_THE_SHELL_SETS = Set.of("cdpath", "mailpath", "seconds", "lines", "path", "random", "manpath", "username",
             "parameters", "optind", "nullcmd", "readnullcmd", "ifs", "optarg", "prompt", "prompt2", "prompt3", "prompt4", "ps1", "ps2", "ps3", "ps4",
             "rprompt", "rprompt2", "rps1", "rps2", "sprompt", "funcnest", "uid", "euid", "gid", "egid", "ppid", "fignore", "term", "home", "fpath",
@@ -25,6 +25,11 @@ final class FixedVariables {
             "dirstack", "funcname", "shellopts", "groups", "hostname", "hosttype", "machtype", "opterr", "ostype", "srandom", "epochrealtime", "epochseconds", "comp_wordbreaks");
     private static final Set<String> PREFIXES_THE_SHELL_SETS = Set.of("bash", "zsh", "lc_", "hist");
     private static final Pattern EVALUATED_SYNTAX = Pattern.compile("[$`\\[(=]|\\+\\+|--");
+    private static final Set<String> TESTS = Set.of("test", "[");
+    private static final String BRACKET = "[";
+    private static final String BRACKET_END = "]";
+    private static final Set<String> FILE_TESTS = Set.of("-b", "-c", "-d", "-e", "-f", "-g", "-h", "-k", "-p", "-r", "-s", "-u", "-w", "-x", "-L", "-O",
+            "-G", "-S", "-N", "-n", "-z");
     private static final Set<String> SPLITTING_VARIABLE = Set.of("IFS");
     private static final Pattern PLAIN_ASSIGNMENT = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./+,:@%-]+");
 
@@ -35,7 +40,7 @@ final class FixedVariables {
     }
 
     static FixedVariables in(ShellScript.Parsed script) {
-        if (script.expandsInAHereDocument() || !script.commands().stream().allMatch(FixedVariables::isPlain)) {
+        if (script.expandsInAHereDocument() || !script.commands().stream().allMatch(FixedVariables::isPlain) || !testsOnlyFiles(script.commands())) {
             return NONE;
         }
         Map<String, String> assigned = assignedBy(script.leadingAssignments());
@@ -75,6 +80,27 @@ final class FixedVariables {
 
     private static boolean isAPlainAssignment(ShellWord assignment) {
         return PLAIN_ASSIGNMENT.matcher(assignment.text()).matches() && assignment.text().equals(assignment.pattern());
+    }
+
+    private static boolean testsOnlyFiles(List<ShellCommand> commands) {
+        List<ShellCommand> tests = commands.stream().filter(FixedVariables::isATest).toList();
+        return tests.isEmpty() || tests.stream().allMatch(FixedVariables::testsOneFile) && commands.stream().allMatch(FixedVariables::assignsNothingWithABlank);
+    }
+
+    private static boolean isATest(ShellCommand command) {
+        return TESTS.contains(command.programAsWritten());
+    }
+
+    private static boolean testsOneFile(ShellCommand test) {
+        List<ShellWord> words = test.arguments();
+        boolean bracketed = test.programAsWritten().equals(BRACKET);
+        int expected = bracketed ? 3 : 2;
+        return words.size() == expected && words.getFirst().isLiteral() && FILE_TESTS.contains(words.getFirst().text())
+                && (!bracketed || words.getLast().isLiteral() && words.getLast().text().equals(BRACKET_END));
+    }
+
+    private static boolean assignsNothingWithABlank(ShellCommand command) {
+        return command.assignments().stream().noneMatch(assignment -> valueOf(assignment).chars().anyMatch(Character::isWhitespace));
     }
 
     private static Map<String, String> assignedBy(List<ShellWord> leadingAssignments) {
