@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -42,13 +43,8 @@ final class ClaudeTranscript {
     private static final String TURN_END = "turn_duration";
     private static final String UNKNOWN_ERROR = "unknown";
     private static final String SCHEDULED_MARK = "scheduled";
-    private static final String SCHEDULED_ORIGIN = "scheduled";
-    private static final Set<String> TYPED_SOURCES = Set.of("typed", "queued");
-    private static final String HUMAN = "human";
-    private static final String USER_RECORD = "\"type\":\"user\"";
     private static final Duration ENTRY_MADE_BEFORE_ITS_HOOK_ARRIVED = Duration.ofMinutes(1);
-    private static final Pattern COMMAND_NAME = Pattern.compile("<command-name>\\s*([^<\\s]+)\\s*</command-name>");
-    private static final Pattern COMMAND_ARGUMENTS = Pattern.compile("<command-args>(.*?)</command-args>", Pattern.DOTALL);
+    private static final Pattern NAMED_TURN = Pattern.compile("\"promptId\":\"([^\"]+)\"");
 
     private final JsonMapper json;
 
@@ -105,27 +101,20 @@ final class ClaudeTranscript {
     }
 
     RecordedSource sourceRecorded(Path transcript, PromptId prompt, String text) {
-        List<JsonNode> entries = prompt.isNamed() ? entriesNamed(transcript, prompt, text) : latestSayingTheSame(promptEntriesIn(tailOf(transcript)), text);
-        return entries.stream().map(ClaudeTranscript::sourceOf).reduce(RecordedSource::orTheMoreDoubtful).orElse(RecordedSource.NOT_YET_WRITTEN);
+        List<TranscriptPrompt> prompts = prompt.isNamed() ? promptsReadableIn(transcript, prompt) : latestSaying(text, promptsIn(tailOf(transcript).stream()));
+        return sourceOfThoseSaying(text, prompts);
     }
 
     RecordedSource sourceRecordedOfTheMessage(Path transcript, PromptId prompt, String text, Instant sentAt) {
-        return entriesOfTheMessage(transcript, prompt, sentAt)
-                .stream()
-                .filter(entry -> says(entry, text))
-                .map(ClaudeTranscript::sourceOf)
-                .reduce(RecordedSource::orTheMoreDoubtful)
-                .orElse(RecordedSource.NOT_YET_WRITTEN);
+        return sourceOfThoseSaying(text, promptsOfTheMessage(transcript, prompt, sentAt));
     }
 
     Optional<List<String>> scheduledPrompts(Path transcript) {
         try (Stream<String> lines = Files.lines(transcript, StandardCharsets.UTF_8)) {
-            return Optional.of(lines.filter(line -> line.contains(SCHEDULED_MARK))
-                    .map(this::parsed)
-                    .flatMap(Optional::stream)
-                    .filter(ClaudeTranscript::isAPrompt)
-                    .filter(ClaudeTranscript::isScheduled)
-                    .map(ClaudeTranscript::promptTextOf)
+            return Optional.of(promptsIn(lines.filter(line -> line.contains(SCHEDULED_MARK)))
+                    .stream()
+                    .filter(TranscriptPrompt::isScheduled)
+                    .map(TranscriptPrompt::text)
                     .distinct()
                     .toList());
         } catch (IOException | UncheckedIOException unreadable) {
@@ -133,17 +122,54 @@ final class ClaudeTranscript {
         }
     }
 
-    private List<JsonNode> entriesNamed(Path transcript, PromptId prompt, String text) {
+    private List<TranscriptPrompt> promptsReadableIn(Path transcript, PromptId turn) {
         try (Stream<String> lines = Files.lines(transcript, StandardCharsets.UTF_8)) {
-            return namedEntriesIn(lines, prompt).stream().filter(entry -> says(entry, text)).toList();
+            return promptsOfTheTurn(lines, turn);
         } catch (IOException | UncheckedIOException unreadable) {
             return List.of();
         }
     }
 
-    private List<JsonNode> entriesOfTheMessage(Path transcript, PromptId prompt, Instant sentAt) {
+    private List<TranscriptPrompt> promptsOfTheTurn(Stream<String> lines, PromptId turn) {
+        List<TranscriptPrompt> prompts = new ArrayList<>();
+        PromptId running = PromptId.UNNAMED;
+        for (String line : (Iterable<String>) lines::iterator) {
+            running = turnNamedIn(line).orElse(running);
+            if (running.equals(turn)) {
+                promptIn(line).filter(prompt -> prompt.belongsToTheTurnOf(turn)).ifPresent(prompts::add);
+            }
+        }
+        return prompts;
+    }
+
+    private static Optional<PromptId> turnNamedIn(String line) {
+        Matcher named = NAMED_TURN.matcher(line);
+        return named.find() ? Optional.of(new PromptId(named.group(1))) : Optional.empty();
+    }
+
+    private Optional<TranscriptPrompt> promptIn(String line) {
+        return Optional.of(line).filter(TranscriptPrompt::mayBeHeldBy).flatMap(this::parsed).flatMap(TranscriptPrompt::in);
+    }
+
+    private static List<TranscriptPrompt> latestSaying(String text, List<TranscriptPrompt> prompts) {
+        return prompts.stream().filter(prompt -> prompt.says(text)).reduce((earlier, later) -> later).stream().toList();
+    }
+
+    private List<TranscriptPrompt> promptsIn(Stream<String> lines) {
+        return lines.map(this::promptIn).flatMap(Optional::stream).toList();
+    }
+
+    private static RecordedSource sourceOfThoseSaying(String text, List<TranscriptPrompt> prompts) {
+        return prompts.stream()
+                .filter(prompt -> prompt.says(text))
+                .map(TranscriptPrompt::source)
+                .reduce(RecordedSource::orTheMoreDoubtful)
+                .orElse(RecordedSource.NOT_YET_WRITTEN);
+    }
+
+    private List<TranscriptPrompt> promptsOfTheMessage(Path transcript, PromptId prompt, Instant sentAt) {
         try (Stream<String> lines = Files.lines(transcript, StandardCharsets.UTF_8)) {
-            return prompt.isNamed() ? namedEntriesIn(lines, prompt) : entriesWrittenSince(lines, sentAt.minus(ENTRY_MADE_BEFORE_ITS_HOOK_ARRIVED));
+            return prompt.isNamed() ? promptsOfTheTurn(lines, prompt) : promptsWrittenSince(lines, sentAt.minus(ENTRY_MADE_BEFORE_ITS_HOOK_ARRIVED));
         } catch (NoSuchFileException absent) {
             return List.of();
         } catch (IOException | UncheckedIOException unreadable) {
@@ -151,79 +177,14 @@ final class ClaudeTranscript {
         }
     }
 
-    private List<JsonNode> namedEntriesIn(Stream<String> lines, PromptId prompt) {
-        return promptEntriesIn(lines.filter(line -> line.contains(prompt.value())))
-                .stream()
-                .filter(entry -> prompt.value().equals(entry.path("promptId").asString("")))
+    private List<TranscriptPrompt> promptsWrittenSince(Stream<String> lines, Instant earliest) {
+        return lines.filter(TranscriptPrompt::mayBeHeldBy)
+                .map(this::parsed)
+                .flatMap(Optional::stream)
+                .filter(record -> writtenAtOrAfter(record, earliest))
+                .map(TranscriptPrompt::in)
+                .flatMap(Optional::stream)
                 .toList();
-    }
-
-    private List<JsonNode> entriesWrittenSince(Stream<String> lines, Instant earliest) {
-        return promptEntriesIn(lines.filter(line -> line.contains(USER_RECORD))).stream().filter(entry -> writtenAtOrAfter(entry, earliest)).toList();
-    }
-
-    private List<JsonNode> promptEntriesIn(List<String> lines) {
-        return promptEntriesIn(lines.stream());
-    }
-
-    private List<JsonNode> promptEntriesIn(Stream<String> lines) {
-        return lines.map(this::parsed).flatMap(Optional::stream).filter(ClaudeTranscript::isAPrompt).filter(entry -> !isALineOfClaudeCodesOwn(entry)).toList();
-    }
-
-    private static List<JsonNode> latestSayingTheSame(List<JsonNode> entries, String text) {
-        return entries.stream().filter(entry -> says(entry, text)).reduce((earlier, later) -> later).stream().toList();
-    }
-
-    private static boolean says(JsonNode entry, String text) {
-        String words = text.strip();
-        return promptTextOf(entry).equals(words) || slashCommandOf(entry).equals(words);
-    }
-
-    private static String slashCommandOf(JsonNode entry) {
-        String text = promptTextOf(entry);
-        Matcher name = COMMAND_NAME.matcher(text);
-        if (!name.find()) {
-            return "";
-        }
-        Matcher arguments = COMMAND_ARGUMENTS.matcher(text);
-        String command = name.group(1).startsWith("/") ? name.group(1) : "/" + name.group(1);
-        return arguments.find() && !arguments.group(1).isBlank() ? command + " " + arguments.group(1).strip() : command;
-    }
-
-    private static boolean isAPrompt(JsonNode record) {
-        return record.path("type").asString("").equals("user") && !promptTextOf(record).isEmpty();
-    }
-
-    private static String promptTextOf(JsonNode record) {
-        return textOf(record.path("message").path("content")).strip();
-    }
-
-    private static RecordedSource sourceOf(JsonNode entry) {
-        if (isScheduled(entry)) {
-            return RecordedSource.SCHEDULED_TASK;
-        }
-        if (isTypedByAPerson(entry)) {
-            return RecordedSource.TYPED_BY_A_PERSON;
-        }
-        return namesAnOrigin(entry) ? RecordedSource.ANOTHER_SOURCE : RecordedSource.NOT_RECORDED;
-    }
-
-    private static boolean isALineOfClaudeCodesOwn(JsonNode entry) {
-        return entry.path("isMeta").asBoolean(false) && !namesAnOrigin(entry);
-    }
-
-    private static boolean isScheduled(JsonNode entry) {
-        return entry.path("turnOrigin").asString("").equals(SCHEDULED_ORIGIN) || entry.hasNonNull("scheduledTaskId") || entry.hasNonNull("wakeupSource");
-    }
-
-    private static boolean isTypedByAPerson(JsonNode entry) {
-        String source = entry.path("promptSource").asString("");
-        return TYPED_SOURCES.contains(source) || source.isEmpty() && entry.path("origin").path("kind").asString("").equals(HUMAN);
-    }
-
-    private static boolean namesAnOrigin(JsonNode entry) {
-        return !entry.path("promptSource").asString("").isEmpty() || !entry.path("turnOrigin").asString("").isEmpty()
-                || !entry.path("origin").path("kind").asString("").isEmpty();
     }
 
     private Optional<JsonNode> lastConversationalRecord(Path transcript) {
@@ -344,7 +305,7 @@ final class ClaudeTranscript {
         return type.equals("user") || type.equals("assistant");
     }
 
-    private static String textOf(JsonNode content) {
+    static String textOf(JsonNode content) {
         if (content.isString()) {
             return content.asString();
         }
