@@ -3,17 +3,19 @@ package io.github.ythibos.edi.domain.validation;
 import java.util.Arrays;
 
 public enum VerifyCheck {
-    QUICK_CHECKS("quick-checks", "the quick checks"),
-    VERIFY("verify", "the verify command"),
-    NATIVE_BUILD("native-build", "the native quick build"),
-    PUBLISH_CHECK("publish-check", "the publish check");
+    QUICK_CHECKS("quick-checks", "the quick checks", "the project's quick checks"),
+    VERIFY("verify", "the verify command", "the project's full build and its tests"),
+    NATIVE_BUILD("native-build", "the native quick build", "the native build"),
+    PUBLISH_CHECK("publish-check", "the publish check", "the scan for secrets and private details");
 
     private final String word;
     private final String words;
+    private final String forTheRequestsReaders;
 
-    VerifyCheck(String word, String words) {
+    VerifyCheck(String word, String words, String forTheRequestsReaders) {
         this.word = word;
         this.words = words;
+        this.forTheRequestsReaders = forTheRequestsReaders;
     }
 
     public static VerifyCheck named(String word) {
@@ -29,6 +31,10 @@ public enum VerifyCheck {
 
     public String words() {
         return words;
+    }
+
+    public String forTheRequestsReaders() {
+        return forTheRequestsReaders;
     }
 
     public String logFile() {

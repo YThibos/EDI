@@ -424,7 +424,7 @@ class DoItYourselfTest {
     private MergeRequestView anotherRequestMergedIntoMainBeside(TaskId task, int number, String landed) {
         MergeRequestAddress address = new MergeRequestAddress(home.deliveries().of(task).orElseThrow().address().repository(), number);
         return new MergeRequestView(address, MergeRequestState.MERGED, false, "feature/HRN-" + number, "main", landed, HeadChecks.UNDECIDED,
-                Mergeability.UNDECIDED, landed, home.clock().now());
+                Mergeability.UNDECIDED, landed, home.clock().now(), List.of());
     }
 
     private List<StoredSteer> baseMovedByTheMergeOf(MergeRequestView merged) {

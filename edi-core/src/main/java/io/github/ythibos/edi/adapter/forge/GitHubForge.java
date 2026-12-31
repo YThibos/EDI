@@ -2,6 +2,7 @@ package io.github.ythibos.edi.adapter.forge;
 
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +22,7 @@ import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
+import io.github.ythibos.edi.domain.delivery.LabelChange;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
@@ -33,11 +35,12 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class GitHubForge implements Forge {
 
-    private static final String FIELDS = "number,url,state,isDraft,headRefName,baseRefName,headRefOid,statusCheckRollup,mergeable,mergeCommit,mergedAt";
+    private static final String FIELDS = "number,url,state,isDraft,headRefName,baseRefName,headRefOid,statusCheckRollup,mergeable,mergeCommit,mergedAt,labels";
     private static final String MOST_OPEN_REQUESTS = "1000";
     private static final String TEXT_FIELDS = "title,body";
     private static final String WORKFLOW_SCOPE = "workflow";
-    private static final Set<String> PASSING_CHECK = Set.of("SUCCESS", "NEUTRAL", "SKIPPED");
+    private static final String SKIPPED_CHECK = "SKIPPED";
+    private static final Set<String> PASSING_CHECK = Set.of("SUCCESS", "NEUTRAL", SKIPPED_CHECK);
     private static final Set<String> FAILING_CHECK = Set.of("FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE");
     private static final String MERGEABLE = "MERGEABLE";
     private static final String CONFLICTING = "CONFLICTING";
@@ -79,9 +82,10 @@ public class GitHubForge implements Forge {
 
     @Override
     public MergeRequestView openDraft(RegisteredForge forge, DraftProposal proposal) {
-        asTheBoundAccount(forge, ForgeCommand.GH_PR_CREATE, List.of("--repo", repositoryOf(forge), "--draft",
-                "--base", proposal.base().name(), "--head", proposal.branch().toString(), "--title", proposal.title(), "--body-file", "-"),
-                proposal.description());
+        List<String> arguments = new ArrayList<>(List.of("--repo", repositoryOf(forge), "--draft",
+                "--base", proposal.base().name(), "--head", proposal.branch().toString(), "--title", proposal.title(), "--body-file", "-"));
+        proposal.releaseLabel().ifPresent(label -> arguments.addAll(List.of("--label", label)));
+        asTheBoundAccount(forge, ForgeCommand.GH_PR_CREATE, arguments, proposal.description());
         return MergeRequestView.openAmong(mergeRequestsFrom(forge, proposal.branch()))
                 .orElseThrow(() -> new ProgramFailure("gh opened no pull request from " + proposal.branch() + " on " + forge.repository() + "."));
     }
@@ -99,9 +103,12 @@ public class GitHubForge implements Forge {
     }
 
     @Override
-    public void updateText(RegisteredForge forge, MergeRequestView open, RequestText text) {
-        asTheBoundAccount(forge, ForgeCommand.GH_PR_EDIT, List.of(String.valueOf(open.address().number()), "--repo", repositoryOf(forge),
-                "--title", text.title(), "--body-file", "-"), text.description());
+    public void update(RegisteredForge forge, MergeRequestView open, RequestText text, LabelChange labels) {
+        List<String> arguments = new ArrayList<>(List.of(String.valueOf(open.address().number()), "--repo", repositoryOf(forge),
+                "--title", text.title(), "--body-file", "-"));
+        labels.added().forEach(label -> arguments.addAll(List.of("--add-label", label)));
+        labels.removed().forEach(label -> arguments.addAll(List.of("--remove-label", label)));
+        asTheBoundAccount(forge, ForgeCommand.GH_PR_EDIT, arguments, text.description());
     }
 
     @Override
@@ -157,7 +164,8 @@ public class GitHubForge implements Forge {
                 checksOn(pull),
                 mergeabilityOf(pull),
                 pull.path("mergeCommit").path("oid").asString(null),
-                state == MergeRequestState.MERGED ? mergedAtOf(address, pull) : null);
+                state == MergeRequestState.MERGED ? mergedAtOf(address, pull) : null,
+                labelsOf(pull));
     }
 
     private static HeadChecks checksOn(JsonNode pull) {
@@ -165,7 +173,14 @@ public class GitHubForge implements Forge {
         if (outcomes.stream().anyMatch(FAILING_CHECK::contains)) {
             return HeadChecks.FAILED;
         }
-        return !outcomes.isEmpty() && outcomes.stream().allMatch(PASSING_CHECK::contains) ? HeadChecks.PASSED : HeadChecks.UNDECIDED;
+        if (outcomes.isEmpty() || !outcomes.stream().allMatch(PASSING_CHECK::contains)) {
+            return HeadChecks.UNDECIDED;
+        }
+        return outcomes.stream().allMatch(SKIPPED_CHECK::equals) ? HeadChecks.SKIPPED : HeadChecks.PASSED;
+    }
+
+    private static List<String> labelsOf(JsonNode pull) {
+        return StreamSupport.stream(pull.path("labels").spliterator(), false).map(label -> label.path("name").asString("")).toList();
     }
 
     private static Mergeability mergeabilityOf(JsonNode pull) {

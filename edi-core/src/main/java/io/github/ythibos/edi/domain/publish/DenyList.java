@@ -53,24 +53,20 @@ public record DenyList(List<DeniedTerm> terms) {
 
     private Stream<PublishFinding> inCommitPart(String part, String text, OutgoingCommit commit) {
         return termsIn(text).map(term ->
-                PublishFinding.onCommit(PublishRule.DENIED_TERM, part, commit.id(), reasonFor(term)));
+                PublishFinding.onCommit(PublishRule.DENIED_TERM, part, commit.id(), term.reason()));
     }
 
     private Stream<PublishFinding> onPath(String path, OutgoingCommit commit) {
         return termsIn(path).map(term ->
-                PublishFinding.onPath(PublishRule.DENIED_TERM, path, commit.id(), reasonFor(term)));
+                PublishFinding.onPath(PublishRule.DENIED_TERM, path, commit.id(), term.reason()));
     }
 
     private Stream<PublishFinding> onAddedLine(AddedLine line, OutgoingCommit commit) {
         return termsIn(line.text()).map(term ->
-                PublishFinding.onLine(PublishRule.DENIED_TERM, line.path(), line.number(), commit.id(), reasonFor(term)));
+                PublishFinding.onLine(PublishRule.DENIED_TERM, line.path(), line.number(), commit.id(), term.reason()));
     }
 
     Stream<DeniedTerm> termsIn(String text) {
         return terms.stream().filter(term -> term.appearsIn(text));
-    }
-
-    private static String reasonFor(DeniedTerm term) {
-        return "deny-list entry " + term.entry();
     }
 }

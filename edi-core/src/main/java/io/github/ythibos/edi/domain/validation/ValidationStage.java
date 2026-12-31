@@ -75,6 +75,10 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
         return concluded(StageState.PASSED, List.of());
     }
 
+    public ValidationStage passedLeavingADraft(Finding why) {
+        return concluded(StageState.PASSED, List.of(why));
+    }
+
     public ValidationStage failedOnTheRequest(Finding finding) {
         return concluded(StageState.FAILED, List.of(finding));
     }

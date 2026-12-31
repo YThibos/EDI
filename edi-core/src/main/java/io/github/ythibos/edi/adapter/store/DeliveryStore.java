@@ -21,7 +21,9 @@ import io.github.ythibos.edi.domain.task.TaskId;
 public class DeliveryStore {
 
     private static final String SELECT_DELIVERIES = "select task_id, provider, host, path, number, url, draft, head_commit, checks, mergeability, state,"
-            + " landed_commit, stacked_on, delivered_head, recorded_at, observed_at, text_read, text_refused from delivery ";
+            + " landed_commit, stacked_on, delivered_head, recorded_at, observed_at, text_read, text_refused, labels, seen_out_of_draft from delivery ";
+
+    private static final String LABEL_BREAK = "\n";
 
     private final JdbcClient store;
 
@@ -33,14 +35,15 @@ public class DeliveryStore {
         ForgeRepository repository = delivery.address().repository();
         store.sql("""
                         insert into delivery (task_id, provider, host, path, number, url, draft, head_commit, checks, mergeability, state,
-                                              landed_commit, stacked_on, delivered_head, recorded_at, observed_at, text_read, text_refused)
+                                              landed_commit, stacked_on, delivered_head, recorded_at, observed_at, text_read, text_refused, labels,
+                                              seen_out_of_draft)
                         values (:task, :provider, :host, :path, :number, :url, :draft, :head, :checks, :mergeability, :state, :landed,
-                                :stackedOn, :deliveredHead, :recorded, :observed, :textRead, :textRefused)
+                                :stackedOn, :deliveredHead, :recorded, :observed, :textRead, :textRefused, :labels, :seenOutOfDraft)
                         on conflict (task_id) do update set provider = excluded.provider, host = excluded.host, path = excluded.path,
                             number = excluded.number, url = excluded.url, draft = excluded.draft, head_commit = excluded.head_commit,
                             checks = excluded.checks, mergeability = excluded.mergeability, state = excluded.state, landed_commit = excluded.landed_commit,
                             stacked_on = excluded.stacked_on, observed_at = excluded.observed_at, text_read = excluded.text_read,
-                            text_refused = excluded.text_refused""")
+                            text_refused = excluded.text_refused, labels = excluded.labels, seen_out_of_draft = excluded.seen_out_of_draft""")
                 .param("task", delivery.task().value())
                 .param("provider", repository.kind().word())
                 .param("host", repository.host())
@@ -59,6 +62,8 @@ public class DeliveryStore {
                 .param("observed", Columns.text(delivery.observedAt()))
                 .param("textRead", delivery.textRead())
                 .param("textRefused", delivery.textRefused() ? 1 : 0)
+                .param("labels", String.join(LABEL_BREAK, delivery.labels()))
+                .param("seenOutOfDraft", delivery.seenOutOfDraft() ? 1 : 0)
                 .update();
     }
 
@@ -100,6 +105,8 @@ public class DeliveryStore {
                 Columns.instant(row.getString("recorded_at")),
                 Columns.instant(row.getString("observed_at")),
                 row.getString("text_read"),
-                row.getInt("text_refused") == 1);
+                row.getInt("text_refused") == 1,
+                row.getString("labels").lines().toList(),
+                row.getInt("seen_out_of_draft") == 1);
     }
 }

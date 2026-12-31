@@ -102,6 +102,7 @@ public enum Rule {
     REQUEST_FOLLOWED(RuleArea.DELIVERY, "A merge is followed only in the registered repository, and only once the forge shows it merged into the base branch."),
     OUTGOING_CLEAN(RuleArea.PUBLISH, "Nothing outgoing carries a secret, a denied term, a personal path, a network address, a SNAPSHOT version or, for a project other than EDI, internal vocabulary."),
     REQUEST_TEXT_CLEAN(RuleArea.PUBLISH, "A merge request's title and description pass the publish check, as a commit does."),
+    RELEASE_LABEL(RuleArea.PUBLISH, "A delivery note names only a release label its project registers."),
     CHECKABLE_TARGET(RuleArea.PUBLISH, "The publish check runs only in a registered clone or the caller's own isolated copy."),
     REGISTERED_FORGE(RuleArea.PUBLISH, "Work is published only to the repository its project registers."),
     WORKFLOW_SCOPE(RuleArea.PUBLISH, "A push that changes workflows goes only with the workflow scope the captain granted."),
