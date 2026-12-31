@@ -12,6 +12,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
@@ -23,6 +25,7 @@ import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.project.Project;
 import io.github.ythibos.edi.domain.project.ProjectKey;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.publish.DenyListName;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
 import io.github.ythibos.edi.domain.validation.ChecksRule;
 import io.github.ythibos.edi.domain.worker.LoginName;
@@ -264,6 +267,46 @@ class ProjectRegistryTest {
                 .hasMessageContaining("tool runs on the Claude login garden, which the machine profile does not name under claude.logins.");
         assertThatThrownBy(() -> registry().entryOf(new ProjectName("tool"))).isInstanceOf(UnreadableRegistry.class)
                 .hasMessageContaining("tool runs on the Claude login garden");
+    }
+
+    @Test
+    void readsTheDenyListsAProjectsPushesAreCheckedAgainst() throws IOException {
+        register("""
+                projects:
+                  - name: service
+                    validation: edi
+                  - name: tool
+                    validation: edi
+                    denyLists: [harbour-names, crew, crew]
+                """);
+
+        assertThat(registry().entries()).extracting(ProjectEntry::denyLists)
+                .containsExactly(List.of(), List.of(new DenyListName("harbour-names"), new DenyListName("crew")));
+    }
+
+    @Test
+    void refusesARegistryWhoseEntryNamesADenyListByAPath() throws IOException {
+        register("projects:\n  - name: tool\n    validation: edi\n    denyLists: [../machine.yaml]\n");
+
+        assertThatThrownBy(() -> registry().entries()).isInstanceOf(UnreadableRegistry.class)
+                .hasMessageContaining("A deny-list is named in lower-case letters, digits and dashes, and ../machine.yaml is not.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"denylists", "denyList", "DenyLists", "deny-lists", "deny_list", "DENY_LISTS"})
+    void refusesANearMissOfTheDenyListsKeyNamingTheKeyToWrite(String key) throws IOException {
+        register("projects:\n  - name: service\n    validation: edi\n  - name: tool\n    validation: edi\n    " + key + ": [crew]\n");
+        String naming = "tool names " + key + ", which is no key of a registry entry; write denyLists instead, so its pushes are checked against those lists.";
+
+        assertThatThrownBy(() -> registry().entries()).isInstanceOf(UnreadableRegistry.class).hasMessageContaining(naming);
+        assertThatThrownBy(() -> registry().entryOf(new ProjectName("tool"))).isInstanceOf(UnreadableRegistry.class).hasMessageContaining(naming);
+    }
+
+    @Test
+    void ignoresAnyOtherUnknownKeyOfAnEntry() throws IOException {
+        register("projects:\n  - name: tool\n    validation: edi\n    blockLists: [crew]\n    denied: [crew]\n");
+
+        assertThat(registry().entries()).extracting(ProjectEntry::denyLists).containsExactly(List.of());
     }
 
     private ProjectRegistry registry() {

@@ -36,6 +36,7 @@ export function sitrepFixture(changes: Partial<Sitrep> = {}): Sitrep {
     tickets: [],
     quietTickets: [],
     checkedForYouTotal: 0,
+    update: null,
     workerQuestions: [],
     atWork: [
       {

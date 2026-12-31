@@ -72,8 +72,14 @@ public class PublicationTargets {
         return projectWithACopyAt(real).map(registry::entryOf).map(project -> copyMadeFor(project, real));
     }
 
-    public OwnNames ownNamesOf(Path repository) {
-        return projectClonedTo(repository).map(this::ownNamesOf).orElseGet(OwnNames::none);
+    Optional<ProjectEntry> projectClonedTo(Path repository) {
+        Path clone = realPathOf(git.topLevel(repository));
+        return registry.entries().stream().filter(project -> realPathOf(project.projectClone()).equals(clone)).findFirst();
+    }
+
+    OwnNames ownNamesOf(ProjectEntry project) {
+        return new OwnNames(Stream.of(forgeNamesOf(project), trackerNamesOf(project), theHarnessWhereItIsTheProject(project)).flatMap(Function.identity())
+                .collect(Collectors.toSet()));
     }
 
     public boolean publishesToAProjectsReaders(Path repository) {
@@ -117,16 +123,6 @@ public class PublicationTargets {
                     + "; the captain grants it with gh auth refresh --hostname " + forge.repository().host() + " --user " + forge.account()
                     + " --scopes workflow.");
         }
-    }
-
-    private Optional<ProjectEntry> projectClonedTo(Path repository) {
-        Path clone = realPathOf(git.topLevel(repository));
-        return registry.entries().stream().filter(project -> realPathOf(project.projectClone()).equals(clone)).findFirst();
-    }
-
-    private OwnNames ownNamesOf(ProjectEntry project) {
-        return new OwnNames(Stream.of(forgeNamesOf(project), trackerNamesOf(project), theHarnessWhereItIsTheProject(project)).flatMap(Function.identity())
-                .collect(Collectors.toSet()));
     }
 
     private static Stream<String> forgeNamesOf(ProjectEntry project) {

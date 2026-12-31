@@ -283,8 +283,5 @@ jobs:
             *) range="origin/main..HEAD" ;;
           esac
           edi_home="$(mktemp -d)"
-          if [[ -n "${PUBLISH_DENYLIST}" ]]; then
-            mkdir -p "${edi_home}/config"
-            printf '%s\n' "${PUBLISH_DENYLIST}" > "${edi_home}/config/publish-denylist"
-          fi
+          ops/ci-build/write-deny-list.sh "${edi_home}"
           ./mvnw -Ppublish-guard -DskipTests -pl edi-core -am verify -Dpublish.range="${range}" -Dpublish.home="${edi_home}"

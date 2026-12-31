@@ -22,6 +22,7 @@ public record ConsoleSitrep(
         List<Ticket> tickets,
         List<Ticket> quietTickets,
         int checkedForYouTotal,
+        UpdateLine update,
         List<Question> workerQuestions,
         List<Ongoing> atWork,
         List<OngoingPlan> plansAtWork,
@@ -66,6 +67,13 @@ public record ConsoleSitrep(
 
         public LimitStop {
             tasks = List.copyOf(tasks);
+        }
+    }
+
+    public record UpdateLine(String headline, List<String> titles) {
+
+        public UpdateLine {
+            titles = List.copyOf(titles);
         }
     }
 

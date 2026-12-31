@@ -7,22 +7,9 @@ tarball="${1:?ops/ci-build/deny-list-scan.sh takes the tarball of the build to s
 scan="$(mktemp -d)"
 trap 'rm -rf "${scan}"' EXIT
 
-require_the_deny_list() {
-  local entries="${PUBLISH_DENYLIST:-}"
-  if [[ -z "${entries//[[:space:]]/}" ]]; then
-    echo "The deny-list secret PUBLISH_DENYLIST is empty, so the build cannot be scanned against it; the scan fails, and the build is withdrawn." >&2
-    exit 1
-  fi
-}
-
 unpack_the_build() {
   mkdir "${scan}/build"
   tar --extract --gzip --file "${tarball}" --directory "${scan}/build"
-}
-
-write_the_deny_list() {
-  mkdir -p "${scan}/home/config"
-  printf '%s\n' "${PUBLISH_DENYLIST}" > "${scan}/home/config/publish-denylist"
 }
 
 scan_the_build() {
@@ -30,7 +17,6 @@ scan_the_build() {
     -Dhand-out.build="${scan}/build" -Dhand-out.home="${scan}/home")
 }
 
-require_the_deny_list
+"${checkout}/ops/ci-build/write-deny-list.sh" "${scan}/home"
 unpack_the_build
-write_the_deny_list
 scan_the_build

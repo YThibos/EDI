@@ -1193,6 +1193,16 @@ class ApiTest {
     }
 
     @Test
+    void countsTheDenyListTermsOfEachProjectUnderTheHomesOwnTokenAndToNoWorker() throws Exception {
+        HttpResponse<String> terms = get("/api/publish-checks/terms", TEXT);
+        HttpResponse<String> toAWorker = send(as(workerTokenFor("api-terms"), "/api/publish-checks/terms", TEXT).GET());
+
+        assertThat(terms.statusCode()).isEqualTo(200);
+        assertThat(terms.body()).startsWith("Deny-list terms each project's pushes are checked against:\n").contains(" 0 terms");
+        assertRefusal(toAWorker, 403, "edi health runs under the EDI home's own token, in the captain's terminal or the primary session.");
+    }
+
+    @Test
     void saysNothingOfWindowsPowerShellUnderTheHomesOwnTokenWhileTheProfileUsesNoWindowsSideAndRefusesAWorker() throws Exception {
         HttpResponse<String> windows = get("/api/windows", TEXT);
         HttpResponse<String> toAWorker = send(as(workerTokenFor("api-windows"), "/api/windows", TEXT).GET());
