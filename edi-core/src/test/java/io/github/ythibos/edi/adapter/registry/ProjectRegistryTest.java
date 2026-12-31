@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -17,10 +19,12 @@ import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.project.Project;
 import io.github.ythibos.edi.domain.project.ProjectKey;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
+import io.github.ythibos.edi.domain.validation.ChecksRule;
 import io.github.ythibos.edi.domain.worker.LoginName;
 
 @Tag("adapter")
@@ -185,6 +189,35 @@ class ProjectRegistryTest {
         assertThatThrownBy(() -> registry().entryOf(new ProjectName("tool"))).isInstanceOf(Refusal.class).hasMessage(refusal);
         assertThatThrownBy(() -> registry().entries()).isInstanceOf(Refusal.class).hasMessage(refusal);
         assertThatThrownBy(() -> registry().requireEveryReadableProjectValidatedByEdi()).isInstanceOf(Refusal.class).hasMessage(refusal);
+    }
+
+    @Test
+    void readsTheLabelsAProjectReleasesByAndWhatASkippedPipelineCountsAs() throws IOException {
+        register("""
+                projects:
+                  - name: service
+                    validation: edi
+                    skippedPipelinePasses: true
+                    releaseLabels: { oneOf: [release::patch, release::minor], default: release::patch }
+                  - name: harness
+                    validation: edi
+                """);
+
+        assertThat(registry().entryOf(new ProjectName("service")).checksRule()).isEqualTo(new ChecksRule(true, true,
+                Optional.of(new ReleaseLabels(List.of("release::patch", "release::minor"), "release::patch"))));
+        assertThat(registry().entryOf(new ProjectName("harness")).checksRule()).isEqualTo(new ChecksRule(true, false, Optional.empty()));
+    }
+
+    @Test
+    void refusesReleaseLabelsWithoutADefaultAmongThem() throws IOException {
+        register("""
+                projects:
+                  - name: harness
+                    validation: edi
+                    releaseLabels: { oneOf: ['release::patch'] }
+                """);
+
+        assertThatThrownBy(() -> registry().entries()).hasMessageContaining("The default release label is one of [release::patch], not null");
     }
 
     @Test

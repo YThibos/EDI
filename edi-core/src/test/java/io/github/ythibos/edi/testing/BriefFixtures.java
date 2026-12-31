@@ -12,6 +12,7 @@ import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.WalkThroughLimit;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
@@ -97,6 +98,14 @@ public final class BriefFixtures {
                 false, openStepsBeside, WalkThroughLimit.STANDARD);
     }
 
+    public static BriefFacts shipReleasedBy(ReleaseLabels releaseLabels) {
+        Task task = Task.queued(TASK, intake(TaskKind.SHIP), "Fit the lamp in the hall.", TestHome.START);
+        ProjectEntry harness = project(new Project(new ProjectName("harness"), new ProjectKey("HRN")), DeliveryMode.DRAFT_REVIEW, AiScaffolding.COMMITTED,
+                null, true, releaseLabels);
+        return new BriefFacts(task, WorkerId.first(TASK), harness, dispatch(CategoryId.IMPLEMENTATION, ""), ROUTE, new BaseBranch("main"), worktree(),
+                taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null, false, List.of(), WalkThroughLimit.STANDARD);
+    }
+
     public static BriefFacts shipWithoutANativeImageWhereCi(boolean ciRuns) {
         Task task = Task.queued(TASK, intake(TaskKind.SHIP), "Fit the lamp in the hall.", TestHome.START);
         return new BriefFacts(task, WorkerId.first(TASK), project(DeliveryMode.DRAFT_REVIEW, AiScaffolding.COMMITTED, null, ciRuns),
@@ -130,9 +139,14 @@ public final class BriefFixtures {
     }
 
     private static ProjectEntry project(Project project, DeliveryMode delivery, AiScaffolding aiScaffolding, String nativeBuild, boolean ciRuns) {
+        return project(project, delivery, aiScaffolding, nativeBuild, ciRuns, null);
+    }
+
+    private static ProjectEntry project(Project project, DeliveryMode delivery, AiScaffolding aiScaffolding, String nativeBuild, boolean ciRuns,
+            ReleaseLabels releaseLabels) {
         return new ProjectEntry(project, TrackerKind.EDI, HOME.resolve("projects/harness"),
                 Path.of("/checkouts/harness"), new BaseBranch("main"), null, FORGE, delivery, EnumSet.allOf(BranchKind.class), true, aiScaffolding, null,
-                "./mvnw -B verify", nativeBuild, null, true, ciRuns, false,
+                "./mvnw -B verify", nativeBuild, null, true, ciRuns, false, releaseLabels, false,
                 List.of(ShipBriefRule.DECISION_LOG_ADR, ShipBriefRule.NO_EXPLANATORY_COMMENTS), null, LoginName.DEFAULT);
     }
 

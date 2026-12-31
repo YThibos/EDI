@@ -310,6 +310,7 @@ public final class TestHome {
 
     private static final String WORKERS_ROOT = "workers";
     public static final Instant START = Instant.parse("2026-10-15T09:00:00Z");
+    public static final Duration LONGEST_WAIT_FOR_CHECKS = Duration.ofHours(2);
 
     private final EdiHome home;
     private boolean requiringDeliveryNotes;
@@ -711,7 +712,7 @@ public final class TestHome {
 
     public FleetSnapshotQuery fleetSnapshot() {
         return new FleetSnapshotQuery(tasks, decisions, workers, runsOfRecord(), deliveries, inbox, boards, events, deliveryNotes(), stepsAfterLanding(), planQuery(),
-                ticketsQuery(), updateWorthQuery(), clock, transaction);
+                ticketsQuery(), registry(), updateWorthQuery(), clock, transaction);
     }
 
     public Path checkout() {
@@ -1061,7 +1062,7 @@ public final class TestHome {
     }
 
     public RequestStages requestStages() {
-        return new RequestStages(tasks, deliveries, runsOfRecord(), taskStages(), steerWorker(), clock, transaction);
+        return new RequestStages(tasks, deliveries, runsOfRecord(), registry(), taskStages(), steerWorker(), clock, transaction);
     }
 
     public RequestTextWatch requestTextWatch() {
@@ -1144,7 +1145,7 @@ public final class TestHome {
 
     public ChecksStage checksStage() {
         return new ChecksStage(validations, deliveries, tasks, workerContext(), forges(), followMerges(), git, finishedStages(), steerWorker(),
-                targetMoves(), validationToTheWorker(), transaction);
+                targetMoves(), validationToTheWorker(), events, LONGEST_WAIT_FOR_CHECKS, clock, transaction);
     }
 
     public FinishedStages finishedStages() {

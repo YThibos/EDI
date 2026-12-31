@@ -5,12 +5,14 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.RunOfRecord;
 
-public record ChangingRequest(Task task, Delivery delivery, String whatMovedIt, RunOfRecord latestRun, List<Integer> unacknowledgedSteers) {
+public record ChangingRequest(Task task, Delivery delivery, String whatMovedIt, RunOfRecord latestRun, Optional<ProjectEntry> readableProject,
+        List<Integer> unacknowledgedSteers) {
 
     public ChangingRequest {
         unacknowledgedSteers = List.copyOf(unacknowledgedSteers);
@@ -21,7 +23,8 @@ public record ChangingRequest(Task task, Delivery delivery, String whatMovedIt, 
     }
 
     public String whyChanging() {
-        return Stream.of(Optional.ofNullable(whatMovedIt), stillADraft(), pipelineStillChanging(), checksFailing(), textRefused(), steersStillWaiting())
+        return Stream.of(Optional.ofNullable(whatMovedIt), stillADraft(), pipelineStillChanging(), checksFailing(), textRefused(), releaseLabelMissingOrUnchecked(),
+                        steersStillWaiting())
                 .flatMap(Optional::stream)
                 .collect(Collectors.joining("; "));
     }
@@ -40,6 +43,15 @@ public record ChangingRequest(Task task, Delivery delivery, String whatMovedIt, 
 
     private Optional<String> textRefused() {
         return delivery.textRefused() ? Optional.of("its text refused by the publish check") : Optional.empty();
+    }
+
+    private Optional<String> releaseLabelMissingOrUnchecked() {
+        return readableProject.map(this::releaseLabelMissingOn)
+                .orElse(Optional.of("its release label not checked, since its project has no readable registry entry"));
+    }
+
+    private Optional<String> releaseLabelMissingOn(ProjectEntry project) {
+        return project.labelsForItsRelease().filter(delivery::lacksOneOf).map(labels -> "without one of the labels " + labels.inWords());
     }
 
     private Optional<String> steersStillWaiting() {

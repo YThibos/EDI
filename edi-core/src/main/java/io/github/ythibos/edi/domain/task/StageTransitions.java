@@ -90,6 +90,7 @@ public record StageTransitions(TaskId task, TaskKind kind) {
         if (view.textRefused()) {
             gaps.add("the publish check refuses its request's text");
         }
+        view.missingReleaseLabels().ifPresent(missing -> gaps.add("its request carries none of the labels " + missing));
         return gaps;
     }
 

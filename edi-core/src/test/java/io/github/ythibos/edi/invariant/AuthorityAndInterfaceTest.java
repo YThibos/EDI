@@ -70,6 +70,7 @@ import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
+import io.github.ythibos.edi.domain.delivery.LabelChange;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
@@ -255,7 +256,8 @@ class AuthorityAndInterfaceTest {
             MergeRequestView open = forge.mergeRequestsFrom(project, branch).getFirst();
             forge.view(project, open.address());
             forge.openDraft(project, DraftProposal.forWork(branch, new BaseBranch("main"), "Fit the lamp", "The brass lamp."));
-            forge.updateText(project, open, new RequestText("HRN-3 Fit the lamp", "The brass lamp, lit."));
+            forge.update(project, open, new RequestText("HRN-3 Fit the lamp", "The brass lamp, lit."),
+                    new LabelChange(List.of("release::minor"), List.of("release::patch")));
             forge.markReady(project, open.address());
             forge.requireTheBoundAccount(project);
             forge.mayChangeWorkflows(project);

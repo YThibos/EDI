@@ -519,7 +519,7 @@ class WorkIsolationAndGitHygieneTest {
             assertThat(home.landedWork().of(lampPlace).unlandedCommits()).as("by patch and content alone").hasSize(3);
 
             home.deliveries().save(Delivery.of(new TaskId("fit-lamp"), new MergeRequestView(REQUEST, MergeRequestState.MERGED, false, "feature/HRN-3",
-                    "main", mergedHead, HeadChecks.PASSED, Mergeability.UNDECIDED, squashed, TestHome.START), new BaseBranch("main"), TestHome.START));
+                    "main", mergedHead, HeadChecks.PASSED, Mergeability.UNDECIDED, squashed, TestHome.START, List.of()), new BaseBranch("main"), TestHome.START));
 
             assertThat(home.landedWork().of(lampPlace).findings())
                     .containsExactly("commit " + late.substring(0, 12) + " the worker's words: \"HRN-3 Fit the cap\" is not in origin/main");

@@ -110,11 +110,11 @@ class PublishStageTest {
         assertThat(draft.title()).isEqualTo("HRN-3 Work on fit-lamp");
         assertThat(draft.description()).contains(
                 "## Verification",
-                "Verify ran these checks on " + head + ":",
-                "- the quick checks, `" + QUICK_CHECKS + "`: passed in 3m 0s",
-                "- the publish check, `edi publish-check --range " + validation.outgoing() + "`: passed in 0s",
+                "These checks ran on the head commit " + head + ":",
+                "- the project's quick checks: passed in 3m 0s",
+                "- the scan for secrets and private details: passed in 0s",
                 "## Delivery note\n\nThe brass lamp hangs at the bow.")
-                .doesNotContain("Captain's intent", "Do the work on fit-lamp.", home.home().root().toString());
+                .doesNotContain("Captain's intent", "publish-check", validation.outgoing(), "Do the work on fit-lamp.", home.home().root().toString());
         assertThat(home.deliveries().of(LAMP)).hasValueSatisfying(delivery -> assertThat(delivery.headCommit()).isEqualTo(head));
         assertThat(home.eventTypesOf(LAMP)).containsSubsequence("StageFinished", "DraftOpened", "StageFinished").doesNotContain("ValidationPassed");
         assertThat(home.home().pinnedWorktreeOf(validation.id())).as("no stage left reads it").doesNotExist();

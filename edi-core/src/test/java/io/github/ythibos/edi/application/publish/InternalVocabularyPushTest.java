@@ -83,6 +83,17 @@ class InternalVocabularyPushTest {
     }
 
     @Test
+    void refusesTheHarnessesNameOnAnotherProjectAndSparesItOnEdisOwnWhereTheDenyListHoldsIt() throws IOException {
+        home.writing("config/publish-denylist", "EDI\n");
+        FixtureRepository harness = copyOf("fit-lamp", "harness", "HRN-3").write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp edi validate judged");
+        FixtureRepository edi = copyOf("tune-horn", "EDI", "EDI-5").write("edi-core/horn.txt", "brass\n").commit("EDI-5 Tune the horn");
+
+        assertThat(checked(harness).findings()).extracting(PublishFinding::rule, PublishFinding::location)
+                .containsExactly(tuple(PublishRule.DENIED_TERM, "message of commit " + shortHead(harness)));
+        assertThat(checked(edi).findings()).isEmpty();
+    }
+
+    @Test
     void letsThePushThroughOnceTheStoryFileSaysDeveloper() throws IOException {
         FixtureRepository worktree = copyOf("fit-lamp", "harness", "HRN-3")
                 .write("docs/stories/HRN-3.md", STORY.formatted("HRN-3", "Fitted on the developer's word."))

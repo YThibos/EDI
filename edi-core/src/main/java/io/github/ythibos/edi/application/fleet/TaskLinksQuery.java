@@ -12,18 +12,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
-import io.github.ythibos.edi.adapter.registry.UnreadableRegistry;
 import io.github.ythibos.edi.adapter.store.BoardStore;
 import io.github.ythibos.edi.adapter.store.DecisionStore;
 import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.application.delivery.RunsOfRecord;
 import io.github.ythibos.edi.application.tracker.Trackers;
-import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
-import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.RunOfRecord;
@@ -66,7 +63,7 @@ public class TaskLinksQuery {
     }
 
     private TaskLinks linksOf(Task task) {
-        Optional<ProjectEntry> project = task.intake().projects().stream().findFirst().flatMap(this::registered);
+        Optional<ProjectEntry> project = task.intake().projects().stream().findFirst().flatMap(registry::readableEntryOf);
         Optional<RunOfRecord> run = runsOfRecord.latestOf(task.id());
         Optional<Delivery> delivery = deliveries.of(task.id());
         return new TaskLinks(
@@ -79,14 +76,6 @@ public class TaskLinksQuery {
                 pageOf(task, REPORT, "report"),
                 decisions.everyOneOfTask(task.id()).stream().map(decision -> decision.number().toString()).toList(),
                 delivery.flatMap(delivered -> filesAsLandedOf(delivered, project)).orElse(null));
-    }
-
-    private Optional<ProjectEntry> registered(ProjectName project) {
-        try {
-            return Optional.of(registry.entryOf(project));
-        } catch (Refusal | UnreadableRegistry unregistered) {
-            return Optional.empty();
-        }
     }
 
     private static TaskLinks.Request requestOf(Delivery delivery, Optional<RunOfRecord> run) {
