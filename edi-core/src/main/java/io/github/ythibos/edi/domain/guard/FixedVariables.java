@@ -25,10 +25,11 @@ final class FixedVariables {
             "dirstack", "funcname", "shellopts", "groups", "hostname", "hosttype", "machtype", "opterr", "ostype", "srandom", "epochrealtime", "epochseconds", "comp_wordbreaks");
     private static final Set<String> PREFIXES_THE_SHELL_SETS = Set.of("bash", "zsh", "lc_", "hist");
     private static final Set<String> TESTS = Set.of("test", "[");
+    private static final String EXPANSION = "$";
     private static final Set<String> COMPARISONS = Set.of("]", "=", "==", "!=");
     private static final Pattern EVALUATED_SYNTAX = Pattern.compile("[$`\\[(=]|\\+\\+|--");
     private static final Pattern ARITHMETIC_SYNTAX = Pattern.compile("[\\[{(`]|=|\\+\\+|--");
-    private static final Pattern PLAIN_READ = Pattern.compile("\\$\\{[A-Za-z_][A-Za-z0-9_]*}");
+    private static final Pattern PLAIN_READ = Pattern.compile("\\$([A-Za-z_][A-Za-z0-9_]*|\\{[A-Za-z_][A-Za-z0-9_]*})");
     private static final Set<String> SPLITTING_VARIABLE = Set.of("IFS");
     private static final Pattern PLAIN_ASSIGNMENT = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./+,:@%-]+");
 
@@ -90,11 +91,11 @@ final class FixedVariables {
     }
 
     private static boolean comparesPlainWords(ShellCommand command) {
-        return command.arguments().stream().map(ShellWord::text).allMatch(text -> COMPARISONS.contains(text) || !ARITHMETIC_SYNTAX.matcher(withoutPlainReads(text)).find());
+        return command.arguments().stream().map(ShellWord::text).allMatch(FixedVariables::isAPlainOperand);
     }
 
-    private static String withoutPlainReads(String text) {
-        return PLAIN_READ.matcher(text).replaceAll("");
+    private static boolean isAPlainOperand(String text) {
+        return COMPARISONS.contains(text) || PLAIN_READ.matcher(text).matches() || !text.contains(EXPANSION) && !ARITHMETIC_SYNTAX.matcher(text).find();
     }
 
     private static Map<String, String> assignedBy(List<ShellWord> leadingAssignments) {

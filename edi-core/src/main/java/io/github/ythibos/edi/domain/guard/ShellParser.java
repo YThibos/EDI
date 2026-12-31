@@ -16,6 +16,7 @@ final class ShellParser {
     private static final String DOUBLE_QUOTE_ESCAPES = "\"\\$`\n";
     private static final String HEREDOC_ESCAPES = "\\$`\n";
     private static final String EXTENDED_GLOB_OPENERS = "?*+@!";
+    private static final char LOCALE_STRING_MARK = '#';
     private static final String QUOTES = "'\"";
     private static final String QUOTING_CHARACTERS = QUOTES + "\\";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
@@ -255,7 +256,8 @@ final class ShellParser {
             position++;
             readAnsiQuoted(written);
         } else if (character == '$' && peek(1) == '"') {
-            written.dropsADollar();
+            written.open(character);
+            written.open(LOCALE_STRING_MARK);
             position++;
         } else if (character == '$' && peek(1) == '(' && peek(2) == '(') {
             readArithmetic(written);
@@ -518,10 +520,6 @@ final class ShellParser {
                 pattern.append('\\');
             }
             pattern.append(character);
-        }
-
-        void dropsADollar() {
-            pattern.append(ShellWord.DROPPED_DOLLAR);
         }
 
         void quoteBesideAName(boolean beside) {
