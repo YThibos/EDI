@@ -185,6 +185,17 @@ class MessagesAwaitingTheirSourceTest {
     }
 
     @Test
+    void keepsAQuietThatAMeetingSetAfterTheMessageWhenTheMessageSettlesAsTyped() {
+        submittedBeforeItsEntryIsWritten(STANDBY, WORDS);
+        home.presenceStore().save(new Presence(PresenceMode.QUIET, TestHome.START.plusSeconds(30), PresenceCause.MEETING, null, null));
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(WORDS, RecordedSource.TYPED_BY_A_PERSON);
+
+        assertThat(home.primaryHooks().messagesSettled(STANDBY, TRANSCRIPT)).hasSize(1);
+
+        assertThat(home.presenceQuery().current().isPresent()).isFalse();
+    }
+
+    @Test
     void movesAQuietThatSilenceSetAfterTheMessageToPresentWhenTheMessageSettlesAsTyped() {
         submittedBeforeItsEntryIsWritten(STANDBY, WORDS);
         home.presenceStore().save(new Presence(PresenceMode.QUIET, TestHome.START.plusSeconds(30), PresenceCause.SILENCE, null, null));

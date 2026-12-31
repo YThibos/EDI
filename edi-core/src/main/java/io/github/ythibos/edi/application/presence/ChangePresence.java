@@ -60,13 +60,13 @@ public class ChangePresence {
 
     public void captainTypedAt(Instant at) {
         Presence current = currentAt(at);
-        if (!current.isPresent() && !chosenByTheCaptainAfter(current, at)) {
+        if (!current.isPresent() && !setOtherwiseThanBySilenceAfter(current, at)) {
             presence.save(current.captainTyped(at));
         }
     }
 
-    private static boolean chosenByTheCaptainAfter(Presence current, Instant at) {
-        return current.cause() == PresenceCause.CAPTAIN && current.since().isAfter(at);
+    private static boolean setOtherwiseThanBySilenceAfter(Presence current, Instant at) {
+        return current.cause() != PresenceCause.SILENCE && current.since().isAfter(at);
     }
 
     private Presence changed(UnaryOperator<Presence> change) {

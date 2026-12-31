@@ -157,32 +157,6 @@ class HookController {
         };
     }
 
-    private ResponseEntity<String> toolCalled(JsonNode payload, HttpServletRequest request) {
-        UUID session = optionalSessionIn(payload);
-        List<TypedMessage> settled = session == null ? List.of() : messagesSettled(session, payload, request);
-        HookAnswer answer = guard.checkForPrimary(toolCallIn(payload), callingSessionIn(payload));
-        return renderedWithTheNotesOf(settled, session, answer);
-    }
-
-    private List<TypedMessage> messagesSettled(UUID session, JsonNode payload, HttpServletRequest request) {
-        if (isASubagentsCall(payload)) {
-            return List.of();
-        }
-        List<TypedMessage> typed = primaryHooks.messagesSettled(session, textIn(payload, "transcript_path"));
-        messagesArrivedAfterTheAnswer(typed, request);
-        return typed;
-    }
-
-    private void messagesArrivedAfterTheAnswer(List<TypedMessage> typed, HttpServletRequest request) {
-        if (!typed.isEmpty()) {
-            afterTheAnswer.hand(request, () -> typed.forEach(message -> replies.messageArrived(new Prompt(message.text(), RecordedSource.TYPED_BY_A_PERSON))));
-        }
-    }
-
-    private static boolean isASubagentsCall(JsonNode payload) {
-        return payload.hasNonNull("agent_id");
-    }
-
     private ResponseEntity<String> sessionStarted(UUID session, Path projectDirectory, Long claudePid, SessionSource source, LaunchOrigin origin,
             URI console) {
         SessionStart start = primaryHooks.sessionStarted(session, claudePid, source);
@@ -200,6 +174,32 @@ class HookController {
         return notes.forTheMessages(session, earlier, prompt)
                 .map(lines -> asJson(additionalContext(HookEvent.USER_PROMPT_SUBMIT, lines)))
                 .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    private void messagesArrivedAfterTheAnswer(List<TypedMessage> typed, HttpServletRequest request) {
+        if (!typed.isEmpty()) {
+            afterTheAnswer.hand(request, () -> typed.forEach(message -> replies.messageArrived(new Prompt(message.text(), RecordedSource.TYPED_BY_A_PERSON))));
+        }
+    }
+
+    private ResponseEntity<String> toolCalled(JsonNode payload, HttpServletRequest request) {
+        UUID session = optionalSessionIn(payload);
+        List<TypedMessage> settled = session == null ? List.of() : messagesSettled(session, payload, request);
+        HookAnswer answer = guard.checkForPrimary(toolCallIn(payload), callingSessionIn(payload));
+        return renderedWithTheNotesOf(settled, session, answer);
+    }
+
+    private List<TypedMessage> messagesSettled(UUID session, JsonNode payload, HttpServletRequest request) {
+        if (isASubagentsCall(payload)) {
+            return List.of();
+        }
+        List<TypedMessage> typed = primaryHooks.messagesSettled(session, textIn(payload, "transcript_path"));
+        messagesArrivedAfterTheAnswer(typed, request);
+        return typed;
+    }
+
+    private static boolean isASubagentsCall(JsonNode payload) {
+        return payload.hasNonNull("agent_id");
     }
 
     private HookAnswer turnStopped(UUID session, JsonNode payload, HttpServletRequest request) {
