@@ -276,6 +276,7 @@ projects:
     denyLists: [public-names, crew]
 ```
 
+A key that is a near miss of `denyLists`, the same letters in another case, with or without the final s, a dash or an underscore, makes the registry unreadable, naming the key to write; any other unknown key is ignored.
 A list's name is made of lower-case letters, digits and dashes.
 A finding prints that name, so name a list for what it guards and never by one of its terms.
 A named list spares nothing, not even the project's own names.

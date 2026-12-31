@@ -12,6 +12,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
@@ -288,6 +290,23 @@ class ProjectRegistryTest {
 
         assertThatThrownBy(() -> registry().entries()).isInstanceOf(UnreadableRegistry.class)
                 .hasMessageContaining("A deny-list is named in lower-case letters, digits and dashes, and ../machine.yaml is not.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"denylists", "denyList", "DenyLists", "deny-lists", "deny_list", "DENY_LISTS"})
+    void refusesANearMissOfTheDenyListsKeyNamingTheKeyToWrite(String key) throws IOException {
+        register("projects:\n  - name: service\n    validation: edi\n  - name: tool\n    validation: edi\n    " + key + ": [crew]\n");
+        String naming = "tool names " + key + ", which EDI does not read; write denyLists instead, so its pushes are checked against those lists.";
+
+        assertThatThrownBy(() -> registry().entries()).isInstanceOf(UnreadableRegistry.class).hasMessageContaining(naming);
+        assertThatThrownBy(() -> registry().entryOf(new ProjectName("tool"))).isInstanceOf(UnreadableRegistry.class).hasMessageContaining(naming);
+    }
+
+    @Test
+    void ignoresAnyOtherUnknownKeyOfAnEntry() throws IOException {
+        register("projects:\n  - name: tool\n    validation: edi\n    blockLists: [crew]\n    denied: [crew]\n");
+
+        assertThat(registry().entries()).extracting(ProjectEntry::denyLists).containsExactly(List.of());
     }
 
     private ProjectRegistry registry() {

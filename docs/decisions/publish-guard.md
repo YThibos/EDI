@@ -29,7 +29,7 @@ Before any push, `PublishCheck` checks the outgoing commits of a revision range 
 
 The machine-wide list a push is checked against leaves out every term equal, whatever its case, to one of the pushing project's own names: its forge host and account from the registry and, when it books on the machine's JIRA, the tracker's host and keys-file name, and in EDI's own project the harness's name (`DenyList.sparing`, `OwnNames`).
 A named list applies only to the projects that name it, several may share one, and it spares nothing, since naming it is the declaration.
-A named list that is missing, cannot be read or holds no term refuses the check under `core.configuration-valid` with a message that names the list, in the copy's hook, in `edi deliver`, in a validation and at the done, and a name that is no plain file name makes the registry unreadable (`DenyListName`).
+A named list that is missing, cannot be read or holds no term refuses the check under `core.configuration-valid` with a message that names the list, in the copy's hook, in `edi deliver`, in a validation and at the done, and a name that is no plain file name makes the registry unreadable (`DenyListName`), as does a key that is a near miss of `denyLists`, the same letters in another case, with or without the final s, a dash or an underscore, with a message that names the key to write (`DenyListsKey`).
 The machine-wide list may be empty, and `edi health` says from `GET /api/publish-checks/terms` how many terms each project is checked against, its own names spared, or that its every push is refused, never a term (`CheckedTermsQuery`).
 The list in the Actions secret `PUBLISH_DENYLIST` never holds the harness's name, since CI scans EDI's own repository from a checkout that no registry names, which spares nothing.
 `PublicationTargets.projectClonedTo` finds the project only from the repository's top level, its isolated copy or its registered clone, never from a remote URL; any other repository spares nothing and is checked against the machine-wide list alone.
@@ -89,6 +89,7 @@ A sentence in memory did not keep the captain out of a project's story files, si
 - A per-project exemption list, or sparing a term that contains an own name - more configuration, or a broader term such as an employer's domain let through.
 - Scanning a long description in overlapping pieces that gitleaks reads whole, or as a commit in a throwaway repository with `gitleaks git` - machinery for a text no forge holds in practice, since GitHub accepts at most 65,536 characters.
 - Leaving the text scan as it is until a gitleaks release fixes the cut - a secret at a cut passes silently, and a silent miss becomes a refusal.
+- Refusing every unknown key of a registry entry - it changes how the registry is read for every setting, and a home that carries a key EDI does not read is refused until the key is removed.
 - One list whose lines each name the projects they apply to - every reader of a term must parse a scope, and a mistyped scope guards nothing in silence.
 - Sparing a project's own names from the lists it names too - a term the person put on that very project's list would pass without a word.
 - Refusing every push while the machine-wide list is empty - a fresh home could publish nothing before its person has a term to list; `edi health` says the count instead.
@@ -115,7 +116,7 @@ A sentence in memory did not keep the captain out of a project's story files, si
 - Bad: a sign-off naming a person whose name is one of the listed words, such as "Devin", is refused and must be written without the trailer.
 - Bad: `edi publish-check` runs only in a registered clone or an isolated copy, from its top level, so a checkout outside EDI's home, the captain's own checkout included, is checked through its push's hook only once it is registered; and a listed term equal to a project's own name no longer guards that project.
 - Bad: the path check keeps the core from running git in a directory a caller chose; a worker runs as the captain's own user and can still run git anywhere itself.
-- Bad: a key of a registry entry mistyped, such as `denylists`, is ignored like any unknown key, and only the count in `edi health` shows it.
+- Bad: a key further from `denyLists` than its near misses, such as `blockLists`, is ignored like any unknown key, and only the count in `edi health` shows it.
 - Bad: while a named list is missing, unreadable or empty, a delivered request's text that changes is not judged again, and the log alone says so, until the list is filled and the next view reads the text.
 - Bad: a pull request from a fork fails the publish guard in CI, since GitHub gives its run no secret.
 - Bad: the CI job builds `edi-core` before it scans.
@@ -148,4 +149,4 @@ When a gitleaks release reads a file without cutting a line, which gitleaks issu
 - 29/12/2026: the check reads a copy's outgoing commits in the project's clone, after fetching them from the copy (EDI-317).
 - 30/12/2026: a decision code followed by a colon and a space, such as `D103: brass`, passed the internal-vocabulary check, so it is refused like any other code, while a code inside a time or a colon-separated value, such as `65:53:D3`, still passes (EDI-496).
 - 30/12/2026: a published description named the harness's commands on a client's forge, so the deny-list can hold the harness's name, matched as a word and spared in EDI's own project (EDI-535).
-- 31/12/2026: a private project's everyday words could not go on the one list, and an empty list passed in silence, so a project's registry entry names the lists it is checked against, a named list without a term refuses the check, `edi health` counts the terms, and CI fails without its secret (EDI-530).
+- 31/12/2026: a private project's everyday words could not go on the one list, and an empty list passed in silence, so a project's registry entry names the lists it is checked against, a named list without a term refuses the check, `edi health` counts the terms, and CI fails without its secret; the captain chose that a near miss of the `denyLists` key is refused rather than ignored (EDI-530).
