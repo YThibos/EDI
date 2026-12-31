@@ -14,6 +14,7 @@ import io.github.ythibos.edi.adapter.store.PlanStore;
 import io.github.ythibos.edi.adapter.store.PrimarySessionStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.port.Clock;
+import io.github.ythibos.edi.application.primary.MessagesAwaitingTheirSource;
 import io.github.ythibos.edi.application.primary.PrimarySessions;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.Authorisation;
@@ -40,6 +41,7 @@ public class CaptainsWordEvidence {
     private final CaptainMessageStore messages;
     private final PrimarySessionStore sessions;
     private final PrimarySessions roles;
+    private final MessagesAwaitingTheirSource awaiting;
     private final TaskStore tasks;
     private final DecisionStore decisions;
     private final PlanStore plans;
@@ -47,12 +49,13 @@ public class CaptainsWordEvidence {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public CaptainsWordEvidence(CaptainWordStore words, CaptainMessageStore messages, PrimarySessionStore sessions, PrimarySessions roles, TaskStore tasks,
-            DecisionStore decisions, PlanStore plans, EventLog events, Clock clock, TransactionTemplate transaction) {
+    public CaptainsWordEvidence(CaptainWordStore words, CaptainMessageStore messages, PrimarySessionStore sessions, PrimarySessions roles,
+            MessagesAwaitingTheirSource awaiting, TaskStore tasks, DecisionStore decisions, PlanStore plans, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.words = words;
         this.messages = messages;
         this.sessions = sessions;
         this.roles = roles;
+        this.awaiting = awaiting;
         this.tasks = tasks;
         this.decisions = decisions;
         this.plans = plans;
@@ -143,8 +146,10 @@ public class CaptainsWordEvidence {
     }
 
     private Optional<Exchange> currentExchange(CallingSession calling) {
-        return transaction.execute(_ -> calling.namesItself() ? sessions.get(calling.id()) : roles.holder())
+        Optional<Exchange> exchange = transaction.execute(_ -> calling.namesItself() ? sessions.get(calling.id()) : roles.holder())
                 .map(session -> new Exchange(session.id(), session.startedAt()));
+        exchange.ifPresent(current -> awaiting.settledInTheTranscriptOfTheDefaultLogin(current.session()));
+        return exchange;
     }
 
     private CitedWords typedIn(Exchange exchange, Citation citation) {

@@ -3,6 +3,7 @@ package io.github.ythibos.edi.domain.presence;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -33,6 +34,10 @@ public record CalendarReading(LocalDate day, Instant readAt, List<CalendarEntry>
 
     public Optional<CalendarEntry> meetingInProgressAt(Instant now, List<String> ignored) {
         return entries.stream().filter(entry -> entry.isAMeetingInProgressAt(now, ignored)).findFirst();
+    }
+
+    public Optional<CalendarEntry> latestMeetingBegunBetween(Instant after, Instant now, List<String> ignored) {
+        return entries.stream().filter(entry -> entry.isAMeetingBegunBetween(after, now, ignored)).max(Comparator.comparing(CalendarEntry::start));
     }
 
     private List<CalendarEntry> entriesStillKnownOn(LocalDate today) {

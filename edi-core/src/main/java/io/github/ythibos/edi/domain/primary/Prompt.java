@@ -26,6 +26,10 @@ public record Prompt(String text, RecordedSource recorded) {
         return !text.isBlank() && origin() == PromptOrigin.CAPTAIN;
     }
 
+    public boolean awaitsItsSource() {
+        return recorded == RecordedSource.NOT_YET_WRITTEN && origin() == PromptOrigin.UNKNOWN_SOURCE;
+    }
+
     public PromptOrigin origin() {
         return originByShape(text.strip()).orElseGet(this::originRecorded);
     }
@@ -35,7 +39,7 @@ public record Prompt(String text, RecordedSource recorded) {
             case TYPED_BY_A_PERSON -> PromptOrigin.CAPTAIN;
             case SCHEDULED_TASK -> PromptOrigin.SCHEDULED_TASK;
             case ANOTHER_SOURCE -> PromptOrigin.ANOTHER_SOURCE;
-            case NOT_RECORDED -> PromptOrigin.UNKNOWN_SOURCE;
+            case NOT_RECORDED, NOT_YET_WRITTEN -> PromptOrigin.UNKNOWN_SOURCE;
         };
     }
 

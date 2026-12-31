@@ -1,6 +1,8 @@
 package io.github.ythibos.edi.web.hook;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -21,14 +23,14 @@ class AfterTheAnswer implements HandlerInterceptor, AutoCloseable {
     private final ExecutorService inTurn = Executors.newSingleThreadExecutor(Thread.ofVirtual().name("after-the-answer").factory());
 
     void hand(HttpServletRequest request, Runnable work) {
-        request.setAttribute(WORK, work);
+        handedOn(request).add(work);
     }
 
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception failure) throws IOException {
-        if (request.getAttribute(WORK) instanceof Runnable work) {
+        if (request.getAttribute(WORK) instanceof Handed handed) {
             response.flushBuffer();
-            inTurn.submit(() -> attempt(work));
+            inTurn.submit(handed::run);
         }
     }
 
@@ -37,11 +39,33 @@ class AfterTheAnswer implements HandlerInterceptor, AutoCloseable {
         inTurn.shutdownNow();
     }
 
+    private static Handed handedOn(HttpServletRequest request) {
+        if (request.getAttribute(WORK) instanceof Handed handed) {
+            return handed;
+        }
+        Handed handed = new Handed();
+        request.setAttribute(WORK, handed);
+        return handed;
+    }
+
     private static void attempt(Runnable work) {
         try {
             work.run();
         } catch (RuntimeException failed) {
             LOG.warn("The work after a hook's answer failed: {}", failed.getMessage());
+        }
+    }
+
+    private static final class Handed {
+
+        private final List<Runnable> works = new ArrayList<>();
+
+        void add(Runnable work) {
+            works.add(work);
+        }
+
+        void run() {
+            works.forEach(AfterTheAnswer::attempt);
         }
     }
 }

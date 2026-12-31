@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.application.speech;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import org.springframework.stereotype.Component;
@@ -13,8 +14,12 @@ public class ReplyHearings {
 
     private volatile HeardReply lastToWhatTheCaptainTyped;
     private volatile HeardReply lastOther;
+    private volatile Instant lastHandedToSpeechAt = Instant.MIN;
 
     public void keep(HeardReply reply, boolean toWhatTheCaptainTyped) {
+        if (reply.hearing().isHandedToSpeech()) {
+            lastHandedToSpeechAt = reply.at();
+        }
         if (toWhatTheCaptainTyped) {
             lastToWhatTheCaptainTyped = reply;
         } else {
@@ -28,6 +33,10 @@ public class ReplyHearings {
 
     public Optional<HeardReply> lastOther() {
         return Optional.ofNullable(lastOther);
+    }
+
+    public boolean handedAReplyToSpeechAfter(Instant at) {
+        return lastHandedToSpeechAt.isAfter(at);
     }
 
     public SpeechInForce inForce(SpeechSettings settings, SpeechState state) {

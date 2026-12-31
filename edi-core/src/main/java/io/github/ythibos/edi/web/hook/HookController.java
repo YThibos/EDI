@@ -4,7 +4,10 @@ import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -28,6 +31,7 @@ import io.github.ythibos.edi.application.worker.HookAnswer;
 import io.github.ythibos.edi.application.worker.ToolCall;
 import io.github.ythibos.edi.application.worker.WorkerHooks;
 import io.github.ythibos.edi.domain.authority.CallingSession;
+import io.github.ythibos.edi.domain.authority.TypedMessage;
 import io.github.ythibos.edi.domain.primary.LaunchOrigin;
 import io.github.ythibos.edi.domain.primary.Prompt;
 import io.github.ythibos.edi.domain.primary.PromptId;
@@ -144,12 +148,12 @@ class HookController {
                     call.origin(), call.console());
             case USER_PROMPT_SUBMIT -> promptSubmitted(sessionIn(payload), promptIdIn(payload), payload.path("prompt").asString(""),
                     textIn(payload, "transcript_path"), call.request());
-            case PRE_TOOL_USE -> rendered(guard.checkForPrimary(toolCallIn(payload), callingSessionIn(payload)));
+            case PRE_TOOL_USE -> toolCalled(payload, call.request());
             case POST_TOOL_USE -> rendered(toolUsed(sessionIn(payload), payload));
-            case STOP -> rendered(turnStopped(sessionIn(payload), promptIdIn(payload), new Reply(textIn(payload, "last_assistant_message")), call.request()));
-            case STOP_FAILURE -> rendered(primaryHooks.stopFailed(sessionIn(payload), textIn(payload, "transcript_path")));
+            case STOP -> rendered(turnStopped(sessionIn(payload), payload, call.request()));
+            case STOP_FAILURE -> rendered(turnFailed(sessionIn(payload), payload, call.request()));
             case NOTIFICATION -> rendered(primaryHooks.notified(sessionIn(payload), textIn(payload, "notification_type")));
-            case SESSION_END -> rendered(primaryHooks.sessionEnded(sessionIn(payload)));
+            case SESSION_END -> rendered(sessionEnded(sessionIn(payload), payload, call.request()));
         };
     }
 
@@ -164,16 +168,61 @@ class HookController {
 
     private ResponseEntity<String> promptSubmitted(UUID session, PromptId promptId, String text, String transcript, HttpServletRequest request) {
         Prompt prompt = primaryHooks.promptSubmitted(session, promptId, text, transcript);
+        List<TypedMessage> earlier = primaryHooks.notesClaimedIn(session);
+        stopTheReadingsThatBeganBefore(earlier, request);
         afterTheAnswer.hand(request, () -> replies.messageArrived(prompt));
-        return notes.forTheCaptainsMessage(session, prompt)
+        return notes.forTheCaptainsMessages(session, withThePromptTheCaptainTyped(textsOf(earlier), prompt))
                 .map(lines -> asJson(additionalContext(HookEvent.USER_PROMPT_SUBMIT, lines)))
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
-    private HookAnswer turnStopped(UUID session, PromptId promptId, Reply reply, HttpServletRequest request) {
-        TurnStop stop = primaryHooks.stopping(session, promptId, reply);
+    private void stopTheReadingsThatBeganBefore(List<TypedMessage> settled, HttpServletRequest request) {
+        settled.forEach(message -> afterTheAnswer.hand(request, () -> replies.messageSettledAsTypedAt(message.sentAt())));
+    }
+
+    private static List<String> withThePromptTheCaptainTyped(List<String> earlier, Prompt prompt) {
+        return prompt.isTypedByTheCaptain() ? Stream.concat(earlier.stream(), Stream.of(prompt.text())).toList() : earlier;
+    }
+
+    private static List<String> textsOf(List<TypedMessage> messages) {
+        return messages.stream().map(TypedMessage::text).toList();
+    }
+
+    private ResponseEntity<String> toolCalled(JsonNode payload, HttpServletRequest request) {
+        UUID session = optionalSessionIn(payload);
+        List<TypedMessage> settled = session == null ? List.of() : messagesSettledBeforeTheToolCall(session, payload);
+        stopTheReadingsThatBeganBefore(settled, request);
+        HookAnswer answer = guard.checkForPrimary(toolCallIn(payload), callingSessionIn(payload));
+        return renderedWithTheNotesOf(textsOf(settled), session, answer);
+    }
+
+    private List<TypedMessage> messagesSettledBeforeTheToolCall(UUID session, JsonNode payload) {
+        if (isASubagentsCall(payload)) {
+            primaryHooks.messagesSettledLeavingTheirNotesOwed(session, textIn(payload, "transcript_path"));
+            return List.of();
+        }
+        return messagesSettled(session, payload);
+    }
+
+    private static boolean isASubagentsCall(JsonNode payload) {
+        return payload.hasNonNull("agent_id");
+    }
+
+    private List<TypedMessage> messagesSettled(UUID session, JsonNode payload) {
+        return primaryHooks.messagesSettled(session, textIn(payload, "transcript_path"));
+    }
+
+    private HookAnswer turnStopped(UUID session, JsonNode payload, HttpServletRequest request) {
+        settleTheMessagesAtTheEnd(session, payload, request);
+        TurnStop stop = primaryHooks.stopping(session, promptIdIn(payload), new Reply(textIn(payload, "last_assistant_message")));
         afterTheAnswer.hand(request, () -> replies.turnStopped(stop));
         return answerTo(stop.end());
+    }
+
+    private void settleTheMessagesAtTheEnd(UUID session, JsonNode payload, HttpServletRequest request) {
+        List<TypedMessage> settled = messagesSettled(session, payload);
+        stopTheReadingsThatBeganBefore(settled, request);
+        notes.actOnTheCaptainsMessages(session, textsOf(settled));
     }
 
     private HookAnswer answerTo(TurnEnd end) {
@@ -188,6 +237,16 @@ class HookController {
         return ASKS_THE_CAPTAIN.equals(payload.path("tool_name").asString(""))
                 ? primaryHooks.dialogAnswered(session, DialogAnswers.in(payload))
                 : HookAnswer.PROCEED;
+    }
+
+    private HookAnswer turnFailed(UUID session, JsonNode payload, HttpServletRequest request) {
+        settleTheMessagesAtTheEnd(session, payload, request);
+        return primaryHooks.stopFailed(session, textIn(payload, "transcript_path"));
+    }
+
+    private HookAnswer sessionEnded(UUID session, JsonNode payload, HttpServletRequest request) {
+        settleTheMessagesAtTheEnd(session, payload, request);
+        return primaryHooks.sessionEnded(session);
     }
 
     private static Path projectDirectoryOf(String forwarded, JsonNode payload) {
@@ -240,11 +299,22 @@ class HookController {
                 workingDirectoryIn(payload), input.path("pattern").asString(null), DialogAnswers.areFilledIn(input));
     }
 
+    private ResponseEntity<String> renderedWithTheNotesOf(List<String> settled, UUID session, HookAnswer answer) {
+        Optional<String> lines = notes.forTheCaptainsMessages(session, settled);
+        if (lines.isEmpty()) {
+            return rendered(answer);
+        }
+        if (answer.verdict() == HookAnswer.Verdict.DENY_THE_TOOL) {
+            return asJson(toolDenial(answer.reason(), lines.get()));
+        }
+        return asJson(additionalContext(HookEvent.PRE_TOOL_USE, lines.get()));
+    }
+
     private ResponseEntity<String> rendered(HookAnswer answer) {
         return switch (answer.verdict()) {
             case PROCEED -> ResponseEntity.noContent().build();
             case BLOCK_THE_STOP -> asJson(json.createObjectNode().put("decision", "block").put("reason", answer.reason()));
-            case DENY_THE_TOOL -> asJson(toolDenial(answer.reason()));
+            case DENY_THE_TOOL -> asJson(toolDenial(answer.reason(), ""));
         };
     }
 
@@ -263,12 +333,15 @@ class HookController {
         return output;
     }
 
-    private ObjectNode toolDenial(String reason) {
+    private ObjectNode toolDenial(String reason, String context) {
         ObjectNode output = json.createObjectNode();
-        output.putObject("hookSpecificOutput")
+        ObjectNode specific = output.putObject("hookSpecificOutput")
                 .put("hookEventName", "PreToolUse")
                 .put("permissionDecision", "deny")
                 .put("permissionDecisionReason", reason);
+        if (!context.isEmpty()) {
+            specific.put("additionalContext", context);
+        }
         return output;
     }
 

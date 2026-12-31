@@ -30,4 +30,8 @@ public record PrimaryRole(Optional<PrimarySession> holder) {
     public Instant claimMomentAt(Instant now) {
         return holder.map(PrimarySession::claimedAt).filter(held -> !now.isAfter(held)).map(held -> held.plusNanos(1)).orElse(now);
     }
+
+    public Instant claimMomentOfTheMessageTypedAt(Instant at) {
+        return holder.filter(held -> held.wasTypedInAfter(at)).isPresent() ? at : claimMomentAt(at);
+    }
 }
