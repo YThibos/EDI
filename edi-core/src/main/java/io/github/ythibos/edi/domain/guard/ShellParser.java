@@ -20,7 +20,8 @@ final class ShellParser {
     private static final char UNREADABLE_EXPANSION_MARK = '*';
     private static final String PARAMETER_OPENING = "${";
     private static final String ARITHMETIC_OPENING = "$((";
-    private static final Pattern UNPAIRABLE = Pattern.compile("[\"'\\\\`$()<>\\[\\]]");
+    private static final Pattern CASE_OR_HEREDOC = Pattern.compile("\\bcase\\b|<<");
+    private static final Pattern UNPAIRABLE = Pattern.compile("[\"'\\\\`$()<>]");
     private static final String QUOTES = "'\"";
     private static final String QUOTING_CHARACTERS = QUOTES + "\\";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
@@ -405,7 +406,7 @@ final class ShellParser {
         int stop = closing < 0 ? text.length() : closing + 1;
         String parameter = text.substring(position, stop);
         parameter.chars().forEach(character -> written.open((char) character));
-        markWhenTheParserCannotPair(written, parameter.substring(Math.min(PARAMETER_OPENING.length(), parameter.length())));
+        markWhenTheParserCannotPair(written, parameter.substring(PARAMETER_OPENING.length()));
         position = stop;
     }
 
@@ -414,7 +415,7 @@ final class ShellParser {
         int stop = end < 0 ? text.length() : end + 2;
         String arithmetic = text.substring(position, stop);
         written.quoted(arithmetic);
-        markWhenTheParserCannotPair(written, arithmetic.substring(Math.min(ARITHMETIC_OPENING.length(), arithmetic.length())));
+        markWhenTheParserCannotPair(written, arithmetic.substring(ARITHMETIC_OPENING.length()).replaceFirst("\\)\\)$", ""));
         position = stop;
     }
 
@@ -428,6 +429,9 @@ final class ShellParser {
         ShellParser inner = new ShellParser(text, position + 1, nesting + 1, true);
         inner.parse();
         written.quoted("$(" + text.substring(position + 1, inner.position) + ")");
+        if (CASE_OR_HEREDOC.matcher(text.substring(position + 1, inner.position)).find()) {
+            written.open(UNREADABLE_EXPANSION_MARK);
+        }
         substitutions.addAll(ShellScript.commandsOf(inner.commands, nesting + 1));
         position = Math.min(inner.position + 1, text.length());
     }

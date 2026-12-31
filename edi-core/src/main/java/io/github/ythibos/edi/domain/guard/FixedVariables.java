@@ -28,7 +28,8 @@ final class FixedVariables {
     private static final Set<String> TESTS = Set.of("test", "[");
     private static final String BRACKET = "[";
     private static final String BRACKET_END = "]";
-    private static final Set<String> FILE_TESTS = Set.of("-b", "-c", "-d", "-e", "-f", "-g", "-h", "-k", "-p", "-r", "-s", "-u", "-w", "-x", "-L", "-O",
+    private static final String NEGATION = "!";
+    private static final Set<String> TESTS_THAT_EVALUATE_NOTHING = Set.of("-b", "-c", "-d", "-e", "-f", "-g", "-h", "-k", "-p", "-r", "-s", "-u", "-w", "-x", "-L", "-O",
             "-G", "-S", "-N", "-n", "-z");
     private static final Set<String> SPLITTING_VARIABLE = Set.of("IFS");
     private static final Pattern PLAIN_ASSIGNMENT = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./+,:@%-]+");
@@ -40,7 +41,7 @@ final class FixedVariables {
     }
 
     static FixedVariables in(ShellScript.Parsed script) {
-        if (script.expandsInAHereDocument() || !script.commands().stream().allMatch(FixedVariables::isPlain) || !testsOnlyFiles(script.commands())) {
+        if (script.expandsInAHereDocument() || !script.commands().stream().allMatch(FixedVariables::isPlain) || !testsEvaluateNothing(script.commands())) {
             return NONE;
         }
         Map<String, String> assigned = assignedBy(script.leadingAssignments());
@@ -82,25 +83,52 @@ final class FixedVariables {
         return PLAIN_ASSIGNMENT.matcher(assignment.text()).matches() && assignment.text().equals(assignment.pattern());
     }
 
-    private static boolean testsOnlyFiles(List<ShellCommand> commands) {
+    private static boolean testsEvaluateNothing(List<ShellCommand> commands) {
         List<ShellCommand> tests = commands.stream().filter(FixedVariables::isATest).toList();
-        return tests.isEmpty() || tests.stream().allMatch(FixedVariables::testsOneFile) && commands.stream().allMatch(FixedVariables::assignsNothingWithABlank);
+        Map<String, String> known = valuesAssignedOnceIn(commands);
+        return tests.stream().allMatch(test -> testsOneOperand(test, known));
     }
 
     private static boolean isATest(ShellCommand command) {
         return TESTS.contains(command.programAsWritten());
     }
 
-    private static boolean testsOneFile(ShellCommand test) {
-        List<ShellWord> words = test.arguments();
+    private static boolean testsOneOperand(ShellCommand test, Map<String, String> known) {
+        List<ShellWord> words = test.argumentWords();
         boolean bracketed = test.programAsWritten().equals(BRACKET);
-        int expected = bracketed ? 3 : 2;
-        return words.size() == expected && words.getFirst().isLiteral() && FILE_TESTS.contains(words.getFirst().text())
-                && (!bracketed || words.getLast().isLiteral() && words.getLast().text().equals(BRACKET_END));
+        if (bracketed != endsWithTheBracket(words)) {
+            return false;
+        }
+        List<ShellWord> tested = withoutNegation(bracketed ? words.subList(0, words.size() - 1) : words);
+        return tested.size() == 2 && isATestThatEvaluatesNothing(tested.getFirst()) && !tested.getLast().readingVariables(known).mayBecomeSeveralWords();
     }
 
-    private static boolean assignsNothingWithABlank(ShellCommand command) {
-        return command.assignments().stream().noneMatch(assignment -> valueOf(assignment).chars().anyMatch(Character::isWhitespace));
+    private static List<ShellWord> withoutNegation(List<ShellWord> words) {
+        return !words.isEmpty() && isNegation(words.getFirst()) ? words.subList(1, words.size()) : words;
+    }
+
+    private static boolean endsWithTheBracket(List<ShellWord> words) {
+        return !words.isEmpty() && words.getLast().isLiteral() && words.getLast().text().equals(BRACKET_END);
+    }
+
+    private static boolean isNegation(ShellWord word) {
+        return word.isLiteral() && word.text().equals(NEGATION);
+    }
+
+    private static boolean isATestThatEvaluatesNothing(ShellWord operator) {
+        return operator.isLiteral() && TESTS_THAT_EVALUATE_NOTHING.contains(operator.text());
+    }
+
+    private static Map<String, String> valuesAssignedOnceIn(List<ShellCommand> commands) {
+        Map<String, List<ShellWord>> assignmentsByName = commands.stream().flatMap(command -> command.assignments().stream())
+                .collect(Collectors.groupingBy(assignment -> CommandWrappers.assignedVariable(assignment.text()).orElseThrow()));
+        Map<String, String> known = new LinkedHashMap<>();
+        assignmentsByName.forEach((name, assignments) -> {
+            if (assignments.size() == 1 && isAPlainAssignment(assignments.getFirst())) {
+                known.put(name, valueOf(assignments.getFirst()));
+            }
+        });
+        return known;
     }
 
     private static Map<String, String> assignedBy(List<ShellWord> leadingAssignments) {
