@@ -77,6 +77,10 @@ public class MessagesAwaitingTheirSource {
         }
     }
 
+    private boolean holdsMessagesAwaitingTheirSource(UUID session) {
+        return transaction.execute(_ -> messages.holdsMessagesAwaitingTheirSource(session));
+    }
+
     private RecordedSource sourceRecordedOf(MessageAwaitingItsSource awaiting, String transcript) {
         NotTypedMessage message = awaiting.message();
         return runtime.sourceRecordedOfTheMessage(transcript, awaiting.prompt(), message.text(), message.sentAt());
@@ -107,10 +111,6 @@ public class MessagesAwaitingTheirSource {
     private Optional<TypedMessage> settledAsNotTyped(NotTypedMessage message, Consumer<NotTypedMessage> settling) {
         transaction.executeWithoutResult(_ -> settling.accept(message));
         return Optional.empty();
-    }
-
-    private boolean holdsMessagesAwaitingTheirSource(UUID session) {
-        return transaction.execute(_ -> messages.holdsMessagesAwaitingTheirSource(session));
     }
 
     private void unsettled(UUID session, RuntimeException failure) {
