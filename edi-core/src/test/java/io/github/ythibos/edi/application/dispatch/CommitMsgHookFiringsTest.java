@@ -83,6 +83,21 @@ class CommitMsgHookFiringsTest {
     }
 
     @Test
+    void leavesGitsCommentLinesAndAVerboseDiffOutOfTheSubject() throws IOException, InterruptedException {
+        Path hook = StandInScripts.installed(directory.resolve("hooks/commit-msg"), CopyHooks.commitMsgHookFor(WorkKey.parse("HRN-3")));
+        Path calls = directory.resolve("edi-calls");
+        Path stubs = StandInScripts.installed(directory.resolve("stubs/edi"), RECORDING_EDI).getParent();
+        String verbose = "HRN-3 Fit the lamp\n# Please enter the commit message for your changes.\n# "
+                + "-".repeat(24) + " >8 " + "-".repeat(24) + "\n# Do not modify or remove the line above.\n"
+                + "diff --git a/lamp.txt b/lamp.txt\n+" + "Brass. ".repeat(60) + "\n";
+
+        int exitCode = run(hook, verbose, stubs, calls);
+
+        assertThat(exitCode).isZero();
+        assertThat(calls).doesNotExist();
+    }
+
+    @Test
     void countsCharactersNotBytesAndPassesASubjectAtTheBoundAndAShortSubjectWithALongBody() throws IOException, InterruptedException {
         Path hook = StandInScripts.installed(directory.resolve("hooks/commit-msg"), CopyHooks.commitMsgHookFor(WorkKey.parse("HRN-3")));
         Path calls = directory.resolve("edi-calls");

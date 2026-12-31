@@ -1,6 +1,6 @@
 #!/bin/sh
 work_key='@WORK_KEY@'
-message=$(grep -v '^#' "$1")
+message=$(sed '/^# -\{24\} >8 -\{24\}$/,$d' "$1" | grep -v '^#')
 subject=$(printf '%s\n' "$message" | sed -n '/[^[:space:]]/{p;q;}')
 
 refuse() {

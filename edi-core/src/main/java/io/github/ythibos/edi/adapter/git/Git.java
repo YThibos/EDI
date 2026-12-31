@@ -304,20 +304,17 @@ public class Git {
     }
 
     public List<OutgoingSubject> outgoingSubjects(Path repository, RevisionRange outgoing) {
-        List<String> arguments = new ArrayList<>(List.of("log", "--reverse", "--format=%H%x00%s"));
-        arguments.addAll(outgoing.revisions());
-        arguments.add("--");
-        return git(repository, arguments.toArray(String[]::new)).lines()
-                .map(line -> line.split(NUL, 2))
-                .map(commit -> new OutgoingSubject(commit[0], commit.length > 1 ? commit[1] : ""))
+        return commitsLogged(repository, commandOver(outgoing, "log", "--reverse", "--format=%H%x00%s")).stream()
+                .map(commit -> new OutgoingSubject(commit.id(), commit.subject()))
                 .toList();
     }
 
     private List<String> commitIds(Path repository, RevisionRange outgoing) {
-        List<String> arguments = new ArrayList<>(List.of("rev-list", "--reverse", "--no-merges"));
-        arguments.addAll(outgoing.revisions());
-        arguments.add("--");
-        return git(repository, arguments.toArray(String[]::new)).lines().toList();
+        return git(repository, commandOver(outgoing, "rev-list", "--reverse", "--no-merges")).lines().toList();
+    }
+
+    private static String[] commandOver(RevisionRange outgoing, String... leading) {
+        return Stream.of(Stream.of(leading), outgoing.revisions().stream(), Stream.of("--")).flatMap(arguments -> arguments).toArray(String[]::new);
     }
 
     private OutgoingCommit commit(Path repository, String id) {
