@@ -30,7 +30,7 @@ final class FileWrites {
         if (FILE_WRITERS.contains(command.program())) {
             targets.addAll(operands(arguments));
         }
-        editorEditingInPlace(command).ifPresent(editor -> targets.addAll(editedBy(editor, command)));
+        editorEditingInPlace(command).ifPresent(editor -> targets.addAll(editor.filesEditedIn(command.argumentWords(), command.argumentsFromInput())));
         if (FILE_COPIERS.contains(command.program())) {
             targets.addAll(destinationsOf(command.program(), arguments));
         }
@@ -48,10 +48,6 @@ final class FileWrites {
             targets.add(inside(extractionDirectoryOf(arguments), SETTINGS_DIRECTORY));
         }
         return targets;
-    }
-
-    private static List<String> editedBy(InPlaceEditor editor, ShellCommand command) {
-        return command.argumentsFromInput() ? operands(command.argumentTexts()) : editor.filesEditedIn(command.argumentWords());
     }
 
     private static Optional<InPlaceEditor> editorEditingInPlace(ShellCommand command) {

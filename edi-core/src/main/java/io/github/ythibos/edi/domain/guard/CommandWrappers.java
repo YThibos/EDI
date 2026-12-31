@@ -123,7 +123,7 @@ final class CommandWrappers {
         List<ShellCommand> run = Optional.ofNullable(WRAPPERS.get(command.program()))
                 .map(wrapper -> wrapper.running().commandsRunBy(command.arguments(), nesting))
                 .orElse(List.of());
-        return Stream.concat(Stream.of(command), run.stream()).toList();
+        return Stream.concat(Stream.of(command), run.stream().map(inner -> command.argumentsFromInput() ? inner.withArgumentsFromInput() : inner)).toList();
     }
 
     private static Wrapper runningAfter(OptionGrammar options) {

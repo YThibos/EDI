@@ -14,7 +14,7 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
     static final ShellWord NONE = new ShellWord("", "", List.of(), Redirection.NONE, false, false, false);
 
     private static final String OPEN_EXPANSIONS = "$*?[{(";
-    private static final String PARAMETER_OPENING = "${";
+    private static final Pattern PLAIN_PARAMETER = Pattern.compile("\\$\\{\\w+\\}");
     private static final String OPEN_GLOBS = "*?[{(";
     private static final String ARITHMETIC = "$((";
     private static final String REPLACEMENT_MARK = "{}";
@@ -100,7 +100,7 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
     }
 
     boolean startsWithAnOpenExpansion() {
-        return isSubstituted() || !pattern.isEmpty() && OPEN_EXPANSIONS.indexOf(pattern.charAt(0)) >= 0;
+        return isSubstituted() || !pattern.isEmpty() && !pattern.equals(REPLACEMENT_MARK) && OPEN_EXPANSIONS.indexOf(pattern.charAt(0)) >= 0;
     }
 
     boolean mayBecomeSeveralWords() {
@@ -111,8 +111,8 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
         for (int at = 0; at < pattern.length(); at++) {
             if (pattern.charAt(at) == ESCAPE) {
                 at++;
-            } else if (pattern.startsWith(PARAMETER_OPENING, at)) {
-                at = Math.max(at, pattern.indexOf('}', at));
+            } else if (PLAIN_PARAMETER.matcher(pattern).region(at, pattern.length()).lookingAt()) {
+                at = pattern.indexOf('}', at);
             } else if (OPEN_GLOBS.indexOf(pattern.charAt(at)) >= 0) {
                 return true;
             }

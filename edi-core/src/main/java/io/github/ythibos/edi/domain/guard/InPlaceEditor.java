@@ -24,6 +24,8 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
     private static final String LONG_OPTION = "--";
     private static final String SHORT_OPTION = "-";
     private static final String VALUE_JOINED = "=";
+    private static final Pattern SUBSTITUTION_PROGRAM = Pattern.compile("[0-9,$!]*[sy]([^\\\\\\w\\s]).*\\1.*\\1\\w*");
+    private static final String EXPANSION = "$";
     private static final char IN_PLACE = 'i';
 
     static Optional<InPlaceEditor> named(String program) {
@@ -34,11 +36,11 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
         return arguments.stream().anyMatch(argument -> argument.startsWith(IN_PLACE_OPTION) || isAShortCluster(argument) && read(argument).editsInPlace());
     }
 
-    List<String> filesEditedIn(List<ShellWord> words) {
-        return filesNamedBy(words).orElseGet(() -> textsOf(words.stream().filter(word -> !word.text().startsWith(SHORT_OPTION)).toList()));
+    List<String> filesEditedIn(List<ShellWord> words, boolean argumentsFromInput) {
+        return filesNamedBy(words, argumentsFromInput).orElseGet(() -> textsOf(words.stream().filter(word -> !word.text().startsWith(SHORT_OPTION)).toList()));
     }
 
-    private Optional<List<String>> filesNamedBy(List<ShellWord> words) {
+    private Optional<List<String>> filesNamedBy(List<ShellWord> words, boolean argumentsFromInput) {
         int at = 0;
         boolean programGiven = false;
         while (at < words.size() && words.get(at).text().startsWith(SHORT_OPTION)) {
@@ -49,7 +51,7 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
             programGiven |= option.get().givesTheProgram();
             at += option.get().words();
         }
-        return operandsAfterTheOptions(words.subList(at, words.size()), programGiven);
+        return operandsAfterTheOptions(words.subList(at, words.size()), programGiven, argumentsFromInput);
     }
 
     private Optional<Option> optionAt(List<ShellWord> words, int at) {
@@ -94,13 +96,18 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
         return at + 1 < words.size() && !words.get(at + 1).mayBecomeSeveralWords();
     }
 
-    private static Optional<List<String>> operandsAfterTheOptions(List<ShellWord> operands, boolean programGiven) {
+    private static Optional<List<String>> operandsAfterTheOptions(List<ShellWord> operands, boolean programGiven, boolean argumentsFromInput) {
         if (!programGiven && !operands.isEmpty() && operands.getFirst().mayBecomeSeveralWords()) {
             return Optional.empty();
         }
-        List<ShellWord> files = programGiven || operands.isEmpty() ? operands : operands.subList(1, operands.size());
+        List<ShellWord> files = programGiven || operands.isEmpty() || argumentsFromInput && !isAnExpression(operands.getFirst()) ? operands
+                : operands.subList(1, operands.size());
         boolean plain = files.stream().noneMatch(file -> file.text().startsWith(SHORT_OPTION) || file.startsWithAnOpenExpansion());
         return plain ? Optional.of(textsOf(files)) : Optional.empty();
+    }
+
+    private static boolean isAnExpression(ShellWord operand) {
+        return operand.text().contains(EXPANSION) && SUBSTITUTION_PROGRAM.matcher(operand.text()).matches();
     }
 
     private static boolean isAShortCluster(String argument) {

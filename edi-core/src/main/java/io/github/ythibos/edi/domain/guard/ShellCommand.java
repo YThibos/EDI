@@ -25,6 +25,10 @@ public record ShellCommand(ShellWord programWord, List<ShellWord> arguments, boo
         return programAsWritten().isEmpty() && !assignments.isEmpty();
     }
 
+    ShellCommand withArgumentsFromInput() {
+        return new ShellCommand(programWord, arguments, true, assignments, nesting);
+    }
+
     boolean isReparsed() {
         return nesting > 0;
     }

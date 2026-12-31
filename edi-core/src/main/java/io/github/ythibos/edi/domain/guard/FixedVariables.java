@@ -24,8 +24,10 @@ final class FixedVariables {
             "columns", "keyboard_hack", "try_block_error", "try_block_interrupt", "reply", "mapfile", "match", "mbegin", "mend", "pwd", "oldpwd",
             "dirstack", "funcname", "shellopts", "groups", "hostname", "hosttype", "machtype", "opterr", "ostype", "srandom", "epochrealtime", "epochseconds", "comp_wordbreaks");
     private static final Set<String> PREFIXES_THE_SHELL_SETS = Set.of("bash", "zsh", "lc_", "hist");
+    private static final Set<String> TESTS = Set.of("test", "[");
+    private static final String TEST_END = "]";
+    private static final Pattern ARITHMETIC_SYNTAX = Pattern.compile("[\\[{(`]");
     private static final Set<String> SPLITTING_VARIABLE = Set.of("IFS");
-    private static final Set<String> ARITHMETIC_COMPARISONS = Set.of("-eq", "-ne", "-lt", "-le", "-gt", "-ge");
     private static final Pattern PLAIN_ASSIGNMENT = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./+,:@%=-]+");
 
     private final Map<String, String> values;
@@ -35,7 +37,7 @@ final class FixedVariables {
     }
 
     static FixedVariables in(ShellScript.Parsed script) {
-        if (script.expandsInAHereDocument() || !script.commands().stream().allMatch(FixedVariables::isPlain)) {
+        if (script.expandsInAHereDocument() || !script.commands().stream().allMatch(FixedVariables::isPlain) || !comparesSafely(script.commands())) {
             return NONE;
         }
         Map<String, String> assigned = assignedBy(script.leadingAssignments());
@@ -49,9 +51,25 @@ final class FixedVariables {
     }
 
     private static boolean isPlain(ShellCommand command) {
-        return runsAProgramThatLeavesVariablesAlone(command) && command.assignments().stream().allMatch(FixedVariables::isAPlainAssignment)
-                && command.arguments().stream().allMatch(ShellWord::readsOnlyVariables) && !comparesAsNumbers(command)
+        return runsAProgramThatLeavesVariablesAlone(command) && command.assignments().stream().allMatch(FixedVariables::isAssignedSafely)
+                && command.arguments().stream().allMatch(ShellWord::readsOnlyVariables)
                 && VariableChanges.madeBy(command, SPLITTING_VARIABLE).isEmpty();
+    }
+
+    private static boolean comparesSafely(List<ShellCommand> commands) {
+        if (commands.stream().noneMatch(FixedVariables::isATest)) {
+            return true;
+        }
+        return commands.stream().allMatch(command -> command.assignments().stream().allMatch(FixedVariables::isAPlainAssignment))
+                && commands.stream().filter(FixedVariables::isATest).allMatch(FixedVariables::comparesPlainWords);
+    }
+
+    private static boolean isATest(ShellCommand command) {
+        return TESTS.contains(command.programAsWritten());
+    }
+
+    private static boolean comparesPlainWords(ShellCommand command) {
+        return command.arguments().stream().map(ShellWord::text).allMatch(text -> TEST_END.equals(text) || !ARITHMETIC_SYNTAX.matcher(text).find());
     }
 
     private static boolean runsAProgramThatLeavesVariablesAlone(ShellCommand command) {
@@ -59,8 +77,9 @@ final class FixedVariables {
                 || command.programWord().isLiteral() && PROGRAMS_THAT_LEAVE_VARIABLES_ALONE.contains(command.program());
     }
 
-    private static boolean comparesAsNumbers(ShellCommand command) {
-        return command.argumentTexts().stream().anyMatch(ARITHMETIC_COMPARISONS::contains);
+    private static boolean isAssignedSafely(ShellWord assignment) {
+        String name = CommandWrappers.assignedVariable(assignment.text()).orElseThrow();
+        return assignment.isLiteral() && (!isSetByTheShell(name) || isAPlainAssignment(assignment));
     }
 
     private static boolean isAPlainAssignment(ShellWord assignment) {
