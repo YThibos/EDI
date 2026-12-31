@@ -168,50 +168,61 @@ class HookController {
 
     private ResponseEntity<String> promptSubmitted(UUID session, PromptId promptId, String text, String transcript, HttpServletRequest request) {
         Prompt prompt = primaryHooks.promptSubmitted(session, promptId, text, transcript);
-        List<String> earlier = drawnFrom(primaryHooks.notesClaimedIn(session), request);
+        List<TypedMessage> earlier = primaryHooks.notesClaimedIn(session);
+        stopTheReadingsThatBeganBefore(earlier, request);
         afterTheAnswer.hand(request, () -> replies.messageArrived(prompt));
-        return notes.forTheCaptainsMessages(session, withThePromptTheCaptainTyped(earlier, prompt))
+        return notes.forTheCaptainsMessages(session, withThePromptTheCaptainTyped(textsOf(earlier), prompt))
                 .map(lines -> asJson(additionalContext(HookEvent.USER_PROMPT_SUBMIT, lines)))
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
-    private List<String> drawnFrom(List<TypedMessage> settled, HttpServletRequest request) {
+    private void stopTheReadingsThatBeganBefore(List<TypedMessage> settled, HttpServletRequest request) {
         settled.forEach(message -> afterTheAnswer.hand(request, () -> replies.messageSettledAsTypedAt(message.sentAt())));
-        return settled.stream().map(TypedMessage::text).toList();
     }
 
     private static List<String> withThePromptTheCaptainTyped(List<String> earlier, Prompt prompt) {
         return prompt.isTypedByTheCaptain() ? Stream.concat(earlier.stream(), Stream.of(prompt.text())).toList() : earlier;
     }
 
-    private ResponseEntity<String> toolCalled(JsonNode payload, HttpServletRequest request) {
-        UUID session = optionalSessionIn(payload);
-        List<String> settled = session == null ? List.of() : messagesSettledBeforeTheToolCall(session, payload, request);
-        HookAnswer answer = guard.checkForPrimary(toolCallIn(payload), callingSessionIn(payload));
-        return renderedWithTheNotesOf(settled, session, answer);
+    private static List<String> textsOf(List<TypedMessage> messages) {
+        return messages.stream().map(TypedMessage::text).toList();
     }
 
-    private List<String> messagesSettledBeforeTheToolCall(UUID session, JsonNode payload, HttpServletRequest request) {
+    private ResponseEntity<String> toolCalled(JsonNode payload, HttpServletRequest request) {
+        UUID session = optionalSessionIn(payload);
+        List<TypedMessage> settled = session == null ? List.of() : messagesSettledBeforeTheToolCall(session, payload);
+        stopTheReadingsThatBeganBefore(settled, request);
+        HookAnswer answer = guard.checkForPrimary(toolCallIn(payload), callingSessionIn(payload));
+        return renderedWithTheNotesOf(textsOf(settled), session, answer);
+    }
+
+    private List<TypedMessage> messagesSettledBeforeTheToolCall(UUID session, JsonNode payload) {
         if (isASubagentsCall(payload)) {
             primaryHooks.messagesSettledLeavingTheirNotesOwed(session, textIn(payload, "transcript_path"));
             return List.of();
         }
-        return messagesSettled(session, payload, request);
+        return messagesSettled(session, payload);
     }
 
     private static boolean isASubagentsCall(JsonNode payload) {
         return payload.hasNonNull("agent_id");
     }
 
-    private List<String> messagesSettled(UUID session, JsonNode payload, HttpServletRequest request) {
-        return drawnFrom(primaryHooks.messagesSettled(session, textIn(payload, "transcript_path")), request);
+    private List<TypedMessage> messagesSettled(UUID session, JsonNode payload) {
+        return primaryHooks.messagesSettled(session, textIn(payload, "transcript_path"));
     }
 
     private HookAnswer turnStopped(UUID session, JsonNode payload, HttpServletRequest request) {
-        notes.actOnTheCaptainsMessages(session, messagesSettled(session, payload, request));
+        settleTheMessagesAtTheEnd(session, payload, request);
         TurnStop stop = primaryHooks.stopping(session, promptIdIn(payload), new Reply(textIn(payload, "last_assistant_message")));
         afterTheAnswer.hand(request, () -> replies.turnStopped(stop));
         return answerTo(stop.end());
+    }
+
+    private void settleTheMessagesAtTheEnd(UUID session, JsonNode payload, HttpServletRequest request) {
+        List<TypedMessage> settled = messagesSettled(session, payload);
+        stopTheReadingsThatBeganBefore(settled, request);
+        notes.actOnTheCaptainsMessages(session, textsOf(settled));
     }
 
     private HookAnswer answerTo(TurnEnd end) {
@@ -229,12 +240,12 @@ class HookController {
     }
 
     private HookAnswer turnFailed(UUID session, JsonNode payload, HttpServletRequest request) {
-        notes.actOnTheCaptainsMessages(session, messagesSettled(session, payload, request));
+        settleTheMessagesAtTheEnd(session, payload, request);
         return primaryHooks.stopFailed(session, textIn(payload, "transcript_path"));
     }
 
     private HookAnswer sessionEnded(UUID session, JsonNode payload, HttpServletRequest request) {
-        notes.actOnTheCaptainsMessages(session, messagesSettled(session, payload, request));
+        settleTheMessagesAtTheEnd(session, payload, request);
         return primaryHooks.sessionEnded(session);
     }
 

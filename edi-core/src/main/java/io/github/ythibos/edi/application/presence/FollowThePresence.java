@@ -59,7 +59,7 @@ public class FollowThePresence {
         Instant now = clock.now();
         transaction.executeWithoutResult(_ -> {
             Presence current = presence.current().orElseGet(() -> Presence.presentSince(typedAt));
-            Presence settled = current.standsOverAMessageTypedAt(typedAt) ? current : followedSince(typedAt, current.captainTyped(typedAt), now);
+            Presence settled = current.standsOverAMessageTypedAt(typedAt) ? current : followedSince(typedAt, current, now);
             if (!settled.equals(current)) {
                 presence.save(settled);
             }
@@ -82,12 +82,20 @@ public class FollowThePresence {
         return sessions.all().stream().map(PrimarySession::typedAt).filter(Objects::nonNull).max(Instant::compareTo);
     }
 
-    private Presence followedSince(Instant typedAt, Presence typed, Instant now) {
+    private Presence followedSince(Instant typedAt, Presence current, Instant now) {
+        Presence typed = current.captainTyped(typedAt);
         try {
-            return followed(typed, calendar.latestMeetingKnownToHaveBegunBetween(typedAt, now).stream().toList(), now);
+            return followed(typed, meetingsNoRoundCouldCount(typedAt, current, now), now);
         } catch (InvalidConfiguration unreadable) {
             LOG.warn("Presence follows the message the captain typed alone, without meetings or silence: {}", unreadable.getMessage());
             return typed;
         }
+    }
+
+    private List<CalendarEntry> meetingsNoRoundCouldCount(Instant typedAt, Presence current, Instant now) {
+        return calendar.latestMeetingKnownToHaveBegunBetween(typedAt, now)
+                .filter(meeting -> !current.isPresent() || now.isBefore(meeting.end()))
+                .stream()
+                .toList();
     }
 }

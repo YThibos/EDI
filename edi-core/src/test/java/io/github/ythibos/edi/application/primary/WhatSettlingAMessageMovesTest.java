@@ -70,7 +70,10 @@ class WhatSettlingAMessageMovesTest {
                 new PresenceRow("quiet for a meeting set after, for a meeting that began after", NOTHING, new Meeting(1, 30), at(1, A_ROUND), 2, quiet(PresenceCause.MEETING, 1)),
                 new PresenceRow("quiet the captain chose after", NOTHING, null, at(1, home -> home.changePresence().quiet()), 2, quiet(PresenceCause.CAPTAIN, 1)),
                 new PresenceRow("away the captain chose after", NOTHING, null, at(1, home -> home.changePresence().away("Carry on with the lamp.")), 2, new Expected(PresenceMode.AWAY, PresenceCause.CAPTAIN, 1)),
-                new PresenceRow("a demo the captain began after, and a meeting began since", set(PresenceMode.QUIET, PresenceCause.CAPTAIN, -2), new Meeting(2, 30), at(1, home -> home.changePresence().demo()), 3, present(1)));
+                new PresenceRow("a demo the captain began after, and a meeting began since", set(PresenceMode.QUIET, PresenceCause.CAPTAIN, -2), new Meeting(2, 30), at(1, home -> home.changePresence().demo()), 3, present(1)),
+                new PresenceRow("a demo from before that has ended, and a meeting it covered began and ended since", demoUntil(4), new Meeting(1, 3), at(1, A_ROUND), 6, present(-2)),
+                new PresenceRow("a demo from before that a round ended, and a meeting it covered began and ended since", demoUntil(4), new Meeting(1, 3), at(5, A_ROUND), 6, present(-2)),
+                new PresenceRow("a demo from before that has ended, and a meeting that outlasts it began since", demoUntil(4), new Meeting(1, 30), at(1, A_ROUND), 6, quiet(PresenceCause.MEETING, 1)));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -182,6 +185,11 @@ class WhatSettlingAMessageMovesTest {
 
     private static Act set(PresenceMode mode, PresenceCause cause, int since) {
         return home -> home.presenceStore().save(new Presence(mode, minutesAfterTheMessage(since), cause, null, null));
+    }
+
+    private static Act demoUntil(int until) {
+        return home -> home.presenceStore()
+                .save(new Presence(PresenceMode.PRESENT, minutesAfterTheMessage(-2), PresenceCause.CAPTAIN, null, minutesAfterTheMessage(until)));
     }
 
     private static Act at(int minutes, Act act) {

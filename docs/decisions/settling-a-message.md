@@ -41,7 +41,8 @@ It finds the meeting in the calendar entries `MeetingCalendar` already holds and
 | Presence on record when the message settles | Since the message | Presence afterwards |
 |---|---|---|
 | Present | nothing | Stays as it is |
-| Present | a meeting began that no round has seen yet | Quiet for the meeting |
+| Present | a meeting began that still runs and that no round has seen yet, also one that outlasts a demo | Quiet for the meeting, since its start |
+| Present | a meeting began and ended, as one that a demo covered | Stays as it is, since the rounds between left it so |
 | Quiet or away from before the message, whoever set it | nothing, or a meeting that began before the message still runs | Present since the message |
 | Quiet or away from before the message | a meeting began, whether it still runs or not | Quiet for the meeting, since its start |
 | Quiet by silence, set after the message | nothing | Present since the message |

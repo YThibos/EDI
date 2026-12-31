@@ -227,7 +227,7 @@ class PromptSourceInTheTranscriptTest {
 
     static Stream<Arguments> messagesTakenIntoARunningTurn() {
         return Stream.of(
-                Arguments.of("2.1.260 to 2.1.358, a message the captain typed", "\"humanTurn\":true,\"origin\":{\"kind\":\"human\"}", RecordedSource.TYPED_BY_A_PERSON),
+                Arguments.of("2.1.278 and later, a message the captain typed", "\"humanTurn\":true,\"origin\":{\"kind\":\"human\"}", RecordedSource.TYPED_BY_A_PERSON),
                 Arguments.of("2.1.260, before the turn of a person was marked", "\"origin\":{\"kind\":\"human\"}", RecordedSource.TYPED_BY_A_PERSON),
                 Arguments.of("2.1.358, a person's turn that names no origin", "\"humanTurn\":true", RecordedSource.TYPED_BY_A_PERSON),
                 Arguments.of("2.1.358, sent by the caller of a headless run", "\"rowSource\":\"local\",\"hostsOwnTurn\":true", RecordedSource.NOT_RECORDED),
