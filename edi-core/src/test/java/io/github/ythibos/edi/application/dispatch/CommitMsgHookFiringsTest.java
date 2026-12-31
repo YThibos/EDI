@@ -98,6 +98,19 @@ class CommitMsgHookFiringsTest {
     }
 
     @Test
+    void stillRefusesAnAttributionLineUnderAScissorsLine() throws IOException, InterruptedException {
+        Path hook = StandInScripts.installed(directory.resolve("hooks/commit-msg"), CopyHooks.commitMsgHookFor(WorkKey.parse("HRN-3")));
+        Path calls = directory.resolve("edi-calls");
+        Path stubs = StandInScripts.installed(directory.resolve("stubs/edi"), RECORDING_EDI).getParent();
+        String scissors = "# " + "-".repeat(24) + " >8 " + "-".repeat(24);
+
+        int exitCode = run(hook, "HRN-3 Fit the lamp\n\n" + scissors + "\nCo-authored-by: A Person <person@example.org>\n", stubs, calls);
+
+        assertThat(exitCode).isEqualTo(1);
+        assertThat(Files.readAllLines(calls)).singleElement().satisfies(call -> assertThat(call.split(" ")[2]).isEqualTo("commit.co-author-trailer"));
+    }
+
+    @Test
     void countsCharactersNotBytesAndPassesASubjectAtTheBoundAndAShortSubjectWithALongBody() throws IOException, InterruptedException {
         Path hook = StandInScripts.installed(directory.resolve("hooks/commit-msg"), CopyHooks.commitMsgHookFor(WorkKey.parse("HRN-3")));
         Path calls = directory.resolve("edi-calls");

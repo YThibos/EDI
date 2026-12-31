@@ -1,6 +1,7 @@
 #!/bin/sh
 work_key='@WORK_KEY@'
-message=$(sed '/^# -\{24\} >8 -\{24\}$/,$d' "$1" | grep -v '^#')
+message=$(grep -v '^#' "$1")
+authored=$(sed '/^# -\{24\} >8 -\{24\}$/,$d' "$1" | grep -v '^#')
 subject=$(printf '%s\n' "$message" | sed -n '/[^[:space:]]/{p;q;}')
 
 refuse() {
@@ -21,7 +22,7 @@ case "$subject" in
     "$work_key" | "$work_key "* | "$work_key:"*) ;;
     *) refuse commit.work-key "the subject starts with the work key $work_key." ;;
 esac
-paragraph=$(printf '%s\n' "$message" | sed -n '/[^[:space:]]/,${/^[[:space:]]*$/q;p;}' | paste -s -d ' ' -)
+paragraph=$(printf '%s\n' "$authored" | sed -n '/[^[:space:]]/,${/^[[:space:]]*$/q;p;}' | paste -s -d ' ' -)
 subject_length=$(printf '%s' "$paragraph" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d '[:space:]')
 if [ "$subject_length" -gt @SUBJECT_BOUND@ ]; then
     refuse commit.subject-length "the subject is $subject_length characters long, over the @SUBJECT_BOUND@ allowed; @SUBJECT_ADVICE@."
