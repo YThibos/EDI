@@ -68,7 +68,7 @@ public final class PublishGuard {
         WorkersRoot workersRoot = new WorkersRoot(home, machine, workersDirectory);
         WorkersCopies copies = new WorkersCopies(git);
         PublicationTargets targets = new PublicationTargets(workersRoot, git, copies, new ProjectRegistry(home, machine), machine, forges);
-        return new PublishCheck(home, git, new Gitleaks(programs, json), targets, new ReadOutgoingWork(git, copies, targets));
+        return new PublishCheck(home, git, new Gitleaks(programs, json), targets, new DenyLists(home, targets), new ReadOutgoingWork(git, copies, targets));
     }
 
     private static void report(PublishVerdict verdict, RevisionRange outgoing) {

@@ -32,7 +32,7 @@ public record HandOutVerdict(List<TextFinding> findings) {
         String text = file.strings().get(string);
         String place = file.placeOf(string);
         return Stream.of(
-                        denyList.termsIn(text).map(term -> new TextFinding(PublishRule.DENIED_TERM, place, "deny-list entry " + term.entry())),
+                        denyList.termsIn(text).map(term -> new TextFinding(PublishRule.DENIED_TERM, place, term.place())),
                         machine.namesIn(text).map(name -> new TextFinding(PublishRule.BUILD_MACHINE, place, "the building machine's " + name.what())),
                         file.part().isScannedForMachineTraces() ? MachineTraces.findingsIn(text, place) : Stream.<TextFinding>empty())
                 .flatMap(findings -> findings);

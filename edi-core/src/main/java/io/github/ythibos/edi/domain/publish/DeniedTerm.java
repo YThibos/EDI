@@ -3,7 +3,7 @@ package io.github.ythibos.edi.domain.publish;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-public record DeniedTerm(int entry, String term) {
+public record DeniedTerm(String list, int entry, String term) {
 
     public static final String THE_HARNESS = "edi";
 
@@ -18,8 +18,12 @@ public record DeniedTerm(int entry, String term) {
         return namesTheHarness() ? THE_HARNESS_AS_A_WORD.matcher(text).find() : text.toLowerCase(Locale.ROOT).contains(term);
     }
 
+    String place() {
+        return list + " entry " + entry;
+    }
+
     String reason() {
-        return "deny-list entry " + entry + (namesTheHarness() ? ", the name of the harness or one of its commands" : "");
+        return place() + (namesTheHarness() ? ", the name of the harness or one of its commands" : "");
     }
 
     private boolean namesTheHarness() {
