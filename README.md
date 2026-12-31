@@ -71,7 +71,7 @@ edi up --no-board          # open the primary session without opening the consol
 edi up --core-only         # start only the core
 edi up --resume <session>  # reopen an earlier primary session with its launch key, as edi up opens a new one
 edi console                # open the EDI console in the browser, signed in, from the primary session
-edi health                 # check that the core answers and the primary's wake stream is live, and see which user workers launch as
+edi health                 # check that the core answers and the primary's wake stream is live, see which user workers launch as and how many deny-list terms each project is checked against
 edi health --metrics       # add the core's own latencies and memory over the last week
 edi rules                  # how often each rule fired over the last week, and which never did
 edi speech on              # read the primary's finished replies to what you typed aloud, from the next reply; edi speech off ends it
@@ -124,7 +124,7 @@ mkdir -p ~/.edi && cp -r --update=none examples/edi-home/. ~/.edi/
 - `config/projects.yaml`, the projects registry: each project's clone, forge and account, base branch, delivery mode and tracker.
 - `config/dispatch-rules.json`, the dispatch rules: the categories of work, with the model and effort each runs on, the project overrides, and the model and effort of the validation pipeline's agent.
 - `memory/`, the captain's memory (`profile.md`, `machine.md`, `learnings.md`) loaded into the primary at every start, its cold tier `archive.md`, never loaded, and the craftsmanship rules (`craft-rules.md`).
-- `config/publish-denylist`, the publish deny-list, which the example leaves out: terms that must never leave the machine in a commit, one per line.
+- `config/publish-denylist`, the machine-wide publish deny-list, which the example leaves out: terms that must never leave the machine in a commit, one per line; a project's registry entry can name further lists ([configuration](docs/configuration.md#the-publish-deny-lists)).
 - `config/personal.yaml`, the word EDI addresses the captain by, the personality EDI speaks with and the presence settings.
 
 Then add the allow rule `Bash(edi *)` to the captain's own Claude Code settings; EDI's settings carry hooks and the status line only.

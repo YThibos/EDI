@@ -642,6 +642,32 @@ describe('SitrepPage', () => {
     });
   });
 
+  describe('with an update worth it', () => {
+    const update = { headline: 'An update is worth it: 2 changes wait', titles: ['Fit the lantern', 'Paint the buoy'] };
+
+    it('shows one folded line above the lists that unfolds to the titles of what it brings', async () => {
+      const page = (await rendered(sitrepFixture({ update }))).nativeElement as HTMLElement;
+
+      expect(text(page, '.sr-update__headline')).toBe('An update is worth it: 2 changes wait');
+      expect(page.querySelector<HTMLDetailsElement>('.sr-update')!.open).toBe(false);
+      expect(texts(page, '.sr-update__change')).toEqual(['Fit the lantern', 'Paint the buoy']);
+    });
+
+    it('has no tick, and counts in no number of what waits', async () => {
+      const page = (await rendered(sitrepFixture({ decisions: [], update }))).nativeElement as HTMLElement;
+
+      expect(page.querySelector('.sr-update button, .sr-update input')).toBeNull();
+      expect(text(page, '.sr-strip--clear .sr-strip__words')).toBe('Nothing needs you');
+      expect(texts(page, '.sr-stat__num')[0]).toBe('0');
+    });
+
+    it('is no line at all once the installed build holds the changes', async () => {
+      const page = (await rendered()).nativeElement as HTMLElement;
+
+      expect(page.querySelector('.sr-update')).toBeNull();
+    });
+  });
+
   describe('with a ticket of seven slices in two projects beside two deliveries and three boards', () => {
     const measured = listMeasuredOnTheEighthOfDecember();
     const ticket = ticketOfSevenSlicesInTwoProjects();
