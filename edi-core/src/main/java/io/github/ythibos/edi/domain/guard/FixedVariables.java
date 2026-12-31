@@ -16,7 +16,7 @@ final class FixedVariables {
     private static final FixedVariables NONE = new FixedVariables(Map.of());
     private static final Set<String> PROGRAMS_THAT_LEAVE_VARIABLES_ALONE = Set.of("mkdir", "touch", "truncate", "cp", "mv", "rm", "rmdir", "ln", "cat",
             "echo", "tee", "ls", "sed", "perl", "grep", "git", "chmod", "install", "rsync", "tar", "head", "tail", "wc", "sort", "find", "dd", "diff",
-            "stat", "realpath", "dirname", "basename", "cd", "pwd", "true", "false", "test", "[", "mvn", "mvnw", "npm", "node", "java", "make");
+            "stat", "realpath", "dirname", "basename", "cd", "pwd", "true", "false", "mvn", "mvnw", "npm", "node", "java", "make");
     private static final Set<String> NAMES_THE_SHELL_SETS = Set.of("cdpath", "mailpath", "seconds", "lines", "path", "random", "manpath", "username",
             "parameters", "optind", "nullcmd", "readnullcmd", "ifs", "optarg", "prompt", "prompt2", "prompt3", "prompt4", "ps1", "ps2", "ps3", "ps4",
             "rprompt", "rprompt2", "rps1", "rps2", "sprompt", "funcnest", "uid", "euid", "gid", "egid", "ppid", "fignore", "term", "home", "fpath",
@@ -24,9 +24,6 @@ final class FixedVariables {
             "columns", "keyboard_hack", "try_block_error", "try_block_interrupt", "reply", "mapfile", "match", "mbegin", "mend", "pwd", "oldpwd",
             "dirstack", "funcname", "shellopts", "groups", "hostname", "hosttype", "machtype", "opterr", "ostype", "srandom", "epochrealtime", "epochseconds", "comp_wordbreaks");
     private static final Set<String> PREFIXES_THE_SHELL_SETS = Set.of("bash", "zsh", "lc_", "hist");
-    private static final Set<String> TESTS = Set.of("test", "[");
-    private static final String EXPANSION = "$";
-    private static final Set<String> OPERATORS_THAT_EVALUATE = Set.of("-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-t", "-v", "-R");
     private static final Pattern EVALUATED_SYNTAX = Pattern.compile("[$`\\[(=]|\\+\\+|--");
     private static final Set<String> SPLITTING_VARIABLE = Set.of("IFS");
     private static final Pattern PLAIN_ASSIGNMENT = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./+,:@%-]+");
@@ -38,7 +35,7 @@ final class FixedVariables {
     }
 
     static FixedVariables in(ShellScript.Parsed script) {
-        if (script.expandsInAHereDocument() || !script.commands().stream().allMatch(FixedVariables::isPlain) || !comparesSafely(script.commands())) {
+        if (script.expandsInAHereDocument() || !script.commands().stream().allMatch(FixedVariables::isPlain)) {
             return NONE;
         }
         Map<String, String> assigned = assignedBy(script.leadingAssignments());
@@ -78,35 +75,6 @@ final class FixedVariables {
 
     private static boolean isAPlainAssignment(ShellWord assignment) {
         return PLAIN_ASSIGNMENT.matcher(assignment.text()).matches() && assignment.text().equals(assignment.pattern());
-    }
-
-    private static boolean comparesSafely(List<ShellCommand> commands) {
-        Map<String, String> known = valuesAssignedOnceIn(commands);
-        return commands.stream().filter(FixedVariables::isATest).allMatch(test -> comparesNothingAsNumbers(test, known));
-    }
-
-    private static boolean isATest(ShellCommand command) {
-        return TESTS.contains(command.programAsWritten());
-    }
-
-    private static Map<String, String> valuesAssignedOnceIn(List<ShellCommand> commands) {
-        Map<String, List<ShellWord>> assignmentsByName = commands.stream().flatMap(command -> command.assignments().stream())
-                .collect(Collectors.groupingBy(assignment -> CommandWrappers.assignedVariable(assignment.text()).orElseThrow()));
-        Map<String, String> known = new LinkedHashMap<>();
-        assignmentsByName.forEach((name, assignments) -> {
-            if (assignments.size() == 1 && isAPlainAssignment(assignments.getFirst())) {
-                known.put(name, valueOf(assignments.getFirst()));
-            }
-        });
-        return known;
-    }
-
-    private static boolean comparesNothingAsNumbers(ShellCommand test, Map<String, String> known) {
-        return test.arguments().stream().map(word -> word.readingVariables(known).text()).noneMatch(FixedVariables::mayBeAnOperatorThatEvaluates);
-    }
-
-    private static boolean mayBeAnOperatorThatEvaluates(String word) {
-        return word.contains(EXPANSION) || OPERATORS_THAT_EVALUATE.contains(word);
     }
 
     private static Map<String, String> assignedBy(List<ShellWord> leadingAssignments) {

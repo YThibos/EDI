@@ -410,7 +410,7 @@ final class ShellParser {
 
     private static boolean holdsWhatTheParserCannotPair(String parameter) {
         return parameter.chars().anyMatch(character -> QUOTING_CHARACTERS.indexOf(character) >= 0 || character == '`')
-                || parameter.indexOf("${", 2) > 0 || parameter.contains("$(");
+                || parameter.indexOf('$', 1) > 0;
     }
 
     private void readArithmetic(WrittenWord written) {
