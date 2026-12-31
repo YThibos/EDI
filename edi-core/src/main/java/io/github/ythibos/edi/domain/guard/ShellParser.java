@@ -16,6 +16,7 @@ final class ShellParser {
     private static final String DOUBLE_QUOTE_ESCAPES = "\"\\$`\n";
     private static final String HEREDOC_ESCAPES = "\\$`\n";
     private static final String EXTENDED_GLOB_OPENERS = "?*+@!";
+    private static final String QUOTING_CHARACTERS = "'\"\\";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
     private static final String EMPTY_GROUP = "()";
     private static final Pattern SEVERAL_WORDS_IN_DOUBLE_QUOTES = Pattern.compile("\\$(?:[~^]*(?:[@=]|[A-Za-z_][A-Za-z0-9_]*\\[@)"
@@ -34,7 +35,7 @@ final class ShellParser {
     private int position;
     private int openSubshells;
     private boolean inTheLeadingAssignments = true;
-    private int leadingAssignments;
+    private final List<ShellWord> leadingAssignments = new ArrayList<>();
     private boolean closed;
     private final List<HereDocuments.HereDocument> hereDocuments = new ArrayList<>();
     private int bodiesStart = -1;
@@ -50,15 +51,13 @@ final class ShellParser {
     }
 
     static List<List<ShellWord>> simpleCommandsIn(String text, int nesting) {
-        ShellParser parser = new ShellParser(text, 0, nesting, false);
-        parser.parse();
-        return parser.commands;
+        return parsedIn(text, nesting).commands();
     }
 
-    static int leadingAssignmentsIn(String text) {
-        ShellParser parser = new ShellParser(text, 0, 0, false);
+    static Parsed parsedIn(String text, int nesting) {
+        ShellParser parser = new ShellParser(text, 0, nesting, false);
         parser.parse();
-        return parser.leadingAssignments;
+        return new Parsed(parser.commands, parser.leadingAssignments);
     }
 
     static HereDocuments hereDocumentsIn(String text) {
@@ -240,6 +239,21 @@ final class ShellParser {
     }
 
     private void readWordPart(WrittenWord written, List<ShellCommand> substitutions) {
+        int start = position;
+        readWordPartAt(written, substitutions);
+        written.quoteBesideAName(quotesATokenBesideAName(start));
+    }
+
+    private boolean quotesATokenBesideAName(int start) {
+        boolean quotes = QUOTING_CHARACTERS.indexOf(text.charAt(start)) >= 0 || text.charAt(start) == '$' && start + 1 < text.length() && text.charAt(start + 1) == '\'';
+        return quotes && (start > 0 && isANameCharacter(text.charAt(start - 1)) || position < text.length() && isANameCharacter(text.charAt(position)));
+    }
+
+    private static boolean isANameCharacter(char character) {
+        return Character.isLetterOrDigit(character) || character == '_';
+    }
+
+    private void readWordPartAt(WrittenWord written, List<ShellCommand> substitutions) {
         char character = current();
         written.splitWhen(startsAnUnquotedExpansion(character));
         if (character == '\\') {
@@ -432,7 +446,9 @@ final class ShellParser {
         inTheLeadingAssignments &= continuesTheSequence;
         if (!words.isEmpty()) {
             inTheLeadingAssignments &= onlyAssigns(words);
-            leadingAssignments += inTheLeadingAssignments ? 1 : 0;
+            if (inTheLeadingAssignments) {
+                leadingAssignments.addAll(words);
+            }
             commands.add(words);
             words = new ArrayList<>();
         }
@@ -466,6 +482,9 @@ final class ShellParser {
         return at < text.length() ? text.charAt(at) : '\0';
     }
 
+    record Parsed(List<List<ShellWord>> commands, List<ShellWord> leadingAssignments) {
+    }
+
     private record Heredoc(String delimiter, boolean expanded) {
     }
 
@@ -477,6 +496,7 @@ final class ShellParser {
         private final StringBuilder pattern = new StringBuilder();
         private boolean ansiCQuoted;
         private boolean splitByTheShell;
+        private boolean quotedBesideAName;
 
         void open(char character) {
             text.append(character);
@@ -495,6 +515,10 @@ final class ShellParser {
             pattern.append(character);
         }
 
+        void quoteBesideAName(boolean beside) {
+            quotedBesideAName |= beside;
+        }
+
         void splitWhen(boolean split) {
             splitByTheShell |= split;
         }
@@ -509,7 +533,7 @@ final class ShellParser {
         }
 
         ShellWord word(List<ShellCommand> substitutions, Redirection redirection) {
-            return new ShellWord(text(), pattern.toString(), substitutions, redirection, ansiCQuoted, splitByTheShell);
+            return new ShellWord(text(), pattern.toString(), substitutions, redirection, ansiCQuoted, splitByTheShell, quotedBesideAName);
         }
     }
 }

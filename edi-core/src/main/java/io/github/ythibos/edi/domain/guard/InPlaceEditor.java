@@ -37,36 +37,37 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
     }
 
     List<String> filesEditedIn(List<ShellWord> words) {
-        List<String> arguments = words.stream().map(ShellWord::text).toList();
-        List<String> files = new ArrayList<>(arguments.stream().filter(argument -> !argument.startsWith(SHORT_OPTION)).toList());
-        if (words.stream().anyMatch(ShellWord::splitByTheShell) || namesAnOptionItDoesNotKnow(arguments)) {
-            return files;
+        List<ShellWord> operands = words.stream().filter(word -> !word.text().startsWith(SHORT_OPTION)).toList();
+        List<ShellWord> programs = programsAmong(words, operands);
+        if (namesAnOptionItDoesNotKnow(words) || programs.stream().anyMatch(ShellWord::mayBecomeSeveralWords)) {
+            return textsOf(operands);
         }
-        List<String> programs = programsGivenBy(arguments);
-        if (programs.isEmpty() && !files.isEmpty()) {
-            files.removeFirst();
-        }
+        List<ShellWord> files = new ArrayList<>(operands);
         programs.forEach(files::remove);
-        return files;
+        return textsOf(files);
     }
 
-    private boolean namesAnOptionItDoesNotKnow(List<String> arguments) {
-        return arguments.stream().takeWhile(argument -> !argument.equals(OPTIONS_END)).filter(argument -> argument.startsWith(LONG_OPTION))
+    private boolean namesAnOptionItDoesNotKnow(List<ShellWord> words) {
+        return textsOf(words).stream().takeWhile(argument -> !argument.equals(OPTIONS_END)).filter(argument -> argument.startsWith(LONG_OPTION))
                 .map(argument -> argument.split(VALUE_JOINED, 2)[0])
                 .anyMatch(name -> !optionsGivingTheProgram.contains(name) && !otherLongOptions.contains(name));
     }
 
-    private List<String> programsGivenBy(List<String> arguments) {
-        List<String> programs = new ArrayList<>();
-        for (int at = 0; at < arguments.size() && !arguments.get(at).equals(OPTIONS_END); at++) {
-            Optional<String> program = programGivenBy(arguments.get(at));
-            if (program.isPresent() && !program.get().equals(IN_THE_NEXT_ARGUMENT)) {
-                programs.add(program.get());
-            } else if (program.isPresent() && at + 1 < arguments.size()) {
-                programs.add(arguments.get(++at));
+    private List<ShellWord> programsAmong(List<ShellWord> words, List<ShellWord> operands) {
+        boolean given = false;
+        List<ShellWord> asOperands = new ArrayList<>();
+        for (int at = 0; at < words.size() && !words.get(at).text().equals(OPTIONS_END); at++) {
+            Optional<String> program = programGivenBy(words.get(at).text());
+            given |= program.isPresent();
+            if (program.isPresent() && program.get().equals(IN_THE_NEXT_ARGUMENT) && at + 1 < words.size()) {
+                asOperands.add(words.get(++at));
             }
         }
-        return programs;
+        return given || operands.isEmpty() ? asOperands : List.of(operands.getFirst());
+    }
+
+    private static List<String> textsOf(List<ShellWord> words) {
+        return words.stream().map(ShellWord::text).toList();
     }
 
     private Optional<String> programGivenBy(String argument) {

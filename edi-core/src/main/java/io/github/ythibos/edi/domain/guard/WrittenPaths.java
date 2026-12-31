@@ -13,16 +13,15 @@ public final class WrittenPaths {
 
     public static List<String> writtenBy(String script) {
         try {
-            return targetsOf(ShellScript.commandsIn(script), ShellScript.leadingAssignmentsIn(script)).stream()
-                    .map(WrittenPaths::withTheWorkingDirectoryRead).toList();
+            return targetsOf(ShellScript.parsed(script)).stream().map(WrittenPaths::withTheWorkingDirectoryRead).toList();
         } catch (UnreadableCommand unreadable) {
             return List.of();
         }
     }
 
-    private static List<String> targetsOf(List<ShellCommand> commands, int leadingAssignments) {
-        FixedVariables fixed = FixedVariables.in(commands, leadingAssignments);
-        return commands.stream().map(fixed::read).flatMap(command -> FileWrites.targetsOf(command).stream()).toList();
+    private static List<String> targetsOf(ShellScript.Parsed script) {
+        FixedVariables fixed = FixedVariables.in(script);
+        return script.commands().stream().map(fixed::read).flatMap(command -> FileWrites.targetsOf(command).stream()).toList();
     }
 
     private static String withTheWorkingDirectoryRead(String word) {

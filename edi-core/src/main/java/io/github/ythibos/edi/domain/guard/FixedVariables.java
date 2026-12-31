@@ -1,8 +1,11 @@
 package io.github.ythibos.edi.domain.guard;
 
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -12,10 +15,14 @@ import java.util.stream.Stream;
 final class FixedVariables {
 
     private static final FixedVariables NONE = new FixedVariables(Map.of());
-    private static final Set<String> KEPT_BY_THE_SHELL = Set.of("PWD", "OLDPWD", "IFS", "RANDOM", "SECONDS", "LINENO", "_");
-    private static final Set<String> DECLARING_PROGRAMS = Set.of("declare", "typeset", "local");
-    private static final Pattern NAME_REFERENCE_OPTION = Pattern.compile("-[a-zA-Z]*n[a-zA-Z]*");
+    private static final Set<String> KEPT_BY_THE_SHELL = Set.of("pwd", "oldpwd", "ifs", "random", "seconds", "lineno", "_", "reply", "optarg", "optind",
+            "mapfile", "bash_rematch", "match", "mbegin", "mend", "cdpath", "path", "fpath", "manpath", "mailpath", "module_path");
+    private static final Set<String> CHANGING_VARIABLES = Set.of(".", "source", "eval", "exec", "read", "readarray", "mapfile", "getopts", "declare",
+            "typeset", "local", "export", "readonly", "unset", "let", "integer", "float", "vared", "trap", "wait");
+    private static final Pattern ARRAY_OPTION = Pattern.compile("[-+][a-zA-Z]*A[a-zA-Z]*");
+    private static final Pattern ASSIGNING_EXPANSION = Pattern.compile("\\$\\{[^}]*=");
     private static final Set<String> SPLITTING_VARIABLE = Set.of("IFS");
+    private static final String INTO_A_VARIABLE = "-v";
     private static final String HOME_DIRECTORY = "~";
 
     private final Map<String, String> values;
@@ -24,14 +31,15 @@ final class FixedVariables {
         this.values = values;
     }
 
-    static FixedVariables in(List<ShellCommand> commands, int leadingAssignments) {
-        if (commands.stream().anyMatch(FixedVariables::changesHowAVariableIsRead)) {
+    static FixedVariables in(ShellScript.Parsed script) {
+        if (script.commands().stream().anyMatch(FixedVariables::changesVariablesInAWayItCannotRead)) {
             return NONE;
         }
-        Map<String, String> assigned = assignedBy(commands.subList(0, leadingAssignments));
-        Set<String> changedLater = changedBy(commands.subList(leadingAssignments, commands.size()), assigned.keySet());
-        assigned.keySet().removeAll(changedLater);
-        assigned.keySet().removeAll(KEPT_BY_THE_SHELL);
+        Set<ShellWord> leading = Collections.newSetFromMap(new IdentityHashMap<>());
+        leading.addAll(script.leadingAssignments());
+        Map<String, String> assigned = assignedBy(script.leadingAssignments());
+        assigned.keySet().removeAll(changedBy(commandsAfter(script, leading), assigned.keySet()));
+        assigned.keySet().removeIf(name -> KEPT_BY_THE_SHELL.contains(name.toLowerCase(Locale.ROOT)));
         return new FixedVariables(assigned);
     }
 
@@ -39,18 +47,34 @@ final class FixedVariables {
         return command.isReparsed() ? command : command.readingVariables(values);
     }
 
-    private static boolean changesHowAVariableIsRead(ShellCommand command) {
-        return !VariableChanges.madeBy(command, SPLITTING_VARIABLE).isEmpty() || declaresANameReference(command);
+    private static boolean changesVariablesInAWayItCannotRead(ShellCommand command) {
+        return CHANGING_VARIABLES.contains(command.program()) || printsIntoAVariable(command) || setsAnArray(command)
+                || !VariableChanges.madeBy(command, SPLITTING_VARIABLE).isEmpty() || command.argumentTexts().stream().anyMatch(FixedVariables::assignsInAnExpansion);
     }
 
-    private static boolean declaresANameReference(ShellCommand command) {
-        return DECLARING_PROGRAMS.contains(command.program())
-                && command.argumentTexts().stream().anyMatch(word -> NAME_REFERENCE_OPTION.matcher(word).matches());
+    private static boolean printsIntoAVariable(ShellCommand command) {
+        return command.runs("printf") && command.argumentTexts().stream().anyMatch(argument -> argument.startsWith(INTO_A_VARIABLE));
     }
 
-    private static Map<String, String> assignedBy(List<ShellCommand> leading) {
+    private static boolean setsAnArray(ShellCommand command) {
+        return command.runs("set") && command.argumentTexts().stream().anyMatch(argument -> ARRAY_OPTION.matcher(argument).matches());
+    }
+
+    private static boolean assignsInAnExpansion(String word) {
+        return ASSIGNING_EXPANSION.matcher(word).find();
+    }
+
+    private static List<ShellCommand> commandsAfter(ShellScript.Parsed script, Set<ShellWord> leading) {
+        return script.commands().stream().filter(command -> !isALeadingAssignment(command, leading)).toList();
+    }
+
+    private static boolean isALeadingAssignment(ShellCommand command, Set<ShellWord> leading) {
+        return command.onlyAssigns() && leading.containsAll(command.assignments());
+    }
+
+    private static Map<String, String> assignedBy(List<ShellWord> leadingAssignments) {
         Map<String, String> assigned = new LinkedHashMap<>();
-        for (ShellWord assignment : leading.stream().flatMap(command -> command.assignments().stream()).toList()) {
+        for (ShellWord assignment : leadingAssignments) {
             String name = CommandWrappers.assignedVariable(assignment.text()).orElseThrow();
             if (isAPlainLiteralAssignment(assignment, name)) {
                 assigned.put(name, assignment.text().substring(name.length() + 1));

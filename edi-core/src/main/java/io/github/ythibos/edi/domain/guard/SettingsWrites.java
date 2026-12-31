@@ -30,15 +30,15 @@ public final class SettingsWrites {
         return unresolvedAmong(targets).map(SettingsWrites::refusedAsUnresolved);
     }
 
-    private static Optional<String> unresolvedAmong(List<String> targets) {
-        return targets.stream().filter(target -> NAMED_EXPANSION.matcher(target).find()).findFirst()
-                .or(() -> targets.stream().filter(target -> target.contains(EXPANSION)).findFirst());
-    }
-
     private static Optional<GuardRefusal> refused() {
         return Optional.of(new GuardRefusal(Rule.CLAUDE_SETTINGS, "a write under the copy's .claude directory",
                 "a worker never writes under its copy's .claude directory, where a Claude Code"
                 + " settings file could switch off the hooks that guard it; the captain changes those files (I-07)."));
+    }
+
+    private static Optional<String> unresolvedAmong(List<String> targets) {
+        return targets.stream().filter(target -> NAMED_EXPANSION.matcher(target).find()).findFirst()
+                .or(() -> targets.stream().filter(target -> target.contains(EXPANSION)).findFirst());
     }
 
     private static GuardRefusal refusedAsUnresolved(String target) {

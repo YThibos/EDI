@@ -7,11 +7,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public record ShellWord(String text, String pattern, List<ShellCommand> substitutions, Redirection redirection, boolean ansiCQuoted,
-        boolean splitByTheShell) {
+        boolean splitByTheShell, boolean quotedBesideAName) {
 
-    static final ShellWord NONE = new ShellWord("", "", List.of(), Redirection.NONE, false, false);
+    static final ShellWord NONE = new ShellWord("", "", List.of(), Redirection.NONE, false, false, false);
 
     private static final String OPEN_EXPANSIONS = "$*?[{(";
+    private static final String OPEN_GLOBS = "*?[{(";
     private static final String ARITHMETIC = "$((";
     private static final String REPLACEMENT_MARK = "{}";
     private static final int MOST_WORDS = 1000;
@@ -49,15 +50,11 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
 
     ShellWord readingVariables(Map<String, String> values) {
         String read = patternWithVariablesRead(values);
-        if (read.equals(pattern)) {
+        if (quotedBesideAName || read.equals(pattern)) {
             return this;
         }
-        ShellWord readWord = new ShellWord(withoutEscapes(read), read, substitutions, redirection, ansiCQuoted, splitByTheShell);
+        ShellWord readWord = new ShellWord(withoutEscapes(read), read, substitutions, redirection, ansiCQuoted, splitByTheShell, false);
         return readWord.isFilledInByTheShell() ? readWord : readWord.notSplitByTheShell();
-    }
-
-    private ShellWord notSplitByTheShell() {
-        return new ShellWord(text, pattern, substitutions, redirection, ansiCQuoted, false);
     }
 
     private String patternWithVariablesRead(Map<String, String> values) {
@@ -86,6 +83,25 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
         return read.group(1) != null ? read.group(1) : read.group(2);
     }
 
+    private ShellWord notSplitByTheShell() {
+        return new ShellWord(text, pattern, substitutions, redirection, ansiCQuoted, false, quotedBesideAName);
+    }
+
+    boolean mayBecomeSeveralWords() {
+        return splitByTheShell || holdsAnOpenGlob();
+    }
+
+    private boolean holdsAnOpenGlob() {
+        for (int at = 0; at < pattern.length(); at++) {
+            if (pattern.charAt(at) == ESCAPE) {
+                at++;
+            } else if (OPEN_GLOBS.indexOf(pattern.charAt(at)) >= 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     List<ShellWord> spreadByItsBraces() {
         List<String> patterns = redirectionTarget() ? List.of(pattern) : BraceExpansion.of(pattern, MOST_WORDS);
         if (patterns.size() == 1) {
@@ -98,7 +114,7 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
     }
 
     private ShellWord spreadAs(String spread) {
-        return new ShellWord(withoutEscapes(spread), spread, substitutions, redirection, ansiCQuoted, splitByTheShell);
+        return new ShellWord(withoutEscapes(spread), spread, substitutions, redirection, ansiCQuoted, splitByTheShell, quotedBesideAName);
     }
 
     private static String withoutEscapes(String pattern) {

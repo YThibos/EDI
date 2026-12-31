@@ -12,8 +12,12 @@ public final class ShellScript {
         return commandsIn(script, 0);
     }
 
-    static int leadingAssignmentsIn(String script) {
-        return ShellParser.leadingAssignmentsIn(script);
+    static Parsed parsed(String script) {
+        ShellParser.Parsed simple = ShellParser.parsedIn(script, 0);
+        return new Parsed(commandsOf(simple.commands(), 0), simple.leadingAssignments());
+    }
+
+    record Parsed(List<ShellCommand> commands, List<ShellWord> leadingAssignments) {
     }
 
     static List<ShellCommand> commandsIn(String script, int nesting) {
