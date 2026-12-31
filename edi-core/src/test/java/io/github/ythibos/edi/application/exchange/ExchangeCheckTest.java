@@ -188,6 +188,18 @@ class ExchangeCheckTest {
     }
 
     @Test
+    void settlesTheWakeOfAMessageThatWantsNoReplyWhenItIsConfirmedByHand() throws IOException {
+        exchange.sends(HALL_LAMP, ExchangeFixture.OWN, false);
+        checked(home);
+
+        exchange.confirmsByHand(HALL_LAMP);
+        checked(home);
+
+        assertThat(home.exchangeStore().unconfirmed()).isEmpty();
+        assertThat(exchangeWakesOf(home)).isEmpty();
+    }
+
+    @Test
     void keepsListingAMessageNoLongerInTheExchangeWithItsWakeUntilItIsConfirmed() throws IOException {
         exchange.sends(HALL_LAMP, ExchangeFixture.OWN, true);
         checked(home);
