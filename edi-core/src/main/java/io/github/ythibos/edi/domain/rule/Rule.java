@@ -18,6 +18,7 @@ public enum Rule {
     PRIMARY_PROJECT_CHANGE(RuleArea.GUARD, "The primary changes no project itself, unless the captain's word lets it do one task itself; every other"
             + " project change is a worker's, made in its own isolated copy."),
     CLAUDE_SETTINGS(RuleArea.GUARD, "A worker never writes its copy's Claude Code settings, which hold the hooks that guard it."),
+    WRITE_TARGET_UNRESOLVED(RuleArea.GUARD, "A shell write names its target as a path the guard can read, never as an expansion it cannot resolve."),
     REVIEWER_READS_ONLY(RuleArea.GUARD, "A reviewer only reads: it writes no file, changes no repository and no forge, and fixes nothing it judges."),
     END_TO_END_PUBLISHES_NOTHING(RuleArea.GUARD, "An end-to-end session runs the change and publishes nothing: no git command but a read, no forge"
             + " client, no edi command but its report, no tool but its shell and file tools, no write of its file tools outside its worktree and its"

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -19,6 +20,7 @@ class ShellGuardTest {
             new Secrets(List.of("/state/core.token", "/tracker-keys.yml"), true));
     private static final ShellGuard UNLANDED_KEPT = new ShellGuard("edi", Set.of("main"), Set.of("feature/HRN-3"), Secrets.NONE);
     private static final Map<String, String> LINKED_SOCKETS = Map.of("/srv/harbour/lamp", "/tmp/tmux-1000/edi", "lamp", "/tmp/tmux-1000/edi");
+    private static final Predicate<String> UNDER_THE_SETTINGS = path -> path.equals(".claude") || path.startsWith(".claude/");
     private static final ShellGuard FOR_A_WORKER = new ShellGuard("edi", Set.of("main"), Set.of(), Secrets.NONE, true,
             path -> LINKED_SOCKETS.getOrDefault(path, path));
 
@@ -616,5 +618,104 @@ class ShellGuardTest {
         "[[ $answer =~ ^(yes|no)$ ]]"})
     void readsAGroupAttachedToAWordAsPartOfItAndLetsTheHarmlessOnesThrough(String command) {
         assertThat(GUARD.check(command, "Bash")).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "D=edi-speech/src/main/native/world; mkdir -p $D/src/world",
+        "D=edi-speech/src/main/native/world; mkdir -p $D/src/world && cat > $D/src/world/world.c <<'EOF'\nint world;\nEOF",
+        "D=src; mkdir -p $D/x",
+        "D=src; touch \"$D/x\"",
+        "D=src; touch ${D}/x",
+        "D=src && echo lit > $D/notes.txt",
+        "D=src; cp /tmp/lamp.txt $D/",
+        "D=src; sed -i 's/a/b/' $D/Lamp.java",
+        "D=src; E=docs; touch $D/a $E/b",
+        "sed -i 's/a$/b/' src/Lamp.java",
+        "sed -i -e 's/a$/b/' -e 's/c/d/' src/Lamp.java",
+        "sed -i.bak 's/^\\(.*\\)$/\\1/' src/Lamp.java",
+        "sed -ni 's/a$/b/p' src/Lamp.java",
+        "sed --in-place=.bak --expression='s/a$/b/' src/Lamp.java",
+        "sed -i \"s/old/$NEW/\" src/Lamp.java",
+        "perl -pi -e 's/a$/b/' src/Lamp.java",
+        "perl -i.bak -pe \"s/old/$NEW/\" src/Lamp.java",
+        "perl -0777 -pi -e 's/a\\n$/b/' src/Lamp.java"})
+    void letsAWriteThroughWhatItCanReadOrWhatIsOnlyAnExpression(String script) {
+        assertThat(SettingsWrites.refusalFor(script, UNDER_THE_SETTINGS)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "D=.claude; touch $D/settings.json",
+        "D=.claude; echo '{}' > \"$D/settings.local.json\"",
+        "D=.claude; echo '{}' > ${D}/settings.local.json",
+        "D=.claude && cp /tmp/off.json $D/settings.local.json",
+        "D=.claude; mv $D /tmp/lamp-settings",
+        "D=.claude; sed -i 's/false/true/' $D/settings.json",
+        "D=.claude; perl -pi -e 's/false/true/' $D/settings.json",
+        "D=.claude; E=settings.json; touch $D/$E",
+        "touch .claude/settings.json",
+        "sed -i 's/false/true/' .claude/settings.json",
+        "sed -i.bak 's/false$/true/' .claude/settings.json",
+        "sed -ni 's/a$/b/p' .claude/settings.json",
+        "sed -i -e 's/a$/b/' .claude/settings.json",
+        "sed --in-place=.bak --expression='s/a$/b/' .claude/settings.json",
+        "perl -pi -e 's/a$/b/' .claude/settings.json",
+        "perl -i.bak -pe 's/a$/b/' .claude/settings.json"})
+    void refusesAWriteThatReachesTheSettingsEvenThroughAVariableTheLineAssigns(String script) {
+        assertThat(SettingsWrites.refusalFor(script, UNDER_THE_SETTINGS)).map(GuardRefusal::rule).contains(Rule.CLAUDE_SETTINGS);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "touch $HOME/.claude/settings.json",
+        "echo '{}' > \"$HOME/.claude/settings.local.json\"",
+        "echo '{}' > ${X}/settings.json",
+        "cp /tmp/off.json \"$SETTINGS\"",
+        "touch $(pwd)/.claude/settings.json",
+        "touch $D/x; D=src",
+        "D=src; D=.claude; touch $D/x",
+        "D=.claude; D=src; touch $D/x",
+        "D=src; touch $D/x; D=.claude",
+        "D=src; D=.claude touch $D/x",
+        "D=src; E=$D/.claude; touch $E/settings.json",
+        "D=src; D=$(echo .claude); touch $D/x",
+        "D=\"$X\"; touch $D/x",
+        "D=src; D+=/.claude; touch $D/x",
+        "D=src; export D=.claude; touch $D/x",
+        "D=src; unset D; touch $D/x",
+        "D=src; read D; touch $D/x",
+        "D=src; printf -v D .claude; touch $D/x",
+        "D=src; let D=3; touch $D/x",
+        "D=src; getopts ab D; touch $D/x",
+        "D=src; echo ${D:=.claude}; touch $D/x",
+        "D=src; echo $((D=1)); touch $D/x",
+        "D=src; ((D=1)); touch $D/x",
+        "D=src; for D in .claude; do touch $D/settings.json; done",
+        "D=src; bash -c 'D=.claude; touch $D/x'",
+        "D=src; eval 'D=.claude'; touch $D/x",
+        "D=src; touch ${D:-.claude}/x"})
+    void refusesATargetThatStaysAnExpressionUnderItsOwnRule(String script) {
+        assertThat(SettingsWrites.refusalFor(script, UNDER_THE_SETTINGS)).map(GuardRefusal::rule).contains(Rule.WRITE_TARGET_UNRESOLVED);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "touch $HOME/.claude/settings.json|$HOME",
+        "echo '{}' > ${X}/settings.json|${X}",
+        "touch $(pwd)/.claude/settings.json|$(",
+        "D=src; D=.claude; touch $D/x|$D"})
+    void namesTheExpressionItCouldNotResolveAndAsksForTheLiteralPath(String script, String expansion) {
+        GuardRefusal refusal = SettingsWrites.refusalFor(script, UNDER_THE_SETTINGS).orElseThrow();
+
+        assertThat(refusal.verdict()).contains("which holds the expansion " + expansion).contains("write the literal path")
+                .startsWith("The guard refuses a write to ").contains("under the rule guard.write-target-unresolved: ");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"touch .claude/settings.json", "D=.claude; touch $D/settings.json"})
+    void keepsTheSettingsRuleForAWriteThatReachesTheSettings(String script) {
+        assertThat(SettingsWrites.refusalFor(script, UNDER_THE_SETTINGS).orElseThrow().verdict())
+                .startsWith("The guard refuses a write under the copy's .claude directory under the rule guard.claude-settings: ");
     }
 }

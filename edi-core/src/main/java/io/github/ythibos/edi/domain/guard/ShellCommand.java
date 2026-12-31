@@ -1,18 +1,31 @@
 package io.github.ythibos.edi.domain.guard;
 
 import java.util.List;
+import java.util.Map;
 
-public record ShellCommand(ShellWord programWord, List<ShellWord> arguments, boolean argumentsFromInput, List<String> assignedVariables) {
+public record ShellCommand(ShellWord programWord, List<ShellWord> arguments, boolean argumentsFromInput, List<ShellWord> assignments) {
 
     private static final char PATH_SEPARATOR = '/';
 
     public ShellCommand {
         arguments = List.copyOf(arguments);
-        assignedVariables = List.copyOf(assignedVariables);
+        assignments = List.copyOf(assignments);
     }
 
-    static ShellCommand withoutAProgram(List<ShellWord> redirections, List<String> assignedVariables) {
-        return new ShellCommand(ShellWord.NONE, redirections, false, assignedVariables);
+    static ShellCommand withoutAProgram(List<ShellWord> redirections, List<ShellWord> assignments) {
+        return new ShellCommand(ShellWord.NONE, redirections, false, assignments);
+    }
+
+    public List<String> assignedVariables() {
+        return assignments.stream().map(word -> CommandWrappers.assignedVariable(word.text()).orElseThrow()).toList();
+    }
+
+    boolean onlyAssigns() {
+        return programAsWritten().isEmpty() && !assignments.isEmpty();
+    }
+
+    ShellCommand readingVariables(Map<String, String> values) {
+        return new ShellCommand(programWord, arguments.stream().map(word -> word.readingVariables(values)).toList(), argumentsFromInput, assignments);
     }
 
     public String programAsWritten() {

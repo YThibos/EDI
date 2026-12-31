@@ -89,7 +89,7 @@ final class CommandWrappers {
         List<ShellWord> leadingRedirections = leading.stream().filter(ShellWord::redirectionTarget).toList();
         List<ShellCommand> leadingSubstitutions = substitutionsIn(Stream.concat(leading.stream().filter(word -> !word.redirectionTarget()),
                 words.stream().skip(start).limit(1)));
-        List<String> assigned = assignedIn(leading);
+        List<ShellWord> assigned = assignmentsIn(leading);
         if (start == words.size()) {
             return withoutAProgram(leadingSubstitutions, leadingRedirections, assigned);
         }
@@ -102,11 +102,11 @@ final class CommandWrappers {
         return words.flatMap(word -> word.substitutions().stream()).toList();
     }
 
-    private static List<String> assignedIn(List<ShellWord> leadingWords) {
-        return leadingWords.stream().filter(word -> !word.redirectionTarget()).map(word -> assignedVariable(word.text())).flatMap(Optional::stream).toList();
+    private static List<ShellWord> assignmentsIn(List<ShellWord> leadingWords) {
+        return leadingWords.stream().filter(word -> !word.redirectionTarget()).filter(word -> isAssignment(word.text())).toList();
     }
 
-    private static List<ShellCommand> withoutAProgram(List<ShellCommand> leadingSubstitutions, List<ShellWord> redirections, List<String> assigned) {
+    private static List<ShellCommand> withoutAProgram(List<ShellCommand> leadingSubstitutions, List<ShellWord> redirections, List<ShellWord> assigned) {
         if (redirections.isEmpty() && assigned.isEmpty()) {
             return leadingSubstitutions;
         }

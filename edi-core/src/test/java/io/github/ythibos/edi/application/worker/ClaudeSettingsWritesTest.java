@@ -100,6 +100,28 @@ class ClaudeSettingsWritesTest {
     }
 
     @Test
+    void namesTheExpressionItCannotResolveUnderARuleOfItsOwn() {
+        HookAnswer answer = guarded(shell("echo '" + SWITCHED_OFF + "' > \"$HOME/.claude/settings.local.json\""));
+
+        assertThat(answer.reason()).startsWith("The guard refuses a write to $HOME/.claude/settings.local.json, which holds the expansion $HOME"
+                + " under the rule guard.write-target-unresolved: ").contains("write the literal path");
+    }
+
+    @Test
+    void letsAWorkerWriteThroughAVariableTheSameCommandLineAssigns() {
+        for (ToolCall call : List.of(shell("D=src; mkdir -p $D/world"), shell("D=src; echo lamp > \"$D/Lamp.txt\""),
+                shell("D=src; sed -i 's/a$/b/' $D/Lamp.java"), shell("perl -pi -e 's/a$/b/' src/Lamp.java"))) {
+            assertThat(guarded(call)).as(call.toString()).isEqualTo(HookAnswer.PROCEED);
+        }
+    }
+
+    @Test
+    void refusesAWriteThroughAVariableTheSameCommandLineAssignsTheSettings() {
+        assertThat(guarded(shell("D=.claude; echo '" + SWITCHED_OFF + "' > $D/settings.local.json")).reason())
+                .startsWith("The guard refuses a write under the copy's .claude directory under the rule guard.claude-settings: ");
+    }
+
+    @Test
     void letsAWorkerReadItsClaudeDirectoryFromInsideIt() throws IOException {
         Files.createDirectories(worktree.resolve(".claude/skills/lamp"));
         for (ToolCall call : List.of(shellFrom(".claude/skills/lamp", "pwd"), shellFrom(".claude/skills/lamp", "cat SKILL.md"),

@@ -1,22 +1,28 @@
 package io.github.ythibos.edi.domain.guard;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-record InPlaceEditor(String lettersTakingTheRest, Map<Character, Pattern> lettersTakingAnOptionalValue) {
+record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram, Set<String> optionsGivingTheProgram,
+        Map<Character, Pattern> lettersTakingAnOptionalValue) {
 
     private static final Map<String, InPlaceEditor> BY_PROGRAM = Map.of(
-            "sed", new InPlaceEditor("efl", Map.of()),
-            "perl", new InPlaceEditor("eEMmIxCDF", Map.of(
+            "sed", new InPlaceEditor("efl", "ef", Set.of("--expression", "--file"), Map.of()),
+            "perl", new InPlaceEditor("eEMmIxCDF", "eE", Set.of(), Map.of(
                     '0', Pattern.compile("[xX][0-9a-fA-F]*|[0-7]*"),
                     'l', Pattern.compile("[0-7]*"),
                     'd', Pattern.compile("t?(:.*)?"))));
     private static final String IN_PLACE_OPTION = "--in-place";
+    private static final String OPTIONS_END = "--";
     private static final String LONG_OPTION = "--";
     private static final String SHORT_OPTION = "-";
+    private static final String VALUE_JOINED = "=";
+    private static final String IN_THE_NEXT_ARGUMENT = "";
     private static final char IN_PLACE = 'i';
 
     static Optional<InPlaceEditor> named(String program) {
@@ -24,23 +30,60 @@ record InPlaceEditor(String lettersTakingTheRest, Map<Character, Pattern> letter
     }
 
     boolean editsInPlace(List<String> arguments) {
-        return arguments.stream().anyMatch(argument -> argument.startsWith(IN_PLACE_OPTION)
-                || argument.startsWith(SHORT_OPTION) && !argument.startsWith(LONG_OPTION) && namesInPlace(argument));
+        return arguments.stream().anyMatch(argument -> argument.startsWith(IN_PLACE_OPTION) || isAShortCluster(argument) && read(argument).editsInPlace());
     }
 
-    private boolean namesInPlace(String cluster) {
+    List<String> filesEditedIn(List<String> arguments) {
+        List<String> files = new ArrayList<>(arguments.stream().filter(argument -> !argument.startsWith(SHORT_OPTION)).toList());
+        List<String> programs = programsGivenBy(arguments);
+        if (programs.isEmpty() && !files.isEmpty()) {
+            files.removeFirst();
+        }
+        programs.forEach(files::remove);
+        return files;
+    }
+
+    private List<String> programsGivenBy(List<String> arguments) {
+        List<String> programs = new ArrayList<>();
+        for (int at = 0; at < arguments.size() && !arguments.get(at).equals(OPTIONS_END); at++) {
+            Optional<String> program = programGivenBy(arguments.get(at));
+            if (program.isPresent() && !program.get().equals(IN_THE_NEXT_ARGUMENT)) {
+                programs.add(program.get());
+            } else if (program.isPresent() && at + 1 < arguments.size()) {
+                programs.add(arguments.get(++at));
+            }
+        }
+        return programs;
+    }
+
+    private Optional<String> programGivenBy(String argument) {
+        if (argument.startsWith(LONG_OPTION)) {
+            return optionsGivingTheProgram.stream().filter(name -> argument.equals(name) || argument.startsWith(name + VALUE_JOINED)).findFirst()
+                    .map(name -> argument.substring(Math.min(argument.length(), name.length() + VALUE_JOINED.length())));
+        }
+        return isAShortCluster(argument) ? read(argument).program() : Optional.empty();
+    }
+
+    private static boolean isAShortCluster(String argument) {
+        return argument.startsWith(SHORT_OPTION) && !argument.startsWith(LONG_OPTION);
+    }
+
+    private Cluster read(String cluster) {
         int letter = 1;
         while (letter < cluster.length()) {
             char option = cluster.charAt(letter);
             if (option == IN_PLACE) {
-                return true;
+                return new Cluster(true, Optional.empty());
+            }
+            if (lettersGivingTheProgram.indexOf(option) >= 0) {
+                return new Cluster(false, Optional.of(cluster.substring(letter + 1)));
             }
             if (lettersTakingTheRest.indexOf(option) >= 0) {
-                return false;
+                return new Cluster(false, Optional.empty());
             }
             letter += 1 + optionalValueLength(option, cluster.substring(letter + 1));
         }
-        return false;
+        return new Cluster(false, Optional.empty());
     }
 
     private int optionalValueLength(char option, String rest) {
@@ -50,5 +93,8 @@ record InPlaceEditor(String lettersTakingTheRest, Map<Character, Pattern> letter
         }
         Matcher taken = value.matcher(rest);
         return taken.lookingAt() ? taken.end() : 0;
+    }
+
+    private record Cluster(boolean editsInPlace, Optional<String> program) {
     }
 }

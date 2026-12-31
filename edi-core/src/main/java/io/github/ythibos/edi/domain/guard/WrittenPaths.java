@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.domain.guard;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
 public final class WrittenPaths {
 
@@ -13,11 +14,18 @@ public final class WrittenPaths {
 
     public static List<String> writtenBy(String script) {
         try {
-            return ShellScript.commandsIn(script).stream().flatMap(command -> FileWrites.targetsOf(command).stream())
-                    .map(WrittenPaths::withTheWorkingDirectoryRead).toList();
+            return targetsOf(ShellScript.commandsIn(script)).stream().map(WrittenPaths::withTheWorkingDirectoryRead).toList();
         } catch (UnreadableCommand unreadable) {
             return List.of();
         }
+    }
+
+    private static List<String> targetsOf(List<ShellCommand> commands) {
+        FixedVariables fixed = FixedVariables.in(commands);
+        return IntStream.range(0, commands.size())
+                .mapToObj(index -> commands.get(index).readingVariables(fixed.before(index)))
+                .flatMap(command -> FileWrites.targetsOf(command).stream())
+                .toList();
     }
 
     private static String withTheWorkingDirectoryRead(String word) {

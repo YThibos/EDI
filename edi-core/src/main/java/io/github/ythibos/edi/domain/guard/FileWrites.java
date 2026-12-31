@@ -2,6 +2,7 @@ package io.github.ythibos.edi.domain.guard;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 final class FileWrites {
@@ -26,9 +27,10 @@ final class FileWrites {
     static List<String> targetsOf(ShellCommand command) {
         List<String> targets = new ArrayList<>(command.filesWritten());
         List<String> arguments = command.argumentTexts();
-        if (FILE_WRITERS.contains(command.program()) || editsInPlace(command)) {
+        if (FILE_WRITERS.contains(command.program())) {
             targets.addAll(operands(arguments));
         }
+        editorEditingInPlace(command).ifPresent(editor -> targets.addAll(editor.filesEditedIn(arguments)));
         if (FILE_COPIERS.contains(command.program())) {
             targets.addAll(destinationsOf(command.program(), arguments));
         }
@@ -48,8 +50,8 @@ final class FileWrites {
         return targets;
     }
 
-    private static boolean editsInPlace(ShellCommand command) {
-        return InPlaceEditor.named(command.program()).filter(editor -> editor.editsInPlace(command.argumentTexts())).isPresent();
+    private static Optional<InPlaceEditor> editorEditingInPlace(ShellCommand command) {
+        return InPlaceEditor.named(command.program()).filter(editor -> editor.editsInPlace(command.argumentTexts()));
     }
 
     private static List<String> operands(List<String> arguments) {

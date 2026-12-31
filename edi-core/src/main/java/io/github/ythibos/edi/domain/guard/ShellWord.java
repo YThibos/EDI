@@ -1,6 +1,10 @@
 package io.github.ythibos.edi.domain.guard;
 
 import java.util.List;
+import java.util.Map;
+import java.util.regex.MatchResult;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public record ShellWord(String text, String pattern, List<ShellCommand> substitutions, Redirection redirection, boolean ansiCQuoted,
         boolean splitByTheShell) {
@@ -12,6 +16,7 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
     private static final String REPLACEMENT_MARK = "{}";
     private static final int MOST_WORDS = 1000;
     private static final char ESCAPE = '\\';
+    private static final Pattern VARIABLE_READ = Pattern.compile("\\$(?:\\{(\\w+)\\}|(\\w+))");
 
     public ShellWord {
         substitutions = List.copyOf(substitutions);
@@ -39,6 +44,20 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
             }
         }
         return false;
+    }
+
+    ShellWord readingVariables(Map<String, String> values) {
+        return values.isEmpty() ? this
+                : new ShellWord(withVariablesRead(text, values), withVariablesRead(pattern, values), substitutions, redirection, ansiCQuoted,
+                        splitByTheShell);
+    }
+
+    private static String withVariablesRead(String word, Map<String, String> values) {
+        return VARIABLE_READ.matcher(word).replaceAll(read -> Matcher.quoteReplacement(values.getOrDefault(nameRead(read), read.group())));
+    }
+
+    private static String nameRead(MatchResult read) {
+        return read.group(1) != null ? read.group(1) : read.group(2);
     }
 
     List<ShellWord> spreadByItsBraces() {
