@@ -402,10 +402,15 @@ final class ShellParser {
         int stop = closing < 0 ? text.length() : closing + 1;
         String parameter = text.substring(position, stop);
         parameter.chars().forEach(character -> written.open((char) character));
-        if (parameter.chars().anyMatch(character -> QUOTING_CHARACTERS.indexOf(character) >= 0 || character == '`')) {
+        if (holdsWhatTheParserCannotPair(parameter)) {
             written.open(UNREADABLE_PARAMETER_MARK);
         }
         position = stop;
+    }
+
+    private static boolean holdsWhatTheParserCannotPair(String parameter) {
+        return parameter.chars().anyMatch(character -> QUOTING_CHARACTERS.indexOf(character) >= 0 || character == '`')
+                || parameter.indexOf("${", 2) > 0 || parameter.contains("$(");
     }
 
     private void readArithmetic(WrittenWord written) {
