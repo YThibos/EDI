@@ -55,6 +55,7 @@ public class InstalledBuild {
         Reading current = readingOf(recorded);
         List<String> unjudged = changes.stream().filter(change -> !current.isJudged(change)).distinct().toList();
         if (!unjudged.isEmpty() && !judge(recorded, unjudged, current)) {
+            forgetWhatWasJudged();
             return Optional.empty();
         }
         return Optional.of(current.lackingAmong(changes));
@@ -67,6 +68,10 @@ public class InstalledBuild {
             reading = current;
         }
         return current;
+    }
+
+    private void forgetWhatWasJudged() {
+        reading = new Reading("", new ConcurrentHashMap<>());
     }
 
     private boolean judge(String recorded, List<String> unjudged, Reading current) {

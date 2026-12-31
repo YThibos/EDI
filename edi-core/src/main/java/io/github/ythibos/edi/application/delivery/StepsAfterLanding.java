@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.store.EventLog;
@@ -91,7 +92,7 @@ public class StepsAfterLanding {
 
     public List<StepsOfALanding> landings() {
         List<StepsOfALanding> landings = transaction.execute(_ -> StepsOfALanding.amongEvents(events.stepEventsAfterMerges()));
-        UpdateWorth notInstalled = updates.lackingAsJudged(landings.stream().filter(StepsOfALanding::hasAnOpenLook).map(StepsOfALanding::task).toList());
+        UpdateWorth notInstalled = notInstalledAmong(landings.stream().filter(StepsOfALanding::hasAnOpenLook).map(StepsOfALanding::task).toList());
         return landings.stream().map(landing -> notInstalled.lacks(landing.task()) ? landing.withLooksHeldBack() : landing).toList();
     }
 
@@ -112,6 +113,7 @@ public class StepsAfterLanding {
     }
 
     public Optional<StepsOfATicket> ticketWaitingOnTheCaptainWith(TaskId task) {
+        updates.update();
         return transaction.execute(_ -> ticketOf(tasks.get(task)).filter(Ticket::gathersSeveralSlices).map(ticket -> new StepsOfATicket(ticket, landings()))
                 .filter(StepsOfATicket::waitsOnTheCaptain));
     }
@@ -128,6 +130,10 @@ public class StepsAfterLanding {
             Set<TaskId> slices = otherSlicesOfTheTicketOf(tasks.get(task));
             return open().stream().filter(step -> slices.contains(step.task()) && step.written().kind() == StepKind.LOOK).toList();
         });
+    }
+
+    private UpdateWorth notInstalledAmong(List<TaskId> tasksWithALook) {
+        return TransactionSynchronizationManager.isActualTransactionActive() ? updates.lackingAsJudged(tasksWithALook) : updates.lackingOf(tasksWithALook);
     }
 
     private Set<TaskId> otherSlicesOfTheTicketOf(Task task) {
@@ -192,6 +198,7 @@ public class StepsAfterLanding {
     }
 
     public void closeEveryOpenStep(TaskId task, String verbatim, Actor actor) {
+        updates.update();
         transaction.executeWithoutResult(_ -> {
             List<StepAfterLanding> open = openForTheCaptainOf(task);
             if (open.isEmpty()) {
@@ -203,6 +210,7 @@ public class StepsAfterLanding {
     }
 
     public void closeEveryOpenStepOfTheTicket(WorkKey key, String verbatim, Actor actor) {
+        updates.update();
         transaction.executeWithoutResult(_ -> {
             refuseAnEvergreenKey(key);
             Optional<StepsOfATicket> box = tickets.ticket(key).map(ticket -> new StepsOfATicket(ticket, landings()));

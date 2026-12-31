@@ -169,7 +169,6 @@ class UpdateWorthTest {
         listed(BUOY, step(StepKind.LOOK, "looks", "See the buoy shine in the harbour."),
                 step(StepKind.WORD, "server", "Make the folder for the tide files on the test server."));
         install(lantern);
-        home.updateWorthQuery().update();
 
         home.stepsAfterLanding().closeEveryOpenStep(BUOY, "I made the folder", Actor.CAPTAIN);
         install(buoy);
@@ -181,7 +180,6 @@ class UpdateWorthTest {
     void leavesAHeldBackLookOutOfWhatTheMergeTellsThePrimaryToPutBeforeTheCaptain() throws IOException {
         listed(BUOY, StepKind.LOOK, "looks", "See the buoy shine in the harbour.");
         install(lantern);
-        home.updateWorthQuery().update();
 
         assertThat(home.stepsAfterLanding().openForTheCaptainOf(BUOY)).isEmpty();
     }
@@ -192,7 +190,6 @@ class UpdateWorthTest {
         mergedForProjects(new TaskId("ring-bell"), List.of(ProjectName.EDI), "EDI-12", "Ring the bell", lantern, 6);
         listed(new TaskId("hang-bell"), StepKind.LOOK, "looks", "See the bell hang in the harbour.");
         install(lantern);
-        home.updateWorthQuery().update();
 
         assertThat(home.stepsAfterLanding().openForTheCaptainOf(new TaskId("hang-bell"))).isEmpty();
         assertThat(home.stepsAfterLanding().openLooksOfItsTicketBeside(new TaskId("ring-bell"))).extracting(StepAfterLanding::task)
@@ -200,11 +197,17 @@ class UpdateWorthTest {
     }
 
     @Test
-    void startsNoGitForAHeldBackLookWhoseChangeWasNeverJudged() throws IOException {
+    void holdsNothingBackWhenGitFailsAfterAnEarlierJudgement() throws IOException {
         listed(BUOY, StepKind.LOOK, "looks", "See the buoy shine in the harbour.");
         install(lantern);
+        assertThat(home.fleetSnapshot().snapshot().waiting().mergedDeliveries()).isEmpty();
+        merged(new TaskId("tune-horn"), "EDI", "Tune the horn", "f".repeat(40), 4);
+        FileSystemUtils.deleteRecursively(home.checkout());
 
-        assertThat(home.stepsAfterLanding().openForTheCaptainOf(BUOY)).hasSize(1);
+        FleetSnapshot fleet = home.fleetSnapshot().snapshot();
+
+        assertThat(fleet.update()).isEqualTo(UpdateWorth.nothing());
+        assertThat(fleet.waiting().mergedDeliveries()).extracting(waiting -> waiting.task().id()).containsExactly(BUOY);
     }
 
     @Test

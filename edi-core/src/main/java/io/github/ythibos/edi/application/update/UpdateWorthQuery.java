@@ -31,13 +31,28 @@ public class UpdateWorthQuery {
     }
 
     public UpdateWorth update() {
-        List<Landed> changes = deliveries.inState(MergeRequestState.MERGED).stream().flatMap(delivery -> changeOf(delivery).stream()).toList();
-        return changes.isEmpty() ? UpdateWorth.nothing() : installed.lacking(commitsOf(changes)).map(lacking -> notInstalledAmong(changes, lacking)).orElse(UpdateWorth.nothing());
+        return lackingAmong(mergedChangesOfEdi());
+    }
+
+    public UpdateWorth lackingOf(Collection<TaskId> taskIds) {
+        return lackingAmong(changesOf(taskIds));
     }
 
     public UpdateWorth lackingAsJudged(Collection<TaskId> taskIds) {
-        List<Landed> changes = taskIds.stream().flatMap(task -> deliveries.of(task).flatMap(this::changeOf).stream()).toList();
+        List<Landed> changes = changesOf(taskIds);
         return notInstalledAmong(changes, installed.lackingAsJudged(commitsOf(changes)));
+    }
+
+    private List<Landed> mergedChangesOfEdi() {
+        return deliveries.inState(MergeRequestState.MERGED).stream().flatMap(delivery -> changeOf(delivery).stream()).toList();
+    }
+
+    private List<Landed> changesOf(Collection<TaskId> taskIds) {
+        return taskIds.stream().flatMap(task -> deliveries.of(task).flatMap(this::changeOf).stream()).toList();
+    }
+
+    private UpdateWorth lackingAmong(List<Landed> changes) {
+        return installed.lacking(commitsOf(changes)).map(lacking -> notInstalledAmong(changes, lacking)).orElse(UpdateWorth.nothing());
     }
 
     private static List<String> commitsOf(List<Landed> changes) {
