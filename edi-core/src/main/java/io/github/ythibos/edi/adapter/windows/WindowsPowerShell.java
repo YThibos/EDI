@@ -50,18 +50,14 @@ public class WindowsPowerShell {
     private Optional<Path> located() {
         Optional<Path> named = machine.windowsSide().powershell();
         if (named.isPresent()) {
-            return named.filter(Files::isExecutable);
+            return named.filter(WindowsPowerShell::isAProgram);
         }
         return onThePath().or(this::atTheStandardPlace);
     }
 
     private Optional<Path> onThePath() {
         return Arrays.stream(searchPath.split(File.pathSeparator)).filter(directory -> !directory.isBlank()).map(WindowsPowerShell::inDirectory)
-                .flatMap(Optional::stream).filter(Files::isExecutable).findFirst();
-    }
-
-    private Optional<Path> atTheStandardPlace() {
-        return Optional.of(windowsDirectory.resolve(STANDARD_PLACE)).filter(_ -> windowsIsMounted()).filter(Files::isExecutable);
+                .flatMap(Optional::stream).filter(WindowsPowerShell::isAProgram).findFirst();
     }
 
     private static Optional<Path> inDirectory(String directory) {
@@ -70,6 +66,14 @@ public class WindowsPowerShell {
         } catch (InvalidPathException unwritable) {
             return Optional.empty();
         }
+    }
+
+    private Optional<Path> atTheStandardPlace() {
+        return Optional.of(windowsDirectory.resolve(STANDARD_PLACE)).filter(_ -> windowsIsMounted()).filter(WindowsPowerShell::isAProgram);
+    }
+
+    private static boolean isAProgram(Path place) {
+        return place.isAbsolute() && Files.isRegularFile(place) && Files.isExecutable(place);
     }
 
     private String whatToName() {

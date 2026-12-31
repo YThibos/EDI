@@ -13,7 +13,7 @@ import picocli.CommandLine.ParentCommand;
 import picocli.CommandLine.Spec;
 
 @Command(name = "health", description = "Reports whether EDI's core is running and healthy, whether the primary's edi wait is live, which user the workers launch as and"
-        + " how many deny-list terms each project's pushes are checked against;"
+        + " how many deny-list terms each project's pushes are checked against and whether Windows PowerShell can be found where the machine profile uses the Windows side;"
         + " --metrics adds the core's own health over the last seven days, and --dump-recording writes out its flight recording for profiling.")
 final class HealthCommand implements Callable<Integer> {
 

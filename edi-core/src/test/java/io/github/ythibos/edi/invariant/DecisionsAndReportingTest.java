@@ -721,7 +721,7 @@ class DecisionsAndReportingTest {
 
     private static String captainReport(TestHome home) {
         return PresenterFixtures.captainReportPresenter().text(new CaptainReport(home.fleetSnapshot().snapshot(), ReportWidth.standard(), Presence.presentSince(TestHome.START),
-                null, null, null));
+                null, null, null, null));
     }
 
     private static String onlyTheDecisionZoneOf(String report) {

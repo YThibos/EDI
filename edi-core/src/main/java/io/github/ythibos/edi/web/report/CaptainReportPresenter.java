@@ -72,6 +72,9 @@ public class CaptainReportPresenter implements TextPresenter<CaptainReport> {
         if (report.showsTheUnreadableCalendar()) {
             lines.addAll(ReportLines.standing("Calendar: " + presenceWords.ofTheUnreadableCalendar(report.unreadableCalendar()), width));
         }
+        if (report.showsTheMissingPowershell()) {
+            lines.addAll(ReportLines.standing("Windows: " + report.missingPowershell(), width));
+        }
         if (report.showsTheHeavyRunsAtOnce()) {
             lines.addAll(ReportLines.standing("Builds: " + heavyRunsOf(report.heavyRunsAtOnce()), width));
         }

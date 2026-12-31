@@ -226,7 +226,7 @@ class MachineProfileTest {
     }
 
     @Test
-    void readsWhereWindowsPowerShellLiesAndRefusesAPlaceThatIsNotAbsolute() throws IOException {
+    void readsWhereWindowsPowerShellLies() throws IOException {
         String used = "notify:\n  windowsToast: true\n";
 
         assertThat(profileOf(used + "windows:\n  powershell: /opt/windows/powershell.exe\n").windowsSide().powershell())
@@ -235,8 +235,6 @@ class MachineProfileTest {
                 .contains(Path.of(System.getProperty("user.home"), "windows/powershell.exe"));
         assertThat(profileOf(used + "windows:\n  powershell: ' '\n").windowsSide().powershell()).isEmpty();
         assertThat(profileOf(used).windowsSide().powershell()).isEmpty();
-        assertThatThrownBy(() -> profileOf(used + "windows:\n  powershell: powershell.exe\n").windowsSide()).isInstanceOf(InvalidConfiguration.class)
-                .hasMessageContaining("windows.powershell is \"powershell.exe\", which is neither an absolute path nor one under ~/.");
     }
 
     @Test

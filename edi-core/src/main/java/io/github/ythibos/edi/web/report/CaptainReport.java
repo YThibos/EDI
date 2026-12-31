@@ -7,7 +7,7 @@ import io.github.ythibos.edi.domain.worker.HeavyRuns;
 import io.github.ythibos.edi.web.UnwrittenAnswers;
 
 public record CaptainReport(FleetSnapshot fleet, ReportWidth width, Presence presence, UnreadableCalendar unreadableCalendar,
-        HeavyRuns heavyRunsAtOnce, UnwrittenAnswers.Recent unwrittenAnswers) {
+        HeavyRuns heavyRunsAtOnce, UnwrittenAnswers.Recent unwrittenAnswers, String missingPowershell) {
 
     public boolean showsThePresence() {
         return !presence.isPresent() || presence.demoUntil() != null;
@@ -15,6 +15,10 @@ public record CaptainReport(FleetSnapshot fleet, ReportWidth width, Presence pre
 
     public boolean showsTheUnreadableCalendar() {
         return unreadableCalendar != null;
+    }
+
+    public boolean showsTheMissingPowershell() {
+        return missingPowershell != null && !showsTheUnreadableCalendar();
     }
 
     public boolean showsTheHeavyRunsAtOnce() {

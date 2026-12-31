@@ -67,6 +67,23 @@ class WindowsPowerShellTest {
     }
 
     @Test
+    void anEntryThatNamesTheFolderOfTheProgramOrIsNotAbsoluteIsNamedAsNoProgram() throws IOException {
+        programIn(namedElsewhere);
+
+        assertThat(powershellNamed(namedElsewhere, "").missing()).hasValueSatisfying(sentence -> assertThat(sentence).startsWith("windows.powershell names " + namedElsewhere));
+        assertThat(powershellNamedAs(PROGRAM, "").missing()).hasValueSatisfying(sentence -> assertThat(sentence)
+                .isEqualTo("windows.powershell names " + PROGRAM + ", which is not a program the core can run; correct it in the machine profile."));
+    }
+
+    @Test
+    void aFolderCalledLikeTheProgramIsNoProgramOnThePathOrAtTheStandardPlace() throws IOException {
+        Files.createDirectories(onThePath.resolve(PROGRAM));
+        Files.createDirectories(windowsDirectory.resolve(WindowsPowerShell.STANDARD_PLACE));
+
+        assertThat(powershellSearching(onThePath.toString()).missing()).isPresent();
+    }
+
+    @Test
     void withoutAnEntryThePathComesBeforeTheStandardPlace() throws IOException {
         Path found = programIn(onThePath);
         programAtTheStandardPlace();
@@ -126,7 +143,11 @@ class WindowsPowerShellTest {
     }
 
     private WindowsPowerShell powershellNamed(Path named, String searchPath) throws IOException {
-        return new WindowsPowerShell(profile("notify:\n  windowsToast: true\nwindows:\n  powershell: " + named + "\n"), windowsDirectory, searchPath);
+        return powershellNamedAs(named.toString(), searchPath);
+    }
+
+    private WindowsPowerShell powershellNamedAs(String written, String searchPath) throws IOException {
+        return new WindowsPowerShell(profile("notify:\n  windowsToast: true\nwindows:\n  powershell: " + written + "\n"), windowsDirectory, searchPath);
     }
 
     private WindowsPowerShell powershellSearching(String searchPath) throws IOException {

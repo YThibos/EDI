@@ -240,17 +240,9 @@ public class MachineProfile {
         return document;
     }
 
-    private Optional<Path> powershellOf(ProfileDocument profile) {
+    private static Optional<Path> powershellOf(ProfileDocument profile) {
         return Optional.ofNullable(profile.windows()).map(WindowsSection::powershell).map(String::strip).filter(written -> !written.isEmpty())
-                .map(this::absolutePowershell);
-    }
-
-    private Path absolutePowershell(String written) {
-        Path place = HomeRelativePath.expanded(written);
-        if (!place.isAbsolute()) {
-            throw new InvalidConfiguration(file, "windows.powershell is \"" + written + "\", which is neither an absolute path nor one under ~/.");
-        }
-        return place.normalize();
+                .map(HomeRelativePath::expanded).map(Path::normalize);
     }
 
     private Path absoluteWorkersDirectory(String written) {
