@@ -633,9 +633,12 @@ class ShellGuardTest {
         "D=src; cp /tmp/lamp.txt $D/",
         "D=src; sed -i 's/a/b/' $D/Lamp.java",
         "D=src; sed -i 's/a$/b/' $D/Lamp.java",
-        "D=src; printf '%s' lamp > $D/Lamp.txt",
+        "D=src; echo lamp > $D/Lamp.txt",
         "D=src; touch \"$D\"/x",
         "D=src; touch \"$D\"/x \"$D/y\"",
+        "D=src; [ -d $D ] || mkdir -p $D/x",
+        "sed -i -n 's/a$/b/p' src/Lamp.java",
+        "perl -pi -e 's/a$/b/' src/*.java",
         "sed -i 's/a$/b/' src/*.java",
         "sed -i -e 's/a$/b/' src/Lamp.java src/Horn.java",
         "sed -i -f lamp.sed src/Lamp.java",
@@ -687,6 +690,15 @@ class ShellGuardTest {
         "sed -i --file=.claude/lamp.sed .claude/lamp.sed",
         "sed -i -f.claude/lamp.sed .claude/lamp.sed",
         "sed -i -$(cat o) .claude/settings.json",
+        "sed -i --expression= .claude/settings.json -e s/false/true/",
+        "perl -pi -e s/false/true/ lamp.txt -e .claude/settings.json",
+        "perl -pi lamp.pl -e .claude/settings.json",
+        "sed -i -es/false/true/ -l -e .claude/settings.json",
+        "perl -pi -es/false/true/ -I -e .claude/settings.json",
+        "sed -i .claude/settings.json {-e,s/false/true/}",
+        "sed -i .claude/settings.json `echo -es/false/true/`",
+        "perl -pi -- -lamp.pl .claude/settings.json",
+        "perl '-pi -es/false/true/' .claude/settings.json",
         "for U in es/false/true/; do sed -i -$U .claude/settings.json; done"})
     void refusesAWriteThatReachesTheSettingsEvenThroughAVariableTheLineAssigns(String script) {
         assertThat(SettingsWrites.refusalFor(script, UNDER_THE_SETTINGS)).map(GuardRefusal::rule).contains(Rule.CLAUDE_SETTINGS);
@@ -771,7 +783,12 @@ class ShellGuardTest {
         "FIGNORE=src; fignore=(.claude); touch $FIGNORE/settings.json",
         "PSVAR=src; psvar=(.claude); touch $PSVAR/settings.json",
         "D=src; cat <<EOF\n${D::=.claude}\nEOF\ntouch $D/settings.json",
-        "D=src; mvn -q verify; touch $D/x; set -A D .claude; touch $D/y"})
+        "D=src; mvn -q verify; touch $D/x; set -A D .claude; touch $D/y",
+        "laude=x; touch .c$\"laude\"/settings.json",
+        "claude=x; touch .$\"claude\"/settings.json",
+        "WATCH=src; watch=.claude; touch $WATCH/settings.json",
+        "D=src; printf %d 'path[${${D::=.claude}:+999}]'; touch $D/settings.json",
+        "D=src; test 'path[${${D::=.claude}:+999}]' -eq 1; touch $D/settings.json"})
     void refusesATargetThatStaysAnExpressionUnderItsOwnRule(String script) {
         assertThat(SettingsWrites.refusalFor(script, UNDER_THE_SETTINGS)).map(GuardRefusal::rule).contains(Rule.WRITE_TARGET_UNRESOLVED);
     }

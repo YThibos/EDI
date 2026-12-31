@@ -14,15 +14,16 @@ final class FixedVariables {
 
     private static final FixedVariables NONE = new FixedVariables(Map.of());
     private static final Set<String> PROGRAMS_THAT_LEAVE_VARIABLES_ALONE = Set.of("mkdir", "touch", "truncate", "cp", "mv", "rm", "rmdir", "ln", "cat",
-            "echo", "printf", "tee", "ls", "sed", "perl", "grep", "git", "chmod", "install", "rsync", "tar", "head", "tail", "wc", "sort", "find", "dd",
-            "diff", "stat", "realpath", "dirname", "basename", "cd", "pwd", "test", "[", "true", "false", "mvn", "mvnw", "npm", "node", "java", "make");
-    private static final Set<String> NAMES_THE_SHELL_SETS = Set.of("pwd", "oldpwd", "ifs", "random", "seconds", "lineno", "_", "reply", "optarg",
-            "optind", "mapfile", "match", "mbegin", "mend", "cdpath", "path", "fpath", "manpath", "mailpath", "module_path", "prompt", "ps1", "prompt2",
-            "ps2", "prompt3", "ps3", "prompt4", "ps4", "rprompt", "rps1", "rprompt2", "rps2", "fignore", "psvar");
+            "echo", "tee", "ls", "sed", "perl", "grep", "git", "chmod", "install", "rsync", "tar", "head", "tail", "wc", "sort", "find", "dd", "diff",
+            "stat", "realpath", "dirname", "basename", "cd", "pwd", "true", "false", "mvn", "mvnw", "npm", "node", "java", "make");
+    private static final Set<String> NAMES_THE_SHELL_SETS = Set.of("cdpath", "mailpath", "seconds", "lines", "path", "random", "manpath", "username",
+            "parameters", "optind", "nullcmd", "readnullcmd", "ifs", "optarg", "prompt", "prompt2", "prompt3", "prompt4", "ps1", "ps2", "ps3", "ps4",
+            "rprompt", "rprompt2", "rps1", "rps2", "sprompt", "funcnest", "uid", "euid", "gid", "egid", "ppid", "fignore", "term", "home", "fpath",
+            "module_path", "ttyidle", "lineno", "savehist", "_", "psvar", "shlvl", "lang", "argv", "argc", "status", "pipestatus", "wordchars", "watch",
+            "columns", "keyboard_hack", "try_block_error", "try_block_interrupt", "reply", "mapfile", "match", "mbegin", "mend", "pwd", "oldpwd",
+            "dirstack", "groups", "hostname", "hosttype", "machtype", "opterr", "ostype", "srandom", "epochrealtime", "epochseconds", "comp_wordbreaks");
     private static final Set<String> PREFIXES_THE_SHELL_SETS = Set.of("bash", "zsh", "lc_", "hist");
     private static final Set<String> SPLITTING_VARIABLE = Set.of("IFS");
-    private static final String OPTION = "-";
-    private static final String EXPANSION = "$";
     private static final String HOME_DIRECTORY = "~";
 
     private final Map<String, String> values;
@@ -47,21 +48,13 @@ final class FixedVariables {
 
     private static boolean isPlain(ShellCommand command) {
         return runsAProgramThatLeavesVariablesAlone(command) && command.assignments().stream().allMatch(ShellWord::isLiteral)
-                && command.arguments().stream().allMatch(ShellWord::readsOnlyVariables) && !mayPrintIntoAVariable(command)
+                && command.arguments().stream().allMatch(ShellWord::readsOnlyVariables)
                 && VariableChanges.madeBy(command, SPLITTING_VARIABLE).isEmpty();
     }
 
     private static boolean runsAProgramThatLeavesVariablesAlone(ShellCommand command) {
         return command.programAsWritten().isEmpty()
                 || command.programWord().isLiteral() && PROGRAMS_THAT_LEAVE_VARIABLES_ALONE.contains(command.program());
-    }
-
-    private static boolean mayPrintIntoAVariable(ShellCommand command) {
-        return command.runs("printf") && command.argumentTexts().stream().findFirst().filter(FixedVariables::mayBeAnOption).isPresent();
-    }
-
-    private static boolean mayBeAnOption(String argument) {
-        return argument.startsWith(OPTION) || argument.startsWith(EXPANSION);
     }
 
     private static Map<String, String> assignedBy(List<ShellWord> leadingAssignments) {

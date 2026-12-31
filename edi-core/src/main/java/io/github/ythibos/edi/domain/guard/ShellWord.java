@@ -98,6 +98,10 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
         return new ShellWord(text, pattern, substitutions, redirection, ansiCQuoted, false, quotedBesideAName);
     }
 
+    boolean startsWithAnOpenExpansion() {
+        return isSubstituted() || !pattern.isEmpty() && OPEN_EXPANSIONS.indexOf(pattern.charAt(0)) >= 0;
+    }
+
     boolean mayBecomeSeveralWords() {
         return splitByTheShell || holdsAnOpenGlob();
     }

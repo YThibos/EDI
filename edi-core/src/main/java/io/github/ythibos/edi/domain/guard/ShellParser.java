@@ -16,7 +16,8 @@ final class ShellParser {
     private static final String DOUBLE_QUOTE_ESCAPES = "\"\\$`\n";
     private static final String HEREDOC_ESCAPES = "\\$`\n";
     private static final String EXTENDED_GLOB_OPENERS = "?*+@!";
-    private static final String QUOTING_CHARACTERS = "'\"\\";
+    private static final String QUOTES = "'\"";
+    private static final String QUOTING_CHARACTERS = QUOTES + "\\";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
     private static final String EMPTY_GROUP = "()";
     private static final Pattern SEVERAL_WORDS_IN_DOUBLE_QUOTES = Pattern.compile("\\$(?:[~^]*(?:[@=]|[A-Za-z_][A-Za-z0-9_]*\\[@)"
@@ -242,11 +243,6 @@ final class ShellParser {
 
     private void readWordPart(WrittenWord written, List<ShellCommand> substitutions) {
         int start = position;
-        readWordPartAt(written, substitutions);
-        written.quoteBesideAName(quotesATokenBesideAName(start));
-    }
-
-    private void readWordPartAt(WrittenWord written, List<ShellCommand> substitutions) {
         char character = current();
         written.splitWhen(startsAnUnquotedExpansion(character));
         if (character == '\\') {
@@ -273,15 +269,7 @@ final class ShellParser {
             written.open(character);
             position++;
         }
-    }
-
-    private boolean quotesATokenBesideAName(int start) {
-        boolean quotes = QUOTING_CHARACTERS.indexOf(text.charAt(start)) >= 0 || text.charAt(start) == '$' && start + 1 < text.length() && text.charAt(start + 1) == '\'';
-        return quotes && (start > 0 && joinsAName(text.charAt(start - 1)) || position < text.length() && joinsAName(text.charAt(position)));
-    }
-
-    private static boolean joinsAName(char character) {
-        return Character.isLetterOrDigit(character) || character == '_' || QUOTING_CHARACTERS.indexOf(character) >= 0;
+        written.quoteBesideAName(quotesATokenBesideAName(start));
     }
 
     private boolean startsAnUnquotedExpansion(char character) {
@@ -438,6 +426,18 @@ final class ShellParser {
         position = Math.min(position + 1, text.length());
         written.quoted("`" + inner + "`");
         substitutions.addAll(ShellScript.commandsIn(inner.toString(), nesting + 1));
+    }
+
+    private boolean quotesATokenBesideAName(int start) {
+        if (text.charAt(start) == '$') {
+            return start + 1 < text.length() && QUOTES.indexOf(text.charAt(start + 1)) >= 0;
+        }
+        boolean quotes = QUOTING_CHARACTERS.indexOf(text.charAt(start)) >= 0;
+        return quotes && (start > 0 && joinsAName(text.charAt(start - 1)) || position < text.length() && joinsAName(text.charAt(position)));
+    }
+
+    private static boolean joinsAName(char character) {
+        return Character.isLetterOrDigit(character) || character == '_' || QUOTING_CHARACTERS.indexOf(character) >= 0;
     }
 
     private boolean continuesTheSequence(char separator) {

@@ -1,6 +1,5 @@
 package io.github.ythibos.edi.domain.guard;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -25,7 +24,6 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
     private static final String LONG_OPTION = "--";
     private static final String SHORT_OPTION = "-";
     private static final String VALUE_JOINED = "=";
-    private static final String IN_THE_NEXT_ARGUMENT = "";
     private static final char IN_PLACE = 'i';
 
     static Optional<InPlaceEditor> named(String program) {
@@ -37,35 +35,73 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
     }
 
     List<String> filesEditedIn(List<ShellWord> words) {
-        List<ShellWord> operands = words.stream().filter(word -> !word.text().startsWith(SHORT_OPTION)).toList();
-        List<ShellWord> programs = programsAmong(words, operands);
-        if (namesAnOptionItDoesNotKnow(words) || holdsAnOptionTheShellFillsIn(words) || programs.stream().anyMatch(ShellWord::mayBecomeSeveralWords)) {
-            return textsOf(operands);
-        }
-        List<ShellWord> files = new ArrayList<>(operands);
-        programs.forEach(files::remove);
-        return textsOf(files);
+        return filesNamedBy(words).orElseGet(() -> textsOf(words.stream().filter(word -> !word.text().startsWith(SHORT_OPTION)).toList()));
     }
 
-    private List<ShellWord> programsAmong(List<ShellWord> words, List<ShellWord> operands) {
-        boolean given = false;
-        List<ShellWord> asOperands = new ArrayList<>();
-        for (int at = 0; at < words.size() && !words.get(at).text().equals(OPTIONS_END); at++) {
-            Optional<String> program = programGivenBy(words.get(at).text());
-            given |= program.isPresent();
-            if (program.isPresent() && program.get().equals(IN_THE_NEXT_ARGUMENT) && at + 1 < words.size()) {
-                asOperands.add(words.get(++at));
+    private Optional<List<String>> filesNamedBy(List<ShellWord> words) {
+        int at = 0;
+        boolean programGiven = false;
+        while (at < words.size() && words.get(at).text().startsWith(SHORT_OPTION)) {
+            Optional<Option> option = optionAt(words, at);
+            if (option.isEmpty()) {
+                return Optional.empty();
             }
+            programGiven |= option.get().givesTheProgram();
+            at += option.get().words();
         }
-        return given || operands.isEmpty() ? asOperands : List.of(operands.getFirst());
+        return operandsAfterTheOptions(words.subList(at, words.size()), programGiven);
     }
 
-    private Optional<String> programGivenBy(String argument) {
-        if (argument.startsWith(LONG_OPTION)) {
-            return optionsGivingTheProgram.stream().filter(name -> argument.equals(name) || argument.startsWith(name + VALUE_JOINED)).findFirst()
-                    .map(name -> argument.substring(Math.min(argument.length(), name.length() + VALUE_JOINED.length())));
+    private Optional<Option> optionAt(List<ShellWord> words, int at) {
+        String text = words.get(at).text();
+        if (!words.get(at).isLiteral() || text.chars().anyMatch(Character::isWhitespace) || text.equals(OPTIONS_END)) {
+            return Optional.empty();
         }
-        return isAShortCluster(argument) ? read(argument).program() : Optional.empty();
+        return text.startsWith(LONG_OPTION) ? longOptionAt(words, at) : shortOptionAt(words, at);
+    }
+
+    private Optional<Option> longOptionAt(List<ShellWord> words, int at) {
+        String text = words.get(at).text();
+        int joined = text.indexOf(VALUE_JOINED);
+        String name = joined < 0 ? text : text.substring(0, joined);
+        if (otherLongOptions.contains(name)) {
+            return Optional.of(new Option(false, 1));
+        }
+        if (!optionsGivingTheProgram.contains(name)) {
+            return Optional.empty();
+        }
+        if (joined >= 0) {
+            return joined + 1 < text.length() ? Optional.of(new Option(true, 1)) : Optional.empty();
+        }
+        return programFollows(words, at) ? Optional.of(new Option(true, 2)) : Optional.empty();
+    }
+
+    private Optional<Option> shortOptionAt(List<ShellWord> words, int at) {
+        Cluster cluster = read(words.get(at).text());
+        if (cluster.takesAValue()) {
+            return Optional.empty();
+        }
+        if (cluster.program().isEmpty()) {
+            return Optional.of(new Option(false, 1));
+        }
+        if (!cluster.program().get().isEmpty()) {
+            return Optional.of(new Option(true, 1));
+        }
+        return programFollows(words, at) ? Optional.of(new Option(true, 2)) : Optional.empty();
+    }
+
+    private static boolean programFollows(List<ShellWord> words, int at) {
+        return at + 1 < words.size() && !words.get(at + 1).mayBecomeSeveralWords();
+    }
+
+    private static Optional<List<String>> operandsAfterTheOptions(List<ShellWord> operands, boolean programGiven) {
+        if (operands.stream().anyMatch(operand -> operand.text().startsWith(SHORT_OPTION) || operand.startsWithAnOpenExpansion())) {
+            return Optional.empty();
+        }
+        if (programGiven || operands.isEmpty()) {
+            return Optional.of(textsOf(operands));
+        }
+        return operands.getFirst().mayBecomeSeveralWords() ? Optional.empty() : Optional.of(textsOf(operands.subList(1, operands.size())));
     }
 
     private static boolean isAShortCluster(String argument) {
@@ -77,17 +113,17 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
         while (letter < cluster.length()) {
             char option = cluster.charAt(letter);
             if (option == IN_PLACE) {
-                return new Cluster(true, Optional.empty());
+                return new Cluster(true, Optional.empty(), false);
             }
             if (lettersGivingTheProgram.indexOf(option) >= 0) {
-                return new Cluster(false, Optional.of(cluster.substring(letter + 1)));
+                return new Cluster(false, Optional.of(cluster.substring(letter + 1)), false);
             }
             if (lettersTakingTheRest.indexOf(option) >= 0) {
-                return new Cluster(false, Optional.empty());
+                return new Cluster(false, Optional.empty(), true);
             }
             letter += 1 + optionalValueLength(option, cluster.substring(letter + 1));
         }
-        return new Cluster(false, Optional.empty());
+        return new Cluster(false, Optional.empty(), false);
     }
 
     private int optionalValueLength(char option, String rest) {
@@ -99,20 +135,13 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
         return taken.lookingAt() ? taken.end() : 0;
     }
 
-    private boolean namesAnOptionItDoesNotKnow(List<ShellWord> words) {
-        return textsOf(words).stream().takeWhile(argument -> !argument.equals(OPTIONS_END)).filter(argument -> argument.startsWith(LONG_OPTION))
-                .map(argument -> argument.split(VALUE_JOINED, 2)[0])
-                .anyMatch(name -> !optionsGivingTheProgram.contains(name) && !otherLongOptions.contains(name));
-    }
-
-    private static boolean holdsAnOptionTheShellFillsIn(List<ShellWord> words) {
-        return words.stream().filter(word -> word.text().startsWith(SHORT_OPTION)).anyMatch(ShellWord::isFilledInByTheShell);
-    }
-
     private static List<String> textsOf(List<ShellWord> words) {
         return words.stream().map(ShellWord::text).toList();
     }
 
-    private record Cluster(boolean editsInPlace, Optional<String> program) {
+    private record Cluster(boolean editsInPlace, Optional<String> program, boolean takesAValue) {
+    }
+
+    private record Option(boolean givesTheProgram, int words) {
     }
 }
