@@ -11,7 +11,9 @@ import io.github.ythibos.edi.domain.rule.Rule;
 public final class SettingsWrites {
 
     private static final String EXPANSION = "$";
-    private static final Pattern EXPANSION_WORD = Pattern.compile("\\$(?:\\{[^}]*\\}|\\w+|\\(\\(?)?");
+    private static final String ARITHMETIC = "$((";
+    private static final String SUBSTITUTION = "$(";
+    private static final Pattern NAMED_EXPANSION = Pattern.compile("\\$\\(\\(|\\$\\(|\\$\\{?([A-Za-z_]\\w*|[0-9]+)");
 
     private SettingsWrites() {
     }
@@ -25,7 +27,12 @@ public final class SettingsWrites {
         if (targets.stream().anyMatch(underTheSettings)) {
             return refused();
         }
-        return targets.stream().filter(target -> target.contains(EXPANSION)).findFirst().map(SettingsWrites::refusedAsUnresolved);
+        return unresolvedAmong(targets).map(SettingsWrites::refusedAsUnresolved);
+    }
+
+    private static Optional<String> unresolvedAmong(List<String> targets) {
+        return targets.stream().filter(target -> NAMED_EXPANSION.matcher(target).find()).findFirst()
+                .or(() -> targets.stream().filter(target -> target.contains(EXPANSION)).findFirst());
     }
 
     private static Optional<GuardRefusal> refused() {
@@ -35,15 +42,21 @@ public final class SettingsWrites {
     }
 
     private static GuardRefusal refusedAsUnresolved(String target) {
-        String expansion = expansionIn(target);
-        return new GuardRefusal(Rule.WRITE_TARGET_UNRESOLVED, "a write to " + target + ", which holds the expansion " + expansion,
-                "the guard cannot resolve " + expansion + " to a path, so it cannot tell whether the write reaches the copy's .claude directory,"
-                + " where a Claude Code settings file could switch off the hooks that guard it (I-07); write the literal path, or assign the"
-                + " variable a literal value earlier on the same command line.");
+        return new GuardRefusal(Rule.WRITE_TARGET_UNRESOLVED, "a write to a path the guard cannot resolve",
+                "the target holds " + expansionIn(target) + ", which the guard cannot resolve to a path, so it cannot tell whether the write reaches"
+                + " the copy's .claude directory, where a Claude Code settings file could switch off the hooks that guard it (I-07); write the"
+                + " literal path, or assign the variable one literal value at the start of the command line.");
     }
 
     private static String expansionIn(String target) {
-        Matcher expansion = EXPANSION_WORD.matcher(target);
-        return expansion.find() ? expansion.group() : EXPANSION;
+        Matcher expansion = NAMED_EXPANSION.matcher(target);
+        if (!expansion.find()) {
+            return "an expansion";
+        }
+        return switch (expansion.group()) {
+            case ARITHMETIC -> "an arithmetic expansion";
+            case SUBSTITUTION -> "a command substitution";
+            default -> "the expansion of the variable " + expansion.group(1);
+        };
     }
 }

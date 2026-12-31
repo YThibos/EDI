@@ -9,11 +9,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram, Set<String> optionsGivingTheProgram,
-        Map<Character, Pattern> lettersTakingAnOptionalValue) {
+        Set<String> otherLongOptions, Map<Character, Pattern> lettersTakingAnOptionalValue) {
 
     private static final Map<String, InPlaceEditor> BY_PROGRAM = Map.of(
-            "sed", new InPlaceEditor("efl", "ef", Set.of("--expression", "--file"), Map.of()),
-            "perl", new InPlaceEditor("eEMmIxCDF", "eE", Set.of(), Map.of(
+            "sed", new InPlaceEditor("efl", "ef", Set.of("--expression", "--file"),
+                    Set.of("--in-place", "--quiet", "--silent", "--regexp-extended", "--separate", "--null-data", "--zero-terminated",
+                            "--unbuffered", "--posix", "--debug", "--sandbox", "--follow-symlinks", "--binary"),
+                    Map.of()),
+            "perl", new InPlaceEditor("eEMmIxCDF", "eE", Set.of(), Set.of(), Map.of(
                     '0', Pattern.compile("[xX][0-9a-fA-F]*|[0-7]*"),
                     'l', Pattern.compile("[0-7]*"),
                     'd', Pattern.compile("t?(:.*)?"))));
@@ -33,14 +36,24 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
         return arguments.stream().anyMatch(argument -> argument.startsWith(IN_PLACE_OPTION) || isAShortCluster(argument) && read(argument).editsInPlace());
     }
 
-    List<String> filesEditedIn(List<String> arguments) {
+    List<String> filesEditedIn(List<ShellWord> words) {
+        List<String> arguments = words.stream().map(ShellWord::text).toList();
         List<String> files = new ArrayList<>(arguments.stream().filter(argument -> !argument.startsWith(SHORT_OPTION)).toList());
+        if (words.stream().anyMatch(ShellWord::splitByTheShell) || namesAnOptionItDoesNotKnow(arguments)) {
+            return files;
+        }
         List<String> programs = programsGivenBy(arguments);
         if (programs.isEmpty() && !files.isEmpty()) {
             files.removeFirst();
         }
         programs.forEach(files::remove);
         return files;
+    }
+
+    private boolean namesAnOptionItDoesNotKnow(List<String> arguments) {
+        return arguments.stream().takeWhile(argument -> !argument.equals(OPTIONS_END)).filter(argument -> argument.startsWith(LONG_OPTION))
+                .map(argument -> argument.split(VALUE_JOINED, 2)[0])
+                .anyMatch(name -> !optionsGivingTheProgram.contains(name) && !otherLongOptions.contains(name));
     }
 
     private List<String> programsGivenBy(List<String> arguments) {

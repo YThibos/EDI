@@ -12,6 +12,10 @@ public final class ShellScript {
         return commandsIn(script, 0);
     }
 
+    static int leadingAssignmentsIn(String script) {
+        return ShellParser.leadingAssignmentsIn(script);
+    }
+
     static List<ShellCommand> commandsIn(String script, int nesting) {
         return commandsOf(ShellParser.simpleCommandsIn(script, nesting), nesting);
     }

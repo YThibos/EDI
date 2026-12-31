@@ -2,6 +2,7 @@ package io.github.ythibos.edi.domain.guard;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,7 +21,7 @@ class ShellGuardTest {
             new Secrets(List.of("/state/core.token", "/tracker-keys.yml"), true));
     private static final ShellGuard UNLANDED_KEPT = new ShellGuard("edi", Set.of("main"), Set.of("feature/HRN-3"), Secrets.NONE);
     private static final Map<String, String> LINKED_SOCKETS = Map.of("/srv/harbour/lamp", "/tmp/tmux-1000/edi", "lamp", "/tmp/tmux-1000/edi");
-    private static final Predicate<String> UNDER_THE_SETTINGS = path -> path.equals(".claude") || path.startsWith(".claude/");
+    private static final Predicate<String> UNDER_THE_SETTINGS = path -> Path.of(path).normalize().startsWith(".claude");
     private static final ShellGuard FOR_A_WORKER = new ShellGuard("edi", Set.of("main"), Set.of(), Secrets.NONE, true,
             path -> LINKED_SOCKETS.getOrDefault(path, path));
 
@@ -628,9 +629,12 @@ class ShellGuardTest {
         "D=src; touch \"$D/x\"",
         "D=src; touch ${D}/x",
         "D=src && echo lit > $D/notes.txt",
+        "D=src\ntouch $D/x",
         "D=src; cp /tmp/lamp.txt $D/",
         "D=src; sed -i 's/a/b/' $D/Lamp.java",
+        "D=src; sed -i 's/a$/b/' $D/Lamp.java",
         "D=src; E=docs; touch $D/a $E/b",
+        "D=.claude; D=src; touch $D/x",
         "sed -i 's/a$/b/' src/Lamp.java",
         "sed -i -e 's/a$/b/' -e 's/c/d/' src/Lamp.java",
         "sed -i.bak 's/^\\(.*\\)$/\\1/' src/Lamp.java",
@@ -654,14 +658,22 @@ class ShellGuardTest {
         "D=.claude; sed -i 's/false/true/' $D/settings.json",
         "D=.claude; perl -pi -e 's/false/true/' $D/settings.json",
         "D=.claude; E=settings.json; touch $D/$E",
+        "D=src; D=.claude; touch $D/x",
+        "PWD=src; cd .; touch $PWD/.claude/settings.json",
+        "(PWD=src); touch $PWD/.claude/settings.json",
         "touch .claude/settings.json",
         "sed -i 's/false/true/' .claude/settings.json",
         "sed -i.bak 's/false$/true/' .claude/settings.json",
         "sed -ni 's/a$/b/p' .claude/settings.json",
         "sed -i -e 's/a$/b/' .claude/settings.json",
         "sed --in-place=.bak --expression='s/a$/b/' .claude/settings.json",
+        "sed -i --expr=s/false/true/ .claude/settings.json",
+        "sed -i --exp=s/a/b/ .claude/settings.json",
+        "sed -i --fil=lamp.sed .claude/settings.json",
+        "sed -i --line-length=5 p .claude/settings.json",
         "perl -pi -e 's/a$/b/' .claude/settings.json",
-        "perl -i.bak -pe 's/a$/b/' .claude/settings.json"})
+        "perl -i.bak -pe 's/a$/b/' .claude/settings.json",
+        "perl -pi --lamp -e 's/a/b/' .claude/settings.json"})
     void refusesAWriteThatReachesTheSettingsEvenThroughAVariableTheLineAssigns(String script) {
         assertThat(SettingsWrites.refusalFor(script, UNDER_THE_SETTINGS)).map(GuardRefusal::rule).contains(Rule.CLAUDE_SETTINGS);
     }
@@ -674,8 +686,6 @@ class ShellGuardTest {
         "cp /tmp/off.json \"$SETTINGS\"",
         "touch $(pwd)/.claude/settings.json",
         "touch $D/x; D=src",
-        "D=src; D=.claude; touch $D/x",
-        "D=.claude; D=src; touch $D/x",
         "D=src; touch $D/x; D=.claude",
         "D=src; D=.claude touch $D/x",
         "D=src; E=$D/.claude; touch $E/settings.json",
@@ -694,22 +704,45 @@ class ShellGuardTest {
         "D=src; for D in .claude; do touch $D/settings.json; done",
         "D=src; bash -c 'D=.claude; touch $D/x'",
         "D=src; eval 'D=.claude'; touch $D/x",
-        "D=src; touch ${D:-.claude}/x"})
+        "D=src; touch ${D:-.claude}/x",
+        "(D=src); touch ${D}.claude/settings.json",
+        "false && D=src; touch ${D}.claude/settings.json",
+        "D=src | cat; touch ${D}.claude/settings.json",
+        "D=src & touch ${D}.claude/settings.json",
+        "if false; then D=src; fi; touch ${D}.claude/settings.json",
+        "{ D=src; }; touch ${D}.claude/settings.json",
+        "D=src; bash -c 'touch ${D}.claude/settings.json'",
+        "D=src; sh -c \"touch $D/x\"",
+        "D=\"notes .claude/settings.json\"; touch $D",
+        "bash -c 'D=\"notes .claude/settings.json\"; touch $D'",
+        "IFS=.; D=src.claude; touch $D/settings.json",
+        "D=src/.claude; touch $D:t/settings.json",
+        "D=x.claude; touch $D[2,-1]/settings.json",
+        "D=src; declare -n R=D; R=.claude; touch $D/settings.json",
+        "D=src; touch '$D/settings.json'",
+        "D=~; touch $D/x",
+        "D=; touch $D/x",
+        "sed -i $(echo 's/false/true/ .claude/settings.json')",
+        "sed -i -e $(echo 's/false/true/ .claude/settings.json')",
+        "sed -i 's/a$/b/' $X"})
     void refusesATargetThatStaysAnExpressionUnderItsOwnRule(String script) {
         assertThat(SettingsWrites.refusalFor(script, UNDER_THE_SETTINGS)).map(GuardRefusal::rule).contains(Rule.WRITE_TARGET_UNRESOLVED);
     }
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-        "touch $HOME/.claude/settings.json|$HOME",
-        "echo '{}' > ${X}/settings.json|${X}",
-        "touch $(pwd)/.claude/settings.json|$(",
-        "D=src; D=.claude; touch $D/x|$D"})
+        "touch $HOME/.claude/settings.json|the expansion of the variable HOME",
+        "echo '{}' > ${X}/settings.json|the expansion of the variable X",
+        "touch $(pwd)/.claude/settings.json|a command substitution",
+        "touch $(echo $(pwd))/x|a command substitution",
+        "touch $((1+1))/x|an arithmetic expansion",
+        "D=src; D=.claude touch $D/x|the expansion of the variable D",
+        "sed -i 's/a$/b/' $X|the expansion of the variable X"})
     void namesTheExpressionItCouldNotResolveAndAsksForTheLiteralPath(String script, String expansion) {
         GuardRefusal refusal = SettingsWrites.refusalFor(script, UNDER_THE_SETTINGS).orElseThrow();
 
-        assertThat(refusal.verdict()).contains("which holds the expansion " + expansion).contains("write the literal path")
-                .startsWith("The guard refuses a write to ").contains("under the rule guard.write-target-unresolved: ");
+        assertThat(refusal.verdict()).startsWith("The guard refuses a write to a path the guard cannot resolve under the rule guard.write-target-unresolved: ")
+                .contains("the target holds " + expansion + ", which the guard cannot resolve").contains("write the literal path");
     }
 
     @ParameterizedTest
@@ -717,5 +750,13 @@ class ShellGuardTest {
     void keepsTheSettingsRuleForAWriteThatReachesTheSettings(String script) {
         assertThat(SettingsWrites.refusalFor(script, UNDER_THE_SETTINGS).orElseThrow().verdict())
                 .startsWith("The guard refuses a write under the copy's .claude directory under the rule guard.claude-settings: ");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"touch $(rm -rf build)/x", "touch $(grep -rn lamp --include=*.java src)/x", "touch ${X:-$(rm -rf build)}/x"})
+    void keepsTheCommandInATargetOutOfTheRefusal(String script) {
+        GuardRefusal refusal = SettingsWrites.refusalFor(script, UNDER_THE_SETTINGS).orElseThrow();
+
+        assertThat(refusal.judgement()).doesNotContain("rm").doesNotContain("grep").doesNotContain("build");
     }
 }

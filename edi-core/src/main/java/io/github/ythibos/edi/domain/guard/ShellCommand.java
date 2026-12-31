@@ -3,7 +3,8 @@ package io.github.ythibos.edi.domain.guard;
 import java.util.List;
 import java.util.Map;
 
-public record ShellCommand(ShellWord programWord, List<ShellWord> arguments, boolean argumentsFromInput, List<ShellWord> assignments) {
+public record ShellCommand(ShellWord programWord, List<ShellWord> arguments, boolean argumentsFromInput, List<ShellWord> assignments,
+        int nesting) {
 
     private static final char PATH_SEPARATOR = '/';
 
@@ -12,8 +13,8 @@ public record ShellCommand(ShellWord programWord, List<ShellWord> arguments, boo
         assignments = List.copyOf(assignments);
     }
 
-    static ShellCommand withoutAProgram(List<ShellWord> redirections, List<ShellWord> assignments) {
-        return new ShellCommand(ShellWord.NONE, redirections, false, assignments);
+    static ShellCommand withoutAProgram(List<ShellWord> redirections, List<ShellWord> assignments, int nesting) {
+        return new ShellCommand(ShellWord.NONE, redirections, false, assignments, nesting);
     }
 
     public List<String> assignedVariables() {
@@ -24,8 +25,13 @@ public record ShellCommand(ShellWord programWord, List<ShellWord> arguments, boo
         return programAsWritten().isEmpty() && !assignments.isEmpty();
     }
 
+    boolean isReparsed() {
+        return nesting > 0;
+    }
+
     ShellCommand readingVariables(Map<String, String> values) {
-        return new ShellCommand(programWord, arguments.stream().map(word -> word.readingVariables(values)).toList(), argumentsFromInput, assignments);
+        return new ShellCommand(programWord, arguments.stream().map(word -> word.readingVariables(values)).toList(), argumentsFromInput, assignments,
+                nesting);
     }
 
     public String programAsWritten() {
@@ -41,7 +47,11 @@ public record ShellCommand(ShellWord programWord, List<ShellWord> arguments, boo
     }
 
     public List<String> argumentTexts() {
-        return arguments.stream().filter(word -> !word.redirectionTarget()).map(ShellWord::text).toList();
+        return argumentWords().stream().map(ShellWord::text).toList();
+    }
+
+    List<ShellWord> argumentWords() {
+        return arguments.stream().filter(word -> !word.redirectionTarget()).toList();
     }
 
     List<ShellWord> argumentsSpreadByTheirBraces() {

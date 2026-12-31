@@ -30,7 +30,7 @@ final class FileWrites {
         if (FILE_WRITERS.contains(command.program())) {
             targets.addAll(operands(arguments));
         }
-        editorEditingInPlace(command).ifPresent(editor -> targets.addAll(editor.filesEditedIn(arguments)));
+        editorEditingInPlace(command).ifPresent(editor -> targets.addAll(editor.filesEditedIn(command.argumentWords())));
         if (FILE_COPIERS.contains(command.program())) {
             targets.addAll(destinationsOf(command.program(), arguments));
         }

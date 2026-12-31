@@ -33,6 +33,8 @@ final class ShellParser {
     private List<ShellWord> words = new ArrayList<>();
     private int position;
     private int openSubshells;
+    private boolean inTheLeadingAssignments = true;
+    private int leadingAssignments;
     private boolean closed;
     private final List<HereDocuments.HereDocument> hereDocuments = new ArrayList<>();
     private int bodiesStart = -1;
@@ -53,6 +55,12 @@ final class ShellParser {
         return parser.commands;
     }
 
+    static int leadingAssignmentsIn(String text) {
+        ShellParser parser = new ShellParser(text, 0, 0, false);
+        parser.parse();
+        return parser.leadingAssignments;
+    }
+
     static HereDocuments hereDocumentsIn(String text) {
         ShellParser parser = new ShellParser(text, 0, 0, false);
         parser.parse();
@@ -65,7 +73,7 @@ final class ShellParser {
             if (character == ' ' || character == '\t') {
                 position++;
             } else if (character == '\n') {
-                endCommand();
+                endCommand(true);
                 position++;
                 readHeredocBodies();
             } else if (character == '#') {
@@ -78,11 +86,11 @@ final class ShellParser {
                 readWord(NOT_REDIRECTED);
             }
         }
-        endCommand();
+        endCommand(true);
     }
 
     private void readSeparator(char separator) {
-        endCommand();
+        endCommand(continuesTheSequence(separator));
         if (separator == ')' && substitution && openSubshells == 0) {
             closed = true;
         } else {
@@ -416,11 +424,22 @@ final class ShellParser {
         substitutions.addAll(ShellScript.commandsIn(inner.toString(), nesting + 1));
     }
 
-    private void endCommand() {
+    private boolean continuesTheSequence(char separator) {
+        return separator == ';' || separator == '&' && (peek(1) == '&' || position > 0 && text.charAt(position - 1) == '&');
+    }
+
+    private void endCommand(boolean continuesTheSequence) {
+        inTheLeadingAssignments &= continuesTheSequence;
         if (!words.isEmpty()) {
+            inTheLeadingAssignments &= onlyAssigns(words);
+            leadingAssignments += inTheLeadingAssignments ? 1 : 0;
             commands.add(words);
             words = new ArrayList<>();
         }
+    }
+
+    private static boolean onlyAssigns(List<ShellWord> words) {
+        return words.stream().allMatch(word -> !word.redirectionTarget() && !word.isSubstituted() && CommandWrappers.assignedVariable(word.text()).isPresent());
     }
 
     private void skipBlanks() {

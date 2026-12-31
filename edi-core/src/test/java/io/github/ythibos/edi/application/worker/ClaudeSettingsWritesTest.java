@@ -103,8 +103,8 @@ class ClaudeSettingsWritesTest {
     void namesTheExpressionItCannotResolveUnderARuleOfItsOwn() {
         HookAnswer answer = guarded(shell("echo '" + SWITCHED_OFF + "' > \"$HOME/.claude/settings.local.json\""));
 
-        assertThat(answer.reason()).startsWith("The guard refuses a write to $HOME/.claude/settings.local.json, which holds the expansion $HOME"
-                + " under the rule guard.write-target-unresolved: ").contains("write the literal path");
+        assertThat(answer.reason()).startsWith("The guard refuses a write to a path the guard cannot resolve under the rule guard.write-target-unresolved: ")
+                .contains("the target holds the expansion of the variable HOME").contains("write the literal path");
     }
 
     @Test

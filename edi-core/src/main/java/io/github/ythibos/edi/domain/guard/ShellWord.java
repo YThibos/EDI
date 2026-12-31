@@ -16,6 +16,7 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
     private static final String REPLACEMENT_MARK = "{}";
     private static final int MOST_WORDS = 1000;
     private static final char ESCAPE = '\\';
+    private static final String PLAIN_AFTER_A_VARIABLE = "/.-+,=$";
     private static final Pattern VARIABLE_READ = Pattern.compile("\\$(?:\\{(\\w+)\\}|(\\w+))");
 
     public ShellWord {
@@ -47,13 +48,38 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
     }
 
     ShellWord readingVariables(Map<String, String> values) {
-        return values.isEmpty() ? this
-                : new ShellWord(withVariablesRead(text, values), withVariablesRead(pattern, values), substitutions, redirection, ansiCQuoted,
-                        splitByTheShell);
+        String read = patternWithVariablesRead(values);
+        if (read.equals(pattern)) {
+            return this;
+        }
+        ShellWord readWord = new ShellWord(withoutEscapes(read), read, substitutions, redirection, ansiCQuoted, splitByTheShell);
+        return readWord.isFilledInByTheShell() ? readWord : readWord.notSplitByTheShell();
     }
 
-    private static String withVariablesRead(String word, Map<String, String> values) {
-        return VARIABLE_READ.matcher(word).replaceAll(read -> Matcher.quoteReplacement(values.getOrDefault(nameRead(read), read.group())));
+    private ShellWord notSplitByTheShell() {
+        return new ShellWord(text, pattern, substitutions, redirection, ansiCQuoted, false);
+    }
+
+    private String patternWithVariablesRead(Map<String, String> values) {
+        StringBuilder read = new StringBuilder();
+        int at = 0;
+        while (at < pattern.length()) {
+            Matcher variable = VARIABLE_READ.matcher(pattern).region(at, pattern.length());
+            if (pattern.charAt(at) == ESCAPE && at + 1 < pattern.length()) {
+                read.append(pattern, at, at + 2);
+                at += 2;
+            } else if (variable.lookingAt() && values.containsKey(nameRead(variable)) && endsBeforeAPlainCharacter(variable.end())) {
+                read.append(values.get(nameRead(variable)));
+                at = variable.end();
+            } else {
+                read.append(pattern.charAt(at++));
+            }
+        }
+        return read.toString();
+    }
+
+    private boolean endsBeforeAPlainCharacter(int end) {
+        return end == pattern.length() || PLAIN_AFTER_A_VARIABLE.indexOf(pattern.charAt(end)) >= 0;
     }
 
     private static String nameRead(MatchResult read) {

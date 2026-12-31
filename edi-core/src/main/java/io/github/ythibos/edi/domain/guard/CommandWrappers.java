@@ -91,10 +91,10 @@ final class CommandWrappers {
                 words.stream().skip(start).limit(1)));
         List<ShellWord> assigned = assignmentsIn(leading);
         if (start == words.size()) {
-            return withoutAProgram(leadingSubstitutions, leadingRedirections, assigned);
+            return withoutAProgram(leadingSubstitutions, leadingRedirections, assigned, nesting);
         }
         List<ShellWord> arguments = redirectionsLast(words.subList(start + 1, words.size()), leadingRedirections);
-        ShellCommand command = new ShellCommand(words.get(start), arguments, argumentsFromInput, assigned);
+        ShellCommand command = new ShellCommand(words.get(start), arguments, argumentsFromInput, assigned, nesting);
         return Stream.concat(leadingSubstitutions.stream(), withWhatItRuns(command, nesting).stream()).toList();
     }
 
@@ -106,11 +106,12 @@ final class CommandWrappers {
         return leadingWords.stream().filter(word -> !word.redirectionTarget()).filter(word -> isAssignment(word.text())).toList();
     }
 
-    private static List<ShellCommand> withoutAProgram(List<ShellCommand> leadingSubstitutions, List<ShellWord> redirections, List<ShellWord> assigned) {
+    private static List<ShellCommand> withoutAProgram(List<ShellCommand> leadingSubstitutions, List<ShellWord> redirections, List<ShellWord> assigned,
+            int nesting) {
         if (redirections.isEmpty() && assigned.isEmpty()) {
             return leadingSubstitutions;
         }
-        return Stream.concat(leadingSubstitutions.stream(), Stream.of(ShellCommand.withoutAProgram(redirections, assigned))).toList();
+        return Stream.concat(leadingSubstitutions.stream(), Stream.of(ShellCommand.withoutAProgram(redirections, assigned, nesting))).toList();
     }
 
     private static List<ShellWord> redirectionsLast(List<ShellWord> words, List<ShellWord> leadingRedirections) {
