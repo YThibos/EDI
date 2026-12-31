@@ -35,7 +35,7 @@ public final class HandOutGuard {
 
     static HandOutVerdict verdictOn(Path build, EdiHome home, Path workspace) {
         List<HandOutFile> files = filesOf(build);
-        return HandOutVerdict.of(files, PublishCheck.denyListIn(home), thisMachine(workspace),
+        return HandOutVerdict.of(files, DenyLists.machineWideIn(home), thisMachine(workspace),
                 new Gitleaks(new ExternalPrograms(), new JsonMapper()).secretsIn(files));
     }
 

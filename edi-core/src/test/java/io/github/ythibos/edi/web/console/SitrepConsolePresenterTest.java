@@ -61,6 +61,7 @@ import io.github.ythibos.edi.domain.task.Holds;
 import io.github.ythibos.edi.domain.task.Intake;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.update.UpdateWorth;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.task.Wait;
@@ -552,6 +553,6 @@ class SitrepConsolePresenterTest {
 
     private static FleetSnapshot snapshot(WaitingOnTheCaptain waiting, List<OngoingTask> ongoing, List<ChangingRequest> changing,
             List<FinishingTask> finishing, List<ParkedTask> parked, List<Task> queued, List<LandedTask> landed, List<PlanStandings> plans) {
-        return new FleetSnapshot(waiting, ongoing, changing, finishing, parked, queued, landed, plans, NOW, Map.of(), 0);
+        return new FleetSnapshot(waiting, ongoing, changing, finishing, parked, queued, landed, plans, NOW, Map.of(), 0, UpdateWorth.nothing());
     }
 }

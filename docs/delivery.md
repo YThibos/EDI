@@ -81,7 +81,7 @@ A cleanup that finds unlanded work lists every uncommitted path and unlanded com
 
 ## The publish check
 
-The publish check refuses outgoing commits that carry a secret, a term of the publish deny-list, a personal path or a `-SNAPSHOT` version in a `pom.xml`, and, for a project other than EDI, internal vocabulary in a commit message, a story file or a decision record ([publish-guard](decisions/publish-guard.md)).
+The publish check refuses outgoing commits that carry a secret, a term of a publish deny-list the project is checked against, a personal path or a `-SNAPSHOT` version in a `pom.xml`, and, for a project other than EDI, internal vocabulary in a commit message, a story file or a decision record ([publish-guard](decisions/publish-guard.md)).
 
 ```sh
 edi publish-check --range origin/main..HEAD                                    # the publish guard over outgoing commits
@@ -90,6 +90,7 @@ edi publish-check --range origin/main..HEAD --excluding origin/feature/EDI-3   #
 
 An isolated copy's `pre-push` hook checks only the commits a push adds to both its remote branch and the base, so a merged base or a rule tightened after an earlier push never strands the branch ([publish-guard](decisions/publish-guard.md)).
 
-A push from a project's isolated copy, and the check in the project's registered clone, may still name that project's own forge host and account and, for a project tracked on JIRA, the tracker's host and the name of its keys file ([publish-guard](decisions/publish-guard.md)); every other term applies to every project.
+A push from a project's isolated copy, and the check in the project's registered clone, may still name that project's own forge host and account and, for a project tracked on JIRA, the tracker's host and the name of its keys file ([publish-guard](decisions/publish-guard.md)); every other term of the machine-wide deny-list applies to every project.
+The deny-lists a project's registry entry names apply to that project alone and spare nothing, and one that is missing or holds no term refuses the check ([configuration](configuration.md#the-publish-deny-lists)).
 
 A request's title and description pass the same check when `edi deliver` or a validation's Publish stage posts or records them, when a done is accepted, and again whenever EDI sees the request's head or text change; they also never carry a line that attributes the work to a tool, in any project, and a text that fails wakes the task's worker and keeps the request from reading as ready for review until its worker reports done again on a rewritten text ([publish-guard](decisions/publish-guard.md)).

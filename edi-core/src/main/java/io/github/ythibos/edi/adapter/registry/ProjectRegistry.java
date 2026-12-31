@@ -114,7 +114,21 @@ public class ProjectRegistry {
     }
 
     private RegisteredProjects registeredProjects() {
-        return content().map(registered -> yaml.readValue(registered, RegisteredProjects.class)).orElse(RegisteredProjects.NONE);
+        return content().map(this::projectsIn).orElse(RegisteredProjects.NONE);
+    }
+
+    private RegisteredProjects projectsIn(String registered) {
+        RegisteredProjects projects = yaml.readValue(registered, RegisteredProjects.class);
+        requireDenyListsSpeltRightIn(registered);
+        return projects;
+    }
+
+    private void requireDenyListsSpeltRightIn(String registered) {
+        try {
+            yaml.readTree(registered).path(PROJECTS).forEach(DenyListsKey::requireSpeltRightIn);
+        } catch (IllegalArgumentException misspelt) {
+            throw new UnreadableRegistry(registry, misspelt);
+        }
     }
 
     private Optional<String> content() {

@@ -1230,6 +1230,16 @@ class ApiTest {
     }
 
     @Test
+    void countsTheDenyListTermsOfEachProjectUnderTheHomesOwnTokenAndToNoWorker() throws Exception {
+        HttpResponse<String> terms = get("/api/publish-checks/terms", TEXT);
+        HttpResponse<String> toAWorker = send(as(workerTokenFor("api-terms"), "/api/publish-checks/terms", TEXT).GET());
+
+        assertThat(terms.statusCode()).isEqualTo(200);
+        assertThat(terms.body()).startsWith("Deny-list terms each project's pushes are checked against:\n").contains(" 0 terms");
+        assertRefusal(toAWorker, 403, "edi health runs under the EDI home's own token, in the captain's terminal or the primary session.");
+    }
+
+    @Test
     void checksTheSpeechFilesUnderTheHomesOwnTokenAndToNoWorkerAndFailsWhileTheyAreNotInstalled() throws Exception {
         HttpResponse<String> check = get("/api/speech/check", TEXT);
         HttpResponse<String> toAWorker = send(as(workerTokenFor("api-speech"), "/api/speech/check", TEXT).GET());

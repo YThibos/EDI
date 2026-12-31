@@ -16,7 +16,7 @@ import io.github.ythibos.edi.domain.publish.BuildMachine.MachineName;
 
 class HandOutVerdictTest {
 
-    private static final DenyList DENY_LIST = DenyList.parse("# synthetic deny-list\njdoe-at-acme\n");
+    private static final DenyList DENY_LIST = DenyList.machineWide("# synthetic deny-list\njdoe-at-acme\n");
     private static final BuildMachine RUNNER = new BuildMachine(List.of(
             new MachineName("home directory", "/home/builder"), new MachineName("host name", "runner-7f3a9c"), new MachineName("workspace", "")));
     private static final byte[] BINARY_GAP = {0, 1, 2, (byte) 0xff, 0};

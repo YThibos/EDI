@@ -121,7 +121,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `memory.budget` | `DailyMemoryCheck`, `MemoryController` | The memory loaded at start stays within its token budget, with no heading twice. |
 | `memory.anchor-budget` | `PrimaryPrompt` | The primary's anchor and its personal addendum stay within 10,000 bytes (I-35). |
 | `core.stop-with-workers` | `StopTheCore` | The core stays up while workers run, unless the captain's word stops them too. |
-| `core.configuration-valid` | `InvalidConfiguration`, `ProjectEntry`, `RegisteredProject` | The home's configuration files are readable and complete. |
+| `core.configuration-valid` | `DenyLists`, `InvalidConfiguration`, `ProjectEntry`, `RegisteredProject` | The home's configuration files are readable and complete. |
 | `core.forge-account` | `GitLabForge` | A forge is reached only under the account its repository is bound to. |
 | `core.flight-recording` | `FlightRecording` | A flight recording is written out only by a core that keeps one. |
 | `recovery.outage-list` | `DropFromOutage`, `RecoverFromOutage` | A worker lost in an outage is relaunched or dropped only from the outage list, once its limit has reset. |

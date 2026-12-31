@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -26,6 +27,7 @@ import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.application.brief.WorkerBriefs;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.dispatch.DispatchRequest;
+import io.github.ythibos.edi.application.publish.CheckedTerms.CheckedProject;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.branch.BranchName;
@@ -35,6 +37,8 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.personality.Scale;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.publish.DenyListName;
+import io.github.ythibos.edi.domain.publish.PublishFinding;
 import io.github.ythibos.edi.domain.publish.PublishVerdict;
 import io.github.ythibos.edi.domain.publish.RevisionRange;
 import io.github.ythibos.edi.domain.status.StatusState;
@@ -106,6 +110,9 @@ class TwoMachinesTest {
                 forge: { kind: github, path: example-owner/EDI, account: example-owner }
                 base: main
             """;
+    private static final String PROJECTS_NAMING_THEIR_LISTS = EMPLOYERS_PROJECT_AND_EDI
+            .replace("SVC }\n", "SVC }\n    denyLists: [public-jobs, crew]\n")
+            .replace("projectKey: EDI }\n", "projectKey: EDI }\n    denyLists: [public-names, crew]\n");
     private static final String EMPLOYERS_NAMES = """
             forge.example.org
             keeper
@@ -255,6 +262,100 @@ class TwoMachinesTest {
             assertThat(verdict.allowsPush()).isFalse();
             assertThat(verdict.findings().toString()).contains("deny-list entry 1", "deny-list entry 2", "deny-list entry 3", "deny-list entry 4")
                     .doesNotContain("deny-list entry 5", "forge.example.org", "keeper", "tracker.example.org", "tracker-keys.yml");
+        }
+
+        @Test
+        @DisplayName("AT-38 a push is refused a term of a list its project names, by the list and the entry's number, and passes a term only another project's list holds")
+        @Tag("adapter")
+        void eachProjectIsCheckedAgainstTheListsItNames() throws IOException, InterruptedException {
+            assumeTrue(InstalledPrograms.answers("gitleaks", "version"), "gitleaks is not installed");
+            TestHome home = homeWhoseProjectsNameTheirLists(directory);
+            String notes = "The breakwater lamp.\nThe tide-table job.\n";
+
+            HookRun service = pushOfNotes(home, "service", "SVC-7", notes, processes);
+            HookRun edi = pushOfNotes(home, "EDI", "EDI-7", notes, processes);
+
+            assertThat(service.refused()).isTrue();
+            assertThat(service.output()).contains("docs/notes.md:2 in commit").contains("deny-list public-jobs entry 1")
+                    .doesNotContain("public-names", "docs/notes.md:1 in commit", "tide-table", "breakwater");
+            assertThat(edi.refused()).isTrue();
+            assertThat(edi.output()).contains("docs/notes.md:1 in commit").contains("deny-list public-names entry 2")
+                    .doesNotContain("public-jobs", "docs/notes.md:2 in commit", "tide-table", "breakwater");
+        }
+
+        @Test
+        @DisplayName("AT-38 a list two projects name and the machine-wide list are checked for both, and only the machine-wide list spares a project's own names")
+        @Tag("adapter")
+        void aSharedListAndTheMachineWideListAreCheckedForEveryProjectNamingThem() throws IOException {
+            assumeTrue(InstalledPrograms.answers("gitleaks", "version"), "gitleaks is not installed");
+            TestHome home = homeWhoseProjectsNameTheirLists(directory);
+            String notes = "Ask deckhand and keeper.\nThe boatswain signs.\n";
+
+            assertThat(publishCheckOfNotesIn(home, "service", "SVC-10", notes).findings()).extracting(PublishFinding::reason)
+                    .containsExactly("deny-list entry 5", "deny-list crew entry 1");
+            assertThat(publishCheckOfNotesIn(home, "EDI", "EDI-10", notes).findings()).extracting(PublishFinding::reason)
+                    .containsExactly("deny-list entry 2", "deny-list entry 5", "deny-list crew entry 1");
+        }
+
+        @Test
+        @DisplayName("AT-38 a path that carries a term of a list its project names is named by its position")
+        @Tag("adapter")
+        void aPathCarryingATermOfANamedListIsNamedByItsPosition() throws IOException {
+            assumeTrue(InstalledPrograms.answers("gitleaks", "version"), "gitleaks is not installed");
+            TestHome home = homeWhoseProjectsNameTheirLists(directory);
+            FixtureRepository clone = FixtureRepository.at(home.registry().entryOf(new ProjectName("EDI")).projectClone());
+            clone.write("docs/breakwater.md", "A lamp.\n").commit("EDI-11 Describe the lamp");
+
+            PublishVerdict verdict = home.publishCheck().check(clone.root(), new RevisionRange("HEAD~1..HEAD"));
+
+            assertThat(verdict.findings()).singleElement().satisfies(finding -> assertThat(finding)
+                    .hasToString("path 1 of commit " + clone.head().substring(0, 7) + ": deny-list public-names entry 2"));
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @EnumSource(UnfilledList.class)
+        @DisplayName("AT-38 a list a project names that is missing or holds no term refuses the worker's push and edi deliver, naming the list, and edi health says so")
+        @Tag("adapter")
+        void anUnfilledListIsNeverPassedInSilence(UnfilledList unfilled) throws IOException, InterruptedException {
+            assumeTrue(InstalledPrograms.answers("gitleaks", "version"), "gitleaks is not installed");
+            TestHome home = WorkerFixtures.homeWithProjects(directory);
+            WorkerFixtures.harnessWith(home, "denyLists: [public-names]");
+            unfilled.into(home);
+            commitWork(home, "fit-lamp", copy -> copy.write("lamp.txt", "brass\n"));
+            RunningHook push = pushStartedFor(home, "fit-lamp", processes);
+            String refusal = "The deny-list public-names, which harness names in the project registry, is missing or holds no term, so nothing of harness"
+                    + " is published; write its terms, one per line, in config/publish-denylists/public-names in the EDI home.";
+
+            assertThatThrownBy(() -> home.deliverDraft().deliver(TaskReference.parse("fit-lamp"), Actor.PRIMARY))
+                    .isInstanceOf(Refusal.class).hasMessage(refusal);
+            HookRun refused = push.finished();
+            assertThat(refused.refused()).isTrue();
+            assertThat(refused.output()).contains(refusal);
+            assertThat(home.forge().openedDrafts()).isEmpty();
+            assertThat(home.checkedTerms().current().projects()).filteredOn(project -> project.project().value().equals("harness"))
+                    .singleElement().satisfies(project -> assertThat(project.refusal()).isEqualTo(refusal));
+        }
+
+        @Test
+        @DisplayName("AT-38 a list that cannot be read refuses the check, naming the list, and edi health still counts the other projects' terms")
+        void anUnreadableListIsRefusedByItsNameAndLeavesTheOtherProjectsCounted() throws IOException {
+            TestHome home = homeWhoseProjectsNameTheirLists(directory);
+            Files.write(home.home().publishDenyList(new DenyListName("public-jobs")), "mar\u00e9e\n".getBytes(StandardCharsets.ISO_8859_1));
+
+            assertThat(home.checkedTerms().current().projects()).containsExactly(
+                    new CheckedProject(new ProjectName("service"), 0, "The deny-list config/publish-denylists/public-jobs in the EDI home cannot be read,"
+                            + " so nothing it guards is published; make it a readable text file in UTF-8."),
+                    new CheckedProject(new ProjectName("EDI"), 8, null));
+        }
+
+        @Test
+        @DisplayName("AT-38 edi health counts the terms each project's pushes are checked against, its own names spared")
+        void healthCountsTheTermsOfEachProject() throws IOException {
+            TestHome home = homeWhoseProjectsNameTheirLists(directory);
+
+            assertThat(home.checkedTerms().current().projects()).containsExactly(
+                    new CheckedProject(new ProjectName("service"), 3, null),
+                    new CheckedProject(new ProjectName("EDI"), 8, null));
         }
 
         @ParameterizedTest(name = "{0}")
@@ -414,6 +515,13 @@ class TwoMachinesTest {
         return home;
     }
 
+    private static TestHome homeWhoseProjectsNameTheirLists(Path directory) throws IOException {
+        return homeOfAnEmployersProjectAndEdi(directory).registering(PROJECTS_NAMING_THEIR_LISTS)
+                .writing("config/publish-denylists/public-jobs", "tide-table\n")
+                .writing("config/publish-denylists/public-names", "# the harbour\nbreakwater\nlighthouse\n")
+                .writing("config/publish-denylists/crew", "boatswain\n");
+    }
+
     private static HookRun pushOfNotes(TestHome home, String project, String key, String notes, TestProcesses processes)
             throws IOException, InterruptedException {
         ProjectEntry entry = home.registry().entryOf(new ProjectName(project));
@@ -437,6 +545,24 @@ class TwoMachinesTest {
     private interface Work {
 
         void into(FixtureRepository copy) throws IOException;
+    }
+
+    private enum UnfilledList {
+
+        MISSING {
+            @Override
+            void into(TestHome home) {
+                assertThat(home.home().publishDenyList(new DenyListName("public-names"))).doesNotExist();
+            }
+        },
+        HOLDING_ONLY_A_COMMENT {
+            @Override
+            void into(TestHome home) throws IOException {
+                home.writing("config/publish-denylists/public-names", "# to be filled\n\n");
+            }
+        };
+
+        abstract void into(TestHome home) throws IOException;
     }
 
     private enum Leak implements Work {

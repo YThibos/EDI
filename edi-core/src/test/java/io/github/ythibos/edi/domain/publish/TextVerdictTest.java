@@ -14,7 +14,7 @@ import io.github.ythibos.edi.testing.AttributionLines;
 
 class TextVerdictTest {
 
-    private static final DenyList DENY_LIST = DenyList.parse("# synthetic deny-list\njdoe-at-acme\nacme-corp.example\n");
+    private static final DenyList DENY_LIST = DenyList.machineWide("# synthetic deny-list\njdoe-at-acme\nacme-corp.example\n");
 
     @Test
     void namesEachPlaceAndRuleWithoutTheValueItFound() {
