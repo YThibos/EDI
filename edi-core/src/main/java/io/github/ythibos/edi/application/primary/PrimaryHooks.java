@@ -97,7 +97,7 @@ public class PrimaryHooks {
     }
 
     public Prompt promptSubmitted(UUID id, PromptId promptId, String text, String transcript) {
-        awaiting.settledForGoodIn(id, transcript);
+        awaiting.settledIn(id, transcript);
         disowned.timerMessagesRecordedAsTypedIn(id, transcript);
         Prompt prompt = new Prompt(text, runtime.sourceRecordedOf(transcript, promptId, text));
         transaction.executeWithoutResult(_ -> {
@@ -110,7 +110,12 @@ public class PrimaryHooks {
     }
 
     public List<TypedMessage> messagesSettled(UUID id, String transcript) {
-        return awaiting.settledForNowIn(id, transcript);
+        awaiting.settledIn(id, transcript);
+        return notesClaimedIn(id);
+    }
+
+    public List<TypedMessage> notesClaimedIn(UUID id) {
+        return awaiting.notesClaimedIn(id);
     }
 
     public HookAnswer dialogAnswered(UUID id, List<AnsweredQuestion> answers) {
@@ -197,14 +202,14 @@ public class PrimaryHooks {
         }
     }
 
-    private void notTyped(PrimarySession session, Prompt prompt, NotTypedReason reason, Instant at) {
-        captainMessages.recordNotTyped(session.id(), prompt.text(), reason, at);
-    }
-
     private void captainTyped(PrimarySession session, Prompt prompt, Instant at) {
         captainMessages.recordTyped(session.id(), prompt.text(), at);
         claim(session, at);
         presence.captainTypedAt(at);
+    }
+
+    private void notTyped(PrimarySession session, Prompt prompt, NotTypedReason reason, Instant at) {
+        captainMessages.recordNotTyped(session.id(), prompt.text(), reason, at);
     }
 
     private void unplaced(PrimarySession session, Prompt prompt, PromptId promptId, Instant at) {

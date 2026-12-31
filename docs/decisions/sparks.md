@@ -54,3 +54,4 @@ When the console gains a way to sort sparks between gardening rounds, or when th
 - 13/11/2026: the gardening board took over sorting the sparks from the chat round of `edi-upkeep` (EDI-165).
 - 19/11/2026: the home token alone no longer catches a spark, so the captain's own spark from a shell needs the primary's launch key, which the primary's tmux session carries (EDI-278).
 - 16/12/2026: the hook's answer to the captain's message became an ordered chain of notes, the spark its first (EDI-410).
+- 31/12/2026: the spark is caught at the hook at which the message settles as typed, the first tool call, the stop or the next prompt of its turn, because Claude Code writes the transcript entry that proves it typed after the prompt's own hook (EDI-538).

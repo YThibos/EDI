@@ -2,9 +2,7 @@ package io.github.ythibos.edi.application.primary;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -44,37 +42,29 @@ public class MessagesAwaitingTheirSource {
         this.transaction = transaction;
     }
 
-    public List<TypedMessage> settledForNowIn(UUID session, String transcript) {
-        return settled(session, transcript, Settling.FOR_NOW);
-    }
-
-    public List<TypedMessage> settledForGoodIn(UUID session, String transcript) {
-        return settled(session, transcript, Settling.FOR_GOOD);
+    public void settledIn(UUID session, String transcript) {
+        if (transcript == null || !holdsMessagesAwaitingTheirSource(session)) {
+            return;
+        }
+        try {
+            transaction.execute(_ -> messages.awaitingTheirSource(session)).forEach(awaiting -> settled(awaiting.message(), sourceRecordedOf(awaiting, transcript)));
+        } catch (RuntimeException failure) {
+            unsettled(session, failure);
+        }
     }
 
     public void settledInTheTranscriptOfTheDefaultLogin(UUID session) {
         if (holdsMessagesAwaitingTheirSource(session)) {
             try {
-                runtime.transcriptOnTheDefaultLoginOf(session).ifPresentOrElse(transcript -> settledForNowIn(session, transcript), () -> notFound(session));
+                runtime.transcriptOnTheDefaultLoginOf(session).ifPresentOrElse(transcript -> settledIn(session, transcript), () -> notFound(session));
             } catch (RuntimeException failure) {
                 unsettled(session, failure);
             }
         }
     }
 
-    private List<TypedMessage> settled(UUID session, String transcript, Settling settling) {
-        if (transcript == null || !holdsMessagesAwaitingTheirSource(session)) {
-            return List.of();
-        }
-        try {
-            return transaction.execute(_ -> messages.awaitingTheirSource(session)).stream()
-                    .map(awaiting -> settled(awaiting.message(), sourceRecordedOf(awaiting, transcript), settling))
-                    .flatMap(Optional::stream)
-                    .toList();
-        } catch (RuntimeException failure) {
-            unsettled(session, failure);
-            return List.of();
-        }
+    public List<TypedMessage> notesClaimedIn(UUID session) {
+        return transaction.execute(_ -> messages.notesClaimedIn(session));
     }
 
     private boolean holdsMessagesAwaitingTheirSource(UUID session) {
@@ -86,20 +76,21 @@ public class MessagesAwaitingTheirSource {
         return runtime.sourceRecordedOfTheMessage(transcript, awaiting.prompt(), message.text(), message.sentAt());
     }
 
-    private Optional<TypedMessage> settled(NotTypedMessage message, RecordedSource source, Settling settling) {
-        return switch (source) {
-            case TYPED_BY_A_PERSON -> Optional.of(transaction.execute(_ -> settledAsTyped(message)));
-            case SCHEDULED_TASK -> settledAsNotTyped(message, messages::settledAsScheduled);
-            case NOT_RECORDED, ANOTHER_SOURCE -> settledAsNotTyped(message, messages::settledAsUnplaced);
-            case NOT_YET_WRITTEN -> settling == Settling.FOR_GOOD ? settledAsNotTyped(message, messages::settledAsUnplaced) : Optional.empty();
-        };
+    private void settled(NotTypedMessage message, RecordedSource source) {
+        switch (source) {
+            case TYPED_BY_A_PERSON -> transaction.executeWithoutResult(_ -> settledAsTyped(message));
+            case SCHEDULED_TASK -> transaction.executeWithoutResult(_ -> messages.settledAsScheduled(message));
+            case NOT_RECORDED, ANOTHER_SOURCE -> transaction.executeWithoutResult(_ -> messages.settledAsUnplaced(message));
+            case NOT_YET_WRITTEN -> {
+            }
+        }
     }
 
-    private TypedMessage settledAsTyped(NotTypedMessage message) {
-        TypedMessage typed = messages.settledAsTyped(message);
-        sessions.get(message.session()).ifPresent(session -> sessions.save(typedAndClaimed(session, typed.sentAt())));
-        presence.captainTypedAt(typed.sentAt());
-        return typed;
+    private void settledAsTyped(NotTypedMessage message) {
+        if (messages.settledAsTyped(message)) {
+            sessions.get(message.session()).ifPresent(session -> sessions.save(typedAndClaimed(session, message.sentAt())));
+            presence.captainTypedAt(message.sentAt());
+        }
     }
 
     private PrimarySession typedAndClaimed(PrimarySession session, Instant sentAt) {
@@ -108,21 +99,11 @@ public class MessagesAwaitingTheirSource {
         return role.wasTakenFromAfter(session.id(), sentAt) ? typed : typed.claimed(role.claimMomentAt(sentAt));
     }
 
-    private Optional<TypedMessage> settledAsNotTyped(NotTypedMessage message, Consumer<NotTypedMessage> settling) {
-        transaction.executeWithoutResult(_ -> settling.accept(message));
-        return Optional.empty();
-    }
-
     private void unsettled(UUID session, RuntimeException failure) {
         LOG.warn("The messages of session {} awaiting their source were not settled against its transcript: {}", session, failure.getMessage());
     }
 
     private void notFound(UUID session) {
         LOG.info("The messages of session {} awaiting their source were not settled, because its transcript was not found on the default login.", session);
-    }
-
-    private enum Settling {
-        FOR_NOW,
-        FOR_GOOD
     }
 }

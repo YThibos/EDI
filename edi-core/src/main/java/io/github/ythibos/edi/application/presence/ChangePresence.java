@@ -13,6 +13,7 @@ import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.presence.CalendarEntry;
 import io.github.ythibos.edi.domain.presence.Mandate;
 import io.github.ythibos.edi.domain.presence.Presence;
+import io.github.ythibos.edi.domain.presence.PresenceCause;
 
 @Service
 public class ChangePresence {
@@ -59,9 +60,13 @@ public class ChangePresence {
 
     public void captainTypedAt(Instant at) {
         Presence current = currentAt(at);
-        if (!current.isPresent() && !current.since().isAfter(at)) {
+        if (!current.isPresent() && !chosenByTheCaptainAfter(current, at)) {
             presence.save(current.captainTyped(at));
         }
+    }
+
+    private static boolean chosenByTheCaptainAfter(Presence current, Instant at) {
+        return current.cause() == PresenceCause.CAPTAIN && current.since().isAfter(at);
     }
 
     private Presence changed(UnaryOperator<Presence> change) {

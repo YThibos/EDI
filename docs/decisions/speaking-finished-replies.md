@@ -68,3 +68,4 @@ When the captain wants wake turns, news from workers or a quiet meeting heard di
 - 29/12/2026: the captain chose that only a message the captain types or a new spoken reply stops the reading, and news from a worker never does (D22, EDI-465).
 - 29/12/2026: the reply is cut at the captain's longest spoken length and spoken in the delivery the speech settings hold at the turn's end (EDI-466).
 - 30/12/2026: a turn is known by its prompt id, so a reply to a typed message stays typed when a wake arrives in it, a message the captain types starts the turn afresh under the same id, and `edi speech show` names why the last replies were not read aloud (EDI-505).
+- 31/12/2026: the reading stops at the hook that settles a message as typed, since its entry is written after its own hook, and `AfterTheAnswer` runs every piece of work handed on one hook (EDI-538).

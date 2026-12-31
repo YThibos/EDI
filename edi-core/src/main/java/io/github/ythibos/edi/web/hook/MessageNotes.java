@@ -4,6 +4,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
@@ -23,8 +25,11 @@ class MessageNotes {
     }
 
     Optional<String> forTheSettledMessages(UUID session, List<TypedMessage> settled) {
-        List<String> lines = settled.stream().map(message -> forTheCaptainsMessage(session, typed(message))).flatMap(Optional::stream).toList();
-        return lines.isEmpty() ? Optional.empty() : Optional.of(String.join(BETWEEN_NOTES, lines));
+        return joined(settled.stream().map(message -> forTheCaptainsMessage(session, typed(message))).flatMap(Optional::stream));
+    }
+
+    Optional<String> forTheMessages(UUID session, List<TypedMessage> settled, Prompt prompt) {
+        return joined(Stream.concat(forTheSettledMessages(session, settled).stream(), forTheCaptainsMessage(session, prompt).stream()));
     }
 
     void actedOnTheSettledMessages(UUID session, List<TypedMessage> settled) {
@@ -35,8 +40,12 @@ class MessageNotes {
         if (!prompt.isTypedByTheCaptain()) {
             return Optional.empty();
         }
-        List<String> lines = inPlace.stream().flatMap(note -> note.lineFor(session, prompt.text()).stream()).toList();
-        return lines.isEmpty() ? Optional.empty() : Optional.of(String.join(BETWEEN_NOTES, lines));
+        return joined(inPlace.stream().flatMap(note -> note.lineFor(session, prompt.text()).stream()));
+    }
+
+    private static Optional<String> joined(Stream<String> lines) {
+        String text = lines.collect(Collectors.joining(BETWEEN_NOTES));
+        return text.isEmpty() ? Optional.empty() : Optional.of(text);
     }
 
     private static Prompt typed(TypedMessage message) {

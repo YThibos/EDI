@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -236,6 +237,31 @@ class PromptOriginTest {
     }
 
     @Test
+    void givesTheNotesOfAMessageThatSettlesAtTheNextPromptInTheAnswerToThatPromptBeforeThePromptsOwn() throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        String answer = submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, "Anything else?");
+
+        assertThat(answer).contains("A spark was caught.\\nThe personality reminder.");
+        assertThat(spark.told()).containsExactly(ORDER);
+        assertThat(reminder.told()).containsExactly(ORDER);
+        assertThat(beforeAToolCall(STANDBY)).isEmpty();
+    }
+
+    @Test
+    void leavesTheMessageAndItsNotesToThePrimaryWhenASubagentMakesTheFirstToolCall() throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        assertThat(beforeAToolCall(STANDBY, Map.of("agent_id", "acc21eaa38a6f4f47", "agent_type", "general-purpose"))).isEmpty();
+        assertThat(home.captainMessages().sentIn(STANDBY).lastTyped()).isEmpty();
+
+        assertThat(beforeAToolCall(STANDBY)).contains("A spark was caught.");
+        assertThat(spark.told()).containsExactly(ORDER);
+    }
+
+    @Test
     void givesATimersMessageNoNoteAtTheFirstToolCall() throws Exception {
         submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
         home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.SCHEDULED_TASK);
@@ -319,17 +345,18 @@ class PromptOriginTest {
         assertThat(sent.cite(new Citation.Verbatim(ORDER)).source().number()).isEqualTo(2);
     }
 
-    private void submitRecordedAs(RecordedSource source, UUID session, String prompt) throws Exception {
+    private String submitRecordedAs(RecordedSource source, UUID session, String prompt) throws Exception {
         home.runtime().transcriptRecordsTheNextPromptAs(source);
-        submit(session, prompt);
+        return submit(session, prompt);
     }
 
-    private void submit(UUID session, String prompt) throws Exception {
+    private String submit(UUID session, String prompt) throws Exception {
         home.clock().advance(Duration.ofSeconds(1));
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/hooks/user-prompt-submit");
-        controller.hook("user-prompt-submit", new JsonMapper().readTree(payload(session, "prompt", prompt)), new Caller.Primary(session), null, null, null,
-                request);
+        String answer = Objects.requireNonNullElse(controller.hook("user-prompt-submit", new JsonMapper().readTree(payload(session, "prompt", prompt)),
+                new Caller.Primary(session), null, null, null, request).getBody(), "");
         afterTheAnswer.afterCompletion(request, new MockHttpServletResponse(), controller, null);
+        return answer;
     }
 
     private void stop(UUID session, String reply) throws Exception {
@@ -341,9 +368,14 @@ class PromptOriginTest {
     }
 
     private String beforeAToolCall(UUID session) throws Exception {
+        return beforeAToolCall(session, Map.of());
+    }
+
+    private String beforeAToolCall(UUID session, Map<String, String> more) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/hooks/pre-tool-use");
-        String toolCall = new JsonMapper().writeValueAsString(Map.of("session_id", session.toString(), "transcript_path", TRANSCRIPT, "tool_name", "Read",
-                "tool_input", Map.of("file_path", "/etc/hostname")));
+        Map<String, Object> fields = new HashMap<>(more);
+        fields.putAll(Map.of("session_id", session.toString(), "transcript_path", TRANSCRIPT, "tool_name", "Read", "tool_input", Map.of("file_path", "/etc/hostname")));
+        String toolCall = new JsonMapper().writeValueAsString(fields);
         String answer = Objects.requireNonNullElse(controller.hook("pre-tool-use", new JsonMapper().readTree(toolCall), new Caller.Primary(session), null, null, null,
                 request).getBody(), "");
         afterTheAnswer.afterCompletion(request, new MockHttpServletResponse(), controller, null);

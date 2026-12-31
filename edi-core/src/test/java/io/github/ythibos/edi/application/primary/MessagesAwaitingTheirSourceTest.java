@@ -22,6 +22,9 @@ import io.github.ythibos.edi.domain.authority.NotTypedReason;
 import io.github.ythibos.edi.domain.authority.TypedMessage;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.presence.Presence;
+import io.github.ythibos.edi.domain.presence.PresenceCause;
+import io.github.ythibos.edi.domain.presence.PresenceMode;
 import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.RecordedSource;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
@@ -136,19 +139,60 @@ class MessagesAwaitingTheirSourceTest {
     }
 
     @Test
-    void asksAgainWhileTheEntryIsNotWrittenAndSettlesAtTheNextPromptWhateverTheTranscriptHolds() {
+    void keepsAskingForAnEntryThatIsNotWrittenAtTheNextPromptAndSettlesItWhenItIs() {
         submittedBeforeItsEntryIsWritten(STANDBY, WORDS);
-
         assertThat(home.primaryHooks().messagesSettled(STANDBY, TRANSCRIPT)).isEmpty();
-        assertThat(home.captainMessages().holdsMessagesAwaitingTheirSource(STANDBY)).isTrue();
 
         submittedBeforeItsEntryIsWritten(STANDBY, "Anything else?");
 
-        assertThat(home.captainMessages().holdsMessagesAwaitingTheirSource(STANDBY)).isTrue();
-        assertThat(home.captainMessages().sentIn(STANDBY).messages().get(0)).isInstanceOf(NotTypedMessage.class);
+        assertThat(home.captainMessages().awaitingTheirSource(STANDBY)).hasSize(2);
         home.runtime().transcriptHoldsTheEntryOfTheMessage(WORDS, RecordedSource.TYPED_BY_A_PERSON);
+        assertThat(home.primaryHooks().messagesSettled(STANDBY, TRANSCRIPT)).containsExactly(new TypedMessage(STANDBY, 1, WORDS, TestHome.START));
+        assertThat(home.captainMessages().sentIn(STANDBY).messages().get(0)).isInstanceOf(TypedMessage.class);
+    }
+
+    @Test
+    void givesTheNotesOfAMessageThatSettlesAtTheNextPromptAtThatPromptAndOnce() {
+        submittedBeforeItsEntryIsWritten(STANDBY, WORDS);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(WORDS, RecordedSource.TYPED_BY_A_PERSON);
+
+        submittedBeforeItsEntryIsWritten(STANDBY, "Anything else?");
+
+        assertThat(home.primaryHooks().notesClaimedIn(STANDBY)).containsExactly(new TypedMessage(STANDBY, 1, WORDS, TestHome.START));
+        assertThat(home.primaryHooks().notesClaimedIn(STANDBY)).isEmpty();
+    }
+
+    @Test
+    void keepsTheNotesOfAMessageThatASettlingReadFoundOwedUntilAHookGivesThemOnce() {
+        submittedBeforeItsEntryIsWritten(STANDBY, WORDS);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(WORDS, RecordedSource.TYPED_BY_A_PERSON);
+        home.captainsWord().messages(new CallingSession(STANDBY));
+
+        assertThat(home.primaryHooks().messagesSettled(STANDBY, TRANSCRIPT)).containsExactly(new TypedMessage(STANDBY, 1, WORDS, TestHome.START));
         assertThat(home.primaryHooks().messagesSettled(STANDBY, TRANSCRIPT)).isEmpty();
-        assertThat(home.captainMessages().sentIn(STANDBY).messages().get(0)).isInstanceOf(NotTypedMessage.class);
+    }
+
+    @Test
+    void settlesAMessageOnceWhateverTheOrderOfTwoCallersThatBothFoundItAwaiting() {
+        submittedBeforeItsEntryIsWritten(STANDBY, WORDS);
+        NotTypedMessage awaiting = home.captainMessages().awaitingTheirSource(STANDBY).getFirst().message();
+
+        assertThat(home.captainMessages().settledAsTyped(awaiting)).isTrue();
+        assertThat(home.captainMessages().settledAsTyped(awaiting)).isFalse();
+        home.captainMessages().settledAsUnplaced(awaiting);
+
+        assertThat(home.captainMessages().sentIn(STANDBY).messages()).singleElement().isEqualTo(new TypedMessage(STANDBY, 1, WORDS, TestHome.START));
+    }
+
+    @Test
+    void movesAQuietThatSilenceSetAfterTheMessageToPresentWhenTheMessageSettlesAsTyped() {
+        submittedBeforeItsEntryIsWritten(STANDBY, WORDS);
+        home.presenceStore().save(new Presence(PresenceMode.QUIET, TestHome.START.plusSeconds(30), PresenceCause.SILENCE, null, null));
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(WORDS, RecordedSource.TYPED_BY_A_PERSON);
+
+        assertThat(home.primaryHooks().messagesSettled(STANDBY, TRANSCRIPT)).hasSize(1);
+
+        assertThat(home.presenceQuery().current().isPresent()).isTrue();
     }
 
     @Test
