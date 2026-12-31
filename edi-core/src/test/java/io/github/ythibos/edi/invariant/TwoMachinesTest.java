@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -333,6 +334,18 @@ class TwoMachinesTest {
             assertThat(home.forge().openedDrafts()).isEmpty();
             assertThat(home.checkedTerms().current().projects()).filteredOn(project -> project.project().value().equals("harness"))
                     .singleElement().satisfies(project -> assertThat(project.refusal()).isEqualTo(refusal));
+        }
+
+        @Test
+        @DisplayName("AT-38 a list that cannot be read refuses the check, naming the list, and edi health still counts the other projects' terms")
+        void anUnreadableListIsRefusedByItsNameAndLeavesTheOtherProjectsCounted() throws IOException {
+            TestHome home = homeWhoseProjectsNameTheirLists(directory);
+            Files.write(home.home().publishDenyList(new DenyListName("public-jobs")), "mar\u00e9e\n".getBytes(StandardCharsets.ISO_8859_1));
+
+            assertThat(home.checkedTerms().current().projects()).containsExactly(
+                    new CheckedProject(new ProjectName("service"), 0, "The deny-list config/publish-denylists/public-jobs in the EDI home cannot be read,"
+                            + " so nothing it guards is published; make it a readable text file in UTF-8."),
+                    new CheckedProject(new ProjectName("EDI"), 8, null));
         }
 
         @Test

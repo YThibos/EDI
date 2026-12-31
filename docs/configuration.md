@@ -278,7 +278,7 @@ projects:
 A list's name is made of lower-case letters, digits and dashes.
 A finding prints that name, so name a list for what it guards and never by one of its terms.
 A named list spares nothing, not even the project's own names.
-A list a project names that is missing or holds no term refuses every push and request text of that project, naming the list, until it holds one.
+A list a project names that is missing, cannot be read or holds no term refuses every push of that project, and every request text EDI posts or a done rests on, naming the list, until it holds one.
 `edi health` says how many terms each project's pushes are checked against, and never prints a term.
 
 The term `EDI` keeps the harness and its commands out of every other project's commits and request texts: it matches only as a word of its own, and EDI's own project is spared it.

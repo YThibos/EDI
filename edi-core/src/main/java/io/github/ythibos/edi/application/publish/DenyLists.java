@@ -1,7 +1,6 @@
 package io.github.ythibos.edi.application.publish;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
@@ -38,25 +37,30 @@ public class DenyLists {
     }
 
     static DenyList machineWideIn(EdiHome home) {
-        return contentOf(home.publishDenyList()).map(DenyList::machineWide).orElseGet(DenyList::empty);
+        return contentOf(home, home.publishDenyList()).map(DenyList::machineWide).orElseGet(DenyList::empty);
     }
 
     private DenyList requireFilled(DenyListName name, ProjectName project) {
-        return contentOf(home.publishDenyList(name))
+        return contentOf(home, home.publishDenyList(name))
                 .map(entries -> DenyList.named(name, entries))
                 .filter(list -> !list.holdsNoTerm())
                 .orElseThrow(() -> new Refusal(Rule.CONFIGURATION_VALID, "The deny-list " + name + ", which " + project
                         + " names in the project registry, is missing or holds no term, so nothing of " + project
-                        + " is published; write its terms, one per line, in " + home.root().relativize(home.publishDenyList(name)) + " in the EDI home."));
+                        + " is published; write its terms, one per line, in " + placeOf(home, home.publishDenyList(name)) + "."));
     }
 
-    private static Optional<String> contentOf(Path list) {
+    private static Optional<String> contentOf(EdiHome home, Path list) {
         try {
             return Optional.of(Files.readString(list));
         } catch (NoSuchFileException absent) {
             return Optional.empty();
         } catch (IOException unreadable) {
-            throw new UncheckedIOException(unreadable);
+            throw new Refusal(Rule.CONFIGURATION_VALID, "The deny-list " + placeOf(home, list) + " cannot be read, so nothing it guards is published;"
+                    + " make it a readable text file in UTF-8.");
         }
+    }
+
+    private static String placeOf(EdiHome home, Path list) {
+        return home.root().relativize(list) + " in the EDI home";
     }
 }

@@ -29,7 +29,7 @@ Before any push, `PublishCheck` checks the outgoing commits of a revision range 
 
 The machine-wide list a push is checked against leaves out every term equal, whatever its case, to one of the pushing project's own names: its forge host and account from the registry and, when it books on the machine's JIRA, the tracker's host and keys-file name, and in EDI's own project the harness's name (`DenyList.sparing`, `OwnNames`).
 A named list applies only to the projects that name it, several may share one, and it spares nothing, since naming it is the declaration.
-A named list that is missing or holds no term refuses the check under `core.configuration-valid` with a message that names the list, in the copy's hook, in `edi deliver`, in a validation and at the done, and a name that is no plain file name makes the registry unreadable (`DenyListName`).
+A named list that is missing, cannot be read or holds no term refuses the check under `core.configuration-valid` with a message that names the list, in the copy's hook, in `edi deliver`, in a validation and at the done, and a name that is no plain file name makes the registry unreadable (`DenyListName`).
 The machine-wide list may be empty, and `edi health` says from `GET /api/publish-checks/terms` how many terms each project is checked against, its own names spared, or that its every push is refused, never a term (`CheckedTermsQuery`).
 The list in the Actions secret `PUBLISH_DENYLIST` never holds the harness's name, since CI scans EDI's own repository from a checkout that no registry names, which spares nothing.
 `PublicationTargets.projectClonedTo` finds the project only from the repository's top level, its isolated copy or its registered clone, never from a remote URL; any other repository spares nothing and is checked against the machine-wide list alone.
@@ -116,6 +116,7 @@ A sentence in memory did not keep the captain out of a project's story files, si
 - Bad: `edi publish-check` runs only in a registered clone or an isolated copy, from its top level, so a checkout outside EDI's home, the captain's own checkout included, is checked through its push's hook only once it is registered; and a listed term equal to a project's own name no longer guards that project.
 - Bad: the path check keeps the core from running git in a directory a caller chose; a worker runs as the captain's own user and can still run git anywhere itself.
 - Bad: a key of a registry entry mistyped, such as `denylists`, is ignored like any unknown key, and only the count in `edi health` shows it.
+- Bad: while a named list is missing, unreadable or empty, a delivered request's text that changes is not judged again, and the log alone says so, until the list is filled and the next view reads the text.
 - Bad: a pull request from a fork fails the publish guard in CI, since GitHub gives its run no secret.
 - Bad: the CI job builds `edi-core` before it scans.
 - Bad: a SNAPSHOT version committed and then removed again before a push must be squashed out of the unpushed commits.

@@ -8,7 +8,7 @@ import java.util.stream.Stream;
 public record DenyList(List<DeniedTerm> terms) {
 
     private static final String COMMENT = "#";
-    private static final String MACHINE_WIDE = "deny-list";
+    private static final String DENY_LIST = "deny-list";
 
     public DenyList {
         terms = List.copyOf(terms);
@@ -19,11 +19,11 @@ public record DenyList(List<DeniedTerm> terms) {
     }
 
     public static DenyList machineWide(String entries) {
-        return parse(MACHINE_WIDE, entries);
+        return parse(DENY_LIST, entries);
     }
 
     public static DenyList named(DenyListName name, String entries) {
-        return parse(MACHINE_WIDE + " " + name, entries);
+        return parse(DENY_LIST + " " + name, entries);
     }
 
     public DenyList sparing(OwnNames ownNames) {
