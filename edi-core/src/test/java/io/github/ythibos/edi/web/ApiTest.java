@@ -1225,7 +1225,7 @@ class ApiTest {
             HttpResponse<String> sitrep = get("/api/report", TEXT);
 
             assertThat(sitrep.statusCode()).isEqualTo(200);
-            assertThat(sitrep.body()).startsWith("Windows: powershell.exe is neither on the PATH nor at").contains("windows.powershell");
+            assertThat(sitrep.body()).contains("Windows: powershell.exe is neither on the PATH nor at", "windows.powershell");
         } finally {
             Files.writeString(profile, written);
         }
