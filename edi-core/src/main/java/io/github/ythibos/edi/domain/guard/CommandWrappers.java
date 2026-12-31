@@ -163,12 +163,16 @@ final class CommandWrappers {
         while (index < arguments.size()) {
             if (EXECUTING_FIND_ACTIONS.contains(arguments.get(index).text())) {
                 int end = actionEnd(arguments, index + 1);
-                actions.addAll(unwrap(arguments.subList(index + 1, end), false, nesting));
+                actions.addAll(unwrap(arguments.subList(index + 1, end), false, nesting).stream().map(CommandWrappers::fedByFind).toList());
                 index = end;
             }
             index++;
         }
         return actions;
+    }
+
+    private static ShellCommand fedByFind(ShellCommand action) {
+        return InPlaceEditor.named(action.program()).isPresent() ? action.withArgumentsFromInput() : action;
     }
 
     private static int actionEnd(List<ShellWord> arguments, int from) {

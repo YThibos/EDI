@@ -10,10 +10,10 @@ import io.github.ythibos.edi.domain.rule.Rule;
 
 public final class SettingsWrites {
 
-    private static final String EXPANSION = "$";
     private static final String ARITHMETIC = "$((";
     private static final String SUBSTITUTION = "$(";
     private static final Pattern NAMED_EXPANSION = Pattern.compile("\\$\\(\\(|\\$\\(|\\$\\{?([A-Za-z_]\\w*|[0-9]+)");
+    private static final Pattern ANY_EXPANSION = Pattern.compile("\\$[A-Za-z_0-9!$?*@#=^~+<{(\\-]");
 
     private SettingsWrites() {
     }
@@ -38,7 +38,7 @@ public final class SettingsWrites {
 
     private static Optional<String> unresolvedAmong(List<String> targets) {
         return targets.stream().filter(target -> NAMED_EXPANSION.matcher(target).find()).findFirst()
-                .or(() -> targets.stream().filter(target -> target.contains(EXPANSION)).findFirst());
+                .or(() -> targets.stream().filter(target -> ANY_EXPANSION.matcher(target).find()).findFirst());
     }
 
     private static GuardRefusal refusedAsUnresolved(String target) {

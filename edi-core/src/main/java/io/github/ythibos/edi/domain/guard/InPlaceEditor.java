@@ -24,8 +24,7 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
     private static final String LONG_OPTION = "--";
     private static final String SHORT_OPTION = "-";
     private static final String VALUE_JOINED = "=";
-    private static final Pattern SUBSTITUTION_PROGRAM = Pattern.compile("[0-9,$!]*[sy]([^\\\\\\w\\s]).*\\1.*\\1\\w*");
-    private static final String EXPANSION = "$";
+    private static final Pattern SHORT_EXPRESSION = Pattern.compile("[0-9,$!]*\\$[0-9,$!]*[a-zA-Z]");
     private static final char IN_PLACE = 'i';
 
     static Optional<InPlaceEditor> named(String program) {
@@ -107,7 +106,7 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
     }
 
     private static boolean isAnExpression(ShellWord operand) {
-        return operand.text().contains(EXPANSION) && SUBSTITUTION_PROGRAM.matcher(operand.text()).matches();
+        return operand.isLiteral() && SHORT_EXPRESSION.matcher(operand.text()).matches();
     }
 
     private static boolean isAShortCluster(String argument) {

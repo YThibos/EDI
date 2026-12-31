@@ -254,6 +254,9 @@ final class ShellParser {
         } else if (character == '$' && peek(1) == '\'') {
             position++;
             readAnsiQuoted(written);
+        } else if (character == '$' && peek(1) == '"') {
+            written.quoted(character);
+            position++;
         } else if (character == '$' && peek(1) == '(' && peek(2) == '(') {
             readArithmetic(written);
         } else if (character == '$' && peek(1) == '(') {

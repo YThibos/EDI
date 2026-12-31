@@ -26,7 +26,9 @@ final class FixedVariables {
     private static final Set<String> PREFIXES_THE_SHELL_SETS = Set.of("bash", "zsh", "lc_", "hist");
     private static final Set<String> TESTS = Set.of("test", "[");
     private static final String TEST_END = "]";
+    private static final Pattern EVALUATED_SYNTAX = Pattern.compile("[$`\\[(]");
     private static final Pattern ARITHMETIC_SYNTAX = Pattern.compile("[\\[{(`]");
+    private static final Pattern PLAIN_READ = Pattern.compile("\\$\\{[A-Za-z_][A-Za-z0-9_]*}");
     private static final Set<String> SPLITTING_VARIABLE = Set.of("IFS");
     private static final Pattern PLAIN_ASSIGNMENT = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./+,:@%=-]+");
 
@@ -56,22 +58,6 @@ final class FixedVariables {
                 && VariableChanges.madeBy(command, SPLITTING_VARIABLE).isEmpty();
     }
 
-    private static boolean comparesSafely(List<ShellCommand> commands) {
-        if (commands.stream().noneMatch(FixedVariables::isATest)) {
-            return true;
-        }
-        return commands.stream().allMatch(command -> command.assignments().stream().allMatch(FixedVariables::isAPlainAssignment))
-                && commands.stream().filter(FixedVariables::isATest).allMatch(FixedVariables::comparesPlainWords);
-    }
-
-    private static boolean isATest(ShellCommand command) {
-        return TESTS.contains(command.programAsWritten());
-    }
-
-    private static boolean comparesPlainWords(ShellCommand command) {
-        return command.arguments().stream().map(ShellWord::text).allMatch(text -> TEST_END.equals(text) || !ARITHMETIC_SYNTAX.matcher(text).find());
-    }
-
     private static boolean runsAProgramThatLeavesVariablesAlone(ShellCommand command) {
         return command.programAsWritten().isEmpty() || PROGRAMS_THAT_LEAVE_VARIABLES_ALONE.contains(command.programAsWritten())
                 || command.programWord().isLiteral() && PROGRAMS_THAT_LEAVE_VARIABLES_ALONE.contains(command.program());
@@ -79,11 +65,32 @@ final class FixedVariables {
 
     private static boolean isAssignedSafely(ShellWord assignment) {
         String name = CommandWrappers.assignedVariable(assignment.text()).orElseThrow();
-        return assignment.isLiteral() && (!isSetByTheShell(name) || isAPlainAssignment(assignment));
+        return assignment.isLiteral() && !EVALUATED_SYNTAX.matcher(assignment.text()).find() && (!isSetByTheShell(name) || isAPlainAssignment(assignment));
+    }
+
+    private static boolean isSetByTheShell(String name) {
+        String lowered = name.toLowerCase(Locale.ROOT);
+        return NAMES_THE_SHELL_SETS.contains(lowered) || PREFIXES_THE_SHELL_SETS.stream().anyMatch(lowered::startsWith);
     }
 
     private static boolean isAPlainAssignment(ShellWord assignment) {
         return PLAIN_ASSIGNMENT.matcher(assignment.text()).matches() && assignment.text().equals(assignment.pattern());
+    }
+
+    private static boolean comparesSafely(List<ShellCommand> commands) {
+        return commands.stream().filter(FixedVariables::isATest).allMatch(FixedVariables::comparesPlainWords);
+    }
+
+    private static boolean isATest(ShellCommand command) {
+        return TESTS.contains(command.programAsWritten());
+    }
+
+    private static boolean comparesPlainWords(ShellCommand command) {
+        return command.arguments().stream().map(ShellWord::text).allMatch(text -> TEST_END.equals(text) || !ARITHMETIC_SYNTAX.matcher(withoutPlainReads(text)).find());
+    }
+
+    private static String withoutPlainReads(String text) {
+        return PLAIN_READ.matcher(text).replaceAll("");
     }
 
     private static Map<String, String> assignedBy(List<ShellWord> leadingAssignments) {
@@ -108,10 +115,5 @@ final class FixedVariables {
     private static Set<String> changedBy(List<ShellCommand> commands, Set<String> candidates) {
         Set<String> watched = Set.copyOf(candidates);
         return commands.stream().flatMap(command -> VariableChanges.madeBy(command, watched).stream()).collect(Collectors.toCollection(HashSet::new));
-    }
-
-    private static boolean isSetByTheShell(String name) {
-        String lowered = name.toLowerCase(Locale.ROOT);
-        return NAMES_THE_SHELL_SETS.contains(lowered) || PREFIXES_THE_SHELL_SETS.stream().anyMatch(lowered::startsWith);
     }
 }
