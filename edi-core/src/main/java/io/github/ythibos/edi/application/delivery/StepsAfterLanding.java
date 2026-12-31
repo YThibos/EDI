@@ -198,7 +198,7 @@ public class StepsAfterLanding {
     }
 
     public void closeEveryOpenStep(TaskId task, String verbatim, Actor actor) {
-        updates.judgeWhatTheInstalledBuildHolds();
+        requireTheInstalledBuildJudgedFor(List.of(task));
         transaction.executeWithoutResult(_ -> {
             List<StepAfterLanding> open = openForTheCaptainOf(task);
             if (open.isEmpty()) {
@@ -210,7 +210,7 @@ public class StepsAfterLanding {
     }
 
     public void closeEveryOpenStepOfTheTicket(WorkKey key, String verbatim, Actor actor) {
-        updates.judgeWhatTheInstalledBuildHolds();
+        requireTheInstalledBuildJudgedFor(slicesOfTheTicket(key));
         transaction.executeWithoutResult(_ -> {
             refuseAnEvergreenKey(key);
             Optional<StepsOfATicket> box = tickets.ticket(key).map(ticket -> new StepsOfATicket(ticket, landings()));
@@ -221,6 +221,16 @@ public class StepsAfterLanding {
             Instant now = clock.now();
             open.forEach(step -> events.record(new StepAfterLandingClosed(step.task(), step.number(), verbatim), actor, now));
         });
+    }
+
+    private List<TaskId> slicesOfTheTicket(WorkKey key) {
+        return transaction.execute(_ -> tickets.ticket(key).stream().flatMap(ticket -> ticket.slices().stream()).map(Task::id).toList());
+    }
+
+    private void requireTheInstalledBuildJudgedFor(List<TaskId> tasksToClose) {
+        if (!updates.canJudgeWhatTheInstalledBuildHoldsOf(tasksToClose)) {
+            throw new Refusal(Rule.STEPS_AFTER_LANDING, "The installed build cannot be read, so a look that waits for it might be closed unseen; tick again once it can be read.");
+        }
     }
 
     private void refuseAnEvergreenKey(WorkKey key) {

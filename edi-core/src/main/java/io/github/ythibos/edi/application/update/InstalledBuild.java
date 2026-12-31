@@ -12,6 +12,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -22,6 +24,7 @@ import io.github.ythibos.edi.adapter.process.ProgramFailure;
 @Service
 public class InstalledBuild {
 
+    private static final Logger LOG = LoggerFactory.getLogger(InstalledBuild.class);
     private static final Pattern COMMIT = Pattern.compile("[0-9a-f]{7,64}");
 
     private final EdiHome home;
@@ -39,6 +42,10 @@ public class InstalledBuild {
         return recordedCommit().flatMap(recorded -> judged(recorded, changes));
     }
 
+    public boolean isRecorded() {
+        return recordedCommit().isPresent();
+    }
+
     public Set<String> lackingAsJudged(Collection<String> changes) {
         return recordedCommit().map(recorded -> readingOf(recorded).lackingAmong(changes)).orElse(Set.of());
     }
@@ -54,8 +61,8 @@ public class InstalledBuild {
     private Optional<Set<String>> judged(String recorded, Collection<String> changes) {
         Reading current = readingOf(recorded);
         List<String> unjudged = changes.stream().filter(change -> !current.isJudged(change)).distinct().toList();
-        if (!unjudged.isEmpty()) {
-            judge(recorded, unjudged, current);
+        if (!unjudged.isEmpty() && !judge(recorded, unjudged, current)) {
+            return Optional.empty();
         }
         return Optional.of(current.lackingAmong(changes));
     }
@@ -69,11 +76,15 @@ public class InstalledBuild {
         return current;
     }
 
-    private void judge(String recorded, List<String> unjudged, Reading current) {
+    private boolean judge(String recorded, List<String> unjudged, Reading current) {
         try {
-            git.commitAt(checkout, recorded).ifPresent(build -> current.remember(unjudged, lackingBeyond(build, unjudged)));
+            Optional<String> build = git.commitAt(checkout, recorded);
+            build.ifPresentOrElse(commit -> current.remember(unjudged, lackingBeyond(commit, unjudged)),
+                    () -> LOG.warn("The checkout {} does not know the installed build {}.", checkout, recorded));
+            return build.isPresent();
         } catch (ProgramFailure unreadable) {
-            return;
+            LOG.warn("Could not judge the installed build {}: {}", recorded, unreadable.getMessage());
+            return false;
         }
     }
 

@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.application.update;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.util.FileSystemUtils;
 
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
@@ -200,7 +202,7 @@ class UpdateWorthTest {
     }
 
     @Test
-    void keepsWhatWasJudgedWhenGitFailsOnALaterChange() throws IOException {
+    void holdsBackWhatWasJudgedAndShowsNoLineWhenGitFailsOnALaterChange() throws IOException {
         listed(BUOY, StepKind.LOOK, "looks", "See the buoy shine in the harbour.");
         install(lantern);
         assertThat(home.fleetSnapshot().snapshot().waiting().mergedDeliveries()).isEmpty();
@@ -209,8 +211,42 @@ class UpdateWorthTest {
 
         FleetSnapshot fleet = home.fleetSnapshot().snapshot();
 
-        assertThat(fleet.update().titles()).containsExactly("Paint the buoy");
+        assertThat(fleet.update()).isEqualTo(UpdateWorth.nothing());
         assertThat(fleet.waiting().mergedDeliveries()).isEmpty();
+    }
+
+    @Test
+    void ticksOnlyTheShownWordOfABoxWhileTheInstalledBuildCannotBeReadAfterItWasJudged() throws IOException {
+        listed(BUOY, step(StepKind.LOOK, "looks", "See the buoy shine in the harbour."),
+                step(StepKind.WORD, "server", "Make the folder for the tide files on the test server."));
+        install(lantern);
+        assertThat(home.fleetSnapshot().snapshot().waiting().mergedDeliveries()).hasSize(1);
+        FileSystemUtils.deleteRecursively(home.checkout());
+
+        home.stepsAfterLanding().closeEveryOpenStep(BUOY, "Done", Actor.CAPTAIN);
+
+        assertThat(home.stepsAfterLanding().open()).extracting(open -> open.written().kind()).containsExactly(StepKind.LOOK);
+    }
+
+    @Test
+    void refusesTheTickOfATicketBoxWhileNothingWasJudgedAndTheInstalledBuildCannotBeRead() throws IOException {
+        aTicketOfTwoBellsWhoseLookIsNotInstalled();
+        FileSystemUtils.deleteRecursively(home.checkout());
+
+        assertThatThrownBy(() -> home.stepsAfterLanding().closeEveryOpenStepOfTheTicket(WorkKey.parse("EDI-12"), "Done", Actor.CAPTAIN))
+                .isInstanceOf(Refusal.class).hasMessageContaining("cannot be read");
+        assertThat(home.stepsAfterLanding().open()).hasSize(2);
+    }
+
+    @Test
+    void ticksABoxOfAnotherProjectWhileTheInstalledBuildCannotBeRead() throws IOException {
+        listed(GARDEN, StepKind.LOOK, "looks", "See the garden bloom.");
+        install(lantern);
+        FileSystemUtils.deleteRecursively(home.checkout());
+
+        home.stepsAfterLanding().closeEveryOpenStep(GARDEN, "Done", Actor.CAPTAIN);
+
+        assertThat(home.stepsAfterLanding().open()).isEmpty();
     }
 
     @Test

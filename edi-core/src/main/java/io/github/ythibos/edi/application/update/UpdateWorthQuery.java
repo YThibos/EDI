@@ -38,6 +38,11 @@ public class UpdateWorthQuery {
         update();
     }
 
+    public boolean canJudgeWhatTheInstalledBuildHoldsOf(Collection<TaskId> taskIds) {
+        List<Landed> changes = changesOf(taskIds);
+        return changes.isEmpty() || !installed.isRecorded() || installed.lacking(commitsOf(changes)).isPresent();
+    }
+
     public UpdateWorth lackingOf(Collection<TaskId> taskIds) {
         return lackingAmong(changesOf(taskIds));
     }
