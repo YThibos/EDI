@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 final class FixedVariables {
@@ -15,16 +16,17 @@ final class FixedVariables {
     private static final FixedVariables NONE = new FixedVariables(Map.of());
     private static final Set<String> PROGRAMS_THAT_LEAVE_VARIABLES_ALONE = Set.of("mkdir", "touch", "truncate", "cp", "mv", "rm", "rmdir", "ln", "cat",
             "echo", "tee", "ls", "sed", "perl", "grep", "git", "chmod", "install", "rsync", "tar", "head", "tail", "wc", "sort", "find", "dd", "diff",
-            "stat", "realpath", "dirname", "basename", "cd", "pwd", "true", "false", "mvn", "mvnw", "npm", "node", "java", "make");
+            "stat", "realpath", "dirname", "basename", "cd", "pwd", "true", "false", "test", "[", "mvn", "mvnw", "npm", "node", "java", "make");
     private static final Set<String> NAMES_THE_SHELL_SETS = Set.of("cdpath", "mailpath", "seconds", "lines", "path", "random", "manpath", "username",
             "parameters", "optind", "nullcmd", "readnullcmd", "ifs", "optarg", "prompt", "prompt2", "prompt3", "prompt4", "ps1", "ps2", "ps3", "ps4",
             "rprompt", "rprompt2", "rps1", "rps2", "sprompt", "funcnest", "uid", "euid", "gid", "egid", "ppid", "fignore", "term", "home", "fpath",
             "module_path", "ttyidle", "lineno", "savehist", "_", "psvar", "shlvl", "lang", "argv", "argc", "status", "pipestatus", "wordchars", "watch",
             "columns", "keyboard_hack", "try_block_error", "try_block_interrupt", "reply", "mapfile", "match", "mbegin", "mend", "pwd", "oldpwd",
-            "dirstack", "groups", "hostname", "hosttype", "machtype", "opterr", "ostype", "srandom", "epochrealtime", "epochseconds", "comp_wordbreaks");
+            "dirstack", "funcname", "shellopts", "groups", "hostname", "hosttype", "machtype", "opterr", "ostype", "srandom", "epochrealtime", "epochseconds", "comp_wordbreaks");
     private static final Set<String> PREFIXES_THE_SHELL_SETS = Set.of("bash", "zsh", "lc_", "hist");
     private static final Set<String> SPLITTING_VARIABLE = Set.of("IFS");
-    private static final String HOME_DIRECTORY = "~";
+    private static final Set<String> ARITHMETIC_COMPARISONS = Set.of("-eq", "-ne", "-lt", "-le", "-gt", "-ge");
+    private static final Pattern PLAIN_ASSIGNMENT = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./+,:@%=-]+");
 
     private final Map<String, String> values;
 
@@ -47,33 +49,35 @@ final class FixedVariables {
     }
 
     private static boolean isPlain(ShellCommand command) {
-        return runsAProgramThatLeavesVariablesAlone(command) && command.assignments().stream().allMatch(ShellWord::isLiteral)
-                && command.arguments().stream().allMatch(ShellWord::readsOnlyVariables)
+        return runsAProgramThatLeavesVariablesAlone(command) && command.assignments().stream().allMatch(FixedVariables::isAPlainAssignment)
+                && command.arguments().stream().allMatch(ShellWord::readsOnlyVariables) && !comparesAsNumbers(command)
                 && VariableChanges.madeBy(command, SPLITTING_VARIABLE).isEmpty();
     }
 
     private static boolean runsAProgramThatLeavesVariablesAlone(ShellCommand command) {
-        return command.programAsWritten().isEmpty()
+        return command.programAsWritten().isEmpty() || PROGRAMS_THAT_LEAVE_VARIABLES_ALONE.contains(command.programAsWritten())
                 || command.programWord().isLiteral() && PROGRAMS_THAT_LEAVE_VARIABLES_ALONE.contains(command.program());
+    }
+
+    private static boolean comparesAsNumbers(ShellCommand command) {
+        return command.argumentTexts().stream().anyMatch(ARITHMETIC_COMPARISONS::contains);
+    }
+
+    private static boolean isAPlainAssignment(ShellWord assignment) {
+        return PLAIN_ASSIGNMENT.matcher(assignment.text()).matches() && assignment.text().equals(assignment.pattern());
     }
 
     private static Map<String, String> assignedBy(List<ShellWord> leadingAssignments) {
         Map<String, String> assigned = new LinkedHashMap<>();
         for (ShellWord assignment : leadingAssignments) {
             String name = CommandWrappers.assignedVariable(assignment.text()).orElseThrow();
-            if (isAPlainLiteralAssignment(assignment, name)) {
+            if (isAPlainAssignment(assignment)) {
                 assigned.put(name, assignment.text().substring(name.length() + 1));
             } else {
                 assigned.remove(name);
             }
         }
         return assigned;
-    }
-
-    private static boolean isAPlainLiteralAssignment(ShellWord assignment, String name) {
-        String value = assignment.text().substring(Math.min(assignment.text().length(), name.length() + 1));
-        return assignment.isLiteral() && assignment.text().startsWith(name + "=") && assignment.text().equals(assignment.pattern())
-                && !value.isEmpty() && value.chars().noneMatch(Character::isWhitespace) && !value.startsWith(HOME_DIRECTORY);
     }
 
     private static List<ShellCommand> commandsAfterTheLeadingAssignments(ShellScript.Parsed script) {

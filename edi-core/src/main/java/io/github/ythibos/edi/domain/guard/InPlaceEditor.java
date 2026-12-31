@@ -54,7 +54,7 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
 
     private Optional<Option> optionAt(List<ShellWord> words, int at) {
         String text = words.get(at).text();
-        if (!words.get(at).isLiteral() || text.chars().anyMatch(Character::isWhitespace) || text.equals(OPTIONS_END)) {
+        if (!words.get(at).isLiteral() || text.chars().anyMatch(Character::isWhitespace) || text.equals(OPTIONS_END) || text.equals(SHORT_OPTION)) {
             return Optional.empty();
         }
         return text.startsWith(LONG_OPTION) ? longOptionAt(words, at) : shortOptionAt(words, at);
@@ -95,13 +95,12 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
     }
 
     private static Optional<List<String>> operandsAfterTheOptions(List<ShellWord> operands, boolean programGiven) {
-        if (operands.stream().anyMatch(operand -> operand.text().startsWith(SHORT_OPTION) || operand.startsWithAnOpenExpansion())) {
+        if (!programGiven && !operands.isEmpty() && operands.getFirst().mayBecomeSeveralWords()) {
             return Optional.empty();
         }
-        if (programGiven || operands.isEmpty()) {
-            return Optional.of(textsOf(operands));
-        }
-        return operands.getFirst().mayBecomeSeveralWords() ? Optional.empty() : Optional.of(textsOf(operands.subList(1, operands.size())));
+        List<ShellWord> files = programGiven || operands.isEmpty() ? operands : operands.subList(1, operands.size());
+        boolean plain = files.stream().noneMatch(file -> file.text().startsWith(SHORT_OPTION) || file.startsWithAnOpenExpansion());
+        return plain ? Optional.of(textsOf(files)) : Optional.empty();
     }
 
     private static boolean isAShortCluster(String argument) {
@@ -119,7 +118,7 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
                 return new Cluster(false, Optional.of(cluster.substring(letter + 1)), false);
             }
             if (lettersTakingTheRest.indexOf(option) >= 0) {
-                return new Cluster(false, Optional.empty(), true);
+                return new Cluster(false, Optional.empty(), letter + 1 == cluster.length());
             }
             letter += 1 + optionalValueLength(option, cluster.substring(letter + 1));
         }

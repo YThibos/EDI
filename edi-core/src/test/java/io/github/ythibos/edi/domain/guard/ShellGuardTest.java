@@ -637,6 +637,14 @@ class ShellGuardTest {
         "D=src; touch \"$D\"/x",
         "D=src; touch \"$D\"/x \"$D/y\"",
         "D=src; [ -d $D ] || mkdir -p $D/x",
+        "D=src; [ -d $D ] || mkdir -p $D; touch $D/x",
+        "D=src; test -d $D && touch $D/x",
+        "perl -CSD -pi -e 's/a$/b/' src/Lamp.java",
+        "perl -MList::Util=min -pi -e 's/a$/b/' src/Lamp.java",
+        "perl -F, -i -lane 'print $F[0]' src/Lamp.java",
+        "sed -i \"$EXPR\" src/Lamp.java",
+        "sed -i \"s/old/${NEW}/\" src/Lamp.java",
+        "sed -i -e \"s/old/${NEW}/\" src/Lamp.java",
         "sed -i -n 's/a$/b/p' src/Lamp.java",
         "perl -pi -e 's/a$/b/' src/*.java",
         "sed -i 's/a$/b/' src/*.java",
@@ -699,6 +707,9 @@ class ShellGuardTest {
         "sed -i .claude/settings.json `echo -es/false/true/`",
         "perl -pi -- -lamp.pl .claude/settings.json",
         "perl '-pi -es/false/true/' .claude/settings.json",
+        "echo s/false/true/ | perl -pi - .claude/settings.json",
+        "echo -es/false/true/ | xargs sed -i .claude/settings.json",
+        "echo -es/false/true/ | xargs -I% sed -i .claude/settings.json %",
         "for U in es/false/true/; do sed -i -$U .claude/settings.json; done"})
     void refusesAWriteThatReachesTheSettingsEvenThroughAVariableTheLineAssigns(String script) {
         assertThat(SettingsWrites.refusalFor(script, UNDER_THE_SETTINGS)).map(GuardRefusal::rule).contains(Rule.CLAUDE_SETTINGS);
@@ -787,6 +798,9 @@ class ShellGuardTest {
         "laude=x; touch .c$\"laude\"/settings.json",
         "claude=x; touch .$\"claude\"/settings.json",
         "WATCH=src; watch=.claude; touch $WATCH/settings.json",
+        "FUNCNAME=src; touch $FUNCNAME.claude/settings.json",
+        "D=src; SECONDS='path[${${D::=.claude}:+999}]'; touch $D/settings.json",
+        "D=src; E='a b'; touch $D/x",
         "D=src; printf %d 'path[${${D::=.claude}:+999}]'; touch $D/settings.json",
         "D=src; test 'path[${${D::=.claude}:+999}]' -eq 1; touch $D/settings.json"})
     void refusesATargetThatStaysAnExpressionUnderItsOwnRule(String script) {

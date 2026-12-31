@@ -14,6 +14,7 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
     static final ShellWord NONE = new ShellWord("", "", List.of(), Redirection.NONE, false, false, false);
 
     private static final String OPEN_EXPANSIONS = "$*?[{(";
+    private static final String PARAMETER_OPENING = "${";
     private static final String OPEN_GLOBS = "*?[{(";
     private static final String ARITHMETIC = "$((";
     private static final String REPLACEMENT_MARK = "{}";
@@ -110,6 +111,8 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
         for (int at = 0; at < pattern.length(); at++) {
             if (pattern.charAt(at) == ESCAPE) {
                 at++;
+            } else if (pattern.startsWith(PARAMETER_OPENING, at)) {
+                at = Math.max(at, pattern.indexOf('}', at));
             } else if (OPEN_GLOBS.indexOf(pattern.charAt(at)) >= 0) {
                 return true;
             }
