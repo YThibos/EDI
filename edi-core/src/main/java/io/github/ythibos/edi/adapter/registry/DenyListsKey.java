@@ -14,7 +14,7 @@ final class DenyListsKey {
 
     static void requireSpeltRightIn(JsonNode project) {
         project.propertyNames().stream().filter(DenyListsKey::isANearMiss).findFirst().ifPresent(key -> {
-            throw new IllegalArgumentException(project.path("name").asString() + " names " + key + ", which I do not read; write " + KEY
+            throw new IllegalArgumentException(project.path("name").asString() + " names " + key + ", which is no key of a registry entry; write " + KEY
                     + " instead, so its pushes are checked against those lists.");
         });
     }

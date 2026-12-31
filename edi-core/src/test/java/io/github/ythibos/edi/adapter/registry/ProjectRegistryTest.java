@@ -296,7 +296,7 @@ class ProjectRegistryTest {
     @ValueSource(strings = {"denylists", "denyList", "DenyLists", "deny-lists", "deny_list", "DENY_LISTS"})
     void refusesANearMissOfTheDenyListsKeyNamingTheKeyToWrite(String key) throws IOException {
         register("projects:\n  - name: service\n    validation: edi\n  - name: tool\n    validation: edi\n    " + key + ": [crew]\n");
-        String naming = "tool names " + key + ", which I do not read; write denyLists instead, so its pushes are checked against those lists.";
+        String naming = "tool names " + key + ", which is no key of a registry entry; write denyLists instead, so its pushes are checked against those lists.";
 
         assertThatThrownBy(() -> registry().entries()).isInstanceOf(UnreadableRegistry.class).hasMessageContaining(naming);
         assertThatThrownBy(() -> registry().entryOf(new ProjectName("tool"))).isInstanceOf(UnreadableRegistry.class).hasMessageContaining(naming);
