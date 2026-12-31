@@ -29,7 +29,7 @@ import io.github.ythibos.edi.domain.presence.CalendarEntry;
 import io.github.ythibos.edi.domain.presence.CaptainNotice;
 
 @Tag("adapter")
-@ReadingTheRealOutlookCalendar
+@KeepingTheCoresOwnOutlookCalendar
 @SpringBootTest(webEnvironment = WebEnvironment.NONE)
 @DirtiesContext(classMode = ClassMode.AFTER_CLASS)
 class TheCoreFindsPowerShellFromAPathWithoutWindowsFoldersTest {
@@ -60,6 +60,7 @@ class TheCoreFindsPowerShellFromAPathWithoutWindowsFoldersTest {
         properties.add("edi.home", () -> home.toString());
         properties.add("edi.workers.directory", () -> home.resolve("workers").toString());
         properties.add("edi.workers.socket", () -> "edi-test-" + UUID.randomUUID());
+        properties.add("edi.supervision.round", () -> "PT1H");
         properties.add("edi.console.windows-directory", () -> windowsDrive.toString());
         properties.add("PATH", () -> String.join(File.pathSeparator, "/usr/bin", "/bin", toolsOnThePath.toString()));
     }

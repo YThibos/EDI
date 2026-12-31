@@ -3,6 +3,7 @@ package io.github.ythibos.edi.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -106,6 +107,7 @@ class ApiTest {
     @BeforeAll
     static void prepareTheHome() throws IOException {
         Files.createDirectories(home.resolve("config"));
+        Files.createDirectories(home.resolve("windows-drive"));
         Files.writeString(home.resolve("config/projects.yaml"), Intakes.REGISTRY);
         Files.writeString(home.resolve("config/dispatch-rules.json"), ExampleHome.file("config/dispatch-rules.json"));
         Files.writeString(home.resolve("config/machine.yaml"), "workers:\n  models:\n    - id: claude-opus-5-5\n    - id: claude-sonnet-5-5\n"
@@ -123,6 +125,8 @@ class ApiTest {
         properties.add("edi.checkout", () -> home.resolve("checkout").toString());
         properties.add("edi.workers.socket", () -> "edi-test-" + UUID.randomUUID());
         properties.add("edi.supervision.round", () -> "PT1H");
+        properties.add("edi.console.windows-directory", () -> home.resolve("windows-drive").toString());
+        properties.add("PATH", () -> String.join(File.pathSeparator, "/usr/bin", "/bin"));
         properties.add("edi.workers.claude-home", () -> home.resolve("claude-home").toString());
     }
 
@@ -1210,6 +1214,22 @@ class ApiTest {
         assertThat(windows.statusCode()).isEqualTo(200);
         assertThat(windows.body()).isEmpty();
         assertRefusal(toAWorker, 403, "edi health runs under the EDI home's own token, in the captain's terminal or the primary session.");
+    }
+
+    @Test
+    void headsTheSitrepWithTheSettingThatWouldLetTheCoreFindWindowsPowerShellWhenNotificationsAreOnAndNoProgramIsFound() throws Exception {
+        Path profile = home.resolve("config/machine.yaml");
+        String written = Files.readString(profile);
+        Files.writeString(profile, written + "notify:\n  windowsToast: true\n");
+        try {
+            HttpResponse<String> sitrep = get("/api/report", TEXT);
+
+            assertThat(sitrep.statusCode()).isEqualTo(200);
+            assertThat(sitrep.body()).startsWith("Windows: powershell.exe is neither on the PATH nor at").contains("windows.powershell");
+        } finally {
+            Files.writeString(profile, written);
+        }
+        assertThat(get("/api/report", TEXT).body()).doesNotContain("Windows:");
     }
 
     @Test
