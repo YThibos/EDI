@@ -28,6 +28,7 @@ import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.publish.AddedLine;
 import io.github.ythibos.edi.domain.publish.OutgoingChanges;
 import io.github.ythibos.edi.domain.publish.OutgoingCommit;
+import io.github.ythibos.edi.domain.publish.OutgoingSubject;
 import io.github.ythibos.edi.domain.publish.RevisionRange;
 import io.github.ythibos.edi.domain.validation.NewCommit;
 
@@ -312,11 +313,18 @@ public class Git {
                 .toList());
     }
 
+    public List<OutgoingSubject> outgoingSubjects(Path repository, RevisionRange outgoing) {
+        return commitsLogged(repository, commandOver(outgoing, "log", "--reverse", "--format=%H%x00%s")).stream()
+                .map(commit -> new OutgoingSubject(commit.id(), commit.subject()))
+                .toList();
+    }
+
     private List<String> commitIds(Path repository, RevisionRange outgoing) {
-        List<String> arguments = new ArrayList<>(List.of("rev-list", "--reverse", "--no-merges"));
-        arguments.addAll(outgoing.revisions());
-        arguments.add("--");
-        return git(repository, arguments.toArray(String[]::new)).lines().toList();
+        return git(repository, commandOver(outgoing, "rev-list", "--reverse", "--no-merges")).lines().toList();
+    }
+
+    private static String[] commandOver(RevisionRange outgoing, String... leading) {
+        return Stream.of(Stream.of(leading), outgoing.revisions().stream(), Stream.of("--")).flatMap(arguments -> arguments).toArray(String[]::new);
     }
 
     private OutgoingCommit commit(Path repository, String id) {

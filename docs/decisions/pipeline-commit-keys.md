@@ -12,6 +12,7 @@ EDI's own validation commits nothing and writes the request's title itself ([val
 
 Only the task's worker commits on its branch: a finding a validation raises is fixed by the worker with a commit on top, never by a fix agent of the pipeline ([validation-fix-loop](validation-fix-loop.md)).
 The copy's `commit-msg` hook refuses a commit whose subject does not start with the task's work key ([isolated-copies](isolated-copies.md)), so every subject on the branch is keyed exactly once.
+The same hook, and the publish check at every push, refuse a subject longer than 200 characters, so a report is never a subject, whoever commits ([publish-guard](publish-guard.md)).
 The Publish stage titles the request with the work key and the task's title (`DraftProposal.titleOf`), and checks that the title is one line that starts with the key before it posts it ([validation-publish](validation-publish.md)).
 The pipeline intent carries the captain's intent, the spec and the craftsmanship rules, and no section about commit subjects, since no agent of the pipeline writes one (`PipelineIntent.of`).
 
@@ -42,3 +43,4 @@ When an agent other than the worker commits on a task's branch, or when a delive
 - 27/10/2026: on PR 46 two fix commits were titled `EDI-49 EDI-49 ...`, because the fix agent began its summary with the key; the captain chose to keep the fix inside EDI, with no change to no-mistakes and no wrapper around its agent, so the intent now says a summary never starts with a work key and the remaining gap waits for EDI's own pipeline (EDI-50, EDI-105).
 - 07/12/2026: a project whose validation is EDI's gets no commit keys, since no-mistakes commits nothing there ([validations](validations.md), EDI-149).
 - 29/12/2026: no-mistakes was removed, so EDI writes no commit keys into any configuration and the intent drops its Commits section; the worker's keyed commits and the title EDI composes are the only writers left (EDI-350).
+- 31/12/2026: the pipeline's fix agent had committed whole reports as subjects, and its fix-message template went with no-mistakes, so no template needs a change and the hook and the publish check refuse a subject over 200 characters instead (EDI-478).
