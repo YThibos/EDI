@@ -17,6 +17,7 @@ final class ShellParser {
     private static final String HEREDOC_ESCAPES = "\\$`\n";
     private static final String EXTENDED_GLOB_OPENERS = "?*+@!";
     private static final char LOCALE_STRING_MARK = '#';
+    private static final char UNREADABLE_PARAMETER_MARK = '*';
     private static final String QUOTES = "'\"";
     private static final String QUOTING_CHARACTERS = QUOTES + "\\";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
@@ -399,7 +400,11 @@ final class ShellParser {
     private void readParameter(WrittenWord written) {
         int closing = text.indexOf('}', position);
         int stop = closing < 0 ? text.length() : closing + 1;
-        text.substring(position, stop).chars().forEach(character -> written.open((char) character));
+        String parameter = text.substring(position, stop);
+        parameter.chars().forEach(character -> written.open((char) character));
+        if (parameter.chars().anyMatch(character -> QUOTING_CHARACTERS.indexOf(character) >= 0 || character == '`')) {
+            written.open(UNREADABLE_PARAMETER_MARK);
+        }
         position = stop;
     }
 

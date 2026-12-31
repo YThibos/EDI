@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -26,10 +27,10 @@ final class FixedVariables {
     private static final Set<String> PREFIXES_THE_SHELL_SETS = Set.of("bash", "zsh", "lc_", "hist");
     private static final Set<String> TESTS = Set.of("test", "[");
     private static final String EXPANSION = "$";
-    private static final Set<String> COMPARISONS = Set.of("]", "=", "==", "!=");
+    private static final Set<String> OPERATORS_THAT_EVALUATE = Set.of("-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-t", "-v", "-R");
+    private static final Pattern OUTSIDE_AN_OPERATOR = Pattern.compile("[^A-Za-z0-9_${}-]");
     private static final Pattern EVALUATED_SYNTAX = Pattern.compile("[$`\\[(=]|\\+\\+|--");
-    private static final Pattern ARITHMETIC_SYNTAX = Pattern.compile("[\\[{(`]|=|\\+\\+|--");
-    private static final Pattern PLAIN_READ = Pattern.compile("\\$([A-Za-z_][A-Za-z0-9_]*|\\{[A-Za-z_][A-Za-z0-9_]*})");
+    private static final Pattern PLAIN_READ = Pattern.compile("\\$(?:([A-Za-z_][A-Za-z0-9_]*)|\\{([A-Za-z_][A-Za-z0-9_]*)})");
     private static final Set<String> SPLITTING_VARIABLE = Set.of("IFS");
     private static final Pattern PLAIN_ASSIGNMENT = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./+,:@%-]+");
 
@@ -83,19 +84,34 @@ final class FixedVariables {
     }
 
     private static boolean comparesSafely(List<ShellCommand> commands) {
-        return commands.stream().filter(FixedVariables::isATest).allMatch(FixedVariables::comparesPlainWords);
+        Map<String, Set<String>> valuesByName = valuesAssignedIn(commands);
+        return commands.stream().filter(FixedVariables::isATest).allMatch(test -> comparesNothingAsNumbers(test, valuesByName));
     }
 
     private static boolean isATest(ShellCommand command) {
         return TESTS.contains(command.programAsWritten());
     }
 
-    private static boolean comparesPlainWords(ShellCommand command) {
-        return command.arguments().stream().map(ShellWord::text).allMatch(FixedVariables::isAPlainOperand);
+    private static Map<String, Set<String>> valuesAssignedIn(List<ShellCommand> commands) {
+        return commands.stream().flatMap(command -> command.assignments().stream())
+                .collect(Collectors.groupingBy(assignment -> CommandWrappers.assignedVariable(assignment.text()).orElseThrow(),
+                        Collectors.mapping(FixedVariables::valueOf, Collectors.toSet())));
     }
 
-    private static boolean isAPlainOperand(String text) {
-        return COMPARISONS.contains(text) || PLAIN_READ.matcher(text).matches() || !text.contains(EXPANSION) && !ARITHMETIC_SYNTAX.matcher(text).find();
+    private static boolean comparesNothingAsNumbers(ShellCommand test, Map<String, Set<String>> valuesByName) {
+        return test.arguments().stream().map(ShellWord::text).noneMatch(word -> mayBeAnOperatorThatEvaluates(word, valuesByName));
+    }
+
+    private static boolean mayBeAnOperatorThatEvaluates(String word, Map<String, Set<String>> valuesByName) {
+        if (!word.contains(EXPANSION)) {
+            return OPERATORS_THAT_EVALUATE.contains(word);
+        }
+        Matcher read = PLAIN_READ.matcher(word);
+        if (read.matches()) {
+            String name = read.group(1) != null ? read.group(1) : read.group(2);
+            return valuesByName.getOrDefault(name, Set.of()).stream().anyMatch(OPERATORS_THAT_EVALUATE::contains);
+        }
+        return !OUTSIDE_AN_OPERATOR.matcher(word).find();
     }
 
     private static Map<String, String> assignedBy(List<ShellWord> leadingAssignments) {
