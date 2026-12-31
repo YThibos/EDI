@@ -39,18 +39,12 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
     List<String> filesEditedIn(List<ShellWord> words) {
         List<ShellWord> operands = words.stream().filter(word -> !word.text().startsWith(SHORT_OPTION)).toList();
         List<ShellWord> programs = programsAmong(words, operands);
-        if (namesAnOptionItDoesNotKnow(words) || programs.stream().anyMatch(ShellWord::mayBecomeSeveralWords)) {
+        if (namesAnOptionItDoesNotKnow(words) || holdsAnOptionTheShellFillsIn(words) || programs.stream().anyMatch(ShellWord::mayBecomeSeveralWords)) {
             return textsOf(operands);
         }
         List<ShellWord> files = new ArrayList<>(operands);
         programs.forEach(files::remove);
         return textsOf(files);
-    }
-
-    private boolean namesAnOptionItDoesNotKnow(List<ShellWord> words) {
-        return textsOf(words).stream().takeWhile(argument -> !argument.equals(OPTIONS_END)).filter(argument -> argument.startsWith(LONG_OPTION))
-                .map(argument -> argument.split(VALUE_JOINED, 2)[0])
-                .anyMatch(name -> !optionsGivingTheProgram.contains(name) && !otherLongOptions.contains(name));
     }
 
     private List<ShellWord> programsAmong(List<ShellWord> words, List<ShellWord> operands) {
@@ -64,10 +58,6 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
             }
         }
         return given || operands.isEmpty() ? asOperands : List.of(operands.getFirst());
-    }
-
-    private static List<String> textsOf(List<ShellWord> words) {
-        return words.stream().map(ShellWord::text).toList();
     }
 
     private Optional<String> programGivenBy(String argument) {
@@ -107,6 +97,20 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
         }
         Matcher taken = value.matcher(rest);
         return taken.lookingAt() ? taken.end() : 0;
+    }
+
+    private boolean namesAnOptionItDoesNotKnow(List<ShellWord> words) {
+        return textsOf(words).stream().takeWhile(argument -> !argument.equals(OPTIONS_END)).filter(argument -> argument.startsWith(LONG_OPTION))
+                .map(argument -> argument.split(VALUE_JOINED, 2)[0])
+                .anyMatch(name -> !optionsGivingTheProgram.contains(name) && !otherLongOptions.contains(name));
+    }
+
+    private static boolean holdsAnOptionTheShellFillsIn(List<ShellWord> words) {
+        return words.stream().filter(word -> word.text().startsWith(SHORT_OPTION)).anyMatch(ShellWord::isFilledInByTheShell);
+    }
+
+    private static List<String> textsOf(List<ShellWord> words) {
+        return words.stream().map(ShellWord::text).toList();
     }
 
     private record Cluster(boolean editsInPlace, Optional<String> program) {

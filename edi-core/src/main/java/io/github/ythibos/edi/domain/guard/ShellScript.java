@@ -14,10 +14,10 @@ public final class ShellScript {
 
     static Parsed parsed(String script) {
         ShellParser.Parsed simple = ShellParser.parsedIn(script, 0);
-        return new Parsed(commandsOf(simple.commands(), 0), simple.leadingAssignments());
+        return new Parsed(commandsOf(simple.commands(), 0), simple.leadingAssignments(), simple.expandsInAHereDocument());
     }
 
-    record Parsed(List<ShellCommand> commands, List<ShellWord> leadingAssignments) {
+    record Parsed(List<ShellCommand> commands, List<ShellWord> leadingAssignments, boolean expandsInAHereDocument) {
     }
 
     static List<ShellCommand> commandsIn(String script, int nesting) {

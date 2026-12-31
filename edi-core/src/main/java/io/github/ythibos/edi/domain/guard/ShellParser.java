@@ -35,6 +35,7 @@ final class ShellParser {
     private int position;
     private int openSubshells;
     private boolean inTheLeadingAssignments = true;
+    private boolean expandsInAHereDocument;
     private final List<ShellWord> leadingAssignments = new ArrayList<>();
     private boolean closed;
     private final List<HereDocuments.HereDocument> hereDocuments = new ArrayList<>();
@@ -57,7 +58,7 @@ final class ShellParser {
     static Parsed parsedIn(String text, int nesting) {
         ShellParser parser = new ShellParser(text, 0, nesting, false);
         parser.parse();
-        return new Parsed(parser.commands, parser.leadingAssignments);
+        return new Parsed(parser.commands, parser.leadingAssignments, parser.expandsInAHereDocument);
     }
 
     static HereDocuments hereDocumentsIn(String text) {
@@ -200,6 +201,7 @@ final class ShellParser {
             readExpandedPart(written, substitutions, HEREDOC_ESCAPES);
         }
         position = Math.min(position + 1, text.length());
+        expandsInAHereDocument |= written.text().indexOf('$') >= 0 || written.text().indexOf('`') >= 0;
         if (!substitutions.isEmpty()) {
             commands.add(List.of(new WrittenWord().word(substitutions, Redirection.NONE)));
         }
@@ -244,15 +246,6 @@ final class ShellParser {
         written.quoteBesideAName(quotesATokenBesideAName(start));
     }
 
-    private boolean quotesATokenBesideAName(int start) {
-        boolean quotes = QUOTING_CHARACTERS.indexOf(text.charAt(start)) >= 0 || text.charAt(start) == '$' && start + 1 < text.length() && text.charAt(start + 1) == '\'';
-        return quotes && (start > 0 && isANameCharacter(text.charAt(start - 1)) || position < text.length() && isANameCharacter(text.charAt(position)));
-    }
-
-    private static boolean isANameCharacter(char character) {
-        return Character.isLetterOrDigit(character) || character == '_';
-    }
-
     private void readWordPartAt(WrittenWord written, List<ShellCommand> substitutions) {
         char character = current();
         written.splitWhen(startsAnUnquotedExpansion(character));
@@ -280,6 +273,15 @@ final class ShellParser {
             written.open(character);
             position++;
         }
+    }
+
+    private boolean quotesATokenBesideAName(int start) {
+        boolean quotes = QUOTING_CHARACTERS.indexOf(text.charAt(start)) >= 0 || text.charAt(start) == '$' && start + 1 < text.length() && text.charAt(start + 1) == '\'';
+        return quotes && (start > 0 && joinsAName(text.charAt(start - 1)) || position < text.length() && joinsAName(text.charAt(position)));
+    }
+
+    private static boolean joinsAName(char character) {
+        return Character.isLetterOrDigit(character) || character == '_' || QUOTING_CHARACTERS.indexOf(character) >= 0;
     }
 
     private boolean startsAnUnquotedExpansion(char character) {
@@ -482,7 +484,7 @@ final class ShellParser {
         return at < text.length() ? text.charAt(at) : '\0';
     }
 
-    record Parsed(List<List<ShellWord>> commands, List<ShellWord> leadingAssignments) {
+    record Parsed(List<List<ShellWord>> commands, List<ShellWord> leadingAssignments, boolean expandsInAHereDocument) {
     }
 
     private record Heredoc(String delimiter, boolean expanded) {

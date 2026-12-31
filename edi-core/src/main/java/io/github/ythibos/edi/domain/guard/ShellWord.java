@@ -2,6 +2,8 @@ package io.github.ythibos.edi.domain.guard;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -37,6 +39,10 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
     }
 
     private boolean holdsAnOpenExpansion(boolean besidesTheReplacementMark) {
+        return holdsAnOpenExpansionIn(pattern, besidesTheReplacementMark);
+    }
+
+    private static boolean holdsAnOpenExpansionIn(String pattern, boolean besidesTheReplacementMark) {
         for (int at = 0; at < pattern.length(); at++) {
             char character = pattern.charAt(at);
             if (character == ESCAPE || besidesTheReplacementMark && pattern.startsWith(REPLACEMENT_MARK, at)) {
@@ -49,7 +55,7 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
     }
 
     ShellWord readingVariables(Map<String, String> values) {
-        String read = patternWithVariablesRead(values);
+        String read = patternWithVariablesRead(name -> Optional.ofNullable(values.get(name)));
         if (quotedBesideAName || read.equals(pattern)) {
             return this;
         }
@@ -57,7 +63,12 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
         return readWord.isFilledInByTheShell() ? readWord : readWord.notSplitByTheShell();
     }
 
-    private String patternWithVariablesRead(Map<String, String> values) {
+    boolean readsOnlyVariables() {
+        String left = patternWithVariablesRead(_ -> Optional.of(""));
+        return !isSubstituted() && !ansiCQuoted && !text.contains(ARITHMETIC) && !holdsAnOpenExpansionIn(left, false);
+    }
+
+    private String patternWithVariablesRead(Function<String, Optional<String>> values) {
         StringBuilder read = new StringBuilder();
         int at = 0;
         while (at < pattern.length()) {
@@ -65,8 +76,8 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
             if (pattern.charAt(at) == ESCAPE && at + 1 < pattern.length()) {
                 read.append(pattern, at, at + 2);
                 at += 2;
-            } else if (variable.lookingAt() && values.containsKey(nameRead(variable)) && endsBeforeAPlainCharacter(variable.end())) {
-                read.append(values.get(nameRead(variable)));
+            } else if (variable.lookingAt() && values.apply(nameRead(variable)).isPresent() && endsBeforeAPlainCharacter(variable.end())) {
+                read.append(values.apply(nameRead(variable)).get());
                 at = variable.end();
             } else {
                 read.append(pattern.charAt(at++));
