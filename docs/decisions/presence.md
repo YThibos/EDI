@@ -12,7 +12,7 @@ A decision the primary raises wakes nobody ([wakes-and-turn-end](wakes-and-turn-
 ## Decision
 
 One `presence` row holds the mode (present, quiet or away), since when, its cause (captain, silence or meeting), away's mandate and worker cap, and a demo's end (`Presence`).
-`ChangePresence` sets it for `edi presence present|quiet|away --mandate|demo [off]`, the `quiet`, `present`, `afk` and `demo` skills and the console's buttons, and returns it to present at the captain's typed prompt.
+`ChangePresence` sets it for `edi presence present|quiet|away --mandate|demo [off]`, the `quiet`, `present`, `afk` and `demo` skills and the console's buttons, and returns it to present at the captain's typed prompt; a prompt found to be typed after its hook moves the presence as of its arrival (`FollowThePresence.messageSettledAsTypedAt`, [settling-a-message](settling-a-message.md)).
 Away's mandate must be the captain's own words, the `/afk` words typed in the exchange ([captains-word](captains-word.md)) or the words of the console's Away form, and its worker cap is the number of workers running at that moment; `AwayLimit` holds dispatches at the cap.
 `FollowThePresence` runs every supervision round: it ends a demo whose time is up, and turns present to quiet for a meeting in progress that began after the captain last typed, or after `presence.autoQuietAfter` (15 minutes) without a typed prompt, a rule `PT0S` switches off while meetings still turn it quiet (`PresenceSettings.quietsOnSilence`); nothing but the captain's words sets away.
 `MeetingCalendar` counts an entry as a meeting when it is timed, under four hours, shown busy, accepted, organised or the captain's own, and not matching `presence.calendarIgnore`; the calendar comes from the Windows side ([windows-side](windows-side.md)).
@@ -56,3 +56,4 @@ When the thresholds prove wrong in daily use, the notifications prove too many, 
 - 02/12/2026: the return brief lists the finishing tasks after the running work and gives a changing task its reason, as the other surfaces do (EDI-65).
 - 14/12/2026: the captain is away often and does not read the return brief, so it went, with `unbriefed_absence`; the notifications and the sitrep page carry what happened meanwhile (EDI-385).
 - 31/12/2026: a message from another instance that wants a reply reaches the primary at once in quiet and away, since two instances at work wait on each other and not on the captain (EDI-528).
+- 31/12/2026: a typed prompt is known only after its hook, so it moves the presence as of its arrival and the round's rule is applied at once, and a reply is not spoken into a meeting that began since (EDI-538).

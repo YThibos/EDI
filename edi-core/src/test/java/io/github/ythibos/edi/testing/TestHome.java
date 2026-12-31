@@ -198,6 +198,7 @@ import io.github.ythibos.edi.application.primary.FinishTaskItself;
 import io.github.ythibos.edi.application.primary.OpenTheConsoleOnRequest;
 import io.github.ythibos.edi.application.primary.OpenTheSitrepAtSessionStart;
 import io.github.ythibos.edi.application.primary.PrepareThePrimary;
+import io.github.ythibos.edi.application.primary.MessagesAwaitingTheirSource;
 import io.github.ythibos.edi.application.primary.PrimaryHooks;
 import io.github.ythibos.edi.application.primary.PrimarySessions;
 import io.github.ythibos.edi.application.primary.PrimaryWaitQuery;
@@ -1046,7 +1047,7 @@ public final class TestHome {
     }
 
     public CaptainsWordEvidence captainsWord() {
-        return new CaptainsWordEvidence(captainWords, captainMessages, primarySessions, primarySessions(), tasks, decisions, plans(), events, clock, transaction);
+        return new CaptainsWordEvidence(captainWords, captainMessages, primarySessions, primarySessions(), messagesAwaitingTheirSource(), tasks, decisions, plans(), events, clock, transaction);
     }
 
     public FollowMerges followMerges() {
@@ -1324,8 +1325,12 @@ public final class TestHome {
     }
 
     public PrimaryHooks primaryHooks() {
-        return new PrimaryHooks(primarySessions, primarySessions(), captainMessages, disownedMessages, changePresence(), tasks, processes, wakeStreams(), wakes,
+        return new PrimaryHooks(primarySessions, primarySessions(), captainMessages, disownedMessages, messagesAwaitingTheirSource(), changePresence(), tasks, processes, wakeStreams(), wakes,
                 runtime, firedRules(), undeliveredAnswers(), overtakenDecisions(), recordTheCaptainsLook(), clock, transaction);
+    }
+
+    public MessagesAwaitingTheirSource messagesAwaitingTheirSource() {
+        return new MessagesAwaitingTheirSource(captainMessages, primarySessions, primarySessions(), followThePresence(), runtime, transaction);
     }
 
     public ObservedReplyHearings replyHearings() {

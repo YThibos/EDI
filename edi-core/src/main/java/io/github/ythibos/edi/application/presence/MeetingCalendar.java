@@ -39,6 +39,10 @@ public class MeetingCalendar {
         return readingAt(now).meetingInProgressAt(now, personal.presence().calendarIgnore());
     }
 
+    public Optional<CalendarEntry> latestMeetingKnownToHaveBegunBetween(Instant after, Instant now) {
+        return outlook.isConfigured() ? latest.latestMeetingBegunBetween(after, now, personal.presence().calendarIgnore()) : Optional.empty();
+    }
+
     public Optional<UnreadableCalendar> unreadable() {
         return outlook.isConfigured() ? Optional.ofNullable(latest.unreadable()) : Optional.empty();
     }

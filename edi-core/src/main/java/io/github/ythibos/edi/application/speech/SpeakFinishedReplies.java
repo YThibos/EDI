@@ -1,5 +1,7 @@
 package io.github.ythibos.edi.application.speech;
 
+import java.time.Instant;
+
 import org.springframework.stereotype.Service;
 
 import io.github.ythibos.edi.adapter.home.PersonalConfiguration;
@@ -45,6 +47,12 @@ public class SpeakFinishedReplies {
 
     public void messageArrived(Prompt prompt) {
         if (prompt.isTypedByTheCaptain()) {
+            speech.stop();
+        }
+    }
+
+    public void messageSettledAsTypedAt(Instant typedAt) {
+        if (!hearings.handedAReplyToSpeechAfter(typedAt)) {
             speech.stop();
         }
     }

@@ -11,8 +11,10 @@ public record PublishVerdict(List<PublishFinding> findings, VocabularyCheck voca
     }
 
     public static PublishVerdict of(VocabularyCheck vocabularyCheck, List<PublishFinding> secrets, List<PublishFinding> deniedTerms,
-            List<PublishFinding> personalPaths, List<PublishFinding> snapshotVersions, List<PublishFinding> ediVocabulary) {
-        return new PublishVerdict(Stream.of(secrets, deniedTerms, personalPaths, snapshotVersions, ediVocabulary).flatMap(List::stream).toList(),
+            List<PublishFinding> personalPaths, List<PublishFinding> snapshotVersions, List<PublishFinding> ediVocabulary,
+            List<PublishFinding> subjectLengths) {
+        return new PublishVerdict(
+                Stream.of(secrets, deniedTerms, personalPaths, snapshotVersions, ediVocabulary, subjectLengths).flatMap(List::stream).toList(),
                 vocabularyCheck);
     }
 
@@ -34,15 +36,17 @@ public record PublishVerdict(List<PublishFinding> findings, VocabularyCheck voca
 
     private String clearOf(RevisionRange outgoing) {
         return switch (vocabularyCheck) {
-            case CHECKED -> "Clear: no secret, no personal material, no -SNAPSHOT version and no internal vocabulary in " + outgoing;
-            case SPARED -> "Clear: no secret, no personal material and no -SNAPSHOT version in " + outgoing;
+            case CHECKED -> "Clear: no secret, no personal material, no -SNAPSHOT version, no overlong commit subject and no internal vocabulary in "
+                    + outgoing;
+            case SPARED -> "Clear: no secret, no personal material, no -SNAPSHOT version and no overlong commit subject in " + outgoing;
         };
     }
 
     private String refusal() {
         return switch (vocabularyCheck) {
-            case CHECKED -> "Refused: the outgoing commits carry a secret, personal material, a -SNAPSHOT version or internal vocabulary.";
-            case SPARED -> "Refused: the outgoing commits carry a secret, personal material or a -SNAPSHOT version.";
+            case CHECKED -> "Refused: the outgoing commits carry a secret, personal material, a -SNAPSHOT version, an overlong commit subject"
+                    + " or internal vocabulary.";
+            case SPARED -> "Refused: the outgoing commits carry a secret, personal material, a -SNAPSHOT version or an overlong commit subject.";
         };
     }
 }

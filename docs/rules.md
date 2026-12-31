@@ -93,7 +93,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `delivery.step-evidence` | `CheckSteps`, `CheckVerdict`, `StepCheck` | A step after a merge is ticked without the captain only on the command that was run, its answer and a verdict that it passed, and never once he put it back on his list. |
 | `delivery.recorded` | `DeliverDraft`, `DeliveryRecords`, `FollowMerges` | Only a recorded delivery is followed. |
 | `delivery.request-followed` | `FollowMerges` | A merge is followed only in the registered repository, and only once the forge shows it merged into the base branch. |
-| `publish.outgoing-clean` | `PublishCheck`, `PublishCheckController` | Nothing outgoing carries a secret, a denied term, a personal path, a network address, a SNAPSHOT version or, for a project other than EDI, internal vocabulary. |
+| `publish.outgoing-clean` | `PublishCheck`, `PublishCheckController` | Nothing outgoing carries a secret, a denied term, a personal path, a network address, a SNAPSHOT version, a commit subject over 200 characters or, for a project other than EDI, internal vocabulary. |
 | `publish.request-text-clean` | `PublishCheck`, `RequestTextWatch` | A merge request's title and description pass the publish check, as a commit does. |
 | `publish.release-label` | `ReleaseLabels` | A delivery note names only a release label its project registers. |
 | `publish.checkable-target` | `PublicationTargets`, `ReadOutgoingWork` | The publish check runs only in a registered clone or the caller's own isolated copy. |
@@ -128,6 +128,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `recovery.outage-list` | `DropFromOutage`, `RecoverFromOutage` | A worker lost in an outage is relaunched or dropped only from the outage list, once its limit has reset. |
 | `migration.adoptable` | `AdoptForkTask`, `ForkMigrationPlanner`, `MigrateFirstofficer` | Only open work in an old isolated copy of one project, on its own branch, is taken over. |
 | `commit.work-key` | `commit-msg` | Every commit subject starts with the task's work key (I-10). |
+| `commit.subject-length` | `commit-msg` | A commit subject is at most 200 characters long, and its report goes in the body. |
 | `commit.co-author-trailer` | `AgentAttribution`, `commit-msg` | A commit carries no Co-authored-by line (I-09). |
 | `commit.model-sign-off` | `AgentAttribution`, `commit-msg` | A Signed-off-by line names a person, never a model, an agent or a tool (I-09). |
 | `commit.generated-with-line` | `AgentAttribution`, `commit-msg` | A commit carries no "Generated with" line (I-09). |

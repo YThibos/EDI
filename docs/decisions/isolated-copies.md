@@ -35,7 +35,7 @@ The branch a copy has checked out, and the address it would push to, are read fr
 `ReadOutgoingWork` translates the revisions of a publish check on a copy into the commits the clone fetched ([publish-guard](publish-guard.md)).
 
 `CopyHooks` writes a `commit-msg` and a `pre-push` hook from `edi-core`'s `git-hooks/` templates into `hooks/<task-id>` and points the copy's `core.hooksPath` there, at every launch.
-The `commit-msg` hook is POSIX shell with the key filled in, refusing a subject without the key, any `Co-authored-by` line, a `Signed-off-by` naming a model, agent or tool, and a "Generated with" line.
+The `commit-msg` hook is POSIX shell with the key filled in, refusing a subject without the key, a subject longer than 200 characters, any `Co-authored-by` line, a `Signed-off-by` naming a model, agent or tool, and a "Generated with" line.
 The `pre-push` hook runs `edi publish-check` with git's push URL on the commits each pushed ref adds to both its remote branch and the base, `origin/<base>..<local head>` excluding the remote branch's head, and refuses the push when `edi` is missing or the check fails ([publish-guard](publish-guard.md)).
 A task works on one project; the project's clone and the copy each get a credential helper bound to its forge account ([forge-adapters](forge-adapters.md)).
 

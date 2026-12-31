@@ -45,6 +45,11 @@ public record PrimarySession(
                 prompt.isTypedByTheCaptain() ? at : typedAt, notification, notifiedAt, limit, limitReachedAt, endedAt, null);
     }
 
+    public PrimarySession settledAsTypedAt(Instant at, Instant claimMoment) {
+        return new PrimarySession(id, startedAt, process, laterOf(claimedAt, claimMoment), turnOfTheMessageTypedAt(at), laterOf(typedAt, at),
+                notification, notifiedAt, limit, limitReachedAt, endedAt, sitrepOpenedAt);
+    }
+
     public PrimarySession movedToTheTurnOf(PromptId promptId, Instant at) {
         return turn != null && turn.isNotTheTurnOf(promptId) ? withTurn(PrimaryTurn.startedBy(promptId, false, at)) : this;
     }
@@ -82,6 +87,10 @@ public record PrimarySession(
         return turn == null ? last : turn.answerEndedBy(last);
     }
 
+    public boolean wasTypedInAfter(Instant at) {
+        return typedAt != null && typedAt.isAfter(at);
+    }
+
     public boolean isEnded() {
         return endedAt != null;
     }
@@ -97,6 +106,14 @@ public record PrimarySession(
     private PrimaryTurn turnAfter(Prompt prompt, PromptId promptId, Instant at) {
         boolean typed = prompt.isTypedByTheCaptain();
         return !typed && turn != null && turn.runsOn(promptId) ? turn : PrimaryTurn.startedBy(promptId, typed, at);
+    }
+
+    private static Instant laterOf(Instant known, Instant given) {
+        return known != null && known.isAfter(given) ? known : given;
+    }
+
+    private PrimaryTurn turnOfTheMessageTypedAt(Instant at) {
+        return turn == null || turn.startedAfter(at) ? turn : turn.countedAsTypedAt(at);
     }
 
     private PrimarySession withTurn(PrimaryTurn newTurn) {

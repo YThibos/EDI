@@ -21,6 +21,7 @@ import io.github.ythibos.edi.domain.publish.PublishFinding;
 import io.github.ythibos.edi.domain.publish.PublishVerdict;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.publish.RevisionRange;
+import io.github.ythibos.edi.domain.publish.SubjectLength;
 import io.github.ythibos.edi.domain.publish.TextVerdict;
 import io.github.ythibos.edi.domain.publish.VocabularyCheck;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -86,7 +87,8 @@ public class PublishCheck {
                         denyList.findIn(changes),
                         personalPathsOf(repository).findIn(changes),
                         SnapshotVersions.findIn(changes, commit -> git.reactorAt(repository, commit)),
-                        ediVocabularyIn(repository, changes, vocabularyCheck))
+                        ediVocabularyIn(repository, changes, vocabularyCheck),
+                        SubjectLength.findIn(git.outgoingSubjects(repository, work.outgoing())))
                 .hidingPathsDeniedBy(denyList, changes);
     }
 

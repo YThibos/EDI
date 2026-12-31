@@ -13,9 +13,11 @@ import io.github.ythibos.edi.domain.authority.AnsweredQuestion;
 import io.github.ythibos.edi.domain.authority.CaptainMessage;
 import io.github.ythibos.edi.domain.authority.CaptainMessages;
 import io.github.ythibos.edi.domain.authority.DialogAnswer;
+import io.github.ythibos.edi.domain.authority.MessageAwaitingItsSource;
 import io.github.ythibos.edi.domain.authority.NotTypedMessage;
 import io.github.ythibos.edi.domain.authority.NotTypedReason;
 import io.github.ythibos.edi.domain.authority.TypedMessage;
+import io.github.ythibos.edi.domain.primary.PromptId;
 
 @Component
 public class CaptainMessageStore {
@@ -23,6 +25,11 @@ public class CaptainMessageStore {
     private static final String TYPED = "typed";
     private static final String DIALOG_ANSWER = "dialog-answer";
     private static final String SCHEDULED = NotTypedReason.SCHEDULED_TASK.stored();
+    private static final String UNPLACED = NotTypedReason.UNKNOWN_SOURCE.stored();
+    private static final int CHECKED = 1;
+    private static final int NOT_CHECKED = 0;
+    private static final int NOTES_OWED = 1;
+    private static final int NOTHING_OWED = 0;
 
     private final JdbcClient store;
 
@@ -43,16 +50,51 @@ public class CaptainMessageStore {
     }
 
     public NotTypedMessage recordNotTyped(UUID session, String text, NotTypedReason reason, Instant receivedAt) {
-        NotTypedMessage message = new NotTypedMessage(session, nextNumberIn(session), text, reason, receivedAt);
-        store.sql("insert into captain_message (session_id, number, kind, text, sent_at, told_at, checked_against_transcript)"
-                        + " values (:session, :number, :kind, :text, :sent, :sent, 1)")
+        return recordNotTyped(session, text, reason, receivedAt, CHECKED, null);
+    }
+
+    public NotTypedMessage recordAwaitingItsSource(UUID session, String text, Instant receivedAt, PromptId prompt) {
+        return recordNotTyped(session, text, NotTypedReason.UNKNOWN_SOURCE, receivedAt, NOT_CHECKED, prompt);
+    }
+
+    public List<MessageAwaitingItsSource> awaitingTheirSource(UUID session) {
+        return store.sql("select session_id, number, kind, text, question, chosen, notes, sent_at, prompt_id from captain_message"
+                        + " where session_id = :session and kind = :kind and checked_against_transcript = 0 order by number")
                 .param("session", session.toString())
-                .param("number", message.number())
-                .param("kind", reason.stored())
-                .param("text", message.text())
-                .param("sent", Columns.text(receivedAt))
-                .update();
-        return message;
+                .param("kind", UNPLACED)
+                .query((row, _) -> new MessageAwaitingItsSource((NotTypedMessage) message(row), new PromptId(row.getString("prompt_id"))))
+                .list();
+    }
+
+    public boolean holdsMessagesAwaitingTheirSource(UUID session) {
+        return store.sql("select count(*) from captain_message where session_id = :session and kind = :kind and checked_against_transcript = 0")
+                .param("session", session.toString())
+                .param("kind", UNPLACED)
+                .query(Integer.class)
+                .single() > 0;
+    }
+
+    public boolean settledAsTyped(NotTypedMessage awaiting) {
+        return settled(awaiting, TYPED, NOTES_OWED);
+    }
+
+    public void settledAsScheduled(NotTypedMessage awaiting) {
+        settled(awaiting, SCHEDULED, NOTHING_OWED);
+    }
+
+    public void settledAsUnplaced(NotTypedMessage awaiting) {
+        settled(awaiting, UNPLACED, NOTHING_OWED);
+    }
+
+    public List<TypedMessage> notesClaimedIn(UUID session) {
+        return store.sql("select session_id, number, kind, text, question, chosen, notes, sent_at from captain_message"
+                        + " where session_id = :session and kind = :kind and notes_owed = 1 order by number")
+                .param("session", session.toString())
+                .param("kind", TYPED)
+                .query((row, _) -> (TypedMessage) message(row))
+                .list().stream()
+                .filter(this::notesGiven)
+                .toList();
     }
 
     public List<NotTypedMessage> disownedAsScheduled(UUID session, List<String> scheduledTexts) {
@@ -123,6 +165,40 @@ public class CaptainMessageStore {
                 .param("kind", TYPED)
                 .query((row, _) -> row.getInt(1))
                 .single();
+    }
+
+    private NotTypedMessage recordNotTyped(UUID session, String text, NotTypedReason reason, Instant receivedAt, int checkedAgainstTheTranscript,
+            PromptId prompt) {
+        NotTypedMessage message = new NotTypedMessage(session, nextNumberIn(session), text, reason, receivedAt);
+        store.sql("insert into captain_message (session_id, number, kind, text, sent_at, told_at, checked_against_transcript, prompt_id)"
+                        + " values (:session, :number, :kind, :text, :sent, :sent, :checked, :prompt)")
+                .param("session", session.toString())
+                .param("number", message.number())
+                .param("kind", reason.stored())
+                .param("text", message.text())
+                .param("sent", Columns.text(receivedAt))
+                .param("checked", checkedAgainstTheTranscript)
+                .param("prompt", prompt != null && prompt.isNamed() ? prompt.value() : null)
+                .update();
+        return message;
+    }
+
+    private boolean settled(NotTypedMessage awaiting, String kind, int notesOwed) {
+        return store.sql("update captain_message set kind = :kind, checked_against_transcript = 1, notes_owed = :owed"
+                        + " where session_id = :session and number = :number and kind = :awaiting and checked_against_transcript = 0")
+                .param("kind", kind)
+                .param("owed", notesOwed)
+                .param("session", awaiting.session().toString())
+                .param("number", awaiting.number())
+                .param("awaiting", UNPLACED)
+                .update() == 1;
+    }
+
+    private boolean notesGiven(TypedMessage message) {
+        return store.sql("update captain_message set notes_owed = 0 where session_id = :session and number = :number and notes_owed = 1")
+                .param("session", message.session().toString())
+                .param("number", message.number())
+                .update() == 1;
     }
 
     private void checked(UUID session) {
