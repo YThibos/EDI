@@ -21,11 +21,13 @@ public record MergeRequestView(
         HeadChecks checks,
         Mergeability mergeability,
         String landedCommit,
-        Instant mergedAt) {
+        Instant mergedAt,
+        List<String> labels) {
 
     private static final int SHORT_COMMIT = 12;
 
     public MergeRequestView {
+        labels = List.copyOf(labels);
         Objects.requireNonNull(address, "A merge request is seen at its address.");
         Objects.requireNonNull(state, () -> address + " is seen open, merged or closed.");
         Objects.requireNonNull(mergeability, () -> address + " is seen mergeable, conflicting or undecided.");

@@ -40,6 +40,7 @@ class GitleaksTest {
     private static final String PROSE = "The change keeps every line of this description in plain prose.\n";
     private static final String TWO_BYTES_IN_UTF_8 = "é";
     private static final String WORDS = "the core keeps plain words ";
+    private static final int END_OF_A_WORD_NEAR_THE_START = WORDS.indexOf(" keeps");
     private static final int LONGER_THAN_TWO_FILES = 210_000;
     private static final String FILLER = "the core keeps this string in plain words, 48 b.";
     private static final int STRINGS_FILLING_A_FILE = Gitleaks.BYTES_READ_WHOLE / (FILLER.length() + StringBatch.BETWEEN_PIECES.length());
@@ -129,7 +130,7 @@ class GitleaksTest {
         String run = WORDS.repeat(LONGER_THAN_TWO_FILES / WORDS.length());
         List<HandOutFile> build = List.of(HandOutFile.read("edi-core", binaryHolding(
                 "edi 0.1.0",
-                secretAt(run, 10, secret),
+                secretAt(run, END_OF_A_WORD_NEAR_THE_START, secret),
                 secretAt(run, StringBatch.LONGEST_PIECE - secret.length() / 2, secret),
                 secretAt(run, run.length() - secret.length() - 10, secret))));
 

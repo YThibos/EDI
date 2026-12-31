@@ -49,6 +49,17 @@ class DenyListTest {
     }
 
     @Test
+    void findsTheHarnessOnlyAsAWordAndSaysWhatTheEntryNames() {
+        DenyList denyList = DenyList.parse("EDI\n");
+
+        for (String text : List.of("Checked with edi validate.", "`edi publish-check --range a..b`", "EDI's own check", "run by EDI")) {
+            assertThat(denyList.termsIn(text)).as(text).singleElement().extracting(DeniedTerm::reason)
+                    .isEqualTo("deny-list entry 1, the name of the harness or one of its commands");
+        }
+        assertThat(denyList.termsIn("The medium lamp of the credit editor")).isEmpty();
+    }
+
+    @Test
     void sparesOnlyTheTermsEqualToAProjectsOwnNamesWhateverTheirCase() {
         DenyList denyList = DenyList.parse("""
                 forge.intranet.example

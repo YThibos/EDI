@@ -96,7 +96,8 @@ public class DeliveryRecords {
 
     public Delivery recorded(TaskId task, MergeRequestView request, DomainEvent event, Actor actor) {
         Instant now = clock.now();
-        return recorded(Delivery.of(task, request, baseOf(task), now), event, actor, now);
+        Delivery seen = Delivery.of(task, request, baseOf(task), now);
+        return recorded(deliveries.of(task).map(seen::recordedAgainAfter).orElse(seen), event, actor, now);
     }
 
     public void recordedAsDelivered(TaskId task, MergeRequestView request, Actor actor) {

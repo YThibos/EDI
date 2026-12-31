@@ -92,6 +92,11 @@ public final class WorkerFixtures {
         return home.registering(withHarnessSettings(REGISTRY.replace(GITHUB_HARNESS, onTheHost), settings));
     }
 
+    public static TestHome harnessOnTheForgeAt(TestHome home, ForgeKind kind, String host, String... settings) throws IOException {
+        String onTheHost = "forge: { kind: " + kind.word() + ", host: " + host + ", path: example-owner/harness, account: example-owner }";
+        return home.registering(withHarnessSettings(REGISTRY.replace(GITHUB_HARNESS, onTheHost), settings));
+    }
+
     private static String withHarnessSettings(String registry, String... settings) {
         return registry.replace("    verify: \"true\"\n", "    verify: \"true\"\n    " + String.join("\n    ", settings) + "\n");
     }

@@ -28,7 +28,8 @@ import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
 @Component
-@RegisterReflectionForBinding({RegisteredProjects.class, RegisteredProject.class, RegisteredTracker.class, RegisteredForgeEntry.class})
+@RegisterReflectionForBinding({RegisteredProjects.class, RegisteredProject.class, RegisteredTracker.class, RegisteredForgeEntry.class,
+        RegisteredReleaseLabels.class})
 public class ProjectRegistry {
 
     private static final String PROJECTS = "projects";
@@ -81,6 +82,14 @@ public class ProjectRegistry {
             return registered.asEntry(ediHome, machine.claudeLogins());
         } catch (IllegalArgumentException unreadable) {
             throw new UnreadableRegistry(registry, unreadable);
+        }
+    }
+
+    public Optional<ProjectEntry> readableEntryOf(ProjectName name) {
+        try {
+            return Optional.of(entryOf(name));
+        } catch (Refusal | UnreadableRegistry unreadable) {
+            return Optional.empty();
         }
     }
 

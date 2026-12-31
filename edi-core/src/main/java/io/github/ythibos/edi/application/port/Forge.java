@@ -6,6 +6,7 @@ import java.util.Optional;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
+import io.github.ythibos.edi.domain.delivery.LabelChange;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
@@ -27,7 +28,7 @@ public interface Forge {
 
     RequestText textOf(RegisteredForge forge, MergeRequestAddress address);
 
-    void updateText(RegisteredForge forge, MergeRequestView open, RequestText text);
+    void update(RegisteredForge forge, MergeRequestView open, RequestText text, LabelChange labels);
 
     void requireTheBoundAccount(RegisteredForge forge);
 

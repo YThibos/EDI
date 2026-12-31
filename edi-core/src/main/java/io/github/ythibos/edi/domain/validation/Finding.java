@@ -1,10 +1,12 @@
 package io.github.ythibos.edi.domain.validation;
 
+import java.time.Duration;
 import java.util.Objects;
 import java.util.Optional;
 
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.rule.Rule;
 
 public record Finding(
@@ -64,6 +66,26 @@ public record Finding(
     public static Finding ofAConflictWithTheTarget(MergeRequestAddress request, String targetRef, String targetCommit) {
         return raised(FindingSeverity.ERROR, null, null, request + " conflicts with " + targetRef + " at " + targetCommit + ": merge it into the"
                 + " branch with a merge commit, never a rebase, and validate again.", FindingAction.FIX);
+    }
+
+    public static Finding ofASkippedPipeline(MergeRequestAddress request, String head) {
+        return raised(FindingSeverity.ERROR, null, null, "The pipeline of " + request + " was skipped at " + head + ", and the project does not count a"
+                + " skipped pipeline as passed: add a commit on top that runs it, and validate again.", FindingAction.FIX);
+    }
+
+    public static Finding ofAMissingReleaseLabel(MergeRequestAddress request, ReleaseLabels missing) {
+        return raised(FindingSeverity.ERROR, null, null, request + " carries none of the labels " + missing.inWords() + ", which its release needs one of:"
+                + " validate again, which sets the one the delivery note names, or " + missing.byDefault() + ".", FindingAction.FIX);
+    }
+
+    public static Finding ofAWaitThatRanOut(StageName stage, Duration longestWait, String awaited) {
+        return raised(FindingSeverity.ERROR, null, null, stage.word() + " waited longer than " + longestWait.toMinutes() + " minutes for " + awaited
+                + ": see on the forge what holds it, settle that, and validate again.", FindingAction.FIX);
+    }
+
+    public static Finding ofARequestPutBackToDraft(MergeRequestAddress request) {
+        return raised(FindingSeverity.INFO, null, null, request + " was put back to draft on the forge after it was ready for review, so it stays a draft"
+                + " until a person marks it ready.", FindingAction.NOTE);
     }
 
     public Finding judgedAgainst(String rules) {

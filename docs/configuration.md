@@ -53,6 +53,8 @@ A project's entry names:
 - `craftRules: true` when its briefs carry the craftsmanship rules;
 - `nativeBuild`, the command of its local native build, when its briefs say when a change needs one ([local-native-builds](decisions/local-native-builds.md));
 - `ciRuns: false` when its forge's CI does not run, so EDI's validation reads no check before it marks the request ready ([pipeline-steps](decisions/pipeline-steps.md), [validation-checks](decisions/validation-checks.md));
+- `skippedPipelinePasses: true` when a pipeline the forge skipped counts as passed, as on a project that runs none for changes to its documents; without it, a skipped pipeline fails EDI's validation with a finding that says so ([validation-checks](decisions/validation-checks.md));
+- `releaseLabels: { oneOf: [release::patch, release::minor], default: release::patch }` when a request needs one of these labels before it is ready; EDI's validation sets the one the delivery note names on a line `Release label: <label>`, or the default, and the labels must exist on the forge ([validation-publish](decisions/validation-publish.md));
 - `quickChecks`, the command of its fast checks, which EDI's own validation runs in its Verify stage where the project's CI runs ([validations](decisions/validations.md));
 - `endToEnd: true` when EDI's own validation also starts the project and uses it as its user would, in a session of its own against a throwaway environment, once the commands of its Verify stage passed ([validation-end-to-end](decisions/validation-end-to-end.md));
 - `validation: edi`, which every entry carries: every project's worker runs `edi validate`, and EDI's own validation is the one of record; an entry without it, or with any other value, is refused, naming the line to add or change, and an update refuses on it before it replaces the installed build ([validations](decisions/validations.md)).
@@ -259,6 +261,7 @@ edi personality example forget 3          # forgets the third
 ## The publish deny-list
 
 `config/publish-denylist` holds one term per line, matched whatever its case; a line that starts with `#` is a comment.
+The term `EDI` keeps the harness and its commands out of every other project's commits and request texts: it matches only as a word of its own, and EDI's own project is spared it.
 The publish check refuses outgoing commits that carry any of them (see [Delivery](delivery.md#the-publish-check)).
 
 ## Environment

@@ -119,21 +119,37 @@ public class ValidationStore {
 
     public void savePublication(ValidationId id, Publication publication) {
         store.sql("""
-                        insert into validation_publication (validation_id, title, description, published_head)
-                        values (:id, :title, :description, :head)
+                        insert into validation_publication (validation_id, title, description, published_head, release_label)
+                        values (:id, :title, :description, :head, :releaseLabel)
                         on conflict (validation_id) do update set title = excluded.title, description = excluded.description,
-                            published_head = excluded.published_head""")
+                            published_head = excluded.published_head, release_label = excluded.release_label""")
                 .param("id", id.value())
                 .param("title", publication.composed().title())
                 .param("description", publication.composed().description())
                 .param("head", publication.publishedHead())
+                .param("releaseLabel", publication.releaseLabel().orElse(null))
                 .update();
     }
 
     public Optional<Publication> publicationOf(ValidationId id) {
-        return store.sql("select title, description, published_head from validation_publication where validation_id = :id")
+        return store.sql("select title, description, published_head, release_label from validation_publication where validation_id = :id")
                 .param("id", id.value())
-                .query((row, _) -> new Publication(new RequestText(row.getString("title"), row.getString("description")), row.getString("published_head")))
+                .query((row, _) -> publicationOf(row))
+                .optional();
+    }
+
+    public Optional<Publication> lastPublishedOf(TaskId task) {
+        return store.sql("""
+                        select publication.title, publication.description, publication.published_head, publication.release_label
+                        from validation
+                        join validation_publication publication on publication.validation_id = validation.id
+                        join validation_stage publish on publish.validation_id = validation.id and publish.name = :publish and publish.state = :passed
+                        where validation.task_id = :task and publication.published_head is not null
+                        order by validation.id desc limit 1""")
+                .param("task", task.value())
+                .param("publish", StageName.PUBLISH.word())
+                .param("passed", StageState.PASSED.word())
+                .query((row, _) -> publicationOf(row))
                 .optional();
     }
 
@@ -163,6 +179,11 @@ public class ValidationStore {
                 .param("outcome", ValidationOutcome.RUNNING.words())
                 .query((row, _) -> new ValidationId(row.getLong("id")))
                 .list();
+    }
+
+    private static Publication publicationOf(ResultSet row) throws SQLException {
+        return new Publication(new RequestText(row.getString("title"), row.getString("description")), row.getString("published_head"),
+                Optional.ofNullable(row.getString("release_label")));
     }
 
     private void saveTheValidation(Validation validation) {

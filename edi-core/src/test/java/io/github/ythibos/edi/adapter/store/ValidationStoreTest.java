@@ -106,12 +106,12 @@ class ValidationStoreTest {
                 .afterAStageFinished().withStage(ValidationStage.publishing().published()).afterAStageFinished();
         home.inOneTransaction(() -> {
             validations.save(passed);
-            validations.savePublication(passed.id(), Publication.composed(composed).pushedAt("2222"));
+            validations.savePublication(passed.id(), Publication.composed(composed, Optional.of("release::patch")).pushedAt("2222"));
         });
 
         Optional<Publication> kept = home.transaction().execute(_ -> validations.publicationOf(passed.id()));
         Optional<String> delivered = home.transaction().execute(_ -> validations.publishedHeadOf(LAMP));
-        assertThat(kept).contains(new Publication(composed, "2222"));
+        assertThat(kept).contains(new Publication(composed, "2222", Optional.of("release::patch")));
         assertThat(delivered).contains("2222");
 
         home.inOneTransaction(() -> validations.save(started(validations.nextId(), "3333")));
