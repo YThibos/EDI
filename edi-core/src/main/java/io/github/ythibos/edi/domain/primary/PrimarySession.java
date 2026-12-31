@@ -46,7 +46,7 @@ public record PrimarySession(
     }
 
     public PrimarySession typedAfterwards(Instant at) {
-        return new PrimarySession(id, startedAt, process, claimedAt, turn == null ? null : turn.typedAfterwards(), typedAt == null || at.isAfter(typedAt) ? at : typedAt,
+        return new PrimarySession(id, startedAt, process, claimedAt, turnTypedAfterwards(at), typedAt == null || at.isAfter(typedAt) ? at : typedAt,
                 notification, notifiedAt, limit, limitReachedAt, endedAt, sitrepOpenedAt);
     }
 
@@ -102,6 +102,10 @@ public record PrimarySession(
     private PrimaryTurn turnAfter(Prompt prompt, PromptId promptId, Instant at) {
         boolean typed = prompt.isTypedByTheCaptain();
         return !typed && turn != null && turn.runsOn(promptId) ? turn : PrimaryTurn.startedBy(promptId, typed, at);
+    }
+
+    private PrimaryTurn turnTypedAfterwards(Instant at) {
+        return turn == null || turn.startedAfter(at) ? turn : turn.typedAfresh(at);
     }
 
     private PrimarySession withTurn(PrimaryTurn newTurn) {

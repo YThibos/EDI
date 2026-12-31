@@ -63,7 +63,7 @@ public interface WorkerRuntime {
 
     RecordedSource sourceRecordedOf(String transcript, PromptId prompt, String text);
 
-    RecordedSource sourceRecordedOfTheMessageSentAt(String transcript, String text, Instant sentAt);
+    RecordedSource sourceRecordedOfTheMessage(String transcript, PromptId prompt, String text, Instant sentAt);
 
     Optional<List<String>> scheduledPromptsIn(String transcript);
 

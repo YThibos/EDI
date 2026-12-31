@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.Citation;
+import io.github.ythibos.edi.domain.authority.MessageAwaitingItsSource;
 import io.github.ythibos.edi.domain.authority.NotTypedMessage;
 import io.github.ythibos.edi.domain.authority.NotTypedReason;
 import io.github.ythibos.edi.domain.authority.TypedMessage;
@@ -22,6 +24,8 @@ import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.RecordedSource;
+import io.github.ythibos.edi.domain.primary.TurnEnd;
+import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.testing.TestHome;
@@ -145,6 +149,83 @@ class MessagesAwaitingTheirSourceTest {
         home.runtime().transcriptHoldsTheEntryOfTheMessage(WORDS, RecordedSource.TYPED_BY_A_PERSON);
         assertThat(home.primaryHooks().messagesSettled(STANDBY, TRANSCRIPT)).isEmpty();
         assertThat(home.captainMessages().sentIn(STANDBY).messages().get(0)).isInstanceOf(NotTypedMessage.class);
+    }
+
+    @Test
+    void keepsAMessageAwaitingItsSourceWhenTheTranscriptCannotBeReadAtTheNextPromptAndSettlesItOnceItCan() {
+        submittedBeforeItsEntryIsWritten(STANDBY, WORDS);
+        home.runtime().transcriptCannotBeRead(true);
+
+        submittedBeforeItsEntryIsWritten(STANDBY, "Anything else?");
+
+        assertThat(home.captainMessages().holdsMessagesAwaitingTheirSource(STANDBY)).isTrue();
+        home.runtime().transcriptCannotBeRead(false);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(WORDS, RecordedSource.TYPED_BY_A_PERSON);
+
+        assertThat(home.primaryHooks().messagesSettled(STANDBY, TRANSCRIPT)).containsExactly(new TypedMessage(STANDBY, 1, WORDS, TestHome.START));
+    }
+
+    @Test
+    void leavesTheRoleWithTheSessionTheCaptainTypedInAfterTheMessageThatSettlesLate() {
+        submittedBeforeItsEntryIsWritten(STANDBY, WORDS);
+        home.clock().advance(Duration.ofSeconds(5));
+        home.primaryHooks().promptSubmitted(HOLDER, PromptId.UNNAMED, "Anything else?", TRANSCRIPT);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(WORDS, RecordedSource.TYPED_BY_A_PERSON);
+
+        assertThat(home.primaryHooks().messagesSettled(STANDBY, TRANSCRIPT)).hasSize(1);
+
+        assertThat(home.primarySessions().holder()).hasValueSatisfying(holder -> assertThat(holder.id()).isEqualTo(HOLDER));
+    }
+
+    @Test
+    void keepsThePresenceTheCaptainChoseAfterTypingTheMessageThatSettlesLate() {
+        submittedBeforeItsEntryIsWritten(STANDBY, WORDS);
+        home.clock().advance(Duration.ofSeconds(5));
+        home.changePresence().quiet();
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(WORDS, RecordedSource.TYPED_BY_A_PERSON);
+
+        assertThat(home.primaryHooks().messagesSettled(STANDBY, TRANSCRIPT)).hasSize(1);
+
+        assertThat(home.presenceQuery().current().isPresent()).isFalse();
+    }
+
+    @Test
+    void startsTheTurnOfAMessageThatJoinedARunningTurnAfreshWhenItSettlesAsTyped() {
+        home.primaryHooks().promptSubmitted(STANDBY, new PromptId("p1"), "Check the build.", TRANSCRIPT);
+        home.primarySessionStore().get(STANDBY).ifPresent(session -> home.primarySessionStore().save(session.stopHeld(TurnEnd.LAYS_OUT_THE_REPLY, new Reply("The old answer."))));
+        home.clock().advance(Duration.ofSeconds(5));
+        home.runtime().transcriptRecordsTheNextPromptAs(RecordedSource.NOT_YET_WRITTEN);
+        home.primaryHooks().promptSubmitted(STANDBY, new PromptId("p1"), WORDS, TRANSCRIPT);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(WORDS, RecordedSource.TYPED_BY_A_PERSON);
+
+        home.primaryHooks().messagesSettled(STANDBY, TRANSCRIPT);
+
+        assertThat(home.primarySessionStore().get(STANDBY)).hasValueSatisfying(session -> {
+            assertThat(session.isInATurnTheCaptainTyped()).isTrue();
+            assertThat(session.turn().stopsBlocked()).isZero();
+            assertThat(session.turn().answer()).isNull();
+        });
+    }
+
+    @Test
+    void leavesALaterTurnAloneWhenAMessageThatStartedAnEarlierOneSettlesAsTyped() {
+        submittedBeforeItsEntryIsWritten(STANDBY, WORDS);
+        home.clock().advance(Duration.ofSeconds(5));
+        home.runtime().transcriptRecordsTheNextPromptAs(RecordedSource.SCHEDULED_TASK);
+        home.primaryHooks().promptSubmitted(STANDBY, new PromptId("p2"), "Check the build.", TRANSCRIPT);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(WORDS, RecordedSource.TYPED_BY_A_PERSON);
+
+        home.primaryHooks().messagesSettled(STANDBY, TRANSCRIPT);
+
+        assertThat(home.primarySessionStore().get(STANDBY)).hasValueSatisfying(session -> assertThat(session.isInATurnTheCaptainTyped()).isFalse());
+    }
+
+    @Test
+    void remembersThePromptIdTheHookCarriedForAMessageAwaitingItsSource() {
+        home.runtime().transcriptRecordsTheNextPromptAs(RecordedSource.NOT_YET_WRITTEN);
+        home.primaryHooks().promptSubmitted(STANDBY, new PromptId("p1"), WORDS, TRANSCRIPT);
+
+        assertThat(home.captainMessages().awaitingTheirSource(STANDBY)).extracting(MessageAwaitingItsSource::prompt).containsExactly(new PromptId("p1"));
     }
 
     @Test

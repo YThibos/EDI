@@ -104,13 +104,13 @@ public class PrimaryHooks {
             Instant now = clock.now();
             PrimarySession session = registered(id, now).promptSubmitted(prompt, promptId, now);
             sessions.save(session);
-            recorded(session, prompt, now);
+            recorded(session, prompt, promptId, now);
         });
         return prompt;
     }
 
     public List<TypedMessage> messagesSettled(UUID id, String transcript) {
-        return awaiting.settledIn(id, transcript);
+        return awaiting.settledForNowIn(id, transcript);
     }
 
     public HookAnswer dialogAnswered(UUID id, List<AnsweredQuestion> answers) {
@@ -184,24 +184,16 @@ public class PrimaryHooks {
         return sessions.get(id).orElseGet(() -> PrimarySession.started(id, null, now));
     }
 
-    private void recorded(PrimarySession session, Prompt prompt, Instant at) {
+    private void recorded(PrimarySession session, Prompt prompt, PromptId promptId, Instant at) {
         if (prompt.text().isBlank()) {
             return;
         }
         switch (prompt.origin()) {
             case CAPTAIN -> captainTyped(session, prompt, at);
             case SCHEDULED_TASK -> notTyped(session, prompt, NotTypedReason.SCHEDULED_TASK, at);
-            case UNKNOWN_SOURCE -> unplaced(session, prompt, at);
+            case UNKNOWN_SOURCE -> unplaced(session, prompt, promptId, at);
             default -> {
             }
-        }
-    }
-
-    private void unplaced(PrimarySession session, Prompt prompt, Instant at) {
-        if (prompt.awaitsItsSource()) {
-            captainMessages.recordAwaitingItsSource(session.id(), prompt.text(), at);
-        } else {
-            notTyped(session, prompt, NotTypedReason.UNKNOWN_SOURCE, at);
         }
     }
 
@@ -213,6 +205,14 @@ public class PrimaryHooks {
         captainMessages.recordTyped(session.id(), prompt.text(), at);
         claim(session, at);
         presence.captainTypedAt(at);
+    }
+
+    private void unplaced(PrimarySession session, Prompt prompt, PromptId promptId, Instant at) {
+        if (prompt.awaitsItsSource()) {
+            captainMessages.recordAwaitingItsSource(session.id(), prompt.text(), at, promptId);
+        } else {
+            notTyped(session, prompt, NotTypedReason.UNKNOWN_SOURCE, at);
+        }
     }
 
     private TurnStop answeredStop(PrimarySession session, Reply reply) {

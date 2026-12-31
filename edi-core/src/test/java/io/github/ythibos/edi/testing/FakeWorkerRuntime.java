@@ -224,7 +224,10 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
     }
 
     @Override
-    public synchronized RecordedSource sourceRecordedOfTheMessageSentAt(String transcript, String text, Instant sentAt) {
+    public synchronized RecordedSource sourceRecordedOfTheMessage(String transcript, PromptId prompt, String text, Instant sentAt) {
+        if (transcriptUnreadable) {
+            throw new ProgramFailure("The transcript " + transcript + " cannot be read.");
+        }
         return sourcesOfWrittenMessages.getOrDefault(text, RecordedSource.NOT_YET_WRITTEN);
     }
 

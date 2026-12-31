@@ -109,8 +109,8 @@ final class ClaudeTranscript {
         return entries.stream().map(ClaudeTranscript::sourceOf).reduce(RecordedSource::orTheMoreDoubtful).orElse(RecordedSource.NOT_YET_WRITTEN);
     }
 
-    RecordedSource sourceRecordedOfTheMessageSentAt(Path transcript, String text, Instant sentAt) {
-        return entriesWrittenSince(transcript, sentAt.minus(ENTRY_MADE_BEFORE_ITS_HOOK_ARRIVED))
+    RecordedSource sourceRecordedOfTheMessage(Path transcript, PromptId prompt, String text, Instant sentAt) {
+        return entriesOfTheMessage(transcript, prompt, sentAt)
                 .stream()
                 .filter(entry -> says(entry, text))
                 .map(ClaudeTranscript::sourceOf)
@@ -135,22 +135,31 @@ final class ClaudeTranscript {
 
     private List<JsonNode> entriesNamed(Path transcript, PromptId prompt, String text) {
         try (Stream<String> lines = Files.lines(transcript, StandardCharsets.UTF_8)) {
-            return promptEntriesIn(lines.filter(line -> line.contains(prompt.value())))
-                    .stream()
-                    .filter(entry -> prompt.value().equals(entry.path("promptId").asString("")))
-                    .filter(entry -> says(entry, text))
-                    .toList();
+            return namedEntriesIn(lines, prompt).stream().filter(entry -> says(entry, text)).toList();
         } catch (IOException | UncheckedIOException unreadable) {
             return List.of();
         }
     }
 
-    private List<JsonNode> entriesWrittenSince(Path transcript, Instant earliest) {
+    private List<JsonNode> entriesOfTheMessage(Path transcript, PromptId prompt, Instant sentAt) {
         try (Stream<String> lines = Files.lines(transcript, StandardCharsets.UTF_8)) {
-            return promptEntriesIn(lines.filter(line -> line.contains(USER_RECORD))).stream().filter(entry -> writtenAtOrAfter(entry, earliest)).toList();
-        } catch (IOException | UncheckedIOException unreadable) {
+            return prompt.isNamed() ? namedEntriesIn(lines, prompt) : entriesWrittenSince(lines, sentAt.minus(ENTRY_MADE_BEFORE_ITS_HOOK_ARRIVED));
+        } catch (NoSuchFileException absent) {
             return List.of();
+        } catch (IOException | UncheckedIOException unreadable) {
+            throw new ProgramFailure("The transcript " + transcript + " cannot be read: " + unreadable.getMessage(), unreadable);
         }
+    }
+
+    private List<JsonNode> namedEntriesIn(Stream<String> lines, PromptId prompt) {
+        return promptEntriesIn(lines.filter(line -> line.contains(prompt.value())))
+                .stream()
+                .filter(entry -> prompt.value().equals(entry.path("promptId").asString("")))
+                .toList();
+    }
+
+    private List<JsonNode> entriesWrittenSince(Stream<String> lines, Instant earliest) {
+        return promptEntriesIn(lines.filter(line -> line.contains(USER_RECORD))).stream().filter(entry -> writtenAtOrAfter(entry, earliest)).toList();
     }
 
     private List<JsonNode> promptEntriesIn(List<String> lines) {

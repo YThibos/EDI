@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.adapter.runtime;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -16,6 +17,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.RecordedSource;
 import tools.jackson.databind.json.JsonMapper;
@@ -186,45 +188,52 @@ class PromptSourceInTheTranscriptTest {
     }
 
     @Test
-    void readsTheSourceOfAMessageByItsWordsAndTheMomentItWasSentWhenTheHookNamedNoPromptEntry() throws IOException {
+    void readsTheSourceOfAMessageByItsPromptIdWhateverOtherPromptsSayTheSameWordsInTheSameMinute() throws IOException {
+        Instant sentAt = Instant.parse("2026-12-31T09:50:00Z");
+        Path transcript = recording(timed("2026-12-31T09:50:00.200Z", entry("p1", WORDS, TYPED)), timed("2026-12-31T09:50:20.000Z", entry("p2", WORDS, SCHEDULED)));
+
+        assertThat(transcripts.sourceRecordedOfTheMessage(transcript, new PromptId("p1"), WORDS, sentAt)).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
+        assertThat(transcripts.sourceRecordedOfTheMessage(transcript, new PromptId("p2"), WORDS, sentAt)).isEqualTo(RecordedSource.SCHEDULED_TASK);
+        assertThat(transcripts.sourceRecordedOfTheMessage(transcript, new PromptId("p3"), WORDS, sentAt)).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
+    }
+
+    @Test
+    void readsTheSourceOfAMessageByItsWordsAndTheMomentItWasSentWhenTheHookNamedNoPromptId() throws IOException {
         Instant sentAt = Instant.parse("2026-12-31T09:50:00Z");
         Path transcript = recording(
                 timed("2026-12-31T08:00:00.000Z", entry("p0", WORDS, TYPED)),
                 timed("2026-12-31T09:50:00.200Z", entry("p1", "Fit the lamp.", TYPED)),
                 timed("2026-12-31T09:49:59.800Z", entry("p2", "Check the build.", SCHEDULED)));
 
-        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(transcript, "Fit the lamp.", sentAt)).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
-        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(transcript, "Check the build.", sentAt)).isEqualTo(RecordedSource.SCHEDULED_TASK);
+        assertThat(transcripts.sourceRecordedOfTheMessage(transcript, PromptId.UNNAMED, "Fit the lamp.", sentAt)).isEqualTo(RecordedSource.TYPED_BY_A_PERSON);
+        assertThat(transcripts.sourceRecordedOfTheMessage(transcript, PromptId.UNNAMED, "Check the build.", sentAt)).isEqualTo(RecordedSource.SCHEDULED_TASK);
+        assertThat(transcripts.sourceRecordedOfTheMessage(transcript, PromptId.UNNAMED, WORDS, sentAt)).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
     }
 
     @Test
-    void neverReadsTheSourceOfAMessageFromAnEarlierEntryThatSaysTheSameWords() throws IOException {
+    void takesTheMoreDoubtfulSourceWhenTwoEntriesOfTheSamePromptIdSayTheSameWords() throws IOException {
         Instant sentAt = Instant.parse("2026-12-31T09:50:00Z");
-        Path transcript = recording(timed("2026-12-31T08:00:00.000Z", entry("p0", WORDS, TYPED)), assistantText());
+        Path transcript = recording(timed("2026-12-31T09:50:00.100Z", entry("p1", WORDS, TYPED)), timed("2026-12-31T09:50:01.100Z", entry("p1", WORDS, SCHEDULED)));
 
-        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(transcript, WORDS, sentAt)).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
-
-        Files.writeString(transcript, timed("2026-12-31T09:50:00.100Z", entry("p1", WORDS, SCHEDULED)) + "\n", StandardOpenOption.APPEND);
-
-        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(transcript, WORDS, sentAt)).isEqualTo(RecordedSource.SCHEDULED_TASK);
+        assertThat(transcripts.sourceRecordedOfTheMessage(transcript, new PromptId("p1"), WORDS, sentAt)).isEqualTo(RecordedSource.SCHEDULED_TASK);
     }
 
     @Test
-    void takesTheMoreDoubtfulSourceWhenTwoEntriesWrittenSinceSayTheSameWords() throws IOException {
+    void readsAnEntryNamingNoOriginAsNotRecordedAndAMissingTranscriptOrEntryAsNotYetWritten() throws IOException {
         Instant sentAt = Instant.parse("2026-12-31T09:50:00Z");
-        Path transcript = recording(timed("2026-12-31T09:50:00.100Z", entry("p1", WORDS, TYPED)), timed("2026-12-31T09:50:01.100Z", entry("p2", WORDS, SCHEDULED)));
+        Path noOrigin = recording(timed("2026-12-31T09:50:00.100Z", entry("p1", WORDS, "\"version\":\"2.1.358\"")));
 
-        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(transcript, WORDS, sentAt)).isEqualTo(RecordedSource.SCHEDULED_TASK);
+        assertThat(transcripts.sourceRecordedOfTheMessage(noOrigin, new PromptId("p1"), WORDS, sentAt)).isEqualTo(RecordedSource.NOT_RECORDED);
+        assertThat(transcripts.sourceRecordedOfTheMessage(directory.resolve("absent.jsonl"), new PromptId("p1"), WORDS, sentAt)).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
+        assertThat(transcripts.sourceRecordedOfTheMessage(recording("not json at all"), new PromptId("p1"), WORDS, sentAt)).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
     }
 
     @Test
-    void readsAnEntryNamingNoOriginAsNotRecordedAndAMissingOrUnreadableTranscriptAsNotYetWritten() throws IOException {
+    void refusesToReadASourceFromATranscriptItCannotRead() {
         Instant sentAt = Instant.parse("2026-12-31T09:50:00Z");
 
-        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(recording(timed("2026-12-31T09:50:00.100Z", entry("p1", WORDS, "\"version\":\"2.1.358\""))), WORDS, sentAt))
-                .isEqualTo(RecordedSource.NOT_RECORDED);
-        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(directory.resolve("absent.jsonl"), WORDS, sentAt)).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
-        assertThat(transcripts.sourceRecordedOfTheMessageSentAt(recording("not json at all"), WORDS, sentAt)).isEqualTo(RecordedSource.NOT_YET_WRITTEN);
+        assertThatThrownBy(() -> transcripts.sourceRecordedOfTheMessage(directory, new PromptId("p1"), WORDS, sentAt)).isInstanceOf(ProgramFailure.class)
+                .hasMessageContaining("cannot be read");
     }
 
     @Test

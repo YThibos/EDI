@@ -59,7 +59,7 @@ public class ChangePresence {
 
     public void captainTypedAt(Instant at) {
         Presence current = currentAt(at);
-        if (!current.isPresent()) {
+        if (!current.isPresent() && !current.since().isAfter(at)) {
             presence.save(current.captainTyped(at));
         }
     }

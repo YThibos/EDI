@@ -197,6 +197,7 @@ class PromptOriginTest {
         assertThat(home.captainMessages().sentIn(STANDBY).lastTyped()).hasValueSatisfying(message -> assertThat(message.text()).isEqualTo(ORDER));
         assertThat(home.presenceQuery().current().isPresent()).isTrue();
         assertThat(home.primarySessions().holder()).hasValueSatisfying(holder -> assertThat(holder.id()).isEqualTo(STANDBY));
+        speech.awaitStopped(1);
         assertThat(speech.stops()).isEqualTo(1);
     }
 
@@ -210,6 +211,8 @@ class PromptOriginTest {
         assertThat(home.captainMessages().sentIn(HOLDER).lastTyped()).hasValueSatisfying(message -> assertThat(message.text()).isEqualTo(ORDER));
         speech.awaitSpoken(1);
         assertThat(speech.spoken()).containsExactly(TYPED_REPLY);
+        speech.awaitStopped(1);
+        assertThat(speech.stops()).isEqualTo(1);
     }
 
     @Test
@@ -326,6 +329,11 @@ class PromptOriginTest {
 
         int stops() {
             return stopped.availablePermits();
+        }
+
+        void awaitStopped(int count) throws InterruptedException {
+            assertThat(stopped.tryAcquire(count, Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS)).isTrue();
+            stopped.release(count);
         }
 
         void awaitSpoken(int count) throws InterruptedException {
