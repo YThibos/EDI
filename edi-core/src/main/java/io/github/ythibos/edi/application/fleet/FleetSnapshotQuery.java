@@ -28,6 +28,7 @@ import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
 import io.github.ythibos.edi.application.plan.PlanQuery;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.ticket.TicketsQuery;
+import io.github.ythibos.edi.application.update.UpdateWorthQuery;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionsOfATask;
@@ -44,6 +45,7 @@ import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.task.TaskState;
 import io.github.ythibos.edi.domain.task.Wait;
 import io.github.ythibos.edi.domain.ticket.BoxesOfSteps;
+import io.github.ythibos.edi.domain.update.UpdateWorth;
 import io.github.ythibos.edi.domain.worker.Worker;
 
 @Service
@@ -65,12 +67,13 @@ public class FleetSnapshotQuery {
     private final StepsAfterLanding stepsAfterLanding;
     private final PlanQuery plans;
     private final TicketsQuery tickets;
+    private final UpdateWorthQuery updates;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public FleetSnapshotQuery(TaskStore tasks, DecisionStore decisions, WorkerStore workers, RunsOfRecord runsOfRecord, DeliveryStore deliveries,
             InboxStore inbox, BoardStore boards, EventLog events, DeliveryNotesQuery notes, StepsAfterLanding stepsAfterLanding, PlanQuery plans,
-            TicketsQuery tickets, Clock clock, TransactionTemplate transaction) {
+            TicketsQuery tickets, UpdateWorthQuery updates, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.decisions = decisions;
         this.workers = workers;
@@ -83,6 +86,7 @@ public class FleetSnapshotQuery {
         this.stepsAfterLanding = stepsAfterLanding;
         this.plans = plans;
         this.tickets = tickets;
+        this.updates = updates;
         this.clock = clock;
         this.transaction = transaction;
     }
@@ -98,11 +102,16 @@ public class FleetSnapshotQuery {
             List<ReadyForReview> reviews = readyForReviewAmong(inFlight);
             List<Task> unheldInFlight = unheld(inFlight);
             List<StepsOfALanding> landings = stepsAfterLanding.landings();
-            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, boxesOfSteps(landings, openWork), reviews, now),
+            UpdateWorth update = updates.update();
+            return new FleetSnapshot(waitingOnTheCaptain(openDecisions, inFlight, boxesOfSteps(installedAmong(landings, update), openWork), reviews, now),
                     ongoingAmong(unheldInFlight, changing), changing, finishingAmong(unheldInFlight), parkedAmong(openWork, openDecisions), unheld(queued),
                     landedSince(now.minus(LANDED_RECENTLY)), plans.underway(), now, lastMovesOf(inFlight),
-                    stepsCheckedAmong(landings));
+                    stepsCheckedAmong(landings), update);
         });
+    }
+
+    private static List<StepsOfALanding> installedAmong(List<StepsOfALanding> landings, UpdateWorth update) {
+        return landings.stream().filter(landing -> !(update.lacks(landing.task()) && landing.asksALook())).toList();
     }
 
     private Map<TaskId, Instant> lastMovesOf(List<Task> inFlight) {

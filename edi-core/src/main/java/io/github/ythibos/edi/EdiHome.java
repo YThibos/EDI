@@ -26,6 +26,10 @@ public final class EdiHome {
         return root.resolve("data").resolve("edi.db");
     }
 
+    public Path installedBuildRecord() {
+        return root.resolve("state").resolve("installed-build");
+    }
+
     public Path corePortFile() {
         return root.resolve("state").resolve("core.port");
     }

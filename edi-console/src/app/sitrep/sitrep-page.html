@@ -25,6 +25,9 @@
         </div>
       </div>
     }
+    @if (sitrep.update; as update) {
+      <app-update-line [update]="update" />
+    }
     <div class="sr-glance">
       <app-hud-strip [needYou]="reading.waiting()" [atWork]="atWorkCount()" [landed]="sitrep.landedTotal" [charted]="sitrep.chartedTotal" />
       <div #cols class="sr-cols" [style.--needs-track]="needsTrack()" [style.--charted-track]="chartedTrack()">

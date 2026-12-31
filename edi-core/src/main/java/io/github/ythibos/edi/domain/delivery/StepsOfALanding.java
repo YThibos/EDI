@@ -75,6 +75,10 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         return !openForTheCaptain().isEmpty();
     }
 
+    public boolean asksALook() {
+        return openForTheCaptain().stream().anyMatch(step -> step.written().kind() == StepKind.LOOK);
+    }
+
     public boolean listsAStepOfTheCaptain() {
         return !stepsOfTheCaptain().isEmpty();
     }

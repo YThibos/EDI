@@ -236,6 +236,8 @@ import io.github.ythibos.edi.application.task.TaskStages;
 import io.github.ythibos.edi.application.task.WeekOfWork;
 import io.github.ythibos.edi.application.task.WorkedTimes;
 import io.github.ythibos.edi.application.ticket.TicketsQuery;
+import io.github.ythibos.edi.application.update.InstalledBuild;
+import io.github.ythibos.edi.application.update.UpdateWorthQuery;
 import io.github.ythibos.edi.application.tracker.BookWorkedTime;
 import io.github.ythibos.edi.application.tracker.FollowTickets;
 import io.github.ythibos.edi.application.tracker.PushStory;
@@ -709,7 +711,19 @@ public final class TestHome {
 
     public FleetSnapshotQuery fleetSnapshot() {
         return new FleetSnapshotQuery(tasks, decisions, workers, runsOfRecord(), deliveries, inbox, boards, events, deliveryNotes(), stepsAfterLanding(), planQuery(),
-                ticketsQuery(), clock, transaction);
+                ticketsQuery(), updateWorthQuery(), clock, transaction);
+    }
+
+    public Path checkout() {
+        return home.root().resolve("checkout");
+    }
+
+    public InstalledBuild installedBuild() {
+        return new InstalledBuild(home, checkout(), git);
+    }
+
+    public UpdateWorthQuery updateWorthQuery() {
+        return new UpdateWorthQuery(installedBuild(), deliveries, tasks);
     }
 
     public ForkMigrationPlanner forkMigrationPlanner() {
@@ -1345,7 +1359,7 @@ public final class TestHome {
     }
 
     public SessionStartDigestQuery sessionStartDigest() {
-        return new SessionStartDigestQuery(new CheckTheSessionAnchor(home, home.root().resolve("checkout")), primarySessions(), primarySessions, fleetSnapshot(), stepsAfterLanding(), workerList(), outages,
+        return new SessionStartDigestQuery(new CheckTheSessionAnchor(home, checkout()), primarySessions(), primarySessions, fleetSnapshot(), stepsAfterLanding(), workerList(), outages,
                 wakes, presenceQuery(), memory(), new HomeSetup(home), personalityQuery(), exchangeQuery(), clock, transaction);
     }
 
