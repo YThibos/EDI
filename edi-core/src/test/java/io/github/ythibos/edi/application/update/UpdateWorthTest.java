@@ -201,7 +201,7 @@ class UpdateWorthTest {
         home.storing(List.of(task));
         MergeRequestAddress request = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, "github.com", "team/" + project), number);
         MergeRequestView view = new MergeRequestView(request, MergeRequestState.MERGED, false, "feature/" + key, "main", "2222", HeadChecks.PASSED,
-                Mergeability.UNDECIDED, landedCommit, TestHome.START);
+                Mergeability.UNDECIDED, landedCommit, TestHome.START, List.of());
         home.deliveries().save(Delivery.of(id, view, new BaseBranch("main"), TestHome.START));
     }
 
