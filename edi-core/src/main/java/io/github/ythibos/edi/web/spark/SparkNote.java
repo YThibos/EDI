@@ -24,6 +24,11 @@ class SparkNote implements MessageNote {
     }
 
     @Override
+    public boolean actsWithoutBeingTold() {
+        return true;
+    }
+
+    @Override
     public Optional<String> lineFor(UUID session, String message) {
         return catchSpark.fromTheCaptainsMessage(session, message).map(SparkSentences::caughtFromTheCaptainsMessage);
     }

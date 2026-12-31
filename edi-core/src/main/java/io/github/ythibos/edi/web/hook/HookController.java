@@ -5,6 +5,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.http.MediaType;
@@ -142,13 +143,13 @@ class HookController {
     }
 
     private ResponseEntity<String> primaryHook(HookEvent hook, JsonNode payload, PrimaryCall call) {
-        messagesSettledBefore(hook, payload, call.request());
+        List<TypedMessage> settled = messagesSettledBefore(hook, payload, call.request());
         return switch (hook) {
             case SESSION_START -> sessionStarted(sessionIn(payload), projectDirectoryOf(call.projectDirectory(), payload), call.claudePid(), sourceOf(payload),
                     call.origin(), call.console());
             case USER_PROMPT_SUBMIT -> promptSubmitted(sessionIn(payload), promptIdIn(payload), payload.path("prompt").asString(""),
                     textIn(payload, "transcript_path"), call.request());
-            case PRE_TOOL_USE -> rendered(guard.checkForPrimary(toolCallIn(payload), callingSessionIn(payload)));
+            case PRE_TOOL_USE -> renderedWithTheNotesOf(settled, optionalSessionIn(payload), guard.checkForPrimary(toolCallIn(payload), callingSessionIn(payload)));
             case POST_TOOL_USE -> rendered(toolUsed(sessionIn(payload), payload));
             case STOP -> rendered(turnStopped(sessionIn(payload), promptIdIn(payload), new Reply(textIn(payload, "last_assistant_message")), call.request()));
             case STOP_FAILURE -> rendered(primaryHooks.stopFailed(sessionIn(payload), textIn(payload, "transcript_path")));
@@ -157,15 +158,19 @@ class HookController {
         };
     }
 
-    private void messagesSettledBefore(HookEvent hook, JsonNode payload, HttpServletRequest request) {
+    private List<TypedMessage> messagesSettledBefore(HookEvent hook, JsonNode payload, HttpServletRequest request) {
         UUID session = optionalSessionIn(payload);
         if (session == null || hook != HookEvent.PRE_TOOL_USE && hook != HookEvent.STOP) {
-            return;
+            return List.of();
         }
         List<TypedMessage> typed = primaryHooks.messagesSettled(session, textIn(payload, "transcript_path"));
         if (!typed.isEmpty()) {
             afterTheAnswer.hand(request, () -> typed.forEach(message -> replies.messageArrived(new Prompt(message.text(), RecordedSource.TYPED_BY_A_PERSON))));
         }
+        if (hook == HookEvent.STOP) {
+            notes.actedOnTheSettledMessages(session, typed);
+        }
+        return typed;
     }
 
     private ResponseEntity<String> sessionStarted(UUID session, Path projectDirectory, Long claudePid, SessionSource source, LaunchOrigin origin,
@@ -255,11 +260,22 @@ class HookController {
                 workingDirectoryIn(payload), input.path("pattern").asString(null), DialogAnswers.areFilledIn(input));
     }
 
+    private ResponseEntity<String> renderedWithTheNotesOf(List<TypedMessage> settled, UUID session, HookAnswer answer) {
+        Optional<String> lines = session == null ? Optional.empty() : notes.forTheSettledMessages(session, settled);
+        if (lines.isEmpty()) {
+            return rendered(answer);
+        }
+        if (answer.verdict() == HookAnswer.Verdict.DENY_THE_TOOL) {
+            return asJson(toolDenial(answer.reason(), lines.get()));
+        }
+        return asJson(additionalContext(HookEvent.PRE_TOOL_USE, lines.get()));
+    }
+
     private ResponseEntity<String> rendered(HookAnswer answer) {
         return switch (answer.verdict()) {
             case PROCEED -> ResponseEntity.noContent().build();
             case BLOCK_THE_STOP -> asJson(json.createObjectNode().put("decision", "block").put("reason", answer.reason()));
-            case DENY_THE_TOOL -> asJson(toolDenial(answer.reason()));
+            case DENY_THE_TOOL -> asJson(toolDenial(answer.reason(), ""));
         };
     }
 
@@ -278,12 +294,15 @@ class HookController {
         return output;
     }
 
-    private ObjectNode toolDenial(String reason) {
+    private ObjectNode toolDenial(String reason, String context) {
         ObjectNode output = json.createObjectNode();
-        output.putObject("hookSpecificOutput")
+        ObjectNode specific = output.putObject("hookSpecificOutput")
                 .put("hookEventName", "PreToolUse")
                 .put("permissionDecision", "deny")
                 .put("permissionDecisionReason", reason);
+        if (!context.isEmpty()) {
+            specific.put("additionalContext", context);
+        }
         return output;
     }
 

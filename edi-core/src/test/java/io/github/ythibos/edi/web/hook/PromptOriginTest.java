@@ -8,6 +8,8 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Semaphore;
@@ -59,6 +61,8 @@ class PromptOriginTest {
     private Path directory;
 
     private TestHome home;
+    private final RecordingNote spark = new RecordingNote(MessageNotePlace.SPARK, true, "A spark was caught.");
+    private final RecordingNote reminder = new RecordingNote(MessageNotePlace.REMINDER, false, "The personality reminder.");
     private Witness speech;
     private AfterTheAnswer afterTheAnswer;
     private HookController controller;
@@ -68,7 +72,7 @@ class PromptOriginTest {
         home = WorkerFixtures.homeWithProjects(directory);
         speech = new Witness();
         afterTheAnswer = new AfterTheAnswer();
-        controller = new HookController(home.workerHooks(), home.reportReview(), home.primaryHooks(), home.guardToolCall(), new MessageNotes(List.of()), null,
+        controller = new HookController(home.workerHooks(), home.reportReview(), home.primaryHooks(), home.guardToolCall(), new MessageNotes(List.of(spark, reminder)), null,
                 home.sessionStartDigest(), PresenterFixtures.sessionStartDigestText(), home.undeliveredAnswers(), home.speakFinishedReplies(speech),
                 home.checkTheExchange(), afterTheAnswer, new JsonMapper());
         home.changeSpeech(speech).change(SpeechChange.switchingTo(true));
@@ -216,6 +220,44 @@ class PromptOriginTest {
     }
 
     @Test
+    void givesWhatATypedMessageDrawsAtItsHookAtTheFirstToolCallOnceItSettlesAsTypedAndNotBefore() throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
+        assertThat(spark.told()).isEmpty();
+        assertThat(reminder.told()).isEmpty();
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        String answer = beforeAToolCall(STANDBY);
+
+        assertThat(answer).contains("\"hookEventName\":\"PreToolUse\"").contains("A spark was caught.\\nThe personality reminder.");
+        assertThat(spark.told()).containsExactly(ORDER);
+        assertThat(reminder.told()).containsExactly(ORDER);
+        assertThat(beforeAToolCall(STANDBY)).isEmpty();
+        assertThat(reminder.told()).containsExactly(ORDER);
+    }
+
+    @Test
+    void givesATimersMessageNoNoteAtTheFirstToolCall() throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.SCHEDULED_TASK);
+
+        assertThat(beforeAToolCall(STANDBY)).isEmpty();
+
+        assertThat(spark.told()).isEmpty();
+        assertThat(reminder.told()).isEmpty();
+    }
+
+    @Test
+    void catchesTheSparkButGivesNoNoteWhenAMessageSettlesAsTypedAtTheStopOfATurnThatRanNoTool() throws Exception {
+        submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, HOLDER, ORDER);
+        home.runtime().transcriptHoldsTheEntryOfTheMessage(ORDER, RecordedSource.TYPED_BY_A_PERSON);
+
+        stop(HOLDER, TYPED_REPLY);
+
+        assertThat(spark.told()).containsExactly(ORDER);
+        assertThat(reminder.told()).isEmpty();
+    }
+
+    @Test
     void keepsAMessageATimerSubmittedNotTypedAtTheFirstToolCallAndReadsNoReplyToItAloud() throws Exception {
         home.changePresence().quiet();
         submitRecordedAs(RecordedSource.NOT_YET_WRITTEN, STANDBY, ORDER);
@@ -298,16 +340,52 @@ class PromptOriginTest {
         afterTheAnswer.afterCompletion(request, new MockHttpServletResponse(), controller, null);
     }
 
-    private void beforeAToolCall(UUID session) throws Exception {
+    private String beforeAToolCall(UUID session) throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/hooks/pre-tool-use");
         String toolCall = new JsonMapper().writeValueAsString(Map.of("session_id", session.toString(), "transcript_path", TRANSCRIPT, "tool_name", "Read",
                 "tool_input", Map.of("file_path", "/etc/hostname")));
-        controller.hook("pre-tool-use", new JsonMapper().readTree(toolCall), new Caller.Primary(session), null, null, null, request);
+        String answer = Objects.requireNonNullElse(controller.hook("pre-tool-use", new JsonMapper().readTree(toolCall), new Caller.Primary(session), null, null, null,
+                request).getBody(), "");
         afterTheAnswer.afterCompletion(request, new MockHttpServletResponse(), controller, null);
+        return answer;
     }
 
     private static String payload(UUID session, String field, String text) {
         return new JsonMapper().writeValueAsString(Map.of("session_id", session.toString(), "transcript_path", TRANSCRIPT, field, text));
+    }
+
+    private static final class RecordingNote implements MessageNote {
+
+        private final int place;
+        private final boolean acts;
+        private final String line;
+        private final List<String> told = new CopyOnWriteArrayList<>();
+
+        RecordingNote(int place, boolean acts, String line) {
+            this.place = place;
+            this.acts = acts;
+            this.line = line;
+        }
+
+        @Override
+        public int place() {
+            return place;
+        }
+
+        @Override
+        public boolean actsWithoutBeingTold() {
+            return acts;
+        }
+
+        @Override
+        public Optional<String> lineFor(UUID session, String message) {
+            told.add(message);
+            return Optional.of(line);
+        }
+
+        List<String> told() {
+            return List.copyOf(told);
+        }
     }
 
     private static final class Witness implements Speech {
