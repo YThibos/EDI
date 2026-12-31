@@ -13,7 +13,7 @@ public final class SettingsWrites {
     private static final String ARITHMETIC = "$((";
     private static final String SUBSTITUTION = "$(";
     private static final Pattern NAMED_EXPANSION = Pattern.compile("\\$\\(\\(|\\$\\(|\\$\\{?([A-Za-z_]\\w*|[0-9]+)");
-    private static final Pattern ANY_EXPANSION = Pattern.compile("\\$[A-Za-z_0-9!$?*@#=^~+<{(\\-]");
+    private static final Pattern ANY_EXPANSION = Pattern.compile("\\$[A-Za-z_0-9!$?*@#=^~+<{(\\[\\-]");
 
     private SettingsWrites() {
     }

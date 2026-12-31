@@ -255,7 +255,7 @@ final class ShellParser {
             position++;
             readAnsiQuoted(written);
         } else if (character == '$' && peek(1) == '"') {
-            written.quoted(character);
+            written.dropsADollar();
             position++;
         } else if (character == '$' && peek(1) == '(' && peek(2) == '(') {
             readArithmetic(written);
@@ -518,6 +518,10 @@ final class ShellParser {
                 pattern.append('\\');
             }
             pattern.append(character);
+        }
+
+        void dropsADollar() {
+            pattern.append(ShellWord.DROPPED_DOLLAR);
         }
 
         void quoteBesideAName(boolean beside) {

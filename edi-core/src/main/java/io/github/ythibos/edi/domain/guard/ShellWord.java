@@ -13,7 +13,8 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
 
     static final ShellWord NONE = new ShellWord("", "", List.of(), Redirection.NONE, false, false, false);
 
-    private static final String OPEN_EXPANSIONS = "$*?[{(";
+    static final char DROPPED_DOLLAR = '\u0001';
+    private static final String OPEN_EXPANSIONS = "$*?[{(" + DROPPED_DOLLAR;
     private static final String PARAMETER_OPENING = "${";
     private static final String OPEN_GLOBS = "*?[{(";
     private static final String ARITHMETIC = "$((";
@@ -121,14 +122,17 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
     }
 
     private int parameterEnd(int opening) {
-        int depth = 0;
-        for (int at = opening + 1; at < pattern.length(); at++) {
-            depth += pattern.charAt(at) == '{' ? 1 : pattern.charAt(at) == '}' ? -1 : 0;
-            if (depth == 0) {
-                return at;
+        int depth = 1;
+        int at = opening + PARAMETER_OPENING.length();
+        while (at < pattern.length() && depth > 0) {
+            if (pattern.startsWith(PARAMETER_OPENING, at)) {
+                depth++;
+                at += PARAMETER_OPENING.length();
+            } else {
+                depth -= pattern.charAt(at++) == '}' ? 1 : 0;
             }
         }
-        return pattern.length();
+        return at - 1;
     }
 
     List<ShellWord> spreadByItsBraces() {
@@ -150,7 +154,10 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
         StringBuilder text = new StringBuilder();
         for (int at = 0; at < pattern.length(); at++) {
             boolean escapes = pattern.charAt(at) == ESCAPE && at + 1 < pattern.length();
-            text.append(pattern.charAt(escapes ? ++at : at));
+            char character = pattern.charAt(escapes ? ++at : at);
+            if (escapes || character != DROPPED_DOLLAR) {
+                text.append(character);
+            }
         }
         return text.toString();
     }

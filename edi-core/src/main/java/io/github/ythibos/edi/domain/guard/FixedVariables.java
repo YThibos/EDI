@@ -25,12 +25,12 @@ final class FixedVariables {
             "dirstack", "funcname", "shellopts", "groups", "hostname", "hosttype", "machtype", "opterr", "ostype", "srandom", "epochrealtime", "epochseconds", "comp_wordbreaks");
     private static final Set<String> PREFIXES_THE_SHELL_SETS = Set.of("bash", "zsh", "lc_", "hist");
     private static final Set<String> TESTS = Set.of("test", "[");
-    private static final String TEST_END = "]";
-    private static final Pattern EVALUATED_SYNTAX = Pattern.compile("[$`\\[(]");
-    private static final Pattern ARITHMETIC_SYNTAX = Pattern.compile("[\\[{(`]");
+    private static final Set<String> COMPARISONS = Set.of("]", "=", "==", "!=");
+    private static final Pattern EVALUATED_SYNTAX = Pattern.compile("[$`\\[(=]|\\+\\+|--");
+    private static final Pattern ARITHMETIC_SYNTAX = Pattern.compile("[\\[{(`]|=|\\+\\+|--");
     private static final Pattern PLAIN_READ = Pattern.compile("\\$\\{[A-Za-z_][A-Za-z0-9_]*}");
     private static final Set<String> SPLITTING_VARIABLE = Set.of("IFS");
-    private static final Pattern PLAIN_ASSIGNMENT = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./+,:@%=-]+");
+    private static final Pattern PLAIN_ASSIGNMENT = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*=[A-Za-z0-9_./+,:@%-]+");
 
     private final Map<String, String> values;
 
@@ -65,7 +65,11 @@ final class FixedVariables {
 
     private static boolean isAssignedSafely(ShellWord assignment) {
         String name = CommandWrappers.assignedVariable(assignment.text()).orElseThrow();
-        return assignment.isLiteral() && !EVALUATED_SYNTAX.matcher(assignment.text()).find() && (!isSetByTheShell(name) || isAPlainAssignment(assignment));
+        return assignment.isLiteral() && !EVALUATED_SYNTAX.matcher(valueOf(assignment)).find() && (!isSetByTheShell(name) || isAPlainAssignment(assignment));
+    }
+
+    private static String valueOf(ShellWord assignment) {
+        return assignment.text().substring(assignment.text().indexOf('=') + 1);
     }
 
     private static boolean isSetByTheShell(String name) {
@@ -86,7 +90,7 @@ final class FixedVariables {
     }
 
     private static boolean comparesPlainWords(ShellCommand command) {
-        return command.arguments().stream().map(ShellWord::text).allMatch(text -> TEST_END.equals(text) || !ARITHMETIC_SYNTAX.matcher(withoutPlainReads(text)).find());
+        return command.arguments().stream().map(ShellWord::text).allMatch(text -> COMPARISONS.contains(text) || !ARITHMETIC_SYNTAX.matcher(withoutPlainReads(text)).find());
     }
 
     private static String withoutPlainReads(String text) {

@@ -141,7 +141,15 @@ record InPlaceEditor(String lettersTakingTheRest, String lettersGivingTheProgram
     }
 
     private static List<String> textsOf(List<ShellWord> words) {
-        return words.stream().map(ShellWord::text).toList();
+        return words.stream().flatMap(word -> spreadByItsBraces(word).stream()).map(ShellWord::text).toList();
+    }
+
+    private static List<ShellWord> spreadByItsBraces(ShellWord word) {
+        try {
+            return word.spreadByItsBraces();
+        } catch (UntraceablePaths untraceable) {
+            return List.of(word);
+        }
     }
 
     private record Cluster(boolean editsInPlace, Optional<String> program, boolean takesAValue) {

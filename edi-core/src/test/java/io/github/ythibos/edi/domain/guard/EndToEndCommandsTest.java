@@ -203,7 +203,10 @@ class EndToEndCommandsTest {
         "echo git | xargs -i '{}' push",
         "echo gi | xargs -I% %t push",
         "echo git | xargs -I% timeout 5 % push",
-        "find /usr/bin -name git -exec '{}' push \\;"
+        "find /usr/bin -name git -exec '{}' push \\;",
+        "$\"git\" push",
+        "$\"gh\" pr create",
+        "env $\"-S\" 'gh pr create'"
     })
     void refusesAProgramTheShellNames(String command) {
         assertRefusedFor("a program the shell names", command);
