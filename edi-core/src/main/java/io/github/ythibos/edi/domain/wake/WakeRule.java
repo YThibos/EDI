@@ -189,7 +189,7 @@ public final class WakeRule {
                     sliceOf(dispatched.number(), dispatched.plan()));
             case SliceNotDispatched refused -> wake(WakeKind.SLICE_NOT_DISPATCHED, refused, null,
                     sliceOf(refused.number(), refused.plan()) + ": " + refused.because());
-            case ExchangeMessageArrived arrived -> Optional.of(new Wake(WakeKind.EXCHANGE_MESSAGE, null, null, arrivalOf(arrived.message()),
+            case ExchangeMessageArrived arrived -> Optional.of(new Wake(arrivalKindOf(arrived.message()), null, null, arrivalOf(arrived.message()),
                     arrived.message().sent()));
             case ExchangeOutageBegan began -> Optional.of(new Wake(WakeKind.EXCHANGE_UNREACHABLE, null, null, began.outage().cause(),
                     began.outage().since()));
@@ -275,6 +275,10 @@ public final class WakeRule {
 
     private static String sliceOf(int number, WorkKey plan) {
         return number + " of the " + plan + " plan";
+    }
+
+    private static WakeKind arrivalKindOf(ExchangeMessage message) {
+        return message.wantsAReply() ? WakeKind.EXCHANGE_REPLY_WANTED : WakeKind.EXCHANGE_MESSAGE;
     }
 
     private static String arrivalOf(ExchangeMessage message) {
