@@ -1,20 +1,39 @@
 package io.github.ythibos.edi.domain.delivery;
 
 import java.time.Instant;
+import java.util.Optional;
+
+import io.github.ythibos.edi.domain.event.DomainEvent;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
 
 public sealed interface StepStanding {
 
     default boolean isOpen() {
         return switch (this) {
             case Waiting _, FailedItsCheck _, NotChecked _, PutBack _ -> true;
-            case TickedByTheCaptain _, TickedOnACheck _ -> false;
+            case TickedByTheCaptain _, TickedOnACheck _, Replaced _ -> false;
         };
+    }
+
+    default boolean isTicked() {
+        return this instanceof TickedByTheCaptain || this instanceof TickedOnACheck;
     }
 
     default boolean leavesACheckWithThePrimary() {
         return switch (this) {
             case Waiting _, FailedItsCheck _ -> true;
-            case NotChecked _, PutBack _, TickedByTheCaptain _, TickedOnACheck _ -> false;
+            case NotChecked _, PutBack _, TickedByTheCaptain _, TickedOnACheck _, Replaced _ -> false;
+        };
+    }
+
+    default Optional<DomainEvent> carriedOnto(StepAfterLanding step) {
+        return switch (this) {
+            case FailedItsCheck(StepCheck check) -> Optional.of(new StepAfterLandingChecked(step.task(), step.number(), check));
+            case NotChecked(String because, Instant at) -> Optional.of(new StepAfterLandingNotChecked(step.task(), step.number(), because, at));
+            case PutBack(StepCheck check) -> Optional.of(new StepAfterLandingPutBack(step.task(), step.number(), check));
+            case Waiting _, TickedByTheCaptain _, TickedOnACheck _, Replaced _ -> Optional.empty();
         };
     }
 
@@ -38,5 +57,8 @@ public sealed interface StepStanding {
     }
 
     record PutBack(StepCheck check) implements StepStanding {
+    }
+
+    record Replaced() implements StepStanding {
     }
 }

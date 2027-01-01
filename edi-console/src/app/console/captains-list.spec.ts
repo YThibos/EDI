@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { CaptainsList } from './captains-list';
 import { entriesOf } from './captains-list-entries';
 import { DecisionCard, MergedDelivery, Sitrep, StepPiece, TaskLinks } from './sitrep';
-import { quietTicket, ticketOfSevenSlicesInTwoProjects } from './merged-deliveries.fixture';
+import { quietTicket, ticketOfSevenSlicesInTwoProjects, walkThroughWaitingOn } from './merged-deliveries.fixture';
 import { sitrepFixture } from './sitrep.fixture';
 
 function prose(text: string): StepPiece {
@@ -54,6 +54,7 @@ const LAMP_STEPS: MergedDelivery = {
     },
   ],
   notes: ['The old gateway stays in the store room.'],
+  proven: [],
 };
 const LAMP_LINKS: TaskLinks = {
   key: 'EDI-31',
@@ -102,7 +103,7 @@ describe('CaptainsList', () => {
     ]);
     expect(texts(list, '.sr-entry__stops')).toEqual(['stops EDI-31 Fit the lamp']);
     expect(texts(list, '.sr-entry__sub')[0]).toBe('stops EDI-31 Fit the lamp · waiting 2 hours 7 minutes · harness');
-    expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['decision', 'decision', 'urgent', 'board', 'review', 'review']);
+    expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['decision', 'decision', 'decision', 'board', 'review', 'review']);
   });
 
   it('words a board with open questions as research waiting for the captain\'s answers, and labels every entry as waiting on him', async () => {
@@ -182,7 +183,7 @@ describe('CaptainsList', () => {
 
     expect(texts(list, '.sr-entry__title')).toEqual(['Fit the lamp']);
     expect(texts(list, '.sr-entry__sub')).toEqual(['1 test · 1 to-do · 0 of 2 done · harness']);
-    expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['steps']);
+    expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['walk-through']);
     expect(list.querySelector('.sr-box')).toBeNull();
     expect(ticks.map((tick) => [tick.disabled, tick.indeterminate])).toEqual([[false, false]]);
 
@@ -234,8 +235,8 @@ describe('CaptainsList', () => {
     const list = await listed(sitrepFixture({ decisions: [], mergedDeliveries: [LAMP_STEPS], tickets: [ticket] }));
 
     expect(texts(list, '.sr-entry__title .sr-row__key')).toEqual(['HRB-36']);
-    expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['steps', 'ticket']);
-    expect(texts(list, '.sr-entry__sub')[1]).toBe('7 tests · 15 to-dos · 0 of 22 done · J7 the adopt step still to merge · quay + pier');
+    expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['walk-through', 'walk-through']);
+    expect(texts(list, '.sr-entry__sub')[1]).toBe('7 tests · 15 to-dos · 7 slices merged · 0 of 22 done · J7 the adopt step still to merge · quay + pier');
     expect(list.querySelectorAll('.sr-entry')[1].querySelectorAll('.sr-marks__mark')).toHaveLength(22);
 
     list.querySelectorAll<HTMLInputElement>('.sr-entry__tick')[1].click();
@@ -259,7 +260,9 @@ describe('CaptainsList', () => {
     expect(texts(list, '.sr-box__slice .sr-box__name')).toHaveLength(8);
     expect(texts(list, '.sr-box__slice .sr-box__pending')).toEqual(['still to merge']);
     expect(list.querySelectorAll('.sr-box__slice app-link-chips')).toHaveLength(8);
-    expect(texts(list, '.sr-box__notes li')).toEqual(['O1 the quay pages rewritten for the new crane The old crane manual stays in the harbour office.']);
+    expect(texts(list, '.sr-box__proven summary')).toEqual(['Proven before the merge · 1 check, nothing to tick']);
+    expect(texts(list, '.sr-box__proven li')).toEqual(['O1 the quay pages rewritten for the new crane The crane stops at the quay edge - CraneTest']);
+    expect(texts(list, '.sr-box__notes:not(.sr-box__proven) li')).toEqual(['O1 the quay pages rewritten for the new crane The old crane manual stays in the harbour office.']);
 
     list.querySelectorAll<HTMLInputElement>('.sr-box__tick')[3].click();
     await fixture.whenStable();
@@ -282,7 +285,7 @@ describe('CaptainsList', () => {
 
     expect(texts(list, '.sr-entry__body .sr-entry__k')).toEqual(['To look at', 'Your word', 'Checks']);
     expect(texts(list, '.sr-box__kind')).toEqual(['look (signed in)', 'your word (server)', 'check']);
-    expect(texts(list, '.sr-entry__sub')[0]).toContain('1 look · 1 ask for your word · 1 check · 0 of 3 done');
+    expect(texts(list, '.sr-entry__sub')[0]).toContain('1 thing to look at · 1 ask for your word · 1 check · 7 slices merged · 0 of 3 done');
   });
 
   it('shows a step listed before kinds existed after the to-dos, under its slice\'s name', async () => {
@@ -303,7 +306,7 @@ describe('CaptainsList', () => {
 
     expect(texts(list, '.sr-entry__body .sr-entry__k')).toEqual(['Tests of the feature', 'To do', 'O3a the quay reference pages']);
     expect(texts(list, '.sr-box:last-of-type .sr-box__text')).toEqual(['Read the old quay page.']);
-    expect(texts(list, '.sr-entry__sub')[0]).toContain('7 tests · 15 to-dos · 1 step with no kind · 0 of 23 done');
+    expect(texts(list, '.sr-entry__sub')[0]).toContain('7 tests · 15 to-dos · 1 step with no kind · 7 slices merged · 0 of 23 done');
   });
 
   it('keeps a ticket with nothing open and a slice still to merge as a quiet line at the foot of the list, with nothing to tick or open', async () => {
@@ -319,6 +322,42 @@ describe('CaptainsList', () => {
     expect(texts(quietLine, 'app-waits-on .sr-waits')).toEqual(['on a worker']);
     expect([quietLine.querySelector<HTMLInputElement>('.sr-entry__tick')!.checked, quietLine.querySelector<HTMLInputElement>('.sr-entry__tick')!.disabled]).toEqual([true, true]);
     expect(quietLine.querySelector('button.sr-entry__toggle')).toBeNull();
+  });
+
+  it('keeps a walk-through quiet while a slice is at work, and opens its stops to tick one by one on "Walk it now"', async () => {
+    const waiting = walkThroughWaitingOn(ticketOfSevenSlicesInTwoProjects());
+    const list = await listed(sitrepFixture({ decisions: [], quietTickets: [waiting] }));
+    const quietLine = list.querySelector<HTMLElement>('.sr-entry--quiet')!;
+
+    expect(texts(quietLine, '.sr-badge')).toEqual(['walk-through']);
+    expect(texts(quietLine, '.sr-entry__sub')).toEqual(['7 things to look at · 7 slices merged · J7 the adopt step still to merge · not counted']);
+    expect(quietLine.querySelector('.sr-entry__line .sr-tick')).toBeNull();
+    expect(quietLine.querySelector('.sr-box')).toBeNull();
+
+    quietLine.querySelector<HTMLButtonElement>('.sr-entry__walk')!.click();
+    await fixture.whenStable();
+
+    expect(quietLine.querySelector('.sr-entry__walk')).toBeNull();
+    expect(texts(quietLine, '.sr-box__kind')).toEqual(Array(7).fill('look (signed in)'));
+    quietLine.querySelectorAll<HTMLInputElement>('.sr-box__tick')[1].click();
+    await fixture.whenStable();
+    http.expectOne('/api/calls/step%3Ao3a-quay%3A1/tick').flush("Ticked step:o3a-quay:1 off the captain's list.\n");
+    expect(settled).toBe(1);
+  });
+
+  it('shows what needs his word of a ticket at work as its own entry beside the quiet walk-through, each opening alone', async () => {
+    const ticket = ticketOfSevenSlicesInTwoProjects();
+    const asks = { ...ticket, steps: ticket.steps.filter((step) => step.kind === 'do').map((step) => ({ ...step, kind: 'word' as const, reason: 'server' })) };
+    const list = await listed(sitrepFixture({ decisions: [], tickets: [asks], quietTickets: [walkThroughWaitingOn(ticket)] }));
+
+    expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['your word', 'walk-through']);
+
+    list.querySelector<HTMLButtonElement>('.sr-entry__walk')!.click();
+    await fixture.whenStable();
+
+    expect(list.querySelectorAll('.sr-entry--open')).toHaveLength(1);
+    expect(list.querySelector('.sr-entry--open')!.classList).toContain('sr-entry--quiet');
+    expect(texts(list, '.sr-box__proven')).toHaveLength(1);
   });
 
   it('shows an unfolded ticket box that the captain ticks to a quiet line as a quiet line like any other, never as open', async () => {

@@ -19,6 +19,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StopReplaced;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 class StepsOfALandingTest {
@@ -41,6 +42,14 @@ class StepsOfALandingTest {
         assertThat(lamp.steps()).extracting(StepAfterLanding::number, step -> lamp.standingOf(step).isOpen()).containsExactly(tuple(1, true), tuple(2, false), tuple(3, true));
         assertThat(lamp.open()).extracting(StepAfterLanding::number).containsExactly(1, 3);
         assertThat(lamp.waitsOnTheCaptain()).isTrue();
+    }
+
+    @Test
+    void listsAStopAnotherSliceReplacedNeitherAsOpenNorAsDone() {
+        StepsOfALanding lamp = StepsOfALanding.amongEvents(List.of(listed(LAMP, "See the lamp.", "See the hook."), new StopReplaced(LAMP, 1, BUOY, null))).getFirst();
+
+        assertThat(lamp.open()).extracting(StepAfterLanding::number).containsExactly(2);
+        assertThat(lamp.stepsOfTheCaptain()).extracting(StepAfterLanding::number).containsExactly(2);
     }
 
     @Test
@@ -112,7 +121,7 @@ class StepsOfALandingTest {
 
     private static StepsOfALanding checkedLampAfter(DomainEvent... since) {
         StepsAfterLandingListed listed = new StepsAfterLandingListed(LAMP, List.of(new WrittenStep(StepKind.CHECK, "`lamp status` -> it burns", List.of())),
-                List.of());
+                List.of(), List.of());
         return StepsOfALanding.amongEvents(Stream.concat(Stream.of(listed), Stream.of(since)).toList()).getFirst();
     }
 
@@ -140,6 +149,6 @@ class StepsOfALandingTest {
     }
 
     private static StepsAfterLandingListed listed(TaskId task, String... steps) {
-        return new StepsAfterLandingListed(task, List.of(steps).stream().map(WrittenStep::unmarked).toList(), List.of());
+        return new StepsAfterLandingListed(task, List.of(steps).stream().map(WrittenStep::unmarked).toList(), List.of(), List.of());
     }
 }

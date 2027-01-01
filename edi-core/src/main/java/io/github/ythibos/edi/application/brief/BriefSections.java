@@ -9,7 +9,9 @@ import io.github.ythibos.edi.domain.delivery.AdditionsStatement;
 import io.github.ythibos.edi.domain.delivery.AsksOfTheCaptain;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
+import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepKind;
+import io.github.ythibos.edi.domain.delivery.StopsLeftOut;
 import io.github.ythibos.edi.domain.mechanical.ExpectedChange;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
 import io.github.ythibos.edi.domain.project.NativeImageInput;
@@ -290,7 +292,7 @@ final class BriefSections {
                     + "`, one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "` when there is none, and under "
                     + WHAT_WAS_ADDED + "; EDI refuses a done without either section, and lists each `Look` and `Word` to the captain when the merge is recorded.\n"
                     + STEPS_SAY_WHOM_THEY_NEED + whatADoneIsRefusedFor(facts) + STEPS_STAND_ON_THEIR_OWN + "\n"
-                    + openStepsBeside(facts)
+                    + walkThroughToRewrite(facts) + openStepsBeside(facts)
                     + "Put any order the merge must keep under `## Merge order`; the sitrep page shows it with the review.\n"
                     + "Then run `edi status done -- <the merge request's full URL>`.\n"
                     + "EDI accepts it only when the merge request from `" + facts.dispatch().branch() + "` to `" + facts.base()
@@ -312,13 +314,26 @@ final class BriefSections {
                 + facts.walkThrough().stops() + " looks for the ticket, and more than " + AsksOfTheCaptain.MOST_WORDS + " asks for the captain's word.\n";
     }
 
+    private static String walkThroughToRewrite(BriefFacts facts) {
+        if (facts.openStops().isEmpty()) {
+            return "";
+        }
+        return "The captain walks `" + facts.dispatch().branch().workKey() + "` once, and your `Look` steps replace the stops still open of its walk-through at the"
+                + " merge, so write it for the ticket as your change leaves it: repeat word for word, as a `Look`, each stop that still needs his eyes, and name each one"
+                + " you leave out under `## " + StopsLeftOut.HEADING + "` as `` " + StopsLeftOut.FORM + " ``, or EDI refuses the done:\n" + listed(facts.openStops());
+    }
+
     private static String openStepsBeside(BriefFacts facts) {
         if (facts.openStepsBeside().isEmpty()) {
             return "";
         }
         return "These steps of other tasks on `" + facts.dispatch().branch().workKey()
                 + "` or in its plan are already open, and EDI refuses a step equal to one of them, so never repeat one:\n"
-                + facts.openStepsBeside().stream().map(step -> "- `" + step.call() + "` " + step.wording() + "\n").collect(Collectors.joining());
+                + listed(facts.openStepsBeside());
+    }
+
+    private static String listed(List<StepAfterLanding> steps) {
+        return steps.stream().map(step -> "- `" + step.call() + "` " + step.wording() + "\n").collect(Collectors.joining());
     }
 
     private static String scoutDone(BriefFacts facts) {

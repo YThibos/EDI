@@ -12,6 +12,10 @@ public record StepAfterLanding(TaskId task, int number, WrittenStep written) {
         return new CallKey.OfAStep(task, number);
     }
 
+    public boolean isAStop() {
+        return written.kind().isAStop();
+    }
+
     public String wording() {
         return written.wording();
     }

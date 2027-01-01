@@ -6,11 +6,26 @@ export interface StepGroup {
   steps: StepAfterLanding[];
 }
 
+export type ActOfABox = 'walk-through' | 'your word';
+
+const ACTS_OF_HIS_WORD: StepKind[] = ['word', 'do'];
 const KIND_WORDS: Record<StepKind, string> = { look: 'look', word: 'your word', check: 'check', test: 'test', do: 'do', unmarked: '' };
+
+export function actOf(box: BoxOfSteps): ActOfABox {
+  return openStepsOf(box).every((step) => ACTS_OF_HIS_WORD.includes(step.kind)) ? 'your word' : 'walk-through';
+}
+
+export function holdsAStop(box: BoxOfSteps): boolean {
+  return box.steps.some((step) => step.kind === 'look' || step.kind === 'test');
+}
+
+export function walkThroughWaits(quiet: Ticket): boolean {
+  return openStepsOf(quiet).length > 0;
+}
 
 export function kindsOf(box: BoxOfSteps): string {
   return [
-    counted(stepsOfKind(box.steps, 'look').length, 'look', 'looks'),
+    counted(stepsOfKind(box.steps, 'look').length, 'thing to look at', 'things to look at'),
     counted(stepsOfKind(box.steps, 'word').length, 'ask for your word', 'asks for your word'),
     counted(stepsOfKind(box.steps, 'check').length, 'check', 'checks'),
     counted(stepsOfKind(box.steps, 'test').length, 'test', 'tests'),
@@ -51,6 +66,10 @@ export function sliceNamesOf(ticket: Ticket): string {
 export function stillToBeMergedIn(ticket: Ticket): string | null {
   const names = ticket.slices.filter((slice) => slice.stillToBeMerged).map((slice) => slice.name);
   return names.length ? `${names.join(', ')} still to merge` : null;
+}
+
+export function slicesMergedIn(ticket: Ticket): string {
+  return `${plural(ticket.slices.filter((slice) => !slice.stillToBeMerged).length, 'slice', 'slices')} merged`;
 }
 
 export function stepsTicked(ticket: Ticket): string {

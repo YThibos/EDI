@@ -96,6 +96,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StopReplaced;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerAcknowledged;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerNotReceived;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerReceived;
@@ -168,7 +169,8 @@ public class EventLog {
 
     private static final String STAGE_DERIVED = "StageDerived";
     private static final List<String> STEP_EVENTS_AFTER_MERGES = List.of(StepsAfterLandingListed.class.getSimpleName(), StepAfterLandingClosed.class.getSimpleName(),
-            StepAfterLandingChecked.class.getSimpleName(), StepAfterLandingNotChecked.class.getSimpleName(), StepAfterLandingPutBack.class.getSimpleName());
+            StepAfterLandingChecked.class.getSimpleName(), StepAfterLandingNotChecked.class.getSimpleName(), StepAfterLandingPutBack.class.getSimpleName(),
+            StopReplaced.class.getSimpleName());
 
     private final JdbcClient store;
     private final JsonMapper json;
@@ -327,7 +329,8 @@ public class EventLog {
 
     private static DomainEvent stepEvent(String type, TaskId task, JsonNode payload) {
         if (type.equals(StepsAfterLandingListed.class.getSimpleName())) {
-            return new StepsAfterLandingListed(task, writtenStepsOf(payload.path("steps")), textsOf(payload.path("goodToKnow")));
+            return new StepsAfterLandingListed(task, writtenStepsOf(payload.path("steps")), textsOf(payload.path("goodToKnow")),
+                    textsOf(payload.path("proven")));
         }
         int step = payload.path("step").asInt();
         if (type.equals(StepAfterLandingClosed.class.getSimpleName())) {
@@ -335,6 +338,9 @@ public class EventLog {
         }
         if (type.equals(StepAfterLandingNotChecked.class.getSimpleName())) {
             return new StepAfterLandingNotChecked(task, step, payload.path("because").asString(), Columns.instant(payload.path("at").asString()));
+        }
+        if (type.equals(StopReplaced.class.getSimpleName())) {
+            return new StopReplaced(task, step, new TaskId(payload.path("by").asString()), payload.path("because").asString(null));
         }
         StepCheck check = stepCheckOf(payload);
         return type.equals(StepAfterLandingPutBack.class.getSimpleName())
@@ -458,12 +464,14 @@ public class EventLog {
             case DraftOpened opened -> payload.put("url", opened.address().url());
             case DraftMerged merged -> payload.put("url", merged.address().url()).put("landedCommit", merged.landedCommit());
             case DraftClosed closed -> payload.put("url", closed.address().url());
-            case StepsAfterLandingListed listed -> withEach(withWrittenSteps(payload, listed.steps()), "goodToKnow", listed.goodToKnow());
+            case StepsAfterLandingListed listed -> withEach(
+                    withEach(withWrittenSteps(payload, listed.steps()), "goodToKnow", listed.goodToKnow()), "proven", listed.proven());
             case StepAfterLandingClosed closed -> payload.put("step", closed.step()).put("verbatim", closed.verbatim());
             case StepAfterLandingChecked checked -> withStepCheck(payload.put("step", checked.step()), checked.check());
             case StepAfterLandingNotChecked notChecked -> payload.put("step", notChecked.step()).put("because", notChecked.because())
                     .put("at", Columns.text(notChecked.at()));
             case StepAfterLandingPutBack putBack -> withStepCheck(payload.put("step", putBack.step()), putBack.check());
+            case StopReplaced replaced -> payload.put("step", replaced.step()).put("by", replaced.by().value()).put("because", replaced.because());
             case RequestTextRefused refused -> withEach(payload.put("url", refused.address().url()), "findings", refused.findings());
             case CloneRefreshed refreshed -> payload.put("project", refreshed.project().value()).put("commit", refreshed.commit());
             case ChangeAppliedToCaptain applied -> withEach(payload, "files", applied.files());

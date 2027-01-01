@@ -120,6 +120,7 @@ import io.github.ythibos.edi.application.delivery.ClaimsOnTheSteps;
 import io.github.ythibos.edi.application.delivery.DoneClaims;
 import io.github.ythibos.edi.application.delivery.DropTask;
 import io.github.ythibos.edi.application.delivery.FollowMerges;
+import io.github.ythibos.edi.application.delivery.ListStepsOnceMerged;
 import io.github.ythibos.edi.application.delivery.FollowUpCarriage;
 import io.github.ythibos.edi.application.delivery.FollowUpDecision;
 import io.github.ythibos.edi.application.delivery.Forges;
@@ -1062,7 +1063,8 @@ public final class TestHome {
 
     public FollowMerges followMerges() {
         return new FollowMerges(tasks, deliveries, events, registry, workerContext(), forges(), deliveryRecords(), cloneRefreshes(), cleanUpTask(),
-                landedWork(), taskStages(), requestStages(), steerWorker(), baseMoves(), followUpDecision(), requestTextWatch(), pushStory(), stepsAfterLanding(),
+                landedWork(), taskStages(), requestStages(), steerWorker(), baseMoves(), followUpDecision(), requestTextWatch(), pushStory(),
+                listStepsOnceMerged(), stepsAfterLanding(),
                 clock, transaction);
     }
 
@@ -1070,8 +1072,12 @@ public final class TestHome {
         return new PushStory(tasks, registry, trackers(), git, events, ruleFirings, clock, transaction);
     }
 
+    public ListStepsOnceMerged listStepsOnceMerged() {
+        return new ListStepsOnceMerged(events, deliveryNotes(), stepsAfterLanding());
+    }
+
     public StepsAfterLanding stepsAfterLanding() {
-        return new StepsAfterLanding(events, deliveryNotes(), tasks, ticketsQuery(), updateWorthQuery(), clock, transaction);
+        return new StepsAfterLanding(events, tasks, ticketsQuery(), updateWorthQuery(), clock, transaction);
     }
 
     public TicketsQuery ticketsQuery() {

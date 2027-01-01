@@ -235,7 +235,7 @@ class DeliveryNoteTest {
                 1. Do: Read D217: on the desktop before the restart.
                 """;
 
-        assertThat(DeliveryNote.withTheAdditionsInPlainWords(note)).isEqualTo("""
+        assertThat(DeliveryNote.asAProjectsReadersSeeIt(note)).isEqualTo("""
                 The lamp is fitted, as D212: a dimmer was asked.
 
                 ## Added beyond the item
@@ -261,7 +261,7 @@ class DeliveryNoteTest {
         DeliveryNote note = DeliveryNotes.read("# Delivery note\n\n## What changed\n\n- The lamp is fitted.\n\nworked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m\n");
 
         assertThat(note).isEqualTo(new DeliveryNote(List.of(), List.of(), List.of(), null, false, List.of(), List.of("delivery-note", "what-changed"), null,
-                AdditionsStatement.UNWRITTEN));
+                AdditionsStatement.UNWRITTEN, StopsLeftOut.NONE));
     }
 
     @Test

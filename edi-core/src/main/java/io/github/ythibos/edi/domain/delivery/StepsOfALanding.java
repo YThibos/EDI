@@ -5,11 +5,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
 
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.StepStanding.NotChecked;
 import io.github.ythibos.edi.domain.delivery.StepStanding.PutBack;
+import io.github.ythibos.edi.domain.delivery.StepStanding.Replaced;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TickedByTheCaptain;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnACheck;
 import io.github.ythibos.edi.domain.delivery.StepStanding.Waiting;
@@ -19,10 +21,11 @@ import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StopReplaced;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Integer, StepStanding> standings, List<String> goodToKnow,
-        boolean looksHeldBack) {
+        List<String> proven, boolean looksHeldBack) {
 
     private static final StepStanding WAITING = new Waiting();
 
@@ -30,17 +33,19 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         steps = List.copyOf(steps);
         standings = Map.copyOf(standings);
         goodToKnow = List.copyOf(goodToKnow);
+        proven = List.copyOf(proven);
     }
 
-    public StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Integer, StepStanding> standings, List<String> goodToKnow) {
-        this(task, steps, standings, goodToKnow, false);
+    public StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Integer, StepStanding> standings, List<String> goodToKnow,
+            List<String> proven) {
+        this(task, steps, standings, goodToKnow, proven, false);
     }
 
     public static List<StepsOfALanding> amongEvents(List<DomainEvent> stepEvents) {
         Map<TaskId, Map<Integer, StepStanding>> standingsOfEachTask = standingsOfEachTask(stepEvents);
         return latestListingOfEachTask(stepEvents).values().stream()
                 .map(listing -> new StepsOfALanding(listing.task(), numbered(listing), standingsOfEachTask.getOrDefault(listing.task(), Map.of()),
-                        listing.goodToKnow()))
+                        listing.goodToKnow(), listing.proven()))
                 .toList();
     }
 
@@ -53,7 +58,11 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
     }
 
     public StepsOfALanding withLooksHeldBack() {
-        return new StepsOfALanding(task, steps, standings, goodToKnow, true);
+        return new StepsOfALanding(task, steps, standings, goodToKnow, proven, true);
+    }
+
+    public StepsOfALanding holdingOnly(Predicate<StepAfterLanding> held) {
+        return new StepsOfALanding(task, steps.stream().filter(held).toList(), standings, goodToKnow, proven, looksHeldBack);
     }
 
     public boolean hasAnOpenLook() {
@@ -72,8 +81,16 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         return openForThePrimary().stream().map(step -> new OpenCheck(step, standingOf(step))).toList();
     }
 
+    public List<StepAfterLanding> openStops() {
+        return open().stream().filter(StepAfterLanding::isAStop).toList();
+    }
+
+    public List<StepAfterLanding> tickedStops() {
+        return steps.stream().filter(step -> step.isAStop() && standingOf(step).isTicked()).toList();
+    }
+
     public List<StepAfterLanding> stepsOfTheCaptain() {
-        return steps.stream().filter(step -> checkThatTicked(step).isEmpty() && isForTheCaptain(step)).toList();
+        return steps.stream().filter(step -> !isReplaced(step) && checkThatTicked(step).isEmpty() && isForTheCaptain(step)).toList();
     }
 
     public List<CheckedStep> stepsTickedOnACheck() {
@@ -104,6 +121,10 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         return step.written().kind() == StepKind.CHECK && standingOf(step).leavesACheckWithThePrimary();
     }
 
+    private boolean isReplaced(StepAfterLanding step) {
+        return standingOf(step) instanceof Replaced;
+    }
+
     private Optional<StepCheck> checkThatTicked(StepAfterLanding step) {
         return standingOf(step) instanceof TickedOnACheck(StepCheck check) ? Optional.of(check) : Optional.empty();
     }
@@ -119,6 +140,7 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
             case StepAfterLandingClosed closed -> standings.put(closed.step(), new TickedByTheCaptain());
             case StepAfterLandingChecked checked -> standings.put(checked.step(), StepStanding.after(checked.check()));
             case StepAfterLandingNotChecked notChecked -> standings.put(notChecked.step(), new NotChecked(notChecked.because(), notChecked.at()));
+            case StopReplaced replaced -> standings.put(replaced.step(), new Replaced());
             case StepAfterLandingPutBack putBack -> standings.put(putBack.step(), new PutBack(putBack.check()));
             default -> { }
         }

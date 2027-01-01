@@ -143,7 +143,7 @@ public class PublishStage {
     }
 
     private static String asItsReadersSeeIt(Workplace workplace, String note) {
-        return workplace.project().project().name().isEdiItself() ? note : DeliveryNote.withTheAdditionsInPlainWords(note);
+        return workplace.project().project().name().isEdiItself() ? note : DeliveryNote.asAProjectsReadersSeeIt(note);
     }
 
     private static Optional<String> releaseLabelOf(Workplace workplace) {

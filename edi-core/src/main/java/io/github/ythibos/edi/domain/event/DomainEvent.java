@@ -233,11 +233,12 @@ public sealed interface DomainEvent {
     record DraftClosed(TaskId task, MergeRequestAddress address) implements DomainEvent {
     }
 
-    record StepsAfterLandingListed(TaskId task, List<WrittenStep> steps, List<String> goodToKnow) implements DomainEvent {
+    record StepsAfterLandingListed(TaskId task, List<WrittenStep> steps, List<String> goodToKnow, List<String> proven) implements DomainEvent {
 
         public StepsAfterLandingListed {
             steps = List.copyOf(steps);
             goodToKnow = List.copyOf(goodToKnow);
+            proven = List.copyOf(proven);
         }
     }
 
@@ -248,6 +249,9 @@ public sealed interface DomainEvent {
     }
 
     record StepAfterLandingNotChecked(TaskId task, int step, String because, Instant at) implements DomainEvent {
+    }
+
+    record StopReplaced(TaskId task, int step, TaskId by, String because) implements DomainEvent {
     }
 
     record StepAfterLandingPutBack(TaskId task, int step, StepCheck check) implements DomainEvent {

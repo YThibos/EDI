@@ -1,4 +1,5 @@
 import { DecisionCard, MergedDelivery, ReadyForReview, Sitrep, Ticket, WaitingBoard } from './sitrep';
+import { walkThroughWaits } from './steps-box-words';
 import { cardsOffTheBoards } from './waiting';
 
 export type ListEntry =
@@ -34,8 +35,9 @@ export function opensFurther(entry: ListEntry): boolean {
       return true;
     case 'review':
       return entry.review.afterLanding.steps.length > 0 || !!entry.review.afterLanding.landingOrder;
-    case 'board':
     case 'quiet-ticket':
+      return walkThroughWaits(entry.ticket);
+    case 'board':
       return false;
   }
 }
@@ -45,7 +47,7 @@ export function canBeTicked(entry: ListEntry): boolean {
 }
 
 export function hasATick(entry: ListEntry): boolean {
-  return canBeTicked(entry) || isQuiet(entry);
+  return canBeTicked(entry) || (entry.kind === 'quiet-ticket' && !walkThroughWaits(entry.ticket));
 }
 
 export function isQuiet(entry: ListEntry): boolean {
@@ -87,5 +89,5 @@ function ticketEntry(ticket: Ticket): ListEntry {
 }
 
 function quietTicketEntry(ticket: Ticket): ListEntry {
-  return { kind: 'quiet-ticket', key: ticket.call, ticket };
+  return { kind: 'quiet-ticket', key: `walk-through:${ticket.key}`, ticket };
 }
