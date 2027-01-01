@@ -30,6 +30,7 @@ final class VariableChanges {
             case "unset" -> named(command);
             case "env" -> changedByEnv(command);
             case "exec" -> clearedByExec(command.argumentTexts());
+            case "let" -> assignedByLet(command.argumentTexts());
             case "printf" -> writtenByPrintf(command.argumentTexts());
             default -> otherwiseChanged(command);
         });
@@ -72,6 +73,10 @@ final class VariableChanges {
             }
         }
         return Set.of();
+    }
+
+    private Set<String> assignedByLet(List<String> expressions) {
+        return watchedAmong(expressions.stream().flatMap(expression -> ArithmeticAssignments.namesIn(expression).stream()).toList());
     }
 
     private Set<String> writtenByPrintf(List<String> arguments) {

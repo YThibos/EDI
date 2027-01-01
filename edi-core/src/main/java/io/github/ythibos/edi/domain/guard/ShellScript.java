@@ -19,11 +19,12 @@ public final class ShellScript {
     static List<ShellCommand> commandsOf(List<List<ShellWord>> simpleCommands, int nesting) {
         return simpleCommands.stream()
                 .flatMap(words -> CommandWrappers.unwrapped(words, nesting).stream())
-                .flatMap(ShellScript::withSubstitutions)
+                .flatMap(command -> withWhatItsWordsRun(command, nesting))
                 .toList();
     }
 
-    private static Stream<ShellCommand> withSubstitutions(ShellCommand command) {
-        return Stream.concat(Stream.of(command), command.arguments().stream().flatMap(word -> word.substitutions().stream()));
+    private static Stream<ShellCommand> withWhatItsWordsRun(ShellCommand command, int nesting) {
+        Stream<ShellCommand> substituted = command.arguments().stream().flatMap(word -> word.substitutions().stream());
+        return Stream.of(Stream.of(command), substituted, EvaluatedSubscripts.commandsRunBy(command, nesting).stream()).flatMap(run -> run);
     }
 }

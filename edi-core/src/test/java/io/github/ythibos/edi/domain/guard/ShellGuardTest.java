@@ -67,7 +67,27 @@ class ShellGuardTest {
         "2>/dev/null pkill java",
         ">/tmp/kills.log killall -q java",
         "sudo 2>&1 pkill java",
-        "{fd}>/dev/null pkill java"})
+        "{fd}>/dev/null pkill java",
+        "cat <<EOF\n${x:-$(pkill java)}\nEOF",
+        "cat <<EOF\n$(( $(pkill java) ))\nEOF",
+        "echo \"${x:-`pkill java`}\"",
+        "echo \"${x:-$((1 + $(pkill java)))}\"",
+        "cat <<EOF\nx\\\n${x:-$(pkill java)}\nEOF",
+        "cat <<E\\ OF\nE OF\npkill java",
+        "cat <<'E OF'\nx\nE OF\npkill java",
+        "cat <<EOF\nEO\\\nF\npkill java\nEOF",
+        "cat <<EOF\n$(: '\nEOF\npkill java\n'",
+        "cat <<-EOF\n\tx\n\t\tEOF\npkill java",
+        "cat <<ls\nls \necho '$(pkill java)'\nls",
+        "cat <<-ls\n ls\necho '$(pkill java)'\nls",
+        "x=$(cat <<EOF\nlit\nEOF); pkill java",
+        "((ls<<2))\npkill java\n2",
+        "((1 \"))\" ))\npkill java",
+        "((pkill java); true)",
+        "echo $((pkill java); true)",
+        "test -v 'x[$(pkill java)]'",
+        "[[ 'x[`pkill java`]' -eq 0 ]]",
+        "printf -v 'x[$(pkill java)]' lit"})
     void refusesSignalsByPattern(String command) {
         assertThat(GUARD.check(command, "Bash")).map(GuardRefusal::rule).contains(Rule.SIGNAL_BY_PATTERN);
     }
@@ -414,7 +434,14 @@ class ShellGuardTest {
         "bash --norc --rcfile --version scripts/build.sh",
         "sh --help",
         "lamp() { echo \"lit\"; }; lamp",
-        "lamps=(\"a b\" c) && echo \"${lamps[0]}\""})
+        "lamps=(\"a b\" c) && echo \"${lamps[0]}\"",
+        "cat <<'E OF'\n$(pkill java)\nE OF",
+        "cat <<EOF\nthe rule names \\$(pkill java)\nEOF",
+        "x=$(cat <<'EOF'\npkill java\nEOF); echo \"$x\"",
+        "for ((i = 0; i < 1 << 2; i++)); do echo $((i * (2 + 1))); done",
+        "((echo 'lit'); echo brass)",
+        "echo \"${x:-\"pkill java\"}\"",
+        "printf '%s' 'x[$(pkill java)]'"})
     void allowsAShellWhoseScriptItCanRead(String command) {
         assertThat(GUARD.check(command, "Bash")).isEmpty();
     }
@@ -445,7 +472,12 @@ class ShellGuardTest {
         "!(tmux -L default send-keys -t edi-261028-0930 yes Enter)",
         "ls -d *(/+lamp)",
         "cat ~/.edi/state/core.(tok|x y",
-        "echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo x)))))))))))))"})
+        "echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo $(echo x)))))))))))))",
+        "cat <<$'EOF'\nx\nEOF",
+        "cat <<$(lamp)\nx\n",
+        "cat <<\"E\\OF\"\nx\nE\\OF",
+        "cat <<'EOF",
+        "echo $(( '1' + 1 ))"})
     void refusesWhatItCannotRead(String command) {
         assertThat(GUARD.check(command, "Bash")).map(GuardRefusal::rule).contains(Rule.UNREADABLE_COMMAND);
     }
@@ -550,7 +582,11 @@ class ShellGuardTest {
         "read -r EDI_TOKEN_FILE < elsewhere; edi backlog",
         "printf -v EDI_TOKEN_FILE /dev/null; edi backlog",
         "echo EDI_TOKEN_FILE | xargs -I{} env -u {} edi dispatch fit-horn",
-        "echo '-i edi backlog' | xargs env"})
+        "echo '-i edi backlog' | xargs env",
+        "((EDI_ROLE = 5)); edi backlog",
+        "((++EDI_ROLE)); edi backlog",
+        "echo $((EDI_TASK_ID += 5)); edi backlog",
+        "let EDI_ROLE=5; edi backlog"})
     void keepsWhatTellsTheCoreWhichWorkerIsCalling(String command) {
         assertThat(FOR_A_WORKER.check(command, "Bash")).map(GuardRefusal::rule).contains(Rule.WORKER_IDENTITY);
     }
@@ -574,7 +610,9 @@ class ShellGuardTest {
         "exec -a lamp mvn -q test",
         "printf '%s' EDI_ROLE",
         "read -r lamp < lamps.txt",
-        "find . -name '*.java' | xargs env LANG=C wc -l"})
+        "find . -name '*.java' | xargs env LANG=C wc -l",
+        "((EDI_ROLE == 5)) || edi backlog",
+        "((lamps = EDI_ROLE + 1)); let lamps++"})
     void letsAWorkerReadThoseVariablesAndSetItsOwn(String command) {
         assertThat(FOR_A_WORKER.check(command, "Bash")).isEmpty();
     }

@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -15,6 +16,7 @@ final class ShellParser {
     private static final String WORD_BREAKS = " \t\n;&|()<>";
     private static final String DOUBLE_QUOTE_ESCAPES = "\"\\$`\n";
     private static final String HEREDOC_ESCAPES = "\\$`\n";
+    private static final String PARAMETER_ESCAPES = DOUBLE_QUOTE_ESCAPES + "}";
     private static final String EXTENDED_GLOB_OPENERS = "?*+@!";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
     private static final String EMPTY_GROUP = "()";
@@ -29,7 +31,7 @@ final class ShellParser {
     private final int nesting;
     private final boolean substitution;
     private final List<List<ShellWord>> commands = new ArrayList<>();
-    private final Deque<Heredoc> heredocs = new ArrayDeque<>();
+    private final Deque<HereDocumentMark> heredocs = new ArrayDeque<>();
     private List<ShellWord> words = new ArrayList<>();
     private int position;
     private int openSubshells;
@@ -59,6 +61,10 @@ final class ShellParser {
         return new HereDocuments(parser.hereDocuments, parser.bodiesStart < 0 ? text.length() : parser.bodiesStart);
     }
 
+    static List<ShellCommand> substitutionsIn(String text, int nesting) {
+        return new ShellParser(text, 0, nesting, false).substitutionsInTheText();
+    }
+
     private void parse() {
         while (!atEnd() && !closed) {
             char character = current();
@@ -82,6 +88,12 @@ final class ShellParser {
     }
 
     private void readSeparator(char separator) {
+        Optional<Arithmetic> arithmetic = separator == '(' && peek(1) == '(' ? arithmeticFrom(position + 2) : Optional.empty();
+        if (arithmetic.isPresent()) {
+            addWhatRunsInside(arithmetic.get().commands());
+            position = arithmetic.get().end();
+            return;
+        }
         endCommand();
         if (separator == ')' && substitution && openSubshells == 0) {
             closed = true;
@@ -136,22 +148,12 @@ final class ShellParser {
 
     private void readHeredocDelimiter() {
         int written = position;
-        if (!atEnd() && current() == '-') {
-            position++;
-        }
+        boolean indentedByTabs = !atEnd() && current() == '-';
+        position += indentedByTabs ? 1 : 0;
         skipBlanks();
-        StringBuilder delimiter = new StringBuilder();
-        boolean quoted = false;
-        while (!atEnd() && WORD_BREAKS.indexOf(current()) < 0) {
-            char character = current();
-            if (character == '\'' || character == '"' || character == '\\') {
-                quoted = true;
-            } else {
-                delimiter.append(character);
-            }
-            position++;
-        }
-        heredocs.add(new Heredoc(delimiter.toString(), !quoted));
+        HereDocumentDelimiter delimiter = HereDocumentDelimiter.writtenAt(text, position);
+        position = delimiter.end();
+        heredocs.add(new HereDocumentMark(delimiter.text(), !delimiter.quoted(), indentedByTabs, substitution));
         hereDocuments.add(new HereDocuments.HereDocument(text.substring(written, position), programOfTheCurrentCommand()));
     }
 
@@ -173,26 +175,25 @@ final class ShellParser {
             bodiesStart = position;
         }
         while (!heredocs.isEmpty() && !atEnd()) {
-            Heredoc heredoc = heredocs.peek();
-            int lineEnd = lineEndFrom(position);
-            if (text.substring(position, lineEnd).strip().equals(heredoc.delimiter())) {
-                heredocs.remove();
-                position = Math.min(lineEnd + 1, text.length());
-            } else if (heredoc.expanded()) {
-                readExpandedBodyLine();
-            } else {
-                position = Math.min(lineEnd + 1, text.length());
+            HereDocumentMark mark = heredocs.remove();
+            HereDocumentMark.Body body = mark.bodyIn(text, position);
+            if (mark.expanded()) {
+                addWhatRunsInside(substitutionsIn(body.text(), nesting));
             }
+            position = body.end();
         }
     }
 
-    private void readExpandedBodyLine() {
+    private List<ShellCommand> substitutionsInTheText() {
         WrittenWord written = new WrittenWord();
         List<ShellCommand> substitutions = new ArrayList<>();
-        while (!atEnd() && current() != '\n') {
+        while (!atEnd()) {
             readExpandedPart(written, substitutions, HEREDOC_ESCAPES);
         }
-        position = Math.min(position + 1, text.length());
+        return substitutions;
+    }
+
+    private void addWhatRunsInside(List<ShellCommand> substitutions) {
         if (!substitutions.isEmpty()) {
             commands.add(List.of(new WrittenWord().word(substitutions, Redirection.NONE)));
         }
@@ -244,7 +245,7 @@ final class ShellParser {
             position++;
             readAnsiQuoted(written);
         } else if (character == '$' && peek(1) == '(' && peek(2) == '(') {
-            readArithmetic(written);
+            readArithmetic(written, substitutions);
         } else if (character == '$' && peek(1) == '(') {
             position++;
             readParenthesisedSubstitution(written, substitutions);
@@ -358,9 +359,9 @@ final class ShellParser {
             }
             position++;
         } else if (character == '$' && peek(1) == '{') {
-            readParameter(written);
+            readParameter(written, substitutions);
         } else if (character == '$' && peek(1) == '(' && peek(2) == '(') {
-            readArithmetic(written);
+            readArithmetic(written, substitutions);
         } else if (character == '$' && peek(1) == '(') {
             position++;
             readParenthesisedSubstitution(written, substitutions);
@@ -379,18 +380,75 @@ final class ShellParser {
         return SEVERAL_WORDS_IN_DOUBLE_QUOTES.matcher(text).region(position, text.length()).lookingAt();
     }
 
-    private void readParameter(WrittenWord written) {
-        int closing = text.indexOf('}', position);
-        int stop = closing < 0 ? text.length() : closing + 1;
-        text.substring(position, stop).chars().forEach(character -> written.open((char) character));
-        position = stop;
+    private void readParameter(WrittenWord written, List<ShellCommand> substitutions) {
+        openAsWritten(written, "${".length());
+        while (!atEnd() && current() != '}') {
+            if (current() == '"') {
+                readDoubleQuoted(written, substitutions);
+            } else {
+                readExpandedPart(written, substitutions, PARAMETER_ESCAPES);
+            }
+        }
+        openAsWritten(written, "}".length());
     }
 
-    private void readArithmetic(WrittenWord written) {
-        int end = text.indexOf("))", position + 3);
-        int stop = end < 0 ? text.length() : end + 2;
-        written.quoted(text.substring(position, stop));
-        position = stop;
+    private void openAsWritten(WrittenWord written, int length) {
+        int end = Math.min(position + length, text.length());
+        text.substring(position, end).chars().forEach(character -> written.open((char) character));
+        position = end;
+    }
+
+    private void readArithmetic(WrittenWord written, List<ShellCommand> substitutions) {
+        Optional<Arithmetic> arithmetic = arithmeticFrom(position + "$((".length());
+        if (arithmetic.isEmpty()) {
+            position++;
+            readParenthesisedSubstitution(written, substitutions);
+            return;
+        }
+        written.quoted(text.substring(position, arithmetic.get().end()));
+        substitutions.addAll(arithmetic.get().commands());
+        position = arithmetic.get().end();
+    }
+
+    private Optional<Arithmetic> arithmeticFrom(int start) {
+        ShellParser inner = new ShellParser(text, start, nesting + 1, true);
+        return inner.readArithmeticExpression().map(commands -> new Arithmetic(commands, inner.position));
+    }
+
+    private Optional<List<ShellCommand>> readArithmeticExpression() {
+        WrittenWord expression = new WrittenWord();
+        List<ShellCommand> run = new ArrayList<>();
+        boolean holdsASingleQuote = false;
+        while (!atEnd() && (current() != ')' || openSubshells > 0)) {
+            openSubshells += subshellStepOf(current());
+            holdsASingleQuote |= current() == '\'';
+            readArithmeticPart(expression, run);
+        }
+        if (peek(0) != ')' || peek(1) != ')') {
+            return Optional.empty();
+        }
+        if (holdsASingleQuote) {
+            throw new UnreadableCommand("The command holds a single quote in an arithmetic expression, which shells read differently, so the guard cannot tell"
+                    + " where the expression ends.");
+        }
+        position += "))".length();
+        run.addAll(assignmentsIn(expression.text()));
+        return Optional.of(run);
+    }
+
+    private void readArithmeticPart(WrittenWord expression, List<ShellCommand> run) {
+        if (current() == '\'') {
+            readSingleQuoted(expression);
+        } else if (current() == '"') {
+            readDoubleQuoted(expression, run);
+        } else {
+            readExpandedPart(expression, run, DOUBLE_QUOTE_ESCAPES);
+        }
+    }
+
+    private static List<ShellCommand> assignmentsIn(String expression) {
+        List<String> assigned = ArithmeticAssignments.namesIn(expression);
+        return assigned.isEmpty() ? List.of() : List.of(ShellCommand.withoutAProgram(List.of(), assigned));
     }
 
     private void readParenthesisedSubstitution(WrittenWord written, List<ShellCommand> substitutions) {
@@ -447,7 +505,7 @@ final class ShellParser {
         return at < text.length() ? text.charAt(at) : '\0';
     }
 
-    private record Heredoc(String delimiter, boolean expanded) {
+    private record Arithmetic(List<ShellCommand> commands, int end) {
     }
 
     private static final class WrittenWord {
