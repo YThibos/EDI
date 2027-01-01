@@ -30,6 +30,14 @@ class HeavyRunTest {
     }
 
     @Test
+    void leavesAMavenLaunchThatSkipsItsTestsAloneUnlessItBuildsNatively() {
+        assertThat(HeavyRun.of(maven("-q", "-DskipTests", "package"))).isEmpty();
+        assertThat(HeavyRun.of(maven("install", "-Dmaven.test.skip=true"))).isEmpty();
+        assertThat(HeavyRun.of(maven("-DskipTests=false", "verify"))).contains(HeavyRun.TEST_RUN);
+        assertThat(HeavyRun.of(maven("-Pnative", "-DskipTests", "package"))).contains(HeavyRun.NATIVE_BUILD);
+    }
+
+    @Test
     void leavesLightMavenLaunchesAndOtherProgramsAlone() {
         assertThat(HeavyRun.of(maven("-q", "compile"))).isEmpty();
         assertThat(HeavyRun.of(maven("-P"))).isEmpty();
