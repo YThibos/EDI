@@ -58,6 +58,7 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
     private Instant contextFullInTheTranscript;
     private Instant missedStopInTheTranscript;
     private ErrorStop errorStopInTheTranscript;
+    private Instant lastWrittenInTheTranscript;
     private TokenUsage tokensInTheTranscript = TokenUsage.NONE;
     private final Queue<RecordedSource> upcomingSources = new ArrayDeque<>();
     private final List<String> scheduledInTheTranscript = new ArrayList<>();
@@ -213,6 +214,11 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
     }
 
     @Override
+    public synchronized Optional<Instant> lastWrittenIn(String transcript) {
+        return Optional.ofNullable(lastWrittenInTheTranscript);
+    }
+
+    @Override
     public synchronized TokenUsage tokensSpentIn(String transcript, Instant since) {
         return tokensInTheTranscript;
     }
@@ -337,6 +343,10 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
 
     public synchronized void transcriptEndsOn(ErrorStop stop) {
         errorStopInTheTranscript = stop;
+    }
+
+    public synchronized void transcriptLastWrittenAt(Instant at) {
+        lastWrittenInTheTranscript = at;
     }
 
     public synchronized void transcriptSpent(TokenUsage tokens) {

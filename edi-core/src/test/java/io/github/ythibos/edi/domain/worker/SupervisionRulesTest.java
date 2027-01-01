@@ -24,7 +24,7 @@ class SupervisionRulesTest {
     private static final Instant LAUNCHED = Instant.parse("2026-10-16T09:00:00Z");
     private static final BootId BOOT = new BootId("boot-1");
     private static final SupervisionRules RULES = new SupervisionRules(Duration.ofMinutes(20), Duration.ofHours(4), Duration.ofHours(3),
-            Duration.ofMinutes(10));
+            Duration.ofMinutes(10), SupervisionRules.REVIEWER_SILENT_AFTER);
 
     @Test
     void readsHealthFromTheHooksTheWindowAndTheBoot() {
@@ -58,8 +58,8 @@ class SupervisionRulesTest {
         assertThat(RULES.remindsOfTheQuestion(asking, tenMinutesLater, tenMinutesLater.plusSeconds(60))).isFalse();
         assertThat(RULES.remindsOfTheQuestion(working, LAUNCHED, tenMinutesLater)).isFalse();
         assertThat(RULES.remindsOfTheQuestion(asking.retired(LAUNCHED.plusSeconds(1)), LAUNCHED, tenMinutesLater)).isFalse();
-        assertThatThrownBy(() -> new SupervisionRules(Duration.ofMinutes(20), Duration.ofHours(4), Duration.ofHours(3), Duration.ZERO))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new SupervisionRules(Duration.ofMinutes(20), Duration.ofHours(4), Duration.ofHours(3), Duration.ZERO,
+                SupervisionRules.REVIEWER_SILENT_AFTER)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

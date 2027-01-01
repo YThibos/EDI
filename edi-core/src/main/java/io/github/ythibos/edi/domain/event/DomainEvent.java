@@ -378,6 +378,14 @@ public sealed interface DomainEvent {
         }
     }
 
+    record ReviewCutOff(Validation validation, Reviewer reviewer, boolean startsAgain) implements DomainEvent {
+
+        @Override
+        public TaskId task() {
+            return validation.task();
+        }
+    }
+
     record TaskKeyed(TaskId task, WorkKey key) implements DomainEvent {
     }
 

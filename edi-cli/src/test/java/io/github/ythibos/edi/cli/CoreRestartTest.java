@@ -80,6 +80,19 @@ class CoreRestartTest {
     }
 
     @Test
+    void updateNamesTheReviewsTheRestartCutsOffBeforeTheNewCoreRuns() throws Exception {
+        cloneTheEdiRepository();
+        runningCoreThatStopsWithin(FINISHING_ITS_WORK);
+        String cutOff = "Validation 12 of fit-lamp is in its review: the restart cuts it off, and the new core starts it again.\n";
+        Files.writeString(home.resolve("state").resolve(StandInCore.REVIEWS_AT_WORK), cutOff);
+
+        int updated = edi("update");
+
+        assertThat(updated).as(err.toString()).isZero();
+        assertThat(out.toString()).startsWith(cutOff + "Updated to ");
+    }
+
+    @Test
     void updateTellsAPrimarySessionWithoutTheLaunchKeyToReopenWithEdiUp() throws Exception {
         cloneTheEdiRepository();
         runningCoreThatStopsWithin(FINISHING_ITS_WORK);

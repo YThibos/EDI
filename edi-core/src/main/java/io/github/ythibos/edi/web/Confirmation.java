@@ -31,6 +31,7 @@ import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.tracker.TicketSettlement;
 import io.github.ythibos.edi.domain.validation.FindingAnswer;
 import io.github.ythibos.edi.domain.validation.StageName;
+import io.github.ythibos.edi.domain.validation.ReviewAtWork;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.worker.Worker;
 
@@ -154,6 +155,13 @@ public sealed interface Confirmation {
     }
 
     record FindingsAnswered(Validation validation, StageName stage, List<Integer> numbers, FindingAnswer answer) implements Confirmation {
+    }
+
+    record CoreRestarting(List<ReviewAtWork> reviewsAtWork) implements Confirmation {
+
+        public CoreRestarting {
+            reviewsAtWork = List.copyOf(reviewsAtWork);
+        }
     }
 
     record CoreStopping(List<Worker> stoppedWorkers) implements Confirmation {

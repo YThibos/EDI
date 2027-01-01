@@ -106,7 +106,8 @@ public class MachineProfile {
                     durationOf(supervision.staleAfter(), SupervisionRules.STALE_AFTER),
                     durationOf(supervision.pauseResurface(), SupervisionRules.PAUSE_RESURFACE),
                     SupervisionRules.BUSY_CEILING,
-                    durationOf(supervision.questionReminder(), SupervisionRules.QUESTION_REMINDER));
+                    durationOf(supervision.questionReminder(), SupervisionRules.QUESTION_REMINDER),
+                    durationOf(supervision.reviewerSilentAfter(), SupervisionRules.REVIEWER_SILENT_AFTER));
         } catch (DateTimeParseException invalid) {
             throw new InvalidConfiguration(file, "supervision holds \"" + invalid.getParsedString()
                     + "\", which is not a duration such as PT20M.");
@@ -402,9 +403,9 @@ public class MachineProfile {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record SupervisionSection(String staleAfter, String pauseResurface, String questionReminder) {
+    record SupervisionSection(String staleAfter, String pauseResurface, String questionReminder, String reviewerSilentAfter) {
 
-        static final SupervisionSection NONE = new SupervisionSection(null, null, null);
+        static final SupervisionSection NONE = new SupervisionSection(null, null, null, null);
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

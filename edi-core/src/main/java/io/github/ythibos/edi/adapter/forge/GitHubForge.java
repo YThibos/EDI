@@ -27,6 +27,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
+import io.github.ythibos.edi.domain.delivery.OpenIssue;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import tools.jackson.databind.JsonNode;
@@ -37,6 +38,8 @@ public class GitHubForge implements Forge {
 
     private static final String FIELDS = "number,url,state,isDraft,headRefName,baseRefName,headRefOid,statusCheckRollup,mergeable,mergeCommit,mergedAt,labels";
     private static final String MOST_OPEN_REQUESTS = "1000";
+    private static final String MOST_OPEN_ISSUES = "1000";
+    private static final String ISSUE_FIELDS = "title,labels";
     private static final String TEXT_FIELDS = "title,body";
     private static final String WORKFLOW_SCOPE = "workflow";
     private static final String SKIPPED_CHECK = "SKIPPED";
@@ -71,6 +74,15 @@ public class GitHubForge implements Forge {
         String listed = asTheBoundAccount(forge, ForgeCommand.GH_PR_LIST,
                 List.of("--repo", repositoryOf(forge), "--state", "open", "--limit", MOST_OPEN_REQUESTS, "--json", FIELDS), null);
         return StreamSupport.stream(json.readTree(listed).spliterator(), false).map(pull -> viewOf(forge, pull)).toList();
+    }
+
+    @Override
+    public List<OpenIssue> openIssues(RegisteredForge forge) {
+        String listed = asTheBoundAccount(forge, ForgeCommand.GH_ISSUE_LIST,
+                List.of("--repo", repositoryOf(forge), "--state", "open", "--limit", MOST_OPEN_ISSUES, "--json", ISSUE_FIELDS), null);
+        return StreamSupport.stream(json.readTree(listed).spliterator(), false)
+                .map(issue -> new OpenIssue(issue.path("title").asString(""), labelsOf(issue)))
+                .toList();
     }
 
     @Override
@@ -179,8 +191,8 @@ public class GitHubForge implements Forge {
         return outcomes.stream().allMatch(SKIPPED_CHECK::equals) ? HeadChecks.SKIPPED : HeadChecks.PASSED;
     }
 
-    private static List<String> labelsOf(JsonNode pull) {
-        return StreamSupport.stream(pull.path("labels").spliterator(), false).map(label -> label.path("name").asString("")).toList();
+    private static List<String> labelsOf(JsonNode labelled) {
+        return StreamSupport.stream(labelled.path("labels").spliterator(), false).map(label -> label.path("name").asString("")).toList();
     }
 
     private static Mergeability mergeabilityOf(JsonNode pull) {

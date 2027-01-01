@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 
 import io.github.ythibos.edi.application.authority.CaptainsWordEvidence;
 import io.github.ythibos.edi.application.dispatch.WorkerPlaces;
+import io.github.ythibos.edi.application.validation.ReviewerLaunches;
 import io.github.ythibos.edi.application.worker.StopWorker;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
@@ -14,6 +15,7 @@ import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.rule.Rule;
+import io.github.ythibos.edi.domain.validation.ReviewAtWork;
 import io.github.ythibos.edi.domain.worker.Worker;
 
 @Service
@@ -22,17 +24,20 @@ public class StopTheCore {
     private final WorkerPlaces places;
     private final StopWorker stopWorker;
     private final CaptainsWordEvidence captainsWord;
+    private final ReviewerLaunches reviewerLaunches;
 
-    public StopTheCore(WorkerPlaces places, StopWorker stopWorker, CaptainsWordEvidence captainsWord) {
+    public StopTheCore(WorkerPlaces places, StopWorker stopWorker, CaptainsWordEvidence captainsWord, ReviewerLaunches reviewerLaunches) {
         this.places = places;
         this.stopWorker = stopWorker;
         this.captainsWord = captainsWord;
+        this.reviewerLaunches = reviewerLaunches;
+    }
+
+    public List<ReviewAtWork> restart() {
+        return reviewerLaunches.holdForARestart();
     }
 
     public List<Worker> stopFor(CoreStop stop, CallingSession calling, Actor actor) {
-        if (stop == CoreStop.RESTART) {
-            return List.of();
-        }
         List<Worker> running = places.running();
         if (running.isEmpty()) {
             return running;

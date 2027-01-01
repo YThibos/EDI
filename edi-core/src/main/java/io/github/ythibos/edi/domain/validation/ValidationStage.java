@@ -1,8 +1,11 @@
 package io.github.ythibos.edi.domain.validation;
 
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.IntStream;
 
 import io.github.ythibos.edi.domain.Refusal;
@@ -118,6 +121,10 @@ public record ValidationStage(StageName name, StageState state, List<CommandEvid
 
     public boolean awaitsItsEndToEndSession() {
         return isRunning() && endToEnd && evidence.stream().allMatch(CommandEvidence::passed);
+    }
+
+    public Optional<Instant> commandsEndedAt() {
+        return evidence.stream().map(CommandEvidence::endedAt).flatMap(Optional::stream).max(Comparator.naturalOrder());
     }
 
     public boolean isRunning() {

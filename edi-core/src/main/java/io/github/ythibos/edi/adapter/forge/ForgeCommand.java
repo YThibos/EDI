@@ -13,6 +13,7 @@ public enum ForgeCommand {
     GH_PR_CREATE(Program.GH, "pr", "create"),
     GH_PR_EDIT(Program.GH, "pr", "edit"),
     GH_PR_READY(Program.GH, "pr", "ready"),
+    GH_ISSUE_LIST(Program.GH, "issue", "list"),
     GLAB_API_USER(Program.GLAB, "api", "user"),
     GLAB_MR_LIST(Program.GLAB, "mr", "list"),
     GLAB_MR_VIEW(Program.GLAB, "mr", "view"),

@@ -125,6 +125,18 @@ public record Validation(
         return stage(StageName.REVIEW).filter(ValidationStage::judgedTheChange).isPresent();
     }
 
+    public boolean isInItsReview() {
+        return stage(StageName.REVIEW).filter(ValidationStage::isRunning).isPresent();
+    }
+
+    public boolean couldNotBeReviewed() {
+        return stage(StageName.REVIEW).filter(review -> !review.isRunning() && !review.judgedTheChange()).isPresent();
+    }
+
+    public boolean hasOnlyTheStageOf(ReviewerKind reviewer) {
+        return stages.stream().filter(ValidationStage::isRunning).map(ValidationStage::name).allMatch(reviewer.stage()::equals);
+    }
+
     public int nextRound() {
         return round + 1;
     }
