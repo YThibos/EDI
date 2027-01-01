@@ -205,6 +205,26 @@ class WalkThroughOfATicketTest {
         });
     }
 
+    @Test
+    void takesOverAStopAnotherSliceLeftOutSinceTheHandOverWithItsLinksAndWhatWasFoundOfIt() throws IOException {
+        String stop = "1. Look (looks): See the lamp as [the checks](#checks) show it.\n";
+        merges(LAMP, stop, "");
+        CallKey.OfAStep onTheLamp = new CallKey.OfAStep(LAMP, 1);
+        home.checkSteps().checked(onTheLamp, "lamp status", "it burns", "passed", Actor.PRIMARY);
+        home.checkSteps().putBack(onTheLamp, Actor.CAPTAIN);
+        home.clock().advance(Duration.ofHours(1));
+        handsOver(GATE);
+        home.clock().advance(Duration.ofHours(1));
+        merges(BELL, "", leftOut(LAMP, 1, 1, "the bell hides it"));
+        merges(GATE, stop, "");
+
+        assertThat(stopsOf(consoleSitrep().tickets())).singleElement().satisfies(step -> {
+            assertThat(step.call()).isEqualTo("step:oil-gate:1");
+            assertThat(step.check().outcome()).isEqualTo(StepCheckShown.PUT_BACK);
+            assertThat(step.pieces()).extracting(ConsoleSitrep.Piece::href).contains("/task/fit-lamp/report");
+        });
+    }
+
     private void merges(TaskId slice, String steps, String stopsLeftOut) throws IOException {
         writeTheNote(slice, "## After the merge\n\n" + steps + "\n## Stops left out\n\n" + stopsLeftOut + "\n## Proven before the merge\n\n- The " + slice
                 + " holds - `HarbourTest`\n");

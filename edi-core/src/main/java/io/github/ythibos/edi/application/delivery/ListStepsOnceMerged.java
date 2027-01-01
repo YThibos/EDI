@@ -39,13 +39,20 @@ public class ListStepsOnceMerged {
     public void listStepsOf(TaskId task, MergeRequestAddress request, Actor actor, Instant at) {
         DeliveryNote note = notes.noteOf(task);
         WalkThroughRewrite rewrite = new WalkThroughRewrite(note, steps.openStopsBeside(task));
-        StepsAfterLandingListed listing = new StepsAfterLandingListed(task, withoutTheStopsTickedSinceTheHandOver(stepsToList(note, task, request), task, at),
+        Instant handOver = handOverOf(task, at);
+        StepsAfterLandingListed listing = new StepsAfterLandingListed(task, withoutTheStopsTickedSince(handOver, stepsToList(note, task, request), task),
                 note.goodToKnow(), note.provenBeforeLanding());
+        List<StepAfterLanding> listed = StepsOfALanding.numbered(listing);
+        List<StepAfterLanding> takenOver = Stream.concat(stopsDroppedSinceAndKept(handOver, listed, task), rewrite.replacedStops().stream()).toList();
         if (holdsAnything(listing)) {
             events.record(listing, actor, at);
         }
-        rewrite.replacedStops().stream().flatMap(stop -> replaced(stop, rewrite, StepsOfALanding.numbered(listing), task))
-                .forEach(event -> events.record(event, actor, at));
+        takenOver.stream().flatMap(stop -> replaced(stop, rewrite, listed, task)).forEach(event -> events.record(event, actor, at));
+    }
+
+    private Instant handOverOf(TaskId task, Instant merged) {
+        return events.stagesOf(task).stream().filter(reached -> reached.stage() == TaskStage.DELIVERED).map(StageReached::at)
+                .reduce((_, later) -> later).orElse(merged);
     }
 
     private List<WrittenStep> stepsToList(DeliveryNote note, TaskId task, MergeRequestAddress request) {
@@ -60,14 +67,13 @@ public class ListStepsOnceMerged {
                 + ") for [the request](" + request.url() + ").";
     }
 
-    private List<WrittenStep> withoutTheStopsTickedSinceTheHandOver(List<WrittenStep> written, TaskId task, Instant merged) {
-        List<StepAfterLanding> ticked = steps.stopsTickedBesideSince(task, handOverOf(task, merged));
+    private List<WrittenStep> withoutTheStopsTickedSince(Instant handOver, List<WrittenStep> written, TaskId task) {
+        List<StepAfterLanding> ticked = steps.stopsTickedBesideSince(task, handOver);
         return written.stream().filter(step -> ticked.stream().noneMatch(stop -> stop.written().asksTheSameAs(step))).toList();
     }
 
-    private Instant handOverOf(TaskId task, Instant merged) {
-        return events.stagesOf(task).stream().filter(reached -> reached.stage() == TaskStage.DELIVERED).map(StageReached::at)
-                .reduce((_, later) -> later).orElse(merged);
+    private Stream<StepAfterLanding> stopsDroppedSinceAndKept(Instant handOver, List<StepAfterLanding> listed, TaskId task) {
+        return steps.stopsReplacedBesideSince(task, handOver).stream().filter(stop -> listed.stream().map(StepAfterLanding::written).anyMatch(stop::isKeptBy));
     }
 
     private static boolean holdsAnything(StepsAfterLandingListed listing) {

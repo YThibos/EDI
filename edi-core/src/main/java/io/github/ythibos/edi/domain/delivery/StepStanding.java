@@ -33,7 +33,8 @@ public sealed interface StepStanding {
             case FailedItsCheck(StepCheck check) -> Optional.of(new StepAfterLandingChecked(step.task(), step.number(), check));
             case NotChecked(String because, Instant at) -> Optional.of(new StepAfterLandingNotChecked(step.task(), step.number(), because, at));
             case PutBack(StepCheck check) -> Optional.of(new StepAfterLandingPutBack(step.task(), step.number(), check));
-            case Waiting _, TickedByTheCaptain _, TickedOnACheck _, Replaced _ -> Optional.empty();
+            case Replaced(StepStanding before) -> before.carriedOnto(step);
+            case Waiting _, TickedByTheCaptain _, TickedOnACheck _ -> Optional.empty();
         };
     }
 
@@ -59,6 +60,10 @@ public sealed interface StepStanding {
     record PutBack(StepCheck check) implements StepStanding {
     }
 
-    record Replaced() implements StepStanding {
+    record Replaced(StepStanding before) implements StepStanding {
+
+        static Replaced after(StepStanding standing) {
+            return standing instanceof Replaced replaced ? replaced : new Replaced(standing);
+        }
     }
 }

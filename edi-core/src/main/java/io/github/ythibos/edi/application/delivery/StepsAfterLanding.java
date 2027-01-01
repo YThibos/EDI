@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -88,6 +89,14 @@ public class StepsAfterLanding {
         return open.stream().filter(step -> !waiting.contains(step)).toList();
     }
 
+    private Optional<StepsOfATicket> waitingWalkThroughWith(TaskId task) {
+        return stepsOfTheTicketWith(task).filter(StepsOfATicket::walkThroughWaits);
+    }
+
+    private Optional<StepsOfATicket> stepsOfTheTicketWith(TaskId task) {
+        return ticketOf(tasks.get(task)).filter(Ticket::gathersSeveralSlices).map(ticket -> new StepsOfATicket(ticket, landings()));
+    }
+
     public List<StepAfterLanding> openForThePrimaryOf(TaskId task) {
         return landings().stream().filter(landing -> landing.task().equals(task)).flatMap(landing -> landing.openForThePrimary().stream()).toList();
     }
@@ -103,14 +112,6 @@ public class StepsAfterLanding {
     private Optional<StepsOfATicket> ticketGatheringSlicesWith(TaskId task) {
         updates.judgeWhatTheInstalledBuildHolds();
         return transaction.execute(_ -> stepsOfTheTicketWith(task));
-    }
-
-    private Optional<StepsOfATicket> waitingWalkThroughWith(TaskId task) {
-        return stepsOfTheTicketWith(task).filter(StepsOfATicket::walkThroughWaits);
-    }
-
-    private Optional<StepsOfATicket> stepsOfTheTicketWith(TaskId task) {
-        return ticketOf(tasks.get(task)).filter(Ticket::gathersSeveralSlices).map(ticket -> new StepsOfATicket(ticket, landings()));
     }
 
     public List<StepAfterLanding> openBesideTheWalkThroughOf(TaskId task) {
@@ -129,14 +130,22 @@ public class StepsAfterLanding {
     }
 
     List<StepAfterLanding> stopsTickedBesideSince(TaskId task, Instant moment) {
-        Set<TaskId> slices = otherSlicesOfTheTicketOf(tasks.get(task));
-        List<RecordedStepEvent> recorded = events.recordedStepEventsAfterMerges();
-        List<StepAfterLanding> tickedBefore = stopsTickedIn(recorded.stream().filter(event -> event.at().isBefore(moment)));
-        return stopsTickedIn(recorded.stream()).stream().filter(stop -> slices.contains(stop.task()) && !tickedBefore.contains(stop)).toList();
+        return stopsBesideSince(task, moment, StepsOfALanding::tickedStops);
     }
 
-    private static List<StepAfterLanding> stopsTickedIn(Stream<RecordedStepEvent> recorded) {
-        return StepsOfALanding.amongEvents(recorded.map(RecordedStepEvent::event).toList()).stream().flatMap(landing -> landing.tickedStops().stream()).toList();
+    List<StepAfterLanding> stopsReplacedBesideSince(TaskId task, Instant moment) {
+        return stopsBesideSince(task, moment, StepsOfALanding::replacedStops);
+    }
+
+    private List<StepAfterLanding> stopsBesideSince(TaskId task, Instant moment, Function<StepsOfALanding, List<StepAfterLanding>> sought) {
+        Set<TaskId> slices = otherSlicesOfTheTicketOf(tasks.get(task));
+        List<RecordedStepEvent> recorded = events.recordedStepEventsAfterMerges();
+        List<StepAfterLanding> before = stopsIn(recorded.stream().filter(event -> event.at().isBefore(moment)), sought);
+        return stopsIn(recorded.stream(), sought).stream().filter(stop -> slices.contains(stop.task()) && !before.contains(stop)).toList();
+    }
+
+    private static List<StepAfterLanding> stopsIn(Stream<RecordedStepEvent> recorded, Function<StepsOfALanding, List<StepAfterLanding>> sought) {
+        return StepsOfALanding.amongEvents(recorded.map(RecordedStepEvent::event).toList()).stream().flatMap(landing -> sought.apply(landing).stream()).toList();
     }
 
     private UpdateWorth awaitingTheInstall(List<TaskId> tasksWithALook) {

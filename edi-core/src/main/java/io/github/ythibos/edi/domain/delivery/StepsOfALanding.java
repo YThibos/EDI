@@ -90,6 +90,10 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         return steps.stream().filter(step -> step.isAStop() && standingOf(step).isTicked()).toList();
     }
 
+    public List<StepAfterLanding> replacedStops() {
+        return steps.stream().filter(this::isReplaced).toList();
+    }
+
     public List<StepAfterLanding> stepsOfTheCaptain() {
         return steps.stream().filter(step -> !isReplaced(step) && checkThatTicked(step).isEmpty() && isForTheCaptain(step)).toList();
     }
@@ -141,7 +145,7 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
             case StepAfterLandingClosed closed -> standings.put(closed.step(), new TickedByTheCaptain());
             case StepAfterLandingChecked checked -> standings.put(checked.step(), StepStanding.after(checked.check()));
             case StepAfterLandingNotChecked notChecked -> standings.put(notChecked.step(), new NotChecked(notChecked.because(), notChecked.at()));
-            case StopReplaced replaced -> standings.put(replaced.step(), new Replaced());
+            case StopReplaced replaced -> standings.put(replaced.step(), Replaced.after(standings.getOrDefault(replaced.step(), WAITING)));
             case StepAfterLandingPutBack putBack -> standings.put(putBack.step(), new PutBack(putBack.check()));
             default -> { }
         }
