@@ -83,6 +83,16 @@ final class ClaudeTranscript {
         return writtenAt(latest.getFirst()).filter(at -> !at.isBefore(since)).map(at -> new ErrorStop(at, errorOf(latest.getLast())));
     }
 
+    Optional<Instant> lastWritten(Path transcript) {
+        try {
+            return Optional.of(Files.getLastModifiedTime(transcript).toInstant());
+        } catch (NoSuchFileException absent) {
+            return Optional.empty();
+        } catch (IOException unreadable) {
+            throw new ProgramFailure("The transcript " + transcript + " cannot be read: " + unreadable.getMessage(), unreadable);
+        }
+    }
+
     TokenUsage tokensSpent(Path transcript, Instant since) {
         Set<String> counted = new HashSet<>();
         try (Stream<String> lines = Files.lines(transcript, StandardCharsets.UTF_8)) {

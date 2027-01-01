@@ -55,6 +55,15 @@ final class UpdateCommand implements Callable<Integer> {
         if (!stopping.succeeded()) {
             throw new CommandFailure(stopping.body().strip());
         }
+        sayWhatTheRestartCutsOff(stopping.body().strip());
+    }
+
+    private void sayWhatTheRestartCutsOff(String reviewsAtWork) {
+        if (!reviewsAtWork.isEmpty()) {
+            PrintWriter out = spec.commandLine().getOut();
+            out.println(reviewsAtWork);
+            out.flush();
+        }
     }
 
     private void report(EdiCheckout checkout) {

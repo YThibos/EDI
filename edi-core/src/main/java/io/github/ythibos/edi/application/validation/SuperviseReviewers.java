@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.application.validation;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
@@ -10,16 +11,19 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.machine.MachineBoot;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.ReviewerStore;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
+import io.github.ythibos.edi.application.lifecycle.CoreStart;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.domain.OperationalText;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerResumed;
+import io.github.ythibos.edi.domain.validation.CutOff;
 import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.ShadowValidation;
 import io.github.ythibos.edi.domain.validation.Validation;
@@ -39,19 +43,23 @@ public class SuperviseReviewers {
     private final PinnedWorktrees worktrees;
     private final WorkerRuntime runtime;
     private final MachineBoot boot;
+    private final CoreStart coreStart;
+    private final MachineProfile machine;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
     private final Set<ValidationId> shadowsEnded = ConcurrentHashMap.newKeySet();
 
     public SuperviseReviewers(ReviewerStore reviewers, ValidationStore validations, EndReview endReview, PinnedWorktrees worktrees, WorkerRuntime runtime,
-            MachineBoot boot, EventLog events, Clock clock, TransactionTemplate transaction) {
+            MachineBoot boot, CoreStart coreStart, MachineProfile machine, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.reviewers = reviewers;
         this.validations = validations;
         this.endReview = endReview;
         this.worktrees = worktrees;
         this.runtime = runtime;
         this.boot = boot;
+        this.coreStart = coreStart;
+        this.machine = machine;
         this.events = events;
         this.clock = clock;
         this.transaction = transaction;
@@ -80,21 +88,41 @@ public class SuperviseReviewers {
         Validation validation = transaction.execute(_ -> validations.get(reviewer.validation()));
         if (!validation.isRunning()) {
             endReview.closeTheReviewer(reviewer);
+        } else if (lostItsCore(reviewer)) {
+            endReview.cutOff(reviewer, CutOff.byARestartOfTheCore(reviewer.kind()));
         } else if (!sessionLives(reviewer)) {
             endReview.failAsNotRun(reviewer, sessionLost(reviewer));
-        } else if (reviewer.isDueToResume(clock.now())) {
-            resume(validation, reviewer);
-        } else if (!reviewer.isParked()) {
-            limitStopOf(reviewer).ifPresent(stop -> park(validation, stop));
+        } else if (reviewer.isParked()) {
+            resumeOnceDue(validation, reviewer);
+        } else {
+            limitStopOf(reviewer).ifPresentOrElse(stop -> park(validation, stop), () -> cutOffOnceSilent(reviewer));
         }
+    }
+
+    private boolean lostItsCore(Reviewer reviewer) {
+        return coreStart.isAfter(reviewer.turnStartedAt()) && !(sessionLives(reviewer) && standsOnAUsageLimit(reviewer));
     }
 
     private boolean sessionLives(Reviewer reviewer) {
         return !reviewer.wasLaunchedBefore(boot.current()) && runtime.isRunning(reviewer.window());
     }
 
+    private boolean standsOnAUsageLimit(Reviewer reviewer) {
+        return reviewer.isParked() || limitStopOf(reviewer).isPresent();
+    }
+
+    private Optional<LimitStop> limitStopOf(Reviewer reviewer) {
+        return runtime.usageLimitStopIn(reviewer.transcript(), reviewer.turnStartedAt());
+    }
+
     private static String sessionLost(Reviewer reviewer) {
         return "the " + reviewer.kind().session() + " ended before it reported";
+    }
+
+    private void resumeOnceDue(Validation validation, Reviewer reviewer) {
+        if (reviewer.isDueToResume(clock.now())) {
+            resume(validation, reviewer);
+        }
     }
 
     private void resume(Validation validation, Reviewer reviewer) {
@@ -104,6 +132,8 @@ public class SuperviseReviewers {
         }
         if (pane.acceptsALine() || pane == PaneState.BUSY) {
             recordTheResume(validation, clock.now());
+        } else {
+            cutOffOnceSilent(reviewer);
         }
     }
 
@@ -118,8 +148,11 @@ public class SuperviseReviewers {
         }));
     }
 
-    private Optional<LimitStop> limitStopOf(Reviewer reviewer) {
-        return runtime.usageLimitStopIn(reviewer.transcript(), reviewer.turnStartedAt());
+    private void cutOffOnceSilent(Reviewer reviewer) {
+        Duration silence = reviewer.silenceAt(clock.now(), runtime.lastWrittenIn(reviewer.transcript()));
+        if (silence.compareTo(machine.supervision().reviewerSilentAfter()) > 0) {
+            endReview.cutOff(reviewer, CutOff.bySilence(reviewer.kind(), silence));
+        }
     }
 
     private void park(Validation validation, LimitStop stop) {

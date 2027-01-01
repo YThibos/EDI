@@ -164,6 +164,11 @@ public class TmuxClaudeRuntime implements WorkerRuntime {
     }
 
     @Override
+    public Optional<Instant> lastWrittenIn(String transcript) {
+        return transcript == null ? Optional.empty() : transcripts.lastWritten(Path.of(transcript));
+    }
+
+    @Override
     public TokenUsage tokensSpentIn(String transcript, Instant since) {
         return transcript == null ? TokenUsage.NONE : transcripts.tokensSpent(Path.of(transcript), since);
     }

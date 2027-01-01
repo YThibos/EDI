@@ -18,7 +18,7 @@ user-invocable: true
    Report to the captain why CI's build was not installed when it says so, any root steps the install names as not run, and never confirm them yourself with `EDI_CONFIRM_ROOT_STEPS`.
 5. `gh` downloads the build as the account it is signed in to, never through `GITHUB_TOKEN` or `GH_TOKEN`; when it is not signed in, tell the captain that `gh auth login` signs it in.
 6. A pinned tool that cannot be installed, a failed build or a failed test leaves the installed build and the running core unchanged; report the failure with its output, naming the tool when it was the install.
-7. It then restarts the core: it waits until the old core has let go of the home, starts the new one and waits for it to answer; running workers keep running, and the store makes the restart a non-event.
+7. It then restarts the core, after naming each validation whose review the restart cuts off, which the new core starts again: it waits until the old core has let go of the home, starts the new one and waits for it to answer; running workers keep running, and the store makes the restart a non-event.
 8. When it says no core runs the new build, run `edi up --core-only` once the old core has exited, as the command says, and report the outcome.
 9. Read `claude/primary/CLAUDE.md` of the clone again, as the command says: the rules may have changed.
 10. A new primary session loads the new anchor, skills and memory; offer the captain `edi up` when the anchor changed.

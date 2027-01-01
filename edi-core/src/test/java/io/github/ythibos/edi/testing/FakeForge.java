@@ -17,12 +17,14 @@ import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
+import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.LabelChange;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
+import io.github.ythibos.edi.domain.delivery.OpenIssue;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -40,6 +42,8 @@ public final class FakeForge implements Forge {
     private final List<MergeRequestAddress> markedReady = new ArrayList<>();
     private final Set<MergeRequestAddress> unreachable = new HashSet<>();
     private boolean workflowScope = true;
+    private final Map<ForgeRepository, List<OpenIssue>> issues = new HashMap<>();
+    private boolean issuesUnreadable;
     private String loggedIn;
     private int lastNumber;
     private Runnable duringTheNextView = () -> {
@@ -71,6 +75,22 @@ public final class FakeForge implements Forge {
                 .filter(request -> request.state() == MergeRequestState.OPEN)
                 .sorted(Comparator.comparingInt((MergeRequestView request) -> request.address().number()).reversed())
                 .toList();
+    }
+
+    @Override
+    public synchronized List<OpenIssue> openIssues(RegisteredForge forge) {
+        if (issuesUnreadable) {
+            throw new ProgramFailure("gh issue list failed: the repository is unreachable");
+        }
+        return List.copyOf(issues.getOrDefault(forge.repository(), List.of()));
+    }
+
+    public synchronized void holdsTheIssue(RegisteredForge forge, OpenIssue issue) {
+        issues.computeIfAbsent(forge.repository(), _ -> new ArrayList<>()).add(issue);
+    }
+
+    public synchronized void answersNoIssues() {
+        issuesUnreadable = true;
     }
 
     @Override

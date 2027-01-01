@@ -98,3 +98,4 @@ When the round's tmux calls show up in its time, Claude Code reports a pending p
 - 29/12/2026: a run is found in the pipeline's store and read from the pipeline's home, so no program runs in a worker's copy (EDI-317).
 - 29/12/2026: no-mistakes was removed, so `ObservePipelines` and its `edi.delivery.pipelines` reading went, a worker waits only on its validation of record, and the pipeline's spend comes from EDI's reviewers (EDI-350).
 - 30/12/2026: the round supervises and launches the end-to-end sessions of validations in the reviewers' queue (EDI-380).
+- 01/01/2027: the round cuts off a reviewer that began before this core started or that wrote nothing for `supervision.reviewerSilentAfter`, and starts its review again ([validation-reviewer](validation-reviewer.md), EDI-540).

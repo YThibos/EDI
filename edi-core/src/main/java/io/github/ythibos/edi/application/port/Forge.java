@@ -9,6 +9,7 @@ import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.LabelChange;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
+import io.github.ythibos.edi.domain.delivery.OpenIssue;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.publish.RequestText;
 
@@ -19,6 +20,8 @@ public interface Forge {
     List<MergeRequestView> mergeRequestsFrom(RegisteredForge forge, BranchName branch);
 
     List<MergeRequestView> openMergeRequests(RegisteredForge forge);
+
+    List<OpenIssue> openIssues(RegisteredForge forge);
 
     MergeRequestView view(RegisteredForge forge, MergeRequestAddress address);
 

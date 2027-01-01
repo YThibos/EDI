@@ -1,15 +1,13 @@
 package io.github.ythibos.edi.web.lifecycle;
 
-import java.util.List;
-
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.github.ythibos.edi.CoreExit;
+import io.github.ythibos.edi.application.lifecycle.CoreStop;
 import io.github.ythibos.edi.application.lifecycle.StopTheCore;
 import io.github.ythibos.edi.application.primary.PrepareThePrimary;
-import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.web.Confirmation;
 import io.github.ythibos.edi.web.access.Caller;
 import io.github.ythibos.edi.web.access.PrimaryLaunchKey;
@@ -38,8 +36,14 @@ class CoreController {
     @PostMapping("/api/core/stop")
     Confirmation stop(@RequestBody StopRequest request, Caller caller) {
         caller.requireThePrimaryOrTheTerminal("edi down");
-        List<Worker> stopped = stopTheCore.stopFor(request.stop(), caller.callingSession(), caller.actor());
+        Confirmation stopping = stoppingFor(request.stop(), caller);
         exit.afterTheAnswer();
-        return new Confirmation.CoreStopping(stopped);
+        return stopping;
+    }
+
+    private Confirmation stoppingFor(CoreStop stop, Caller caller) {
+        return stop == CoreStop.RESTART
+                ? new Confirmation.CoreRestarting(stopTheCore.restart())
+                : new Confirmation.CoreStopping(stopTheCore.stopFor(stop, caller.callingSession(), caller.actor()));
     }
 }

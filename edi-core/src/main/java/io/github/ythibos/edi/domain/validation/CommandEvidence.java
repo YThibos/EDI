@@ -3,6 +3,7 @@ package io.github.ythibos.edi.domain.validation;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 
 public record CommandEvidence(VerifyCommand command, String log, Instant started, Integer exit, Duration duration) {
 
@@ -37,6 +38,10 @@ public record CommandEvidence(VerifyCommand command, String log, Instant started
 
     public boolean passed() {
         return isRecorded() && exit == SUCCESS;
+    }
+
+    public Optional<Instant> endedAt() {
+        return isRecorded() ? Optional.of(started.plus(duration)) : Optional.empty();
     }
 
     public String durationInWords() {

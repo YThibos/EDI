@@ -9,13 +9,16 @@ import java.util.Set;
 
 import io.github.ythibos.edi.domain.status.StatusState;
 
-public record SupervisionRules(Duration staleAfter, Duration pauseResurface, Duration busyCeiling, Duration questionReminder) {
+public record SupervisionRules(Duration staleAfter, Duration pauseResurface, Duration busyCeiling, Duration questionReminder,
+        Duration reviewerSilentAfter) {
 
     public static final Duration STALE_AFTER = Duration.ofMinutes(20);
     public static final Duration PAUSE_RESURFACE = Duration.ofHours(4);
     public static final Duration BUSY_CEILING = Duration.ofHours(3);
     public static final Duration QUESTION_REMINDER = Duration.ofMinutes(10);
+    public static final Duration REVIEWER_SILENT_AFTER = Duration.ofMinutes(20);
     public static final Duration SILENT_AFTER_LAUNCH = Duration.ofMinutes(10);
+    private static final Duration SHORTEST_REVIEWER_SILENCE = Duration.ofMinutes(1);
     private static final Set<StatusState> AWAITING_THE_PRIMARY =
             EnumSet.of(StatusState.DONE, StatusState.NEEDS_DECISION, StatusState.BLOCKED, StatusState.FAILED, StatusState.PAUSED);
 
@@ -26,6 +29,10 @@ public record SupervisionRules(Duration staleAfter, Duration pauseResurface, Dur
         Objects.requireNonNull(questionReminder, "Supervision knows how often an unanswered worker question is raised again.");
         if (questionReminder.isNegative() || questionReminder.isZero()) {
             throw new IllegalArgumentException("supervision.questionReminder is a positive duration, such as PT10M.");
+        }
+        Objects.requireNonNull(reviewerSilentAfter, "Supervision knows after how long a silent reviewer is ended.");
+        if (reviewerSilentAfter.compareTo(SHORTEST_REVIEWER_SILENCE) < 0) {
+            throw new IllegalArgumentException("supervision.reviewerSilentAfter is a duration of a minute or more, such as PT20M.");
         }
     }
 
