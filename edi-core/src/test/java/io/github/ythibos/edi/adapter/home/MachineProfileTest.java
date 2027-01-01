@@ -333,6 +333,14 @@ class MachineProfileTest {
     }
 
     @Test
+    void readsAfterHowLongASilentReviewerIsEndedAndRefusesLessThanAMinute() throws IOException {
+        assertThat(profileOf("machine: laptop\n").supervision().reviewerSilentAfter()).isEqualTo(Duration.ofMinutes(20));
+        assertThat(profileOf("supervision:\n  reviewerSilentAfter: PT45M\n").supervision().reviewerSilentAfter()).isEqualTo(Duration.ofMinutes(45));
+        MachineProfile atOnce = profileOf("supervision:\n  reviewerSilentAfter: PT30S\n");
+        assertThatThrownBy(atOnce::supervision).isInstanceOf(InvalidConfiguration.class).hasMessageContaining("supervision.reviewerSilentAfter");
+    }
+
+    @Test
     void mapsEachClaudeLoginToItsConfigurationDirectoryAndKeepsTheDefaultInClaudeCodesOwnUnlessItIsNamed() throws IOException {
         ClaudeLogins example = profileOf(ExampleHome.file("config/machine.yaml")).claudeLogins();
         assertThat(example.named(new LoginName("hobby"))).isEqualTo(new Login(new LoginName("hobby"), Path.of(System.getProperty("user.home"), ".claude-hobby")));

@@ -87,7 +87,7 @@ class StopTheCoreTest {
 
     @Test
     void restartsWithoutStoppingAnyWorker() {
-        assertThat(home.stopTheCore().stopFor(CoreStop.RESTART, CallingSession.UNNAMED, Actor.PRIMARY)).isEmpty();
+        assertThat(home.stopTheCore().restart()).isEmpty();
         assertThat(home.eventTypesOf(worker.id().task())).doesNotContain("WorkerStopRequested");
         assertThat(pane.isAlive()).isTrue();
         pane.destroyForcibly();

@@ -39,7 +39,7 @@ public class PipelineReadings {
 
     private List<Reviewer> reviewersOfRecord(Workplace workplace, ReviewerKind kind) {
         return transaction.execute(_ -> validations.of(workplace.task().id()).stream()
-                .flatMap(validation -> reviewers.latestOf(validation.id(), kind).stream())
+                .flatMap(validation -> reviewers.everyAttemptOf(validation.id(), kind).stream())
                 .toList());
     }
 

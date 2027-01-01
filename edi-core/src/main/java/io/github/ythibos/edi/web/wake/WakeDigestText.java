@@ -101,6 +101,9 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
             case QUESTION_UNANSWERED -> who + " has waited " + waitedSince(wake) + " on its question " + wake.detail()
                     + "; answer it with edi steer " + wake.task() + " --resolves and its key, or I raise it again.";
             case WAIT_ENDED -> who + "'s declared wait has ended; verify what it waited for: " + wake.detail();
+            case REVIEW_CUT_OFF -> wake.task() + ": I cut off the review of " + wake.detail() + "; I start it again in its turn, and nothing is yours to do.";
+            case REVIEW_CUT_OFF_TWICE -> wake.task() + ": I cut off the review of " + wake.detail() + ", for the second time; I recorded that validation"
+                    + " as failed and told its worker it may validate again.";
             case HOLD_DUE -> wake.task() + ": its hold until " + wake.detail() + " has come due.";
             case DRAFT_MERGED -> wake.task() + ": the captain merged " + wake.detail() + "; you refresh the clone and clean up.";
             case CHECKS_TO_RUN -> wake.task() + " landed with checks that are yours to run and not on the captain's list: " + wake.detail()

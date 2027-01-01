@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
+import io.github.ythibos.edi.domain.validation.CutOff;
 import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.ReviewerKind;
 import io.github.ythibos.edi.domain.validation.StageName;
@@ -26,10 +27,10 @@ import io.github.ythibos.edi.domain.worker.WorkerWindow;
 public class ReviewerStore {
 
     private static final String REVIEWER_COLUMNS = """
-            select validation_id, kind, round, session_id, login, tmux_socket, server_pid, server_started_at, window_id, pane_pid, launched_at,
+            select validation_id, kind, round, attempt, session_id, login, tmux_socket, server_pid, server_started_at, window_id, pane_pid, launched_at,
                    boot_id,
                    rules_commit, transcript, limit_name, limit_resets_at, limit_parked_at, resumed_at, input_tokens, cache_read_tokens, cache_write_tokens,
-                   output_tokens, refused_stops, reported_at, ended_at
+                   output_tokens, refused_stops, reported_at, ended_at, cut_off_cause, cut_off_reason
             from validation_reviewer\s""";
     private static final String SELECT_REVIEWERS = REVIEWER_COLUMNS
             + "where exists (select 1 from validation where validation.id = validation_reviewer.validation_id and validation.role = 'record') ";
@@ -42,14 +43,15 @@ public class ReviewerStore {
 
     public void insert(Reviewer reviewer, String tokenDigest) {
         store.sql("""
-                        insert into validation_reviewer (validation_id, kind, round, session_id, login, tmux_socket, server_pid, server_started_at,
+                        insert into validation_reviewer (validation_id, kind, round, attempt, session_id, login, tmux_socket, server_pid, server_started_at,
                                                          window_id, pane_pid, launched_at, boot_id, token_hash, rules_commit, input_tokens,
                                                          cache_read_tokens, cache_write_tokens, output_tokens, refused_stops)
-                        values (:validation, :kind, :round, :session, :login, :socket, :serverPid, :serverStartedAt, :window, :panePid, :launchedAt,
+                        values (:validation, :kind, :round, :attempt, :session, :login, :socket, :serverPid, :serverStartedAt, :window, :panePid, :launchedAt,
                                 :boot, :token, :rulesCommit, 0, 0, 0, 0, 0)""")
                 .param("validation", reviewer.validation().value())
                 .param("kind", reviewer.kind().word())
                 .param("round", reviewer.round())
+                .param("attempt", reviewer.attempt())
                 .param("session", reviewer.session().toString())
                 .param("login", reviewer.login().value())
                 .param("socket", reviewer.window().socket())
@@ -66,12 +68,13 @@ public class ReviewerStore {
 
     public void update(Reviewer reviewer) {
         LimitPark park = reviewer.limitPark();
+        CutOff cutOff = reviewer.cutOff();
         store.sql("""
                         update validation_reviewer set transcript = :transcript, limit_name = :limit, limit_resets_at = :resetsAt,
                             limit_parked_at = :parkedAt, resumed_at = :resumedAt, input_tokens = :input, cache_read_tokens = :cacheRead,
                             cache_write_tokens = :cacheWrite, output_tokens = :output, refused_stops = :refusedStops,
-                            reported_at = :reportedAt, ended_at = :endedAt
-                        where validation_id = :validation and kind = :kind and round = :round and ended_at is null""")
+                            reported_at = :reportedAt, ended_at = :endedAt, cut_off_cause = :cutOffCause, cut_off_reason = :cutOffReason
+                        where validation_id = :validation and kind = :kind and round = :round and attempt = :attempt and ended_at is null""")
                 .param("transcript", reviewer.transcript())
                 .param("limit", park == null ? null : park.limit().name())
                 .param("resetsAt", park == null ? null : Columns.text(park.limit().resetsAt()))
@@ -84,18 +87,29 @@ public class ReviewerStore {
                 .param("refusedStops", reviewer.refusedStops())
                 .param("reportedAt", Columns.text(reviewer.reportedAt()))
                 .param("endedAt", Columns.text(reviewer.endedAt()))
+                .param("cutOffCause", cutOff == null ? null : cutOff.cause().word())
+                .param("cutOffReason", cutOff == null ? null : cutOff.reason())
                 .param("validation", reviewer.validation().value())
                 .param("kind", reviewer.kind().word())
                 .param("round", reviewer.round())
+                .param("attempt", reviewer.attempt())
                 .update();
     }
 
     public Optional<Reviewer> latestOf(ValidationId validation, ReviewerKind kind) {
-        return store.sql(SELECT_REVIEWERS + "and validation_id = :validation and kind = :kind order by round desc limit 1")
+        return store.sql(SELECT_REVIEWERS + "and validation_id = :validation and kind = :kind order by round desc, attempt desc limit 1")
                 .param("validation", validation.value())
                 .param("kind", kind.word())
                 .query((row, _) -> reviewerOf(row))
                 .optional();
+    }
+
+    public List<Reviewer> everyAttemptOf(ValidationId validation, ReviewerKind kind) {
+        return store.sql(SELECT_REVIEWERS + "and validation_id = :validation and kind = :kind order by round, attempt")
+                .param("validation", validation.value())
+                .param("kind", kind.word())
+                .query((row, _) -> reviewerOf(row))
+                .list();
     }
 
     public Optional<Reviewer> reviewingOf(ValidationId validation) {
@@ -133,7 +147,8 @@ public class ReviewerStore {
                         join validation_stage review on review.validation_id = validation.id and review.name = :review and review.state = :running
                         where validation.role = 'record' and validation.outcome = :outcome
                           and not exists (select 1 from validation_reviewer reviewer
-                                          where reviewer.validation_id = validation.id and reviewer.kind = :kind)
+                                          where reviewer.validation_id = validation.id and reviewer.kind = :kind
+                                            and reviewer.cut_off_cause is null)
                         order by validation.id""")
                 .param("review", StageName.REVIEW.word())
                 .param("kind", ReviewerKind.READER.word())
@@ -149,6 +164,7 @@ public class ReviewerStore {
                 new ValidationId(row.getLong("validation_id")),
                 ReviewerKind.named(row.getString("kind")),
                 row.getInt("round"),
+                row.getInt("attempt"),
                 UUID.fromString(row.getString("session_id")),
                 new LoginName(row.getString("login")),
                 new WorkerWindow(
@@ -167,7 +183,13 @@ public class ReviewerStore {
                         row.getLong("output_tokens")),
                 row.getInt("refused_stops"),
                 Columns.instant(row.getString("reported_at")),
-                Columns.instant(row.getString("ended_at")));
+                Columns.instant(row.getString("ended_at")),
+                cutOff(row));
+    }
+
+    private static CutOff cutOff(ResultSet row) throws SQLException {
+        String cause = row.getString("cut_off_cause");
+        return cause == null ? null : new CutOff(CutOff.Cause.named(cause), row.getString("cut_off_reason"));
     }
 
     private static LimitPark limitPark(ResultSet row) throws SQLException {

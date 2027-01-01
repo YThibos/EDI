@@ -25,6 +25,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
+import io.github.ythibos.edi.domain.delivery.OpenIssue;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.task.BaseBranch;
@@ -65,6 +66,14 @@ class GitHubForgeTest {
                 "pr list --repo github.com/example-owner/harness --head feature/HRN-3 --state all --json "
                         + "number,url,state,isDraft,headRefName,baseRefName,headRefOid,statusCheckRollup,mergeable,mergeCommit,mergedAt,labels");
         assertThat(standIns.tokens()).containsExactly("none", ForgeStandIns.TOKEN);
+    }
+
+    @Test
+    void listsTheOpenIssuesOfTheRepositoryWithTheirLabels() throws IOException {
+        standIns.answering("issue-list", "[{\"title\":\"HRN-3 Fit the lamp\",\"labels\":[{\"name\":\"backlog\"},{\"name\":\"priority-1-urgent\"}]}]");
+
+        assertThat(forge.openIssues(FORGE)).containsExactly(new OpenIssue("HRN-3 Fit the lamp", List.of("backlog", "priority-1-urgent")));
+        assertThat(standIns.calls()).last().isEqualTo("issue list --repo github.com/example-owner/harness --state open --limit 1000 --json title,labels");
     }
 
     @Test

@@ -66,6 +66,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.SliceDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceNotDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SlicePlanned;
 import io.github.ythibos.edi.domain.event.DomainEvent.StageChanged;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewCutOff;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerResumed;
@@ -163,6 +164,7 @@ public final class WakeRule {
                     WorkerWords.quoted(ended.pause().text()), ended.pause().until()));
             case WorkerQuestionUnanswered unanswered -> Optional.of(new Wake(WakeKind.QUESTION_UNANSWERED, unanswered.task(), unanswered.worker(),
                     "(" + unanswered.question().key() + ") " + WorkerWords.quoted(unanswered.question().text()), unanswered.askedAt()));
+            case ReviewCutOff cutOff -> cutOffWake(cutOff);
             case HoldDateArrived due -> wake(WakeKind.HOLD_DUE, due, null, due.until().toString());
             case DraftMerged merged -> wake(WakeKind.DRAFT_MERGED, merged, null, merged.address().url());
             case StepsAfterLandingListed listed -> checksWake(listed);
@@ -211,6 +213,14 @@ public final class WakeRule {
 
     private static Optional<Wake> errorStopWake(DomainEvent event, WorkerId worker, ErrorStop stop) {
         return Optional.of(new Wake(WakeKind.STOPPED_ON_AN_ERROR, event.task(), worker, stop.error(), stop.endedAt()));
+    }
+
+    private static Optional<Wake> cutOffWake(ReviewCutOff cutOff) {
+        if (!cutOff.reviewer().fellSilent()) {
+            return Optional.empty();
+        }
+        return wake(cutOff.startsAgain() ? WakeKind.REVIEW_CUT_OFF : WakeKind.REVIEW_CUT_OFF_TWICE, cutOff, null,
+                cutOff.validation().id() + ": " + cutOff.reviewer().cutOff().reason());
     }
 
     private static WakeKind stopMissedKindOf(WorkerStopMissed missed) {

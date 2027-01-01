@@ -107,8 +107,8 @@ class TaskValidationsTextTest {
                 new BootId("boot"), ReviewRules.NONE).parkedOn(new UsageLimit("session limit", STARTED.plusSeconds(3600)), STARTED.plusSeconds(60));
 
         String printed = text.text(new TaskValidations(LAMP, List.of(), List.of(
-                new Reading(reviewed, Optional.of(reported), Optional.empty(), Optional.empty()),
-                new Reading(running, Optional.of(parked), Optional.of(endToEnd), Optional.empty()))));
+                reading(reviewed, Optional.of(reported), Optional.empty(), Optional.empty()),
+                reading(running, Optional.of(parked), Optional.of(endToEnd), Optional.empty()))));
 
         assertThat(printed).contains("""
                   Review: failed
@@ -147,7 +147,7 @@ class TaskValidationsTextTest {
         Publication publication = Publication.composed(new RequestText("HRN-3 Fit the lamp", "## Verification\n\nVerify ran these checks on 2222:"), Optional.empty())
                 .pushedAt("2222");
 
-        String printed = text.text(new TaskValidations(LAMP, List.of(), List.of(new Reading(published, Optional.empty(), Optional.empty(), Optional.of(publication)))));
+        String printed = text.text(new TaskValidations(LAMP, List.of(), List.of(reading(published, Optional.empty(), Optional.empty(), Optional.of(publication)))));
 
         assertThat(printed).endsWith("""
                   Publish: passed
@@ -177,6 +177,10 @@ class TaskValidationsTextTest {
 
                 Validation 3 at 4444: running
                 """);
+    }
+
+    private static Reading reading(Validation validation, Optional<Reviewer> reviewer, Optional<Reviewer> endToEnd, Optional<Publication> publication) {
+        return new Reading(validation, reviewer, endToEnd, publication, List.of(), Optional.empty());
     }
 
     private static Validation validation(long id, String head, ValidationStage verify) {

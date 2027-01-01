@@ -28,6 +28,11 @@ public final class ValidationFixtures {
         return begun(task, id, head).startingItsStage(ValidationStage.verifying(List.of(), false)).startingItsStage(ValidationStage.reviewing());
     }
 
+    public static Reviewer readerOf(Validation validation) {
+        return Reviewer.launched(validation, ReviewerKind.READER, UUID.randomUUID(), LoginName.DEFAULT, new WorkerWindow("edi", 1, TestHome.START, "@1", 2),
+                TestHome.START, new BootId("boot"), ReviewRules.NONE);
+    }
+
     public static Validation readingItsChecks(TaskId task, long id, String head) {
         return begun(task, id, head).startingItsStage(ValidationStage.readingTheChecks());
     }
@@ -43,8 +48,7 @@ public final class ValidationFixtures {
     public static void reviewedOfRecordSpending(TestHome home, TaskId task, TokenUsage spent) {
         Validation validation = reviewing(task, home.validations().nextId().value(), "1111");
         home.validations().save(validation);
-        Reviewer launched = Reviewer.launched(validation, ReviewerKind.READER, UUID.randomUUID(), LoginName.DEFAULT, new WorkerWindow("edi", 1, TestHome.START, "@1", 2),
-                TestHome.START, new BootId("boot"), ReviewRules.NONE);
+        Reviewer launched = readerOf(validation);
         home.reviewers().insert(launched, "digest-of-" + task);
         home.reviewers().update(launched.reported(spent, TestHome.START));
     }

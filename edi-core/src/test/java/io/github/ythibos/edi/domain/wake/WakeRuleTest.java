@@ -2,6 +2,7 @@ package io.github.ythibos.edi.domain.wake;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 
@@ -20,6 +21,7 @@ import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewCutOff;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswerRefused;
@@ -69,14 +71,20 @@ import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.validation.CutOff;
+import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.validation.ReviewerKind;
+import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.worker.DeathCause;
 import io.github.ythibos.edi.domain.exchange.ExchangeMessage;
 import io.github.ythibos.edi.domain.exchange.ExchangeOutage;
 import io.github.ythibos.edi.domain.exchange.InstanceName;
 import io.github.ythibos.edi.domain.exchange.MessageName;
 import io.github.ythibos.edi.domain.worker.ErrorStop;
+import io.github.ythibos.edi.domain.worker.TokenUsage;
 import io.github.ythibos.edi.domain.worker.UsageLimit;
 import io.github.ythibos.edi.domain.worker.WorkerId;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 
 class WakeRuleTest {
 
@@ -243,6 +251,19 @@ class WakeRuleTest {
         assertThat(WakeRule.wakeFor(new TaskNoted(TASK, "A note."), Actor.PRIMARY)).isEmpty();
         assertThat(WakeRule.wakeFor(status(StatusState.DONE, null), Actor.PRIMARY)).isEmpty();
         assertThat(WakeRule.wakeFor(new WorkerDied(TASK, WORKER, DeathCause.WINDOW_CLOSED), Actor.PRIMARY)).isEmpty();
+    }
+
+    @Test
+    void wakesThePrimaryForAReviewThatFellSilentAndNotForOneARestartCutOff() {
+        Validation validation = ValidationFixtures.reviewing(TASK, 12, "2222");
+        Reviewer silent = ValidationFixtures.readerOf(validation).cutOff(CutOff.bySilence(ReviewerKind.READER, Duration.ofMinutes(21)), TokenUsage.NONE, RESET);
+        Reviewer restarted = ValidationFixtures.readerOf(validation).cutOff(CutOff.byARestartOfTheCore(ReviewerKind.READER), TokenUsage.NONE, RESET);
+        String why = "validation 12: the reviewer wrote nothing for 21 minutes";
+
+        assertThat(WakeRule.wakeFor(new ReviewCutOff(validation, silent, true), Actor.CORE)).contains(new Wake(WakeKind.REVIEW_CUT_OFF, TASK, null, why, null));
+        assertThat(WakeRule.wakeFor(new ReviewCutOff(validation, silent, false), Actor.CORE))
+                .contains(new Wake(WakeKind.REVIEW_CUT_OFF_TWICE, TASK, null, why, null));
+        assertThat(WakeRule.wakeFor(new ReviewCutOff(validation, restarted, true), Actor.CORE)).isEmpty();
     }
 
     private static StatusReported status(StatusState state, StatusKey key) {

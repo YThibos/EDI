@@ -10,6 +10,7 @@ import io.github.ythibos.edi.domain.validation.Finding;
 import io.github.ythibos.edi.domain.validation.KeyedFinding;
 import io.github.ythibos.edi.domain.validation.Publication;
 import io.github.ythibos.edi.domain.validation.ReviewScope;
+import io.github.ythibos.edi.domain.validation.ReviewWait;
 import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.ShadowValidation;
 import io.github.ythibos.edi.domain.validation.StageName;
@@ -51,18 +52,27 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
     }
 
     private void readingOf(Reading reading, Table table) {
-        validationOf(reading.validation(), table);
+        validationOf(reading, table);
+        reading.cutOffBefore().forEach(attempt -> table.line("  " + attemptOf(attempt)));
         reading.reviewer().ifPresent(reviewer -> table.line("  " + reviewerOf(reviewer)));
         reading.endToEnd().ifPresent(session -> table.line("  " + endToEndSessionOf(session)));
         reading.publication().ifPresent(publication -> publicationOf(publication, table));
     }
 
-    private void validationOf(Validation validation, Table table) {
+    private void validationOf(Reading reading, Table table) {
+        Validation validation = reading.validation();
         table.line("")
-                .line("Validation " + validation.id().value() + " at " + validation.head() + ": " + validation.outcome().words())
+                .line("Validation " + validation.id().value() + " at " + validation.head() + ": " + whereItStands(reading))
                 .line("  Against " + validation.target() + " from " + validation.baseCommit() + ", started " + moments.minute(validation.started()));
         validation.stage(StageName.REVIEW).ifPresent(_ -> roundOf(validation, table));
-        validation.stages().forEach(stage -> stageOf(validation, stage, table));
+        validation.stages().forEach(stage -> stageOf(reading, stage, table));
+    }
+
+    private static String whereItStands(Reading reading) {
+        return reading.reviewWait().map(ReviewWait::kind)
+                .filter(reading.validation()::hasOnlyTheStageOf)
+                .map(kind -> "waiting for its " + kind.work())
+                .orElse(reading.validation().outcome().words());
     }
 
     private static void roundOf(Validation validation, Table table) {
@@ -77,12 +87,25 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
         };
     }
 
-    private static void stageOf(Validation validation, ValidationStage stage, Table table) {
+    private void stageOf(Reading reading, ValidationStage stage, Table table) {
+        Validation validation = reading.validation();
         boolean stillRunning = isStillRunning(validation, stage);
-        table.line("  " + stage.name().word() + ": " + stateOf(stage, stillRunning));
+        table.line("  " + stage.name().word() + ": " + reading.reviewWait().filter(wait -> wait.kind().stage() == stage.name())
+                .map(this::waitOf).orElseGet(() -> stateOf(stage, stillRunning)));
         stage.evidence().forEach(evidence -> table.row(evidence.command().check().words(), evidence.command().commandLine(),
                 stateOf(evidence, stillRunning), evidence.durationInWords(), evidence.log()));
         stage.keyedFindingsOf(validation.id()).forEach(keyed -> table.line(INDENT + findingOf(keyed)));
+    }
+
+    private String waitOf(ReviewWait wait) {
+        return "waiting for its " + wait.kind().work() + " since " + moments.minute(wait.since()) + ", " + whatItWaitsBehind(wait);
+    }
+
+    private static String whatItWaitsBehind(ReviewWait wait) {
+        if (!wait.ahead().isEmpty()) {
+            return "behind " + Words.listed(wait.ahead().stream().map(ahead -> ahead.id() + " of " + ahead.task()).toList());
+        }
+        return wait.heldByAUsageLimit() ? "until the usage limit a worker stands on resets" : "next in turn";
     }
 
     private static boolean isStillRunning(Validation validation, ValidationStage stage) {
@@ -103,6 +126,10 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
         return stillRunning ? "running" : DID_NOT_FINISH;
     }
 
+    private String attemptOf(Reviewer attempt) {
+        return attempt.kind().runsTheChange() ? endToEndSessionOf(attempt) : reviewerOf(attempt);
+    }
+
     private String reviewerOf(Reviewer reviewer) {
         return "Reviewer, round " + reviewer.round() + ": " + progressOf(reviewer) + ", against the review rules at " + rulesOf(reviewer)
                 + parkOf(reviewer);
@@ -115,6 +142,9 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
     private static String progressOf(Reviewer reviewer) {
         if (reviewer.isReviewing()) {
             return reviewer.kind().runsTheChange() ? "running" : "reviewing";
+        }
+        if (reviewer.wasCutOff()) {
+            return "cut off, as " + reviewer.cutOff().reason() + ", " + reviewer.tokens().total() + " tokens";
         }
         return (reviewer.reported() ? "reported" : "ended without a report") + ", " + reviewer.tokens().total() + " tokens";
     }
