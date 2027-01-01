@@ -12,11 +12,12 @@ A session that runs a change's own code starts programs, writes files and opens 
 
 `endToEnd: true` on a project's registry entry (`ProjectEntry.endToEnd`) opts it in; `StartValidation` marks the validation's Verify stage with it (`ValidationStage.endToEnd`), so a change of the entry never alters a validation under way.
 Once every command of such a Verify stage passed, the stage stays running and awaits its session (`ValidationStage.awaitsItsEndToEndSession`); when a command failed, Verify fails at once and no session is launched.
-The session is a `Reviewer` of the kind `ReviewerKind.END_TO_END`, beside the reviewer that reads, `READER`: `validation_reviewer` keeps one row per validation, kind and round, and `ReviewerLaunches`, `SuperviseReviewers`, `ReportReview` and `EndReview` serve both.
-Both kinds share one queue, one session at a time on the machine and none while a worker stands on the usage limit: the oldest validation first, and within a validation the reader before the end-to-end session, so a reader never reads a worktree the session wrote in.
+The session is a `Reviewer` of the kind `ReviewerKind.END_TO_END`, beside the reviewer that reads, `READER`: `validation_reviewer` keeps one row per validation, kind, round and attempt, and `ReviewerLaunches`, `SuperviseReviewers`, `ReportReview` and `EndReview` serve both.
+Both kinds share one queue, one session at a time on the machine and none while a worker stands on the usage limit: the queue's order is the reviewers' ([validation-reviewer](validation-reviewer.md)), and a session waits in it only once the review of its own validation has finished, so a reader never reads a worktree the session wrote in.
 It runs in the worktree pinned at the head, on the pipeline route, with attribution off, the `claude/end-to-end` settings layer and system prompt, and a brief of its own, `end-to-end.md` in the validation's directory (`EndToEndBrief`), which gives it the change, the intent, the Verify findings the worker answered and the rules of its throwaway environment.
 It reports once with `edi review report --findings -`; its findings are Verify's, the worker answers them with `edi validation answer Verify`, and one raised again after its dismissal goes to the captain ([validation-fix-loop](validation-fix-loop.md)).
 A session that ends, stops on an error or keeps stopping without a report fails Verify as not run.
+A session cut off by a restart of the core or by its silence is started again as a reader is, in a worktree pinned afresh at the same head, since the one before may have written in the old one (`PinnedWorktrees.discardSoItIsPinnedAfresh`).
 
 The guard judges it as a worker, so secrets, tmux, hooks, its own identity and `.claude` settings are refused as they are to a worker ([pre-tool-guard](pre-tool-guard.md)), and `EndToEndCommands` refuses on top of that, under `guard.end-to-end-publishes-nothing`:
 
@@ -68,3 +69,4 @@ When workers run as a user of their own ([worker-user](worker-user.md)), when a 
 - 07/12/2026: the end-to-end session moved out of the cut-over into an item of its own (D174 C, EDI-149).
 - 30/12/2026: the captain chose a worker's tools and guard plus the refusals over an allowlist per project (D222 A), and the session landed behind `endToEnd` (EDI-380).
 - 30/12/2026: the validation tool whose test step ran the project was removed, so the context names only the captain's choice (EDI-350).
+- 01/01/2027: a session cut off by a restart or by silence is started again in a fresh worktree, and the queue follows the tasks' priorities (EDI-540).

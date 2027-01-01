@@ -16,6 +16,7 @@ supervision:
   staleAfter: PT20M
   pauseResurface: PT4H
   questionReminder: PT10M
+  reviewerSilentAfter: PT20M
 tracker:
   kind: jira
   baseUrl: https://jira.example.org
