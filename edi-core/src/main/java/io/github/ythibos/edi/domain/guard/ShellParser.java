@@ -19,6 +19,7 @@ final class ShellParser {
     private static final String HEREDOC_ESCAPES = "\\$`\n";
     private static final String PARAMETER_ESCAPES = DOUBLE_QUOTE_ESCAPES + "}'";
     private static final Pattern SINGLE_QUOTED_ALIKE_IN_EVERY_SHELL = Pattern.compile("'(?:[^'\"{}$`\\\\]|\\\\[A-Za-z0-9])*+'");
+    private static final String BRACE_SUBSTITUTION_OPENERS = " \t\n|";
     private static final String EXTENDED_GLOB_OPENERS = "?*+@!";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
     private static final String EMPTY_GROUP = "()";
@@ -37,6 +38,7 @@ final class ShellParser {
     private List<ShellWord> words = new ArrayList<>();
     private int position;
     private int openSubshells;
+    private int openExpansions;
     private boolean closed;
     private final List<HereDocuments.HereDocument> hereDocuments = new ArrayList<>();
     private int bodiesStart = -1;
@@ -77,6 +79,7 @@ final class ShellParser {
                 position++;
                 readHeredocBodies();
             } else if (character == '#') {
+                requireNoOpenExpansion();
                 skipComment();
             } else if (startsRedirection()) {
                 readRedirection();
@@ -89,8 +92,15 @@ final class ShellParser {
         endCommand();
     }
 
+    private void requireNoOpenExpansion() {
+        if (openExpansions > 0) {
+            throw new UnreadableCommand("The command holds a #, a << or a closing parenthesis inside an unquoted ${...}, so the guard cannot tell whether it is"
+                    + " text.");
+        }
+    }
+
     private void readSeparator(char separator) {
-        Optional<Arithmetic> arithmetic = separator == '(' && peek(1) == '(' ? arithmeticFrom(position + 2) : Optional.empty();
+        Optional<Arithmetic> arithmetic = separator == '(' && peek(1) == '(' && openExpansions == 0 ? arithmeticFrom(position + 2) : Optional.empty();
         if (arithmetic.isPresent()) {
             addWhatRunsInside(arithmetic.get().commands());
             position = arithmetic.get().end();
@@ -98,6 +108,7 @@ final class ShellParser {
         }
         endCommand();
         if (separator == ')' && substitution && openSubshells == 0) {
+            requireNoOpenExpansion();
             closed = true;
         } else {
             openSubshells += subshellStepOf(separator);
@@ -126,6 +137,7 @@ final class ShellParser {
             position += 3;
             readRedirectionTarget(_ -> Redirection.HERE_STRING);
         } else if (text.startsWith("<<", position)) {
+            requireNoOpenExpansion();
             position += 2;
             readHeredocDelimiter();
         } else {
@@ -247,11 +259,14 @@ final class ShellParser {
             readSingleQuoted(written);
         } else if (character == '"') {
             readDoubleQuoted(written, substitutions);
+        } else if (character == '$' && peek(1) == '$') {
+            readProcessId(written, "{('");
         } else if (character == '$' && peek(1) == '\'') {
             position++;
             readAnsiQuoted(written);
         } else if (character == '$' && peek(1) == '{') {
-            readUnquotedParameter(written, substitutions);
+            openAnExpansion(written);
+            openExpansions++;
         } else if (character == '$' && peek(1) == '(' && peek(2) == '(') {
             readArithmetic(written, substitutions);
         } else if (character == '$' && peek(1) == '(') {
@@ -264,36 +279,31 @@ final class ShellParser {
         } else if (character == '(') {
             readGlobGroup(written, substitutions, position);
         } else {
+            openExpansions -= character == '}' && openExpansions > 0 ? 1 : 0;
             written.open(character);
             position++;
         }
     }
 
-    private void readUnquotedParameter(WrittenWord written, List<ShellCommand> substitutions) {
-        openAsWritten(written, "${".length());
-        while (!atEnd() && current() != '}') {
-            if (startsAProcessSubstitution()) {
-                position++;
-                readParenthesisedSubstitution(written, substitutions);
-            } else if (WORD_BREAKS.indexOf(current()) >= 0 && !startsAGlobGroup(written)) {
-                openAsWritten(written, 1);
-            } else {
-                readWordPart(written, substitutions);
-            }
-        }
-        closeParameter(written);
-    }
-
-    private void closeParameter(WrittenWord written) {
-        if (atEnd()) {
-            throw new UnreadableCommand("The command opens a ${ it never closes, so the guard cannot tell where the expansion ends.");
-        }
-        openAsWritten(written, "}".length());
-    }
-
     private boolean startsAnUnquotedExpansion(char character) {
         boolean anArithmeticOrAQuote = peek(1) == '\'' || peek(1) == '"' || peek(1) == '(' && peek(2) == '(';
         return character == '`' || character == '$' && !anArithmeticOrAQuote;
+    }
+
+    private void readProcessId(WrittenWord written, String readInSeveralWaysAfterIt) {
+        if (readInSeveralWaysAfterIt.indexOf(peek(2)) >= 0) {
+            throw new UnreadableCommand("The command writes $$ straight before a brace, a parenthesis or a quote, which shells read differently, so the guard"
+                    + " cannot tell what it runs.");
+        }
+        openAsWritten(written, "$$".length());
+    }
+
+    private void openAnExpansion(WrittenWord written) {
+        if (BRACE_SUBSTITUTION_OPENERS.indexOf(peek(2)) >= 0) {
+            throw new UnreadableCommand("The command opens a ${ with a blank or a pipe behind it, which newer shells run as a command, so the guard cannot tell"
+                    + " what it runs.");
+        }
+        openAsWritten(written, "${".length());
     }
 
     private int groupEnd(int open) {
@@ -388,6 +398,8 @@ final class ShellParser {
                 written.quoted(current());
             }
             position++;
+        } else if (character == '$' && peek(1) == '$') {
+            readProcessId(written, "{(");
         } else if (character == '$' && peek(1) == '{') {
             readParameter(written, substitutions);
         } else if (character == '$' && peek(1) == '(' && peek(2) == '(') {
@@ -411,7 +423,7 @@ final class ShellParser {
     }
 
     private void readParameter(WrittenWord written, List<ShellCommand> substitutions) {
-        openAsWritten(written, "${".length());
+        openAnExpansion(written);
         while (!atEnd() && current() != '}') {
             if (current() == '"') {
                 readDoubleQuoted(written, substitutions);
@@ -421,7 +433,10 @@ final class ShellParser {
                 readExpandedPart(written, substitutions, PARAMETER_ESCAPES);
             }
         }
-        closeParameter(written);
+        if (atEnd()) {
+            throw new UnreadableCommand("The command opens a quoted ${ it never closes, so the guard cannot tell where the expansion ends.");
+        }
+        openAsWritten(written, "}".length());
     }
 
     private void readSingleQuotedInAParameter(WrittenWord written) {
