@@ -9,6 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Tag;
@@ -217,11 +218,23 @@ class MachineProfileTest {
         MachineProfile example = profileOf(ExampleHome.file("config/machine.yaml"));
         MachineProfile bare = new MachineProfile(new EdiHome(home.resolve("bare")));
 
-        assertThat(example.windowsSide()).isEqualTo(new WindowsSide(true, true));
+        assertThat(example.windowsSide()).isEqualTo(new WindowsSide(true, true, Optional.empty()));
         assertThat(example.startupMemoryBudgetTokens()).isEqualTo(18_000);
-        assertThat(bare.windowsSide()).isEqualTo(new WindowsSide(false, false));
+        assertThat(bare.windowsSide()).isEqualTo(new WindowsSide(false, false, Optional.empty()));
         assertThat(bare.startupMemoryBudgetTokens()).isEqualTo(18_000);
         assertThat(profileOf("memory:\n  startupBudgetTokens: 9000\npresence:\n  calendar: none\n").windowsSide().outlookCalendar()).isFalse();
+    }
+
+    @Test
+    void readsWhereWindowsPowerShellLies() throws IOException {
+        String used = "notify:\n  windowsToast: true\n";
+
+        assertThat(profileOf(used + "windows:\n  powershell: /opt/windows/powershell.exe\n").windowsSide().powershell())
+                .contains(Path.of("/opt/windows/powershell.exe"));
+        assertThat(profileOf(used + "windows:\n  powershell: ~/windows/powershell.exe\n").windowsSide().powershell())
+                .contains(Path.of(System.getProperty("user.home"), "windows/powershell.exe"));
+        assertThat(profileOf(used + "windows:\n  powershell: ' '\n").windowsSide().powershell()).isEmpty();
+        assertThat(profileOf(used).windowsSide().powershell()).isEmpty();
     }
 
     @Test

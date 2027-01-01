@@ -1,7 +1,5 @@
 package io.github.ythibos.edi.adapter.windows;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -11,13 +9,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.StreamSupport;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.ImportRuntimeHints;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.process.ExternalPrograms;
-import io.github.ythibos.edi.adapter.process.Program;
 import io.github.ythibos.edi.adapter.process.ProgramCall;
 import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.application.port.Clock;
@@ -37,28 +33,24 @@ public class OutlookCalendar {
     private final ExternalPrograms programs;
     private final MachineProfile machine;
     private final JsonMapper json;
-    private final String executable;
-    private final Path windowsDirectory;
+    private final WindowsPowerShell powershell;
     private final Clock clock;
 
-    public OutlookCalendar(ExternalPrograms programs, MachineProfile machine, JsonMapper json, @Value("${edi.windows.powershell:}") String executable,
-            @Value("${edi.console.windows-directory:/mnt/c}") Path windowsDirectory, Clock clock) {
+    public OutlookCalendar(ExternalPrograms programs, MachineProfile machine, JsonMapper json, WindowsPowerShell powershell, Clock clock) {
         this.programs = programs;
         this.machine = machine;
         this.json = json;
-        this.executable = executable;
-        this.windowsDirectory = windowsDirectory;
+        this.powershell = powershell;
         this.clock = clock;
     }
 
     public boolean isConfigured() {
-        return machine.windowsSide().outlookCalendar() && Files.isDirectory(windowsDirectory);
+        return machine.windowsSide().outlookCalendar() && powershell.windowsIsMounted();
     }
 
     public List<CalendarEntry> entriesOn(LocalDate day) {
         String script = WindowsScripts.read(WindowsScripts.OUTLOOK_CALENDAR).replace("__DAY__", day.toString());
-        return entriesIn(programs.run(withTheCaptainsOrdinaryRights(ProgramCall.of(Program.POWERSHELL, executable, windowsDirectory,
-                WindowsScripts.encodedCommand(script)))).outputOfSuccess());
+        return entriesIn(programs.run(withTheCaptainsOrdinaryRights(powershell.call(WindowsScripts.encodedCommand(script)))).outputOfSuccess());
     }
 
     private static ProgramCall withTheCaptainsOrdinaryRights(ProgramCall call) {

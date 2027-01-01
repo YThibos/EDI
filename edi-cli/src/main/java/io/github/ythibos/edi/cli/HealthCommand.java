@@ -13,7 +13,7 @@ import picocli.CommandLine.ParentCommand;
 import picocli.CommandLine.Spec;
 
 @Command(name = "health", description = "Reports whether EDI's core is running and healthy, whether the primary's edi wait is live, which user the workers launch as and"
-        + " how many deny-list terms each project's pushes are checked against;"
+        + " how many deny-list terms each project's pushes are checked against and whether Windows PowerShell can be found where the machine profile uses the Windows side;"
         + " --metrics adds the core's own health over the last seven days, and --dump-recording writes out its flight recording for profiling.")
 final class HealthCommand implements Callable<Integer> {
 
@@ -58,6 +58,7 @@ final class HealthCommand implements Callable<Integer> {
             reported("/api/workers/questions", "which worker questions wait on an answer");
             reported("/api/workers/user", "which user the workers launch as");
             reported("/api/publish-checks/terms", "how many deny-list terms each project's pushes are checked against");
+            reported("/api/windows", "whether Windows PowerShell can be found");
         }
         boolean measured = !metrics || reported("/api/telemetry", "the core's own health");
         boolean dumped = !dumpRecording || written("/api/telemetry/recordings", "for the core's flight recording");
@@ -100,10 +101,16 @@ final class HealthCommand implements Callable<Integer> {
 
     private boolean printed(CoreReply reply, String what) {
         if (reply.succeeded()) {
-            spec.commandLine().getOut().println(reply.body().stripTrailing());
+            printedWhenItSaysAnything(reply.body());
             return true;
         }
         return cannotAsk(what, reply.body().stripTrailing());
+    }
+
+    private void printedWhenItSaysAnything(String body) {
+        if (!body.isBlank()) {
+            spec.commandLine().getOut().println(body.stripTrailing());
+        }
     }
 
     private boolean cannotAsk(String what, String reason) {

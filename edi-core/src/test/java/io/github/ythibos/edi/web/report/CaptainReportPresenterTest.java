@@ -51,6 +51,7 @@ import io.github.ythibos.edi.domain.dispatch.EffortLevel;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.presence.Presence;
+import io.github.ythibos.edi.domain.presence.UnreadableCalendar;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.status.StatusKey;
 import io.github.ythibos.edi.domain.status.StatusReport;
@@ -77,6 +78,9 @@ import io.github.ythibos.edi.web.PresenterFixtures;
 import io.github.ythibos.edi.web.UnwrittenAnswers;
 
 class CaptainReportPresenterTest {
+
+    private static final String MISSING_POWERSHELL = "powershell.exe is neither on the PATH nor at"
+            + " /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe; name its place under windows.powershell in the machine profile.";
 
     private static final WaitingOnTheCaptain NOTHING_WAITING = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     private static final Instant FIRST_DAY = Instant.parse("2026-10-13T08:00:00Z");
@@ -138,7 +142,7 @@ class CaptainReportPresenterTest {
 
         String report = presenter.text(new CaptainReport(
                 snapshot(waitingFor(decision), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
-                new ReportWidth(72), Presence.presentSince(TestHome.START), null, null, null));
+                new ReportWidth(72), Presence.presentSince(TestHome.START), null, null, null, null));
 
         assertThat(report).contains("""
                 ║  D58   Which lamp?
@@ -258,7 +262,7 @@ class CaptainReportPresenterTest {
                 research, false)))), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 
         String report = presenter.text(new CaptainReport(snapshot(waiting, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
-                ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, null, null));
+                ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, null, null, null));
 
         assertThat(report).startsWith("""
                 ╔══ NEEDS YOUR DECISION ══ 1 open ════════════════════════════
@@ -281,7 +285,7 @@ class CaptainReportPresenterTest {
                 new WorkerRun(WorkerId.first(new TaskId("mend-sail")), HeavyRun.NATIVE_BUILD)));
 
         String report = presenter.text(new CaptainReport(snapshot(new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
-                ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, atOnce, null));
+                ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, atOnce, null, null));
 
         assertThat(report).startsWith("""
                 Builds: fit-lamp's native build, tune-horn's test run and
@@ -296,7 +300,7 @@ class CaptainReportPresenterTest {
         UnwrittenAnswers.Recent unwritten = new UnwrittenAnswers.Recent(2, Instant.parse("2026-10-15T08:12:00Z"));
 
         String report = presenter.text(new CaptainReport(snapshot(new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()),
-                ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, null, unwritten));
+                ReportWidth.forPane(64), Presence.presentSince(TestHome.START), null, null, unwritten, null));
 
         assertThat(report).startsWith("""
                 Answers: I could not write 2 answers as JSON in the last day,
@@ -304,6 +308,30 @@ class CaptainReportPresenterTest {
                   my log says why.
 
                 """);
+    }
+
+    @Test
+    void headsTheReportWithTheSettingThatWouldLetTheCoreFindWindowsPowerShell() {
+        String report = presenter.text(new CaptainReport(emptyFleet(), ReportWidth.forPane(72), Presence.presentSince(TestHome.START), null, null, null,
+                MISSING_POWERSHELL));
+
+        assertThat(report).startsWith("""
+                Windows: powershell.exe is neither on the PATH nor at
+                  /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe; name
+                  its place under windows.powershell in the machine profile.
+
+                """);
+    }
+
+    @Test
+    void namesTheSettingOnceWhenTheUnreadableCalendarAlreadyDoes() {
+        UnreadableCalendar unreadable = new UnreadableCalendar(TestHome.START, MISSING_POWERSHELL);
+
+        String report = presenter.text(new CaptainReport(emptyFleet(), ReportWidth.forPane(200), Presence.presentSince(TestHome.START), unreadable, null,
+                null, MISSING_POWERSHELL));
+
+        assertThat(report).startsWith("Calendar: I can't read your calendar").doesNotContain("Windows:");
+        assertThat(report.split("windows.powershell", -1)).hasSize(2);
     }
 
     @Test
@@ -399,9 +427,13 @@ class CaptainReportPresenterTest {
         return new WaitingOnTheCaptain(List.of(new OpenDecision(decision, PresenterFixtures.captainItem(), false)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
 
+    private static FleetSnapshot emptyFleet() {
+        return snapshot(NOTHING_WAITING, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+    }
+
     private String rendered(FleetSnapshot fleet) {
         return presenter.text(new CaptainReport(fleet, ReportWidth.standard(), Presence.presentSince(TestHome.START),
-                null, null, null));
+                null, null, null, null));
     }
 
     private static Worker stoppedOnAnError(Task task) {

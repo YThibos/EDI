@@ -17,7 +17,7 @@ public final class EveryTestCoreReadsARecordingCalendar implements ContextCustom
 
     @Override
     public ContextCustomizer createContextCustomizer(Class<?> testClass, List<ContextConfigurationAttributes> configurations) {
-        return new RecordingInsteadOfReadingOutlook();
+        return testClass.isAnnotationPresent(KeepingTheCoresOwnOutlookCalendar.class) ? null : new RecordingInsteadOfReadingOutlook();
     }
 
     private record RecordingInsteadOfReadingOutlook() implements ContextCustomizer {

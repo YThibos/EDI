@@ -32,7 +32,7 @@ The report shows what waits on the captain and what is being built, nothing abou
 The captain's last look is kept in the one row of `captains_look`, with where it came from: the sitrep shown in a turn the captain typed, which `PrimaryHooks.sitrepShown` records, or the console's sitrep page in view, which the page reports through `POST /api/captains-look` when it opens, regains focus or comes back into view (`RecordTheCaptainsLook`).
 `CaptainsDeltaQuery` lists from the event log what changed for the captain since that look: a landing, a request becoming ready, a scout's report becoming ready, a task changing with its reason, a failure, a block, and a decision answered in the console or on a board; a worker's routine status is none of them, nor a ship handed over before its request is ready, and with no look recorded yet every such change counts.
 The command measures its own pane: `TmuxPane` asks tmux, naming the socket from `TMUX` with `-S` and waiting at most two seconds, and sends `paneWidth`; `ReportWidth.forPane` applies the rule, and without a width the report is 120 columns.
-The report heads itself with the presence when it is not plainly present, with an unreadable calendar's line while one lasts ([presence](presence.md)), and with a `Builds:` line while several workers run native builds or test runs at once ([local-native-builds](local-native-builds.md)).
+The report heads itself with the presence when it is not plainly present, with an unreadable calendar's line while one lasts ([presence](presence.md)), with a `Windows:` line while the notifications are on and no `powershell.exe` is found, unless the calendar's line already names the setting that would fix it ([windows-side](windows-side.md)), and with a `Builds:` line while several workers run native builds or test runs at once ([local-native-builds](local-native-builds.md)).
 
 ## Why
 
@@ -78,3 +78,4 @@ When the captain asks for a change to the report's layout, or the report is read
 - 22/12/2026: the report listed a delivery's merged request under DEALT WITH while its box was open, which the page never does, so both draw it only once its box is ticked (EDI-399).
 - 29/12/2026: a decision answered, a board answered and a request merged or closed left the report only once the captain ticked them, so the section for them is gone and each leaves with the sitrep page's list (EDI-458).
 - 29/12/2026: the primary ticks a step it checked itself, so such a step leaves its box's count, and the box its line, without the captain's tick (EDI-458).
+- 31/12/2026: a machine with notifications and no calendar failed every notification silently when `powershell.exe` was not found, so the report names the setting in a `Windows:` line (EDI-508).
