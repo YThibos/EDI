@@ -1,7 +1,10 @@
 package io.github.ythibos.edi.domain.guard;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -15,12 +18,11 @@ final class EvaluatedSubscripts {
     private static final Pattern EVALUATING_ATTRIBUTE = Pattern.compile("-\\w*[aAEFin]\\w*");
     private static final Set<String> GIVING_AN_ARRAY_OR_A_NUMBER = Set.of("readonly", "export");
     private static final Pattern ARRAY_OR_NUMBER_ATTRIBUTE = Pattern.compile("-\\w*[aAEFi]\\w*");
-    private static final Set<String> PRINTING = Set.of("printf", "print");
-    private static final Pattern TEXT_CONVERSION = Pattern.compile("%%|%-?[0-9]*+(?:\\.[0-9]++)?[sbqc]");
-    private static final String CONVERSION = "%";
-    private static final String A_VARIABLE = "-v";
-    private static final Set<String> EVALUATING_OPTIONS = Set.of(A_VARIABLE, "-t");
-    private static final Set<String> TAKING_AN_EVALUATED_OPTION = Set.of("printf", "print", "test", "[", "[[", A_VARIABLE, "-t");
+    private static final Pattern TESTED = Pattern.compile("-[vt](?<joined>)");
+    private static final Map<String, Pattern> EVALUATING_OPTIONS = Map.of("test", TESTED, "[", TESTED, "[[", TESTED, "-v", TESTED, "-t", TESTED,
+            "printf", Pattern.compile("-v(?<joined>.*)", Pattern.DOTALL),
+            "print", Pattern.compile("-[A-Za-z]*?v(?<joined>.*)", Pattern.DOTALL),
+            "read", Pattern.compile("-[rszqAceE]*+t(?<joined>.*)", Pattern.DOTALL));
     private static final List<String> SUBSTITUTIONS = List.of("$(", "`");
     private static final Set<String> ARITHMETIC_COMPARISONS = Set.of("-eq", "-ne", "-lt", "-le", "-gt", "-ge");
 
@@ -28,8 +30,8 @@ final class EvaluatedSubscripts {
     }
 
     static List<ShellCommand> commandsRunBy(ShellCommand command, int nesting) {
-        return Stream.of(numbers(command), subscriptedNames(command), valuesUnderAnAttribute(command), printedNumbers(command),
-                        wordsAfterAnEvaluatingOption(command), comparedNumbers(command))
+        return Stream.of(numbers(command), subscriptedNames(command), valuesUnderAnAttribute(command), optionValues(command),
+                        comparedNumbers(command), PrintedNumbers.evaluatedBy(command).stream())
                 .flatMap(evaluated -> evaluated)
                 .filter(evaluated -> SUBSTITUTIONS.stream().anyMatch(evaluated::contains))
                 .flatMap(evaluated -> ShellParser.substitutionsIn(evaluated, nesting + 1).stream())
@@ -57,21 +59,19 @@ final class EvaluatedSubscripts {
         return arguments.stream().anyMatch(argument -> option.matcher(argument).matches());
     }
 
-    private static Stream<String> printedNumbers(ShellCommand command) {
-        List<String> arguments = command.argumentTexts();
-        boolean printsANumber = PRINTING.contains(command.program())
-                && arguments.stream().anyMatch(argument -> TEXT_CONVERSION.matcher(argument).replaceAll("").contains(CONVERSION));
-        return printsANumber ? arguments.stream() : Stream.empty();
+    private static Stream<String> optionValues(ShellCommand command) {
+        Pattern option = EVALUATING_OPTIONS.get(command.program());
+        List<String> words = wordsOf(command);
+        return option == null ? Stream.empty() : IntStream.range(0, words.size()).mapToObj(at -> valueOf(option, words, at)).flatMap(Optional::stream);
     }
 
-    private static Stream<String> wordsAfterAnEvaluatingOption(ShellCommand command) {
-        if (!TAKING_AN_EVALUATED_OPTION.contains(command.program())) {
-            return Stream.empty();
+    private static Optional<String> valueOf(Pattern option, List<String> words, int at) {
+        Matcher written = option.matcher(words.get(at));
+        if (!written.matches()) {
+            return Optional.empty();
         }
-        List<String> words = wordsOf(command);
-        Stream<String> apart = IntStream.range(1, words.size()).filter(at -> EVALUATING_OPTIONS.contains(words.get(at - 1))).mapToObj(words::get);
-        Stream<String> joined = words.stream().skip(1).limit(1).filter(word -> PRINTING.contains(command.program()) && word.startsWith(A_VARIABLE));
-        return Stream.concat(apart, joined);
+        String joined = written.group("joined");
+        return joined.isEmpty() ? words.stream().skip(at + 1L).findFirst() : Optional.of(joined);
     }
 
     private static Stream<String> comparedNumbers(ShellCommand command) {

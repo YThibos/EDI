@@ -15,6 +15,7 @@ class EndToEndCommandsTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
+        "${GIT:-git} push",
         "git commit -m 'HRN-3 Fix the lamp'",
         "git -C /tmp/elsewhere commit --allow-empty -m x",
         "git push",
@@ -145,7 +146,6 @@ class EndToEndCommandsTest {
     @ValueSource(strings = {
         "$TOOL push origin HEAD",
         "G=git; $G push origin HEAD",
-        "${GIT:-git} push",
         "$(command -v git) push",
         "/usr/bin/gi? push",
         "/usr/bin/g* push",

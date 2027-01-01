@@ -17,6 +17,9 @@ record HereDocumentDelimiter(String text, boolean quoted, int end) {
             quoted |= !plain;
             at += part.length();
         }
+        if (at < script.length() && script.charAt(at) == '(') {
+            throw unreadable();
+        }
         return new HereDocumentDelimiter(text.toString(), quoted, at);
     }
 

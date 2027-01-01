@@ -20,8 +20,12 @@ final class ShellParser {
     private static final String PARAMETER_ESCAPES = DOUBLE_QUOTE_ESCAPES + "}'";
     private static final Pattern SINGLE_QUOTED_ALIKE_IN_EVERY_SHELL = Pattern.compile("'(?:[^'\"{}$`\\\\]|\\\\[A-Za-z0-9])*+'");
     private static final String BRACE_SUBSTITUTION_OPENERS = " \t\n|";
+    private static final Pattern PROGRAM_BY_DEFAULT = Pattern.compile(
+            "\"?\\$\\{[A-Za-z_]\\w*+:?[-=](?<program>[^{}\"'$`\\\\;|&\\n()<>]*+)(?:}\"?(?<rest>[^;|&\\n()<>]*+)|(?!}))");
     private static final String EXTENDED_GLOB_OPENERS = "?*+@!";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
+    private static final String SUBSTITUTION_OPENERS = "$<>";
+    private static final String ARRAY_SPACE = " \t\n";
     private static final String EMPTY_GROUP = "()";
     private static final Pattern SEVERAL_WORDS_IN_DOUBLE_QUOTES = Pattern.compile("\\$(?:[~^]*(?:[@=]|[A-Za-z_][A-Za-z0-9_]*\\[@)"
             + "|\\{(?:[~^]*[@(=!]|[^}]*(?:\\[@\\]|\\$[~^]*[@=]|\\$\\{[~^]*[@(=!])))");
@@ -38,7 +42,6 @@ final class ShellParser {
     private List<ShellWord> words = new ArrayList<>();
     private int position;
     private int openSubshells;
-    private int openExpansions;
     private boolean closed;
     private final List<HereDocuments.HereDocument> hereDocuments = new ArrayList<>();
     private int bodiesStart = -1;
@@ -79,7 +82,7 @@ final class ShellParser {
                 position++;
                 readHeredocBodies();
             } else if (character == '#') {
-                requireNoOpenExpansion();
+                requireNoParenthesisBefore();
                 skipComment();
             } else if (startsRedirection()) {
                 readRedirection();
@@ -92,15 +95,20 @@ final class ShellParser {
         endCommand();
     }
 
-    private void requireNoOpenExpansion() {
-        if (openExpansions > 0) {
-            throw new UnreadableCommand("The command holds a #, a << or a closing parenthesis inside an unquoted ${...}, so the guard cannot tell whether it is"
-                    + " text.");
+    private void requireNoParenthesisBefore() {
+        char before = position > 0 ? text.charAt(position - 1) : ' ';
+        boolean startsASubstitution = position > 1 && SUBSTITUTION_OPENERS.indexOf(text.charAt(position - 2)) >= 0;
+        if (before == ')' || before == '(' && !startsASubstitution) {
+            throw new UnreadableCommand("The command writes a # straight behind a parenthesis, which shells read as a comment or as text, so the guard cannot tell"
+                    + " what it runs.");
         }
     }
 
     private void readSeparator(char separator) {
-        Optional<Arithmetic> arithmetic = separator == '(' && peek(1) == '(' && openExpansions == 0 ? arithmeticFrom(position + 2) : Optional.empty();
+        if (separator == '(' && position > 0 && text.charAt(position - 1) == '=') {
+            new ShellParser(text, position + 1, nesting + 1, true).requireAnArray();
+        }
+        Optional<Arithmetic> arithmetic = separator == '(' && peek(1) == '(' ? arithmeticFrom(position + 2) : Optional.empty();
         if (arithmetic.isPresent()) {
             addWhatRunsInside(arithmetic.get().commands());
             position = arithmetic.get().end();
@@ -108,12 +116,37 @@ final class ShellParser {
         }
         endCommand();
         if (separator == ')' && substitution && openSubshells == 0) {
-            requireNoOpenExpansion();
             closed = true;
         } else {
             openSubshells += subshellStepOf(separator);
             position++;
         }
+    }
+
+    private void requireAnArray() {
+        while (!atEnd() && current() != ')') {
+            if (ARRAY_SPACE.indexOf(current()) >= 0) {
+                position++;
+            } else if (current() == '#') {
+                skipComment();
+            } else if (startsAProcessSubstitution()) {
+                position++;
+                words.add(processSubstitution());
+            } else if (WORD_BREAKS.indexOf(current()) >= 0) {
+                throw noArray();
+            } else {
+                readWord(NOT_REDIRECTED);
+            }
+        }
+        boolean gluedToAWord = position + 1 < text.length() && WORD_BREAKS.indexOf(peek(1)) < 0;
+        if (atEnd() || gluedToAWord) {
+            throw noArray();
+        }
+    }
+
+    private static UnreadableCommand noArray() {
+        return new UnreadableCommand("The command opens an array that holds more than words, which shells skip or read in their own way, so the guard cannot tell"
+                + " what runs behind it.");
     }
 
     private static int subshellStepOf(char separator) {
@@ -137,7 +170,6 @@ final class ShellParser {
             position += 3;
             readRedirectionTarget(_ -> Redirection.HERE_STRING);
         } else if (text.startsWith("<<", position)) {
-            requireNoOpenExpansion();
             position += 2;
             readHeredocDelimiter();
         } else {
@@ -223,11 +255,23 @@ final class ShellParser {
 
     private void readWord(Function<String, Redirection> redirection) {
         WrittenWord written = new WrittenWord();
-        List<ShellCommand> substitutions = new ArrayList<>();
+        List<ShellCommand> substitutions = new ArrayList<>(words.isEmpty() ? runByADefault() : List.of());
         while (!atEnd() && (WORD_BREAKS.indexOf(current()) < 0 || startsAGlobGroup(written))) {
             readWordPart(written, substitutions);
         }
+        if (written.holdsABraceOfAGroup()) {
+            throw new UnreadableCommand("The command glues a brace to a word, which zsh reads as the start or the end of a group of commands, so the guard cannot"
+                    + " tell what it runs.");
+        }
         words.add(written.word(substitutions, namesAFileDescriptor(written.text()) ? Redirection.DESCRIPTOR : redirection.apply(written.text())));
+    }
+
+    private List<ShellCommand> runByADefault() {
+        Matcher named = PROGRAM_BY_DEFAULT.matcher(text).region(position, text.length());
+        if (!named.lookingAt()) {
+            return List.of();
+        }
+        return ShellScript.commandsIn(named.group("program") + Optional.ofNullable(named.group("rest")).orElse(""), nesting + 1);
     }
 
     private boolean startsAGlobGroup(WrittenWord written) {
@@ -265,8 +309,7 @@ final class ShellParser {
             position++;
             readAnsiQuoted(written);
         } else if (character == '$' && peek(1) == '{') {
-            openAnExpansion(written);
-            openExpansions++;
+            readUnquotedParameter(written, substitutions);
         } else if (character == '$' && peek(1) == '(' && peek(2) == '(') {
             readArithmetic(written, substitutions);
         } else if (character == '$' && peek(1) == '(') {
@@ -279,7 +322,6 @@ final class ShellParser {
         } else if (character == '(') {
             readGlobGroup(written, substitutions, position);
         } else {
-            openExpansions -= character == '}' && openExpansions > 0 ? 1 : 0;
             written.open(character);
             position++;
         }
@@ -288,22 +330,6 @@ final class ShellParser {
     private boolean startsAnUnquotedExpansion(char character) {
         boolean anArithmeticOrAQuote = peek(1) == '\'' || peek(1) == '"' || peek(1) == '(' && peek(2) == '(';
         return character == '`' || character == '$' && !anArithmeticOrAQuote;
-    }
-
-    private void readProcessId(WrittenWord written, String readInSeveralWaysAfterIt) {
-        if (readInSeveralWaysAfterIt.indexOf(peek(2)) >= 0) {
-            throw new UnreadableCommand("The command writes $$ straight before a brace, a parenthesis or a quote, which shells read differently, so the guard"
-                    + " cannot tell what it runs.");
-        }
-        openAsWritten(written, "$$".length());
-    }
-
-    private void openAnExpansion(WrittenWord written) {
-        if (BRACE_SUBSTITUTION_OPENERS.indexOf(peek(2)) >= 0) {
-            throw new UnreadableCommand("The command opens a ${ with a blank or a pipe behind it, which newer shells run as a command, so the guard cannot tell"
-                    + " what it runs.");
-        }
-        openAsWritten(written, "${".length());
     }
 
     private int groupEnd(int open) {
@@ -357,30 +383,6 @@ final class ShellParser {
         position = Math.min(end + 1, text.length());
     }
 
-    private void readAnsiQuoted(WrittenWord written) {
-        position++;
-        int start = position;
-        while (!atEnd() && current() != '\'') {
-            if (current() == '\\' && position + 1 < text.length()) {
-                AnsiCEscape escape = AnsiCEscape.after(text, position + 1);
-                requireNothingBeside(escape, start);
-                written.quotedAnsiC(escape.endsTheString() ? "" : escape.characters());
-                position = escape.end();
-            } else {
-                written.quotedAnsiC(String.valueOf(current()));
-                position++;
-            }
-        }
-        position = Math.min(position + 1, text.length());
-    }
-
-    private void requireNothingBeside(AnsiCEscape escape, int start) {
-        boolean standsAlone = position == start && (escape.end() >= text.length() || text.charAt(escape.end()) == '\'');
-        if (escape.endsTheString() && !standsAlone) {
-            throw new UnreadableCommand("The command spells the end of a string inside a $'...' word, so the guard cannot tell which part of it runs.");
-        }
-    }
-
     private void readDoubleQuoted(WrittenWord written, List<ShellCommand> substitutions) {
         position++;
         while (!atEnd() && current() != '"') {
@@ -422,6 +424,20 @@ final class ShellParser {
         return SEVERAL_WORDS_IN_DOUBLE_QUOTES.matcher(text).region(position, text.length()).lookingAt();
     }
 
+    private void readProcessId(WrittenWord written, String readInSeveralWaysAfterIt) {
+        if (readInSeveralWaysAfterIt.indexOf(peek(2)) >= 0) {
+            throw new UnreadableCommand("The command writes $$ straight before a brace, a parenthesis or a quote, which shells read differently, so the guard"
+                    + " cannot tell what it runs.");
+        }
+        openAsWritten(written, "$$".length());
+    }
+
+    private void openAsWritten(WrittenWord written, int length) {
+        int end = Math.min(position + length, text.length());
+        text.substring(position, end).chars().forEach(character -> written.open((char) character));
+        position = end;
+    }
+
     private void readParameter(WrittenWord written, List<ShellCommand> substitutions) {
         openAnExpansion(written);
         while (!atEnd() && current() != '}') {
@@ -433,10 +449,15 @@ final class ShellParser {
                 readExpandedPart(written, substitutions, PARAMETER_ESCAPES);
             }
         }
-        if (atEnd()) {
-            throw new UnreadableCommand("The command opens a quoted ${ it never closes, so the guard cannot tell where the expansion ends.");
+        closeAnExpansion(written);
+    }
+
+    private void openAnExpansion(WrittenWord written) {
+        if (BRACE_SUBSTITUTION_OPENERS.indexOf(peek(2)) >= 0) {
+            throw new UnreadableCommand("The command opens a ${ with a blank or a pipe behind it, which newer shells run as a command, so the guard cannot tell"
+                    + " what it runs.");
         }
-        openAsWritten(written, "}".length());
+        openAsWritten(written, "${".length());
     }
 
     private void readSingleQuotedInAParameter(WrittenWord written) {
@@ -448,10 +469,69 @@ final class ShellParser {
         openAsWritten(written, quoted.end() - position);
     }
 
-    private void openAsWritten(WrittenWord written, int length) {
-        int end = Math.min(position + length, text.length());
-        text.substring(position, end).chars().forEach(character -> written.open((char) character));
-        position = end;
+    private void closeAnExpansion(WrittenWord written) {
+        if (atEnd()) {
+            throw new UnreadableCommand("The command opens a ${ it never closes, so the guard cannot tell where the expansion ends.");
+        }
+        openAsWritten(written, "}".length());
+    }
+
+    private void readAnsiQuoted(WrittenWord written) {
+        position++;
+        int start = position;
+        while (!atEnd() && current() != '\'') {
+            if (current() == '\\' && position + 1 < text.length()) {
+                AnsiCEscape escape = AnsiCEscape.after(text, position + 1);
+                requireNothingBeside(escape, start);
+                written.quotedAnsiC(escape.endsTheString() ? "" : escape.characters());
+                position = escape.end();
+            } else {
+                written.quotedAnsiC(String.valueOf(current()));
+                position++;
+            }
+        }
+        position = Math.min(position + 1, text.length());
+    }
+
+    private void requireNothingBeside(AnsiCEscape escape, int start) {
+        boolean standsAlone = position == start && (escape.end() >= text.length() || text.charAt(escape.end()) == '\'');
+        if (escape.endsTheString() && !standsAlone) {
+            throw new UnreadableCommand("The command spells the end of a string inside a $'...' word, so the guard cannot tell which part of it runs.");
+        }
+    }
+
+    private void readUnquotedParameter(WrittenWord written, List<ShellCommand> substitutions) {
+        int start = position + "${".length();
+        int openParentheses = 0;
+        openAnExpansion(written);
+        while (!atEnd() && current() != '}') {
+            openParentheses = Math.max(0, openParentheses + subshellStepOf(current()));
+            readUnquotedParameterPart(written, substitutions);
+        }
+        if (openParentheses > 0) {
+            throw endsInSeveralPlaces();
+        }
+        substitutions.addAll(ShellScript.commandsAfterTheFirstIn(text.substring(start, position), nesting + 1));
+        closeAnExpansion(written);
+    }
+
+    private void readUnquotedParameterPart(WrittenWord written, List<ShellCommand> substitutions) {
+        boolean opensAnExtendedGlob = EXTENDED_GLOB_OPENERS.indexOf(current()) >= 0 && peek(1) == '(';
+        if (current() == '{') {
+            throw endsInSeveralPlaces();
+        } else if (startsAProcessSubstitution()) {
+            position++;
+            readParenthesisedSubstitution(written, substitutions);
+        } else if (opensAnExtendedGlob || WORD_BREAKS.indexOf(current()) >= 0) {
+            openAsWritten(written, 1);
+        } else {
+            readWordPart(written, substitutions);
+        }
+    }
+
+    private static UnreadableCommand endsInSeveralPlaces() {
+        return new UnreadableCommand("The command holds a brace or an unclosed parenthesis inside an unquoted ${...}, which shells read differently, so the guard"
+                + " cannot tell where the expansion ends.");
     }
 
     private void readArithmetic(WrittenWord written, List<ShellCommand> substitutions) {
@@ -474,32 +554,57 @@ final class ShellParser {
     private Optional<List<ShellCommand>> readArithmeticExpression() {
         WrittenWord expression = new WrittenWord();
         List<ShellCommand> run = new ArrayList<>();
-        boolean holdsASingleQuote = false;
+        boolean holdsAnAmbiguousQuote = false;
         while (!atEnd() && (current() != ')' || openSubshells > 0)) {
             openSubshells += subshellStepOf(current());
-            holdsASingleQuote |= current() == '\'';
-            readArithmeticPart(expression, run);
+            holdsAnAmbiguousQuote |= readArithmeticPart(expression, run);
         }
         if (peek(0) != ')' || peek(1) != ')') {
             return Optional.empty();
         }
-        if (holdsASingleQuote) {
-            throw new UnreadableCommand("The command holds a single quote in an arithmetic expression, which shells read differently, so the guard cannot tell"
-                    + " where the expression ends.");
+        if (holdsAnAmbiguousQuote) {
+            throw quotedInArithmetic();
         }
         position += "))".length();
         run.addAll(assignmentsIn(expression.text()));
         return Optional.of(run);
     }
 
-    private void readArithmeticPart(WrittenWord expression, List<ShellCommand> run) {
+    private boolean readArithmeticPart(WrittenWord expression, List<ShellCommand> run) {
         if (current() == '\'') {
+            int open = position;
             readSingleQuoted(expression);
-        } else if (current() == '"') {
-            readDoubleQuoted(expression, run);
-        } else {
+            requireNoArithmeticEndIn(text.substring(open, position));
+            return true;
+        }
+        if (current() == '"') {
+            return readDoubleQuotedInArithmetic(expression, run);
+        }
+        readExpandedPart(expression, run, DOUBLE_QUOTE_ESCAPES);
+        return false;
+    }
+
+    private static void requireNoArithmeticEndIn(String quoted) {
+        if (quoted.contains("))")) {
+            throw quotedInArithmetic();
+        }
+    }
+
+    private static UnreadableCommand quotedInArithmetic() {
+        return new UnreadableCommand("The command holds a single quote, or a parenthesis in double quotes, in an arithmetic expression, which shells read"
+                + " differently, so the guard cannot tell where the expression ends.");
+    }
+
+    private boolean readDoubleQuotedInArithmetic(WrittenWord expression, List<ShellCommand> run) {
+        boolean holdsAParenthesis = false;
+        position++;
+        while (!atEnd() && current() != '"') {
+            holdsAParenthesis |= subshellStepOf(current()) != 0;
+            requireNoArithmeticEndIn(text.substring(position, Math.min(position + 2, text.length())));
             readExpandedPart(expression, run, DOUBLE_QUOTE_ESCAPES);
         }
+        position = Math.min(position + 1, text.length());
+        return holdsAParenthesis;
     }
 
     private static List<ShellCommand> assignmentsIn(String expression) {
@@ -510,6 +615,9 @@ final class ShellParser {
     private void readParenthesisedSubstitution(WrittenWord written, List<ShellCommand> substitutions) {
         ShellParser inner = new ShellParser(text, position + 1, nesting + 1, true);
         inner.parse();
+        if (!inner.closed) {
+            throw new UnreadableCommand("The command opens a substitution it never closes, so the guard cannot tell where it ends.");
+        }
         written.quoted("$(" + text.substring(position + 1, inner.position) + ")");
         substitutions.addAll(ShellScript.commandsOf(inner.commands, nesting + 1));
         position = Math.min(inner.position + 1, text.length());
@@ -572,8 +680,13 @@ final class ShellParser {
         private final StringBuilder pattern = new StringBuilder();
         private boolean ansiCQuoted;
         private boolean splitByTheShell;
+        private int openBraces;
+        private boolean endsWithAnUnopenedBrace;
 
         void open(char character) {
+            endsWithAnUnopenedBrace = character == '}' && openBraces == 0;
+            openBraces += character == '{' ? 1 : 0;
+            openBraces -= character == '}' && !endsWithAnUnopenedBrace ? 1 : 0;
             text.append(character);
             pattern.append(character);
         }
@@ -583,11 +696,17 @@ final class ShellParser {
         }
 
         void quoted(char character) {
+            endsWithAnUnopenedBrace = false;
             text.append(character);
             if (EXPANSION_CHARACTERS.indexOf(character) >= 0) {
                 pattern.append('\\');
             }
             pattern.append(character);
+        }
+
+        boolean holdsABraceOfAGroup() {
+            boolean opensOne = openBraces > 0 && pattern.charAt(0) == '{';
+            return text.length() > 1 && (endsWithAnUnopenedBrace || opensOne);
         }
 
         void splitWhen(boolean split) {
