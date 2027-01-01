@@ -12,8 +12,12 @@ The captain chose the reviewer to be a supervised EDI session through `WorkerRun
 
 `StartValidation` starts every validation with a running Review stage beside Verify, and a validation settles only once both have finished (`Validation.settledOnceEveryStageFinished`), through `FinishedStages`.
 `PinnedWorktrees` creates the worktree at the head for whichever stage needs it first and discards it only once the validation has settled, so Verify and the reviewer share it.
-A reviewer is a `Reviewer` record in `validation_reviewer` (`V43__a_reviewer_judges_each_validation.sql`), one row per validation, kind and round, never a `Worker`: it takes no worker slot, has no inbox and is never resumed as a worker.
-`ReviewerLaunches` launches one reviewer at a time on the machine, for the oldest running validation whose Review stage has no reviewer yet, and none while another reviewer reviews or while any serving worker stands on a usage limit (`Worker.limitPark`).
+A reviewer is a `Reviewer` record in `validation_reviewer` (`V43__a_reviewer_judges_each_validation.sql`), one row per validation, kind, round and attempt (`V63__a_review_cut_off_is_started_again.sql`), never a `Worker`: it takes no worker slot, has no inbox and is never resumed as a worker.
+`ReviewerLaunches` launches one reviewer at a time on the machine, for the review next in turn in `ReviewQueue`, and none while another reviewer reviews or while any serving worker stands on a usage limit (`Worker.limitPark`).
+The queue puts the review of the task with the highest priority first, and among equals the one that has waited longest, counted from its validation's start or from the moment its last reviewer was cut off.
+A task's priority is the label `priority-1-urgent` to `priority-5-someday` (`TaskPriority`) of the open issue whose title opens with the task's work key, in the repository of its project ([forge-adapters](forge-adapters.md)); a task without such an issue or label counts as `priority-3-normal`.
+`TaskPriorities` reads the labels before each launch, only when more than one task waits, so a raised priority counts at the next round, and `edi validation status` orders by the last ones read; a repository that does not answer, or a task whose project cannot be read, leaves its tasks at normal and holds no other review back, so the longest waiting goes first.
+`edi validation status` says of a review that waits that it waits, since when, and behind which validations, the one under review first (`ReviewWait`), or that it is next in turn or waits for a worker's usage limit to reset; the validation itself reads as waiting once nothing else of it runs.
 It writes the brief, `ReviewBrief`, to the validation's directory: what its review scope reads and the paths it changes, the findings the worker answered on earlier rounds ([validation-fix-loop](validation-fix-loop.md)), the validation's `PipelineIntent`, the sections of the project's review rules that apply to the changed paths and to the files of the answered findings, how to judge and how to report.
 The review rules live in the project's `.edi/review.md`, read at the head from the project's clone: each `##` section is headed by comma-separated path globs in backticks, or `Everywhere`, and holds the rules for those paths (`ReviewRules`).
 EDI's own file holds its documentation rules under `Everywhere` and its path rules each in a section of its path.
@@ -37,6 +41,10 @@ The Review stage fails when any finding calls for an action, `fix` or `ask-capta
 A reviewer that stops before it has reported is turned back by its `Stop` hook with the command to report, at most three times, counted on its record (`Reviewer.refusedStops`); at the fourth stop without a report `EndReview` ends it, fails its Review stage as not run, closes its window and discards the pinned worktree once the validation settles, so the next reviewer can start.
 A reviewer whose `StopFailure` is not a usage limit ends the same way at once; one on a usage limit is left to supervision to park and resume.
 `SupervisionRound` supervises the reviewers in every round (`SuperviseReviewers`): a reviewer whose transcript ends on a usage limit is parked on it, and at the reset the round types one line that resumes it, so its validation stays running; a reviewer whose session is gone fails its Review stage as not run; a reviewer whose validation was superseded is closed.
+A reviewer that began before this core started (`CoreStart`) is cut off and its review goes back in the queue, unless it stands on a usage limit in a live session, which the round parks and resumes as before.
+A reviewer that wrote nothing to its transcript for longer than `supervision.reviewerSilentAfter`, PT20M by default and a minute at least, is cut off too; the silence counts from its last write, the start of its turn or the reset of its limit, whichever is latest, so a slow reviewer that still writes is never ended.
+`EndReview.cutOff` closes the session, keeps the attempt with its `CutOff`, the cause and the reason, and records `ReviewCutOff`; a report that landed first wins, and the next attempt reads the same pinned head with a brief and a session of its own.
+A first silence starts the review again and wakes the primary; a second one of the same validation fails its stage as not run with the reason, tells the worker that it may run `edi validate` again at the same head (`CutOffMessage`), and wakes the primary; a cut-off by a restart wakes nobody and never counts towards the second silence.
 The findings reach the worker as one inbox message (`FindingsMessage`), numbered for its answers, each `ask-captain` finding with a key to raise it as a decision, never one the worker may dismiss, and `PipelineReadings` takes the pipeline's tokens and its review from the reviewers of the task's validations of record.
 
 The end-to-end session of an opted-in project is a `Reviewer` too, of another kind and under another guard ([validation-end-to-end](validation-end-to-end.md)).
@@ -48,6 +56,8 @@ One review at a time, and none while the fleet stands on the limit, keeps EDI's 
 A record of its own keeps the reviewer out of the worker's capacity, inbox and recovery, and out of the worker's session: the independence that catches mistakes is the reviewer's.
 Three layers keep the reviewer read-only, because each alone can be got round: the tool set Claude Code offers it, the guard on every tool call and the reach of its token.
 Rules read at the head and stamped with their commit make every finding traceable to the exact rules it was judged against, and a project's rules travel with its code.
+A reviewer cannot be trusted across a restart: a report it sends while no core answers fails, and its `Stop` hook cannot hold it back then, so its session stands idle with nothing to wake it, and the stage reads as running.
+Over the 202 reviews recorded on one machine the longest silence of a review was under 3 minutes and the longest review under 10, and one command of a reviewer runs 10 minutes at most, so PT20M is out of reach of a review at work, and a review started again costs about a minute.
 
 ## Alternatives rejected
 
@@ -64,6 +74,9 @@ Rules read at the head and stamped with their commit make every finding traceabl
 - Accepting the gap - not for a session that reads untrusted changes.
 - Judging each expanded word as its program would see it - the guard cannot know a variable's value, a command's output or the files a glob matches.
 - Setting aside awk's string and regex literals before judging its program - a literal awk reads otherwise, such as a regex read as a division, hid a pipe into `sh`.
+- Taking a running reviewer over after a restart - nothing tells a session that waits on a lost report from one still at work, and typing into it may interrupt a review that goes on.
+- Ending a reviewer by the length of its review - a slow review of a large change would be ended while it works.
+- A priority of EDI's own, set by a command - the label on the issue already holds it, and a second place would drift from it.
 
 ## Consequences
 
@@ -72,6 +85,10 @@ Rules read at the head and stamped with their commit make every finding traceabl
 - Bad: a validation now stays running until its reviewer reports, and spends a review session per head.
 - Bad: a reading tool the allowlist lacks is refused until it is added to `ReadingPrograms`.
 - Bad: the workers' guard shares the parser's here-document gaps, which this change closes for the reviewer only and leaves to the workers' guard: a command substitution inside a parameter or arithmetic expansion of an unquoted here-document body, a delimiter the parser reads otherwise than the shell, such as one with an escaped blank, a quoted blank or an ANSI-C quote, a line continuation that joins a body line into the delimiter, a terminator the parser matches once its blanks are stripped where the shell matches only the exact line, and an arithmetic command `((...))` the parser reads as a subshell, whose `<<` it takes for a here-document.
+- Good: no validation is listed as running with no reviewer at work for longer than the set time, whatever ended the reviewer.
+- Bad: a restart of the core spends the tokens of the review it cuts off a second time.
+- Bad: a steady flow of urgent tasks holds a normal one back for as long as it lasts.
+- Bad: the order costs one call to the forge each round while reviews of more than one task wait.
 
 ## When to revisit
 
@@ -94,3 +111,4 @@ When a project needs a reviewer of its own route or tools, or when one review at
 - 02/12/2026: a review round after a fix reads only its scope and every dismissal, and a finding it raises again names the dismissal ([validation-fix-loop](validation-fix-loop.md), EDI-146).
 - 29/12/2026: every project moved to EDI and no-mistakes was removed, with its configuration once `.edi/review.md` held its rules, so the reviewer judges every validation of record and a shadow one is only read (EDI-350).
 - 30/12/2026: a reviewer carries its kind, the one that reads or the end-to-end session, and `ReviewerLaunches` queues both, the reader of a validation first ([validation-end-to-end](validation-end-to-end.md), EDI-380).
+- 01/01/2027: a restart of the core left a validation listed as running with its reviewer idle, so a review cut off by a restart or by silence is started again, a second silence fails it, and the queue follows the priority of the task's issue, a task without one counting as normal (D230 C, EDI-540).

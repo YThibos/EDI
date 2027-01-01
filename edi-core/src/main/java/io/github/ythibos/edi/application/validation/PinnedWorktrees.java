@@ -48,6 +48,14 @@ public class PinnedWorktrees {
         }
     }
 
+    public synchronized void discardSoItIsPinnedAfresh(ValidationId id) {
+        Path worktree = home.pinnedWorktreeOf(id);
+        if (Files.isDirectory(worktree)) {
+            Validation validation = transaction.execute(_ -> validations.get(id));
+            git.discardWorktree(cloneOf(validation), worktree);
+        }
+    }
+
     public synchronized void discardTheShadow(ShadowValidation shadow) {
         Path worktree = home.pinnedWorktreeOf(shadow.id());
         if (Files.isDirectory(worktree)) {

@@ -59,6 +59,8 @@ public interface WorkerRuntime {
 
     Optional<ErrorStop> errorStopIn(String transcript, Instant since);
 
+    Optional<Instant> lastWrittenIn(String transcript);
+
     TokenUsage tokensSpentIn(String transcript, Instant since);
 
     RecordedSource sourceRecordedOf(String transcript, PromptId prompt, String text);

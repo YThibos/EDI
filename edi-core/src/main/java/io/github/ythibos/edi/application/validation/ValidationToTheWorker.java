@@ -7,8 +7,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.worker.SteerWorker;
+import io.github.ythibos.edi.domain.validation.CutOffMessage;
 import io.github.ythibos.edi.domain.validation.FindingsMessage;
 import io.github.ythibos.edi.domain.validation.PassedMessage;
+import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.StageName;
 import io.github.ythibos.edi.domain.validation.Validation;
 
@@ -25,6 +27,10 @@ public class ValidationToTheWorker {
 
     public void tellAfter(Validation validation, StageName stage) {
         messageAfter(validation, stage).ifPresent(text -> delivered(validation, stage, text));
+    }
+
+    public void tellItMayValidateAgain(Validation validation, Reviewer cutOffTwice) {
+        delivered(validation, cutOffTwice.kind().stage(), new CutOffMessage(validation, cutOffTwice).text());
     }
 
     private static Optional<String> messageAfter(Validation validation, StageName stage) {

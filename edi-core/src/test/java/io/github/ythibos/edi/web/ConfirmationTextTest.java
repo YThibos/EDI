@@ -64,6 +64,8 @@ import io.github.ythibos.edi.domain.tracker.TicketSettlement;
 import io.github.ythibos.edi.domain.validation.Finding;
 import io.github.ythibos.edi.domain.validation.FindingAction;
 import io.github.ythibos.edi.domain.validation.FindingSeverity;
+import io.github.ythibos.edi.domain.validation.ReviewAtWork;
+import io.github.ythibos.edi.domain.validation.Reviewer;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
@@ -73,11 +75,13 @@ import io.github.ythibos.edi.domain.worker.BootId;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
+import io.github.ythibos.edi.domain.worker.UsageLimit;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.domain.worker.WorkerLaunch;
 import io.github.ythibos.edi.domain.worker.WorkerWindow;
 import io.github.ythibos.edi.testing.Stages;
+import io.github.ythibos.edi.testing.ValidationFixtures;
 
 class ConfirmationTextTest {
 
@@ -363,6 +367,19 @@ class ConfirmationTextTest {
                 List.of(), Optional.of(ticket))))).isEqualTo("""
                 The captain merged lantern locally; lantern is cleaned up and done.
                 Its ticket HRN-3 holds 1 step open in all; close every one with edi tick ticket:HRN-3 and his cited message.
+                """);
+    }
+
+    @Test
+    void namesTheReviewsARestartCutsOffAndTheOneThatGoesOnAfterIt() {
+        Validation lantern = ValidationFixtures.reviewing(LANTERN, 12, "2222");
+        Reviewer reviewer = ValidationFixtures.readerOf(lantern);
+        Reviewer parked = reviewer.parkedOn(new UsageLimit("session limit", PresenterFixtures.AT.plusSeconds(3600)), PresenterFixtures.AT);
+
+        assertThat(text.text(new Confirmation.CoreRestarting(List.of()))).isBlank();
+        assertThat(text.text(new Confirmation.CoreRestarting(List.of(new ReviewAtWork(lantern, reviewer), new ReviewAtWork(lantern, parked))))).isEqualTo("""
+                Validation 12 of lantern is in its review: the restart cuts it off, and the new core starts it again.
+                Validation 12 of lantern is in its review, which waits for a usage limit to reset and goes on after the restart.
                 """);
     }
 

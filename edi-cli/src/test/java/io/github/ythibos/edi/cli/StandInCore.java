@@ -20,6 +20,7 @@ import com.sun.net.httpserver.HttpServer;
 final class StandInCore {
 
     static final String UP = "EDI stand-in core is up.";
+    static final String REVIEWS_AT_WORK = "reviews-at-work";
     private static final int REFUSED = 1;
 
     private StandInCore() {
@@ -33,13 +34,19 @@ final class StandInCore {
         HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/api/health", exchange -> answer(exchange, ""));
         server.createContext("/api/core/stop", exchange -> {
-            answer(exchange, "EDI core stops.\n");
+            boolean restarts = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8).contains("\"restart\":true");
+            answer(exchange, restarts ? reviewsAtWork(state) : "EDI core stops.\n");
             stopAfter(server, stopping);
         });
         server.start();
         Files.writeString(state.resolve("core.token"), StubCore.TOKEN + "\n");
         Files.writeString(state.resolve("core.port"), Integer.toString(server.getAddress().getPort()));
         System.out.println(UP);
+    }
+
+    private static String reviewsAtWork(Path state) throws IOException {
+        Path reviews = state.resolve(REVIEWS_AT_WORK);
+        return Files.exists(reviews) ? Files.readString(reviews) : "\n";
     }
 
     private static void holdTheHome(Path pidFile) throws IOException {

@@ -102,7 +102,7 @@ public class StartValidation {
     }
 
     private static boolean standsForTheHead(Validation latest, String head) {
-        return latest.validates(head) && !latest.settledShortOfAPass();
+        return latest.validates(head) && !latest.settledShortOfAPass() && !latest.couldNotBeReviewed();
     }
 
     private static void requireEveryFixAnswered(ReviewHistory history) {

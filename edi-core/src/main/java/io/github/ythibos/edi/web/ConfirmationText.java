@@ -26,6 +26,7 @@ import io.github.ythibos.edi.domain.task.Hold;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.tracker.TicketSettlement;
+import io.github.ythibos.edi.domain.validation.ReviewAtWork;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -36,6 +37,7 @@ import io.github.ythibos.edi.web.Confirmation.BoardArmed;
 import io.github.ythibos.edi.web.Confirmation.BoardRoundPosted;
 import io.github.ythibos.edi.web.Confirmation.CaptainHeard;
 import io.github.ythibos.edi.web.Confirmation.CleanedUp;
+import io.github.ythibos.edi.web.Confirmation.CoreRestarting;
 import io.github.ythibos.edi.web.Confirmation.CoreStopping;
 import io.github.ythibos.edi.web.Confirmation.CostsRecounted;
 import io.github.ythibos.edi.web.Confirmation.Deferred;
@@ -134,6 +136,7 @@ class ConfirmationText implements TextPresenter<Confirmation> {
             case Validating validating -> validating(validating.validation());
             case ReviewReported reported -> reviewReported(reported.validation());
             case FindingsAnswered answered -> findingsAnswered(answered);
+            case CoreRestarting restarting -> coreRestarting(restarting);
             case CoreStopping stopping -> coreStopping(stopping);
         };
     }
@@ -225,6 +228,18 @@ class ConfirmationText implements TextPresenter<Confirmation> {
         return word.concernsTheHome()
                 ? "to do the work it names without a worker, for this session"
                 : "to do " + word.task() + " without a worker, until it is done or dropped or this session ends";
+    }
+
+    private static String coreRestarting(CoreRestarting restarting) {
+        return restarting.reviewsAtWork().stream().map(ConfirmationText::overTheRestart).collect(Collectors.joining("\n"));
+    }
+
+    private static String overTheRestart(ReviewAtWork review) {
+        Validation validation = review.validation();
+        String work = "Validation " + validation.id().value() + " of " + validation.task() + " is in its " + review.reviewer().kind().work();
+        return review.reviewer().isParked()
+                ? work + ", which waits for a usage limit to reset and goes on after the restart."
+                : work + ": the restart cuts it off, and the new core starts it again.";
     }
 
     private static String coreStopping(CoreStopping stopping) {

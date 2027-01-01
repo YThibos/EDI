@@ -25,6 +25,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
+import io.github.ythibos.edi.domain.delivery.OpenIssue;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -63,6 +64,11 @@ public class GitLabForge implements Forge {
                 .map(request -> viewOf(forge, request))
                 .map(request -> withTheChecksOnItsHead(forge, request))
                 .toList();
+    }
+
+    @Override
+    public List<OpenIssue> openIssues(RegisteredForge forge) {
+        return List.of();
     }
 
     @Override

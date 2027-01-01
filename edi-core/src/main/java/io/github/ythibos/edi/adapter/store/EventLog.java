@@ -17,6 +17,7 @@ import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.event.DomainEvent.FindingsAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.FindingsRaised;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewCutOff;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerResumed;
@@ -497,6 +498,10 @@ public class EventLog {
                     .put("limit", parked.reviewer().limitPark().limit().name())
                     .put("resetsAt", Columns.text(parked.reviewer().limitPark().limit().resetsAt()));
             case ReviewerResumed resumed -> withReviewer(withValidation(payload, resumed.validation()), resumed.reviewer());
+            case ReviewCutOff cutOff -> withReviewer(withValidation(payload, cutOff.validation()), cutOff.reviewer())
+                    .put("cause", cutOff.reviewer().cutOff().cause().word())
+                    .put("because", cutOff.reviewer().cutOff().reason())
+                    .put("startsAgain", cutOff.startsAgain());
             case TaskKeyed keyed -> payload.put("key", keyed.key().toString());
             case TicketCreated created -> payload.put("key", created.key().toString());
             case TicketChoiceRefused refused -> payload.put("because", refused.because());
@@ -647,7 +652,8 @@ public class EventLog {
     }
 
     private static ObjectNode withReviewer(ObjectNode payload, Reviewer reviewer) {
-        return payload.put("reviewer", reviewer.kind().word()).put("round", reviewer.round()).put("session", reviewer.session().toString());
+        return payload.put("reviewer", reviewer.kind().word()).put("round", reviewer.round()).put("attempt", reviewer.attempt())
+                .put("session", reviewer.session().toString());
     }
 
     private static ObjectNode withStage(ObjectNode payload, ValidationStage stage) {

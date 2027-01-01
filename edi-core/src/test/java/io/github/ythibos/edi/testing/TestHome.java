@@ -165,6 +165,7 @@ import io.github.ythibos.edi.application.fleet.FleetViewQuery;
 import io.github.ythibos.edi.application.fleet.TaskLinksQuery;
 import io.github.ythibos.edi.application.follow.EventFollowers;
 import io.github.ythibos.edi.application.ledger.EmitFleetLedger;
+import io.github.ythibos.edi.application.lifecycle.CoreStart;
 import io.github.ythibos.edi.application.lifecycle.StopTheCore;
 import io.github.ythibos.edi.application.look.CaptainsDeltaQuery;
 import io.github.ythibos.edi.application.look.RecordTheCaptainsLook;
@@ -259,6 +260,7 @@ import io.github.ythibos.edi.application.validation.FinishedStages;
 import io.github.ythibos.edi.application.validation.PinnedWorktrees;
 import io.github.ythibos.edi.application.validation.PublishStage;
 import io.github.ythibos.edi.application.validation.ReportReview;
+import io.github.ythibos.edi.application.validation.ReviewQueue;
 import io.github.ythibos.edi.application.validation.ReviewerLaunches;
 import io.github.ythibos.edi.application.validation.AnswerFindings;
 import io.github.ythibos.edi.application.validation.ChecksStage;
@@ -267,6 +269,7 @@ import io.github.ythibos.edi.application.validation.ReviewScopes;
 import io.github.ythibos.edi.application.validation.StartValidation;
 import io.github.ythibos.edi.application.validation.TargetMoves;
 import io.github.ythibos.edi.application.validation.SuperviseReviewers;
+import io.github.ythibos.edi.application.validation.TaskPriorities;
 import io.github.ythibos.edi.application.validation.ValidationQueue;
 import io.github.ythibos.edi.application.validation.ValidationStatusQuery;
 import io.github.ythibos.edi.application.validation.VerifyStage;
@@ -383,11 +386,15 @@ public final class TestHome {
     private BoardListeners boardListeners;
     private NoticeHeavyRunsAtOnce heavyRunsAtOnce;
     private CheckTheExchange exchangeCheck;
+    private final CoreStart coreStart;
+    private ReviewQueue reviewQueue;
+    private ReviewerLaunches reviewerLaunches;
 
     private TestHome(EdiHome home, DataSource store, FakeWorkerRuntime runtime, ManualClock clock) {
         this.home = home;
         this.runtime = runtime;
         this.clock = clock;
+        this.coreStart = new CoreStart(clock);
         this.statusLineReadings = new StatusLineReadings(clock);
         this.consoleHandOffs = new ConsoleHandOffs(clock);
         this.forge = new FakeForge(ForgeKind.GITHUB, clock);
@@ -809,7 +816,7 @@ public final class TestHome {
     }
 
     public StopTheCore stopTheCore() {
-        return new StopTheCore(workerPlaces(), stopWorker(), captainsWord());
+        return new StopTheCore(workerPlaces(), stopWorker(), captainsWord(), reviewerLaunches());
     }
 
     public PresenceStore presenceStore() {
@@ -1184,12 +1191,24 @@ public final class TestHome {
     }
 
     public ReviewerLaunches reviewerLaunches() {
-        return new ReviewerLaunches(validations, reviewers, workers, workerContext(), pinnedWorktrees(), endReview(), machineProfile(),
-                dispatchRulesFile(), workerTokens(), runtime, git, reviewScopes(), home, workersRoot, machineBoot(), events, clock, transaction);
+        if (reviewerLaunches == null) {
+            reviewerLaunches = new ReviewerLaunches(validations, reviewers, reviewQueue(), workerContext(), pinnedWorktrees(), endReview(),
+                    machineProfile(), dispatchRulesFile(), workerTokens(), runtime, git, reviewScopes(), home, workersRoot, machineBoot(), events, clock,
+                    transaction);
+        }
+        return reviewerLaunches;
+    }
+
+    public ReviewQueue reviewQueue() {
+        if (reviewQueue == null) {
+            reviewQueue = new ReviewQueue(validations, reviewers, workers, new TaskPriorities(workerContext(), forges(), transaction), clock, transaction);
+        }
+        return reviewQueue;
     }
 
     public SuperviseReviewers superviseReviewers() {
-        return new SuperviseReviewers(reviewers, validations, endReview(), pinnedWorktrees(), runtime, machineBoot(), events, clock, transaction);
+        return new SuperviseReviewers(reviewers, validations, endReview(), pinnedWorktrees(), runtime, machineBoot(), coreStart, machineProfile(), events, clock,
+                transaction);
     }
 
     public ReportReview reportReview() {
@@ -1198,7 +1217,7 @@ public final class TestHome {
     }
 
     public EndReview endReview() {
-        return new EndReview(reviewers, validations, finishedStages(), pinnedWorktrees(), runtime, clock, transaction);
+        return new EndReview(reviewers, validations, finishedStages(), pinnedWorktrees(), runtime, validationToTheWorker(), events, clock, transaction);
     }
 
     public PipelineReadings pipelineReadings() {
@@ -1206,7 +1225,7 @@ public final class TestHome {
     }
 
     public ValidationStatusQuery validationStatus() {
-        return new ValidationStatusQuery(tasks, validations, reviewers, transaction);
+        return new ValidationStatusQuery(tasks, validations, reviewers, reviewQueue(), transaction);
     }
 
     public FakeForge forge() {

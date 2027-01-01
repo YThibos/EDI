@@ -264,6 +264,18 @@ class WakeDigestTextTest {
     }
 
     @Test
+    void tellsThePrimaryWhatHappensToAReviewThatWasCutOff() {
+        String why = "validation 12: the reviewer wrote nothing for 21 minutes";
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.REVIEW_CUT_OFF, LAMP, null, why, null)),
+                queued(2, new Wake(WakeKind.REVIEW_CUT_OFF_TWICE, LAMP, null, why, null))), 0, 1, 0, PRESENT, true);
+
+        assertThat(digest.text(delivery)).contains("1. fit-lamp: I cut off the review of validation 12: the reviewer wrote nothing for 21 minutes; I start it"
+                + " again in its turn, and nothing is yours to do.\n")
+                .contains("2. fit-lamp: I cut off the review of validation 12: the reviewer wrote nothing for 21 minutes, for the second time; I recorded that"
+                        + " validation as failed and told its worker it may validate again.\n");
+    }
+
+    @Test
     void namesEveryKindOfWake() {
         for (WakeKind kind : WakeKind.values()) {
             TaskId task = kind.concernsATask() ? LAMP : null;
