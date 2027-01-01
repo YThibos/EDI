@@ -6,7 +6,11 @@ import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.event.DomainEvent;
 import io.github.ythibos.edi.domain.task.TaskId;
 
-public record StepAfterLanding(TaskId task, int number, WrittenStep written) {
+public record StepAfterLanding(TaskId task, int number, WrittenStep written, TaskId writtenBy) {
+
+    public StepAfterLanding(TaskId task, int number, WrittenStep written) {
+        this(task, number, written, task);
+    }
 
     public CallKey call() {
         return new CallKey.OfAStep(task, number);
@@ -14,6 +18,10 @@ public record StepAfterLanding(TaskId task, int number, WrittenStep written) {
 
     public boolean isAStop() {
         return written.kind().isAStop();
+    }
+
+    public boolean isKeptBy(WrittenStep step) {
+        return step.kind().isAStop() && written.asksTheSameAs(step);
     }
 
     public String wording() {

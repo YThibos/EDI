@@ -330,7 +330,7 @@ describe('CaptainsList', () => {
     const quietLine = list.querySelector<HTMLElement>('.sr-entry--quiet')!;
 
     expect(texts(quietLine, '.sr-badge')).toEqual(['walk-through']);
-    expect(texts(quietLine, '.sr-entry__sub')).toEqual(['7 things to look at · 7 slices merged · J7 the adopt step still to merge · not counted']);
+    expect(texts(quietLine, '.sr-entry__sub')).toEqual(['7 things to look at · 7 slices merged · 0 of 7 done · J7 the adopt step still to merge · not counted']);
     expect(quietLine.querySelector('.sr-entry__line .sr-tick')).toBeNull();
     expect(quietLine.querySelector('.sr-box')).toBeNull();
 
@@ -343,6 +343,15 @@ describe('CaptainsList', () => {
     await fixture.whenStable();
     http.expectOne('/api/calls/step%3Ao3a-quay%3A1/tick').flush("Ticked step:o3a-quay:1 off the captain's list.\n");
     expect(settled).toBe(1);
+  });
+
+  it('says on the folded quiet line how much of the walk-through he walked already', async () => {
+    const waiting = walkThroughWaitingOn(ticketOfSevenSlicesInTwoProjects());
+    const walked = { ...waiting, steps: waiting.steps.map((step, index) => ({ ...step, done: index < 5 })) };
+    const list = await listed(sitrepFixture({ decisions: [], quietTickets: [walked] }));
+
+    expect(texts(list, '.sr-entry__sub')).toEqual(['7 things to look at · 7 slices merged · 5 of 7 done · J7 the adopt step still to merge · not counted']);
+    expect(list.querySelectorAll('.sr-marks__mark--done')).toHaveLength(5);
   });
 
   it('shows what needs his word of a ticket at work as its own entry beside the quiet walk-through, each opening alone', async () => {

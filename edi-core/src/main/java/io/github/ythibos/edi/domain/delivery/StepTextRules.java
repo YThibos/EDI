@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 public final class StepTextRules {
 
@@ -20,24 +21,34 @@ public final class StepTextRules {
     private StepTextRules() {
     }
 
-    public static List<StepGap> gapsIn(DeliveryNote note, List<StepAfterLanding> openBeside) {
+    public static List<StepGap> gapsIn(DeliveryNote note, List<StepAfterLanding> openBeside, List<StepAfterLanding> openStops) {
         List<WrittenStep> steps = note.stepsAfterLanding();
         return IntStream.range(0, steps.size())
-                .mapToObj(index -> gapsOf(index + 1, steps.get(index), steps.subList(0, index), note.headingAnchors(), openBeside))
+                .mapToObj(index -> gapsOf(index + 1, steps.get(index), steps.subList(0, index), note.headingAnchors(), openBeside, openStops))
                 .flatMap(List::stream)
                 .toList();
     }
 
-    private static List<StepGap> gapsOf(int number, WrittenStep step, List<WrittenStep> earlier, List<String> anchors, List<StepAfterLanding> openBeside) {
+    private static List<StepGap> gapsOf(int number, WrittenStep step, List<WrittenStep> earlier, List<String> anchors, List<StepAfterLanding> openBeside,
+            List<StepAfterLanding> openStops) {
         List<StepGap> gaps = new ArrayList<>();
         gaps.addAll(StepNeedRules.gapsOf(number, step));
-        pointersElsewhere(number, step).ifPresent(gaps::add);
-        tooFewWords(number, step).ifPresent(gaps::add);
-        documentPaths(number, step).ifPresent(gaps::add);
-        linksToMissingHeadings(number, step, anchors).ifPresent(gaps::add);
+        if (!keepsAStop(step, openStops)) {
+            gaps.addAll(gapsOfItsOwnWords(number, step, anchors));
+        }
         repeatedInTheNote(number, step, earlier).ifPresent(gaps::add);
         repeatedOnTheList(number, step, openBeside).ifPresent(gaps::add);
         return gaps;
+    }
+
+    private static boolean keepsAStop(WrittenStep step, List<StepAfterLanding> openStops) {
+        return openStops.stream().anyMatch(stop -> stop.isKeptBy(step));
+    }
+
+    private static List<StepGap> gapsOfItsOwnWords(int number, WrittenStep step, List<String> anchors) {
+        return Stream.of(pointersElsewhere(number, step), tooFewWords(number, step), documentPaths(number, step), linksToMissingHeadings(number, step, anchors))
+                .flatMap(Optional::stream)
+                .toList();
     }
 
     private static Optional<StepGap> pointersElsewhere(int number, WrittenStep step) {

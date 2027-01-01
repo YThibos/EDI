@@ -3,7 +3,6 @@ package io.github.ythibos.edi.application.delivery;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
@@ -13,6 +12,7 @@ import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.delivery.WalkThroughRewrite;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.event.Actor;
@@ -39,11 +39,12 @@ public class ListStepsOnceMerged {
     public void listStepsOf(TaskId task, MergeRequestAddress request, Actor actor, Instant at) {
         DeliveryNote note = notes.noteOf(task);
         WalkThroughRewrite rewrite = new WalkThroughRewrite(note, steps.openStopsBeside(task));
-        List<WrittenStep> listed = withoutTheStopsTickedSinceTheHandOver(stepsToList(note, task, request), task, at);
-        if (!listed.isEmpty() || !note.goodToKnow().isEmpty() || !note.provenBeforeLanding().isEmpty()) {
-            events.record(new StepsAfterLandingListed(task, listed, note.goodToKnow(), note.provenBeforeLanding()), actor, at);
+        StepsAfterLandingListed listing = new StepsAfterLandingListed(task, withoutTheStopsTickedSinceTheHandOver(stepsToList(note, task, request), task, at),
+                note.goodToKnow(), note.provenBeforeLanding());
+        if (holdsAnything(listing)) {
+            events.record(listing, actor, at);
         }
-        rewrite.replacedStops().stream().flatMap(stop -> replaced(stop, rewrite, numbered(task, listed), task))
+        rewrite.replacedStops().stream().flatMap(stop -> replaced(stop, rewrite, StepsOfALanding.numbered(listing), task))
                 .forEach(event -> events.record(event, actor, at));
     }
 
@@ -69,8 +70,8 @@ public class ListStepsOnceMerged {
                 .reduce((_, later) -> later).orElse(merged);
     }
 
-    private static List<StepAfterLanding> numbered(TaskId task, List<WrittenStep> listed) {
-        return IntStream.range(0, listed.size()).mapToObj(index -> new StepAfterLanding(task, index + 1, listed.get(index))).toList();
+    private static boolean holdsAnything(StepsAfterLandingListed listing) {
+        return !listing.steps().isEmpty() || !listing.goodToKnow().isEmpty() || !listing.proven().isEmpty();
     }
 
     private Stream<DomainEvent> replaced(StepAfterLanding stop, WalkThroughRewrite rewrite, List<StepAfterLanding> listed, TaskId by) {

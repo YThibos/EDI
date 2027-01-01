@@ -33,7 +33,7 @@ class StepTextRulesTest {
                 - Tests pass.
                 """);
 
-        assertThat(StepTextRules.gapsIn(note, List.of())).isEmpty();
+        assertThat(StepTextRules.gapsIn(note, List.of(), List.of())).isEmpty();
     }
 
     @ParameterizedTest
@@ -87,8 +87,17 @@ class StepTextRulesTest {
     void refusesALinkToAHeadingTheNoteDoesNotHaveNamingTheHeadingsItHas() {
         DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Word (server): Run the checks in [the checks](#checks) on the desktop.\n\n## Evidence\n\n- Tests.\n");
 
-        assertThat(inWords(StepTextRules.gapsIn(note, List.of()))).containsExactly("step 1 after the merge links to `#checks`, which no heading of this"
+        assertThat(inWords(StepTextRules.gapsIn(note, List.of(), List.of()))).containsExactly("step 1 after the merge links to `#checks`, which no heading of this"
                 + " note has, so link to one of the note's headings, `#after-the-merge`, `#evidence`, or say in the step itself what the link points at");
+    }
+
+    @Test
+    void passesAStopKeptWordForWordWhoseLinkOpensInTheNoteThatWroteIt() {
+        WrittenStep stop = new WrittenStep(StepKind.LOOK, "looks", "See the lamp as [the checks](#checks) show it, above the quay.", List.of());
+        DeliveryNote note = note("Look (looks): See the lamp as [the checks](#checks) show it, above the quay.");
+
+        assertThat(StepTextRules.gapsIn(note, List.of(), List.of(new StepAfterLanding(HANG_LAMP, 1, stop)))).isEmpty();
+        assertThat(StepTextRules.gapsIn(note, List.of(), List.of())).hasSize(2);
     }
 
     @Test
@@ -96,7 +105,7 @@ class StepTextRulesTest {
         DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Word (server): Run `harbour load` on the desktop machine.\n"
                 + "2. Look (looks): Open the sitrep page and check the column.\n3. Word (server): run `harbour load`  on the Desktop machine.\n");
 
-        assertThat(inWords(StepTextRules.gapsIn(note, List.of())))
+        assertThat(inWords(StepTextRules.gapsIn(note, List.of(), List.of())))
                 .containsExactly("step 3 after the merge repeats step 1, so drop it, since step 1 asks it already");
     }
 
@@ -104,7 +113,7 @@ class StepTextRulesTest {
     void refusesAStepEqualToAnOpenStepOfAnotherTaskBesideIt() {
         StepAfterLanding open = new StepAfterLanding(HANG_LAMP, 2, WrittenStep.unmarked("Run `harbour load` on the desktop machine."));
 
-        assertThat(inWords(StepTextRules.gapsIn(note("Word (server): RUN `harbour load` on the desktop   machine."), List.of(open)))).containsExactly(
+        assertThat(inWords(StepTextRules.gapsIn(note("Word (server): RUN `harbour load` on the desktop   machine."), List.of(open), List.of()))).containsExactly(
                 "step 1 after the merge repeats the open step `step:hang-lamp:2` of another ship of its ticket, or on an evergreen key another task on that key,"
                         + " so drop it, since that step stays open until it is ticked");
     }
@@ -123,7 +132,7 @@ class StepTextRulesTest {
                    - the settings page.
                 """);
 
-        assertThat(StepTextRules.gapsIn(note, List.of())).isEmpty();
+        assertThat(StepTextRules.gapsIn(note, List.of(), List.of())).isEmpty();
     }
 
     @Test
@@ -133,7 +142,7 @@ class StepTextRulesTest {
         DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Look (looks): Open each page and check that it follows the dark theme:\n"
                 + "   - the settings page.\n");
 
-        assertThat(StepTextRules.gapsIn(note, List.of(new StepAfterLanding(HANG_LAMP, 1, themed)))).isEmpty();
+        assertThat(StepTextRules.gapsIn(note, List.of(new StepAfterLanding(HANG_LAMP, 1, themed)), List.of())).isEmpty();
     }
 
     @Test
@@ -143,7 +152,7 @@ class StepTextRulesTest {
         DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. Look (looks): Restart the core on both  machines:\n   1. On the desktop;\n"
                 + "   2. on the laptop.\n");
 
-        assertThat(StepTextRules.gapsIn(note, List.of(open))).extracting(StepGap::step, StepGap::breaks).containsExactly(tuple(1,
+        assertThat(StepTextRules.gapsIn(note, List.of(open), List.of())).extracting(StepGap::step, StepGap::breaks).containsExactly(tuple(1,
                 "repeats the open step `step:hang-lamp:3` of another ship of its ticket, or on an evergreen key another task on that key"));
     }
 
@@ -151,7 +160,7 @@ class StepTextRulesTest {
     void namesEveryBrokenStepAndEveryRuleItBreaksAtOnce() {
         DeliveryNote note = DeliveryNotes.read("## After the merge\n\n1. See above.\n2. Word (server): Restart the gateway on the test server.\n3. Look (looks): notes.md\n");
 
-        assertThat(StepTextRules.gapsIn(note, List.of())).extracting(StepGap::step, StepGap::breaks).containsExactly(
+        assertThat(StepTextRules.gapsIn(note, List.of(), List.of())).extracting(StepGap::step, StepGap::breaks).containsExactly(
                 tuple(1, "does not say whom it needs"),
                 tuple(1, "points elsewhere with `above`"),
                 tuple(1, "has fewer than 4 words outside code spans and links"),
@@ -163,12 +172,12 @@ class StepTextRulesTest {
     void refusesACheckThatAnotherShipOfTheTicketLeftOpenWithThePrimary() {
         StepAfterLanding open = new StepAfterLanding(HANG_LAMP, 1, new WrittenStep(StepKind.CHECK, "`edi health` -> it names the worker user", List.of()));
 
-        assertThat(StepTextRules.gapsIn(note("Check: `edi health` -> it names the worker user"), List.of(open))).extracting(StepGap::breaks)
+        assertThat(StepTextRules.gapsIn(note("Check: `edi health` -> it names the worker user"), List.of(open), List.of())).extracting(StepGap::breaks)
                 .containsExactly("repeats the open step `step:hang-lamp:1` of another ship of its ticket, or on an evergreen key another task on that key");
     }
 
     private static List<String> gapsOf(String step) {
-        return inWords(StepTextRules.gapsIn(note(step), List.of()));
+        return inWords(StepTextRules.gapsIn(note(step), List.of(), List.of()));
     }
 
     private static DeliveryNote note(String step) {

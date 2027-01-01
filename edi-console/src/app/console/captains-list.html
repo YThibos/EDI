@@ -85,7 +85,11 @@
                 <span class="sr-row__key">{{ entry.ticket.key }}</span>{{ ' ' }}<span>{{ sliceNamesOf(entry.ticket) }}</span>
               </div>
               @if (walkThroughWaits(entry.ticket)) {
-                <div class="sr-entry__sub">{{ kindsOf(entry.ticket) }} · {{ slicesMergedIn(entry.ticket) }} · {{ stillToBeMergedIn(entry.ticket) }} · not counted</div>
+                <div class="sr-entry__sub">
+                  {{ kindsOf(entry.ticket) }} · {{ slicesMergedIn(entry.ticket) }} · {{ doneOf(entry.ticket) }}
+                  <ng-container *ngTemplateOutlet="marks; context: { $implicit: entry.ticket.steps }" />
+                  · {{ stillToBeMergedIn(entry.ticket) }} · not counted
+                </div>
                 @if (expanded() !== entry.key) {
                   <button type="button" class="sr-btn-small sr-entry__walk" (click)="toggle(entry)">Walk it now</button>
                 }

@@ -171,6 +171,40 @@ class WalkThroughOfATicketTest {
         assertThat(home.stepsAfterLanding().open()).extracting(open -> open.call().toString()).containsExactly("step:fit-lamp:1");
     }
 
+    @Test
+    void closesOnlyWhatNeedsTheCaptainsWordWithTheTickOfADeliveryWhoseLooksWait() throws IOException {
+        merges(LAMP, looks("lamp", 1, 2) + "1. Word (server): Restart the gateway on the test server.\n", "");
+
+        home.tickACall().tick(CallKey.parse("steps:fit-lamp"), Actor.PRIMARY, "I restarted it");
+
+        assertThat(home.stepsAfterLanding().open()).extracting(open -> open.call().toString()).containsExactly("step:fit-lamp:1", "step:fit-lamp:2");
+        assertThatThrownBy(() -> home.tickACall().tick(CallKey.parse("steps:fit-lamp"), Actor.PRIMARY, "I walked it"))
+                .isInstanceOf(Refusal.class).hasMessageContaining("tick each stop he walked already on its own: step:fit-lamp:1, step:fit-lamp:2.");
+        assertThatThrownBy(() -> home.tickACall().tick(CallKey.parse("steps:hang-bell"), Actor.PRIMARY, "I walked it"))
+                .isInstanceOf(Refusal.class).hasMessage("hang-bell has no step after the merge waiting on the captain.");
+    }
+
+    @Test
+    void opensTheLinksOfAKeptStopFromTheSliceThatWroteItHoweverOftenItIsKept() throws IOException {
+        String page = Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("lamp.html"), "<p>the lamp</p>").toString();
+        String stop = "1. Look (looks): See the lamp as [the checks](#checks) and [the page](" + page + ") show it.\n";
+        merges(LAMP, stop, "");
+        merges(BELL, stop, "");
+        merges(GATE, stop, "");
+
+        assertThat(stopsOf(consoleSitrep().tickets())).singleElement().satisfies(step -> {
+            assertThat(step.call()).isEqualTo("step:oil-gate:1");
+            assertThat(step.pieces()).extracting(ConsoleSitrep.Piece::href).contains("/task/fit-lamp/report", "/api/tasks/fit-lamp/files/lamp.html");
+        });
+
+        home.checkSteps().checked(new CallKey.OfAStep(GATE, 1), "lamp status", "it burns", "passed", Actor.PRIMARY);
+
+        assertThat(home.checkedForTheCaptain().latestFirst()).singleElement().satisfies(checked -> {
+            assertThat(checked.task().id()).isEqualTo(GATE);
+            assertThat(checked.writer().id()).isEqualTo(LAMP);
+        });
+    }
+
     private void merges(TaskId slice, String steps, String stopsLeftOut) throws IOException {
         writeTheNote(slice, "## After the merge\n\n" + steps + "\n## Stops left out\n\n" + stopsLeftOut + "\n## Proven before the merge\n\n- The " + slice
                 + " holds - `HarbourTest`\n");
@@ -206,7 +240,7 @@ class WalkThroughOfATicketTest {
     }
 
     private ConsoleSitrep consoleSitrep() {
-        return PresenterFixtures.sitrepConsolePresenter().present(home.fleetSnapshot().snapshot(), TestHome.START, ManualClock.UTC, "laptop",
+        return PresenterFixtures.sitrepConsolePresenter(home.home()).present(home.fleetSnapshot().snapshot(), TestHome.START, ManualClock.UTC, "laptop",
                 CaptainAddress.DEFAULT, Presence.presentSince(TestHome.START), SpeechState.off(TestHome.START), _ -> Map.of(), _ -> Map.of());
     }
 }

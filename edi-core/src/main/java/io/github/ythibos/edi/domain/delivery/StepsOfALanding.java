@@ -43,9 +43,10 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
 
     public static List<StepsOfALanding> amongEvents(List<DomainEvent> stepEvents) {
         Map<TaskId, Map<Integer, StepStanding>> standingsOfEachTask = standingsOfEachTask(stepEvents);
+        WritersOfKeptStops writers = WritersOfKeptStops.among(stepEvents);
         return latestListingOfEachTask(stepEvents).values().stream()
-                .map(listing -> new StepsOfALanding(listing.task(), numbered(listing), standingsOfEachTask.getOrDefault(listing.task(), Map.of()),
-                        listing.goodToKnow(), listing.proven()))
+                .map(listing -> new StepsOfALanding(listing.task(), numbered(listing).stream().map(writers::withItsWriter).toList(),
+                        standingsOfEachTask.getOrDefault(listing.task(), Map.of()), listing.goodToKnow(), listing.proven()))
                 .toList();
     }
 
@@ -153,7 +154,7 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         return latest;
     }
 
-    private static List<StepAfterLanding> numbered(StepsAfterLandingListed listing) {
+    public static List<StepAfterLanding> numbered(StepsAfterLandingListed listing) {
         return IntStream.range(0, listing.steps().size())
                 .mapToObj(index -> new StepAfterLanding(listing.task(), index + 1, listing.steps().get(index)))
                 .toList();

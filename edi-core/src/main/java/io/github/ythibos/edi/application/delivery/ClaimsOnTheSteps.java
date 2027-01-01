@@ -42,7 +42,7 @@ public class ClaimsOnTheSteps {
     }
 
     private List<String> gapsOfEachStep(TaskId task, DeliveryNote note) {
-        return StepTextRules.gapsIn(note, steps.openBesideTheWalkThroughOf(task)).stream().map(StepGap::inWords).toList();
+        return StepTextRules.gapsIn(note, steps.openBesideTheWalkThroughOf(task), steps.openStopsBeside(task)).stream().map(StepGap::inWords).toList();
     }
 
     private List<String> stopsLeftOut(TaskId task, DeliveryNote note) {

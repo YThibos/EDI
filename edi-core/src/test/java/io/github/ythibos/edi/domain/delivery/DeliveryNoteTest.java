@@ -136,7 +136,7 @@ class DeliveryNoteTest {
                 "Run the migration on the test server: `psql -f migrate.sql`",
                 "Restart the gateway on the test server, as [the note says](#good-to-know-after-the-merge).");
         assertThat(note.goodToKnow()).containsExactly("The laptop needs nothing.");
-        assertThat(StepTextRules.gapsIn(note, List.of())).isEmpty();
+        assertThat(StepTextRules.gapsIn(note, List.of(), List.of())).isEmpty();
     }
 
     @Test
@@ -172,7 +172,7 @@ class DeliveryNoteTest {
                 "Run the migration on the test server: `psql -f migrate.sql`",
                 "Check the log on the test server: `cat out.txt`");
         assertThat(note.linesOutsideTheStepsFormat()).isEmpty();
-        assertThat(StepTextRules.gapsIn(note, List.of())).isEmpty();
+        assertThat(StepTextRules.gapsIn(note, List.of(), List.of())).isEmpty();
     }
 
     @Test

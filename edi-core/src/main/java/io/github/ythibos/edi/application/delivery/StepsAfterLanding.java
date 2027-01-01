@@ -78,8 +78,14 @@ public class StepsAfterLanding {
     }
 
     public List<StepAfterLanding> onTheCaptainsListOf(TaskId task) {
-        List<StepAfterLanding> waiting = ticketGatheringSlicesWith(task).filter(StepsOfATicket::walkThroughWaits).map(StepsOfATicket::openStops).orElse(List.of());
-        return openForTheCaptainOf(task).stream().filter(step -> !waiting.contains(step)).toList();
+        updates.judgeWhatTheInstalledBuildHolds();
+        return transaction.execute(_ -> besideAWaitingWalkThrough(task));
+    }
+
+    private List<StepAfterLanding> besideAWaitingWalkThrough(TaskId task) {
+        List<StepAfterLanding> open = openForTheCaptainOf(task);
+        List<StepAfterLanding> waiting = open.isEmpty() ? List.of() : waitingWalkThroughWith(task).map(StepsOfATicket::openStops).orElse(List.of());
+        return open.stream().filter(step -> !waiting.contains(step)).toList();
     }
 
     public List<StepAfterLanding> openForThePrimaryOf(TaskId task) {
@@ -96,7 +102,15 @@ public class StepsAfterLanding {
 
     private Optional<StepsOfATicket> ticketGatheringSlicesWith(TaskId task) {
         updates.judgeWhatTheInstalledBuildHolds();
-        return transaction.execute(_ -> ticketOf(tasks.get(task)).filter(Ticket::gathersSeveralSlices).map(ticket -> new StepsOfATicket(ticket, landings())));
+        return transaction.execute(_ -> stepsOfTheTicketWith(task));
+    }
+
+    private Optional<StepsOfATicket> waitingWalkThroughWith(TaskId task) {
+        return stepsOfTheTicketWith(task).filter(StepsOfATicket::walkThroughWaits);
+    }
+
+    private Optional<StepsOfATicket> stepsOfTheTicketWith(TaskId task) {
+        return ticketOf(tasks.get(task)).filter(Ticket::gathersSeveralSlices).map(ticket -> new StepsOfATicket(ticket, landings()));
     }
 
     public List<StepAfterLanding> openBesideTheWalkThroughOf(TaskId task) {
@@ -197,13 +211,18 @@ public class StepsAfterLanding {
     public void closeEveryOpenStep(TaskId task, String verbatim, Actor actor) {
         requireTheInstalledBuildJudgedFor(List.of(task));
         transaction.executeWithoutResult(_ -> {
-            List<StepAfterLanding> open = openForTheCaptainOf(task);
+            List<StepAfterLanding> open = besideAWaitingWalkThrough(task);
             if (open.isEmpty()) {
-                throw new Refusal(Rule.STEPS_AFTER_LANDING, noOpenStep(task));
+                throw new Refusal(Rule.STEPS_AFTER_LANDING, nothingToTickOf(task));
             }
             Instant now = clock.now();
             open.forEach(step -> events.record(new StepAfterLandingClosed(task, step.number(), verbatim), actor, now));
         });
+    }
+
+    private String nothingToTickOf(TaskId task) {
+        return openForTheCaptainOf(task).isEmpty() ? noOpenStep(task)
+                : waitingWalkThroughWith(task).map(StepsAfterLanding::walkThroughStillWaits).orElseGet(() -> noOpenStep(task));
     }
 
     public void closeEveryOpenStepOfTheTicket(WorkKey key, String verbatim, Actor actor) {

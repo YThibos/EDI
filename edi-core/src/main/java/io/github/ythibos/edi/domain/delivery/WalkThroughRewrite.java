@@ -26,7 +26,7 @@ public record WalkThroughRewrite(DeliveryNote note, List<StepAfterLanding> openS
     }
 
     private boolean keeps(StepAfterLanding stop) {
-        return note.stepsAfterLanding().stream().filter(step -> step.kind().isAStop()).anyMatch(stop.written()::asksTheSameAs);
+        return note.stepsAfterLanding().stream().anyMatch(stop::isKeptBy);
     }
 
     private static String leftOutWithoutAReason(StepAfterLanding stop) {
