@@ -103,12 +103,16 @@ public class SuperviseReviewers {
         return coreStart.isAfter(reviewer.turnStartedAt()) && !(sessionLives(reviewer) && standsOnAUsageLimit(reviewer));
     }
 
+    private boolean sessionLives(Reviewer reviewer) {
+        return !reviewer.wasLaunchedBefore(boot.current()) && runtime.isRunning(reviewer.window());
+    }
+
     private boolean standsOnAUsageLimit(Reviewer reviewer) {
         return reviewer.isParked() || limitStopOf(reviewer).isPresent();
     }
 
-    private boolean sessionLives(Reviewer reviewer) {
-        return !reviewer.wasLaunchedBefore(boot.current()) && runtime.isRunning(reviewer.window());
+    private Optional<LimitStop> limitStopOf(Reviewer reviewer) {
+        return runtime.usageLimitStopIn(reviewer.transcript(), reviewer.turnStartedAt());
     }
 
     private static String sessionLost(Reviewer reviewer) {
@@ -133,13 +137,6 @@ public class SuperviseReviewers {
         }
     }
 
-    private void cutOffOnceSilent(Reviewer reviewer) {
-        Duration silence = reviewer.silenceAt(clock.now(), runtime.lastWrittenIn(reviewer.transcript()));
-        if (silence.compareTo(machine.supervision().reviewerSilentAfter()) > 0) {
-            endReview.cutOff(reviewer, CutOff.bySilence(reviewer.kind(), silence));
-        }
-    }
-
     private static String carryOn(Reviewer reviewer) {
         return OperationalText.typed("Continue the " + reviewer.kind().work() + " from where you stopped, and report it with edi review report");
     }
@@ -151,8 +148,11 @@ public class SuperviseReviewers {
         }));
     }
 
-    private Optional<LimitStop> limitStopOf(Reviewer reviewer) {
-        return runtime.usageLimitStopIn(reviewer.transcript(), reviewer.turnStartedAt());
+    private void cutOffOnceSilent(Reviewer reviewer) {
+        Duration silence = reviewer.silenceAt(clock.now(), runtime.lastWrittenIn(reviewer.transcript()));
+        if (silence.compareTo(machine.supervision().reviewerSilentAfter()) > 0) {
+            endReview.cutOff(reviewer, CutOff.bySilence(reviewer.kind(), silence));
+        }
     }
 
     private void park(Validation validation, LimitStop stop) {

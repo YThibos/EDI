@@ -97,6 +97,10 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
         stage.keyedFindingsOf(validation.id()).forEach(keyed -> table.line(INDENT + findingOf(keyed)));
     }
 
+    private static boolean isStillRunning(Validation validation, ValidationStage stage) {
+        return validation.isRunning() && stage.isRunning();
+    }
+
     private String waitOf(ReviewWait wait) {
         return "waiting for its " + wait.kind().work() + " since " + moments.minute(wait.since()) + ", " + whatItWaitsBehind(wait);
     }
@@ -106,10 +110,6 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
             return "behind " + Words.listed(wait.ahead().stream().map(ahead -> ahead.id() + " of " + ahead.task()).toList());
         }
         return wait.heldByAUsageLimit() ? "until the usage limit a worker stands on resets" : "next in turn";
-    }
-
-    private static boolean isStillRunning(Validation validation, ValidationStage stage) {
-        return validation.isRunning() && stage.isRunning();
     }
 
     private static String stateOf(ValidationStage stage, boolean stillRunning) {
@@ -130,13 +130,13 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
         return attempt.kind().runsTheChange() ? endToEndSessionOf(attempt) : reviewerOf(attempt);
     }
 
+    private String endToEndSessionOf(Reviewer session) {
+        return "End-to-end session, round " + session.round() + ": " + progressOf(session) + parkOf(session);
+    }
+
     private String reviewerOf(Reviewer reviewer) {
         return "Reviewer, round " + reviewer.round() + ": " + progressOf(reviewer) + ", against the review rules at " + rulesOf(reviewer)
                 + parkOf(reviewer);
-    }
-
-    private String endToEndSessionOf(Reviewer session) {
-        return "End-to-end session, round " + session.round() + ": " + progressOf(session) + parkOf(session);
     }
 
     private static String progressOf(Reviewer reviewer) {
@@ -149,15 +149,15 @@ class TaskValidationsText implements TextPresenter<TaskValidations> {
         return (reviewer.reported() ? "reported" : "ended without a report") + ", " + reviewer.tokens().total() + " tokens";
     }
 
-    private static String rulesOf(Reviewer reviewer) {
-        return reviewer.rulesCommit() == null ? "no commit" : reviewer.rulesCommit();
-    }
-
     private String parkOf(Reviewer reviewer) {
         if (!reviewer.isParked()) {
             return "";
         }
         return ", parked on its " + reviewer.limitPark().limit().name() + " until " + moments.minute(reviewer.limitPark().limit().resetsAt());
+    }
+
+    private static String rulesOf(Reviewer reviewer) {
+        return reviewer.rulesCommit() == null ? "no commit" : reviewer.rulesCommit();
     }
 
     private static void publicationOf(Publication publication, Table table) {

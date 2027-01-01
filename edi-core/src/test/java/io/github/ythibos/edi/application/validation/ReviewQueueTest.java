@@ -3,6 +3,7 @@ package io.github.ythibos.edi.application.validation;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -83,6 +84,24 @@ class ReviewQueueTest {
         home.forge().answersNoIssues();
 
         assertThat(List.of(reviewedNext(), reviewedNext())).containsExactly(LAMP, BUOY);
+    }
+
+    @Test
+    void goesOnWithTheOtherReviewsWhenTheProjectOfAWaitingTaskIsNoLongerRegistered() throws IOException {
+        Path registry = home.home().projectRegistry();
+        WorkerFixtures.dispatched(home, WorkerFixtures.queuedShip("tune-horn", "EDI", "EDI-9"));
+        FixtureRepository.at(home.workersRoot().copyOf(new ProjectName("EDI"), new TaskId("tune-horn"))).write("horn.txt", "loud\n").commit("EDI-9 Tune the horn");
+        Validation orphaned = home.startValidation().validateTheCopyOf(new TaskId("tune-horn"), Actor.CORE);
+        validated(LAMP);
+        validated(BUOY);
+        labelled("HRN-4 Paint the buoy", "priority-1-urgent");
+        String registered = Files.readString(registry);
+        home.registering(registered.substring(0, registered.indexOf("  - name: EDI")));
+
+        assertThat(reviewedNext()).isEqualTo(BUOY);
+        assertThat(home.reviewerLaunches().launchTheNextInTurn()).isEmpty();
+        assertThat(home.validations().get(orphaned.id()).couldNotBeReviewed()).isTrue();
+        assertThat(reviewedNext()).isEqualTo(LAMP);
     }
 
     @Test

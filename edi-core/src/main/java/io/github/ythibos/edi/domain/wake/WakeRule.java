@@ -215,14 +215,6 @@ public final class WakeRule {
         return Optional.of(new Wake(WakeKind.STOPPED_ON_AN_ERROR, event.task(), worker, stop.error(), stop.endedAt()));
     }
 
-    private static Optional<Wake> cutOffWake(ReviewCutOff cutOff) {
-        if (!cutOff.reviewer().fellSilent()) {
-            return Optional.empty();
-        }
-        return wake(cutOff.startsAgain() ? WakeKind.REVIEW_CUT_OFF : WakeKind.REVIEW_CUT_OFF_TWICE, cutOff, null,
-                cutOff.validation().id() + ": " + cutOff.reviewer().cutOff().reason());
-    }
-
     private static WakeKind stopMissedKindOf(WorkerStopMissed missed) {
         return missed.noticeTyped() ? WakeKind.STOP_MISSED : WakeKind.STOP_MISSED_NOTICE_WAITING;
     }
@@ -231,6 +223,14 @@ public final class WakeRule {
         return "a " + atOnce.run().words() + " while " + atOnce.beside().stream()
                 .map(other -> other.worker() + " runs a " + other.run().words())
                 .collect(Collectors.joining(" and "));
+    }
+
+    private static Optional<Wake> cutOffWake(ReviewCutOff cutOff) {
+        if (!cutOff.reviewer().fellSilent()) {
+            return Optional.empty();
+        }
+        return wake(cutOff.startsAgain() ? WakeKind.REVIEW_CUT_OFF : WakeKind.REVIEW_CUT_OFF_TWICE, cutOff, null,
+                cutOff.validation().id() + ": " + cutOff.reviewer().cutOff().reason());
     }
 
     private static WakeKind retiredKindOf(TaskRetiredOnItsOwn retired) {

@@ -70,17 +70,6 @@ public class ReviewQueue {
                 .map(awaited -> new ReviewWait(awaited.kind(), awaited.waitingSince(), aheadOf(awaited, waiting), aWorkerStandsOnTheUsageLimit()));
     }
 
-    private List<Validation> aheadOf(AwaitedReview awaited, List<AwaitedReview> waiting) {
-        return Stream.concat(atWork().stream().map(ReviewAtWork::validation),
-                waiting.stream().takeWhile(other -> !other.equals(awaited)).map(AwaitedReview::validation)).toList();
-    }
-
-    private boolean aWorkerStandsOnTheUsageLimit() {
-        Instant now = clock.now();
-        return transaction.execute(_ -> workers.serving()).stream().map(Worker::limitPark)
-                .anyMatch(park -> park != null && park.limit().holdsAt(now));
-    }
-
     private List<AwaitedReview> waiting() {
         return transaction.execute(_ -> Stream.concat(awaitingAReader(), awaitingAnEndToEndSession()).sorted(inTurn).toList());
     }
@@ -97,6 +86,18 @@ public class ReviewQueue {
     }
 
     private AwaitedReview awaited(Validation validation, ReviewerKind kind) {
-        return new AwaitedReview(validation, kind, reviewers.latestOf(validation.id(), kind).map(Reviewer::endedAt));
+        return new AwaitedReview(validation, kind, reviewers.latestOf(validation.id(), kind).map(Reviewer::endedAt),
+                reviewers.latestOf(validation.id(), ReviewerKind.READER).map(Reviewer::endedAt));
+    }
+
+    private boolean aWorkerStandsOnTheUsageLimit() {
+        Instant now = clock.now();
+        return transaction.execute(_ -> workers.serving()).stream().map(Worker::limitPark)
+                .anyMatch(park -> park != null && park.limit().holdsAt(now));
+    }
+
+    private List<Validation> aheadOf(AwaitedReview awaited, List<AwaitedReview> waiting) {
+        return Stream.concat(atWork().stream().map(ReviewAtWork::validation),
+                waiting.stream().takeWhile(other -> !other.equals(awaited)).map(AwaitedReview::validation)).toList();
     }
 }

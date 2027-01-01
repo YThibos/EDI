@@ -42,12 +42,21 @@ public class TaskPriorities {
     }
 
     public void read(Collection<TaskId> tasks) {
-        Map<RegisteredForge, List<Workplace>> byForge = transaction.execute(_ -> tasks.stream().map(context::of).toList()).stream()
+        Map<RegisteredForge, List<Workplace>> byForge = tasks.stream().map(this::workplaceOf).flatMap(Optional::stream)
                 .filter(TaskPriorities::mayHaveAnIssue)
                 .collect(Collectors.groupingBy(workplace -> workplace.project().forge()));
         Map<TaskId, TaskPriority> read = new HashMap<>();
         byForge.forEach((forge, workplaces) -> read.putAll(labelledOn(forge, workplaces)));
         lastRead = Map.copyOf(read);
+    }
+
+    private Optional<Workplace> workplaceOf(TaskId task) {
+        try {
+            return Optional.of(transaction.execute(_ -> context.of(task)));
+        } catch (RuntimeException unreadable) {
+            LOG.warn("The project of {} could not be read, so its waiting review counts as normal: {}", task, unreadable.getMessage());
+            return Optional.empty();
+        }
     }
 
     private static boolean mayHaveAnIssue(Workplace workplace) {

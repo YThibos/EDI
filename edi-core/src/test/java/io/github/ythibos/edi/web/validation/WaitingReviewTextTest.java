@@ -28,6 +28,7 @@ import io.github.ythibos.edi.domain.worker.LimitStop;
 import io.github.ythibos.edi.domain.worker.UsageLimit;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.FixtureRepository;
+import io.github.ythibos.edi.testing.RecordingProjectBuild;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 import io.github.ythibos.edi.web.text.Moments;
@@ -106,6 +107,21 @@ class WaitingReviewTextTest {
 
         assertThat(statusOf(LAMP)).contains("  Review: waiting for its review since " + new Moments(home.clock()).minute(home.clock().now()) + ", next in turn\n",
                 "  Reviewer, round 1: cut off, as the reviewer wrote nothing for 21 minutes, 0 tokens");
+    }
+
+    @Test
+    void countsTheWaitOfAnEndToEndSessionFromTheEndOfTheReviewThatOutlastedTheChecks() throws IOException {
+        home.buildingWith(new RecordingProjectBuild(home.clock()));
+        WorkerFixtures.harnessWith(home, "endToEnd: true", "quickChecks: ./quick-checks.sh").queueingValidationsByHand();
+        Validation lamp = validated(LAMP);
+        home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
+        home.verifyTheQueuedValidations();
+        home.clock().advance(Duration.ofMinutes(10));
+        home.reportReview().report(lamp.id(), "{\"findings\": []}");
+        String reviewed = new Moments(home.clock()).minute(home.clock().now());
+        home.clock().advance(Duration.ofMinutes(5));
+
+        assertThat(statusOf(LAMP)).contains(" since " + reviewed + ", next in turn\n", "  Verify: waiting for its ", "  Review: passed\n");
     }
 
     private Validation validated(TaskId task) throws IOException {

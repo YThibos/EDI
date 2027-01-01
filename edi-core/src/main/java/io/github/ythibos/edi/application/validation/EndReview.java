@@ -73,6 +73,12 @@ public class EndReview {
         worktrees.discardOnceNoLongerRead(id);
     }
 
+    private void endedIfReviewing(Reviewer reviewer) {
+        TokenUsage spent = runtime.tokensSpentIn(reviewer.transcript(), reviewer.launchedAt());
+        transaction.executeWithoutResult(_ -> reviewers.reviewingOf(reviewer.validation())
+                .ifPresent(current -> reviewers.update(current.ended(spent, clock.now()))));
+    }
+
     private ReviewCutOff recordedCutOff(Reviewer cutOff) {
         boolean startsAgain = !cutOff.fellSilent() || !anEarlierAttemptFellSilent(cutOff);
         reviewers.update(cutOff);
@@ -88,16 +94,6 @@ public class EndReview {
         return reviewers.everyAttemptOf(cutOff.validation(), cutOff.kind()).stream().anyMatch(Reviewer::fellSilent);
     }
 
-    private void settle(ReviewCutOff cutOff) {
-        Reviewer reviewer = cutOff.reviewer();
-        if (!cutOff.startsAgain()) {
-            worktrees.discardOnceNoLongerRead(reviewer.validation());
-            toTheWorker.tellItMayValidateAgain(cutOff.validation(), reviewer);
-        } else if (reviewer.kind().runsTheChange()) {
-            worktrees.discardSoItIsPinnedAfresh(reviewer.validation());
-        }
-    }
-
     private void recordNotRun(ValidationId id, ReviewerKind reviewer, String why) {
         Validation validation = validations.get(id);
         ValidationStage judged = validation.judgedBy(reviewer);
@@ -106,9 +102,13 @@ public class EndReview {
         }
     }
 
-    private void endedIfReviewing(Reviewer reviewer) {
-        TokenUsage spent = runtime.tokensSpentIn(reviewer.transcript(), reviewer.launchedAt());
-        transaction.executeWithoutResult(_ -> reviewers.reviewingOf(reviewer.validation())
-                .ifPresent(current -> reviewers.update(current.ended(spent, clock.now()))));
+    private void settle(ReviewCutOff cutOff) {
+        Reviewer reviewer = cutOff.reviewer();
+        if (!cutOff.startsAgain()) {
+            worktrees.discardOnceNoLongerRead(reviewer.validation());
+            toTheWorker.tellItMayValidateAgain(cutOff.validation(), reviewer);
+        } else if (reviewer.kind().runsTheChange()) {
+            worktrees.discardSoItIsPinnedAfresh(reviewer.validation());
+        }
     }
 }
