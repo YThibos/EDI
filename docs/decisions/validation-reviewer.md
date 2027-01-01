@@ -71,7 +71,7 @@ Rules read at the head and stamped with their commit make every finding traceabl
 - Good: every finding names the commit of the rules it was judged against.
 - Bad: a validation now stays running until its reviewer reports, and spends a review session per head.
 - Bad: a reading tool the allowlist lacks is refused until it is added to `ReadingPrograms`.
-- Bad: the workers' guard shares the parser's here-document gaps, which this change closes for the reviewer only and leaves to the workers' guard: a command substitution inside a parameter or arithmetic expansion of an unquoted here-document body, a delimiter the parser reads otherwise than the shell, such as one with an escaped blank, a quoted blank or an ANSI-C quote, a line continuation that joins a body line into the delimiter, a terminator the parser matches once its blanks are stripped where the shell matches only the exact line, and an arithmetic command `((...))` the parser reads as a subshell, whose `<<` it takes for a here-document.
+- Good: the here-document and arithmetic forms the plain grammar refuses are read as the shell reads them by the parser the workers' guard shares, so that guard no longer misses them ([pre-tool-guard](pre-tool-guard.md)).
 
 ## When to revisit
 
@@ -94,3 +94,4 @@ When a project needs a reviewer of its own route or tools, or when one review at
 - 02/12/2026: a review round after a fix reads only its scope and every dismissal, and a finding it raises again names the dismissal ([validation-fix-loop](validation-fix-loop.md), EDI-146).
 - 29/12/2026: every project moved to EDI and no-mistakes was removed, with its configuration once `.edi/review.md` held its rules, so the reviewer judges every validation of record and a shadow one is only read (EDI-350).
 - 30/12/2026: a reviewer carries its kind, the one that reads or the end-to-end session, and `ReviewerLaunches` queues both, the reader of a validation first ([validation-end-to-end](validation-end-to-end.md), EDI-380).
+- 01/01/2027: the real shell judges the reading programs in `ReadingProgramsInTheRealShellTest`, and the parser's here-document and arithmetic gaps are closed for every session ([guards-in-the-real-shell](guards-in-the-real-shell.md), EDI-522).
