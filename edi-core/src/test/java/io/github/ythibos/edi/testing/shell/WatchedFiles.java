@@ -115,7 +115,7 @@ final class WatchedFiles {
                 return;
             }
             if (permissions.contains(PosixFilePermission.OWNER_EXECUTE)) {
-                StandInScripts.installed(file, content);
+                StandInScripts.installed(file, content.getBytes(StandardCharsets.ISO_8859_1));
             } else {
                 Files.writeString(file, content, StandardCharsets.ISO_8859_1);
             }

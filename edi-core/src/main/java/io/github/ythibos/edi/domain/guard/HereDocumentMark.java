@@ -15,12 +15,37 @@ record HereDocumentMark(String delimiter, boolean expanded, boolean indentedByTa
             if (ending.equals(delimiter)) {
                 return new Body(script.substring(start, at), line.next());
             }
-            if (inASubstitution && ending.startsWith(delimiter + SUBSTITUTION_END)) {
-                return new Body(script.substring(start, at), script.indexOf(delimiter, at) + delimiter.length());
+            if (inASubstitution && ending.startsWith(delimiter) && ending.indexOf(SUBSTITUTION_END, delimiter.length()) >= 0) {
+                return new Body(script.substring(start, at), endInsideTheLine(script, at));
             }
             at = line.next();
         }
         return new Body(script.substring(Math.min(start, script.length())), script.length());
+    }
+
+    private int endInsideTheLine(String script, int lineStart) {
+        int delimiterStart = lineStart;
+        while (indentedByTabs && script.charAt(delimiterStart) == TAB) {
+            delimiterStart++;
+        }
+        int end = delimiterStart + delimiter.length();
+        if (!script.startsWith(delimiter + SUBSTITUTION_END, delimiterStart) || aWholeLineIsTheDelimiter(script, end)) {
+            throw new UnreadableCommand("The command holds a line that starts with the end mark of a here-document inside a substitution, which shells read"
+                    + " differently, so the guard cannot tell where the here-document ends.");
+        }
+        return end;
+    }
+
+    private boolean aWholeLineIsTheDelimiter(String script, int from) {
+        int at = lineAt(script, from).next();
+        while (at < script.length()) {
+            Line line = lineAt(script, at);
+            if (delimiter.equals(indentedByTabs ? withoutLeadingTabs(line.text()) : line.text())) {
+                return true;
+            }
+            at = line.next();
+        }
+        return false;
     }
 
     private Line lineAt(String script, int start) {

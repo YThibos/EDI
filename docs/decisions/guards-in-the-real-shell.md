@@ -14,7 +14,7 @@ A build fails when the guard allows a command that did what it refuses, when it 
 An example names the finding it comes from with `from`, the one shell it acts in with `actingOnlyIn`, and a program it needs with `needing`; a shell or a program that is missing skips with a reason.
 The tables are `WorkerGuardsInTheRealShellTest`, `PrimaryGuardsInTheRealShellTest`, `ReadingProgramsInTheRealShellTest`, `EndToEndCommandsInTheRealShellTest`, `HeavyRunInTheRealShellTest` and, in `edi-cli`, `PlainEdiCallInTheRealShellTest`; a form a review finds is one row more in the table of the guard it passed.
 Each example runs in a `ThrowawayPlace`: an empty environment, a home, an EDI home and a working directory of its own, and a `PATH` that leads only to links to reading programs and to stand-ins that record a call to `git`, `gh`, `glab`, `tmux`, `edi`, `kill` and its kin instead of making it.
-The shells' own `kill` is switched off, `curl` is sent to a socket that does not exist, and `ShellExample` refuses a command that names a place on the machine, climbs out of its directory, signals a written process id or leaves that `PATH`.
+The shells' own `kill` is switched off, `curl` is sent to a socket that does not exist, and `ShellExample` refuses a command whose text names the root or a place on the machine, climbs out of its directory, signals a written process id or leaves that `PATH`.
 
 ## Why
 
@@ -31,6 +31,7 @@ An example that did not act fails, so a table never fills with rows that would p
 - Good: a repair of a guard cannot be undone without a failing row, unless another rule still refuses the same command.
 - Good: a new form costs one row.
 - Bad: the harness shows the known forms only, and does not settle whether reading a command can ever be complete.
+- Bad: `ShellExample` judges an example's text, so it stops a mistaken row and not one written to get past it.
 - Bad: a machine without zsh judges the guards in bash alone, and the skip says so.
 - Bad: `HeavyRunInTheRealShellTest` runs a stand-in for Maven that skips tests as Surefire documents it, not Maven itself.
 

@@ -6,6 +6,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class ShellParser {
@@ -16,7 +17,8 @@ final class ShellParser {
     private static final String WORD_BREAKS = " \t\n;&|()<>";
     private static final String DOUBLE_QUOTE_ESCAPES = "\"\\$`\n";
     private static final String HEREDOC_ESCAPES = "\\$`\n";
-    private static final String PARAMETER_ESCAPES = DOUBLE_QUOTE_ESCAPES + "}";
+    private static final String PARAMETER_ESCAPES = DOUBLE_QUOTE_ESCAPES + "}'";
+    private static final Pattern SINGLE_QUOTED_ALIKE_IN_EVERY_SHELL = Pattern.compile("'(?:[^'\"{}$`\\\\]|\\\\[A-Za-z0-9])*+'");
     private static final String EXTENDED_GLOB_OPENERS = "?*+@!";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
     private static final String EMPTY_GROUP = "()";
@@ -117,7 +119,7 @@ final class ShellParser {
     }
 
     private void readRedirection() {
-        if ((current() == '<' || current() == '>') && peek(1) == '(') {
+        if (startsAProcessSubstitution()) {
             position++;
             words.add(processSubstitution());
         } else if (text.startsWith("<<<", position)) {
@@ -130,6 +132,10 @@ final class ShellParser {
             String operator = redirectionOperator();
             readRedirectionTarget(target -> Redirection.through(operator, target));
         }
+    }
+
+    private boolean startsAProcessSubstitution() {
+        return (current() == '<' || current() == '>') && peek(1) == '(';
     }
 
     private ShellWord processSubstitution() {
@@ -244,6 +250,8 @@ final class ShellParser {
         } else if (character == '$' && peek(1) == '\'') {
             position++;
             readAnsiQuoted(written);
+        } else if (character == '$' && peek(1) == '{') {
+            readUnquotedParameter(written, substitutions);
         } else if (character == '$' && peek(1) == '(' && peek(2) == '(') {
             readArithmetic(written, substitutions);
         } else if (character == '$' && peek(1) == '(') {
@@ -259,6 +267,28 @@ final class ShellParser {
             written.open(character);
             position++;
         }
+    }
+
+    private void readUnquotedParameter(WrittenWord written, List<ShellCommand> substitutions) {
+        openAsWritten(written, "${".length());
+        while (!atEnd() && current() != '}') {
+            if (startsAProcessSubstitution()) {
+                position++;
+                readParenthesisedSubstitution(written, substitutions);
+            } else if (WORD_BREAKS.indexOf(current()) >= 0 && !startsAGlobGroup(written)) {
+                openAsWritten(written, 1);
+            } else {
+                readWordPart(written, substitutions);
+            }
+        }
+        closeParameter(written);
+    }
+
+    private void closeParameter(WrittenWord written) {
+        if (atEnd()) {
+            throw new UnreadableCommand("The command opens a ${ it never closes, so the guard cannot tell where the expansion ends.");
+        }
+        openAsWritten(written, "}".length());
     }
 
     private boolean startsAnUnquotedExpansion(char character) {
@@ -385,11 +415,22 @@ final class ShellParser {
         while (!atEnd() && current() != '}') {
             if (current() == '"') {
                 readDoubleQuoted(written, substitutions);
+            } else if (current() == '\'') {
+                readSingleQuotedInAParameter(written);
             } else {
                 readExpandedPart(written, substitutions, PARAMETER_ESCAPES);
             }
         }
-        openAsWritten(written, "}".length());
+        closeParameter(written);
+    }
+
+    private void readSingleQuotedInAParameter(WrittenWord written) {
+        Matcher quoted = SINGLE_QUOTED_ALIKE_IN_EVERY_SHELL.matcher(text).region(position, text.length());
+        if (!quoted.lookingAt()) {
+            throw new UnreadableCommand("The command holds a single quote inside a quoted ${...}, which shells read differently, so the guard cannot tell where"
+                    + " the expansion ends.");
+        }
+        openAsWritten(written, quoted.end() - position);
     }
 
     private void openAsWritten(WrittenWord written, int length) {

@@ -24,10 +24,14 @@ public final class StandInScripts {
     }
 
     public static Path installed(Path script, String content) throws IOException {
+        return installed(script, content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    public static Path installed(Path script, byte[] content) throws IOException {
         Files.createDirectories(script.getParent());
         Process writer = new ProcessBuilder("/bin/sh", "-c", WRITE_AND_MARK_EXECUTABLE, "sh", script.toString()).redirectErrorStream(true).start();
         try (OutputStream input = writer.getOutputStream()) {
-            input.write(content.getBytes(StandardCharsets.UTF_8));
+            input.write(content);
         }
         awaitWritten(writer, script);
         return script;

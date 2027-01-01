@@ -87,7 +87,10 @@ class ShellGuardTest {
         "echo $((pkill java); true)",
         "test -v 'x[$(pkill java)]'",
         "[[ 'x[`pkill java`]' -eq 0 ]]",
-        "printf -v 'x[$(pkill java)]' lit"})
+        "printf -v 'x[$(pkill java)]' lit",
+        "echo ${x:- #}; pkill java",
+        "declare -i 'n=x[$(pkill java)]'",
+        "[[ -n a && 0 -lt 'x[$(pkill java)]' ]]"})
     void refusesSignalsByPattern(String command) {
         assertThat(GUARD.check(command, "Bash")).map(GuardRefusal::rule).contains(Rule.SIGNAL_BY_PATTERN);
     }
@@ -441,7 +444,10 @@ class ShellGuardTest {
         "for ((i = 0; i < 1 << 2; i++)); do echo $((i * (2 + 1))); done",
         "((echo 'lit'); echo brass)",
         "echo \"${x:-\"pkill java\"}\"",
-        "printf '%s' 'x[$(pkill java)]'"})
+        "printf '%s' 'x[$(pkill java)]'",
+        "export NOTE='see [docs] and $(pkill java)'",
+        "test \"$x\" = '[$(pkill java)]'",
+        "echo \"${x//\\'/} ${x%$'\\n'} ${x:-'a lamp'}\""})
     void allowsAShellWhoseScriptItCanRead(String command) {
         assertThat(GUARD.check(command, "Bash")).isEmpty();
     }
@@ -477,7 +483,13 @@ class ShellGuardTest {
         "cat <<$(lamp)\nx\n",
         "cat <<\"E\\OF\"\nx\nE\\OF",
         "cat <<'EOF",
-        "echo $(( '1' + 1 ))"})
+        "echo $(( '1' + 1 ))",
+        "echo \"${line%'\"'}\"; git push --force",
+        "echo ${line",
+        "echo \"${line",
+        "x=$(cat <<EOF\nEO\\\nF); pkill java; echo EOF",
+        "x=$(cat <<EOF\nlit\nEOF pkill java)",
+        "x=$(cat <<EOF\nEOF) '\nEOF\n); pkill java #'"})
     void refusesWhatItCannotRead(String command) {
         assertThat(GUARD.check(command, "Bash")).map(GuardRefusal::rule).contains(Rule.UNREADABLE_COMMAND);
     }

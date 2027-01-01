@@ -71,7 +71,7 @@ Rules read at the head and stamped with their commit make every finding traceabl
 - Good: every finding names the commit of the rules it was judged against.
 - Bad: a validation now stays running until its reviewer reports, and spends a review session per head.
 - Bad: a reading tool the allowlist lacks is refused until it is added to `ReadingPrograms`.
-- Good: the here-document and arithmetic forms the plain grammar refuses are read as the shell reads them by the parser the workers' guard shares, so that guard no longer misses them ([pre-tool-guard](pre-tool-guard.md)).
+- Good: the here-document and arithmetic forms the plain grammar refuses are read as the shell reads them by the parser the workers' guard shares ([pre-tool-guard](pre-tool-guard.md)).
 
 ## When to revisit
 

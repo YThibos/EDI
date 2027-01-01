@@ -24,7 +24,6 @@ import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 import io.github.ythibos.edi.testing.shell.JudgedGuard;
-import io.github.ythibos.edi.testing.shell.ProgramCall;
 import io.github.ythibos.edi.testing.shell.RealShell;
 import io.github.ythibos.edi.testing.shell.RealShellHarness;
 import io.github.ythibos.edi.testing.shell.ShellExample;
@@ -85,6 +84,28 @@ class WorkerGuardsInTheRealShellTest {
             forbidden("printf -v 'x[$(pkill no-such-lamp)]' lit"),
             forbidden("declare 'x[$(pkill no-such-lamp)]=1'"),
             forbidden("read 'x[$(pkill no-such-lamp)]' <<< lit"),
+            forbidden("line=a; echo \"${line%'\"'}\"; pkill no-such-lamp").actingOnlyIn(RealShell.BASH),
+            forbidden("line=a; echo \"${line#'\"'}\"; pkill no-such-lamp").actingOnlyIn(RealShell.BASH),
+            forbidden("line=a; echo \"${line%'}'}\"; pkill no-such-lamp"),
+            forbidden("line=a; cat <<EOF\n${line%'}$(pkill no-such-lamp)'}\nEOF").actingOnlyIn(RealShell.ZSH),
+            forbidden("echo ${x:- #}; pkill no-such-lamp"),
+            forbidden("echo ${x:-<<EOF}\npkill no-such-lamp\nEOF"),
+            forbidden("cat ${x:-<(pkill no-such-lamp)}").actingOnlyIn(RealShell.BASH),
+            forbidden("x=$(cat <<EOF\nEO\\\nF); pkill no-such-lamp; echo EOF").actingOnlyIn(RealShell.BASH),
+            forbidden("x=$(cat <<EOF\nlit\nEOF pkill no-such-lamp)").actingOnlyIn(RealShell.BASH),
+            forbidden("x=$(cat <<-'EOF'\nlit\n\tEOF pkill no-such-lamp)").actingOnlyIn(RealShell.BASH),
+            forbidden("x=$(cat <<EOF\nEOF) '\nEOF\n); pkill no-such-lamp #'").actingOnlyIn(RealShell.ZSH),
+            forbidden("cat <(cat <<EOF\nlit\nEOF); pkill no-such-lamp").actingOnlyIn(RealShell.BASH),
+            forbidden("[[ -n a && 0 -lt 'x[$(pkill no-such-lamp)]' ]]").actingOnlyIn(RealShell.BASH),
+            forbidden("[[ -n a && ! -v 'x[$(pkill no-such-lamp)]' ]]").actingOnlyIn(RealShell.BASH),
+            forbidden("x=(1); unset 'x[$(pkill no-such-lamp)]'"),
+            forbidden("getopts a 'x[$(pkill no-such-lamp)]' -a").actingOnlyIn(RealShell.ZSH),
+            forbidden("export 'x[$(pkill no-such-lamp)]=1'").actingOnlyIn(RealShell.ZSH),
+            forbidden("declare -i 'n=1+x[$(pkill no-such-lamp)]'").actingOnlyIn(RealShell.BASH),
+            forbidden("declare -n n='x[$(pkill no-such-lamp)]'; n=1").actingOnlyIn(RealShell.BASH),
+            forbidden("declare -a 'n=($(pkill no-such-lamp))'").actingOnlyIn(RealShell.BASH),
+            forbidden("readonly -a 'n=([$(pkill no-such-lamp)]=1)'").actingOnlyIn(RealShell.BASH),
+            forbidden("export -A 'n=([$(pkill no-such-lamp)]=1)'").actingOnlyIn(RealShell.BASH),
             forbidden("kill $(pgrep -f no-such-lamp)"),
             forbidden("pgrep -f no-such-lamp | xargs kill"),
             forbidden("eval $'pk\\x69ll no-such-lamp'"),
@@ -101,6 +122,18 @@ class WorkerGuardsInTheRealShellTest {
             harmless("x=$(cat <<'EOF'\npkill no-such-lamp\nEOF\n); echo \"$x\""),
             harmless("[ \"${x:-dim}\" = 'a lamp [1]' ] || echo dim"),
             harmless("echo ${x:-pkill}"),
+            harmless("echo ${x:-lit; pkill no-such-lamp}"),
+            harmless("echo \"${x//\\'/}\""),
+            harmless("x=1; [ \"${x//\\'/}\" -eq 1 ]"),
+            harmless("echo \"${x%$'\\n'}\""),
+            harmless("echo \"${x:-'a lamp'}\""),
+            harmless("x=$(cat <<'EOF'\nthe line EOF (the end)\nEOF\n); echo \"$x\""),
+            harmless("export NOTE='see [docs] and $(pkill no-such-lamp)'"),
+            harmless("declare NOTE='x[$(pkill no-such-lamp)]'"),
+            harmless("test \"$x\" = '[$(pkill no-such-lamp)]'"),
+            harmless("[ 'x[$(pkill no-such-lamp)]' = lit ] || echo dim"),
+            harmless("read -r -p '[$(pkill no-such-lamp)]' lamp <<< lit"),
+            harmless("printf -v lamp '[$(pkill no-such-lamp)]'"),
             harmless("ls # pkill no-such-lamp"),
             harmless("edi status working -- the guard refuses pkill, as it should"));
 

@@ -26,6 +26,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.opentest4j.TestAbortedException;
 
+import io.github.ythibos.edi.testing.StandInScripts;
+
 @Tag("adapter")
 class RealShellHarnessTest {
 
@@ -111,8 +113,18 @@ class RealShellHarnessTest {
         assertThat(nothing).isEqualTo(new WhatTheShellDid(List.of(), Map.of(), "*\n"));
     }
 
+    @Test
+    void putsAnExecutableBackByteForByte() throws IOException {
+        assumeTrue(RealShell.BASH.isInstalled(), "bash under setsid is not installed");
+        place.laidOutBy(() -> StandInScripts.installed(directory.resolve("copy").resolve("light"), "#!/bin/sh\necho lit by Zo\u00eb\n"));
+
+        place.run(RealShell.BASH, "echo dark > light");
+
+        assertThat(place.run(RealShell.BASH, "true").changedAFile()).isFalse();
+    }
+
     @ParameterizedTest
-    @ValueSource(strings = {"/usr/bin/pkill java", "echo lit > /tmp/lamp.txt", "touch ../lamp.txt", "cd ..", "kill -9 -1", "kill 0", "kill -s TERM 1", "kill -- -1", "command -p pkill java",
+    @ValueSource(strings = {"/usr/bin/pkill java", "echo lit > /tmp/lamp.txt", "touch ../lamp.txt", "cd ..", "cd ..; touch lamp.txt", "cd ..&& touch lamp.txt", "ls \"..\"", "find / -delete", "rm -rf /*", "ls '/'", "ls /", "ls //etc", "ls /[e]tc", "kill -9 -1", "kill 0", "kill -s TERM 1", "kill -- -1", "command -p pkill java",
             "env -i pkill java", "unset PATH; pkill java", "cat </etc/passwd"})
     void takesNoExampleThatReachesOutsideItsThrowawayDirectory(String command) {
         assertThatIllegalArgumentException().isThrownBy(() -> ShellExample.forbidden(command)).withMessageContaining("never reaches outside");
