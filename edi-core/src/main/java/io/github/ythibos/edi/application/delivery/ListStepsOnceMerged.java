@@ -38,16 +38,11 @@ public class ListStepsOnceMerged {
 
     public void listStepsOf(TaskId task, MergeRequestAddress request, Actor actor, Instant at) {
         DeliveryNote note = notes.noteOf(task);
-        WalkThroughRewrite rewrite = new WalkThroughRewrite(note, steps.openStopsBeside(task));
         Instant handOver = handOverOf(task, at);
-        StepsAfterLandingListed listing = new StepsAfterLandingListed(task, withoutTheStopsTickedSince(handOver, stepsToList(note, task, request), task),
-                note.goodToKnow(), note.provenBeforeLanding());
-        List<StepAfterLanding> listed = StepsOfALanding.numbered(listing);
-        List<StepAfterLanding> takenOver = Stream.concat(stopsDroppedSinceAndKept(handOver, listed, task), rewrite.replacedStops().stream()).toList();
-        if (holdsAnything(listing)) {
-            events.record(listing, actor, at);
-        }
-        takenOver.stream().flatMap(stop -> replaced(stop, rewrite, listed, task)).forEach(event -> events.record(event, actor, at));
+        StepsAfterLandingListed listing = listingOf(note, task, request, handOver);
+        List<DomainEvent> replacements = replacementsBy(listing, note, handOver);
+        recordUnlessEmpty(listing, actor, at);
+        replacements.forEach(replacement -> events.record(replacement, actor, at));
     }
 
     private Instant handOverOf(TaskId task, Instant merged) {
@@ -55,7 +50,12 @@ public class ListStepsOnceMerged {
                 .reduce((_, later) -> later).orElse(merged);
     }
 
-    private List<WrittenStep> stepsToList(DeliveryNote note, TaskId task, MergeRequestAddress request) {
+    private StepsAfterLandingListed listingOf(DeliveryNote note, TaskId task, MergeRequestAddress request, Instant handOver) {
+        List<WrittenStep> written = withoutTheStopsTickedSince(handOver, stepsToList(note, request), task);
+        return new StepsAfterLandingListed(task, written, note.goodToKnow(), note.provenBeforeLanding());
+    }
+
+    private static List<WrittenStep> stepsToList(DeliveryNote note, MergeRequestAddress request) {
         if (note.hasTheSectionAfterLanding() && !note.statesTheStepsAfterLanding()) {
             return List.of(WrittenStep.unmarked(unreadableNote(note, request)));
         }
@@ -72,12 +72,20 @@ public class ListStepsOnceMerged {
         return written.stream().filter(step -> ticked.stream().noneMatch(stop -> stop.written().asksTheSameAs(step))).toList();
     }
 
-    private Stream<StepAfterLanding> stopsDroppedSinceAndKept(Instant handOver, List<StepAfterLanding> listed, TaskId task) {
-        return steps.stopsReplacedBesideSince(task, handOver).stream().filter(stop -> listed.stream().map(StepAfterLanding::written).anyMatch(stop::isKeptBy));
+    private List<DomainEvent> replacementsBy(StepsAfterLandingListed listing, DeliveryNote note, Instant handOver) {
+        WalkThroughRewrite rewrite = new WalkThroughRewrite(note, steps.openStopsBeside(listing.task()));
+        List<StepAfterLanding> listed = StepsOfALanding.numbered(listing);
+        return stopsTakenOver(rewrite, listed, listing.task(), handOver).stream()
+                .flatMap(stop -> replaced(stop, rewrite, listed, listing.task()))
+                .toList();
     }
 
-    private static boolean holdsAnything(StepsAfterLandingListed listing) {
-        return !listing.steps().isEmpty() || !listing.goodToKnow().isEmpty() || !listing.proven().isEmpty();
+    private List<StepAfterLanding> stopsTakenOver(WalkThroughRewrite rewrite, List<StepAfterLanding> listed, TaskId task, Instant handOver) {
+        return Stream.concat(stopsDroppedSinceAndKept(handOver, listed, task), rewrite.replacedStops().stream()).toList();
+    }
+
+    private Stream<StepAfterLanding> stopsDroppedSinceAndKept(Instant handOver, List<StepAfterLanding> listed, TaskId task) {
+        return steps.stopsReplacedBesideSince(task, handOver).stream().filter(stop -> listed.stream().map(StepAfterLanding::written).anyMatch(stop::isKeptBy));
     }
 
     private Stream<DomainEvent> replaced(StepAfterLanding stop, WalkThroughRewrite rewrite, List<StepAfterLanding> listed, TaskId by) {
@@ -88,5 +96,11 @@ public class ListStepsOnceMerged {
     private Optional<DomainEvent> whatWasFoundOf(StepAfterLanding stop, List<StepAfterLanding> listed) {
         return listed.stream().filter(step -> step.written().asksTheSameAs(stop.written())).findFirst()
                 .flatMap(steps.standingOf(stop)::carriedOnto);
+    }
+
+    private void recordUnlessEmpty(StepsAfterLandingListed listing, Actor actor, Instant at) {
+        if (!listing.steps().isEmpty() || !listing.goodToKnow().isEmpty() || !listing.proven().isEmpty()) {
+            events.record(listing, actor, at);
+        }
     }
 }
