@@ -81,6 +81,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.DraftOpened;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftRecorded;
 import io.github.ythibos.edi.domain.event.DomainEvent.HeavyRunsAtOnce;
 import io.github.ythibos.edi.domain.event.DomainEvent.HoldDateArrived;
+import io.github.ythibos.edi.domain.event.DomainEvent.ItemRead;
 import io.github.ythibos.edi.domain.event.DomainEvent.LimitResumeHeldBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.LimitResumeTyped;
 import io.github.ythibos.edi.domain.event.DomainEvent.LostInOutage;
@@ -298,6 +299,14 @@ public class EventLog {
                 .list();
     }
 
+    public boolean holdsAnItemReadingOf(TaskId task) {
+        return store.sql("select exists (select 1 from event where task_id = :task and type = :read)")
+                .param("task", task.value())
+                .param("read", ItemRead.class.getSimpleName())
+                .query(Boolean.class)
+                .single();
+    }
+
     public Optional<CleanupRefused> latestCleanupRefusalOf(TaskId task) {
         return store.sql("select payload from event where task_id = :task and type = :refused order by sequence desc limit 1")
                 .param("task", task.value())
@@ -420,6 +429,7 @@ public class EventLog {
             case TaskAdded added -> withIntake(payload, added.intake());
             case TaskNoted noted -> payload.put("note", noted.note());
             case TaskRetitled retitled -> payload.put("title", retitled.title());
+            case ItemRead read -> withEach(payload, "asked", read.reading().asked().stream().map(DecisionNumber::toString).toList());
             case TaskHeld held -> withHold(payload, held.hold());
             case DecisionRaised raised -> payload.put("number", raised.number().toString()).put("title", raised.card().title())
                     .put("urgent", raised.card().urgent());

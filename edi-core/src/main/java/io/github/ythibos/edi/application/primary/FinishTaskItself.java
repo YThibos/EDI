@@ -5,6 +5,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.store.PrimaryTaskStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
+import io.github.ythibos.edi.application.delivery.AskAboutCriteriaNotMet;
 import io.github.ythibos.edi.application.delivery.DeliverAcceptedWork;
 import io.github.ythibos.edi.application.delivery.DeliveryRecords;
 import io.github.ythibos.edi.application.delivery.DoneClaims;
@@ -27,17 +28,19 @@ public class FinishTaskItself {
     private final DoneClaims claims;
     private final TaskStages stages;
     private final DeliveryRecords records;
+    private final AskAboutCriteriaNotMet criteriaNotMet;
     private final DeliverAcceptedWork acceptedWork;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
     public FinishTaskItself(TaskStore tasks, PrimaryTaskStore primaryTasks, DoneClaims claims, TaskStages stages, DeliveryRecords records,
-            DeliverAcceptedWork acceptedWork, Clock clock, TransactionTemplate transaction) {
+            AskAboutCriteriaNotMet criteriaNotMet, DeliverAcceptedWork acceptedWork, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.primaryTasks = primaryTasks;
         this.claims = claims;
         this.stages = stages;
         this.records = records;
+        this.criteriaNotMet = criteriaNotMet;
         this.acceptedWork = acceptedWork;
         this.clock = clock;
         this.transaction = transaction;
@@ -62,6 +65,7 @@ public class FinishTaskItself {
     private Task handedOver(TaskId task, ClaimedDone claimed, Actor actor) {
         Task finished = stages.moved(tasks.get(task), new FinishedByThePrimary(claimed.done()), actor, clock.now());
         claimed.request().ifPresent(request -> records.deliveredAt(task, request));
+        criteriaNotMet.onceDelivered(task, claimed.criteria());
         return finished;
     }
 }

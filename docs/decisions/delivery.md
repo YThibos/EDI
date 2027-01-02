@@ -54,6 +54,26 @@ The done is refused without that section, with it empty, with a line of another 
 A question about an addition that is still open holds no done, since the addition stays out of the change, and a scout's done is not asked for the section, since a scout builds nothing.
 Where EDI composes the request's description the note carries the section into it: on EDI's own repository as written, and on any other project with each addition in plain words and no decision code, and without the stops left out, since internal codes and calls stay invisible to a project's readers ([publish-guard](publish-guard.md), `DeliveryNote.asAProjectsReadersSeeIt`).
 The rule is checked at the done alone, so a note written before it, on a delivery already past its done, is listed at the merge as it is.
+A ship whose item numbers its acceptance criteria also accounts for each of them under `## Acceptance criteria`, whatever its delivery: one line per number, `<number>. <the test or the command that shows it>`, or `<number>. Not met: <why>` (`CriteriaAccount`).
+A line opens at the margin and outside a code fence, as an item's own criteria do, so a number inside the evidence of one criterion is never the line of another.
+The done is refused when a number has no line or a criterion is reported as not met without a reason, naming the numbers (`AccountedCriteria`); whether the named evidence shows the criterion is for the reviewer to judge ([validation-reviewer](validation-reviewer.md)).
+`CriteriaOfTheItem` takes the criteria from the section headed `Acceptance criteria` of the task's own record, its notes and then its spec, and without one from the first issue, open or closed, whose title opens with the task's work key in the repository of its project ([forge-adapters](forge-adapters.md)).
+Criteria count as numbered when every item of the section's list carries a number and they count on from 1, as `ops/backlog/backlog.mjs` reads them; bulleted ones ask nothing.
+No issue is read for a project tracked elsewhere, such as in JIRA, for a follow-up on a key while an earlier ship on it stands, since that one accounts for the issue, or for a slice keyed on its plan's own umbrella, which builds only a part of it, so those account only for criteria their own record numbers.
+A task that takes over from a dropped one is no such follow-up, so the earliest ship on a key that was not dropped always accounts for the issue.
+An issue the forge cannot show at that moment holds the done like every other forge call of its claims, while a brief is written without the section and the refusal then says what is missing.
+A criterion reported as not met never refuses the done: as the done is accepted, `AskAboutCriteriaNotMet` raises one decision on the task in the core's name, with each such criterion, its reason marked as the worker's words ([worker-words](worker-words.md)), and the choice to have them met, to accept the delivery without them, or to accept it and queue them as an item of their own (`CriteriaNotMet`).
+The open question holds its task like any other, so a `report` delivery is retired only once it is answered.
+What an answer does follows from whether it accepts the delivery (`CriteriaNotMet.sendsItsTaskBack`), and only an option of the card accepts it, so words of his own that mean one are recorded with that option:
+
+| The answer | The task delivered or ready | The task already changing | Its request merged | A later done that reports the same criteria not met |
+|---|---|---|---|---|
+| to have them met, or words without an option | its worker gets the answer, and the task is changing again ([task-lifecycle](task-lifecycle.md)) | its worker gets the answer | nothing is sent, and a follow-up task meets them | is asked again |
+| to accept the delivery, without them or with an item of their own | stays as it is | stays as it is | stays as it is | is not asked again |
+| closed as overtaken by another decision | stays as it is | stays as it is | stays as it is | is not asked again |
+
+For a task of the primary's own the primary is woken instead of a worker.
+A later done with the same account raises nothing twice, except as the table says; a changed account raises the question anew, and one that reports every criterion met says so in the question that is still open.
 A scout's done claims only its findings: the task directory holds `report.md`, or the done is refused naming that path.
 A refused done names every gap in one sentence, is recorded as `DeliveryRefused`, and leaves the worker's status as it was.
 These claims are checked when the done is reported, and for a mechanical task the mechanical check then gates the delivery ([mechanical-tasks](mechanical-tasks.md)).
@@ -135,3 +155,4 @@ Never for the merge authority; the claims are revisited when a delivery mode oth
 - 02/01/2027: two of the 77 steps of 23 December were already met when they were listed, so a done is refused for a step whose named fact already holds (EDI-458).
 - 02/01/2027: four review rounds each found one more spelling of `Met once:` that no rule read, so the words of a step are compared with every sign read as a separator, and what that leaves unread is the last row of the table (EDI-458).
 - 02/01/2027: the captain gives his word on the sitrep page from what the step says, so a `Word` also says where the act happens and how to undo it, and a done without them is refused ([captains-list](captains-list.md), EDI-458).
+- 02/01/2027: a criterion of an item could stay unbuilt without anyone saying so, so a delivery accounts for every numbered criterion with its evidence, a done that leaves one out is refused, and one not met is put to the captain (Q4 A, EDI-500).

@@ -22,6 +22,7 @@ import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.worker.DoneCheck;
@@ -70,6 +71,22 @@ class MechanicalChangeTest {
                 .containsOnlyOnce("DraftRecorded");
         assertThat(home.tasks().get(TASK).stage()).isEqualTo(TaskStage.DELIVERED);
         assertThat(home.runtime().launches()).hasSize(1);
+    }
+
+    @Test
+    void asksTheCaptainAboutACriterionNotMetOnceTheMechanicalDoneIsAccepted() throws IOException {
+        home.forge().holdsTheIssueKeyed(WorkKey.parse("HRN-6"), "## Acceptance criteria\n\n1. The class is renamed.\n2. Its callers follow.\n");
+        Files.createDirectories(home.workersRoot().taskDirectory(TASK));
+        Files.writeString(home.workersRoot().taskDirectory(TASK).resolve("report.md"),
+                "## Acceptance criteria\n\n1. `LanternTest`\n2. Not met: a caller is outside the named files\n");
+        Worker worker = mechanicalWorkerThatChanged("src/Lamp.java");
+        assertThat(home.decisions().everyOneOfTask(TASK)).isEmpty();
+
+        home.checkMechanicalChange().check(worker.id());
+
+        assertThat(home.tasks().get(TASK).stage()).isEqualTo(TaskStage.DELIVERED);
+        assertThat(home.decisions().everyOneOfTask(TASK)).singleElement()
+                .satisfies(decision -> assertThat(decision.card().context()).contains("Criterion 2, \"Its callers follow.\", is not met", "a caller is outside the named files"));
     }
 
     @Test

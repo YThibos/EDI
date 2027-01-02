@@ -11,6 +11,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.OpenIssue;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.publish.RequestText;
 
 public interface Forge {
@@ -22,6 +23,8 @@ public interface Forge {
     List<MergeRequestView> openMergeRequests(RegisteredForge forge);
 
     List<OpenIssue> openIssues(RegisteredForge forge);
+
+    Optional<String> bodyOfTheIssueKeyed(RegisteredForge forge, WorkKey key);
 
     MergeRequestView view(RegisteredForge forge, MergeRequestAddress address);
 

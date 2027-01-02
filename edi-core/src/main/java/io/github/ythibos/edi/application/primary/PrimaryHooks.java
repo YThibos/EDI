@@ -96,13 +96,14 @@ public class PrimaryHooks {
         return start;
     }
 
-    public Prompt promptSubmitted(UUID id, PromptId promptId, String text, String transcript) {
+    public Prompt promptSubmitted(UUID id, Long claudePid, PromptId promptId, String text, String transcript) {
         awaiting.settledIn(id, transcript);
         disowned.timerMessagesRecordedAsTypedIn(id, transcript);
         Prompt prompt = new Prompt(text, runtime.sourceRecordedOf(transcript, promptId, text));
         transaction.executeWithoutResult(_ -> {
             Instant now = clock.now();
-            PrimarySession session = registered(id, now).promptSubmitted(prompt, promptId, now);
+            PrimarySession known = registered(id, now);
+            PrimarySession session = known.runningIn(processAfter(prompt, known, identified(claudePid))).promptSubmitted(prompt, promptId, now);
             sessions.save(session);
             recorded(session, prompt, promptId, now);
         });
@@ -155,8 +156,8 @@ public class PrimaryHooks {
         return HookAnswer.PROCEED;
     }
 
-    public HookAnswer sessionEnded(UUID id) {
-        transaction.executeWithoutResult(_ -> sessions.get(id).ifPresent(this::ended));
+    public HookAnswer sessionEnded(UUID id, Long claudePid) {
+        transaction.executeWithoutResult(_ -> sessions.get(id).filter(session -> !outlivesTheEndOf(claudePid, session)).ifPresent(this::ended));
         return HookAnswer.PROCEED;
     }
 
@@ -166,7 +167,7 @@ public class PrimaryHooks {
     }
 
     private SessionStart registeredStart(UUID id, Long claudePid, SessionSource source) {
-        SessionProcess process = claudePid == null ? null : processes.identify(claudePid).orElse(null);
+        SessionProcess process = identified(claudePid).orElse(null);
         return transaction.execute(_ -> {
             Instant now = clock.now();
             Optional<PrimarySession> known = sessions.get(id);
@@ -177,6 +178,10 @@ public class PrimaryHooks {
             }
             return new SessionStart(source.isALaunch(), known.isEmpty(), roles.role().standingOf(id));
         });
+    }
+
+    private Optional<SessionProcess> identified(Long claudePid) {
+        return Optional.ofNullable(claudePid).flatMap(processes::identify);
     }
 
     private void remindOfOpenDecisionsNamedByAnswers(SessionStart start) {
@@ -191,6 +196,11 @@ public class PrimaryHooks {
 
     private PrimarySession registered(UUID id, Instant now) {
         return sessions.get(id).orElseGet(() -> PrimarySession.started(id, null, now));
+    }
+
+    private SessionProcess processAfter(Prompt prompt, PrimarySession session, Optional<SessionProcess> submitting) {
+        Optional<SessionProcess> recorded = Optional.ofNullable(session.process()).filter(processes::isRunning);
+        return (prompt.mayBeTheCaptains() ? submitting.or(() -> recorded) : recorded.or(() -> submitting)).orElse(null);
     }
 
     private void recorded(PrimarySession session, Prompt prompt, PromptId promptId, Instant at) {
@@ -208,7 +218,7 @@ public class PrimaryHooks {
 
     private void captainTyped(PrimarySession session, Prompt prompt, Instant at) {
         captainMessages.recordTyped(session.id(), prompt.text(), at);
-        claim(session, at);
+        claim(session.openedAgainByTheMessageTypedAt(at), at);
         presence.captainTypedAt(at);
     }
 
@@ -247,6 +257,10 @@ public class PrimaryHooks {
             case LISTENS_WHILE_IDLE -> Rule.ONE_WAKE_STREAM;
             case CARRIES_THE_ANSWERS, STARTS_THE_WAIT, ENDS -> Rule.TURN_END_WITH_WORK_PENDING;
         };
+    }
+
+    private boolean outlivesTheEndOf(Long claudePid, PrimarySession session) {
+        return session.isRecordedInAnotherProcessThan(claudePid) && processes.isRunning(session.process());
     }
 
     private void ended(PrimarySession session) {

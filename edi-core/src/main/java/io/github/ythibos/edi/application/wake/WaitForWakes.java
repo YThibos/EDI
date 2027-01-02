@@ -54,7 +54,8 @@ public class WaitForWakes {
 
     public void requireThePrimary(UUID session) {
         if (session == null || sessions.standingOf(session) != Standing.PRIMARY) {
-            throw new Refusal(Rule.ONE_WAKE_STREAM, "edi wait serves the primary session, the one the captain typed in last; this session is not it.");
+            throw new Refusal(Rule.ONE_WAKE_STREAM, "edi wait serves the primary session, the one the captain typed in last; this session is not it,"
+                    + " and becomes it when the captain types in it.");
         }
     }
 

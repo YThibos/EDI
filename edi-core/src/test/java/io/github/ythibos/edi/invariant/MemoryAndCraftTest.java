@@ -106,7 +106,7 @@ class MemoryAndCraftTest {
                         forge: { kind: github, path: example-owner/EDI, account: example-owner }
                         base: main
                     """);
-            home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3").noted(intent),
+            home.storingWithTheirItemsRead(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3").noted(intent),
                     WorkerFixtures.queuedShip("map-caves", "EDI", "EDI-9").noted(intent)));
 
             dispatchShip(home, "fit-lamp", spec);

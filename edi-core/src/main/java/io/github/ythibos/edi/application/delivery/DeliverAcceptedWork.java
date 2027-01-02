@@ -40,7 +40,13 @@ public class DeliverAcceptedWork {
             case DRAFT_REVIEW -> merges.followTheAcceptedRequest(task, claimedRequest.orElseGet(() -> records.requireTheRequestFrom(workplace)));
             case LOCAL_BRANCH -> checkouts.deliverTheBranch(workplace);
             case LOCAL_APPLY -> checkouts.applyTheChange(workplace);
-            case REPORT -> cleanUp.retireOnItsOwn(task, ReasonToRetire.REPORT_DELIVERY_ACCEPTED);
+            case REPORT -> retireUnlessItWaits(workplace);
+        }
+    }
+
+    private void retireUnlessItWaits(Workplace workplace) {
+        if (!workplace.task().isHeld()) {
+            cleanUp.retireOnItsOwn(workplace.task().id(), ReasonToRetire.REPORT_DELIVERY_ACCEPTED);
         }
     }
 }
