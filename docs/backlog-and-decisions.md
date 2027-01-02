@@ -11,6 +11,8 @@ edi task add --kind ship --project EDI --title "Fit the lamp" --key EDI-14   # E
 edi backlog --ready                                 # the queue, or only what nothing holds or blocks
 edi task show fit-the-lamp                          # a task id, or the D number of its decision
 edi task title fit-the-lamp "Fit the brass lamp"    # a new title, before the task is first dispatched
+edi task questions fit-the-lamp --none               # its item was read before the build and leaves nothing open
+edi task questions fit-the-lamp --asked D58,D59     # or it left these questions open, each answered by the captain
 edi hold fit-the-lamp --kind deferral --reason "after the reports" --until 2026-11-01
 edi hold order-the-lens --kind outside --on "the harbour board" --reason "the permit for the new lens"   # waits on someone outside, named on the board
 edi release fit-the-lamp                            # every hold but its open decisions, which only their answers release

@@ -109,6 +109,16 @@ public record Task(TaskId id, Intake intake, TaskStage stage, String notes, Hold
         return new Task(id, intake.retitled(title), stage, notes, holds, created, closed);
     }
 
+    public void requireAShipNotYetDispatched() {
+        refuseWhenClosed();
+        if (intake.kind() != TaskKind.SHIP) {
+            throw new Refusal(Rule.ITEM_READ, id + " is a " + intake.kind().word() + "; only a ship's item is read before its build.");
+        }
+        if (stage != TaskStage.QUEUED) {
+            throw new Refusal(Rule.TASK_STAGE, id + " is " + stage.word() + ", and an item is read before its ship is dispatched.");
+        }
+    }
+
     public Task waitingFor(TaskId blocker) {
         refuseWhenClosed();
         if (stage != TaskStage.QUEUED) {

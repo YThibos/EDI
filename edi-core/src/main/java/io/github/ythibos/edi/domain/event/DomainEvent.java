@@ -17,6 +17,7 @@ import io.github.ythibos.edi.domain.delivery.StepCheck;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
+import io.github.ythibos.edi.domain.dispatch.ItemReading;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.exchange.ExchangeMessage;
 import io.github.ythibos.edi.domain.exchange.ExchangeOutage;
@@ -60,6 +61,9 @@ public sealed interface DomainEvent {
     }
 
     record TaskRetitled(TaskId task, String title) implements DomainEvent {
+    }
+
+    record ItemRead(TaskId task, ItemReading reading) implements DomainEvent {
     }
 
     record TaskHeld(TaskId task, Hold hold) implements DomainEvent {

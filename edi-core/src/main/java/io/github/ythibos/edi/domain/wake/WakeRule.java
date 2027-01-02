@@ -52,6 +52,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.FindingsRaised;
 import io.github.ythibos.edi.domain.event.DomainEvent.FollowUpHeldBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.HeavyRunsAtOnce;
 import io.github.ythibos.edi.domain.event.DomainEvent.HoldDateArrived;
+import io.github.ythibos.edi.domain.event.DomainEvent.ItemRead;
 import io.github.ythibos.edi.domain.event.DomainEvent.LimitResumeHeldBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.LimitResumeTyped;
 import io.github.ythibos.edi.domain.event.DomainEvent.LostInOutage;
@@ -200,7 +201,7 @@ public final class WakeRule {
                     arrived.message().sent()));
             case ExchangeOutageBegan began -> Optional.of(new Wake(WakeKind.EXCHANGE_UNREACHABLE, null, null, began.outage().cause(),
                     began.outage().since()));
-            case TaskAdded _, TaskNoted _, TaskRetitled _, TaskHeld _, TaskReleased _, TaskDone _, StageChanged _, DispatchDeferred _,
+            case TaskAdded _, TaskNoted _, TaskRetitled _, ItemRead _, TaskHeld _, TaskReleased _, TaskDone _, StageChanged _, DispatchDeferred _,
                     TaskDispatched _, WorkerStarted _, WorkerRetired _, SteerSent _, SteerReceived _, SteerAcknowledged _, SteerNotReceived _,
                     ToolCallRefused _, MechanicalChangeAccepted _, MechanicalChangeRefused _, BranchDeliveredToCaptain _, WorkerRelaunched _,
                     WorkerNotified _, WorkerSessionEnded _, WorkerTurnEnded _, LimitResumeTyped _, RecoveryChosen _, RecoveryFailed _,

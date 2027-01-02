@@ -212,7 +212,7 @@ class DispatchAndEffortTest {
                 }
                 assertThat(rules.routeFor(List.of(new ProjectName("harness")), category.id(), TaskSize.S, null).route()).isEqualTo(category.route());
             }
-            home.storing(List.of(WorkerFixtures.queuedShip("fit-horn", "EDI", "EDI-9"), WorkerFixtures.queuedShip("fit-bell", "EDI", "EDI-10")));
+            home.storingWithTheirItemsRead(List.of(WorkerFixtures.queuedShip("fit-horn", "EDI", "EDI-9"), WorkerFixtures.queuedShip("fit-bell", "EDI", "EDI-10")));
             dispatch(home, "fit-horn", "implementation");
             assertThat(home.runtime().lastLaunch().route()).isEqualTo(OPUS_HIGH);
             dispatch(home, "fit-bell", "documentation");

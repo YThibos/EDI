@@ -237,6 +237,7 @@ import io.github.ythibos.edi.application.task.HoldTask;
 import io.github.ythibos.edi.application.task.NoteTask;
 import io.github.ythibos.edi.application.task.PromoteScout;
 import io.github.ythibos.edi.application.task.ReleaseTask;
+import io.github.ythibos.edi.application.task.RecordItemReading;
 import io.github.ythibos.edi.application.task.RetitleTask;
 import io.github.ythibos.edi.application.task.TaskDetailQuery;
 import io.github.ythibos.edi.application.task.TaskListQuery;
@@ -303,7 +304,11 @@ import io.github.ythibos.edi.application.worker.WorkerHooks;
 import io.github.ythibos.edi.application.worker.WorkerInbox;
 import io.github.ythibos.edi.application.worker.WorkerListQuery;
 import io.github.ythibos.edi.application.worker.WorkerTokens;
+import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
+import io.github.ythibos.edi.domain.dispatch.CategoryId;
+import io.github.ythibos.edi.domain.dispatch.ItemReading;
+import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.task.Holds;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -501,6 +506,16 @@ public final class TestHome {
         return this;
     }
 
+    public TestHome storingWithTheirItemsRead(List<Task> fixtureTasks) {
+        storing(fixtureTasks);
+        fixtureTasks.stream().filter(task -> ItemReading.isOwedBefore(CategoryId.IMPLEMENTATION, task.intake())).map(Task::id).forEach(this::itemReadOf);
+        return this;
+    }
+
+    public void itemReadOf(TaskId ship) {
+        recordItemReading().record(new TaskReference.ById(ship), new ItemReading(List.of()), Actor.PRIMARY);
+    }
+
     public void putInFlight(TaskId id) {
         putAt(id, TaskStage.WORKING);
     }
@@ -643,6 +658,10 @@ public final class TestHome {
 
     public RetitleTask retitleTask() {
         return new RetitleTask(tasks, events, clock, transaction);
+    }
+
+    public RecordItemReading recordItemReading() {
+        return new RecordItemReading(tasks, decisions, events, clock, transaction);
     }
 
     public RewriteBrief rewriteBrief() {

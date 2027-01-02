@@ -102,7 +102,7 @@ class WorkIsolationAndGitHygieneTest {
         @Tag("adapter")
         void launchRefusesACopyOutsideTheWorkersRoot() throws IOException {
             TestHome home = WorkerFixtures.homeWithProjects(directory);
-            home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queuedShip("fit-horn", "EDI", "EDI-9")));
+            home.storingWithTheirItemsRead(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queuedShip("fit-horn", "EDI", "EDI-9")));
             Files.createDirectories(home.workersRoot().copies());
             Files.createSymbolicLink(home.workersRoot().copies().resolve("harness"), Files.createDirectories(directory.resolve("elsewhere")));
             Path clonePlacedAmongTheCopies = home.workersRoot().copies().resolve("EDI/fit-horn");
