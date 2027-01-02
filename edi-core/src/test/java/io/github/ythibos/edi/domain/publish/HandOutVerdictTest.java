@@ -33,7 +33,7 @@ class HandOutVerdictTest {
                 tuple(PublishRule.BUILD_MACHINE, "string 3 of edi-core", "the building machine's host name"),
                 tuple(PublishRule.ACCOUNT, "string 4 of edi-core", "an e-mail address"));
         assertThat(String.join("\n", verdict.report())).doesNotContain("jdoe", "acme", "runner-7f3a9c")
-                .endsWith("Refused: the build carries a secret or personal material, so CI hands none of it out.");
+                .endsWith("Refused: the build carries a secret, personal material or strings that were not scanned, so CI hands none of it out.");
     }
 
     @Test

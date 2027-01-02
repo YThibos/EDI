@@ -1,11 +1,8 @@
 package io.github.ythibos.edi.adapter.gitleaks;
 
-import java.io.BufferedWriter;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -30,13 +27,12 @@ record StringBatch(HandOutFile file, List<StringBatch.Piece> pieces) {
         return pieces.get((line - 1) / LINES_PER_PIECE).string();
     }
 
-    void writeTo(Path target) throws IOException {
-        try (BufferedWriter writer = Files.newBufferedWriter(target)) {
-            for (Piece piece : pieces) {
-                writer.write(piece.text());
-                writer.write(BETWEEN_PIECES);
-            }
-        }
+    String text() {
+        return pieces.stream().map(piece -> piece.text() + BETWEEN_PIECES).collect(Collectors.joining());
+    }
+
+    String place() {
+        return file.placeOfRun(pieces.getFirst().string(), pieces.getLast().string());
     }
 
     private static Stream<StringBatch> batchesOf(HandOutFile file) {
@@ -44,7 +40,7 @@ record StringBatch(HandOutFile file, List<StringBatch.Piece> pieces) {
         List<Piece> batch = new ArrayList<>();
         int bytes = 0;
         for (Piece piece : piecesOf(file)) {
-            if (bytes + piece.bytes() > Gitleaks.BYTES_READ_WHOLE) {
+            if (bytes + piece.bytes() > ScannedText.LONGEST) {
                 batches.add(new StringBatch(file, batch));
                 batch = lastBytesOf(batch);
                 bytes = bytesOf(batch);

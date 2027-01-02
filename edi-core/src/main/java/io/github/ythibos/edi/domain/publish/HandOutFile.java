@@ -15,4 +15,8 @@ public record HandOutFile(String name, HandOutPart part, List<String> strings) {
     public String placeOf(int string) {
         return "string " + (string + 1) + " of " + name;
     }
+
+    public String placeOfRun(int first, int last) {
+        return first == last ? placeOf(first) : "strings " + (first + 1) + " to " + (last + 1) + " of " + name;
+    }
 }
