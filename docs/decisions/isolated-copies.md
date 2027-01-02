@@ -68,7 +68,7 @@ The hooks lie outside the copy, nothing in the working tree carries them, and a 
 
 - Good: a task's copy is findable from its id alone, and AT-07a, AT-09 and AT-10 run real commits and refusals in real copies.
 - Good: AT-07c plants `core.fsmonitor`, hooks, filters and other programs in a copy's configuration and proves that none runs while the core reads, checks, validates, lists and deletes the copy.
-- Good: AT-07d proves from the permissions that the worker user can neither read the EDI home nor write the clone, and skips with a reason on a machine without that user.
+- Good: AT-07d proves from the permissions that the worker user can neither read the EDI home nor write the clone once the core has closed the home at its start, and on a machine without that user, such as CI, the system's own user `nobody` stands in for it.
 - Bad: the first build in a new copy starts cold, and a task across several projects cannot be dispatched yet.
 - Bad: an environment exporting `GIT_CONFIG_*` with `core.hooksPath` would override the hooks; EDI's own launches unset them ([worker-sessions](worker-sessions.md)).
 - Bad: a worker that owns its copy can point `core.hooksPath` elsewhere, as it could before; the publish check of EDI's own push is what holds.
