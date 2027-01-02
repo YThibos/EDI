@@ -1,4 +1,4 @@
-package io.github.ythibos.edi.application.visor;
+package io.github.ythibos.edi.application.primary;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -12,12 +12,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.adapter.home.ExpressionPictures;
+import io.github.ythibos.edi.application.personality.AnswerToTheMood;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
+import io.github.ythibos.edi.application.visor.ShowTheVisor;
 import io.github.ythibos.edi.domain.primary.Prompt;
 import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.RecordedSource;
-import io.github.ythibos.edi.domain.visor.AnswerOnTheFace;
 
 @Component
 public class ShowTheMessageRead implements AutoCloseable {
@@ -27,13 +28,13 @@ public class ShowTheMessageRead implements AutoCloseable {
             Duration.ofMillis(800), Duration.ofMillis(1600));
 
     private final ShowTheVisor visor;
-    private final AnswerOnTheFace answer;
+    private final AnswerToTheMood answer;
     private final ExpressionPictures pictures;
     private final WorkerRuntime runtime;
     private final Clock clock;
     private final ScheduledExecutorService looks = Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().name("message-on-the-visor").factory());
 
-    public ShowTheMessageRead(ShowTheVisor visor, AnswerOnTheFace answer, ExpressionPictures pictures, WorkerRuntime runtime, Clock clock) {
+    public ShowTheMessageRead(ShowTheVisor visor, AnswerToTheMood answer, ExpressionPictures pictures, WorkerRuntime runtime, Clock clock) {
         this.visor = visor;
         this.answer = answer;
         this.pictures = pictures;

@@ -12,6 +12,7 @@ A typed prompt moves the presence, claims the primary role, makes its turn a typ
 
 The core stores such a prompt as a message awaiting its source, with the prompt id its hook carried (`RecordedSource.NOT_YET_WRITTEN`, `captain_message.kind` `unplaced`, `checked_against_transcript` 0, `prompt_id`); until it settles it is not the captain's, moves nothing and draws nothing.
 The terminal's visor looks for the same entry by itself, moments after the hook, to show that a typed message is read; it settles nothing and stores nothing ([core-lifecycle](core-lifecycle.md)).
+Those few looks end after about three seconds and are for the visor alone, because an expression that waited for the next tool call or the stop would come too late to say that the message is read; a settling has no such hurry and keeps to the hooks and the reads.
 
 ### When a message settles
 
@@ -105,7 +106,7 @@ Applying the round's own rule keeps one definition of quiet, so the settling and
 - Reading `user` entries only - a message typed while a turn runs would never settle, and its reply would stay unspoken.
 - Listing in code which causes of quiet a settling may override - each combination with a meeting or a silence needed a case of its own.
 - Reading the calendar at the settling - it may start a program that takes seconds in the primary's hook, while the entries held are minutes old at most.
-- Watching the transcript after the hook's answer - a second clock beside the hooks for a wait that the first tool call or the stop ends.
+- Watching the transcript after the hook's answer to settle a message - a second clock beside the hooks for a wait that the first tool call or the stop ends.
 
 ## Consequences
 

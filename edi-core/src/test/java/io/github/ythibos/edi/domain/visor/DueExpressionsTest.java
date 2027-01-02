@@ -21,7 +21,7 @@ class DueExpressionsTest {
 
     @Test
     void showsAnExpressionUntilItsTimeHasPassed() {
-        DueExpressions smiling = DueExpressions.none(NOON).with(SMILE, TEN_SECONDS);
+        DueExpressions smiling = DueExpressions.none(NOON).with(DueExpression.forAMessage(SMILE), TEN_SECONDS);
 
         assertThat(smiling.onceItIs(NOON.plusMillis(9_999)).shown()).hasValue(SMILE);
         assertThat(smiling.onceItIs(NOON.plusMillis(9_999)).leftOfTheShown()).hasValue(Duration.ofMillis(1));
@@ -31,8 +31,8 @@ class DueExpressionsTest {
 
     @Test
     void showsReadingThenSeriousThenTheAnswerThenTheEventsWhateverCameFirst() {
-        DueExpressions due = DueExpressions.none(NOON).with(GLANCE, TEN_SECONDS).with(PLEASED, TEN_SECONDS).with(SMIRK, TEN_SECONDS)
-                .with(SERIOUS, TEN_SECONDS).with(READING, Duration.ofSeconds(2));
+        DueExpressions due = DueExpressions.none(NOON).with(DueExpression.forAnEvent(GLANCE), TEN_SECONDS).with(DueExpression.forAnEvent(PLEASED), TEN_SECONDS).with(DueExpression.forAMessage(SMIRK), TEN_SECONDS)
+                .with(DueExpression.forAnEvent(SERIOUS), TEN_SECONDS).with(DueExpression.forAMessage(READING), Duration.ofSeconds(2));
 
         assertThat(IntStream.of(0, 2, 12, 22, 32).mapToObj(second -> due.onceItIs(NOON.plusSeconds(second)).shown().orElseThrow()))
                 .containsExactly(READING, SERIOUS, SMIRK, PLEASED, GLANCE);
@@ -40,7 +40,7 @@ class DueExpressionsTest {
 
     @Test
     void givesAnExpressionThatWasOvertakenTheRestOfItsTime() {
-        DueExpressions overtaken = DueExpressions.none(NOON).with(PLEASED, TEN_SECONDS).onceItIs(NOON.plusSeconds(4)).with(SERIOUS, TEN_SECONDS);
+        DueExpressions overtaken = DueExpressions.none(NOON).with(DueExpression.forAnEvent(PLEASED), TEN_SECONDS).onceItIs(NOON.plusSeconds(4)).with(DueExpression.forAnEvent(SERIOUS), TEN_SECONDS);
 
         assertThat(overtaken.shown()).hasValue(SERIOUS);
         assertThat(overtaken.onceItIs(NOON.plusSeconds(14)).shown()).hasValue(PLEASED);
@@ -49,23 +49,53 @@ class DueExpressionsTest {
 
     @Test
     void startsTheTimeOfAnExpressionAfreshWhenItIsDueAgainButGlancesOnce() {
-        DueExpressions pleased = DueExpressions.none(NOON).with(PLEASED, TEN_SECONDS).onceItIs(NOON.plusSeconds(4)).with(PLEASED, TEN_SECONDS);
-        DueExpressions glancing = DueExpressions.none(NOON).with(GLANCE, TEN_SECONDS).onceItIs(NOON.plusSeconds(4)).with(GLANCE, TEN_SECONDS);
+        DueExpressions pleased = DueExpressions.none(NOON).with(DueExpression.forAnEvent(PLEASED), TEN_SECONDS).onceItIs(NOON.plusSeconds(4)).with(DueExpression.forAnEvent(PLEASED), TEN_SECONDS);
+        DueExpressions glancing = DueExpressions.none(NOON).with(DueExpression.forAnEvent(GLANCE), TEN_SECONDS).onceItIs(NOON.plusSeconds(4)).with(DueExpression.forAnEvent(GLANCE), TEN_SECONDS);
 
         assertThat(pleased.leftOfTheShown()).hasValue(TEN_SECONDS);
         assertThat(glancing.leftOfTheShown()).hasValue(Duration.ofSeconds(6));
     }
 
     @Test
-    void dropsTheAnswerToAnEarlierMessageAndNothingElse() {
-        DueExpressions due = DueExpressions.none(NOON).with(SMILE, TEN_SECONDS).with(SMIRK, TEN_SECONDS).with(SERIOUS, TEN_SECONDS).with(GLANCE, TEN_SECONDS);
+    void dropsEveryAnswerToAnEarlierMessageAndNothingAnEventCaused() {
+        DueExpressions answers = DueExpressions.none(NOON).with(DueExpression.forAMessage(SMILE), TEN_SECONDS).with(DueExpression.forAMessage(SMIRK), TEN_SECONDS)
+                .with(DueExpression.forAMessage(SERIOUS), TEN_SECONDS);
+        DueExpressions withAFailure = answers.with(DueExpression.forAnEvent(SERIOUS), TEN_SECONDS);
 
-        assertThat(due.withoutTheAnswerToAnEarlierMessage().left()).containsOnlyKeys(SERIOUS, GLANCE);
+        assertThat(answers.withoutTheAnswerToAnEarlierMessage().shown()).isEmpty();
+        assertThat(withAFailure.withoutTheAnswerToAnEarlierMessage().left()).containsOnlyKeys(DueExpression.forAnEvent(SERIOUS));
+    }
+
+    @Test
+    void showsAnExpressionThatIsDueForAMessageAndForAnEventOnceForTheLongerOfTheTwo() {
+        DueExpressions serious = DueExpressions.none(NOON).with(DueExpression.forAMessage(SERIOUS), TEN_SECONDS).onceItIs(NOON.plusSeconds(4))
+                .with(DueExpression.forAnEvent(SERIOUS), TEN_SECONDS);
+
+        assertThat(serious.leftOfTheShown()).hasValue(TEN_SECONDS);
+        assertThat(serious.onceItIs(NOON.plusSeconds(13)).shown()).hasValue(SERIOUS);
+        assertThat(serious.onceItIs(NOON.plusSeconds(14)).shown()).isEmpty();
+    }
+
+    @Test
+    void neverNamesAGlanceAgainOnceItWasOvertaken() {
+        DueExpressions glancing = DueExpressions.none(NOON).with(DueExpression.forAnEvent(GLANCE), TEN_SECONDS).namingTheShown();
+        DueExpressions overtaken = glancing.onceItIs(NOON.plusSeconds(3)).with(DueExpression.forAMessage(SMILE), TEN_SECONDS).namingTheShown();
+
+        assertThat(overtaken.shown()).hasValue(SMILE);
+        assertThat(overtaken.onceItIs(NOON.plusSeconds(13)).shown()).isEmpty();
+    }
+
+    @Test
+    void stillNamesAGlanceThatWaitedBehindAnotherExpression() {
+        DueExpressions smiling = DueExpressions.none(NOON).with(DueExpression.forAMessage(SMILE), TEN_SECONDS).namingTheShown();
+        DueExpressions waiting = smiling.onceItIs(NOON.plusSeconds(3)).with(DueExpression.forAnEvent(GLANCE), TEN_SECONDS).namingTheShown();
+
+        assertThat(waiting.onceItIs(NOON.plusSeconds(10)).namingTheShown().shown()).hasValue(GLANCE);
     }
 
     @Test
     void neverGivesAnExpressionMoreTimeWhenTheClockIsSetBack() {
-        DueExpressions smiling = DueExpressions.none(NOON).with(SMILE, TEN_SECONDS);
+        DueExpressions smiling = DueExpressions.none(NOON).with(DueExpression.forAMessage(SMILE), TEN_SECONDS);
 
         assertThat(smiling.onceItIs(NOON.minusSeconds(60)).leftOfTheShown()).hasValue(TEN_SECONDS);
     }

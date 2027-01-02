@@ -1,4 +1,4 @@
-package io.github.ythibos.edi.application.visor;
+package io.github.ythibos.edi.application.primary;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.application.visor.ShowTheVisor;
 import io.github.ythibos.edi.domain.personality.Mood;
 import io.github.ythibos.edi.domain.primary.Prompt;
 import io.github.ythibos.edi.domain.primary.PromptId;

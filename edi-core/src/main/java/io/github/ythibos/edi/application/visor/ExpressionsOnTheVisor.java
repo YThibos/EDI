@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import io.github.ythibos.edi.adapter.home.ExpressionPictures;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.event.DomainEvent;
+import io.github.ythibos.edi.domain.visor.DueExpression;
 import io.github.ythibos.edi.domain.visor.DueExpressions;
 import io.github.ythibos.edi.domain.visor.Expression;
 import io.github.ythibos.edi.domain.visor.Face;
@@ -28,13 +29,13 @@ public class ExpressionsOnTheVisor {
 
     synchronized void messageRead(Optional<Expression> answer) {
         due = due.onceItIs(clock.now()).withoutTheAnswerToAnEarlierMessage();
-        becomesDue(Expression.READING);
-        answer.ifPresent(this::becomesDue);
+        becomesDue(DueExpression.forAMessage(Expression.READING));
+        answer.map(DueExpression::forAMessage).ifPresent(this::becomesDue);
     }
 
     synchronized void eventRecorded(DomainEvent event) {
         due = due.onceItIs(clock.now());
-        Expression.causedBy(event).ifPresent(this::becomesDue);
+        Expression.causedBy(event).map(DueExpression::forAnEvent).ifPresent(this::becomesDue);
     }
 
     synchronized void end() {
@@ -42,7 +43,7 @@ public class ExpressionsOnTheVisor {
     }
 
     synchronized Face over(Visor visor) {
-        due = visor.givesWayToAnExpression() ? due.onceItIs(clock.now()) : DueExpressions.none(clock.now());
+        due = visor.givesWayToAnExpression() ? due.onceItIs(clock.now()).namingTheShown() : DueExpressions.none(clock.now());
         return due.shown().map(Face.class::cast).orElse(visor);
     }
 
@@ -50,7 +51,7 @@ public class ExpressionsOnTheVisor {
         return due.leftOfTheShown();
     }
 
-    private void becomesDue(Expression expression) {
-        pictures.timeToShow(expression).ifPresent(time -> due = due.with(expression, time));
+    private void becomesDue(DueExpression expression) {
+        pictures.timeToShow(expression.expression()).ifPresent(time -> due = due.with(expression, time));
     }
 }

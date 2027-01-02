@@ -49,10 +49,12 @@ For a while the word names an expression in place of the state, each tied to som
 
 A failure that needs the captain is a worker that reports itself failed or blocked, a launch that failed or stands at the trust question, and a delivery or a local change that could not be applied; a worker that died is the primary's to see to.
 Of the expressions that are due the first in the table is shown, and each has its full time, ten seconds unless the machine profile says otherwise, so one that is overtaken goes on afterwards (`DueExpressions`).
-A new message drops the smile or the smirk that answered the one before it, and more news while a `glance` is due does not make it longer.
+So `serious` is shown before all but `reading`, which interrupts it for its two seconds, since it says that a message arrived just now.
+A new message drops whatever answered the one before it, a `serious` too, while a `serious` for a recorded failure stays due.
+A `glance` is named once for its news: more news while it is due does not make it longer, and once overtaken it does not come back.
 A question ends every expression and none is shown while it waits (`Visor.givesWayToAnExpression`), and so does a speech that starts, after which the word names the state that holds.
 An expression is due only when the machine profile names a picture for it and that picture is there; otherwise the word never names it and the terminal keeps the picture of the state ([machine-and-person-specifics](machine-and-person-specifics.md)).
-`ShowTheMessageRead` looks for the message's entry in the transcript up to five times in about three seconds after its hook was answered, since only the entry says that a person typed it ([settling-a-message](settling-a-message.md)); only the expression goes on from there, never the text or the mood.
+`ShowTheMessageRead` looks for the message's entry in the transcript up to five times in about three seconds after its hook was answered, since only the entry says that a person typed it ([settling-a-message](settling-a-message.md)); only the expression goes on from there, never the text or the mood ([personality](personality.md)).
 `ops/edi-core.service` is an optional systemd user unit that restarts the core on failure, and `ops/edi-workers.service`, beside it, is the workers' systemd system unit, which `ops/install.sh` installs with the worker user ([worker-user](worker-user.md)).
 
 ## Why

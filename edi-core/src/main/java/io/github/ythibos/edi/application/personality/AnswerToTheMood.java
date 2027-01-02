@@ -5,13 +5,11 @@ import java.util.Optional;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.domain.personality.Mood;
-import io.github.ythibos.edi.domain.visor.AnswerOnTheFace;
 import io.github.ythibos.edi.domain.visor.Expression;
 
 @Component
-public class AnswerToTheMood implements AnswerOnTheFace {
+public class AnswerToTheMood {
 
-    @Override
     public Optional<Expression> to(String message) {
         return Mood.readFrom(message).flatMap(AnswerToTheMood::expressionFor);
     }

@@ -126,6 +126,26 @@ class ExpressionsOnTheVisorTest {
     }
 
     @Test
+    void answersANewMessageAndNoLongerTheOneBeforeIt() throws IOException {
+        visor.messageRead(Optional.of(Expression.SERIOUS));
+        String answerToTheFirst = shownAfter("PT3S");
+        visor.messageRead(Optional.of(Expression.SMILE));
+
+        assertThat(answerToTheFirst).isEqualTo("serious");
+        assertThat(List.of(shownNow(), shownAfter("PT2S"), shownAfter("PT10S"))).containsExactly("reading", "smile", "idle");
+    }
+
+    @Test
+    void namesAGlanceOnceWhenAMessageArrivesMeanwhile() throws IOException {
+        String atTheNews = shownOnce(news(StatusState.WORKING));
+        home.clock().advance(Duration.ofSeconds(3));
+        visor.messageRead(Optional.of(Expression.SMILE));
+
+        assertThat(atTheNews).isEqualTo("glance");
+        assertThat(List.of(shownNow(), shownAfter("PT2S"), shownAfter("PT10S"))).containsExactly("reading", "smile", "idle");
+    }
+
+    @Test
     void showsAQuestionAtOnceAndEndsTheExpression() throws IOException {
         raiseAQuestionAfterwards(() -> visor.messageRead(Optional.of(Expression.SMILE)));
 

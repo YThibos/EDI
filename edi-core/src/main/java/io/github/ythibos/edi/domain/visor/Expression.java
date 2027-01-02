@@ -51,10 +51,6 @@ public enum Expression implements Face {
         return this == READING ? A_MESSAGE_IS_READ_FOR : configured;
     }
 
-    boolean onlyAnswersAMessage() {
-        return this == SMILE || this == SMIRK;
-    }
-
     boolean isNamedOnce() {
         return this == GLANCE;
     }
