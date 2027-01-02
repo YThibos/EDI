@@ -24,7 +24,7 @@ final class DeliveryFixtures {
     }
 
     static DispatchOutcome dispatched(TestHome home, Task task) {
-        home.storing(List.of(task));
+        home.storingWithTheirItemsRead(List.of(task));
         return home.dispatchTask().dispatch(new TaskReference.ById(task.id()), new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), null),
                 CallingSession.UNNAMED, Actor.PRIMARY);
     }

@@ -32,6 +32,7 @@ import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.OpenIssue;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.delivery.Remark;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.testing.ForgeStandIns;
@@ -153,6 +154,32 @@ class GitHubForgeTest {
                         "gh run view --log-failed failed: run 11 is still in progress; logs will be available when it is complete"),
                 FailedCheckLog.of(new CheckOnTheHead("Scan / scan", "failure", "https://github.com/example-owner/harness/actions/runs/21/job/22"),
                         "scan\tRead\tThe lamp carries a secret."));
+    }
+
+    @Test
+    void readsTheBodyOfTheFirstIssueWhoseTitleOpensWithTheKeyOpenOrClosed() throws IOException {
+        standIns.answering("issue-list", """
+                [{"number":41,"title":"HRN-3 Fit the lamp again","body":"Later."},
+                 {"number":12,"title":"HRN-3 Fit the lamp","body":"1. It lights."},
+                 {"number":9,"title":"After HRN-3 the porch","body":"Another item."},
+                 {"number":8,"title":"HRN-30 Hang the bell","body":"Another key."}]""");
+
+        assertThat(forge.bodyOfTheIssueKeyed(FORGE, WorkKey.parse("HRN-3"))).contains("1. It lights.");
+        assertThat(standIns.calls()).last().isEqualTo("issue list --repo github.com/example-owner/harness --state all --search \"HRN-3\" in:title"
+                + " --limit 100 --json number,title,body");
+    }
+
+    @Test
+    void findsNoIssueWhereNoneIsKeyedOrTheRepositoryKeepsNoneAndFailsOnAnyOtherError() throws IOException {
+        standIns.answering("issue-list", "[]");
+        assertThat(forge.bodyOfTheIssueKeyed(FORGE, WorkKey.parse("HRN-3"))).isEmpty();
+
+        standIns.failing("issue-list", "the 'example-owner/harness' repository has disabled issues");
+        assertThat(forge.bodyOfTheIssueKeyed(FORGE, WorkKey.parse("HRN-3"))).isEmpty();
+
+        standIns.failing("issue-list", "error connecting to api.github.com");
+        assertThatThrownBy(() -> forge.bodyOfTheIssueKeyed(FORGE, WorkKey.parse("HRN-3"))).isInstanceOf(ProgramFailure.class)
+                .hasMessageContaining("error connecting to api.github.com");
     }
 
     @Test

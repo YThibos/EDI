@@ -3,6 +3,7 @@ package io.github.ythibos.edi.adapter.forge;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.OpenIssue;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -44,6 +46,10 @@ public class GitHubForge implements Forge {
     private static final String MOST_OPEN_REQUESTS = "1000";
     private static final String MOST_OPEN_ISSUES = "1000";
     private static final String ISSUE_FIELDS = "title,labels";
+    private static final String KEYED_ISSUE_FIELDS = "number,title,body";
+    private static final String MOST_KEYED_ISSUES = "100";
+    private static final String NO_ISSUES = "[]";
+    private static final String ISSUES_TURNED_OFF = "repository has disabled issues";
     private static final String TEXT_FIELDS = "title,body";
     private static final String CHECK_FIELDS = "statusCheckRollup";
     private static final String WORKFLOW_SCOPE = "workflow";
@@ -110,6 +116,14 @@ public class GitHubForge implements Forge {
         JsonNode pull = json.readTree(asTheBoundAccount(forge, ForgeCommand.GH_PR_VIEW,
                 List.of(String.valueOf(address.number()), "--repo", repositoryOf(forge), "--json", CHECK_FIELDS), null));
         return latestRunOfEachCheck(pull).filter(run -> FAILING_CHECK.contains(outcomeOf(run))).map(run -> failedLogOf(forge, run)).toList();
+    }
+
+    @Override
+    public Optional<String> bodyOfTheIssueKeyed(RegisteredForge forge, WorkKey key) {
+        return StreamSupport.stream(json.readTree(issuesTitledWith(forge, key)).spliterator(), false)
+                .filter(issue -> key.opens(issue.path("title").asString("")))
+                .min(Comparator.comparingInt(issue -> issue.path("number").asInt()))
+                .map(issue -> issue.path("body").asString(""));
     }
 
     @Override
@@ -292,6 +306,18 @@ public class GitHubForge implements Forge {
             return Instant.parse(moment);
         } catch (DateTimeParseException unreadable) {
             throw new ProgramFailure("gh shows " + address + " merged without a readable mergedAt: '" + moment + "'.");
+        }
+    }
+
+    private String issuesTitledWith(RegisteredForge forge, WorkKey key) {
+        try {
+            return asTheBoundAccount(forge, ForgeCommand.GH_ISSUE_LIST, List.of("--repo", repositoryOf(forge), "--state", "all", "--search",
+                    "\"" + key + "\" in:title", "--limit", MOST_KEYED_ISSUES, "--json", KEYED_ISSUE_FIELDS), null);
+        } catch (ProgramFailure unread) {
+            if (unread.getMessage().contains(ISSUES_TURNED_OFF)) {
+                return NO_ISSUES;
+            }
+            throw unread;
         }
     }
 

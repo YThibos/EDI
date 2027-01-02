@@ -17,6 +17,7 @@ import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionsOfATask;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.delivery.CriteriaNotMet;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.event.Actor;
@@ -74,9 +75,7 @@ public class SteerWorker {
     }
 
     public Optional<StoredSteer> carryTheAnswerOf(Decision answered, Actor actor) {
-        return transaction.execute(_ -> workers.latestOf(answered.task())
-                .flatMap(worker -> worker.openQuestion()
-                        .map(question -> changing(stored(worker, answered.answerForItsWorker(), keySettledBy(answered, question), actor), actor))));
+        return transaction.execute(_ -> carriedToTheOpenQuestion(answered, actor).or(() -> carriedToTheDeliverySentBack(answered, actor)));
     }
 
     public Optional<StoredSteer> changedWithoutItsWorker(TaskId task, ChangeCause cause, Actor actor, Instant at) {
@@ -113,6 +112,20 @@ public class SteerWorker {
 
     public Steered announced(StoredSteer stored) {
         return new Steered(stored.message(), stored.worker(), notice.deliver(stored.worker(), stored.message()));
+    }
+
+    private Optional<StoredSteer> carriedToTheOpenQuestion(Decision answered, Actor actor) {
+        return workers.latestOf(answered.task())
+                .flatMap(worker -> worker.openQuestion()
+                        .map(question -> changing(stored(worker, answered.answerForItsWorker(), keySettledBy(answered, question), actor), actor)));
+    }
+
+    private Optional<StoredSteer> carriedToTheDeliverySentBack(Decision answered, Actor actor) {
+        if (!CriteriaNotMet.sendsItsTaskBack(answered) || !tasks.get(answered.task()).stage().isMergeable()) {
+            return Optional.empty();
+        }
+        handovers.changed(answered.task(), ChangeCause.CRITERIA_NOT_MET, actor, clock.now());
+        return storedForItsWorker(answered.task(), ChangeCause.CRITERIA_NOT_MET.sentence(), doneAgainWithTheCriteriaAfter(answered), actor);
     }
 
     private boolean firstSteerFor(TaskId task, BaseBranch target, String targetCommit, Instant at) {
@@ -175,6 +188,11 @@ public class SteerWorker {
     private static String doneAgainAfter(ChangeCause cause) {
         return "Your task is changing again because " + cause.sentence() + ". Check its merge request, and once it holds, report done again with"
                 + " edi status done.";
+    }
+
+    private static String doneAgainWithTheCriteriaAfter(Decision answered) {
+        return answered.answerForItsWorker() + "\nYour task is changing again because " + ChangeCause.CRITERIA_NOT_MET.sentence() + ". Do what the answer asks,"
+                + " bring the account of the criteria in your delivery note up to date, and report done again with edi status done.";
     }
 
     private static String mergedInto(MergeRequestView merged) {

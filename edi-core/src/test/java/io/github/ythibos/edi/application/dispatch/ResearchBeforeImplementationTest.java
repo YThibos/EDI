@@ -155,7 +155,7 @@ class ResearchBeforeImplementationTest {
 
     @Test
     void leavesTheEdiProjectOutOfThePilot() {
-        home.storing(List.of(WorkerFixtures.queuedShip("tune-core", "EDI", "EDI-20")));
+        home.storingWithTheirItemsRead(List.of(WorkerFixtures.queuedShip("tune-core", "EDI", "EDI-20")));
 
         DispatchOutcome outcome = dispatch("tune-core", "implementation-unplanned", "", false);
 

@@ -22,7 +22,7 @@ A task can wait on the captain, be parked for the night and have a dead worker a
 | WORKING, CHANGING (a task the primary took) | DELIVERED | `edi task finish` (`FinishedByThePrimary`) | the done claims a worker's done must meet |
 | DELIVERED | READY | the core, observing the forge (`ForgeObserved`) | a ship's request, out of draft, its run of record passed, no check failing on its head, its head is the delivered head, the publish check passes its text, and it carries one of the project's release labels where its entry names any |
 | READY | DELIVERED | the core, observing the forge (`ForgeObserved`) | the request no longer passes the guard into READY |
-| DELIVERED, READY | CHANGING | the core: a steer is sent, a validation of record starts, the worker reports any status but done, the request's head or the base moves, or the request is closed (`Change`, `ChangeCause`) | none |
+| DELIVERED, READY | CHANGING | the core: a steer is sent, a validation of record starts, the worker reports any status but done, the request's head or the base moves, the request is closed, or the captain does not accept it with acceptance criteria not met (`Change`, `ChangeCause`) | none |
 | WORKING, DELIVERED, CHANGING, READY | MERGED | the core following the forge, or `edi merged` (`RequestMerged`) | the forge reports the request merged into the base branch; the merged head is recorded, with the commits after it |
 | MERGED | LANDED | the core (`LandingObserved`) | the commit the merge landed is in the base and no commit follows the merged head; a commit after it keeps the task MERGED and is named |
 | LANDED | RETIRED | the core's cleanup, retried each delivery round until it holds (`CleanUp`) | the copy, branch, workers and boards are retired (`Leftover`) |
@@ -122,3 +122,4 @@ When a delivery mode appears whose work is neither merged nor reported, or when 
 - 22/12/2026: a task can wait on a named person or team outside, a hold of kind `outside` whose party `V54__a_task_waits_on_someone_outside.sql` stores in `task_hold`, so the board names whom it waits on from the store and never from the hold's free text (EDI-276).
 - 29/12/2026: no-mistakes was removed, so a task's run of record is always its latest validation of record, no pipeline run moves a task to CHANGING, and `ObservePipelines` no longer reads a run at the done (EDI-350).
 - 30/12/2026: READY also needs one of the project's release labels on the request where its registry entry names any, so a request whose label is removed goes back to DELIVERED (EDI-535).
+- 02/01/2027: a delivery that reports acceptance criteria as not met is changing again when the captain answers anything but that he accepts it ([delivery](delivery.md), EDI-500).

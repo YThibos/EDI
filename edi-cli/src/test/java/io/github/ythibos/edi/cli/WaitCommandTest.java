@@ -142,13 +142,14 @@ class WaitCommandTest {
         int outside = edi(readOutput, "wait");
         String outsideError = err.toString();
         environment.put("CLAUDE_CODE_SESSION_ID", SESSION);
-        core.answering(409, "edi wait serves the primary session, the one the captain typed in last; this session is not it.\n");
+        core.answering(409, "edi wait serves the primary session, the one the captain typed in last; this session is not it,"
+                + " and becomes it when the captain types in it.\n");
         int refused = edi(readOutput, "wait");
 
         assertThat(outside).isOne();
         assertThat(outsideError).startsWith("edi wait runs inside the primary's Claude Code session");
         assertThat(refused).isOne();
-        assertThat(err.toString()).endsWith("this session is not it.\n");
+        assertThat(err.toString()).endsWith("and becomes it when the captain types in it.\n");
     }
 
     private StandardOutput descriptorOpenedOn(Path target, String flags) throws IOException {

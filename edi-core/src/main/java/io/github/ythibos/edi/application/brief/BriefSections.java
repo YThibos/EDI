@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import io.github.ythibos.edi.domain.delivery.AdditionsStatement;
 import io.github.ythibos.edi.domain.delivery.AskedAct;
 import io.github.ythibos.edi.domain.delivery.AsksOfTheCaptain;
+import io.github.ythibos.edi.domain.delivery.CriteriaAccount;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
@@ -313,7 +314,8 @@ final class BriefSections {
                     + "` holds a short delivery note.\n"
                     + "In that note, put the steps that remain after the merge under `## " + DeliveryNote.AFTER_THE_MERGE_HEADING
                     + "`, one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "` when there is none, and under "
-                    + WHAT_WAS_ADDED + "; EDI refuses a done without either section, and lists each `Look` and `Word` to the captain when the merge is recorded.\n"
+                    + WHAT_WAS_ADDED + "; EDI refuses a done without either section, and lists each `Look` and `Word` to the captain when the merge is recorded."
+                    + accountOfTheCriteria(facts) + "\n"
                     + STEPS_SAY_WHOM_THEY_NEED + A_STEP_MAY_NAME_A_FACT + whatADoneIsRefusedFor(facts) + STEPS_STAND_ON_THEIR_OWN + "\n"
                     + walkThroughToRewrite(facts) + openStepsBeside(facts)
                     + "Put any order the merge must keep under `## Merge order`; the sitrep page shows it with the review.\n"
@@ -322,13 +324,22 @@ final class BriefSections {
                     + "` is open, as a draft or ready for review, or merged, at your last commit, while no validation of it runs, "
                     + "and the branch adds no `-SNAPSHOT` version.";
             case LOCAL_BRANCH, LOCAL_APPLY -> "Your last commit is on `" + facts.dispatch().branch() + "`, the project's tests pass, and `"
-                    + facts.reportPath() + "` holds a short delivery note that puts under " + WHAT_WAS_ADDED + ", or EDI refuses the done.\n"
+                    + facts.reportPath() + "` holds a short delivery note that puts under " + WHAT_WAS_ADDED + ", or EDI refuses the done." + accountOfTheCriteria(facts) + "\n"
                     + "Then run `edi status done -- <the head commit>`.";
-            case REPORT -> "`" + facts.reportPath() + "` records each change and the check that verified it, and under " + WHAT_WAS_ADDED + ".\n"
+            case REPORT -> "`" + facts.reportPath() + "` records each change and the check that verified it, and under " + WHAT_WAS_ADDED + "." + accountOfTheCriteria(facts) + "\n"
                     + "Then run `edi status done -- <a one-line summary>`.\n"
                     + "EDI accepts it only when the report exists and the copy holds no commit or change beyond `origin/" + facts.base()
                     + "`, and then retires the task.";
         };
+    }
+
+    private static String accountOfTheCriteria(BriefFacts facts) {
+        if (facts.criteria().isEmpty()) {
+            return "";
+        }
+        return " The item numbers its acceptance criteria 1 to " + facts.criteria().numbers().getLast() + ", so the note also puts under `## " + CriteriaAccount.HEADING
+                + "` one line for each: `" + CriteriaAccount.SHOWN_FORM + "`, or `" + CriteriaAccount.NOT_MET_FORM + "`; EDI refuses a done that leaves a number"
+                + " out, and puts each criterion not met to the captain as a question with the delivery.";
     }
 
     private static String whatADoneIsRefusedFor(BriefFacts facts) {

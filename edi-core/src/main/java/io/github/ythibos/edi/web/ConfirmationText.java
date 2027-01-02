@@ -19,6 +19,7 @@ import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.board.BoardBinding;
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
+import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.plan.Plan;
 import io.github.ythibos.edi.domain.status.StatusKey;
@@ -49,6 +50,7 @@ import io.github.ythibos.edi.web.Confirmation.Dropped;
 import io.github.ythibos.edi.web.Confirmation.FindingsAnswered;
 import io.github.ythibos.edi.web.Confirmation.Finished;
 import io.github.ythibos.edi.web.Confirmation.Held;
+import io.github.ythibos.edi.web.Confirmation.ItemRead;
 import io.github.ythibos.edi.web.Confirmation.KeptOpen;
 import io.github.ythibos.edi.web.Confirmation.Keyed;
 import io.github.ythibos.edi.web.Confirmation.MergedWorkFollowedUp;
@@ -97,6 +99,7 @@ class ConfirmationText implements TextPresenter<Confirmation> {
             case Planned planned -> planned(planned.plan());
             case Noted noted -> "Noted on " + noted.task() + ".";
             case Retitled retitled -> retitled.task().id() + " is titled \"" + retitled.task().intake().title() + "\" now.";
+            case ItemRead read -> itemRead(read);
             case Held held -> held(held);
             case Released released -> released(released.task());
             case Raised raised -> raised.number().toString();
@@ -312,6 +315,13 @@ class ConfirmationText implements TextPresenter<Confirmation> {
                 + " prints their stages and waits.";
     }
 
+    private static String itemRead(ItemRead read) {
+        return read.reading().foundNothingOpen()
+                ? "Recorded that the item of " + read.task() + " leaves nothing open."
+                : "Recorded that the item of " + read.task() + " left open what "
+                        + Words.listed(read.reading().asked().stream().map(DecisionNumber::toString).toList()) + " settled.";
+    }
+
     private static String held(Held held) {
         Hold hold = held.task().holds().ofKind(held.kind()).orElseThrow();
         return "Held " + held.task().id() + " (" + heldAs(hold) + ", " + Moments.until(hold.until()) + "): " + hold.why();
@@ -369,8 +379,11 @@ class ConfirmationText implements TextPresenter<Confirmation> {
 
     private static String settlementOf(SteerWorker.Steered steered) {
         StatusKey resolved = steered.message().resolves();
-        return resolved == null
+        if (resolved != null) {
+            return " The answer resolves " + resolved + ", the question its worker waits on. ";
+        }
+        return steered.worker().openQuestion().isPresent()
                 ? " The answer goes to its worker without resolving the question it asked after the decision was raised; that question stays open. "
-                : " The answer resolves " + resolved + ", the question its worker waits on. ";
+                : " The answer sends the delivery back to its worker, and the task is changing until its next done. ";
     }
 }

@@ -104,6 +104,14 @@ class CommandsTest {
         assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/title");
         assertThat(core.received().body()).isEqualTo("{\"title\":\"Fit the brass lamp\"}");
 
+        edi("", "task", "questions", "fit-lamp", "--none");
+        assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/item-reading");
+        assertThat(core.received().body()).isEqualTo("{\"nothingOpen\":true}");
+
+        edi("", "task", "questions", "fit-lamp", "--asked", "D212,D213");
+        assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/item-reading");
+        assertThat(core.received().body()).isEqualTo("{\"asked\":[\"D212\",\"D213\"]}");
+
         edi("", "task", "key", "fit-lamp", "SVC-40");
         assertThat(core.received().target()).isEqualTo("/api/tasks/fit-lamp/key");
         assertThat(core.received().body()).isEqualTo("{\"key\":\"SVC-40\"}");

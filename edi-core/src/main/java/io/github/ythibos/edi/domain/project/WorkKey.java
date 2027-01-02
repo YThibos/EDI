@@ -34,6 +34,10 @@ public record WorkKey(ProjectKey project, int number) {
         return leading.lookingAt() ? Optional.of(parse(leading.group())) : Optional.empty();
     }
 
+    public boolean opens(String title) {
+        return opening(title).filter(this::equals).isPresent();
+    }
+
     public String leftOutOfTheOpeningOf(String title) {
         return Pattern.compile("^(?:" + Pattern.quote(toString()) + AFTER_A_LEADING_KEY + ")+", Pattern.CASE_INSENSITIVE).matcher(title).replaceFirst("");
     }

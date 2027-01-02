@@ -10,6 +10,7 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.NumberedCriteria;
 import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepFact;
@@ -218,6 +219,23 @@ class WorkerBriefsTest {
                         + ", or EDI refuses the done.\n");
         assertThat(briefs.briefFor(BriefFixtures.shipBuildingANativeImage(DeliveryMode.REPORT)))
                 .contains("## Definition of done\n\n" + report + " records each change and the check that verified it, and under " + WHAT_WAS_ADDED + ".\n");
+    }
+
+    @Test
+    void asksEveryShipWhoseItemNumbersItsCriteriaForALineOnEachWithoutALineMoreInTheBrief() {
+        NumberedCriteria three = new NumberedCriteria(List.of("It lights.", "It dims.", "It is brass."));
+        String asked = " The item numbers its acceptance criteria 1 to 3, so the note also puts under `## Acceptance criteria` one line for each: `<number>. <the test"
+                + " or the command that shows it>`, or `<number>. Not met: <why>`; EDI refuses a done that leaves a number out, and puts each criterion not met to"
+                + " the captain as a question with the delivery.\n";
+
+        for (BriefFacts ship : List.of(BriefFixtures.shipWhereCi(true), BriefFixtures.shipBuildingANativeImage(DeliveryMode.LOCAL_BRANCH),
+                BriefFixtures.shipBuildingANativeImage(DeliveryMode.REPORT))) {
+            String brief = briefs.briefFor(ship.askingToAccountFor(three));
+
+            assertThat(brief).contains(asked);
+            assertThat(brief.lines().count()).isEqualTo(briefs.briefFor(ship).lines().count());
+            assertThat(briefs.briefFor(ship)).doesNotContain("## Acceptance criteria");
+        }
     }
 
     @Test

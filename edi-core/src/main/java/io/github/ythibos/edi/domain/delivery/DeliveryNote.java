@@ -10,14 +10,14 @@ import java.util.regex.Pattern;
 
 public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goodToKnow, List<String> provenBeforeLanding, String landingOrder,
         boolean hasTheSectionAfterLanding, List<String> linesOutsideTheStepsFormat, List<String> headingAnchors, String anchorOfTheSteps,
-        AdditionsStatement additions, StopsLeftOut stopsLeftOut) {
+        AdditionsStatement additions, StopsLeftOut stopsLeftOut, CriteriaAccount criteriaAccount) {
 
     public static final String AFTER_THE_MERGE_HEADING = "After the merge";
     public static final String GOOD_TO_KNOW_HEADING = "Good to know after the merge";
     public static final String PROVEN_HEADING = "Proven before the merge";
     public static final String NO_STEPS_LINE = "Nothing.";
     public static final DeliveryNote BLANK = new DeliveryNote(List.of(), List.of(), List.of(), null, false, List.of(), List.of(), null,
-            AdditionsStatement.UNWRITTEN, StopsLeftOut.NONE);
+            AdditionsStatement.UNWRITTEN, StopsLeftOut.NONE, CriteriaAccount.UNWRITTEN);
 
     static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s(.*)$");
     private static final Pattern LIST_ITEM = Pattern.compile("^\\s{0,3}(?:[-*+]|\\d{1,3}[.)])\\s(.*)$");
@@ -29,6 +29,7 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
     private static final String ORDER_HEADING = "merge order";
     private static final String ADDITIONS_TITLE = AdditionsStatement.HEADING.toLowerCase(Locale.ROOT);
     private static final String STOPS_LEFT_OUT_TITLE = StopsLeftOut.HEADING.toLowerCase(Locale.ROOT);
+    private static final String CRITERIA_TITLE = CriteriaAccount.HEADING.toLowerCase(Locale.ROOT);
 
     public DeliveryNote {
         stepsAfterLanding = List.copyOf(stepsAfterLanding);
@@ -47,7 +48,8 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
                 provenIn(sectionHeaded(sections, PROVEN_TITLE::equals)),
                 landingOrderIn(withoutFences(sectionHeaded(sections, title -> title.contains(ORDER_HEADING)))), !content.isEmpty(),
                 steps.linesOutsideTheFormat(), anchorsOf(headings), anchorOfTheSteps(headings), additionsIn(sections),
-                StopsLeftOut.in(withoutFences(sectionHeaded(sections, STOPS_LEFT_OUT_TITLE::equals))));
+                StopsLeftOut.in(withoutFences(sectionHeaded(sections, STOPS_LEFT_OUT_TITLE::equals))),
+                CriteriaAccount.in(sectionHeaded(sections, CRITERIA_TITLE::equals)));
     }
 
     public static String asAProjectsReadersSeeIt(String markdown) {

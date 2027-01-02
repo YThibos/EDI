@@ -14,6 +14,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestReading;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.OpenIssue;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.publish.RequestText;
 
 public interface Forge {
@@ -31,6 +32,8 @@ public interface Forge {
     MergeRequestReading read(RegisteredForge forge, MergeRequestAddress address);
 
     List<FailedCheckLog> failedLogsOn(RegisteredForge forge, MergeRequestAddress address);
+
+    Optional<String> bodyOfTheIssueKeyed(RegisteredForge forge, WorkKey key);
 
     MergeRequestView view(RegisteredForge forge, MergeRequestAddress address);
 
