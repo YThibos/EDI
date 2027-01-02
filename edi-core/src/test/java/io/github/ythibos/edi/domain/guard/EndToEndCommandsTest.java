@@ -127,6 +127,7 @@ class EndToEndCommandsTest {
         "edi",
         "edi status done -- https://github.com/example-owner/harness/pull/12",
         "edi validate",
+        "edi push",
         "edi validation answer Verify --fixed 1",
         "edi task list",
         "edi inbox",

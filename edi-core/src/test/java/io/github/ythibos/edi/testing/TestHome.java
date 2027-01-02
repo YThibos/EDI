@@ -113,6 +113,7 @@ import io.github.ythibos.edi.application.decision.UndeliveredAnswersQuery;
 import io.github.ythibos.edi.application.delivery.AnswerAnAsk;
 import io.github.ythibos.edi.application.delivery.AskAboutCriteriaNotMet;
 import io.github.ythibos.edi.application.delivery.BaseMoves;
+import io.github.ythibos.edi.application.delivery.BaseOnTheForge;
 import io.github.ythibos.edi.application.delivery.CaptainCheckouts;
 import io.github.ythibos.edi.application.delivery.CleanUpTask;
 import io.github.ythibos.edi.application.delivery.CloneRefreshes;
@@ -133,6 +134,9 @@ import io.github.ythibos.edi.application.delivery.FollowUpCarriage;
 import io.github.ythibos.edi.application.delivery.FollowUpDecision;
 import io.github.ythibos.edi.application.delivery.Forges;
 import io.github.ythibos.edi.application.delivery.LandedWorkCheck;
+import io.github.ythibos.edi.application.delivery.ProjectOrigins;
+import io.github.ythibos.edi.application.delivery.PushBranch;
+import io.github.ythibos.edi.application.delivery.ReadTheForge;
 import io.github.ythibos.edi.application.delivery.PipelineReadings;
 import io.github.ythibos.edi.application.delivery.PushedWorkCheck;
 import io.github.ythibos.edi.application.delivery.RecountTaskCosts;
@@ -316,6 +320,7 @@ import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.ItemReading;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.task.Holds;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -1043,7 +1048,28 @@ public final class TestHome {
     }
 
     public CloneRefreshes cloneRefreshes() {
-        return new CloneRefreshes(cloneRefreshes, registry, git, events, clock, transaction);
+        return new CloneRefreshes(cloneRefreshes, registry, git, projectOrigins(), events, clock, transaction);
+    }
+
+    public ProjectOrigins projectOrigins() {
+        return new ProjectOrigins(git, new WorkersClones(git), workersRoot);
+    }
+
+    public void fetchesTheOriginOf(String project) {
+        projectOrigins().fetch(registry.entryOf(new ProjectName(project)));
+    }
+
+    public PushBranch pushBranch() {
+        return new PushBranch(workerContext(), workersCopies, projectOrigins(), baseOnTheForge(), publishCheck(), forges(), deliveryRecords(), git,
+                transaction);
+    }
+
+    public BaseOnTheForge baseOnTheForge() {
+        return new BaseOnTheForge(projectOrigins(), git);
+    }
+
+    public ReadTheForge readTheForge() {
+        return new ReadTheForge(workerContext(), forges(), transaction);
     }
 
     public LandedWorkCheck landedWork() {
@@ -1164,7 +1190,7 @@ public final class TestHome {
     }
 
     public StartValidation startValidation() {
-        return new StartValidation(workerContext(), deliveries, validations, events, git, workersCopies, workersRoot, validationQueue(), reviewScopes(), finishedStages(),
+        return new StartValidation(workerContext(), deliveries, validations, events, git, workersCopies, projectOrigins(), requestTextWatch(), workersRoot, validationQueue(), reviewScopes(), finishedStages(),
                 targetMoves(), handoverStages(), clock, transaction);
     }
 
@@ -1225,12 +1251,12 @@ public final class TestHome {
     }
 
     public PublishStage publishStage() {
-        return new PublishStage(validations, workerContext(), git, publishCheck(), forges(), deliveryRecords(), finishedStages(), pinnedWorktrees(),
-                transaction);
+        return new PublishStage(validations, workerContext(), git, baseOnTheForge(), publishCheck(), forges(), deliveryRecords(), finishedStages(),
+                pinnedWorktrees(), transaction);
     }
 
     public ChecksStage checksStage() {
-        return new ChecksStage(validations, deliveries, tasks, workerContext(), forges(), followMerges(), git, finishedStages(), steerWorker(),
+        return new ChecksStage(validations, deliveries, tasks, workerContext(), forges(), followMerges(), git, projectOrigins(), finishedStages(), steerWorker(),
                 targetMoves(), validationToTheWorker(), events, LONGEST_WAIT_FOR_CHECKS, clock, transaction);
     }
 

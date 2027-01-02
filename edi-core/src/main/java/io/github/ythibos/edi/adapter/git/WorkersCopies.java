@@ -73,10 +73,6 @@ public class WorkersCopies {
                 .map(merged -> ORIGIN + "/" + merged.substring(BRANCHES.length()));
     }
 
-    public String pushUrlOf(WorkersCopy copy) {
-        return git.settingIn(copy.configuration(), "remote.origin.pushurl").or(() -> git.settingIn(copy.configuration(), "remote.origin.url")).orElse("");
-    }
-
     public void bringOver(WorkersCopy copy, String commit) {
         if (git.commitAt(copy.projectClone(), commit).isEmpty()) {
             git.git(copy.projectClone(), "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", copy.directory().toString(), commit);

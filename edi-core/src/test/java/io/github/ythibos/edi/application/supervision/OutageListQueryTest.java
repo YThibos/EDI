@@ -161,9 +161,25 @@ class OutageListQueryTest {
         assertThat(unpushedCommitsOfTheHorn()).isEqualTo(new NotVerified("git could not read its copy"));
     }
 
+    @Test
+    void takesTheCoresFetchOfTheCloneForTheLastFetchOfACopyThatFetchesOnlyThroughIt() throws IOException {
+        theForgeWasFetchedInto(clone, home.clock().now());
+        copy.run("fetch", "--quiet", "origin");
+        home.clock().advance(Duration.ofHours(1));
+
+        assertThat(unpushedCommitsOfTheHorn()).isInstanceOfSatisfying(Counted.class, counted -> {
+            assertThat(counted.sinceTheLastFetch()).contains(Duration.ofHours(1));
+            assertThat(counted.missing()).isEqualTo(2);
+        });
+    }
+
     private void theCopyFetchedTheForgeAt(Instant fetched) throws IOException {
-        Path record = Path.of(copy.run("rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD").strip());
-        Files.writeString(record, copy.run("rev-parse", "HEAD").strip() + "\t\tbranch '" + branch + "' of https://github.com/example-owner/harness\n");
+        theForgeWasFetchedInto(copy, fetched);
+    }
+
+    private void theForgeWasFetchedInto(FixtureRepository repository, Instant fetched) throws IOException {
+        Path record = Path.of(repository.run("rev-parse", "--path-format=absolute", "--git-path", "FETCH_HEAD").strip());
+        Files.writeString(record, repository.run("rev-parse", "HEAD").strip() + "\t\tbranch '" + branch + "' of https://github.com/example-owner/harness\n");
         Files.setLastModifiedTime(record, FileTime.from(fetched));
     }
 
