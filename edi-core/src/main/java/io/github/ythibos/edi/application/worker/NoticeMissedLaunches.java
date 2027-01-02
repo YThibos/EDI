@@ -67,7 +67,7 @@ public class NoticeMissedLaunches {
 
     private boolean isRaised(Worker worker, String directory) {
         return events.ofTask(worker.id().task()).stream()
-                .filter(event -> event.type().equals(WorkerAskedToTrust.class.getSimpleName()))
+                .filter(event -> event.isA(WorkerAskedToTrust.class))
                 .filter(event -> worker.id().toString().equals(event.text("worker")))
                 .anyMatch(event -> directory.equals(event.text("directory")));
     }
