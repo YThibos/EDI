@@ -163,8 +163,8 @@ class WalkThroughOfATicketTest {
     }
 
     @Test
-    void closesOnlyWhatNeedsTheCaptainsWordWithTheTickOfATicketAtWork() throws IOException {
-        merges(LAMP, looks("lamp", 1, 1) + "1. Word (server): Restart the gateway on the test server.\n", "");
+    void closesOnlyWhatIsOnTheListWithTheTickOfATicketAtWork() throws IOException {
+        merges(LAMP, looks("lamp", 1, 1) + "1. Do: Restart the gateway on the test server.\n", "");
 
         home.tickACall().tick(CallKey.parse("ticket:HRN-3"), Actor.CAPTAIN, "");
 
@@ -172,8 +172,8 @@ class WalkThroughOfATicketTest {
     }
 
     @Test
-    void closesOnlyWhatNeedsTheCaptainsWordWithTheTickOfADeliveryWhoseLooksWait() throws IOException {
-        merges(LAMP, looks("lamp", 1, 2) + "1. Word (server): Restart the gateway on the test server.\n", "");
+    void closesOnlyWhatIsOnTheListWithTheTickOfADeliveryWhoseLooksWait() throws IOException {
+        merges(LAMP, looks("lamp", 1, 2) + "1. Do: Restart the gateway on the test server.\n", "");
 
         home.tickACall().tick(CallKey.parse("steps:fit-lamp"), Actor.PRIMARY, "I restarted it");
 

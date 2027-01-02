@@ -516,7 +516,7 @@ class StepsAfterLandingTest {
                 .extracting(ConsoleSitrep.Slice::task).containsExactly("hang-lamp"));
         assertThatThrownBy(() -> home.tickACall().tick(CallKey.parse("ticket:HRN-3"), Actor.CAPTAIN, ""))
                 .isInstanceOfSatisfying(Refusal.class, refusal -> assertThat(refusal.rule()).isEqualTo(Rule.STEPS_AFTER_LANDING))
-                .hasMessage("HRN-3 has no step after the merge waiting on the captain.");
+                .hasMessage("HRN-3 has no step after the merge waiting on the captain in its entry; an ask for his word is ticked on its own.");
     }
 
     @ParameterizedTest

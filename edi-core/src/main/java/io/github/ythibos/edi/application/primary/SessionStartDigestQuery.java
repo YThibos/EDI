@@ -67,7 +67,7 @@ public class SessionStartDigestQuery {
 
     public SessionStartDigest digestFor(UUID session, Path projectDirectory) {
         return new SessionStartDigest(anchor.forSessionStartedIn(projectDirectory), roles.standingOf(session), personality.current(),
-                transaction.execute(_ -> limitStopToTell(session)), fleet.snapshot(), steps.openChecks(), workers.serving(),
+                transaction.execute(_ -> limitStopToTell(session)), fleet.snapshot(), steps.openChecks(), steps.asksToCarryOut(), workers.serving(),
                 transaction.execute(_ -> outages.open()), transaction.execute(_ -> wakes.unacknowledged().size()), presence.current(), memory.check(), memory.workarounds(),
                 WeeklyGardening.isDueAt(LocalDateTime.ofInstant(clock.now(), clock.zone())), home.missing(),
                 exchange.standing(), null);

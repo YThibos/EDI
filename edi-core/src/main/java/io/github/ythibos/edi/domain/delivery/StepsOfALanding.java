@@ -16,6 +16,7 @@ import io.github.ythibos.edi.domain.delivery.StepStanding.TickedByTheCaptain;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnACheck;
 import io.github.ythibos.edi.domain.delivery.StepStanding.Waiting;
 import io.github.ythibos.edi.domain.event.DomainEvent;
+import io.github.ythibos.edi.domain.event.DomainEvent.AskAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
@@ -82,6 +83,14 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         return openForThePrimary().stream().map(step -> new OpenCheck(step, standingOf(step))).toList();
     }
 
+    public List<OpenAsk> openAsks() {
+        return open().stream().filter(StepAfterLanding::asksForTheCaptainsWord).map(step -> new OpenAsk(step, standingOf(step))).toList();
+    }
+
+    public StepsOfALanding withoutItsAsks() {
+        return holdingOnly(step -> !step.asksForTheCaptainsWord());
+    }
+
     public List<StepAfterLanding> openStops() {
         return open().stream().filter(StepAfterLanding::isAStop).toList();
     }
@@ -115,7 +124,11 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
     }
 
     private boolean isForTheCaptain(StepAfterLanding step) {
-        return !isForThePrimary(step) && !(looksHeldBack && isALook(step));
+        return !isForThePrimary(step) && !isAnAskOffTheList(step) && !(looksHeldBack && isALook(step));
+    }
+
+    private boolean isAnAskOffTheList(StepAfterLanding step) {
+        return step.asksForTheCaptainsWord() && !new OpenAsk(step, standingOf(step)).isOnTheList();
     }
 
     private static boolean isALook(StepAfterLanding step) {
@@ -147,6 +160,8 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
             case StepAfterLandingNotChecked notChecked -> standings.put(notChecked.step(), new NotChecked(notChecked.because(), notChecked.at()));
             case StopReplaced replaced -> standings.put(replaced.step(), Replaced.after(standings.getOrDefault(replaced.step(), WAITING)));
             case StepAfterLandingPutBack putBack -> standings.put(putBack.step(), new PutBack(putBack.check()));
+            case AskAnswered answered -> standings.put(answered.step(), answered.answer().standingSince(answered.at(),
+                    standings.getOrDefault(answered.step(), WAITING)));
             default -> { }
         }
     }

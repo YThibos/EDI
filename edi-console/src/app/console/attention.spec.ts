@@ -4,7 +4,7 @@ import { Router, provideRouter } from '@angular/router';
 
 import { Attention } from './attention';
 import { listMeasuredOnTheEighthOfDecember, quietTicket, ticketOfSevenSlicesInTwoProjects, withStepDone } from './merged-deliveries.fixture';
-import { DecisionCard, Sitrep, Ticket } from './sitrep';
+import { Ask, DecisionCard, Sitrep, Ticket } from './sitrep';
 import { sitrepFixture } from './sitrep.fixture';
 
 const BULB: DecisionCard = {
@@ -119,6 +119,17 @@ describe('Attention', () => {
       { title: 'EDI', body: 'Yours after the merges of HRB-36: 22 steps wait on you.' },
       { title: 'EDI', body: 'Yours after the merges of HRB-36: 23 steps wait on you.' },
     ]);
+  });
+
+  it('announces an ask for his word once, and never one he put off', () => {
+    const opened = sitrepFixture();
+    const look = listMeasuredOnTheEighthOfDecember().mergedDeliveries[0].steps[0];
+    const ask: Ask = { title: 'Keep the tide files', projects: [], step: { ...look, text: 'Make the folder.' }, where: [], undo: [], answer: null, notes: [] };
+    attention.follow(opened, 1);
+    attention.follow({ ...opened, asks: [ask] }, 2);
+    attention.follow({ ...opened, asksPutOff: [{ ...ask, answer: 'not-now' }] }, 1);
+
+    expect(StubNotification.shown).toEqual([{ title: 'EDI', body: 'I ask your word after the merge of Keep the tide files: Make the folder.' }]);
   });
 
   it('does not announce a delivery box again when a slice queued on its key turns it into a ticket box, nor when it turns back', () => {

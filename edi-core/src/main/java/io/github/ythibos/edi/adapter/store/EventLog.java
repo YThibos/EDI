@@ -15,6 +15,8 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.delivery.AnswerToAnAsk;
+import io.github.ythibos.edi.domain.event.DomainEvent.AskAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.FindingsAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.FindingsRaised;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewCutOff;
@@ -171,7 +173,7 @@ public class EventLog {
     private static final String STAGE_DERIVED = "StageDerived";
     private static final List<String> STEP_EVENTS_AFTER_MERGES = List.of(StepsAfterLandingListed.class.getSimpleName(), StepAfterLandingClosed.class.getSimpleName(),
             StepAfterLandingChecked.class.getSimpleName(), StepAfterLandingNotChecked.class.getSimpleName(), StepAfterLandingPutBack.class.getSimpleName(),
-            StopReplaced.class.getSimpleName());
+            StopReplaced.class.getSimpleName(), AskAnswered.class.getSimpleName());
 
     private final JdbcClient store;
     private final JsonMapper json;
@@ -343,6 +345,10 @@ public class EventLog {
         if (type.equals(StopReplaced.class.getSimpleName())) {
             return new StopReplaced(task, step, new TaskId(payload.path("by").asString()), payload.path("because").asString(null));
         }
+        if (type.equals(AskAnswered.class.getSimpleName())) {
+            return new AskAnswered(task, step, AnswerToAnAsk.named(payload.path("answer").asString()), payload.path("asked").asString(),
+                    Columns.instant(payload.path("at").asString()));
+        }
         StepCheck check = stepCheckOf(payload);
         return type.equals(StepAfterLandingPutBack.class.getSimpleName())
                 ? new StepAfterLandingPutBack(task, step, check)
@@ -473,6 +479,8 @@ public class EventLog {
                     .put("at", Columns.text(notChecked.at()));
             case StepAfterLandingPutBack putBack -> withStepCheck(payload.put("step", putBack.step()), putBack.check());
             case StopReplaced replaced -> payload.put("step", replaced.step()).put("by", replaced.by().value()).put("because", replaced.because());
+            case AskAnswered answered -> payload.put("step", answered.step()).put("answer", answered.answer().word()).put("asked", answered.asked())
+                    .put("at", Columns.text(answered.at()));
             case RequestTextRefused refused -> withEach(payload.put("url", refused.address().url()), "findings", refused.findings());
             case CloneRefreshed refreshed -> payload.put("project", refreshed.project().value()).put("commit", refreshed.commit());
             case ChangeAppliedToCaptain applied -> withEach(payload, "files", applied.files());

@@ -16,11 +16,13 @@ import io.github.ythibos.edi.domain.decision.AnswerChannel;
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.decision.OptionKey;
+import io.github.ythibos.edi.domain.delivery.AnswerToAnAsk;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
+import io.github.ythibos.edi.domain.event.DomainEvent.AskAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewCutOff;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.event.Actor;
@@ -151,6 +153,16 @@ class WakeRuleTest {
                         + ":3 the worker's words: \"`lamp status` -> it burns\"", null));
         assertThat(WakeRule.wakeFor(new StepsAfterLandingListed(TASK, List.of(look), List.of(), List.of()), Actor.CORE)).isEmpty();
         assertThat(WakeRule.wakeFor(new StepsAfterLandingListed(TASK, List.of(check), List.of(), List.of()), Actor.PRIMARY)).isEmpty();
+    }
+
+    @Test
+    void wakesThePrimaryOnceTheCaptainSaysDoItToAnAskAndForNoOtherAnswer() {
+        String asked = "Word (server): Restart the gateway.";
+
+        assertThat(WakeRule.wakeFor(new AskAnswered(TASK, 2, AnswerToAnAsk.DO_IT, asked, Instant.EPOCH), Actor.CAPTAIN))
+                .contains(new Wake(WakeKind.WORD_GIVEN, TASK, null, "step:" + TASK + ":2 the worker's words: \"" + asked + "\"", null));
+        assertThat(WakeRule.wakeFor(new AskAnswered(TASK, 2, AnswerToAnAsk.MYSELF, asked, Instant.EPOCH), Actor.CAPTAIN)).isEmpty();
+        assertThat(WakeRule.wakeFor(new AskAnswered(TASK, 2, AnswerToAnAsk.NOT_NOW, asked, Instant.EPOCH), Actor.CAPTAIN)).isEmpty();
     }
 
     @Test
