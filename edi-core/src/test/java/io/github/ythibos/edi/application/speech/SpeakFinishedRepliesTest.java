@@ -216,7 +216,7 @@ class SpeakFinishedRepliesTest {
 
         stopWith(primary, ANSWER);
 
-        assertThat(keptHearings(2)).containsExactly(Hearing.REPLY_WITHOUT_WORDS, Hearing.TURN_NOT_TYPED);
+        assertThat(keptHearings(2)).containsExactly(Hearing.REPLY_WITHOUT_WORDS, Hearing.KIND_NOT_CHOSEN);
     }
 
     @Test

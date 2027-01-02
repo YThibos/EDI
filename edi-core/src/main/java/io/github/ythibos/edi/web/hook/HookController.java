@@ -239,7 +239,7 @@ class HookController {
 
     private HookAnswer toolUsed(UUID session, JsonNode payload) {
         return ASKS_THE_CAPTAIN.equals(payload.path("tool_name").asString(""))
-                ? primaryHooks.dialogAnswered(session, DialogAnswers.in(payload))
+                ? primaryHooks.dialogAnswered(session, promptIdIn(payload), DialogAnswers.in(payload))
                 : HookAnswer.PROCEED;
     }
 

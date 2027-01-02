@@ -42,19 +42,19 @@ public class EdiAtTheApplicationLayer implements PlayedEdi {
         home = home.restarted();
     }
 
-    void startsOnTheStoreOf(EarlierEdi earlier) throws IOException {
-        home = TrackerFixtures.laptopHome(earlier.home());
+    public void startsOnTheStoreIn(Path earlierHome) throws IOException {
+        home = TrackerFixtures.laptopHome(earlierHome);
     }
 
     void leavesNothingBehind() throws IOException {
         FileSystemUtils.deleteRecursively(directory);
     }
 
-    Path directory() {
+    public Path directory() {
         return directory;
     }
 
-    TestHome home() {
+    public TestHome home() {
         return home;
     }
 

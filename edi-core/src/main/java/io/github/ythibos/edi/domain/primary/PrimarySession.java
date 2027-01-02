@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
+import io.github.ythibos.edi.domain.authority.TypedMessage;
 import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.worker.UsageLimit;
 
@@ -42,9 +43,9 @@ public record PrimarySession(
                 notification, notifiedAt, limit, limitReachedAt, endedAt, sitrepOpenedAt, waitAskedForAt);
     }
 
-    public PrimarySession promptSubmitted(Prompt prompt, PromptId promptId, Instant at) {
-        return new PrimarySession(id, startedAt, process, claimedAt, turnAfter(prompt, promptId, at),
-                prompt.isTypedByTheCaptain() ? at : typedAt, notification, notifiedAt, limit, limitReachedAt, endedAt, null, waitAskedForAt);
+    public PrimarySession promptSubmitted(TurnKind kind, PromptId promptId, Instant at) {
+        return new PrimarySession(id, startedAt, process, claimedAt, turnAfter(kind, promptId, at),
+                kind == TurnKind.TYPED ? at : typedAt, notification, notifiedAt, limit, limitReachedAt, endedAt, null, waitAskedForAt);
     }
 
     public PrimarySession settledAsTypedAt(Instant at, Instant claimMoment) {
@@ -52,8 +53,17 @@ public record PrimarySession(
                 notification, notifiedAt, limit, limitReachedAt, endedAt, sitrepOpenedAt, waitAskedForAt);
     }
 
+    public PrimarySession settledAsScheduledAt(Instant at) {
+        return turn == null || turn.startedAfter(at) ? this : withTurn(turn.raisedTo(PromptOrigin.SCHEDULED_TASK.turnKind()));
+    }
+
+    public PrimarySession dialogAnswered(PromptId promptId, Instant at) {
+        PrimarySession asking = movedToTheTurnOf(promptId, at);
+        return asking.turn == null ? asking : asking.withTurn(asking.turn.joinedBy(TurnKind.TYPED));
+    }
+
     public PrimarySession movedToTheTurnOf(PromptId promptId, Instant at) {
-        return turn != null && turn.isNotTheTurnOf(promptId) ? withTurn(PrimaryTurn.startedBy(promptId, false, at)) : this;
+        return turn != null && turn.isNotTheTurnOf(promptId) ? withTurn(PrimaryTurn.startedBy(promptId, TurnKind.UPKEEP, at)) : this;
     }
 
     public PrimarySession stopHeld(TurnEnd hold, Reply reply, Instant at) {
@@ -94,7 +104,15 @@ public record PrimarySession(
     }
 
     public boolean isInATurnTheCaptainTyped() {
-        return turn != null && turn.typedByTheCaptain();
+        return turn != null && turn.isTypedByTheCaptain();
+    }
+
+    public boolean isInTheTurnThatTook(TypedMessage message) {
+        return turn != null && !turn.startedAfter(message.sentAt());
+    }
+
+    public TurnKind turnKind() {
+        return turn == null ? TurnKind.UPKEEP : turn.kind();
     }
 
     public Reply answerEndedBy(Reply last) {
@@ -125,9 +143,9 @@ public record PrimarySession(
         return sitrepOpenedAt != null;
     }
 
-    private PrimaryTurn turnAfter(Prompt prompt, PromptId promptId, Instant at) {
-        boolean typed = prompt.isTypedByTheCaptain();
-        return !typed && turn != null && turn.runsOn(promptId) ? turn : PrimaryTurn.startedBy(promptId, typed, at);
+    private PrimaryTurn turnAfter(TurnKind kind, PromptId promptId, Instant at) {
+        boolean joins = kind != TurnKind.TYPED && turn != null && turn.runsOn(promptId);
+        return joins ? turn.joinedBy(kind) : PrimaryTurn.startedBy(promptId, kind, at);
     }
 
     private static Instant laterOf(Instant known, Instant given) {

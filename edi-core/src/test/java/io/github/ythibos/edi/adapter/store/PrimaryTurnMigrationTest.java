@@ -16,9 +16,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 import io.github.ythibos.edi.domain.primary.PrimarySession;
 import io.github.ythibos.edi.domain.primary.PrimaryTurn;
-import io.github.ythibos.edi.domain.primary.Prompt;
-import io.github.ythibos.edi.domain.primary.RecordedSource;
 import io.github.ythibos.edi.domain.primary.PromptId;
+import io.github.ythibos.edi.domain.primary.TurnKind;
 
 class PrimaryTurnMigrationTest {
 
@@ -26,6 +25,7 @@ class PrimaryTurnMigrationTest {
     private static final Instant TURN = Instant.parse("2026-12-30T07:35:49Z");
     private static final UUID TYPED = UUID.randomUUID();
     private static final UUID WOKEN = UUID.randomUUID();
+    private static final UUID TURNLESS = UUID.randomUUID();
 
     @TempDir
     private Path directory;
@@ -41,20 +41,39 @@ class PrimaryTurnMigrationTest {
         Flyway.configure().dataSource(store).load().migrate();
         PrimarySessionStore sessions = new PrimarySessionStore(jdbc);
 
-        assertThat(sessions.get(TYPED).orElseThrow().turn()).isEqualTo(new PrimaryTurn(PromptId.UNNAMED, TURN, true, 0, null));
-        assertThat(sessions.get(WOKEN).orElseThrow().turn()).isEqualTo(new PrimaryTurn(PromptId.UNNAMED, TURN, false, 0, null));
+        assertThat(sessions.get(TYPED).orElseThrow().turn()).isEqualTo(new PrimaryTurn(PromptId.UNNAMED, TURN, TurnKind.TYPED, 0, null));
+        assertThat(sessions.get(WOKEN).orElseThrow().turn()).isEqualTo(new PrimaryTurn(PromptId.UNNAMED, TURN, TurnKind.UPKEEP, 0, null));
     }
 
     @Test
-    void keepsThePromptIdAndTheTypeOfTheTurnAcrossARestartOfTheCore() throws IOException {
+    void keepsATurnStoredBeforeItCarriedItsKindTypedOrCountsItAsUpkeep() throws IOException {
+        DataSource store = StoreFile.openedAt(directory.resolve("edi.db"));
+        Flyway.configure().dataSource(store).target("64").load().migrate();
+        JdbcClient jdbc = JdbcClient.create(store);
+        storeASessionInATurn(jdbc, TYPED, TURN, TURN);
+        storeASessionInATurn(jdbc, WOKEN, TURN, TURN);
+        jdbc.sql("update primary_session set turn_typed = 1 where session_id = :session").param("session", TYPED.toString()).update();
+        jdbc.sql("insert into primary_session (session_id, started_at) values (:session, :started)").param("session", TURNLESS.toString())
+                .param("started", STARTED.toString()).update();
+
+        Flyway.configure().dataSource(store).load().migrate();
+        PrimarySessionStore sessions = new PrimarySessionStore(jdbc);
+
+        assertThat(sessions.get(TYPED).orElseThrow().turn().kind()).isEqualTo(TurnKind.TYPED);
+        assertThat(sessions.get(WOKEN).orElseThrow().turn().kind()).isEqualTo(TurnKind.UPKEEP);
+        assertThat(sessions.get(TURNLESS).orElseThrow().turn()).isNull();
+    }
+
+    @Test
+    void keepsThePromptIdAndTheKindOfTheTurnAcrossARestartOfTheCore() throws IOException {
         DataSource store = StoreFile.openedAt(directory.resolve("edi.db"));
         Flyway.configure().dataSource(store).load().migrate();
         PrimarySessionStore sessions = new PrimarySessionStore(JdbcClient.create(store));
-        PrimarySession typed = PrimarySession.started(TYPED, null, STARTED).promptSubmitted(new Prompt("How is the lamp?", RecordedSource.TYPED_BY_A_PERSON), new PromptId("lamp"), TURN);
+        PrimarySession typed = PrimarySession.started(TYPED, null, STARTED).promptSubmitted(TurnKind.TYPED, new PromptId("lamp"), TURN);
 
         sessions.save(typed);
 
-        assertThat(sessions.get(TYPED).orElseThrow().turn()).isEqualTo(new PrimaryTurn(new PromptId("lamp"), TURN, true, 0, null));
+        assertThat(sessions.get(TYPED).orElseThrow().turn()).isEqualTo(new PrimaryTurn(new PromptId("lamp"), TURN, TurnKind.TYPED, 0, null));
     }
 
     private static void storeASessionInATurn(JdbcClient jdbc, UUID session, Instant turnStarted, Instant typedAt) {

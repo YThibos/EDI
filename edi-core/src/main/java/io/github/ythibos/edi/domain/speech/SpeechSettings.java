@@ -6,10 +6,10 @@ import java.util.Objects;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.primary.TurnStop;
 
-public record SpeechSettings(boolean on, SpokenTurns spoken, Delivery delivery) {
+public record SpeechSettings(boolean on, SpokenKinds spoken, Delivery delivery) {
 
     public SpeechSettings {
-        Objects.requireNonNull(spoken, "Speech knows which turns it speaks.");
+        Objects.requireNonNull(spoken, "Speech knows which kinds of reply it reads aloud.");
         Objects.requireNonNull(delivery, "Speech knows how it delivers a text.");
     }
 
@@ -17,7 +17,7 @@ public record SpeechSettings(boolean on, SpokenTurns spoken, Delivery delivery) 
         if (!on) {
             return Hearing.SPEECH_OFF;
         }
-        return spoken.include(stop) ? hearingWhile(presence, now) : Hearing.TURN_NOT_TYPED;
+        return spoken.include(stop.kind()) ? hearingWhile(presence, now) : Hearing.KIND_NOT_CHOSEN;
     }
 
     private static Hearing hearingWhile(Presence presence, Instant now) {

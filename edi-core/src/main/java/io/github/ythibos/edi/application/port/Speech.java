@@ -10,6 +10,8 @@ public interface Speech {
 
     void stop();
 
+    boolean isReading();
+
     SpeechState state();
 
     SpeechState lastKnownState();

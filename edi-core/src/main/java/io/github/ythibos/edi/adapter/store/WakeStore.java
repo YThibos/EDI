@@ -56,6 +56,12 @@ public class WakeStore {
                 order by number""").param("session", session.toString()));
     }
 
+    public List<WakeKind> kindsOf(List<Long> numbers) {
+        return numbers.isEmpty() ? List.of()
+                : store.sql("select kind from wake where number in (:numbers)").param("numbers", numbers)
+                        .query((row, _) -> WakeKind.named(row.getString("kind"))).list();
+    }
+
     public void offer(List<QueuedWake> wakes, UUID stream) {
         wakes.forEach(wake -> store.sql("update wake set offered_to = :stream where number = :number")
                 .param("stream", stream.toString())

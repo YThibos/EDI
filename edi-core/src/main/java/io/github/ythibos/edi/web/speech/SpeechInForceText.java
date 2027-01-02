@@ -10,7 +10,6 @@ import io.github.ythibos.edi.domain.speech.HeardReply;
 import io.github.ythibos.edi.domain.speech.SpeechCondition;
 import io.github.ythibos.edi.domain.speech.SpeechSettings;
 import io.github.ythibos.edi.domain.speech.SpeechState;
-import io.github.ythibos.edi.domain.speech.SpokenTurns;
 import io.github.ythibos.edi.web.text.Moments;
 import io.github.ythibos.edi.web.text.TextPresenter;
 
@@ -30,19 +29,12 @@ class SpeechInForceText implements TextPresenter<SpeechInForce> {
 
     @Override
     public String text(SpeechInForce speech) {
-        return "Speech: " + switchOf(speech.settings()) + stateOf(speech.state()) + ".\n" + lastRepliesOf(speech)
+        return "Speech: " + switchOf(speech.settings()) + stateOf(speech.state()) + ".\n" + kindsOf(speech.settings()) + lastRepliesOf(speech)
                 + deliveryOf(speech.settings().delivery());
     }
 
     private static String switchOf(SpeechSettings settings) {
-        return settings.on() ? "on, for " + turnsOf(settings.spoken()) + " while the captain is present" : "off";
-    }
-
-    private static String turnsOf(SpokenTurns spoken) {
-        return switch (spoken) {
-            case TYPED_TURNS -> "the primary's replies to what the captain typed";
-            case EVERY_TURN -> "every reply the primary finishes";
-        };
+        return settings.on() ? "on, while the captain is present" : "off";
     }
 
     private String stateOf(SpeechState state) {
@@ -53,16 +45,21 @@ class SpeechInForceText implements TextPresenter<SpeechInForce> {
         return "; " + SpeechWords.stateOf(state) + " since " + moments.minute(state.since()) + (words.isEmpty() ? "" : " - " + words);
     }
 
+    private static String kindsOf(SpeechSettings settings) {
+        return (settings.on() ? "Read aloud: " : "Read aloud once speech is on: ") + SpeechWords.kindsOf(settings.spoken().readAloud()) + ".\n"
+                + "Not read aloud: " + SpeechWords.kindsOf(settings.spoken().notReadAloud()) + ".\n";
+    }
+
     private String lastRepliesOf(SpeechInForce speech) {
         if (!speech.settings().on()) {
             return "";
         }
-        return speech.lastToWhatTheCaptainTyped().map(reply -> lastReplyOf("Last reply to what the captain typed", reply)).orElse("")
-                + speech.lastOther().map(reply -> lastReplyOf("Last other reply", reply)).orElse("");
+        return speech.lastToWhatTheCaptainTyped().map(reply -> lastReplyOf("Last reply to what the captain typed: " + moments.minute(reply.at()), reply)).orElse("")
+                + speech.lastOther().map(reply -> lastReplyOf("Last other reply: " + moments.minute(reply.at()) + ", " + SpeechWords.kindOf(reply.kind()), reply)).orElse("");
     }
 
-    private String lastReplyOf(String label, HeardReply reply) {
-        return label + ": " + moments.minute(reply.at()) + " - " + SpeechWords.hearingOf(reply.hearing()) + ".\n";
+    private static String lastReplyOf(String label, HeardReply reply) {
+        return label + " - " + SpeechWords.hearingOf(reply.hearing()) + ".\n";
     }
 
     private static String deliveryOf(Delivery delivery) {

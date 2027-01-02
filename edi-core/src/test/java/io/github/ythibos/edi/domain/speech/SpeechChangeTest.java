@@ -10,13 +10,13 @@ import org.junit.jupiter.api.Test;
 
 class SpeechChangeTest {
 
-    private static final SpeechSettings OFF = new SpeechSettings(false, SpokenTurns.TYPED_TURNS, Delivery.SETTLED);
+    private static final SpeechSettings OFF = new SpeechSettings(false, SpokenKinds.TYPED_ALONE, Delivery.SETTLED);
 
     @Test
     void changesTheSettingsItNamesAndKeepsTheRest() {
         SpeechChange change = SpeechChange.parse(Optional.of(true), List.of("voice", "bf_isabella", "melody", "2.25", "effect", "0"));
 
-        assertThat(change.appliedTo(OFF)).isEqualTo(new SpeechSettings(true, SpokenTurns.TYPED_TURNS,
+        assertThat(change.appliedTo(OFF)).isEqualTo(new SpeechSettings(true, SpokenKinds.TYPED_ALONE,
                 new Delivery(SpeechVoice.BF_ISABELLA, 0.9, 2.25, -2, 0, EffectCharacter.ROOM, LongestSpoken.BY_DEFAULT)));
         assertThat(change.changes(SpeechSetting.MELODY)).isTrue();
         assertThat(change.changes(SpeechSetting.SPEED)).isFalse();

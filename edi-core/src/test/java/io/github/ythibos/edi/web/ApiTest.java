@@ -1340,10 +1340,12 @@ class ApiTest {
                 .POST(BodyPublishers.ofString("{\"to\":\"on\"}")));
 
         assertThat(on.statusCode()).isEqualTo(200);
-        assertThat(on.body()).startsWith("Speech: on, for the primary's replies to what the captain typed while the captain is present; error since ");
+        assertThat(on.body()).startsWith("Speech: on, while the captain is present; error since ").contains("\nRead aloud: what the captain typed.\nNot read aloud: ");
         assertThat(switchedOn).contains("speech:\n  enabled: true\n");
-        assertThat(off.body()).isEqualTo("Speech: off.\n" + SETTLED_DELIVERY);
-        assertThat(shown.body()).isEqualTo("Speech: off.\n" + SETTLED_DELIVERY);
+        assertThat(off.body()).isEqualTo("Speech: off.\nRead aloud once speech is on: what the captain typed.\nNot read aloud: a worker needs the captain, a worker is done,"
+                + " other news, the primary's own follow-ups, upkeep.\n" + SETTLED_DELIVERY);
+        assertThat(shown.body()).isEqualTo("Speech: off.\nRead aloud once speech is on: what the captain typed.\nNot read aloud: a worker needs the captain, a worker is done,"
+                + " other news, the primary's own follow-ups, upkeep.\n" + SETTLED_DELIVERY);
         assertThat(Files.readString(home.resolve("config/personal.yaml"))).contains("speech:\n  enabled: false\n");
         assertThat(loud.statusCode()).isEqualTo(400);
         assertRefusal(byAWorker, 403, "edi speech on, off or set is the primary's to run; a worker reports through edi status and reads edi inbox.");

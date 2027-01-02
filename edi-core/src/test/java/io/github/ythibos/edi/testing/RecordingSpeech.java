@@ -16,6 +16,7 @@ public final class RecordingSpeech implements Speech {
     private final List<String> heard = new CopyOnWriteArrayList<>();
     private final List<Delivery> deliveries = new CopyOnWriteArrayList<>();
     private final SpeechState state;
+    private volatile boolean reading;
 
     public RecordingSpeech(Instant at) {
         this.state = SpeechState.off(at);
@@ -33,6 +34,11 @@ public final class RecordingSpeech implements Speech {
     }
 
     @Override
+    public boolean isReading() {
+        return reading;
+    }
+
+    @Override
     public SpeechState state() {
         return state;
     }
@@ -46,8 +52,16 @@ public final class RecordingSpeech implements Speech {
     public void switched() {
     }
 
+    public void isStillReading(boolean still) {
+        reading = still;
+    }
+
     public List<String> heard() {
         return List.copyOf(heard);
+    }
+
+    public List<String> spoken() {
+        return heard.stream().filter(words -> !STOPPED.equals(words)).toList();
     }
 
     public List<Delivery> deliveries() {

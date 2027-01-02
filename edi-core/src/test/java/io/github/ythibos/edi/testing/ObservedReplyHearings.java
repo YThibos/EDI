@@ -12,8 +12,8 @@ public final class ObservedReplyHearings extends ReplyHearings {
     private final BlockingQueue<HeardReply> kept = new LinkedBlockingQueue<>();
 
     @Override
-    public void keep(HeardReply reply, boolean toWhatTheCaptainTyped) {
-        super.keep(reply, toWhatTheCaptainTyped);
+    public void keep(HeardReply reply) {
+        super.keep(reply);
         kept.add(reply);
     }
 

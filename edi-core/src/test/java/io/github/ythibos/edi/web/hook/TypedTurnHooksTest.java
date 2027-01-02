@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
@@ -14,8 +13,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.http.ResponseEntity;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.mock.web.MockHttpServletResponse;
 
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
@@ -28,9 +25,6 @@ import io.github.ythibos.edi.domain.speech.SpokenReply;
 import io.github.ythibos.edi.testing.RecordingSpeech;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
-import io.github.ythibos.edi.web.PresenterFixtures;
-import io.github.ythibos.edi.web.access.Caller;
-import tools.jackson.databind.json.JsonMapper;
 
 @Tag("adapter")
 class TypedTurnHooksTest {
@@ -49,178 +43,146 @@ class TypedTurnHooksTest {
 
     private TestHome home;
     private RecordingSpeech speech;
-    private AfterTheAnswer afterTheAnswer;
-    private HookController controller;
+    private PlayedPrimarySession primary;
 
     @BeforeEach
     void openAFleetWithSpeechOn() throws IOException {
         home = WorkerFixtures.homeWithProjects(directory);
         speech = new RecordingSpeech(TestHome.START);
-        afterTheAnswer = new AfterTheAnswer();
-        controller = new HookController(home.workerHooks(), home.reportReview(), home.primaryHooks(), home.guardToolCall(), new MessageNotes(List.of()),
-                null, home.sessionStartDigest(), PresenterFixtures.sessionStartDigestText(), home.undeliveredAnswers(), home.speakFinishedReplies(speech),
-                home.showTheMessageReadOn(home.showTheVisor()), home.checkTheExchange(), afterTheAnswer, new JsonMapper());
+        primary = new PlayedPrimarySession(SESSION, home, speech);
         home.changeSpeech(speech).change(SpeechChange.switchingTo(true));
         home.primaryHooks().sessionStarted(SESSION, null, SessionSource.LAUNCH);
     }
 
     @AfterEach
     void endTheWorkAfterTheAnswers() {
-        afterTheAnswer.close();
+        primary.close();
     }
 
     @Test
     void speaksTheReplyOfATypedTurnThatTookInAWakeBeforeItsStop() throws Exception {
-        prompt(TYPED_TURN, QUESTION);
-        prompt(TYPED_TURN, WAKE);
+        primary.prompt(TYPED_TURN, QUESTION);
+        primary.prompt(TYPED_TURN, WAKE);
 
-        stop(TYPED_TURN, ANSWER);
+        primary.stop(TYPED_TURN, ANSWER);
 
-        assertThat(speech.heard()).containsExactly(ANSWER);
+        assertThat(speech.spoken()).containsExactly(ANSWER);
         assertThat(home.replyHearings().lastToWhatTheCaptainTyped()).hasValueSatisfying(reply -> assertThat(reply.hearing()).isEqualTo(Hearing.HANDED_TO_SPEECH));
     }
 
     @Test
     void speaksTheReplyOfATypedTurnAfterEveryOneOfSeveralWakesItTookIn() throws Exception {
-        prompt(TYPED_TURN, QUESTION);
-        prompt(TYPED_TURN, WAKE);
-        prompt(TYPED_TURN, "<task-notification>Monitor event: the stream expired</task-notification>");
+        primary.prompt(TYPED_TURN, QUESTION);
+        primary.prompt(TYPED_TURN, WAKE);
+        primary.prompt(TYPED_TURN, "<task-notification>Monitor event: the stream expired</task-notification>");
 
-        stop(TYPED_TURN, ANSWER);
+        primary.stop(TYPED_TURN, ANSWER);
 
-        assertThat(speech.heard()).containsExactly(ANSWER);
+        assertThat(speech.spoken()).containsExactly(ANSWER);
     }
 
     @Test
     void speaksNothingOfTheTurnAWakeStartsAfterTheStopAndSaysItWasNotTyped() throws Exception {
-        prompt(TYPED_TURN, QUESTION);
-        stop(TYPED_TURN, ANSWER);
-        prompt(WAKE_TURN, WAKE);
+        primary.prompt(TYPED_TURN, QUESTION);
+        primary.stop(TYPED_TURN, ANSWER);
+        primary.prompt(WAKE_TURN, WAKE);
 
-        stop(WAKE_TURN, "The lamp is fitted.");
+        primary.stop(WAKE_TURN, "The lamp is fitted.");
 
-        assertThat(speech.heard()).containsExactly(ANSWER);
-        assertThat(home.replyHearings().lastOther()).hasValueSatisfying(reply -> assertThat(reply.hearing()).isEqualTo(Hearing.TURN_NOT_TYPED));
+        assertThat(speech.spoken()).containsExactly(ANSWER);
+        assertThat(home.replyHearings().lastOther()).hasValueSatisfying(reply -> assertThat(reply.hearing()).isEqualTo(Hearing.KIND_NOT_CHOSEN));
     }
 
     @Test
     void speaksTheReplyOfAWakeTurnTheCaptainTypedInto() throws Exception {
-        prompt(WAKE_TURN, WAKE);
-        prompt(WAKE_TURN, "Wait, the lamp first.");
+        primary.prompt(WAKE_TURN, WAKE);
+        primary.prompt(WAKE_TURN, "Wait, the lamp first.");
 
-        stop(WAKE_TURN, ANSWER);
+        primary.stop(WAKE_TURN, ANSWER);
 
-        assertThat(speech.heard()).containsExactly(ANSWER);
+        assertThat(speech.spoken()).containsExactly(ANSWER);
     }
 
     @Test
     void speaksTheFirstReplyHeldForTheWaitOfATypedTurnThatTookInAWake() throws Exception {
         WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
-        prompt(TYPED_TURN, QUESTION);
+        primary.prompt(TYPED_TURN, QUESTION);
 
-        ResponseEntity<String> held = stopWithoutWaiting(TYPED_TURN, ANSWER);
-        prompt(TYPED_TURN, WAKE);
-        stop(TYPED_TURN, "Started the wake stream.");
+        ResponseEntity<String> held = primary.stopWithoutWaiting(TYPED_TURN, ANSWER);
+        primary.prompt(TYPED_TURN, WAKE);
+        primary.stop(TYPED_TURN, "Started the wake stream.");
 
         assertThat(held.getBody()).contains("\"decision\":\"block\"");
-        assertThat(speech.heard()).containsExactly(ANSWER);
+        assertThat(speech.spoken()).containsExactly(ANSWER);
     }
 
     @Test
     void speaksTheReplyToAMessageTheCaptainTypedIntoAWakeTurnHeldForTheWait() throws Exception {
         WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
-        prompt(WAKE_TURN, WAKE);
-        ResponseEntity<String> held = stopWithoutWaiting(WAKE_TURN, "A worker is done.");
+        primary.prompt(WAKE_TURN, WAKE);
+        ResponseEntity<String> held = primary.stopWithoutWaiting(WAKE_TURN, "A worker is done.");
 
-        prompt(WAKE_TURN, QUESTION);
-        stop(WAKE_TURN, ANSWER);
+        primary.prompt(WAKE_TURN, QUESTION);
+        primary.stop(WAKE_TURN, ANSWER);
 
         assertThat(held.getBody()).contains("\"decision\":\"block\"");
-        assertThat(speech.heard()).containsExactly(ANSWER);
+        assertThat(speech.spoken()).containsExactly(ANSWER);
     }
 
     @Test
     void holdsTheStopOfATypedTurnThatTookInAWakeForTheHeadingsItsReplyLacks() throws Exception {
-        prompt(TYPED_TURN, THREE_NUMBERED_ASKS);
-        prompt(TYPED_TURN, WAKE);
+        primary.prompt(TYPED_TURN, THREE_NUMBERED_ASKS);
+        primary.prompt(TYPED_TURN, WAKE);
 
-        ResponseEntity<String> held = stopWithoutWaiting(TYPED_TURN, ANSWER);
-        stop(TYPED_TURN, HEADED);
+        ResponseEntity<String> held = primary.stopWithoutWaiting(TYPED_TURN, ANSWER);
+        primary.stop(TYPED_TURN, HEADED);
 
         assertThat(held.getBody()).contains("\"decision\":\"block\"");
-        assertThat(speech.heard()).containsExactly(SpokenReply.of(new Reply(HEADED), LongestSpoken.BY_DEFAULT).words());
+        assertThat(speech.spoken()).containsExactly(SpokenReply.of(new Reply(HEADED), LongestSpoken.BY_DEFAULT).words());
     }
 
     @Test
     void doesNotMakeAWakeTurnTypedBecauseATypedTurnBeforeItEndedWithoutAStop() throws Exception {
-        prompt(TYPED_TURN, QUESTION);
+        primary.prompt(TYPED_TURN, QUESTION);
         home.clock().advance(Duration.ofMinutes(1));
-        prompt(WAKE_TURN, WAKE);
+        primary.prompt(WAKE_TURN, WAKE);
 
-        stop(WAKE_TURN, "The lamp is fitted.");
+        primary.stop(WAKE_TURN, "The lamp is fitted.");
 
-        assertThat(speech.heard()).isEmpty();
-        assertThat(home.replyHearings().lastOther()).hasValueSatisfying(reply -> assertThat(reply.hearing()).isEqualTo(Hearing.TURN_NOT_TYPED));
+        assertThat(speech.spoken()).isEmpty();
+        assertThat(home.replyHearings().lastOther()).hasValueSatisfying(reply -> assertThat(reply.hearing()).isEqualTo(Hearing.KIND_NOT_CHOSEN));
     }
 
     @Test
     void speaksNothingOfAStopForATurnNoPromptAnnouncedAfterATypedTurnEnded() throws Exception {
-        prompt(TYPED_TURN, QUESTION);
-        stop(TYPED_TURN, ANSWER);
+        primary.prompt(TYPED_TURN, QUESTION);
+        primary.stop(TYPED_TURN, ANSWER);
 
-        stop("shell-command-turn", "The console is open.");
+        primary.stop("shell-command-turn", "The console is open.");
 
-        assertThat(speech.heard()).containsExactly(ANSWER);
-        assertThat(home.replyHearings().lastOther()).hasValueSatisfying(reply -> assertThat(reply.hearing()).isEqualTo(Hearing.TURN_NOT_TYPED));
+        assertThat(speech.spoken()).containsExactly(ANSWER);
+        assertThat(home.replyHearings().lastOther()).hasValueSatisfying(reply -> assertThat(reply.hearing()).isEqualTo(Hearing.KIND_NOT_CHOSEN));
     }
 
     @Test
     void startsATurnAtEveryPromptWhenTheHooksCarryNoPromptId() throws Exception {
-        prompt(null, QUESTION);
-        prompt(null, WAKE);
+        primary.prompt(null, QUESTION);
+        primary.prompt(null, WAKE);
 
-        stop(null, ANSWER);
+        primary.stop(null, ANSWER);
 
-        assertThat(speech.heard()).isEmpty();
-        assertThat(home.replyHearings().lastOther()).hasValueSatisfying(reply -> assertThat(reply.hearing()).isEqualTo(Hearing.TURN_NOT_TYPED));
+        assertThat(speech.spoken()).isEmpty();
+        assertThat(home.replyHearings().lastOther()).hasValueSatisfying(reply -> assertThat(reply.hearing()).isEqualTo(Hearing.KIND_NOT_CHOSEN));
     }
 
     @Test
     void namesTheQuietnessThatKeptTheReplyToATypedMessageSilent() throws Exception {
-        prompt(TYPED_TURN, QUESTION);
+        primary.prompt(TYPED_TURN, QUESTION);
         home.changePresence().quiet();
 
-        stop(TYPED_TURN, ANSWER);
+        primary.stop(TYPED_TURN, ANSWER);
 
-        assertThat(speech.heard()).isEmpty();
+        assertThat(speech.spoken()).isEmpty();
         assertThat(home.replyHearings().lastToWhatTheCaptainTyped()).hasValueSatisfying(reply -> assertThat(reply.hearing()).isEqualTo(Hearing.CAPTAIN_QUIET));
-    }
-
-    private void prompt(String promptId, String text) throws IOException {
-        controller.hook("user-prompt-submit", new JsonMapper().readTree(payload(promptId, "prompt", text)), new Caller.Primary(SESSION), null, null, null,
-                new MockHttpServletRequest("POST", "/api/hooks/user-prompt-submit"));
-    }
-
-    private void stop(String promptId, String reply) throws Exception {
-        home.listenForWakesIn(SESSION);
-        stopWithoutWaiting(promptId, reply);
-        home.replyHearings().nextKept();
-    }
-
-    private ResponseEntity<String> stopWithoutWaiting(String promptId, String reply) throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/hooks/stop");
-        ResponseEntity<String> answered = controller.hook("stop", new JsonMapper().readTree(payload(promptId, "last_assistant_message", reply)),
-                new Caller.Primary(SESSION), null, null, null, request);
-        afterTheAnswer.afterCompletion(request, new MockHttpServletResponse(), controller, null);
-        return answered;
-    }
-
-    private static String payload(String promptId, String field, String text) {
-        JsonMapper json = new JsonMapper();
-        var payload = json.createObjectNode().put("session_id", SESSION.toString()).put(field, text);
-        if (promptId != null) {
-            payload.put("prompt_id", promptId);
-        }
-        return json.writeValueAsString(payload);
     }
 }

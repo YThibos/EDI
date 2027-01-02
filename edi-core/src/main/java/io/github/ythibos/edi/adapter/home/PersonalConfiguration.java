@@ -14,6 +14,7 @@ import java.util.stream.IntStream;
 import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
 import org.springframework.stereotype.Component;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -28,7 +29,7 @@ import io.github.ythibos.edi.domain.speech.SpeechChange;
 import io.github.ythibos.edi.domain.speech.SpeechSetting;
 import io.github.ythibos.edi.domain.speech.SpeechSettings;
 import io.github.ythibos.edi.domain.speech.SpeechVoice;
-import io.github.ythibos.edi.domain.speech.SpokenTurns;
+import io.github.ythibos.edi.domain.speech.SpokenKinds;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -77,7 +78,7 @@ public class PersonalConfiguration {
     public SpeechSettings speech() {
         SpeechSection speech = document().speech();
         try {
-            return new SpeechSettings(Boolean.TRUE.equals(speech.enabled()), spokenTurnsOf(speech.speaks()), deliveryOf(speech));
+            return new SpeechSettings(Boolean.TRUE.equals(speech.enabled()), spokenKindsOf(speech.speaks()), deliveryOf(speech));
         } catch (IllegalArgumentException invalid) {
             throw new InvalidConfiguration(file, invalid.getMessage());
         }
@@ -116,8 +117,8 @@ public class PersonalConfiguration {
         return written == null ? absent : Duration.parse(written.strip());
     }
 
-    private static SpokenTurns spokenTurnsOf(String written) {
-        return written == null ? SpokenTurns.UNNAMED : SpokenTurns.named(written.strip());
+    private static SpokenKinds spokenKindsOf(List<String> written) {
+        return written == null ? SpokenKinds.UNNAMED : SpokenKinds.named(written);
     }
 
     private static Delivery deliveryOf(SpeechSection speech) {
@@ -272,8 +273,8 @@ public class PersonalConfiguration {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record SpeechSection(Boolean enabled, String speaks, String voice, Double speed, Double melody, Double pitch, Double effect, String character,
-            Integer longestSpoken) {
+    record SpeechSection(Boolean enabled, @JsonFormat(with = JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY) List<String> speaks, String voice,
+            Double speed, Double melody, Double pitch, Double effect, String character, Integer longestSpoken) {
     }
 
     private record SectionChange(String name, Optional<ObjectNode> section, Predicate<String> holdsTheSection) {

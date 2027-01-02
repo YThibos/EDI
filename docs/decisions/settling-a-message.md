@@ -76,6 +76,8 @@ When the personal configuration cannot be read, the presence moves to present si
 | One that ran when the message arrived and that it joined | Afresh from the message as a typed turn, with no stop held and no answer kept |
 | A later one | Left as it is |
 
+A message that settles as a scheduled task's raises the turn it started or joined to a follow-up, and takes nothing else from it ([speaking-finished-replies](speaking-finished-replies.md)).
+
 ### The notes and the reading
 
 The notes a typed message draws ([sparks](sparks.md)) and the stop of a reading ([speaking-finished-replies](speaking-finished-replies.md)) are owed once the message settles (`captain_message.notes_owed`) and claimed once, by the first hook of the primary itself that can give them.

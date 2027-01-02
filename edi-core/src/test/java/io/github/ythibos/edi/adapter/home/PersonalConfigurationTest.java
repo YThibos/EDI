@@ -27,13 +27,14 @@ import io.github.ythibos.edi.domain.personality.Personality;
 import io.github.ythibos.edi.domain.personality.PersonalityOverride;
 import io.github.ythibos.edi.domain.personality.Preset;
 import io.github.ythibos.edi.domain.personality.Scale;
+import io.github.ythibos.edi.domain.primary.TurnKind;
 import io.github.ythibos.edi.domain.speech.Delivery;
 import io.github.ythibos.edi.domain.speech.EffectCharacter;
 import io.github.ythibos.edi.domain.speech.LongestSpoken;
 import io.github.ythibos.edi.domain.speech.SpeechChange;
 import io.github.ythibos.edi.domain.speech.SpeechSettings;
 import io.github.ythibos.edi.domain.speech.SpeechVoice;
-import io.github.ythibos.edi.domain.speech.SpokenTurns;
+import io.github.ythibos.edi.domain.speech.SpokenKinds;
 import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.testing.ExampleHome;
 
@@ -109,12 +110,37 @@ class PersonalConfigurationTest {
     }
 
     @Test
-    void speaksTheRepliesToWhatTheCaptainTypedUnlessEveryTurnIsChosen() throws IOException {
-        assertThat(configurationOf("speech:\n  enabled: true\n").speech().spoken()).isEqualTo(SpokenTurns.TYPED_TURNS);
-        assertThat(configurationOf("speech:\n  speaks: every-turn\n").speech().spoken()).isEqualTo(SpokenTurns.EVERY_TURN);
-        assertThatThrownBy(() -> configurationOf("speech:\n  speaks: some-turns\n").speech())
-                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("speech.speaks holds \"some-turns\", which is not a choice of the turns"
-                        + " spoken: typed-turns or every-turn.");
+    void speaksTheRepliesToWhatTheCaptainTypedUnlessOtherKindsAreChosen() throws IOException {
+        assertThat(configurationOf("speech:\n  enabled: true\n").speech().spoken()).isEqualTo(SpokenKinds.TYPED_ALONE);
+        assertThat(configurationOf("speech:\n  speaks: [typed, worker-needs-you]\n").speech().spoken())
+                .isEqualTo(new SpokenKinds(Set.of(TurnKind.TYPED, TurnKind.WORKER_NEEDS_YOU)));
+        assertThat(configurationOf("speech:\n  speaks: upkeep\n").speech().spoken()).isEqualTo(new SpokenKinds(Set.of(TurnKind.UPKEEP)));
+    }
+
+    @Test
+    void readsTheTwoChoicesOfTurnsAsTheTypedKindAloneAndAsEveryKind() throws IOException {
+        assertThat(configurationOf("speech:\n  speaks: typed-turns\n").speech().spoken()).isEqualTo(SpokenKinds.TYPED_ALONE);
+        assertThat(configurationOf("speech:\n  speaks: every-turn\n").speech().spoken()).isEqualTo(SpokenKinds.EVERY_KIND);
+    }
+
+    @Test
+    void refusesAKindOfReplyThereIsNotAndAListThatNamesNone() throws IOException {
+        assertThatThrownBy(() -> configurationOf("speech:\n  speaks: [typed, some-news]\n").speech())
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("speech.speaks holds \"some-news\", which is no kind of reply; the kinds are"
+                        + " typed, worker-needs-you, worker-done, other-news, follow-up, upkeep.");
+        assertThatThrownBy(() -> configurationOf("speech:\n  speaks: []\n").speech())
+                .isInstanceOf(InvalidConfiguration.class).hasMessageEndingWith("speech.speaks names no kind of reply; name one or more of typed,"
+                        + " worker-needs-you, worker-done, other-news, follow-up, upkeep, or switch speech off with edi speech off.");
+    }
+
+    @Test
+    void keepsTheKindsChosenWhenAnotherSettingOfSpeechChanges() throws IOException {
+        PersonalConfiguration configuration = configurationOf("speech:\n  enabled: true\n  speaks: [typed, worker-needs-you]\n");
+
+        configuration.changeSpeech(SpeechChange.switchingTo(false));
+
+        assertThat(configuration.speech()).isEqualTo(new SpeechSettings(false, new SpokenKinds(Set.of(TurnKind.TYPED, TurnKind.WORKER_NEEDS_YOU)),
+                Delivery.SETTLED));
     }
 
     @Test
@@ -136,7 +162,7 @@ class PersonalConfigurationTest {
         configuration.changeSpeech(SpeechChange.switchingTo(false));
 
         assertThat(Files.readString(home.resolve("config/personal.yaml"))).isEqualTo(before + "speech:\n  enabled: false\n  speaks: every-turn\n" + after);
-        assertThat(configuration.speech()).isEqualTo(new SpeechSettings(false, SpokenTurns.EVERY_TURN, Delivery.SETTLED));
+        assertThat(configuration.speech()).isEqualTo(new SpeechSettings(false, SpokenKinds.EVERY_KIND, Delivery.SETTLED));
     }
 
     @Test
@@ -179,7 +205,7 @@ class PersonalConfigurationTest {
         assertThat(Files.readString(home.resolve("config/personal.yaml"))).isEqualTo("identity:\n  address: Skipper\nspeech:\n  enabled: true\n"
                 + "  speaks: every-turn\n  pitch: -1.0\n  character: even\n  longestSpoken: 800\n");
         assertThat(configuration.speech())
-                .isEqualTo(new SpeechSettings(true, SpokenTurns.EVERY_TURN, new Delivery(SpeechVoice.BF_EMMA, 0.9, 1.7, -1, 1.5, EffectCharacter.EVEN,
+                .isEqualTo(new SpeechSettings(true, SpokenKinds.EVERY_KIND, new Delivery(SpeechVoice.BF_EMMA, 0.9, 1.7, -1, 1.5, EffectCharacter.EVEN,
                         new LongestSpoken(800))));
     }
 

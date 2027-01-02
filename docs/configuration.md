@@ -136,7 +136,20 @@ A machine on `cpu` needs no `cuda` directory from the bundle.
 
 Speech stays off until `edi speech on` switches it on, and `edi speech off` switches it off again; the core writes the switch as `speech.enabled` in `config/personal.yaml`, so it survives a restart, and a hand edit of the file counts as much as the command.
 While speech is on, the core starts the installed speech program `edi-speech` and ends it when the switch goes off ([speech](decisions/speech.md)).
-It reads aloud the primary's finished reply to what the captain typed, once the reply is on screen and only while the captain is present ([speaking-finished-replies](decisions/speaking-finished-replies.md)).
+It reads aloud the primary's finished replies of the kinds `speech.speaks` lists, once the reply is on screen and only while the captain is present ([speaking-finished-replies](decisions/speaking-finished-replies.md)).
+
+| Kind | What the reply answers |
+|---|---|
+| `typed` | What the captain typed, or a dialog the captain answered |
+| `worker-needs-you` | A worker needs a decision, is blocked or failed |
+| `worker-done` | A worker is done |
+| `other-news` | A decision or board answered, a request merged or closed, a delivery that failed, a message from another instance |
+| `follow-up` | The primary's own background work, subagent or timer finished, or Claude Code continued by itself after a usage limit |
+| `upkeep` | The wake stream ended, or the core noticed something by itself, such as a stale worker |
+
+Without `speech.speaks` only `typed` is read aloud; `typed-turns` means `typed` alone and `every-turn` every kind, and a change of the list holds from the next reply.
+A turn that answers more than one thing has the highest of their kinds in this table.
+Only a message the captain types, or the reply to one, stops a reply being read; a reply of another kind that finishes meanwhile is not read.
 
 How speech sounds is the captain's taste, kept in the same section; a setting left out keeps the settled voice, so a home that sets nothing sounds as the research settled it.
 `edi speech set`, the `/speech` skill and the Speech part of the console's Settings panel write the settings they change, and each holds from the next reply ([speech](decisions/speech.md)).
@@ -145,7 +158,7 @@ How speech sounds is the captain's taste, kept in the same section; a setting le
 # config/personal.yaml
 speech:
   enabled: true
-  speaks: typed-turns   # or every-turn, which reads wake turns too
+  speaks: [typed]       # the kinds of reply read aloud, from the table
   voice: bf_emma        # bf_alice, bf_emma, bf_isabella, bf_lily, bm_daniel, bm_fable, bm_george or bm_lewis
   speed: 0.9            # 0.5 to 2
   melody: 1.7           # how far the pitch moves around each sentence's middle, 0 to 3
@@ -157,7 +170,7 @@ speech:
 
 A value outside its range is refused with words that name the range, by the command and the panel before anything is written, and by the core when it reads a hand edit.
 `edi speech sample` speaks a fixed sample sentence while speech is on, with any settings given after it heard but not kept.
-`edi speech show` says whether speech is on, which replies it reads, whether the last reply to a typed message and the last other reply were handed to speech and why not when they were not, how it sounds, and its state: off, idle, speaking or error with its cause, which the sitrep page shows beside the presence too.
+`edi speech show` says whether speech is on, which kinds of reply it reads aloud and which not, whether the last reply to a typed message and the last other reply, with its kind, were handed to speech and why not when they were not, how it sounds, and its state: off, idle, speaking or error with its cause, which the sitrep page shows beside the presence too.
 
 ## Claude logins
 

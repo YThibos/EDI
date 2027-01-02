@@ -5,22 +5,35 @@ import java.util.Objects;
 
 import io.github.ythibos.edi.domain.reply.Reply;
 
-public record PrimaryTurn(PromptId promptId, Instant startedAt, boolean typedByTheCaptain, int stopsBlocked, Reply answer) {
+public record PrimaryTurn(PromptId promptId, Instant startedAt, TurnKind kind, int stopsBlocked, Reply answer) {
 
     public PrimaryTurn {
         Objects.requireNonNull(promptId, "A turn records the prompt id of the prompt that started it, unnamed when Claude Code gave none.");
         Objects.requireNonNull(startedAt, "A turn records when its prompt arrived.");
+        Objects.requireNonNull(kind, "A turn is of the kind of what its reply answers.");
         if (stopsBlocked < 0) {
             throw new IllegalArgumentException("A turn's count of blocked stops is never negative.");
         }
     }
 
-    public static PrimaryTurn startedBy(PromptId promptId, boolean typedByTheCaptain, Instant at) {
-        return new PrimaryTurn(promptId, at, typedByTheCaptain, 0, null);
+    public static PrimaryTurn startedBy(PromptId promptId, TurnKind kind, Instant at) {
+        return new PrimaryTurn(promptId, at, kind, 0, null);
+    }
+
+    public PrimaryTurn joinedBy(TurnKind joining) {
+        return joining.isMorePressingThan(kind) ? new PrimaryTurn(promptId, startedAt, joining, stopsBlocked, null) : this;
+    }
+
+    public PrimaryTurn raisedTo(TurnKind known) {
+        return new PrimaryTurn(promptId, startedAt, kind.orTheMorePressing(known), stopsBlocked, answer);
     }
 
     public PrimaryTurn countedAsTypedAt(Instant at) {
-        return startedAt.equals(at) ? new PrimaryTurn(promptId, startedAt, true, stopsBlocked, answer) : startedBy(promptId, true, at);
+        return startedAt.equals(at) ? raisedTo(TurnKind.TYPED) : startedBy(promptId, TurnKind.TYPED, at);
+    }
+
+    public boolean isTypedByTheCaptain() {
+        return kind == TurnKind.TYPED;
     }
 
     public boolean startedAfter(Instant at) {
@@ -40,7 +53,7 @@ public record PrimaryTurn(PromptId promptId, Instant startedAt, boolean typedByT
     }
 
     public PrimaryTurn stopHeld(TurnEnd hold, Reply reply) {
-        return new PrimaryTurn(promptId, startedAt, typedByTheCaptain, stopsBlocked + 1, keepsAsItsAnswer(hold) ? reply : answer);
+        return new PrimaryTurn(promptId, startedAt, kind, stopsBlocked + 1, keepsAsItsAnswer(hold) ? reply : answer);
     }
 
     public Reply answerEndedBy(Reply last) {

@@ -16,11 +16,11 @@ public class ReplyHearings {
     private volatile HeardReply lastOther;
     private volatile Instant lastHandedToSpeechAt = Instant.MIN;
 
-    public void keep(HeardReply reply, boolean toWhatTheCaptainTyped) {
+    public void keep(HeardReply reply) {
         if (reply.hearing().isHandedToSpeech()) {
             lastHandedToSpeechAt = reply.at();
         }
-        if (toWhatTheCaptainTyped) {
+        if (reply.answersTheCaptain()) {
             lastToWhatTheCaptainTyped = reply;
         } else {
             lastOther = reply;

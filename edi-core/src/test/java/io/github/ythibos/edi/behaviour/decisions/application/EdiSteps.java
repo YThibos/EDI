@@ -45,7 +45,7 @@ public class EdiSteps {
 
     @When("EDI is updated")
     public void ediIsUpdated() throws IOException {
-        edi.startsOnTheStoreOf(earlier);
+        edi.startsOnTheStoreIn(earlier.home());
     }
 
     @When("EDI restarts")
