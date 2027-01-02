@@ -21,6 +21,7 @@ final class Setbacks {
         return switch (event.type()) {
             case "StatusReported" -> event.payload().path("text").asString("");
             case "WorkerDied", "LostInOutage" -> event.payload().path("cause").asString("");
+            case "WorkerAskedToTrust" -> "Claude Code asks whether to trust " + event.payload().path("directory").asString("");
             case "CleanupRefused" -> String.join("; ", event.payload().path("findings").valueStream().map(finding -> finding.asString("")).toList());
             default -> event.payload().path("because").asString("");
         };

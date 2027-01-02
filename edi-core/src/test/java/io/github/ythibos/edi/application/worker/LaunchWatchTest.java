@@ -1,10 +1,13 @@
 package io.github.ythibos.edi.application.worker;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -62,6 +65,28 @@ class LaunchWatchTest {
         assertThat(home.wakes().unacknowledged()).extracting(QueuedWake::wake)
                 .containsExactly(new Wake(WakeKind.ASKED_TO_TRUST, asked.id().task(), asked.id(), "/srv/edi-work/tasks/fit-lamp", null));
         assertThat(healthOf(home, asked)).isInstanceOf(WorkerHealth.LaunchFailed.class);
+    }
+
+    @Test
+    void raisesEachDirectoryALaunchIsAskedToTrustOnceAlsoAfterTheLaunchWasRecordedAsFailed() throws IOException {
+        TestHome home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
+        Worker asked = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
+        home.clock().advance(Duration.ofMinutes(2));
+        home.noticeMissedLaunches().notice();
+        Instant failedAt = home.clock().now();
+
+        for (String question : List.of("/srv/edi-work/copies/harness/fit-lamp", "/srv/edi-work/tasks/fit-lamp")) {
+            home.runtime().askingToTrust(question);
+            home.clock().advance(Duration.ofSeconds(30));
+            home.noticeMissedLaunches().notice();
+            home.noticeMissedLaunches().notice();
+        }
+
+        assertThat(home.wakes().unacknowledged()).extracting(queued -> queued.wake().kind(), queued -> queued.wake().detail()).containsExactly(
+                tuple(WakeKind.LAUNCH_FAILED, "idle-prompt"),
+                tuple(WakeKind.ASKED_TO_TRUST, "/srv/edi-work/copies/harness/fit-lamp"),
+                tuple(WakeKind.ASKED_TO_TRUST, "/srv/edi-work/tasks/fit-lamp"));
+        assertThat(healthOf(home, asked)).isEqualTo(new WorkerHealth.LaunchFailed(failedAt));
     }
 
     @Test

@@ -130,7 +130,7 @@ public record Worker(
 
     public Worker launchFailed(Instant at) {
         return new Worker(id, session, category, route, window, launch, activity, activitySince, startedAt, briefedAt, lastPromptAt,
-                transcript, endedAt, stopRequestedAt, at, retiredAt, lastStatus, doneCheck, limitPark, contextFullSince, errorStop);
+                transcript, endedAt, stopRequestedAt, Objects.requireNonNullElse(launchFailedAt, at), retiredAt, lastStatus, doneCheck, limitPark, contextFullSince, errorStop);
     }
 
     public Worker retired(Instant at) {
@@ -188,11 +188,11 @@ public record Worker(
     }
 
     public boolean awaitsItsFirstHook() {
-        return hasSentNoHook() && launchFailedAt == null && !isRetired();
+        return hasSentNoHook() && !isRetired();
     }
 
     public boolean missedItsLaunch(Instant now, Duration patience) {
-        return awaitsItsFirstHook() && !now.isBefore(launchedAt().plus(patience));
+        return awaitsItsFirstHook() && launchFailedAt == null && !now.isBefore(launchedAt().plus(patience));
     }
 
     public boolean failedItsLaunch() {

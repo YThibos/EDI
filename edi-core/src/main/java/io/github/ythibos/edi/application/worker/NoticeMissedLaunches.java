@@ -48,7 +48,7 @@ public class NoticeMissedLaunches {
         Optional<PaneReading> pane = paneOf(worker);
         Optional<String> directoryToTrust = pane.flatMap(PaneReading::directoryToTrust);
         if (directoryToTrust.isPresent()) {
-            return recordedFailed(worker, new WorkerAskedToTrust(worker.id().task(), worker.id(), directoryToTrust.get()));
+            return askedToTrust(worker, directoryToTrust.get());
         }
         if (worker.missedItsLaunch(clock.now(), PATIENCE)) {
             return recordedFailed(worker, new WorkerLaunchFailed(worker.id().task(), worker.id(), pane.map(PaneReading::state).orElse(PaneState.UNKNOWN)));
@@ -58,6 +58,18 @@ public class NoticeMissedLaunches {
 
     private Optional<PaneReading> paneOf(Worker worker) {
         return runtime.isRunning(worker.window()) ? Optional.of(runtime.peek(worker.window())) : Optional.empty();
+    }
+
+    private Optional<Worker> askedToTrust(Worker worker, String directory) {
+        boolean alreadyRaised = transaction.execute(_ -> isRaised(worker, directory));
+        return alreadyRaised ? Optional.empty() : recordedFailed(worker, new WorkerAskedToTrust(worker.id().task(), worker.id(), directory));
+    }
+
+    private boolean isRaised(Worker worker, String directory) {
+        return events.ofTask(worker.id().task()).stream()
+                .filter(event -> event.type().equals(WorkerAskedToTrust.class.getSimpleName()))
+                .filter(event -> worker.id().toString().equals(event.text("worker")))
+                .anyMatch(event -> directory.equals(event.text("directory")));
     }
 
     private Optional<Worker> recordedFailed(Worker read, DomainEvent why) {
