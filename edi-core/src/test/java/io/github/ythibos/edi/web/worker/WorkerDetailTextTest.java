@@ -92,6 +92,15 @@ class WorkerDetailTextTest {
     }
 
     @Test
+    void showsAFailedLaunchOnlyUntilTheWorkerSendsItsFirstHook() {
+        Worker failed = launched().launchFailed(AT.plusSeconds(30));
+        Worker startedAfterAll = failed.promptSubmitted(AT.plusSeconds(60));
+
+        assertThat(text.text(new WorkerDetail(failed, List.of(), null))).contains("State: launch failed at 2026-10-15 09:30 UTC.\n");
+        assertThat(text.text(new WorkerDetail(startedAfterAll, List.of(), null))).contains("State: busy since 2026-10-15 09:31 UTC.\n");
+    }
+
+    @Test
     void showsAFinishedWorkersDoneAndItsCheck() {
         Worker finished = launched().promptSubmitted(AT.plusSeconds(60))
                 .reported(new StatusReport(StatusState.DONE, null, null, "The lamp is fitted."), AT.plusSeconds(120))

@@ -54,7 +54,7 @@ public class WorkerDetailText implements TextPresenter<WorkerDetail> {
         if (worker.stopRequestedAt() != null) {
             return "stop requested at " + moments.minute(worker.stopRequestedAt());
         }
-        if (worker.launchFailedAt() != null) {
+        if (worker.failedItsLaunch()) {
             return "launch failed at " + moments.minute(worker.launchFailedAt());
         }
         if (worker.endedAt() != null) {
