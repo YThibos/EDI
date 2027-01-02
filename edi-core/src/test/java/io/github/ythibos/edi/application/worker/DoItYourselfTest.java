@@ -21,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.store.WakeStore.QueuedWake;
+import io.github.ythibos.edi.application.decision.GivenAnswer;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.dispatch.DispatchRequest;
 import io.github.ythibos.edi.application.primary.TakeTaskItself.TakenTask;
@@ -30,6 +31,8 @@ import io.github.ythibos.edi.domain.authority.AnsweredQuestion;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.authority.Citation;
+import io.github.ythibos.edi.domain.decision.AnswerChannel;
+import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
@@ -346,6 +349,11 @@ class DoItYourselfTest {
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.DELIVERED);
         assertThat(home.decisions().everyOneOfTask(LAMP)).singleElement()
                 .satisfies(decision -> assertThat(decision.card().context()).contains("the bulb is broken"));
+
+        home.answerDecision().answer(new TaskReference.ById(LAMP), new GivenAnswer("A", new OptionKey('A'), "", AnswerChannel.CHAT), Actor.PRIMARY);
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(primaryTaskChangingWakes()).extracting(Wake::detail).containsExactly("the captain did not accept it with acceptance criteria not met");
     }
 
     @Test

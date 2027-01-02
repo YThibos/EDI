@@ -367,8 +367,11 @@ class ConfirmationText implements TextPresenter<Confirmation> {
 
     private static String settlementOf(SteerWorker.Steered steered) {
         StatusKey resolved = steered.message().resolves();
-        return resolved == null
+        if (resolved != null) {
+            return " The answer resolves " + resolved + ", the question its worker waits on. ";
+        }
+        return steered.worker().openQuestion().isPresent()
                 ? " The answer goes to its worker without resolving the question it asked after the decision was raised; that question stays open. "
-                : " The answer resolves " + resolved + ", the question its worker waits on. ";
+                : " The answer sends the delivery back to its worker, and the task is changing until its next done. ";
     }
 }

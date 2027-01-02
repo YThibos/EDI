@@ -121,9 +121,10 @@ public class SteerWorker {
     }
 
     private Optional<StoredSteer> carriedToTheDeliverySentBack(Decision answered, Actor actor) {
-        if (!CriteriaNotMet.sendsItsTaskBack(answered) || !handovers.changed(answered.task(), ChangeCause.CRITERIA_NOT_MET, actor, clock.now())) {
+        if (!CriteriaNotMet.sendsItsTaskBack(answered) || !tasks.get(answered.task()).stage().isMergeable()) {
             return Optional.empty();
         }
+        handovers.changed(answered.task(), ChangeCause.CRITERIA_NOT_MET, actor, clock.now());
         return storedForItsWorker(answered.task(), ChangeCause.CRITERIA_NOT_MET.sentence(), doneAgainWithTheCriteriaAfter(answered), actor);
     }
 

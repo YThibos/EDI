@@ -252,6 +252,41 @@ class AccountOfTheCriteriaTest {
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
     }
 
+    @Test
+    void asksAgainAfterAnAnswerInTheCaptainsOwnWordsWhenTheNextDoneStillDoesNotMeetThem() throws IOException {
+        reportTheLampWithItsDimmerNotMet();
+        answer(null, "Use the spare dimmer from the shed.");
+        home.workerInbox().acknowledge(worker.id(), 1);
+
+        assertThat(report()).isNull();
+        home.retireFinishedWork().retire();
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.DELIVERED);
+        assertThat(home.decisions().everyOneOfTask(LAMP)).hasSize(2).last().satisfies(decision -> assertThat(decision.isOpen()).isTrue());
+    }
+
+    @Test
+    void handsTheAnswerToAWorkerWhoseTaskIsAlreadyChangingForAnotherReason() throws IOException {
+        reportTheLampWithItsDimmerNotMet();
+        home.steerWorker().steer(new TaskReference.ById(LAMP), "Polish the lamp.", null, Actor.PRIMARY);
+
+        answer('A');
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(home.inbox().allOf(LAMP)).hasSize(2).last().satisfies(message -> assertThat(message.body()).contains("Chosen: option A, Have them met"));
+    }
+
+    @Test
+    void leavesATaskWhoseRequestIsMergedAsItStandsWhateverTheAnswer() throws IOException {
+        reportTheLampWithItsDimmerNotMet();
+        home.putAt(LAMP, TaskStage.MERGED);
+
+        answer('A');
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.MERGED);
+        assertThat(home.inbox().allOf(LAMP)).isEmpty();
+    }
+
     private void reportTheLampWithItsDimmerNotMet() throws IOException {
         home.forge().holdsTheIssueKeyed(KEY, NUMBERED);
         worker = WorkerFixtures.dispatched(home, WorkerFixtures.queuedShip(LAMP.value(), "harness", KEY.toString(), DeliveryMode.REPORT));

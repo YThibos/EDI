@@ -64,8 +64,16 @@ A task that takes over from a dropped one is no such follow-up, so the earliest 
 An issue the forge cannot show at that moment holds the done like every other forge call of its claims, while a brief is written without the section and the refusal then says what is missing.
 A criterion reported as not met never refuses the done: as the done is accepted, `AskAboutCriteriaNotMet` raises one decision on the task in the core's name, with each such criterion, its reason marked as the worker's words ([worker-words](worker-words.md)), and the choice to have them met, to accept the delivery without them, or to accept it and queue them as an item of their own (`CriteriaNotMet`).
 The open question holds its task like any other, so a `report` delivery is retired only once it is answered.
-An answer that accepts the delivery leaves it as it stands, and any other, to have the criteria met or in the captain's own words, goes to the worker as a message and makes the task changing again (`CriteriaNotMet.sendsItsTaskBack`, [task-lifecycle](task-lifecycle.md)), so no delivery is retired with them unmet against his word; once the request is merged the stage stays, and a follow-up task meets them.
-A later done with the same account raises nothing twice, except after the captain chose to have them met; a changed account raises the question anew, and one that reports every criterion met says so in the question that is still open.
+What an answer does follows from whether it accepts the delivery (`CriteriaNotMet.sendsItsTaskBack`), and only an option of the card accepts it, so words of his own that mean one are recorded with that option:
+
+| The answer | The task delivered or ready | The task already changing | Its request merged | A later done that reports the same criteria not met |
+|---|---|---|---|---|
+| to have them met, or words without an option | its worker gets the answer, and the task is changing again ([task-lifecycle](task-lifecycle.md)) | its worker gets the answer | nothing is sent, and a follow-up task meets them | is asked again |
+| to accept the delivery, without them or with an item of their own | stays as it is | stays as it is | stays as it is | is not asked again |
+| closed as overtaken by another decision | stays as it is | stays as it is | stays as it is | is not asked again |
+
+For a task of the primary's own the primary is woken instead of a worker.
+A later done with the same account raises nothing twice, except as the table says; a changed account raises the question anew, and one that reports every criterion met says so in the question that is still open.
 A scout's done claims only its findings: the task directory holds `report.md`, or the done is refused naming that path.
 A refused done names every gap in one sentence, is recorded as `DeliveryRefused`, and leaves the worker's status as it was.
 These claims are checked when the done is reported, and for a mechanical task the mechanical check then gates the delivery ([mechanical-tasks](mechanical-tasks.md)).

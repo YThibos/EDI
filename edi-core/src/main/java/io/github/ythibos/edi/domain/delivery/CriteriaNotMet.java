@@ -34,15 +34,11 @@ public record CriteriaNotMet(TaskId task, AccountedCriteria accounted) {
         if (accounted.notMet().isEmpty()) {
             return asked.stream().anyMatch(decision -> decision.isOpen() && !isTheQuestionOf(decision));
         }
-        return asked.isEmpty() || !isTheQuestionOf(asked.getLast()) || choseToHaveThemMet(asked.getLast());
+        return asked.isEmpty() || !isTheQuestionOf(asked.getLast()) || wasSentBackBy(asked.getLast());
     }
 
     public DecisionCard card() {
         return new DecisionCard(titleFor(task), context(), options(), recommendation());
-    }
-
-    private static boolean acceptsTheDelivery(Decision answered) {
-        return answered.answer().choosesAnOption() && ACCEPTING.contains(answered.answer().option());
     }
 
     private static boolean isAboutCriteriaNotMet(Decision decision) {
@@ -53,12 +49,16 @@ public record CriteriaNotMet(TaskId task, AccountedCriteria accounted) {
         return "Accept the delivery of " + task + " with acceptance criteria not met?";
     }
 
+    private static boolean acceptsTheDelivery(Decision answered) {
+        return answered.answer().choosesAnOption() && ACCEPTING.contains(answered.answer().option());
+    }
+
     private boolean isTheQuestionOf(Decision decision) {
         return decision.card().context().equals(card().context());
     }
 
-    private static boolean choseToHaveThemMet(Decision decision) {
-        return decision.answer() != null && MEET_THEM.equals(decision.answer().option());
+    private static boolean wasSentBackBy(Decision asked) {
+        return !asked.isOpen() && sendsItsTaskBack(asked);
     }
 
     private String context() {
