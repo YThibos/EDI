@@ -49,7 +49,8 @@ The order of a plan's work is stored once, beside the tasks it orders, so nobody
 A slice can wait for a merge rather than a cleanup, which lets the next slice start as soon as the work it builds on is in the base branch.
 One list of waits, read the same way by dispatch, the backlog and the reports, means a wait cannot be honoured in one place and ignored in another.
 Entering the whole plan in one call and one transaction leaves either every slice queued with its wait or nothing at all.
-The captain chose Q9 A: the core dispatches the next slice once its wait is met and the plan has room, so a plan costs one go instead of one captain prompt and one primary turn per slice, and its order no longer depends on the primary remembering it.
+The captain chose Q9 A: the core dispatches the next slice once its wait is met and the plan has room, so a plan costs one go instead of a go per slice, and its order no longer depends on the primary remembering it.
+Reading the item of a slice stays the primary's, since the go settles the plan and not what each item leaves open, and the readings can be done together when the plan is entered.
 
 ## Alternatives rejected
 
