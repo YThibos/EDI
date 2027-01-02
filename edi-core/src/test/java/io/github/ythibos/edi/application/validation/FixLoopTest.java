@@ -100,6 +100,31 @@ class FixLoopTest {
     }
 
     @Test
+    void tellsTheReviewerThatARepairWithoutItsFailingTestOrAReasonThatHoldsOrNamingNoOtherPlaceIsAFinding() throws IOException {
+        committed("lamp.txt", "upside down\n", "HRN-3 Fit the lamp");
+        validatedAndReviewed(UPSIDE_DOWN);
+        committed("lamp.txt", "right way up\n", "HRN-3 Turn the lamp the right way up");
+        home.answerFindings().answer(LAMP, StageName.REVIEW, List.of(1), FindingAnswer.fixed(), byTheWorker());
+
+        String brief = reviewBriefOnceLaunched(validate());
+
+        assertThat(brief.lines()).contains("A repair without a test that fails without it is a finding, unless its commit message says why no test"
+                + " can show it and that reason holds, and so is a repair whose commit message names no other place that holds the same rule where one"
+                + " exists.");
+    }
+
+    @Test
+    void acceptsAFixWhoseCommitHoldsNoTestAndNamesNoOtherPlace() throws IOException {
+        committed("lamp.txt", "upside down\n", "HRN-3 Fit the lamp");
+        Validation reviewed = validatedAndReviewed(UPSIDE_DOWN);
+        committed("lamp.txt", "right way up\n", "HRN-3 Turn the lamp the right way up");
+
+        home.answerFindings().answer(LAMP, StageName.REVIEW, List.of(1), FindingAnswer.fixed(), byTheWorker());
+
+        assertThat(home.validations().get(reviewed.id()).review().findings()).extracting(Finding::answer).containsExactly(FindingAnswer.fixed());
+    }
+
+    @Test
     void refusesADismissalWithoutAReasonAFixWithoutACommitOnTopAndAValidationBeforeEveryFixIsAnswered() throws IOException {
         committed("lamp.txt", "upside down\n", "HRN-3 Fit the lamp");
         Validation reviewed = validatedAndReviewed(UPSIDE_DOWN);
