@@ -40,6 +40,10 @@ alter table dispatch add column override_names_a_model integer not null default 
 alter table dispatch add column deferred_launch_reason text;
 
 update dispatch
+set deferred_launch_reason = 'a worker place on its project came free'
+where deferred_at is not null;
+
+update dispatch
 set override_names_a_model = 0
 where exists (select 1 from plan_slice
               where plan_slice.task_id = dispatch.task_id

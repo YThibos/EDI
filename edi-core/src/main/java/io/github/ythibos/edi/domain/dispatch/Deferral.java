@@ -9,7 +9,7 @@ public record Deferral(Instant at, String launchReason) {
 
     public Deferral {
         Objects.requireNonNull(at, "A deferral records when it began.");
-        launchReason = Objects.requireNonNullElse(launchReason, A_PLACE_CAME_FREE);
+        Objects.requireNonNull(launchReason, "A deferral records why its later launch happens.");
     }
 
     public static Deferral untilAPlaceComesFree(Instant at) {

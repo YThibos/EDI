@@ -114,8 +114,12 @@ public class RecoverFromOutage {
         Dispatch dispatch = dispatches.of(task.id()).orElseThrow();
         Route now = routes.chosenFor(task, dispatch).route();
         Route changed = new Route(change.model() == null ? now.model() : change.model(), change.effort() == null ? now.effort() : change.effort());
-        boolean namesAModel = change.model() != null || dispatch.isHeldToAModelByTheCaptain();
-        return new CaptainOverride(changed, "the captain's answer to number " + number + " on the outage hold list", namesAModel);
+        return new CaptainOverride(changed, "the captain's answer to number " + number + " on the outage hold list",
+                leavesTheTaskHeldToAModel(change, dispatch));
+    }
+
+    private static boolean leavesTheTaskHeldToAModel(RouteChange change, Dispatch dispatch) {
+        return change.model() != null || dispatch.isHeldToAModelByTheCaptain();
     }
 
     private static LaunchKind launchKindOf(RecoveryAction action) {

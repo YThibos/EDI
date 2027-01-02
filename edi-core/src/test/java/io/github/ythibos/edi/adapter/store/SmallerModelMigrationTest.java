@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 import io.github.ythibos.edi.domain.authority.Authorisation;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
+import io.github.ythibos.edi.domain.dispatch.Deferral;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.NoticeKind;
 import io.github.ythibos.edi.domain.worker.WorkerId;
@@ -49,6 +50,8 @@ class SmallerModelMigrationTest {
 
         assertThat(new DispatchStore(jdbc).of(LAMP).orElseThrow().captainsOverride().namesAModel()).isFalse();
         assertThat(new DispatchStore(jdbc).of(new TaskId("fit-horn")).orElseThrow().captainsOverride().namesAModel()).isTrue();
+        assertThat(new DispatchStore(jdbc).deferred()).singleElement()
+                .satisfies(dispatch -> assertThat(dispatch.deferral()).isEqualTo(Deferral.untilAPlaceComesFree(BEFORE)));
         assertThat(words.onTheTask(LAMP)).extracting(Authorisation::verbatim, Authorisation::act).containsExactly(
                 tuple("Run the lamp at xhigh.", CaptainWordAct.EFFORT_ABOVE_HIGH),
                 tuple("Sonnet will do for the lamp.", CaptainWordAct.SMALLER_MODEL));
@@ -79,6 +82,7 @@ class SmallerModelMigrationTest {
         jdbc.sql("insert into plan_slice (plan_key, number, task_id, category) values ('HRN-40', 1, 'fit-lamp', 'bugfix')").update();
         storeAnOverriddenDispatch(jdbc, "fit-lamp", "the effort word for the plan HRN-40");
         storeAnOverriddenDispatch(jdbc, "fit-horn", "the captain asked");
+        jdbc.sql("update dispatch set deferred_at = :at where task_id = 'fit-horn'").param("at", at).update();
         jdbc.sql("insert into worker_notice (worker_id, kind, since, noticed_at) values ('fit-lamp#1', 'stale', :at, :at)").param("at", at).update();
     }
 
