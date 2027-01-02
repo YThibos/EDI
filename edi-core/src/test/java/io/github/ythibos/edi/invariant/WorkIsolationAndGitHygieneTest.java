@@ -70,6 +70,7 @@ import io.github.ythibos.edi.testing.RecordingProjectBuild;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.TestProcesses;
 import io.github.ythibos.edi.testing.WorkerFixtures;
+import io.github.ythibos.edi.testing.WorkersService;
 import java.util.OptionalInt;
 import java.util.Optional;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -84,6 +85,7 @@ class WorkIsolationAndGitHygieneTest {
             new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, "github.com", "example-owner/harness"), 1);
 
     private static final String WORKER_USER = "edi-worker";
+    private static final Path WINDOWS_POWERSHELL = Path.of("/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe");
     private static final ClaudeSessionStatus STATUS_OF_A_SESSION =
             new ClaudeSessionStatus(Optional.empty(), Optional.empty(), OptionalInt.empty(), new SessionTokens(0, 0, 0), Optional.empty(), Optional.empty());
 
@@ -185,6 +187,34 @@ class WorkIsolationAndGitHygieneTest {
             assertThat(everythingIn(home.workersRoot().objectsOf(new ProjectName("harness")).resolve("objects"))).isNotEmpty()
                     .allSatisfy(path -> assertThat(Files.getPosixFilePermissions(path)).as(path.toString())
                             .contains(PosixFilePermission.GROUP_READ).doesNotContain(PosixFilePermission.GROUP_WRITE, PosixFilePermission.OTHERS_WRITE));
+        }
+
+        @Test
+        @DisplayName("AT-07f the workers' service hides the interop sockets, every mounted Windows drive, every other home and the shared /tmp")
+        void theWorkersServiceIsConfined() throws IOException {
+            assertThat(WorkersService.confinement()).containsExactlyInAnyOrder("InaccessiblePaths=-/run/WSL -/usr/lib/wsl/drivers", "TemporaryFileSystem=/mnt:ro",
+                    "BindReadOnlyPaths=-/mnt/wsl/resolv.conf", "ProtectHome=tmpfs", "BindPaths=/home/" + WORKER_USER, "PrivateTmp=yes", "NoNewPrivileges=yes");
+        }
+
+        @Test
+        @DisplayName("AT-07g on WSL a command confined as the workers' service starts no Windows program, reads no Windows file and no owner's home, and still resolves names")
+        @Tag("adapter")
+        void theWorkersServiceReachesNoWindowsProgramAndNoWindowsFile() throws IOException, InterruptedException {
+            assumeTrue(Files.isExecutable(WINDOWS_POWERSHELL), "this machine is not WSL with its Windows drive at /mnt/c");
+            assumeTrue(AnotherUser.named(WORKER_USER).isPresent(), "this machine has no worker user " + WORKER_USER + "; ops/install.sh sets it up");
+            assumeTrue(WorkersService.canBeTriedHere(), "this user has no systemd of its own to start a confined command with");
+            String startWindows = WINDOWS_POWERSHELL + " -NoProfile -Command exit";
+            String startAWindowsProgramBroughtAlong = "cat > /tmp/brought.exe && chmod +x /tmp/brought.exe && /tmp/brought.exe -NoProfile -Command exit";
+            String ownersHome = System.getProperty("user.home");
+
+            assertThat(WorkersService.unconfined(startWindows)).as("Windows answers outside the service").isTrue();
+            assertThat(WorkersService.confined("test -d /home/" + WORKER_USER)).as("the worker's own home").isTrue();
+            assertThat(WorkersService.confined("cat /etc/resolv.conf")).as("the name servers").isTrue();
+            assertThat(WorkersService.confined(startWindows)).as("PowerShell").isFalse();
+            assertThat(WorkersService.confined(startAWindowsProgramBroughtAlong, WINDOWS_POWERSHELL)).as("a Windows program the worker brought along").isFalse();
+            for (String hidden : List.of("/mnt/c", "/mnt/wslg", "/run/WSL", "/usr/lib/wsl/drivers", ownersHome)) {
+                assertThat(WorkersService.confined("ls " + hidden)).as(hidden).isFalse();
+            }
         }
 
         @Test
