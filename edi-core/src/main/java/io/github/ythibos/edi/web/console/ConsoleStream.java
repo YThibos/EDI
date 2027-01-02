@@ -19,6 +19,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import io.github.ythibos.edi.adapter.store.EventRecorded;
 import io.github.ythibos.edi.adapter.speech.SpeechChanged;
 import io.github.ythibos.edi.adapter.store.PresenceChanged;
+import io.github.ythibos.edi.application.visor.VisorChanged;
 
 @RestController
 class ConsoleStream implements AutoCloseable {
@@ -28,6 +29,7 @@ class ConsoleStream implements AutoCloseable {
     private static final String FLEET_CHANGED = "fleet";
     private static final String PRESENCE_CHANGED = "presence";
     private static final String SPEECH_CHANGED = "speech";
+    private static final String VISOR_CHANGED = "visor";
 
     private final Set<SseEmitter> listening = ConcurrentHashMap.newKeySet();
     private final ExecutorService senders = Executors.newVirtualThreadPerTaskExecutor();
@@ -56,6 +58,11 @@ class ConsoleStream implements AutoCloseable {
     @EventListener
     public void speechChanged(SpeechChanged changed) {
         listening.forEach(emitter -> senders.submit(() -> announce(emitter, SPEECH_CHANGED)));
+    }
+
+    @EventListener
+    public void visorChanged(VisorChanged changed) {
+        listening.forEach(emitter -> senders.submit(() -> announce(emitter, VISOR_CHANGED)));
     }
 
     @EventListener(ContextClosedEvent.class)
