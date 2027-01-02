@@ -40,7 +40,8 @@ A shadow validation in the store is listed in `edi validation status` by its num
 
 Each validation first checks that the head holds its target branch, and when it does not, tells the worker once per move of the target to merge it with a merge commit, never a rebase ([validation-fix-loop](decisions/validation-fix-loop.md)).
 The worker fixes each finding with a commit on top and answers it, or dismisses it with a reason the next review round reads; a finding raised again after its dismissal goes to the captain.
-A repair starts with the test that fails without it, and its commit message names the other places that hold the same rule and whether each was changed or checked; the reviewer raises a repair without that test, or one that names no other place where one exists, and no answer is refused for it.
+A repair starts with the test that fails without it, or its commit message says why no test can show it, and that message names the other places that hold the same rule and whether each was changed or checked.
+The reviewer raises a repair with neither that test nor a reason that holds, and one that names no other place where one exists; no answer is refused for it.
 The next round reviews only what changed since the last reviewed head, or only the resolution of a merge of the target, while Verify runs in full.
 On a `draft-review` ship of a project with a forge, a validation of record whose other stages passed then pushes the validated head on the project's bound account and opens or updates the draft, with a title and description EDI composes from the task's acceptance criteria, the Verify evidence and the worker's delivery note ([validation-publish](decisions/validation-publish.md)).
 The next publication keeps a title, a release label or a draft state that a person changed on the forge, and always replaces the description ([validation-publish](decisions/validation-publish.md)).

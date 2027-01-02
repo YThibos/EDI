@@ -15,7 +15,7 @@ public record FindingsMessage(Validation validation, StageName stage) {
         lines.add(opening());
         lines.add("Fix each fix finding with a commit on top, never by rewriting history, then answer it with edi validation answer " + stage.word()
                 + " --fixed and its numbers.");
-        lines.add("A repair starts with the test that fails without it.");
+        lines.add("A repair starts with the test that fails without it, or its commit message says why no test can show it.");
         lines.add("Name in the repair's commit message the other places that hold the same rule, and for each whether you changed or checked it.");
         lines.add("A fix finding you judge wrong you may dismiss with edi validation answer " + stage.word() + " --dismiss and its numbers, and"
                 + " --why with your reason: the next review round reads it, and a finding it raises again goes to the captain.");

@@ -16,8 +16,9 @@ class FindingsMessageTest {
 
     @ParameterizedTest
     @EnumSource(names = {"REVIEW", "VERIFY"})
-    void saysThatARepairStartsWithTheTestThatFailsWithoutIt(StageName stage) {
-        assertThat(messageOfAFindingRaisedBy(stage).lines()).contains("A repair starts with the test that fails without it.");
+    void saysThatARepairStartsWithTheTestThatFailsWithoutItOrSaysWhyNoTestCanShowIt(StageName stage) {
+        assertThat(messageOfAFindingRaisedBy(stage).lines())
+                .contains("A repair starts with the test that fails without it, or its commit message says why no test can show it.");
     }
 
     @ParameterizedTest
