@@ -146,11 +146,11 @@ class WakeRuleTest {
         WrittenStep look = new WrittenStep(StepKind.LOOK, "looks", "See the lamp from the quay.", List.of());
         WrittenStep check = new WrittenStep(StepKind.CHECK, "`lamp status` -> it burns", List.of());
 
-        assertThat(WakeRule.wakeFor(new StepsAfterLandingListed(TASK, List.of(look, check, check), List.of()), Actor.CORE)).contains(new Wake(
+        assertThat(WakeRule.wakeFor(new StepsAfterLandingListed(TASK, List.of(look, check, check), List.of(), List.of()), Actor.CORE)).contains(new Wake(
                 WakeKind.CHECKS_TO_RUN, TASK, null, "step:" + TASK + ":2 the worker's words: \"`lamp status` -> it burns\", step:" + TASK
                         + ":3 the worker's words: \"`lamp status` -> it burns\"", null));
-        assertThat(WakeRule.wakeFor(new StepsAfterLandingListed(TASK, List.of(look), List.of()), Actor.CORE)).isEmpty();
-        assertThat(WakeRule.wakeFor(new StepsAfterLandingListed(TASK, List.of(check), List.of()), Actor.PRIMARY)).isEmpty();
+        assertThat(WakeRule.wakeFor(new StepsAfterLandingListed(TASK, List.of(look), List.of(), List.of()), Actor.CORE)).isEmpty();
+        assertThat(WakeRule.wakeFor(new StepsAfterLandingListed(TASK, List.of(check), List.of(), List.of()), Actor.PRIMARY)).isEmpty();
     }
 
     @Test

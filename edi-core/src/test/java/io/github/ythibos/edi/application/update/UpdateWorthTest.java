@@ -197,7 +197,7 @@ class UpdateWorthTest {
         install(lantern);
 
         assertThat(home.stepsAfterLanding().openForTheCaptainOf(HANG_BELL)).isEmpty();
-        assertThat(home.stepsAfterLanding().openLooksOfItsTicketBeside(RING_BELL)).extracting(StepAfterLanding::task)
+        assertThat(home.stepsAfterLanding().openStopsBeside(RING_BELL)).extracting(StepAfterLanding::task)
                 .containsExactly(HANG_BELL);
     }
 
@@ -370,7 +370,7 @@ class UpdateWorthTest {
     }
 
     private void listed(TaskId task, WrittenStep... steps) {
-        home.events().record(new StepsAfterLandingListed(task, List.of(steps), List.of()), Actor.PRIMARY, TestHome.START);
+        home.events().record(new StepsAfterLandingListed(task, List.of(steps), List.of(), List.of()), Actor.PRIMARY, TestHome.START);
     }
 
     private static WrittenStep step(StepKind kind, String reason, String text) {

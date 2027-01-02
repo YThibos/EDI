@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.testing.DeliveryNotes;
 
 class AsksOfTheCaptainTest {
@@ -22,45 +21,41 @@ class AsksOfTheCaptainTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "\n## Proven before the merge\n", "\n## Proven before the merge\n\nNothing.\n"})
     void refusesALookInANoteThatListsNothingProven(String proven) {
-        assertThat(gapsOf(looks(1) + proven, 0, THREE)).singleElement().asString()
+        assertThat(gapsOf(looks(1) + proven, THREE)).singleElement().asString()
                 .startsWith("the note asks for the captain's eyes and lists nothing under `## Proven before the merge`, so list there what you proved");
     }
 
     @Test
     void asksForNoProofWhereNothingNeedsTheCaptainsEyes() {
-        assertThat(gapsOf("## After the merge\n\nNothing.\n", 5, THREE)).isEmpty();
-        assertThat(gapsOf(words(2), 5, THREE)).isEmpty();
+        assertThat(gapsOf("## After the merge\n\nNothing.\n", THREE)).isEmpty();
+        assertThat(gapsOf(words(2), THREE)).isEmpty();
     }
 
     @Test
-    void countsTheOpenLooksOfTheOtherSlicesInTheWalkThroughOfTheTicket() {
-        assertThat(gapsOf(looks(2) + PROVEN, 1, THREE)).isEmpty();
-        assertThat(gapsOf(looks(2) + PROVEN, 2, THREE)).containsExactly("the ticket's walk-through would hold 4 looks, 2 of them open from its other slices"
-                + " (`step:hang-lamp:1`, `step:hang-lamp:2`), and it holds 3 at most, so join the looks at one screen into one step and prove before the done"
-                + " what a test can answer; when each of them still needs the captain's eyes, ask with `edi status needs-decision` for a higher"
-                + " `walkThrough.mostStops`");
+    void refusesAWalkThroughOfMoreLooksThanItHolds() {
+        assertThat(gapsOf(looks(3) + PROVEN, THREE)).isEmpty();
+        assertThat(gapsOf(looks(4) + PROVEN, THREE)).containsExactly("the ticket's walk-through would hold 4 looks, and it holds 3 at most, so join the looks"
+                + " at one screen into one step and prove before the done what a test can answer; when each of them still needs the captain's eyes, ask with"
+                + " `edi status needs-decision` for a higher `walkThrough.mostStops`");
     }
 
     @Test
     void holdsTenLooksUnlessAnotherLimitIsSet() {
-        assertThat(gapsOf(looks(10) + PROVEN, 0, WalkThroughLimit.STANDARD)).isEmpty();
-        assertThat(gapsOf(looks(11) + PROVEN, 0, WalkThroughLimit.STANDARD)).singleElement().asString()
+        assertThat(gapsOf(looks(10) + PROVEN, WalkThroughLimit.STANDARD)).isEmpty();
+        assertThat(gapsOf(looks(11) + PROVEN, WalkThroughLimit.STANDARD)).singleElement().asString()
                 .startsWith("the ticket's walk-through would hold 11 looks, and it holds 10 at most");
-        assertThat(gapsOf(looks(11) + PROVEN, 0, new WalkThroughLimit(11))).isEmpty();
+        assertThat(gapsOf(looks(11) + PROVEN, new WalkThroughLimit(11))).isEmpty();
         assertThatThrownBy(() -> new WalkThroughLimit(0)).hasMessage("walkThrough.mostStops is 0, while a ticket's walk-through holds one stop or more.");
     }
 
     @Test
     void refusesAThirdAskForTheCaptainsWord() {
-        assertThat(gapsOf(words(3), 0, THREE)).singleElement().asString()
+        assertThat(gapsOf(words(3), THREE)).singleElement().asString()
                 .startsWith("the note asks for the captain's word 3 times, and a merge asks for it 2 times at most, so join into one step");
     }
 
-    private static List<String> gapsOf(String note, int openBeside, WalkThroughLimit limit) {
-        List<StepAfterLanding> open = IntStream.rangeClosed(1, openBeside)
-                .mapToObj(number -> new StepAfterLanding(new TaskId("hang-lamp"), number, new WrittenStep(StepKind.LOOK, "looks", "See the lamp.", List.of())))
-                .toList();
-        return new AsksOfTheCaptain(DeliveryNotes.read(note), open, limit).gaps();
+    private static List<String> gapsOf(String note, WalkThroughLimit limit) {
+        return new AsksOfTheCaptain(DeliveryNotes.read(note), limit).gaps();
     }
 
     private static String looks(int count) {

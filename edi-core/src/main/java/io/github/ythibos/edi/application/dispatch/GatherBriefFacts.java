@@ -46,7 +46,8 @@ public class GatherBriefFacts {
     public BriefFacts factsFor(Task task, ProjectEntry project, Dispatch dispatch, ChosenRoute route, WorkerId worker) {
         return new BriefFacts(task, worker, project, dispatch, route, baseOf(task, project), workersRoot.copyOf(project.project().name(), task.id()),
                 workersRoot.taskDirectory(task.id()), runtime.socket(), craftRulesFor(project), research.planFor(task.id()).orElse(null),
-                machine.time().requireWorkedLine(), steps.openBeside(task.id()), machine.walkThroughLimit());
+                machine.time().requireWorkedLine(), steps.openBesideTheWalkThroughOf(task.id()), steps.openStopsBeside(task.id()),
+                machine.walkThroughLimit());
     }
 
     private static BaseBranch baseOf(Task task, ProjectEntry project) {

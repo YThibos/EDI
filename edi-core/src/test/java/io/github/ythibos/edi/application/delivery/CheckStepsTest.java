@@ -51,7 +51,7 @@ class CheckStepsTest {
         home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queuedShip("hang-bell", "harness", "HRN-4")));
         home.events().record(new StepsAfterLandingListed(LAMP, List.of(new WrittenStep(StepKind.DO, "Read the gateway's health.", List.of()),
-                new WrittenStep(StepKind.TEST, "Look at the lamp from the quay.", List.of())), List.of()), Actor.CORE, home.clock().now());
+                new WrittenStep(StepKind.TEST, "Look at the lamp from the quay.", List.of())), List.of(), List.of()), Actor.CORE, home.clock().now());
     }
 
     @Test

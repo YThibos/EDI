@@ -52,7 +52,7 @@ class SliceCompletionTest {
     @Test
     void keepsASliceIncompleteWhileACheckOfThePrimaryIsOpen() {
         WrittenStep check = new WrittenStep(StepKind.CHECK, "`lamp status` -> it burns", List.of());
-        RecordedStepEvent listed = new RecordedStepEvent(atMinute(5), new StepsAfterLandingListed(LAMP, List.of(check), List.of()));
+        RecordedStepEvent listed = new RecordedStepEvent(atMinute(5), new StepsAfterLandingListed(LAMP, List.of(check), List.of(), List.of()));
 
         assertThat(lampWith(listed).stoodBefore(atMinute(90))).isFalse();
         assertThat(lampWith(listed, checked(30, 1)).stoodBefore(atMinute(31))).isTrue();
@@ -91,7 +91,7 @@ class SliceCompletionTest {
 
     private static RecordedStepEvent listed(int minute) {
         return new RecordedStepEvent(atMinute(minute),
-                new StepsAfterLandingListed(LAMP, List.of(test("Look at the lamp."), todo("Tell the crew.")), List.of()));
+                new StepsAfterLandingListed(LAMP, List.of(test("Look at the lamp."), todo("Tell the crew.")), List.of(), List.of()));
     }
 
     private static RecordedStepEvent ticked(int minute, int step) {

@@ -42,7 +42,7 @@ class CallControllerTest {
     void listTheStepsOfAMergedTask() throws IOException {
         home = TestHome.in(directory).registering("projects:\n  - name: harness\n    validation: edi\n    base: main\n");
         home.storing(List.of(WorkerFixtures.queued("fit-lamp", TaskKind.SHIP, "harness", null)));
-        home.events().record(new StepsAfterLandingListed(LAMP, List.of(WrittenStep.unmarked("Run the script."), WrittenStep.unmarked("Restart the gateway.")), List.of()), Actor.CORE, home.clock().now());
+        home.events().record(new StepsAfterLandingListed(LAMP, List.of(WrittenStep.unmarked("Run the script."), WrittenStep.unmarked("Restart the gateway.")), List.of(), List.of()), Actor.CORE, home.clock().now());
         controller = new CallController(home.tickACall(), home.captainsWord());
     }
 

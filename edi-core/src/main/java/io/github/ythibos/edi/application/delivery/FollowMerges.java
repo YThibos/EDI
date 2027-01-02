@@ -72,6 +72,7 @@ public class FollowMerges {
     private final FollowUpDecision followUp;
     private final RequestTextWatch requestTexts;
     private final PushStory stories;
+    private final ListStepsOnceMerged listing;
     private final StepsAfterLanding steps;
     private final Clock clock;
     private final TransactionTemplate transaction;
@@ -79,7 +80,7 @@ public class FollowMerges {
     public FollowMerges(TaskStore tasks, DeliveryStore deliveries, EventLog events, ProjectRegistry registry, WorkerContext context, Forges forges,
             DeliveryRecords records, CloneRefreshes refreshes, CleanUpTask cleanUp, LandedWorkCheck landedWork, TaskStages stages,
             RequestStages requestStages, SteerWorker steering, BaseMoves baseMoves, FollowUpDecision followUp, RequestTextWatch requestTexts, PushStory stories,
-            StepsAfterLanding steps, Clock clock, TransactionTemplate transaction) {
+            ListStepsOnceMerged listing, StepsAfterLanding steps, Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.deliveries = deliveries;
         this.events = events;
@@ -97,6 +98,7 @@ public class FollowMerges {
         this.followUp = followUp;
         this.requestTexts = requestTexts;
         this.stories = stories;
+        this.listing = listing;
         this.steps = steps;
         this.clock = clock;
         this.transaction = transaction;
@@ -253,7 +255,7 @@ public class FollowMerges {
         Instant now = clock.now();
         Delivery merged = records.observed(delivery, view, now);
         events.record(new DraftMerged(delivery.task(), view.address(), view.landedCommit()), actor, now);
-        steps.listOnceMerged(delivery.task(), view.address(), actor, now);
+        listing.listStepsOf(delivery.task(), view.address(), actor, now);
         Task task = movedToMerged(delivery.task(), view, merge, actor, now);
         refreshes.awaitTheMergeOf(task, view, now);
         return merged;
@@ -294,7 +296,7 @@ public class FollowMerges {
     }
 
     private MergedWork mergedWork(TaskId task, Delivery delivery, CleanUp cleanUp) {
-        return new MergedWork(task, delivery, cleanUp, stories.outcomeOf(task), steps.openForTheCaptainOf(task),
+        return new MergedWork(task, delivery, cleanUp, stories.outcomeOf(task), steps.onTheCaptainsListOf(task),
                 steps.openForThePrimaryOf(task), steps.ticketWaitingOnTheCaptainWith(task));
     }
 

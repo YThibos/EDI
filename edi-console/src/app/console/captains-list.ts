@@ -14,7 +14,7 @@ import { StepAfterLanding, TaskLinks, WaitingBoard } from './sitrep';
 import { waitedSince } from './waited';
 import { WAITS_ON_A_WORKER, WAITS_ON_YOU, WaitsOnLabel } from './waits-on';
 import { StepsBox } from './steps-box';
-import { doneOf, kindsOf, sliceNamesOf, stepsTicked, stillToBeMergedIn } from './steps-box-words';
+import { actOf, doneOf, kindsOf, sliceNamesOf, slicesMergedIn, stepsTicked, stillToBeMergedIn, walkThroughWaits } from './steps-box-words';
 import { BoxOfSteps, openStepsOf } from './waiting';
 
 @Component({
@@ -45,11 +45,14 @@ export class CaptainsList {
   protected readonly hasATick = hasATick;
   protected readonly isQuiet = isQuiet;
   protected readonly projectsOf = projectsOf;
+  protected readonly actOf = actOf;
   protected readonly kindsOf = kindsOf;
   protected readonly doneOf = doneOf;
   protected readonly sliceNamesOf = sliceNamesOf;
+  protected readonly slicesMergedIn = slicesMergedIn;
   protected readonly stillToBeMergedIn = stillToBeMergedIn;
   protected readonly stepsTicked = stepsTicked;
+  protected readonly walkThroughWaits = walkThroughWaits;
 
   protected toggle(entry: ListEntry): void {
     this.expanded.set(this.expanded() === entry.key ? null : entry.key);

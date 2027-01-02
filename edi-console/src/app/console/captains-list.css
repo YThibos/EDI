@@ -147,6 +147,10 @@
   font-weight: 600;
 }
 
+.sr-entry__walk {
+  margin-top: 6px;
+}
+
 .sr-entry__link {
   display: block;
   margin-top: 4px;

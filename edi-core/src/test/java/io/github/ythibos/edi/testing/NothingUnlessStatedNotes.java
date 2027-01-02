@@ -23,7 +23,7 @@ final class NothingUnlessStatedNotes extends DeliveryNotesQuery {
         DeliveryNote written = super.noteOf(task);
         DeliveryNote steps = written.statesTheStepsAfterLanding() ? written : NOTHING_AFTER_THE_MERGE;
         return new DeliveryNote(steps.stepsAfterLanding(), steps.goodToKnow(), steps.provenBeforeLanding(), steps.landingOrder(), steps.hasTheSectionAfterLanding(),
-                steps.linesOutsideTheStepsFormat(), steps.headingAnchors(), steps.anchorOfTheSteps(), additionsOf(written));
+                steps.linesOutsideTheStepsFormat(), steps.headingAnchors(), steps.anchorOfTheSteps(), additionsOf(written), steps.stopsLeftOut());
     }
 
     private static AdditionsStatement additionsOf(DeliveryNote written) {

@@ -201,6 +201,29 @@ a {
   box-shadow: none;
 }
 
+.sr-btn-small {
+  padding: 4px 10px;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--text);
+  background: var(--panel-sunk);
+  border: 1px solid var(--line-bright);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+
+.sr-btn-small:hover,
+.sr-btn-small:focus-visible {
+  color: var(--ion);
+  border-color: var(--ion-line);
+  outline: none;
+}
+
+.sr-btn-small:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 .sr-tick {
   appearance: none;
   flex: none;

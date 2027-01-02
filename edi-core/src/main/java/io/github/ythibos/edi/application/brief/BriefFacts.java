@@ -30,6 +30,7 @@ public record BriefFacts(
         String plan,
         boolean asksForTheTimeWorked,
         List<StepAfterLanding> openStepsBeside,
+        List<StepAfterLanding> openStops,
         WalkThroughLimit walkThrough) {
 
     public BriefFacts {
@@ -44,6 +45,7 @@ public record BriefFacts(
             throw new IllegalArgumentException(project.project().name() + " follows the craft rules, so its brief carries their text.");
         }
         openStepsBeside = List.copyOf(openStepsBeside);
+        openStops = List.copyOf(openStops);
     }
 
     public WorkersCopy copy() {
@@ -73,6 +75,6 @@ public record BriefFacts(
     BriefFacts asCountedForItsLength() {
         Task unnoted = new Task(task.id(), task.intake(), task.stage(), "", task.holds(), task.created(), task.closed());
         return new BriefFacts(unnoted, worker, project, dispatch, route, base, worktree, taskDirectory, ediSocket, craftRules, null, asksForTheTimeWorked,
-                List.of(), walkThrough);
+                List.of(), List.of(), walkThrough);
     }
 }

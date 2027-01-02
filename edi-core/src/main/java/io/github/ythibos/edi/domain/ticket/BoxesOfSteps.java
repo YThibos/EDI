@@ -15,8 +15,8 @@ public record BoxesOfSteps(List<StepsOfALanding> deliveries, List<StepsOfATicket
     public static BoxesOfSteps of(List<StepsOfALanding> landings, List<Ticket> tickets) {
         List<StepsOfATicket> gathered = ticketsOfSeveralSlices(landings, tickets);
         return new BoxesOfSteps(deliveriesOutside(gathered, landings),
-                gathered.stream().filter(StepsOfATicket::waitsOnTheCaptain).toList(),
-                gathered.stream().filter(StepsOfATicket::waitsOnASlice).toList());
+                gathered.stream().map(StepsOfATicket::onTheList).filter(StepsOfATicket::waitsOnTheCaptain).toList(),
+                gathered.stream().filter(StepsOfATicket::waitsOnASlice).map(StepsOfATicket::quietly).toList());
     }
 
     private static List<StepsOfATicket> ticketsOfSeveralSlices(List<StepsOfALanding> landings, List<Ticket> tickets) {

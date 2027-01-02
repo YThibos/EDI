@@ -2,14 +2,19 @@ import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, input, output } from '@angular/core';
 
 import { LinkChips } from './link-chips';
-import { MergedDelivery, StepAfterLanding, TaskLinks, Ticket } from './sitrep';
+import { MergedDelivery, Proof, StepAfterLanding, TaskLinks, Ticket } from './sitrep';
 import { StepEvidence } from './step-evidence';
 import { StepText } from './step-text';
-import { StepGroup, kindWordOf, sliceNameOf, stepGroupsOf } from './steps-box-words';
+import { StepGroup, holdsAStop, kindWordOf, sliceNameOf, stepGroupsOf } from './steps-box-words';
 
 interface NotesOfASlice {
   slice: string | null;
   notes: string[];
+}
+
+interface ProofOfASlice {
+  slice: string | null;
+  proof: Proof;
 }
 
 @Component({
@@ -38,6 +43,15 @@ export class StepsBox {
     return notes.filter((ofASlice) => ofASlice.notes.length > 0);
   });
   protected readonly noteCount = computed(() => this.notes().reduce((count, ofASlice) => count + ofASlice.notes.length, 0));
+
+  protected readonly proven = computed<ProofOfASlice[]>(() => {
+    const ticket = this.ticket();
+    const delivery = this.delivery();
+    if (ticket) {
+      return holdsAStop(ticket) ? ticket.slices.flatMap((slice) => slice.proven.map((proof) => ({ slice: slice.name, proof }))) : [];
+    }
+    return delivery && holdsAStop(delivery) ? delivery.proven.map((proof) => ({ slice: null, proof })) : [];
+  });
 
   protected isTickingOff(step: StepAfterLanding): boolean {
     const ticking = this.ticking();

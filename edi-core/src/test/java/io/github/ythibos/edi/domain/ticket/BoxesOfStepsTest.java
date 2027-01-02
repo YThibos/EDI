@@ -6,6 +6,7 @@ import static io.github.ythibos.edi.domain.ticket.TicketFixtures.atMinute;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.completedAtMinutes;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.keyedAndCompletedAtMinutes;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.landing;
+import static io.github.ythibos.edi.domain.ticket.TicketFixtures.look;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.merged;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.task;
 import static io.github.ythibos.edi.domain.ticket.TicketFixtures.test;
@@ -39,7 +40,7 @@ class BoxesOfStepsTest {
 
     @Test
     void gathersSevenMergedSlicesInTwoProjectsIntoOneTicketBoxWithTheTestsOfTheFeatureBeforeItsToDos() {
-        List<Task> slices = sevenMergedSlicesAndOneAtWork();
+        List<Task> slices = sevenMergedSlicesAndOneQueued();
         List<StepsOfALanding> landings = landingsOfTheSevenSlices();
 
         BoxesOfSteps boxes = BoxesOfSteps.of(landings, Tickets.gather(slices, List.of(), NOTHING_COMPLETE, NO_EVERGREEN));
@@ -101,6 +102,31 @@ class BoxesOfStepsTest {
         assertThat(again.quietTickets()).isEmpty();
         assertThat(again.tickets()).singleElement().satisfies(ticket -> assertThat(ticket.open()).extracting(StepAfterLanding::call)
                 .extracting(Object::toString).containsExactly("step:hang-bell:1"));
+    }
+
+    @Test
+    void keepsTheStopsOfATicketQuietWhileASliceIsAtWorkAndLeavesWhatNeedsTheCaptainsWordOnTheList() {
+        List<Task> slices = List.of(merged("fit-lamp", "HRB-47", "harbour", 1), working("hang-bell", "HRB-47", "harbour", 2));
+        List<StepsOfALanding> landings = List.of(landing("fit-lamp", Set.of(2), look("See the lamp from the quay."), look("See the lamp by day."),
+                new WrittenStep(StepKind.WORD, "server", "Restart the gateway on the test server.", List.of())));
+
+        BoxesOfSteps boxes = BoxesOfSteps.of(landings, Tickets.gather(slices, List.of(), NOTHING_COMPLETE, NO_EVERGREEN));
+
+        assertThat(boxes.tickets()).singleElement().satisfies(ticket -> assertThat(callsOf(ticket)).containsExactly("step:fit-lamp:3"));
+        assertThat(boxes.quietTickets()).singleElement().satisfies(quiet -> assertThat(callsOf(quiet)).containsExactly("step:fit-lamp:1", "step:fit-lamp:2"));
+    }
+
+    @Test
+    void bringsTheStopsOntoTheListAsOneEntryOnceNoSliceIsAtWorkAlsoWithASliceThatHasNotStarted() {
+        List<Task> slices = List.of(merged("fit-lamp", "HRB-47", "harbour", 1), merged("hang-bell", "HRB-47", "harbour", 2),
+                task("ring-bell", TaskKind.SHIP, "HRB-47", "harbour", TaskStage.QUEUED, 3));
+        List<StepsOfALanding> landings = List.of(landing("fit-lamp", Set.of(), look("See the lamp from the quay.")),
+                landing("hang-bell", Set.of(), look("See the bell from the quay.")));
+
+        BoxesOfSteps boxes = BoxesOfSteps.of(landings, Tickets.gather(slices, List.of(), NOTHING_COMPLETE, NO_EVERGREEN));
+
+        assertThat(boxes.tickets()).singleElement().satisfies(ticket -> assertThat(callsOf(ticket)).containsExactly("step:fit-lamp:1", "step:hang-bell:1"));
+        assertThat(boxes.quietTickets()).isEmpty();
     }
 
     @Test
@@ -171,7 +197,7 @@ class BoxesOfStepsTest {
         List<Task> slices = List.of(merged("fit-lamp", "HRB-40", "harbour", 1), working("hang-bell", "HRB-40", "harbour", 2));
         StepCheck passed = StepCheck.reported("lamp --test", "it burns", "passed", atMinute(3));
         StepsOfALanding listed = landing("fit-lamp", Set.of(), todo("Read the lamp's health."));
-        StepsOfALanding checked = new StepsOfALanding(listed.task(), listed.steps(), Map.of(1, new TickedOnACheck(passed)), List.of());
+        StepsOfALanding checked = new StepsOfALanding(listed.task(), listed.steps(), Map.of(1, new TickedOnACheck(passed)), List.of(), List.of());
 
         BoxesOfSteps boxes = BoxesOfSteps.of(List.of(checked), Tickets.gather(slices, List.of(), NOTHING_COMPLETE, NO_EVERGREEN));
 
@@ -194,10 +220,14 @@ class BoxesOfStepsTest {
         assertThat(ticked.quietTickets()).isEmpty();
     }
 
-    private static List<Task> sevenMergedSlicesAndOneAtWork() {
+    private static List<String> callsOf(StepsOfATicket ticket) {
+        return ticket.inOrderOfKind().stream().map(step -> step.call().toString()).toList();
+    }
+
+    private static List<Task> sevenMergedSlicesAndOneQueued() {
         List<Task> slices = new ArrayList<>(IntStream.range(0, SEVEN_SLICES.length)
                 .mapToObj(index -> merged(SEVEN_SLICES[index], "HRB-36", SEVEN_SLICES[index].endsWith("quay") ? "quay" : "pier", index)).toList());
-        slices.add(working("j7-pier", "HRB-36", "pier", SEVEN_SLICES.length));
+        slices.add(task("j7-pier", TaskKind.SHIP, "HRB-36", "pier", TaskStage.QUEUED, SEVEN_SLICES.length));
         return slices;
     }
 
