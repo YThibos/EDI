@@ -47,6 +47,8 @@ public final class BriefFixtures {
     private static final String NATIVE_BUILD = "./mvnw -B -Pnative,quick-build verify";
     private static final RegisteredForge FORGE = new RegisteredForge(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"),
             "example-owner");
+    private static final RegisteredForge GITLAB = new RegisteredForge(ForgeRepository.registered(ForgeKind.GITLAB, "gitlab.example.org", "example-owner/harness"),
+            "example-owner");
 
     private BriefFixtures() {
     }
@@ -121,6 +123,14 @@ public final class BriefFixtures {
                 false, List.of(), List.of(), WalkThroughLimit.STANDARD);
     }
 
+    public static BriefFacts shipOnGitLab() {
+        Task task = Task.queued(TASK, intake(TaskKind.SHIP), "Fit the lamp in the hall.", TestHome.START);
+        ProjectEntry harness = project(new Project(new ProjectName("harness"), new ProjectKey("HRN")), DeliveryMode.DRAFT_REVIEW, AiScaffolding.COMMITTED,
+                null, true, null, GITLAB);
+        return new BriefFacts(task, WorkerId.first(TASK), harness, dispatch(CategoryId.IMPLEMENTATION, ""), ROUTE, new BaseBranch("main"), worktree(),
+                taskDirectory(), "edi", WorkerFixtures.CRAFT_RULES, null, false, List.of(), List.of(), WalkThroughLimit.STANDARD);
+    }
+
     public static BriefFacts shipOnEdiItself() {
         Task task = Task.queued(TASK, intake(TaskKind.SHIP), "Fit the lamp in the hall.", TestHome.START);
         ProjectEntry edi = project(new Project(ProjectName.EDI, new ProjectKey("EDI")), DeliveryMode.DRAFT_REVIEW, AiScaffolding.COMMITTED, null, true);
@@ -152,8 +162,13 @@ public final class BriefFixtures {
 
     private static ProjectEntry project(Project project, DeliveryMode delivery, AiScaffolding aiScaffolding, String nativeBuild, boolean ciRuns,
             ReleaseLabels releaseLabels) {
+        return project(project, delivery, aiScaffolding, nativeBuild, ciRuns, releaseLabels, FORGE);
+    }
+
+    private static ProjectEntry project(Project project, DeliveryMode delivery, AiScaffolding aiScaffolding, String nativeBuild, boolean ciRuns,
+            ReleaseLabels releaseLabels, RegisteredForge forge) {
         return new ProjectEntry(project, TrackerKind.EDI, HOME.resolve("projects/harness"),
-                Path.of("/checkouts/harness"), new BaseBranch("main"), null, FORGE, delivery, EnumSet.allOf(BranchKind.class), true, aiScaffolding, null,
+                Path.of("/checkouts/harness"), new BaseBranch("main"), null, forge, delivery, EnumSet.allOf(BranchKind.class), true, aiScaffolding, null,
                 "./mvnw -B verify", nativeBuild, null, true, ciRuns, false, releaseLabels, false,
                 List.of(ShipBriefRule.DECISION_LOG_ADR, ShipBriefRule.NO_EXPLANATORY_COMMENTS), null, LoginName.DEFAULT, List.of());
     }

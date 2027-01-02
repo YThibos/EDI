@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.browser.WorkersBrowser;
 import io.github.ythibos.edi.adapter.health.CoreMeters;
 import io.github.ythibos.edi.adapter.home.DispatchRulesFile;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
@@ -101,6 +102,7 @@ public class LaunchWorker {
     private final WorkerRuntime runtime;
     private final ProcessTable processes;
     private final MachineBoot boot;
+    private final WorkersBrowser browser;
     private final TaskStages stages;
     private final CoreMeters meters;
     private final Clock clock;
@@ -110,8 +112,8 @@ public class LaunchWorker {
             AdoptionStore adoptions, BoardStore boards, LeaveTheOutageList outageList, EventLog events, ProjectRegistry registry,
             MachineProfile machine, DispatchRulesFile rulesFile, IsolatedCopies copies, WorkerPlaces places, WorkerBriefs briefs,
             WrittenBriefs writtenBriefs, GatherBriefFacts briefFacts, ResumeNotes resumeNotes, Handovers handovers, WorkerTokens tokens,
-            WorkerRuntime runtime, ProcessTable processes, MachineBoot boot, TaskStages stages, CoreMeters meters, Clock clock,
-            TransactionTemplate transaction) {
+            WorkerRuntime runtime, ProcessTable processes, MachineBoot boot, WorkersBrowser browser, TaskStages stages, CoreMeters meters,
+            Clock clock, TransactionTemplate transaction) {
         this.home = home;
         this.workersRoot = workersRoot;
         this.tasks = tasks;
@@ -135,6 +137,7 @@ public class LaunchWorker {
         this.runtime = runtime;
         this.processes = processes;
         this.boot = boot;
+        this.browser = browser;
         this.stages = stages;
         this.meters = meters;
         this.clock = clock;
@@ -333,6 +336,7 @@ public class LaunchWorker {
 
     private Map<String, String> environmentOf(Incarnation incarnation, Path stateDirectory, IssuedToken token) {
         Map<String, String> environment = new HashMap<>(ForgeLogins.readFrom(stateDirectory.resolve(ForgeLogins.NO_LOGINS).toString()));
+        environment.putAll(browser.environmentFor(incarnation.task().id()));
         environment.putAll(Map.of(
                 "EDI_HOME", home.root().toString(),
                 "EDI_ROLE", "worker",

@@ -83,7 +83,8 @@ workers:
 `workers.user` is an account name: a lower-case letter or an underscore, then lower-case letters, digits, underscores and dashes, at most 32 characters.
 `ops/install.sh` creates the user `edi-worker`, the group `edi-work` with the person in it, the directory `/var/lib/edi-work` and the workers' service `ops/edi-workers.service`, in one root step it names before it runs and the person confirms; it repeats nothing on a second run.
 The service needs systemd and a tmux installed system-wide as `/usr/bin/tmux`, version 3.2 or later; where systemd does not run or that tmux is missing or older, the install says so and sets up the user and the group alone.
-It runs the step through `sudo` after a `y` at its prompt, or without a prompt when `EDI_CONFIRM_ROOT_STEPS=yes` is set, and it never asks without a terminal.
+The service starts nothing on the Windows side of a WSL machine, and sees no Windows drive, no home but the worker user's own and no shared `/tmp`.
+The install runs the step through `sudo` after a `y` at its prompt, or without a prompt when `EDI_CONFIRM_ROOT_STEPS=yes` is set, and it never asks without a terminal.
 It keeps no record of a declined step, so every `edi update` asks again until the step is done.
 It does not write the profile; add the entry it prints.
 When it has put the person in the group, log in again and restart the core with `edi down` and `edi up`, so that the person and the core hold the group.
@@ -294,6 +295,7 @@ The publish check refuses outgoing commits that carry any term of a list it chec
 |---|---|---|
 | `EDI_HOME` | `~/.edi` | the EDI home; `edi` refuses the default inside a worker's isolated copy, a validation's working directory and under a test runner |
 | `EDI_PRIMARY_LAUNCH_KEY` | none | the key `edi up` gives the primary session, which the core asks of every change to the fleet and of `edi console` |
+| `EDI_BROWSER` | set by the core in a worker's session | the headless Chrome or Chromium a worker opens pages in, absent where the machine has none ([workers-browser](decisions/workers-browser.md)) |
 | `EDI_CHECKOUT` | `~/EDI` | the EDI repository `helloedi`, `edi up` and `edi update` use |
 | `EDI_CORE` | `edi-core` next to `edi` | the core executable |
 | `EDI_BIN` | `~/.local/bin` | where `ops/install.sh` installs the executables |

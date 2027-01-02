@@ -29,6 +29,13 @@ edi inbox ack 1
 
 The worker's copy is `copies/<project>/<task-id>` in the workers' root ([configuration](configuration.md#the-workers-root)), its brief and report are in `$EDI_HOME/data/tasks/<task-id>/`, and its tmux window is `<task-id>` in session `workers` on `tmux -L edi`.
 
+## Opening a page
+
+A worker looks at a page in the headless browser the core names in its environment: `EDI_BROWSER` holds its path, and `chrome-devtools-axi` uses it as it is, in a session of the worker's own ([workers-browser](decisions/workers-browser.md)).
+EDI takes `google-chrome`, `google-chrome-stable` or `chromium` from the `PATH`, then the newest Chrome that Puppeteer fetched into `~/.cache`, and then the newest that Playwright fetched there.
+`edi health` says so when there is none or it does not start, with the browser's own complaint; on Ubuntu 24.04 the packages `libnspr4`, `libnss3` and `libasound2t64` hold the libraries a fetched Chrome usually misses.
+A ship's brief asks for screenshots in the request when a person can see the change; posting them needs a `gh` or `glab` whose comment command has `--attach`, which gh 2.108.0 and glab 1.141.0 have and gh 2.96.0 and glab 1.106.0 have not.
+
 ## Reporting and steering
 
 Workers report with `edi status` and read `edi inbox`.

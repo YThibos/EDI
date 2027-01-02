@@ -472,7 +472,9 @@ class ShellGuardTest {
         "grep -rn core.token edi-core/src",
         "edi health",
         "gh auth status",
+        "gh auth status --active --hostname github.com",
         "glab auth status",
+        "glab api user --hostname forge.example.org",
         "cat state/core.port",
         "less tracker-keys.yml.example"})
     void letsThroughWhatOnlyMentionsASecret(String command) {

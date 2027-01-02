@@ -37,6 +37,18 @@ A machine whose profile names one gets a report of the user, the group with the 
 The unit runs a tmux server as the worker user on `/run/edi-workers/tmux.sock`, in a runtime directory the group may write.
 It starts `/usr/bin/tmux`, because the worker user cannot reach a tmux that lives in the person's own directories, so the service needs tmux installed system-wide, version 3.2 or later for `-D`.
 The install asks the tmux the unit names for its version, and where systemd is not running or that tmux is missing or older, it says so and leaves the service out.
+The unit also confines every process the service starts, and those processes cannot lift the confinement from within:
+
+- `InaccessiblePaths=` closes `/run/WSL`, which holds the sockets every start of a Windows program goes through, and `/usr/lib/wsl/drivers`, the Windows driver folder WSL shares.
+  It closes `/run/dbus` too, because over the system bus any user may ask systemd-logind for a lingering service manager, which would start that user's own units outside the service and its confinement.
+- `TemporaryFileSystem=/mnt:ro` lays an empty directory over `/mnt`, so no Windows drive is there whatever its letter, nor `/mnt/wsl`, which the machine's distributions share, nor `/mnt/wslg`, which holds the desktop's sockets and a second view of the whole Linux disk, homes included.
+- `BindReadOnlyPaths=` puts back the one file a worker needs from there, `/mnt/wsl/resolv.conf`, to which WSL links `/etc/resolv.conf`.
+- `ProtectHome=tmpfs` empties `/home`, `/root` and `/run/user`, and `BindPaths=` puts back the worker user's own home, which holds its Claude configuration directory.
+- `PrivateTmp=yes` gives the service a `/tmp` and a `/var/tmp` of its own, and `NoNewPrivileges=yes` keeps `sudo` and every other set-user-ID program from raising a worker's rights.
+
+A path that exists only on WSL carries a leading `-`, so the service also starts on a machine without it; WSL makes `/run/WSL` before it starts systemd, so on WSL the path is always there to hide.
+The core runs outside the service and keeps its interop, so its notifications and its calendar reads are untouched ([windows-side](windows-side.md)).
+AT-07f holds the unit to these settings on every machine, and AT-07g tries them with the person's own systemd, not with the installed service, and most of it only on WSL.
 systemd makes `/run/edi-workers` when the service starts and removes it when it stops, so its existence says whether the service runs, also to a core that does not hold the group yet and cannot look inside.
 The install names every root step, with its commands, before it runs any, plans only the steps a check of the machine shows missing, and so runs nothing the second time.
 It runs the confirmed steps in one `sudo` step, never prompts without a terminal, and takes `EDI_CONFIRM_ROOT_STEPS=yes` as the person's confirmation where there is none.
@@ -51,7 +63,9 @@ What the boundary leaves within a worker's reach:
 
 - Every worker runs as the one worker user, so every worker can read every worker's token and every worker's copy.
 - A worker can read and send away the Claude login it runs on; the separate user keeps the person's own login out of reach as far as that login's own permissions exclude other users, and no option keeps a worker's own login from the worker.
-- On WSL2 a plain second user still reaches Windows programs and files through interop until the workers' service hides them.
+- The workers' service closes the Windows side only to what it starts, and until workers launch in it their reach into Windows is the person's own.
+- A Windows drive mounted outside `/mnt`, through the `root` setting of `/etc/wsl.conf`, stays readable to a worker.
+- The confinement holds the processes the service starts, not the worker user: whatever another service starts as that user runs without it, such as a login through an SSH server that accepts a key a worker put in its own home.
 - A worker still reaches the network, every world-readable file on the machine and everything the group `edi-work` may read.
 - A keys file, a Claude login or any other file of the person outside the EDI home stays readable to a worker when its permissions let other users read it.
 - The person is in the group, so anything the person puts in a group-writable directory of the group is open to workers.
@@ -68,6 +82,10 @@ The guard is no longer the boundary, and no record or brief may claim more for i
 The operating system enforces a user's permissions on every file and socket whatever program asks, while a guard reads only the command strings it knows how to read, so a script file, a shell builtin or a clean environment can walk around it.
 The group lets the person and the core share isolated copies with the worker user without opening the person's home.
 Installing the account and the service first, and reporting them, lets each later slice be tested on a machine that has them and skipped with a reason on one that has not.
+Without the confinement, WSL's interop would give a worker under the separate user the person's Windows account, since WSL starts every Windows program as the person signed in to Windows, whichever Linux user asks.
+A worker could run PowerShell, and with it read and change that person's Windows files, browser profiles and mail, and every network share they reach.
+It could also run `wsl.exe --user root`, which opens a root shell in the same Linux machine without a password, and so undo the separate user altogether.
+Hiding the drives alone does not stop this: a Windows program copied to a Linux directory still started with `/mnt` hidden, and failed only once `/run/WSL` was hidden too ([docs/verification/windows.md](../verification/windows.md)).
 One confirmed root step names its commands before it runs them, so the person sees exactly what is done as root and a re-run changes nothing.
 
 ## Alternatives rejected
@@ -78,6 +96,9 @@ One confirmed root step names its commands before it runs them, so the person se
 - Creating the user without a confirmation, or asking for root once per step - the person would not see what runs as root, or would be asked repeatedly.
 - A worker group named in the machine profile - the install and the service unit fix `edi-work`, so another name would be one nothing sets up.
 - Starting whichever tmux the service's `PATH` finds - a tmux on the person's own `PATH` alone would leave a service that is installed, never runs and has the install ask for the same root step at every update.
+- `InaccessiblePaths=` for `/mnt/c` and `/mnt/wsl` - it leaves a second drive and `/mnt/wslg` open, and without `/mnt/wsl/resolv.conf` a worker resolves no host name, while systemd binds nothing back below an inaccessible path.
+- `ProtectHome=yes` - it hides the worker user's own home along with the person's.
+- Switching interop off in `/etc/wsl.conf` - it takes the core's notifications and calendar too.
 - Remembering a declined step - it would add state to keep and a way to take the refusal back, for one question per update.
 - Editing the machine profile from the install - the profile is the person's file, and parsing and rewriting it from a shell script risks changing it wrongly.
 - Reading the machine profile from the install to decide whether to create the user - the install would parse YAML in shell, and a machine that wants the user would have to edit the profile before the install can make it.
@@ -86,6 +107,10 @@ One confirmed root step names its commands before it runs them, so the person se
 
 - Good: a machine can be prepared for the worker user before any launch changes, and `edi health` shows what is still missing.
 - Good: the install repeats nothing, so `edi update` costs a person nothing on a machine that is set up.
+- Good: a worker that brings its own Windows program, or names an interop socket itself, still starts nothing on Windows from within the service.
+- Bad: a worker in the service can use no tool, toolchain or file that lies in the person's home or under `/mnt`, and shares nothing with the core through `/tmp`.
+- Bad: a worker in the service reaches no service on the system bus.
+- Bad: the service holds the `resolv.conf` it started with, so if WSL replaces that file the service needs a restart to see the new one.
 - Bad: a machine without a terminal cannot confirm, so its update skips the step until `EDI_CONFIRM_ROOT_STEPS=yes` is set or the install runs in a terminal.
 - Bad: a person who declines the step is asked again at each update.
 - Bad: the group membership applies at the person's next login, and a running core keeps its old groups, so a person who has just run the install logs in again and restarts the core before the core can reach the worker user's files.
@@ -103,3 +128,4 @@ When workers launch as the worker user and one worker's reach into another's bec
 - 23/12/2026: slice S1 installs the user, the group and the workers' service from `ops/install.sh`, names the user in the machine profile, and reports them in `edi health` (EDI-316).
 - 29/12/2026: slice S2 moved the isolated copies and the task directories out of the EDI home into the workers' root, which the install makes at `/var/lib/edi-work`, and keeps the tracker's keys file from a worker's shell (EDI-317).
 - 02/01/2027: slice S3 has the core push a worker's branch and read the forge for it, and launches every worker without a forge login (EDI-318).
+- 02/01/2027: slice S5 confined the workers' service, so nothing it starts reaches a Windows program, a Windows file or the person's home, after an experiment on WSL2 showed that a second user starts PowerShell through interop and no longer does with `/run/WSL` hidden (EDI-320).

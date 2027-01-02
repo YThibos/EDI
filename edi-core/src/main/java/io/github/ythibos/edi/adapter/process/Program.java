@@ -12,6 +12,7 @@ public enum Program {
     LAVISH("lavish-axi"),
     CMD("cmd.exe"),
     XDG_OPEN("xdg-open"),
+    CHROME("chrome"),
     POWERSHELL("powershell.exe"),
     SPEECH("edi-speech");
 

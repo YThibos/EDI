@@ -1,7 +1,7 @@
 # The GitHub command: the calls EDI makes
 
 Verified on gh 2.96.0 (`gh --version`) on WSL2 Ubuntu 24.04, 16/10/2026, with two accounts logged in to `github.com`.
-Every call was read-only, apart from `gh pr ready`; `gh pr create`, `gh pr edit` and `gh pr ready` are exercised against a recording stand-in in the tests.
+Every call was read-only, apart from `gh pr ready` and `gh pr comment`; `gh pr create`, `gh pr edit` and `gh pr ready` are exercised against a recording stand-in in the tests.
 
 | Call | Result on 2.96.0 |
 |---|---|
@@ -18,5 +18,7 @@ Every call was read-only, apart from `gh pr ready`; `gh pr create`, `gh pr edit`
 | `gh api --method GET --hostname github.com "repos/<owner>/<repo>/pulls/<n>/comments?per_page=100&page=1"` | Verified on gh 2.108.0 on 02/01/2027: prints an array, empty when nobody commented on a line. |
 | `--repo <host>/<owner>/<repo>` | Accepted with the host written out, so the registered host is named on every call. |
 | `GH_TOKEN` in the environment | Used for the call instead of the stored login. |
+| `gh auth status --active --hostname github.com` | Verified on gh 2.108.0 on 02/01/2027: names only the account a call without `GH_TOKEN` runs under; a worker reads it before it comments. |
+| `gh pr comment <url> --attach <file>` | A worker's command and none of EDI's own calls: verified on gh 2.108.0 on 02/01/2027 on a draft pull request: without a text it asks nothing, prints the comment's address, and the comment shows the picture, with what follows `#` after the file's path as its alternative text. gh 2.96.0 has no `--attach`, so the command needs a newer one. |
 
 EDI's adapter is `adapter.forge.GitHubForge` ([forge-adapters](../decisions/forge-adapters.md)).
