@@ -13,6 +13,8 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.ythibos.edi.adapter.store.EventRecorded;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.event.DomainEvent.TaskDone;
+import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.testing.Cards;
 import io.github.ythibos.edi.testing.Intakes;
 import io.github.ythibos.edi.testing.TestHome;
@@ -35,7 +37,7 @@ class EventFollowersTest {
         home.raiseDecision().raise(TaskReference.parse("fit-lamp"), Cards.card("Which lamp?"), Actor.PRIMARY);
         EventFollowers followers = home.eventFollowers();
 
-        followers.eventRecorded(new EventRecorded(latestSequenceIn(home)));
+        followers.eventRecorded(new EventRecorded(latestSequenceIn(home), new TaskDone(new TaskId("fit-lamp"))));
         followers.close();
 
         assertThat(home.windowsSide().toasts()).containsExactly("Decision D1 waits on you | Which lamp?");

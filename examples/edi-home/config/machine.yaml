@@ -50,6 +50,16 @@ bridge:
   still: bridge/still.webp
   loop: bridge/loop.mp4
   arrival: bridge/arrival.mp4
+visor:
+  expressions: true
+  shownFor: PT10S
+  pictures:
+    reading: visor/reading.png
+    serious: visor/serious.png
+    smile: visor/smile.png
+    smirk: visor/smirk.png
+    pleased: visor/pleased.png
+    glance: visor/glance.png
 speech:
   device: cpu
   threads: 4

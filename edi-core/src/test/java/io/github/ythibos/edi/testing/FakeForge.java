@@ -16,11 +16,14 @@ import io.github.ythibos.edi.application.port.Forge;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
+import io.github.ythibos.edi.domain.delivery.FailedCheckLog;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
+import io.github.ythibos.edi.domain.delivery.Issue;
 import io.github.ythibos.edi.domain.delivery.LabelChange;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.MergeRequestReading;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
@@ -44,6 +47,8 @@ public final class FakeForge implements Forge {
     private final Set<MergeRequestAddress> unreachable = new HashSet<>();
     private boolean workflowScope = true;
     private final Map<ForgeRepository, List<OpenIssue>> issues = new HashMap<>();
+    private final Map<Integer, Issue> issuesByNumber = new HashMap<>();
+    private final Map<MergeRequestAddress, List<FailedCheckLog>> failedLogs = new HashMap<>();
     private final Map<WorkKey, String> issueBodies = new HashMap<>();
     private boolean issuesUnreadable;
     private String loggedIn;
@@ -89,6 +94,29 @@ public final class FakeForge implements Forge {
 
     public synchronized void holdsTheIssue(RegisteredForge forge, OpenIssue issue) {
         issues.computeIfAbsent(forge.repository(), _ -> new ArrayList<>()).add(issue);
+    }
+
+    @Override
+    public synchronized Issue issue(RegisteredForge forge, int number) {
+        return issuesByNumber.get(number);
+    }
+
+    public synchronized void shows(Issue issue) {
+        issuesByNumber.put(issue.number(), issue);
+    }
+
+    @Override
+    public synchronized MergeRequestReading read(RegisteredForge forge, MergeRequestAddress address) {
+        return new MergeRequestReading(view(forge, address), forge.account(), textOf(forge, address), List.of(), List.of());
+    }
+
+    @Override
+    public synchronized List<FailedCheckLog> failedLogsOn(RegisteredForge forge, MergeRequestAddress address) {
+        return List.copyOf(failedLogs.getOrDefault(address, List.of()));
+    }
+
+    public synchronized void failsOn(MergeRequestAddress address, FailedCheckLog log) {
+        failedLogs.computeIfAbsent(address, _ -> new ArrayList<>()).add(log);
     }
 
     @Override

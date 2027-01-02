@@ -3,7 +3,6 @@ package io.github.ythibos.edi.application.brief;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.domain.delivery.AdditionsStatement;
@@ -11,9 +10,6 @@ import io.github.ythibos.edi.domain.delivery.AskedAct;
 import io.github.ythibos.edi.domain.delivery.AsksOfTheCaptain;
 import io.github.ythibos.edi.domain.delivery.CriteriaAccount;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
-import io.github.ythibos.edi.domain.delivery.ForgeKind;
-import io.github.ythibos.edi.domain.delivery.ForgeRepository;
-import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepFact;
@@ -33,6 +29,13 @@ final class BriefSections {
             + " \"briefs\", which names a worker's instructions, and never carries an internal decision or question code such as D103 or Q10 A:"
             + " write \"developer\" instead, say what the change does instead of naming a brief, and say a question and its answer in plain"
             + " words; the publish check refuses all three.";
+
+    private static final String LOOKING_AT_THE_CHANGE = "When a person can see the change, such as a page or a message, look at it in the headless browser"
+            + " `EDI_BROWSER` names, with invented data only, keep screenshots of it in the task directory and name their files in the delivery note, as you say"
+            + " there what was not looked at where no browser starts.\n";
+    private static final String THE_FORGE_THROUGH_EDI = "You hold no login to the forge: read an issue with `edi forge issue <number>`, a merge or pull request"
+            + " with `edi forge request <number>`, and the failed steps' log of your own request with `edi forge failed-log`; `git fetch` brings the origin as"
+            + " EDI last fetched it.";
 
     private static final String NOTHING_BEYOND_THE_ITEM = "- Nothing a person would see or use beyond the item, such as a command, an option, a"
             + " setting, a page, a wording or a default, is built before you ask it with `needs-decision` and it is answered: build the item"
@@ -95,6 +98,9 @@ final class BriefSections {
         rules.add(aiScaffoldingRule(facts));
         if (isReadByAProjectsTeam(facts)) {
             rules.add(PLAIN_WORDING);
+        }
+        if (facts.project().forge() != null) {
+            rules.add(THE_FORGE_THROUGH_EDI);
         }
         facts.project().shipBriefRules().forEach(rule -> rules.add(shipBriefRule(rule)));
         if (isAShip(facts)) {
@@ -269,7 +275,9 @@ final class BriefSections {
                 + " and EDI then pushes that head and opens the merge request as a draft, with a title and description it composes from the task's record"
                 + " and your delivery note.\n"
                 + "Never push the branch or open, edit or mark the merge request yourself: EDI publishes only a head it validated,"
-                + " and marks the request ready for review once " + whenEdiMarksItReady(facts) + ".\n" + releaseLabelOf(facts) + screenshotsOf(facts)
+                + " and marks the request ready for review once " + whenEdiMarksItReady(facts) + ".\n"
+                + "Run `edi push`, with which EDI checks the committed branch and pushes it, only when EDI asks you to because a validation did not publish.\n"
+                + releaseLabelOf(facts) + LOOKING_AT_THE_CHANGE
                 + "Each finding that needs you arrives as one inbox message that says how to answer it: fix a fix finding with a commit on top and answer"
                 + " it with `edi validation answer <stage> --fixed <numbers>`, or dismiss one you judge wrong with `--dismiss <numbers> --why \"<reason>\"`;"
                 + " raise an ask-captain finding with `edi status needs-decision --key <its key>` and stop; then run `edi validate` again.\n"
@@ -298,31 +306,6 @@ final class BriefSections {
     private static String choosingAmong(ReleaseLabels labels) {
         return "The project releases by label, so the request carries one of " + labels.inWords() + ": name the one this change needs on a line `"
                 + ReleaseLabels.LINE_IN_THE_NOTE + " <label>` of its own in your delivery note, or EDI sets " + labels.byDefault() + ".\n";
-    }
-
-    private static String screenshotsOf(BriefFacts facts) {
-        return Optional.ofNullable(facts.project().forge()).map(BriefSections::showingTheChangeOn).orElse("");
-    }
-
-    private static String showingTheChangeOn(RegisteredForge forge) {
-        return "When a person can see the change, such as a page or a message, look at it in the headless browser `EDI_BROWSER` names, with invented data only,"
-                + " and once EDI has published the request put screenshots of it there as a comment, with `" + commentingWithAPictureOn(forge.kind()) + "`,"
-                + " but only while `" + namingTheAccountOn(forge.repository()) + "` names `" + forge.account() + "`, the project's account: under any other, keep them in"
-                + " the task directory, switch no account and say so in the delivery note, as you say there what was not looked at where no browser starts.\n";
-    }
-
-    private static String commentingWithAPictureOn(ForgeKind forge) {
-        return switch (forge) {
-            case GITHUB -> "gh pr comment <url> --attach <file>";
-            case GITLAB -> "glab mr note create <number> --resolvable=false --attach <file> < /dev/null";
-        };
-    }
-
-    private static String namingTheAccountOn(ForgeRepository repository) {
-        return switch (repository.kind()) {
-            case GITHUB -> "gh auth status --active --hostname " + repository.host();
-            case GITLAB -> "glab api user --hostname " + repository.host();
-        };
     }
 
     private static String shipDone(BriefFacts facts) {

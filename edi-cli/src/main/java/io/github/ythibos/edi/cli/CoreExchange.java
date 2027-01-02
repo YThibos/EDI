@@ -40,6 +40,10 @@ final class CoreExchange {
         return printed(core -> new CoreClient().get(core, path, accepted()));
     }
 
+    int getAwaitingLongWork(String path) {
+        return printed(core -> new CoreClient().get(core, path, accepted(), LONG_WORK_PATIENCE));
+    }
+
     int post(String path, JsonBody body) {
         return post(path, body.text());
     }

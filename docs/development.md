@@ -25,6 +25,17 @@ Every test, script and validation step that runs `edi` sets `EDI_HOME` to a thro
 CI runs the full build, `./mvnw verify` and the optimised native build, on every pull request, and its run on the last commit is the full-build evidence; locally a change runs the tests it touches, the fast profile and its own end-to-end checks, and a wider build only to diagnose a CI failure ([worker-brief](decisions/worker-brief.md)).
 Where CI cannot run, `./mvnw verify` is the fallback evidence, with a local native check in quick-build mode only when the change can reach the native image; the install builds the optimised image ([local-native-builds](decisions/local-native-builds.md)).
 
+## Scenarios
+
+Behaviour a person sees is specified in the feature files under `edi-core/src/test/resources/behaviour`, and [behaviour-scenarios](decisions/behaviour-scenarios.md) says which behaviour gets a scenario.
+Every test run plays them, and the report names each scenario.
+This plays one scenario by its name, once under each machine profile, and fails when it does not hold or when no scenario has that name; a dot stands for an apostrophe in the name:
+
+```sh
+./mvnw test -pl edi-core -am -Dtest=BehaviourAtTheApplicationLayerTest -Dsurefire.failIfNoSpecifiedTests=false \
+  -Dcucumber.filter.name='^An answered question is not answered a second time$'
+```
+
 ## Looking at the console
 
 `ops/throwaway-console.mjs` starts a core in a home of its own, away from the real home, the workers' tmux server and the developer's browser, and prints a link that signs in to its console once ([workers-browser](decisions/workers-browser.md)).

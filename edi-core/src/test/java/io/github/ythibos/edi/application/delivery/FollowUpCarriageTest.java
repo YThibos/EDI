@@ -239,6 +239,7 @@ class FollowUpCarriageTest {
 
     private String takesTheBaseInWithContentOfItsOwn(FixtureRepository copy) throws IOException {
         upstream.write("bell.txt", "bronze\n").commit("Hang the bell");
+        home.fetchesTheOriginOf("harness");
         copy.run("fetch", "--quiet", "origin");
         copy.run("merge", "--quiet", "--no-ff", "--no-commit", "origin/main");
         return copy.write("chain.txt", "iron\n").commit("HRN-3 Merge origin/main into the branch").head();

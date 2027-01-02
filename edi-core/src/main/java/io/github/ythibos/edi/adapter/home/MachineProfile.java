@@ -31,6 +31,8 @@ import io.github.ythibos.edi.domain.speech.SpeechMachine;
 import io.github.ythibos.edi.domain.speech.SpeechPlayer;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
 import io.github.ythibos.edi.domain.tracker.Workflow;
+import io.github.ythibos.edi.domain.visor.Expression;
+import io.github.ythibos.edi.domain.visor.ExpressionSettings;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.PermissionMode;
 import io.github.ythibos.edi.domain.worker.SupervisionRules;
@@ -47,10 +49,10 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
     MachineProfile.TimeSection.class, MachineProfile.MemorySection.class, MachineProfile.NotifySection.class,
     MachineProfile.PresenceSection.class, MachineProfile.ConsoleSection.class, MachineProfile.ClaudeSection.class, MachineProfile.LoginEntry.class,
     MachineProfile.SpeechSection.class, MachineProfile.ExchangeSection.class, MachineProfile.WalkThroughSection.class, MachineProfile.WindowsSection.class,
-    MachineProfile.BridgeSection.class})
+    MachineProfile.BridgeSection.class, MachineProfile.VisorSection.class})
 public class MachineProfile {
 
-    private static final ProfileDocument EMPTY = new ProfileDocument(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+    private static final ProfileDocument EMPTY = new ProfileDocument(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     private static final String OUTLOOK = "outlook";
     private static final int STARTUP_MEMORY_BUDGET_TOKENS = 18_000;
     private static final String UNNAMED = "this machine";
@@ -161,6 +163,18 @@ public class MachineProfile {
                 .map(written -> bridgeFileOf(medium, written));
     }
 
+    public ExpressionSettings expressions() {
+        VisorSection visor = Objects.requireNonNullElse(document().visor(), VisorSection.NONE);
+        try {
+            return new ExpressionSettings(!Boolean.FALSE.equals(visor.expressions()), durationOf(visor.shownFor(), ExpressionSettings.SHOWN_FOR),
+                    picturesOf(visor));
+        } catch (DateTimeParseException invalid) {
+            throw new InvalidConfiguration(file, "visor.shownFor holds \"" + invalid.getParsedString() + "\", which is not a duration such as PT10S.");
+        } catch (IllegalArgumentException invalid) {
+            throw new InvalidConfiguration(file, invalid.getMessage());
+        }
+    }
+
     public SpeechDevice speechDevice() {
         SpeechSection speech = Objects.requireNonNullElse(document().speech(), SpeechSection.NONE);
         if (speech.device() == null) {
@@ -265,6 +279,12 @@ public class MachineProfile {
             throw new InvalidConfiguration(file, "bridge." + medium.word() + " is \"" + written + "\", while it takes " + medium.takenExtensions() + ".");
         }
         return named;
+    }
+
+    private static Map<Expression, String> picturesOf(VisorSection visor) {
+        return Objects.requireNonNullElse(visor.pictures(), Map.<String, String>of()).entrySet().stream()
+                .filter(picture -> picture.getValue() != null && !picture.getValue().isBlank())
+                .collect(Collectors.toMap(picture -> Expression.named(picture.getKey()), picture -> picture.getValue().strip()));
     }
 
     private static ModelRoster roster(WorkersSection workers) {
@@ -379,7 +399,8 @@ public class MachineProfile {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ProfileDocument(String machine, WorkersSection workers, SupervisionSection supervision, TrackerSection tracker, TimeSection time,
             MemorySection memory, @JsonProperty("notify") NotifySection notifications, PresenceSection presence, ConsoleSection console,
-            ClaudeSection claude, SpeechSection speech, ExchangeSection exchange, WalkThroughSection walkThrough, WindowsSection windows, BridgeSection bridge) {
+            ClaudeSection claude, SpeechSection speech, ExchangeSection exchange, WalkThroughSection walkThrough, WindowsSection windows, BridgeSection bridge,
+            VisorSection visor) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -497,6 +518,12 @@ public class MachineProfile {
                 case ARRIVAL -> arrival;
             };
         }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record VisorSection(Boolean expressions, String shownFor, Map<String, String> pictures) {
+
+        static final VisorSection NONE = new VisorSection(null, null, null);
     }
 
     private record ReadProfile(String content, ProfileDocument document) {

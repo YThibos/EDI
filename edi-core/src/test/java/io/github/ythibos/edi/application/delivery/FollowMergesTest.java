@@ -1167,11 +1167,13 @@ class FollowMergesTest {
     }
 
     private void takesTheBaseIn(FixtureRepository copy) throws IOException {
+        home.fetchesTheOriginOf("harness");
         copy.run("fetch", "--quiet", "origin");
         copy.run("merge", "--quiet", "--no-ff", "-m", "HRN-3 Merge origin/main into the branch", "origin/main");
     }
 
     private String takesTheBaseInWith(FixtureRepository copy, String path, String content) throws IOException {
+        home.fetchesTheOriginOf("harness");
         copy.run("fetch", "--quiet", "origin");
         copy.run("merge", "--quiet", "--no-ff", "--no-commit", "origin/main");
         return copy.write(path, content).commit("HRN-3 Merge origin/main into the branch").head();

@@ -60,6 +60,7 @@ A criterion about behaviour names its trigger and the response a person can chec
 - "If an issue with the item's key exists already, then EDI reuses it and opens no second one."
 
 A criterion about a file, a document or a structure rather than behaviour needs no trigger.
+A criterion about behaviour a person sees may name its scenario, existing or to be written, by the scenario's name: "(scenario: An answered question is not answered a second time)".
 Read each criterion before backlogging the item: one about behaviour that names no trigger is a question to ask, never a guess.
 `## Left out` says what the item does not ask for although a reader might expect it and what must not change, or holds the single line `Nothing.`.
 With `task` named and no spec in the draft, the task's notes are the spec, and they must hold the same sections.

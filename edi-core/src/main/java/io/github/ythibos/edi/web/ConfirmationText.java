@@ -37,6 +37,7 @@ import io.github.ythibos.edi.web.Confirmation.Answered;
 import io.github.ythibos.edi.web.Confirmation.AskAnswered;
 import io.github.ythibos.edi.web.Confirmation.BoardArmed;
 import io.github.ythibos.edi.web.Confirmation.BoardRoundPosted;
+import io.github.ythibos.edi.web.Confirmation.BranchPushed;
 import io.github.ythibos.edi.web.Confirmation.CaptainHeard;
 import io.github.ythibos.edi.web.Confirmation.CleanedUp;
 import io.github.ythibos.edi.web.Confirmation.CoreRestarting;
@@ -111,6 +112,7 @@ class ConfirmationText implements TextPresenter<Confirmation> {
             case Steered steered -> WorkerSentences.steered(steered.steered());
             case Relaunched relaunched -> WorkerSentences.relaunched(relaunched.launched());
             case StopRequested requested -> stopping(requested.stopped());
+            case BranchPushed pushed -> DeliverySentences.pushed(pushed.pushed());
             case DraftDelivered delivered -> DeliverySentences.delivered(delivered.delivered());
             case MergedWorkFollowedUp followed -> DeliverySentences.followedUp(followed.work());
             case CleanedUp cleanedUp -> DeliverySentences.cleanedUp(cleanedUp.task());

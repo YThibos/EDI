@@ -67,6 +67,10 @@ public class DeliveryRecords {
         return found.filter(not(MergeRequestView::isMerged));
     }
 
+    public void requireNoLandingYet(Workplace workplace) {
+        requireNoLandingYet(workplace, requestFrom(workplace));
+    }
+
     private boolean isTheMergeOf(Workplace workplace, MergeRequestView merged) {
         return merged.mergedSince(workplace.dispatch().requestedAt()) && !deliversAnotherTask(workplace.task().id(), merged);
     }

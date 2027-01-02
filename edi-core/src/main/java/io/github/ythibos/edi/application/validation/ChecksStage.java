@@ -13,12 +13,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.git.Git;
+import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.application.delivery.FollowMerges;
 import io.github.ythibos.edi.application.delivery.Forges;
+import io.github.ythibos.edi.application.delivery.ProjectOrigins;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.worker.SteerWorker;
 import io.github.ythibos.edi.application.worker.SteerWorker.StoredSteer;
@@ -47,6 +49,7 @@ public class ChecksStage {
     private final Forges forges;
     private final FollowMerges merges;
     private final Git git;
+    private final ProjectOrigins origins;
     private final FinishedStages finishedStages;
     private final SteerWorker steering;
     private final TargetMoves targetMoves;
@@ -57,7 +60,7 @@ public class ChecksStage {
     private final TransactionTemplate transaction;
 
     public ChecksStage(ValidationStore validations, DeliveryStore deliveries, TaskStore tasks, WorkerContext context, Forges forges, FollowMerges merges,
-            Git git, FinishedStages finishedStages, SteerWorker steering, TargetMoves targetMoves, ValidationToTheWorker toTheWorker,
+            Git git, ProjectOrigins origins, FinishedStages finishedStages, SteerWorker steering, TargetMoves targetMoves, ValidationToTheWorker toTheWorker,
             EventLog events, @Value("${edi.validation.longest-wait-for-checks:PT2H}") Duration longestWait, Clock clock, TransactionTemplate transaction) {
         this.validations = validations;
         this.deliveries = deliveries;
@@ -66,6 +69,7 @@ public class ChecksStage {
         this.forges = forges;
         this.merges = merges;
         this.git = git;
+        this.origins = origins;
         this.finishedStages = finishedStages;
         this.steering = steering;
         this.targetMoves = targetMoves;
@@ -140,14 +144,15 @@ public class ChecksStage {
 
     private Optional<String> sentBackWithItsConflict(Workplace workplace, Validation validation, Delivery request) {
         String targetRef = "origin/" + validation.target();
-        Optional<String> moved = movedTargetOf(workplace.project().projectClone(), targetRef, validation.head());
+        Optional<String> moved = movedTargetOf(workplace.project(), targetRef, validation.head());
         moved.ifPresent(targetCommit -> sentBackBehindTheTarget(workplace, validation, request, targetRef, targetCommit));
         return moved.isPresent() ? Optional.empty()
                 : Optional.of(request.address() + " to settle its conflict with " + targetRef + ", which " + validation.head() + " already holds or the origin lacks");
     }
 
-    private Optional<String> movedTargetOf(Path clone, String targetRef, String head) {
-        git.fetchOrigin(clone);
+    private Optional<String> movedTargetOf(ProjectEntry project, String targetRef, String head) {
+        origins.fetch(project);
+        Path clone = project.projectClone();
         return git.commitAt(clone, targetRef).filter(tip -> !git.isAncestor(clone, tip, head));
     }
 

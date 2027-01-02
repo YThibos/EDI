@@ -19,6 +19,7 @@ import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.browser.CaptainsBrowser;
 import io.github.ythibos.edi.adapter.browser.WorkersBrowser;
 import io.github.ythibos.edi.adapter.build.ProjectBuild;
+import io.github.ythibos.edi.adapter.clock.SystemClock;
 import io.github.ythibos.edi.adapter.fork.ForkBacklogReader;
 import io.github.ythibos.edi.adapter.fork.ForkEnvironment;
 import io.github.ythibos.edi.adapter.fork.ForkRoutingRulesReader;
@@ -30,6 +31,7 @@ import io.github.ythibos.edi.adapter.health.CoreMeters;
 import io.github.ythibos.edi.adapter.home.DispatchRulesFile;
 import io.github.ythibos.edi.adapter.home.HomeSetup;
 import io.github.ythibos.edi.adapter.home.EdiConfiguration;
+import io.github.ythibos.edi.adapter.home.ExpressionPictures;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.home.TaskDirectories;
 import io.github.ythibos.edi.adapter.home.WorkersRoot;
@@ -113,6 +115,7 @@ import io.github.ythibos.edi.application.decision.UndeliveredAnswersQuery;
 import io.github.ythibos.edi.application.delivery.AnswerAnAsk;
 import io.github.ythibos.edi.application.delivery.AskAboutCriteriaNotMet;
 import io.github.ythibos.edi.application.delivery.BaseMoves;
+import io.github.ythibos.edi.application.delivery.BaseOnTheForge;
 import io.github.ythibos.edi.application.delivery.CaptainCheckouts;
 import io.github.ythibos.edi.application.delivery.CleanUpTask;
 import io.github.ythibos.edi.application.delivery.CloneRefreshes;
@@ -133,6 +136,9 @@ import io.github.ythibos.edi.application.delivery.FollowUpCarriage;
 import io.github.ythibos.edi.application.delivery.FollowUpDecision;
 import io.github.ythibos.edi.application.delivery.Forges;
 import io.github.ythibos.edi.application.delivery.LandedWorkCheck;
+import io.github.ythibos.edi.application.delivery.ProjectOrigins;
+import io.github.ythibos.edi.application.delivery.PushBranch;
+import io.github.ythibos.edi.application.delivery.ReadTheForge;
 import io.github.ythibos.edi.application.delivery.PipelineReadings;
 import io.github.ythibos.edi.application.delivery.PushedWorkCheck;
 import io.github.ythibos.edi.application.delivery.RecountTaskCosts;
@@ -154,7 +160,9 @@ import io.github.ythibos.edi.application.dispatch.LaunchWorker;
 import io.github.ythibos.edi.application.dispatch.ResearchBeforeImplementation;
 import io.github.ythibos.edi.application.dispatch.ResearchFirstPilot;
 import io.github.ythibos.edi.application.dispatch.ResumeNotes;
+import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.Speech;
+import io.github.ythibos.edi.application.primary.ShowTheMessageRead;
 import io.github.ythibos.edi.application.publish.ReadOutgoingWork;
 import io.github.ythibos.edi.application.speech.SpeakFinishedReplies;
 import io.github.ythibos.edi.application.speech.ChangeSpeech;
@@ -187,6 +195,7 @@ import io.github.ythibos.edi.application.migration.ForkMigrationPlanner;
 import io.github.ythibos.edi.application.migration.HomeImportPlanner;
 import io.github.ythibos.edi.application.migration.HomeWriter;
 import io.github.ythibos.edi.application.migration.MigrateFirstofficer;
+import io.github.ythibos.edi.application.personality.AnswerToTheMood;
 import io.github.ythibos.edi.application.personality.ChangePersonality;
 import io.github.ythibos.edi.application.personality.ExampleQuery;
 import io.github.ythibos.edi.application.personality.KeepExamples;
@@ -291,6 +300,7 @@ import io.github.ythibos.edi.application.worker.RemindOfUnansweredQuestions;
 import io.github.ythibos.edi.application.worker.CheckMechanicalChange;
 import io.github.ythibos.edi.application.worker.CountRecoveryCost;
 import io.github.ythibos.edi.application.worker.GuardToolCall;
+import io.github.ythibos.edi.application.visor.ExpressionsOnTheVisor;
 import io.github.ythibos.edi.application.visor.ShowTheVisor;
 import io.github.ythibos.edi.application.worker.HandoverStages;
 import io.github.ythibos.edi.application.worker.InboxNotice;
@@ -316,6 +326,7 @@ import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.ItemReading;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.task.Holds;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -323,6 +334,7 @@ import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
+import io.github.ythibos.edi.domain.visor.Expression;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -506,6 +518,16 @@ public final class TestHome {
         Files.createDirectories(written.getParent());
         Files.writeString(written, content);
         return this;
+    }
+
+    public TestHome withAPlaceholderForEveryExpression(String setting) throws IOException {
+        StringBuilder profile = new StringBuilder("visor:\n  " + setting + "\n  pictures:\n");
+        for (Expression expression : Expression.values()) {
+            String picture = "visor/" + expression.word() + ".png";
+            writing(picture, "a plain placeholder");
+            profile.append("    ").append(expression.word()).append(": ").append(picture).append("\n");
+        }
+        return writing("config/machine.yaml", profile.toString());
     }
 
     public TestHome storing(List<Task> fixtureTasks) {
@@ -1043,7 +1065,28 @@ public final class TestHome {
     }
 
     public CloneRefreshes cloneRefreshes() {
-        return new CloneRefreshes(cloneRefreshes, registry, git, events, clock, transaction);
+        return new CloneRefreshes(cloneRefreshes, registry, git, projectOrigins(), events, clock, transaction);
+    }
+
+    public ProjectOrigins projectOrigins() {
+        return new ProjectOrigins(git, new WorkersClones(git), workersRoot);
+    }
+
+    public void fetchesTheOriginOf(String project) {
+        projectOrigins().fetch(registry.entryOf(new ProjectName(project)));
+    }
+
+    public PushBranch pushBranch() {
+        return new PushBranch(workerContext(), workersCopies, projectOrigins(), baseOnTheForge(), publishCheck(), forges(), deliveryRecords(), git,
+                transaction);
+    }
+
+    public BaseOnTheForge baseOnTheForge() {
+        return new BaseOnTheForge(projectOrigins(), git);
+    }
+
+    public ReadTheForge readTheForge() {
+        return new ReadTheForge(workerContext(), forges(), transaction);
     }
 
     public LandedWorkCheck landedWork() {
@@ -1164,7 +1207,7 @@ public final class TestHome {
     }
 
     public StartValidation startValidation() {
-        return new StartValidation(workerContext(), deliveries, validations, events, git, workersCopies, workersRoot, validationQueue(), reviewScopes(), finishedStages(),
+        return new StartValidation(workerContext(), deliveries, validations, events, git, workersCopies, projectOrigins(), requestTextWatch(), workersRoot, validationQueue(), reviewScopes(), finishedStages(),
                 targetMoves(), handoverStages(), clock, transaction);
     }
 
@@ -1225,12 +1268,12 @@ public final class TestHome {
     }
 
     public PublishStage publishStage() {
-        return new PublishStage(validations, workerContext(), git, publishCheck(), forges(), deliveryRecords(), finishedStages(), pinnedWorktrees(),
-                transaction);
+        return new PublishStage(validations, workerContext(), git, baseOnTheForge(), publishCheck(), forges(), deliveryRecords(), finishedStages(),
+                pinnedWorktrees(), transaction);
     }
 
     public ChecksStage checksStage() {
-        return new ChecksStage(validations, deliveries, tasks, workerContext(), forges(), followMerges(), git, finishedStages(), steerWorker(),
+        return new ChecksStage(validations, deliveries, tasks, workerContext(), forges(), followMerges(), git, projectOrigins(), finishedStages(), steerWorker(),
                 targetMoves(), validationToTheWorker(), events, LONGEST_WAIT_FOR_CHECKS, clock, transaction);
     }
 
@@ -1341,8 +1384,29 @@ public final class TestHome {
         return showTheVisorTelling(_ -> { });
     }
 
+    public ShowTheVisor showTheVisorOnTheRealClock(VisorFile file) {
+        return showTheVisor(new SystemClock(), file, _ -> { });
+    }
+
     public ShowTheVisor showTheVisorTelling(ApplicationEventPublisher publisher) {
-        return new ShowTheVisor(fleetSnapshot(), workers, workerList(), runsOfRecord(), new VisorFile(home), transaction, publisher);
+        return showTheVisor(clock, new VisorFile(home), publisher);
+    }
+
+    public ShowTheVisor showTheVisorWriting(VisorFile file) {
+        return showTheVisor(clock, file, _ -> { });
+    }
+
+    private ShowTheVisor showTheVisor(Clock time, VisorFile file, ApplicationEventPublisher publisher) {
+        return new ShowTheVisor(fleetSnapshot(), workers, workerList(), runsOfRecord(), new ExpressionsOnTheVisor(expressionPictures(), time),
+                file, transaction, publisher);
+    }
+
+    public ShowTheMessageRead showTheMessageReadOn(ShowTheVisor visor) {
+        return new ShowTheMessageRead(visor, new AnswerToTheMood(), expressionPictures(), runtime, clock);
+    }
+
+    private ExpressionPictures expressionPictures() {
+        return new ExpressionPictures(home, machineProfile);
     }
 
     public TaskBranches taskBranches() {

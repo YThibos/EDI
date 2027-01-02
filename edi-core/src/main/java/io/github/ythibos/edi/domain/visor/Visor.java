@@ -2,7 +2,7 @@ package io.github.ythibos.edi.domain.visor;
 
 import java.util.Locale;
 
-public enum Visor {
+public enum Visor implements Face {
     IDLE,
     QUESTION,
     WORKING;
@@ -14,7 +14,12 @@ public enum Visor {
         return workUnderWay ? WORKING : IDLE;
     }
 
+    @Override
     public String word() {
         return name().toLowerCase(Locale.ROOT);
+    }
+
+    public boolean givesWayToAnExpression() {
+        return this != QUESTION;
     }
 }

@@ -37,6 +37,7 @@ The why behind every rule is in [docs/decisions](docs/decisions/README.md); read
 - Tests are fast and deterministic: time comes from the `Clock` port, no `Thread.sleep` except in a helper that waits for a real child process with a hard timeout, a wait for real work waits on its event up to `Patience.FOR_REAL_WORK` and never asserts how soon it came, and a test does a few seconds of work at most on an idle machine; the 3-minute default timeout only catches a hang.
 - A test that needs an external tool skips with a reason when the tool is missing; it never fails for that.
 - Git tests use temporary repositories isolated from the user's git configuration (`FixtureRepository`).
+- Behaviour a person sees gets a scenario in `edi-core/src/test/resources/behaviour`, asked of the nine situations that recur; technical behaviour, internal structure and shell scripts stay with small, quick tests ([behaviour-scenarios](docs/decisions/behaviour-scenarios.md)).
 - The invariant catalogue lives in `edi-core`'s test package `invariant`; a slice makes an acceptance test pass by replacing its `Pending.until` call with the real test ([invariant-catalogue](docs/decisions/invariant-catalogue.md)).
 
 ## Writing

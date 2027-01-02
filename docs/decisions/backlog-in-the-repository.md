@@ -9,7 +9,7 @@ A Claude Code cloud session on a second account has none of that: it sees the re
 The captain wants a share of the work to run there, so that work is not tied to one machine or one account.
 A first answer kept one file per item in `docs/backlog`, with an index, beside an issue per item that copied no criteria; each item then needed a pull request to be added, and the files and the issues disagreed in places where an item had settled and its issue stayed open.
 The cloud session's GitHub proxy serves REST for the repositories attached to the session and refuses every GraphQL request, so `gh issue`, `gh pr` and GitHub projects are out of its reach, while issues, labels, milestones, sub-issues, native dependencies and comments are all reachable through `gh api repos/<owner>/<repo>/...`.
-Every session, the cloud session and the primary's workers included, writes to GitHub as the captain's account.
+Every session that writes to GitHub, the cloud session and the primary's, writes as the captain's account, and a worker EDI dispatched writes nothing there: EDI pushes its branch, opens its pull request and marks it ready, under the account the project's registry binds ([worker-user](worker-user.md)).
 
 ## Decision
 
@@ -35,7 +35,7 @@ The research reports the specs rest on live in `docs/research`, reviewed with th
 
 An issue holds a full spec well under GitHub's body limit, and is written and read through REST, the only GitHub route the cloud session has, so one source serves both sessions.
 One source per item removes the drift between a file and its issue, and adding an item no longer needs a pull request.
-Authorship by the captain's account proves nothing about the captain's intent, since every session writes as it, so trust rests on a label only the primary adds on his word, checked by the actor of the label's event.
+Authorship by the captain's account proves nothing about the captain's intent, since every session that writes to GitHub writes as it, so trust rests on a label only the primary adds on his word, checked by the actor of the label's event.
 Opening the draft pull request first, closing the issue, keeps two sessions from taking the same one, and GitHub closes the issue when the pull request merges.
 The research reports are longer than an issue and are cited by many items, so they stay reviewed files.
 
@@ -44,7 +44,7 @@ The research reports are longer than an issue and are cited by many items, so th
 - Specs in `docs/backlog` with an issue per item that copies no criteria - every item needed a pull request to be added, and the files and the issues drifted apart.
 - A GitHub project as the source of the order or the state - the cloud session cannot read a project, since its API lives only in GraphQL and in user-level REST routes, so no fact the pickup reads may live only in a project field; a project stays an optional view for the captain.
 - Issue types for the kind of work - a repository owned by a personal account cannot set them today.
-- Trusting an issue by its author - the captain's account also opens issues for Renovate, the primary and every session.
+- Trusting an issue by its author - the captain's account also opens issues for Renovate, the primary and every session that writes to GitHub.
 - The research in the repository's wiki - the wiki has no review and no API, and a cloud session cannot reach it.
 - Specs in the EDI store only - unreachable from a cloud session, which is the reason for the backlog in the repository.
 - A blocker kept at its own priority - a bump on a blocked item then changes nothing until its blockers are raised by hand, and the captain's purpose for a bump is that the item gets picked up sooner.
@@ -73,3 +73,4 @@ When the core's forge port gains issues, the scripts' steps may become `edi` com
 - 04/11/2026: a pull request per item was cumbersome and the files drifted from their issues, so the captain moved the backlog into GitHub issues as the single source, with the template, the labels, milestones, sub-issues and native dependencies, the pickup script read through REST, the trust rule resting on his approval label, the research in `docs/research`, and `docs/backlog` removed after a migration with a dry run (D93 A, EDI-176).
 - 24/11/2026: a slip was backlogged as a new item although an open item already covered its cause, and nothing could make an item be picked up sooner, so the captain asked for a priority label with at least four levels, five now, the pickup order following it, and a bump that raises a covering item one level with the finding as a comment (EDI-332).
 - 30/12/2026: reviews of 178 branches raised 398 findings that the change did not match what was asked, so the captain asked every new item to say what it leaves out and to number its criteria, for items opened after the slice merges and for items open today not at all, the boundary being the closing of the issue EDI-497 by the merge, since no issue number can be known before it and the closing time is set by GitHub at the merge (D24 A, EDI-497).
+- 02/01/2027: a worker EDI dispatched holds no login to GitHub, so the pickup protocol says which of its steps EDI does for it (EDI-318).
