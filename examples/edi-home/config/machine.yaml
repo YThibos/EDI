@@ -60,6 +60,7 @@ visor:
     smirk: visor/smirk.png
     pleased: visor/pleased.png
     glance: visor/glance.png
+    speaking: visor/speaking.png
 speech:
   device: cpu
   threads: 4

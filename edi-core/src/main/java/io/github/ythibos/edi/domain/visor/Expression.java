@@ -1,10 +1,8 @@
 package io.github.ythibos.edi.domain.visor;
 
 import java.time.Duration;
-import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.domain.event.DomainEvent;
 import io.github.ythibos.edi.domain.event.DomainEvent.BranchDeliveryFailed;
@@ -35,13 +33,6 @@ public enum Expression implements Face {
         });
     }
 
-    public static Expression named(String word) {
-        return Arrays.stream(values())
-                .filter(expression -> expression.word().equals(word))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("\"" + word + "\" is no expression; the expressions are " + listed() + "."));
-    }
-
     @Override
     public String word() {
         return name().toLowerCase(Locale.ROOT);
@@ -57,9 +48,5 @@ public enum Expression implements Face {
             case WORKING, NEEDS_DECISION, PAUSED, DONE -> GLANCE;
             case RESOLVED -> report.isSettledByASteer() ? null : GLANCE;
         };
-    }
-
-    private static String listed() {
-        return Arrays.stream(values()).map(Expression::word).collect(Collectors.joining(", "));
     }
 }

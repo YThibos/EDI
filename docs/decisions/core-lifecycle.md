@@ -34,7 +34,12 @@ A worker still serves while it lives and has neither stopped, failed its launch 
 A worker's validation of record is its task's run of record ([task-lifecycle](task-lifecycle.md)), and it is under way from its start until it passes, fails or is superseded, a wait for its worker's or the captain's answer included (`RunOfRecord.isUnderWay`).
 `ShowTheVisor` decides the word when the core has started, after each recorded event and every ten seconds, because a worker that turns busy on a prompt records no event, and writes `idle` when the core stops, after which nothing writes it again.
 `VisorFile` replaces the file atomically, through a temporary file in the same folder, and only when the word changes, so a reader never sees an empty or half-written file and the terminal's update handler reads the word without a configuration reload.
-`ShowTheVisor` also keeps the state it shows in memory and publishes `VisorChanged` when it changes, so the console's bridge view shows the state the terminal shows ([console](console.md)); an expression is for the terminal alone and is never published.
+`ShowTheVisor` also keeps the state it shows in memory and publishes `VisorChanged` when it changes, so the console's bridge view shows the state the terminal shows ([console](console.md)); the speaking state and an expression are for the terminal alone and are never published.
+
+While EDI speaks the word is `speaking`, over the question too, since a speech is short and the question is back as soon as it ends (`SpeakingOnTheVisor`).
+EDI speaks while the last known state of the speech program is `SPEAKING`, which begins when the program takes a text, so the word can come a moment before the first sound ([speech](speech.md)).
+Every change of that state shows the visor again, and however the speech ends, spoken out, stopped, dropped or failed, the word names the state that holds then, a question raised meanwhile included.
+The word is `speaking` only when the machine profile names a picture for it and that picture is there; otherwise it stays what it would be without a speech, and so does the picture of the terminal.
 
 For a while the word names an expression in place of the state, each tied to something that really happened (`Expression`, and `AnswerToTheMood` for the mood of a message):
 
@@ -52,7 +57,8 @@ Of the expressions that are due the first in the table is shown, and each has it
 So `serious` is shown before all but `reading`, which interrupts it for its two seconds, since it says that a message arrived just now.
 A new message drops whatever answered the one before it, a `serious` too, while a `serious` for a recorded failure stays due.
 A `glance` is named once for its news: more news while it is due does not make it longer, and once overtaken it does not come back.
-A question ends every expression and none is shown while it waits (`Visor.givesWayToAnExpression`), and so does a speech that starts, after which the word names the state that holds.
+A question ends every expression and none is shown while it waits, and the speaking state does the same while it is shown (`Visor.givesWayToAnExpression`).
+A speech that starts without a picture for speaking ends the expression too, after which the word names the state that holds.
 An expression is due only when the machine profile names a picture for it and that picture is there; otherwise the word never names it and the terminal keeps the picture of the state ([machine-and-person-specifics](machine-and-person-specifics.md)).
 `ShowTheMessageRead` looks for the message's entry in the transcript up to five times in about three seconds after its hook was answered, since only the entry says that a person typed it ([settling-a-message](settling-a-message.md)); only the expression goes on from there, never the text or the mood ([personality](personality.md)).
 `ops/edi-core.service` is an optional systemd user unit that restarts the core on failure, and `ops/edi-workers.service`, beside it, is the workers' systemd system unit, which `ops/install.sh` installs with the worker user ([worker-user](worker-user.md)).
@@ -64,7 +70,7 @@ The lock is the very thing a new core checks, so waiting on it removes the race 
 The toolchain belongs to the checkout, so the script that builds the checkout chooses it, wherever it is run from, and installs what it pins and the machine lacks: every toolchain update Renovate lands would otherwise stop each machine's update until someone installed the tool by hand, and a machine's own tool update never reads the checkout's `mise.toml`.
 A worker ends its turn while its validation runs, often for the longest part of a task, and the captain approved on 22 December 2026 that the visor stays `working` until the validation finishes.
 A terminal that reads one word from a file shows the fleet's state within a second and needs no configuration reload, which a configuration swap took 8 to 25 seconds to show in a live test.
-The expressions go through the same file, so the terminal needs nothing new but a picture for each word, and a machine without those pictures behaves as if there were none.
+The speaking state and the expressions go through the same file, so the terminal needs nothing new but a picture for each word, and a machine without those pictures behaves as if there were none.
 WezTerm keeps the place in an animated picture by the picture's content, so one that is named again goes on where it stopped; its update handler starts it at the first frame by setting `glyph_cache_image_cache_size` to 1 in the window's overrides as it names the picture, and then setting the overrides without it, as a trial with placeholder pictures showed.
 EDI stands alone, so its launcher ships and installs with it, and the installed build, not the checkout's `HEAD`, says whether EDI is current: a `git pull` without an install leaves the checkout ahead of what runs.
 
@@ -79,6 +85,8 @@ EDI stands alone, so its launcher ships and installs with it, and the installed 
 - A shell function the captain's shell set-up sources - EDI would depend on a repository outside it, and a function works in one shell only.
 - Counting only a worker whose validation is running (`RunOfRecord.isRunning`) - a validation that waits on its worker's or the captain's answer is still under way, and the word would fall to `idle` while it waits.
 - A seventh port for the visor file - the file is written by a concrete adapter beside the fleet ledger's, since a fast test can write a temporary home and no second implementation exists.
+- Writing `speaking` whether or not the machine names a picture for it - what a terminal shows for a word it does not know is up to its own configuration, and the core could not promise that it keeps the picture of today.
+- A pulse that follows the loudness of the voice - the terminal is not built for fast animation, and a loop in the picture needs nothing of the core but the word.
 - Comparing the checkout's `HEAD` with `origin/main` - a pulled but uninstalled checkout reads as current while an older build runs.
 - Updating whenever the installed build is not exactly `origin/main` - a build from a branch ahead of it would be rebuilt at every start.
 - Updating the machine's tools in the launcher - they belong to the machine's own set-up, not to EDI.
@@ -127,3 +135,4 @@ When releases are published as built executables, or something other than the co
 - 01/01/2027: an update says which validations it cuts off in their review before it restarts the core, and the new core starts them again (EDI-540).
 - 02/01/2027: the visor's changes are published inside the core, for the console's bridge view (EDI-446).
 - 02/01/2027: the visor names an expression for a while after a typed message, a failure that needs the captain, a merge or a worker's news, and then the state again (EDI-562).
+- 02/01/2027: the visor names `speaking` while EDI reads a reply aloud, and the state that holds as soon as the speech ends (EDI-527).
