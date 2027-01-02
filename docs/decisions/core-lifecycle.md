@@ -63,6 +63,7 @@ The toolchain belongs to the checkout, so the script that builds the checkout ch
 A worker ends its turn while its validation runs, often for the longest part of a task, and the captain approved on 22 December 2026 that the visor stays `working` until the validation finishes.
 A terminal that reads one word from a file shows the fleet's state within a second and needs no configuration reload, which a configuration swap took 8 to 25 seconds to show in a live test.
 The expressions go through the same file, so the terminal needs nothing new but a picture for each word, and a machine without those pictures behaves as if there were none.
+WezTerm keeps the place in an animated picture by the picture's content, so one that is named again goes on where it stopped; its update handler starts it at the first frame by setting `glyph_cache_image_cache_size` to 1 in the window's overrides as it names the picture, and then setting the overrides without it, as a trial with placeholder pictures showed.
 EDI stands alone, so its launcher ships and installs with it, and the installed build, not the checkout's `HEAD`, says whether EDI is current: a `git pull` without an install leaves the checkout ahead of what runs.
 
 ## Alternatives rejected
