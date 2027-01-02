@@ -109,7 +109,7 @@ class PrimaryHooksTest {
 
         assertThat(home.primarySessions().standingOf(primary)).isEqualTo(Standing.PRIMARY);
 
-        home.primaryHooks().sessionEnded(primary);
+        home.primaryHooks().sessionEnded(primary, null);
 
         assertThat(home.primarySessions().standingOf(standby)).isEqualTo(Standing.UNCLAIMED);
     }
@@ -225,7 +225,7 @@ class PrimaryHooksTest {
         UUID stopped = UUID.randomUUID();
         home.primaryHooks().sessionStarted(stopped, null, SessionSource.LAUNCH);
         home.primaryHooks().stopFailed(stopped, "/transcripts/stopped.jsonl");
-        home.primaryHooks().sessionEnded(stopped);
+        home.primaryHooks().sessionEnded(stopped, null);
 
         home.clock().advance(Duration.ofMinutes(1));
         UUID next = UUID.randomUUID();

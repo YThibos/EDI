@@ -1144,6 +1144,24 @@ class ApiTest {
     }
 
     @Test
+    void namesTheProcessThatHoldsASessionToEdiUpUntilTheSessionEnds() throws Exception {
+        UUID held = UUID.randomUUID();
+        String process = "/api/primary/sessions/" + held + "/process";
+
+        HttpResponse<String> neverOpened = get(process, TEXT);
+        hookFromThisProcess(held, "session-start", "{\"source\":\"startup\"}");
+        HttpResponse<String> open = get(process, TEXT);
+        HttpResponse<String> byAWorker = send(as(workerTokenFor("api-held-session"), process, TEXT).GET());
+        hookFromThisProcess(held, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(neverOpened.statusCode()).isEqualTo(204);
+        assertThat(open.statusCode()).isEqualTo(200);
+        assertThat(open.body()).isEqualTo(ProcessHandle.current().pid() + "\n");
+        assertRefusal(byAWorker, 403, "edi up --resume runs under the EDI home's own token, in the captain's terminal or the primary session.");
+        assertThat(get(process, TEXT).statusCode()).isEqualTo(204);
+    }
+
+    @Test
     void warnsASessionStartedWithThePrimarysSettingsOutsideTheHomeThatItLacksTheAnchor(@TempDir Path elsewhere) throws Exception {
         UUID inTheHome = UUID.randomUUID();
         UUID outside = UUID.randomUUID();
@@ -1500,6 +1518,11 @@ class ApiTest {
     private static HttpResponse<String> primaryHook(UUID session, String event, String fields) throws Exception {
         String payload = TypedPrompts.payload(home, session, fields);
         return send(inSession(session, "/api/hooks/" + event, JSON).header("Content-Type", JSON).POST(BodyPublishers.ofString(payload)));
+    }
+
+    private static void hookFromThisProcess(UUID session, String event, String fields) throws Exception {
+        send(inSession(session, "/api/hooks/" + event, JSON).header("Content-Type", JSON).header("EDI-Claude-Pid", Long.toString(ProcessHandle.current().pid()))
+                .POST(BodyPublishers.ofString(TypedPrompts.payload(home, session, fields))));
     }
 
     private static HttpRequest.Builder inSession(UUID session, String path, String accepted) throws IOException {

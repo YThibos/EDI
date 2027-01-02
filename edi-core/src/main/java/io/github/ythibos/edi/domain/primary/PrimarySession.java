@@ -71,8 +71,18 @@ public record PrimarySession(
     }
 
     public PrimarySession ended(Instant at) {
-        return new PrimarySession(id, startedAt, process, claimedAt, turn, typedAt,
+        return new PrimarySession(id, startedAt, null, claimedAt, turn, typedAt,
                 notification, notifiedAt, limit, limitReachedAt, at, sitrepOpenedAt);
+    }
+
+    public PrimarySession openedAgainByTheMessageTypedAt(Instant at) {
+        return endedAt == null || endedAt.isAfter(at) ? this
+                : new PrimarySession(id, startedAt, process, claimedAt, turn, typedAt, notification, notifiedAt, limit, limitReachedAt, null, sitrepOpenedAt);
+    }
+
+    public PrimarySession runningIn(SessionProcess observed) {
+        return new PrimarySession(id, startedAt, observed, claimedAt, turn, typedAt,
+                notification, notifiedAt, limit, limitReachedAt, endedAt, sitrepOpenedAt);
     }
 
     public PrimarySession sitrepOpened(Instant at) {
@@ -93,6 +103,10 @@ public record PrimarySession(
 
     public boolean isEnded() {
         return endedAt != null;
+    }
+
+    public boolean isRecordedInAnotherProcessThan(Long pid) {
+        return process != null && (pid == null || process.pid() != pid);
     }
 
     public boolean hasClaimedTheRole() {

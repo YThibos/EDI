@@ -28,20 +28,15 @@ final class LocalPrograms {
 
     @SuppressWarnings("java:S4036") // the captain's own tools are found on their PATH, as the core finds git and tmux (docs/decisions/captain-report.md)
     static String outputOf(List<String> command, Path directory) {
-        try {
-            Process run = new ProcessBuilder(command).directory(directory.toFile()).redirectErrorStream(true).start();
-            run.getOutputStream().close();
-            String output = new String(run.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            if (run.waitFor() != 0) {
-                throw new CommandFailure(String.join(" ", command) + " failed: " + output.strip());
-            }
-            return output;
-        } catch (IOException unstartable) {
-            throw new CommandFailure(command.getFirst() + " could not run: " + unstartable.getMessage());
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new CommandFailure(command.getFirst() + " was interrupted.");
-        }
+        return outputOf(new ProcessBuilder(command).directory(directory.toFile()));
+    }
+
+    @SuppressWarnings("java:S4036") // the captain's own tools are found on their PATH, as the core finds git and tmux (docs/decisions/captain-report.md)
+    static String outputUnder(Map<String, String> environment, List<String> command) {
+        ProcessBuilder program = new ProcessBuilder(command);
+        program.environment().clear();
+        program.environment().putAll(environment);
+        return outputOf(program);
     }
 
     @SuppressWarnings("java:S4036") // setsid comes with every Linux the harness runs on, from the captain's own PATH
@@ -53,6 +48,24 @@ final class LocalPrograms {
             launch.start().getOutputStream().close();
         } catch (IOException unstartable) {
             throw new CommandFailure(command.getFirst() + " could not start: " + unstartable.getMessage());
+        }
+    }
+
+    private static String outputOf(ProcessBuilder program) {
+        List<String> command = program.command();
+        try {
+            Process run = program.redirectErrorStream(true).start();
+            run.getOutputStream().close();
+            String output = new String(run.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            if (run.waitFor() != 0) {
+                throw new CommandFailure(String.join(" ", command) + " failed: " + output.strip());
+            }
+            return output;
+        } catch (IOException unstartable) {
+            throw new CommandFailure(command.getFirst() + " could not run: " + unstartable.getMessage());
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new CommandFailure(command.getFirst() + " was interrupted.");
         }
     }
 }

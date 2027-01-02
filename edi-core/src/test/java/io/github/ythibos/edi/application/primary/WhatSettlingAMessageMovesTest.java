@@ -113,7 +113,7 @@ class WhatSettlingAMessageMovesTest {
     @Test
     void takesTheRoleFromASessionThatOnlyStartedAfterTheMessage() {
         home.primaryHooks().sessionStarted(SECOND, null, SessionSource.LAUNCH);
-        home.primaryHooks().sessionEnded(FIRST);
+        home.primaryHooks().sessionEnded(FIRST, null);
         typedBeforeItsEntryIsWritten(SECOND, TURN);
         home.clock().advance(Duration.ofSeconds(5));
         home.primaryHooks().sessionStarted(THIRD, null, SessionSource.LAUNCH);
@@ -136,7 +136,7 @@ class WhatSettlingAMessageMovesTest {
         settled(SECOND);
 
         assertThat(holder()).isEqualTo(THIRD);
-        home.primaryHooks().sessionEnded(THIRD);
+        home.primaryHooks().sessionEnded(THIRD, null);
         assertThat(holder()).isEqualTo(SECOND);
     }
 

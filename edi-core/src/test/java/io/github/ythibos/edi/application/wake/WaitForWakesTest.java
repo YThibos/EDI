@@ -86,7 +86,7 @@ class WaitForWakesTest {
         home.primaryHooks().promptSubmitted(taker, PromptId.UNNAMED, "Look again.", null);
         home.clock().advance(Duration.ofMinutes(2));
         Instant endedAt = home.clock().now();
-        home.primaryHooks().sessionEnded(taker);
+        home.primaryHooks().sessionEnded(taker, null);
         WakeStream stream = followedBy(captains);
 
         boolean quietWithoutAWake = home.waitForWakes().deliverTo(stream).isEmpty();
@@ -280,7 +280,7 @@ class WaitForWakesTest {
         home.recordStatus().report(worker.id(), StatusState.FAILED, null, null, "The lamp broke.");
         printed(ended, stream, home.waitForWakes().deliverTo(stream).orElseThrow());
 
-        home.primaryHooks().sessionEnded(ended);
+        home.primaryHooks().sessionEnded(ended, null);
         WakeStream nextStream = followedBy(primarySession());
 
         assertThat(home.wakes().unacknowledged()).isEmpty();
@@ -294,7 +294,8 @@ class WaitForWakesTest {
         home.primaryHooks().sessionStarted(standby, null, SessionSource.LAUNCH);
 
         home.waitForWakes().requireThePrimary(primary);
-        assertThatThrownBy(() -> home.waitForWakes().requireThePrimary(standby)).isInstanceOf(Refusal.class).hasMessageContaining("serves the primary session");
+        assertThatThrownBy(() -> home.waitForWakes().requireThePrimary(standby)).isInstanceOf(Refusal.class)
+                .hasMessage("edi wait serves the primary session, the one the captain typed in last; this session is not it, and becomes it when the captain types in it.");
         assertThatThrownBy(() -> home.waitForWakes().requireThePrimary(null)).isInstanceOf(Refusal.class);
     }
 

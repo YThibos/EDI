@@ -261,7 +261,7 @@ class DispatchEligibleSlicesTest {
         TestHome home = WorkerFixtures.homeWithProjects(directory);
         home.addPlan().add(threeSlicesAt(EffortLevel.XHIGH, 2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
         CallingSession heard = captainSaysForThePlan(home, "The harbour plan runs at xhigh.");
-        home.primaryHooks().sessionEnded(heard.id());
+        home.primaryHooks().sessionEnded(heard.id(), null);
         startsAPrimarySession(home);
 
         List<SliceDispatched> dispatched = home.dispatchEligibleSlices().dispatchWhereThePlansHaveRoom();
