@@ -30,25 +30,29 @@ public final class WorkersService {
     }
 
     public static boolean confined(String command) throws IOException, InterruptedException {
-        return confined(command, NOTHING);
+        return succeeds(command, confinement());
     }
 
-    public static boolean confined(String command, Path standardInput) throws IOException, InterruptedException {
-        return succeeds(command, standardInput, confinement().stream().map("--property="::concat));
+    public static boolean confinedWithout(String setting, String command) throws IOException, InterruptedException {
+        return succeeds(command, confinement().stream().filter(line -> !line.startsWith(setting + "=")).toList());
     }
 
     public static boolean unconfined(String command) throws IOException, InterruptedException {
-        return succeeds(command, NOTHING, Stream.empty());
+        return succeeds(command, List.of());
     }
 
-    private static boolean succeeds(String command, Path standardInput, Stream<String> properties) throws IOException, InterruptedException {
-        List<String> call = Stream.of(THE_OWNERS_SYSTEMD.stream(), properties, Stream.of("/bin/sh", "-c", command)).flatMap(part -> part).toList();
-        Process process = new ProcessBuilder(call).redirectInput(standardInput.toFile()).redirectErrorStream(true)
+    private static boolean succeeds(String command, List<String> settings) throws IOException, InterruptedException {
+        Process process = new ProcessBuilder(underTheOwnersSystemd(command, settings)).redirectInput(NOTHING.toFile()).redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
         if (!process.waitFor(Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS)) {
             process.destroyForcibly();
-            throw new AssertionError("The confined command did not end: " + command);
+            throw new AssertionError("The command did not end: " + command);
         }
         return process.exitValue() == 0;
+    }
+
+    private static List<String> underTheOwnersSystemd(String command, List<String> settings) {
+        return Stream.of(THE_OWNERS_SYSTEMD.stream(), settings.stream().map("--property="::concat), Stream.of("/bin/sh", "-c", command))
+                .flatMap(part -> part).toList();
     }
 }
