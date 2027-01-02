@@ -31,8 +31,8 @@ import io.github.ythibos.edi.domain.speech.SpeechMachine;
 import io.github.ythibos.edi.domain.speech.SpeechPlayer;
 import io.github.ythibos.edi.domain.tracker.TrackerKind;
 import io.github.ythibos.edi.domain.tracker.Workflow;
-import io.github.ythibos.edi.domain.visor.Expression;
-import io.github.ythibos.edi.domain.visor.ExpressionSettings;
+import io.github.ythibos.edi.domain.visor.Face;
+import io.github.ythibos.edi.domain.visor.VisorSettings;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.PermissionMode;
 import io.github.ythibos.edi.domain.worker.SupervisionRules;
@@ -163,10 +163,10 @@ public class MachineProfile {
                 .map(written -> bridgeFileOf(medium, written));
     }
 
-    public ExpressionSettings expressions() {
+    public VisorSettings visor() {
         VisorSection visor = Objects.requireNonNullElse(document().visor(), VisorSection.NONE);
         try {
-            return new ExpressionSettings(!Boolean.FALSE.equals(visor.expressions()), durationOf(visor.shownFor(), ExpressionSettings.SHOWN_FOR),
+            return new VisorSettings(!Boolean.FALSE.equals(visor.expressions()), durationOf(visor.shownFor(), VisorSettings.SHOWN_FOR),
                     picturesOf(visor));
         } catch (DateTimeParseException invalid) {
             throw new InvalidConfiguration(file, "visor.shownFor holds \"" + invalid.getParsedString() + "\", which is not a duration such as PT10S.");
@@ -281,10 +281,10 @@ public class MachineProfile {
         return named;
     }
 
-    private static Map<Expression, String> picturesOf(VisorSection visor) {
+    private static Map<Face, String> picturesOf(VisorSection visor) {
         return Objects.requireNonNullElse(visor.pictures(), Map.<String, String>of()).entrySet().stream()
                 .filter(picture -> picture.getValue() != null && !picture.getValue().isBlank())
-                .collect(Collectors.toMap(picture -> Expression.named(picture.getKey()), picture -> picture.getValue().strip()));
+                .collect(Collectors.toMap(picture -> VisorSettings.faceWithAPictureOfItsOwn(picture.getKey()), picture -> picture.getValue().strip()));
     }
 
     private static ModelRoster roster(WorkersSection workers) {
