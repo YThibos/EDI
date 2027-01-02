@@ -49,7 +49,7 @@ A generated secret is drawn again while the global allowlist of gitleaks' defaul
 
 A request's title and description pass the same guard before EDI posts or accepts them (`PublishCheck.checkText`, `TextVerdict`):
 
-- the gitleaks scan, over the title and the description written to a scan workspace (`Gitleaks.secretsIn(RequestText)`), which refuses a title or a description longer than the 100,000 bytes gitleaks reads whole, counted in UTF-8 bytes, as too long to scan, naming the part and the limit;
+- the gitleaks scan, over the title and the description written to a scan workspace (`Gitleaks.secretsIn(RequestText)`), which reads both in full whatever they open with and refuses a title or a description longer than the 99,000 bytes the scan reads whole, counted in UTF-8 bytes, as too long to scan, naming the part and the limit;
 - the deny-lists, as for a push, on the title and every line of the description;
 - a home path, such as `/home/<name>`, `/Users/<name>`, `/root`, `/mnt/<drive>/Users/<name>` or `C:\Users\<name>` (`HomePaths`);
 - an IP address outside the documentation ranges (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24 and 2001:db8::/32), loopback and private ranges included, and any host given with its port, such as `localhost:5490`, whatever the deny-list names (`NetworkAddresses`); a file name with its line number, such as `ApiTest.java:192`, is not a host;
@@ -57,8 +57,16 @@ A request's title and description pass the same guard before EDI posts or accept
 - for a project other than EDI, the internal-vocabulary check on the title and every line of the description.
 
 A finding names its place, `the title`, `the description` or `line 3 of the description`, and its rule or deny-list entry, never the value.
+`gitleaks dir` skips, without a word, a file whose first 100,000 bytes match the signature of a binary file or an archive, such as `%PDF` or `BZh` at the start, `ustar` at byte 257 or `CD001` at byte 32,769, and a file whose path is on its allowlist.
+So every text the guard hands to `gitleaks dir`, a request's title and description and a build's strings ([ci-build-hand-out](ci-build-hand-out.md)) alike, is scanned in full between an opening and an end mark of 1,000 bytes together (`ScannedText`), which the 100,000 bytes gitleaks reads whole include:
+
+- the opening, one line of `#`, takes the first bytes, so every signature but the one at byte 32,769 finds the opening and never the text;
+- the end mark is a line that a rule of the guard's own finds, so the report itself proves that gitleaks read the file, and a text whose end mark is not reported is refused as not scanned, naming the part or the strings and the reason (`TextScan`), whatever made gitleaks skip it.
+
+The scan of a text ignores a `gitleaks:allow` comment, as the push scan does.
 The push scan needs no limit: `gitleaks git` reads each hunk of the outgoing commits whole, and `GitleaksTest` proves it with a key across gitleaks' first cut in a committed file, beside the refusals at, over and in multi-byte text past the limit.
-The request text is the only text the guard scans with gitleaks: a tracker write passes the internal-vocabulary check alone (`PlainlyWordedTracker`), and EDI posts no comment and writes no issue body, so no other text carries the limit.
+It needs no opening and no end mark either: `gitleaks git` asks git, not the signature, whether a file is binary, and `GitleaksTest` proves that it finds a key in a committed text file that opens with each signature holding no NUL byte.
+Apart from a build's strings, the request text is the only text the guard scans with `gitleaks dir`: a tracker write passes the internal-vocabulary check alone (`PlainlyWordedTracker`), and EDI posts no comment and writes no issue body, so no other text carries the limit.
 `AgentAttribution` is the one list of attribution lines: each entry names its commit rule and a pattern that Java and POSIX extended regular expressions read alike, matched without regard to case on a line stripped of its leading space.
 The request-text check and `DraftProposal` read it, and `CopyHooks` writes one check per entry into each copy's `commit-msg` hook, which refuses a commit message holding the line under the entry's rule: `commit.generated-with-line`, `commit.co-author-trailer`, `commit.model-sign-off` or `commit.assistant-address`.
 An internal-vocabulary finding is the exception: it names the word or code it found, which is never personal, and says to write "developer" instead, or to leave the code out and say the question and its answer in plain words.
@@ -82,6 +90,9 @@ An agent the pipeline starts writes a request's text outside EDI and after the d
 The setting only lowers how often a line is written, since an agent's own configuration may differ, so the refusals stay the guarantee.
 A sentence in memory did not keep the captain out of a project's story files, since every brief quotes him and every worker copies the phrasing, so a refusal that cannot be skipped does; story files and decision records are checked because a project's own sync script and wiki publish them, while its code may name a commander or a code-like word for its own reasons.
 
+A silent miss becomes a refusal, and the proof that a text was read comes from gitleaks' own report, so a signature a later release adds is refused and never missed.
+A text is scanned in full rather than refused for its opening because two letters such as `MZ` are a signature, which a build's strings may open with at any build.
+
 ## Alternatives rejected
 
 - Rewriting a refused text or commenting on it - EDI posts no comment and replaces no text with anything but its own checked composition; it refuses and wakes, and the worker rewrites the text.
@@ -93,6 +104,9 @@ A sentence in memory did not keep the captain out of a project's story files, si
 - A list that applies whole to every project - refuses an employer's own commits for naming their own hosts.
 - A per-project exemption list, or sparing a term that contains an own name - more configuration, or a broader term such as an employer's domain let through.
 - Scanning a long description in overlapping pieces that gitleaks reads whole, or as a commit in a throwaway repository with `gitleaks git` - machinery for a text no forge holds in practice, since GitHub accepts at most 65,536 characters.
+- Refusing a text that opens with a signature on a list of EDI's own - the list must follow gitleaks' own at every release, a signature it lacks passes in silence, and a build is refused for two letters.
+- An opening longer than 32,769 bytes, which hides the last signature too - it takes a third of the bytes gitleaks reads whole for a text that happens to hold `CD001` at one exact byte, which the end mark refuses.
+- Reading from gitleaks' debug log which files it skipped - a log line's wording is no contract, and a changed one would pass in silence.
 - Leaving the text scan as it is until a gitleaks release fixes the cut - a secret at a cut passes silently, and a silent miss becomes a refusal.
 - Refusing every unknown key of a registry entry - it changes how the registry is read for every setting, and a home that carries a key EDI does not read is refused until the key is removed.
 - One list whose lines each name the projects they apply to - every reader of a term must parse a scope, and a mistyped scope guards nothing in silence.
@@ -130,13 +144,15 @@ A sentence in memory did not keep the captain out of a project's story files, si
 - Bad: what a merge commit itself adds, such as the resolution of a conflict, is read by no part of the check but the one on its subject, since the commits are listed without merges and gitleaks reads a log that shows no change for one; a secret written there reaches the forge, whoever pushes.
 - Bad: a commit already on the remote branch or in the base is not judged again by a push, so a tightened rule reaches it only through a ship's done and CI.
 - Good: a secret in a request text is found wherever it falls, since every part gitleaks scans fits in its first chunk.
-- Bad: a title or description longer than 100,000 bytes is refused even without a secret and must be shortened.
-- Bad: what the limit cannot contain: gitleaks skips a part whose first bytes it takes for a binary file or an archive, such as a description opening with `%PDF-` or `BZh`, and reports nothing for it; and in a push it scans no binary file, an archive included, since the guard sets no archive depth.
+- Good: no request text and no string of a build is skipped in silence, whatever it opens with.
+- Bad: a title or description longer than 99,000 bytes is refused even without a secret and must be shortened.
+- Bad: a text that holds `CD001` at byte 32,769 counted from the opening is refused even without a secret, and a temporary directory on gitleaks' path allowlist, such as one under `node_modules`, refuses every text.
+- Bad: in a push gitleaks scans no file that git takes for binary, an archive and a file holding a NUL byte in its first 8,000 bytes included, since the guard sets no archive depth.
 
 ## When to revisit
 
 When EDI pushes from a repository other than an isolated copy or a registered clone.
-When a gitleaks release reads a file without cutting a line, which gitleaks issue 1651 tracks: the request text's size limit can then go.
+When a gitleaks release reads a file without cutting a line, which gitleaks issue 1651 tracks: the request text's size limit can then go, while the opening and the end mark stay.
 
 ## How we got here
 
@@ -158,3 +174,4 @@ When a gitleaks release reads a file without cutting a line, which gitleaks issu
 - 31/12/2026: a private project's everyday words could not go on the one list, and an empty list passed in silence, so a project's registry entry names the lists it is checked against, a named list without a term refuses the check, `edi health` counts the terms, and CI fails without its secret; the captain chose that a near miss of the `denyLists` key is refused rather than ignored (EDI-530).
 - 31/12/2026: 27 commits on main since 15 October 2026 carried a whole report as their subject, up to 2,503 characters, so the commit hook and the publish check both refuse a subject longer than 200 characters, a bound far above the 95th percentile of 112 on main (EDI-478).
 - 02/01/2027: `edi push` checks a worker's branch in the core and pushes the commit it checked, so nothing a worker sets in its copy changes what is checked, and a refused request text is rewritten in the delivery note and published by validating again (EDI-318).
+- 02/01/2027: gitleaks skipped without a word a request text or a build's strings that opened like a binary file or an archive, which EDI-170 had found for a request text, so the guard puts an opening before each text it scans and refuses one whose end mark gitleaks does not report, which lowers the longest request text from 100,000 to 99,000 bytes; a `gitleaks:allow` comment in a text no longer hides its line, and the push scan was proven to read a text file whatever it opens with (EDI-361).

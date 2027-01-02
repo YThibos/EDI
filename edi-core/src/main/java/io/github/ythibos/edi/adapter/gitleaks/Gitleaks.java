@@ -2,7 +2,6 @@ package io.github.ythibos.edi.adapter.gitleaks;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileAttribute;
@@ -13,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.springframework.aot.hint.annotation.RegisterReflectionForBinding;
@@ -36,9 +36,10 @@ public class Gitleaks {
             [extend]
             useDefault = true
             """;
-    static final int BYTES_READ_WHOLE = 100_000;
+    private static final String TEXT_RULES = STANDARD_RULES_ONLY + ScannedText.END_OF_TEXT_RULE;
     private static final String TOO_LONG_TO_SCAN = String.format(
-            Locale.ROOT, "longer than the %,d bytes gitleaks reads whole, so too long to scan for secrets; shorten it", BYTES_READ_WHOLE);
+            Locale.ROOT, "longer than the %,d bytes the scan reads whole, so too long to scan for secrets; shorten it", ScannedText.LONGEST);
+    private static final String SKIPPED = "not scanned for secrets, since gitleaks skipped it as it skips a binary file or an archive";
 
     private final ExternalPrograms programs;
     private final JsonMapper json;
@@ -58,26 +59,15 @@ public class Gitleaks {
     }
 
     public List<TextFinding> secretsIn(RequestText text) {
-        try (ScanWorkspace workspace = ScanWorkspace.create(STANDARD_RULES_ONLY)) {
-            Path parts = workspace.holding(text);
-            programs.run(Program.GITLEAKS, parts, textScanArguments(parts, workspace)).outputOfSuccess();
-            return Stream.concat(
-                            partsTooLongToReadWhole(text),
-                            Stream.of(json.readValue(workspace.report().toFile(), GitleaksFinding[].class)).map(GitleaksFinding::asTextFinding))
-                    .toList();
-        }
+        List<ScannedText> parts = List.of(new ScannedText(RequestText.TITLE, text.title()), new ScannedText(RequestText.DESCRIPTION, text.description()));
+        TextScan scan = scanOf(parts.stream());
+        return Stream.concat(partsNotReadWhole(parts, scan), scan.secrets().stream().map(GitleaksFinding::asTextFinding)).toList();
     }
 
     public List<TextFinding> secretsIn(List<HandOutFile> files) {
         List<StringBatch> batches = StringBatch.of(files.stream().filter(file -> file.part().isScannedForSecrets()).toList());
-        try (ScanWorkspace workspace = ScanWorkspace.create(STANDARD_RULES_ONLY)) {
-            Path strings = workspace.holding(batches);
-            programs.run(Program.GITLEAKS, strings, textScanArguments(strings, workspace)).outputOfSuccess();
-            return Stream.of(json.readValue(workspace.report().toFile(), GitleaksFinding[].class))
-                    .map(finding -> finding.asHandOutFinding(batches))
-                    .distinct()
-                    .toList();
-        }
+        TextScan scan = scanOf(textsOf(batches));
+        return Stream.concat(batchesSkipped(batches, scan), scan.secrets().stream().map(finding -> finding.asHandOutFinding(batches))).distinct().toList();
     }
 
     private static List<String> scanArguments(RevisionRange outgoing, ScanWorkspace workspace) {
@@ -97,10 +87,19 @@ public class Gitleaks {
                 ".");
     }
 
-    private static List<String> textScanArguments(Path parts, ScanWorkspace workspace) {
+    private TextScan scanOf(Stream<ScannedText> texts) {
+        try (ScanWorkspace workspace = ScanWorkspace.create(TEXT_RULES)) {
+            Path files = workspace.holding(texts);
+            programs.run(Program.GITLEAKS, files, textScanArguments(files, workspace)).outputOfSuccess();
+            return TextScan.of(json.readValue(workspace.report().toFile(), GitleaksFinding[].class));
+        }
+    }
+
+    private static List<String> textScanArguments(Path files, ScanWorkspace workspace) {
         return List.of(
                 "dir",
                 "--config=" + workspace.rules(),
+                "--ignore-gitleaks-allow",
                 "--redact",
                 "--report-format=json",
                 "--report-path=" + workspace.report(),
@@ -108,28 +107,39 @@ public class Gitleaks {
                 "--no-banner",
                 "--no-color",
                 "--log-level=error",
-                parts.toString());
+                files.toString());
     }
 
-    private static Stream<TextFinding> partsTooLongToReadWhole(RequestText text) {
-        return Stream.of(tooLongToReadWhole(RequestText.TITLE, text.title()), tooLongToReadWhole(RequestText.DESCRIPTION, text.description()))
-                .flatMap(Optional::stream);
+    private static Stream<TextFinding> partsNotReadWhole(List<ScannedText> parts, TextScan scan) {
+        return parts.stream().flatMap(part -> whyNotReadWhole(part, scan)
+                .map(reason -> new TextFinding(PublishRule.SECRET, RequestText.placeOfWhole(part.name()), reason))
+                .stream());
     }
 
-    private static Optional<TextFinding> tooLongToReadWhole(String part, String content) {
-        return bytesOf(content) > BYTES_READ_WHOLE
-                ? Optional.of(new TextFinding(PublishRule.SECRET, RequestText.placeOfWhole(part), TOO_LONG_TO_SCAN))
-                : Optional.empty();
+    private static Optional<String> whyNotReadWhole(ScannedText part, TextScan scan) {
+        if (part.isTooLongToReadWhole()) {
+            return Optional.of(TOO_LONG_TO_SCAN);
+        }
+        return scan.skipped(part.name()) ? Optional.of(SKIPPED) : Optional.empty();
     }
 
-    private static int bytesOf(String content) {
-        return content.getBytes(StandardCharsets.UTF_8).length;
+    private static Stream<ScannedText> textsOf(List<StringBatch> batches) {
+        return IntStream.range(0, batches.size()).mapToObj(batch -> new ScannedText(nameOf(batch), batches.get(batch).text()));
+    }
+
+    private static String nameOf(int batch) {
+        return String.valueOf(batch);
+    }
+
+    private static Stream<TextFinding> batchesSkipped(List<StringBatch> batches, TextScan scan) {
+        return IntStream.range(0, batches.size())
+                .filter(batch -> scan.skipped(nameOf(batch)))
+                .mapToObj(batch -> new TextFinding(PublishRule.SECRET, batches.get(batch).place(), SKIPPED));
     }
 
     private record ScanWorkspace(Path directory) implements AutoCloseable {
 
-        private static final String TEXT_PARTS = "text";
-        private static final String STRINGS = "strings";
+        private static final String TEXTS = "texts";
         private static final FileAttribute<Set<PosixFilePermission>> OWNER_ONLY =
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"));
 
@@ -151,24 +161,13 @@ public class Gitleaks {
             return directory.resolve("report.json");
         }
 
-        Path holding(RequestText text) {
+        Path holding(Stream<ScannedText> texts) {
             try {
-                Path parts = Files.createDirectory(directory.resolve(TEXT_PARTS));
-                Files.writeString(parts.resolve(RequestText.TITLE), text.title());
-                Files.writeString(parts.resolve(RequestText.DESCRIPTION), text.description());
-                return parts;
-            } catch (IOException unwritable) {
-                throw new UncheckedIOException(unwritable);
-            }
-        }
-
-        Path holding(List<StringBatch> batches) {
-            try {
-                Path strings = Files.createDirectory(directory.resolve(STRINGS));
-                for (int batch = 0; batch < batches.size(); batch++) {
-                    batches.get(batch).writeTo(strings.resolve(String.valueOf(batch)));
+                Path files = Files.createDirectory(directory.resolve(TEXTS));
+                for (ScannedText text : (Iterable<ScannedText>) texts::iterator) {
+                    Files.writeString(files.resolve(text.name()), text.asHandedToGitleaks());
                 }
-                return strings;
+                return files;
             } catch (IOException unwritable) {
                 throw new UncheckedIOException(unwritable);
             }
