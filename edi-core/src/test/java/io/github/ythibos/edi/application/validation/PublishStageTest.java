@@ -186,6 +186,27 @@ class PublishStageTest {
     }
 
     @Test
+    void validatesAPassedHeadAgainToReplaceADescriptionThePublishCheckRefuses() throws IOException {
+        String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        Validation passed = validatedAndReviewed();
+        home.forge().pushed(BRANCH, head);
+        home.publishStage().publishTheValidatedHeads();
+        MergeRequestAddress request = home.deliveries().of(LAMP).orElseThrow().address();
+        readyForReview(request);
+        assertThat(home.validations().get(passed.id()).outcome()).isEqualTo(ValidationOutcome.PASSED);
+        assertThat(home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id())).id()).isEqualTo(passed.id());
+        home.forge().describes(request, new RequestText("HRN-3 Work on fit-lamp", "Ran it from /home/jdoe/projects/harness."));
+
+        Validation again = home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
+        home.verifyTheQueuedValidations();
+        home.publishStage().publishTheValidatedHeads();
+
+        assertThat(again.id()).isNotEqualTo(passed.id());
+        assertThat(again.head()).isEqualTo(head);
+        assertThat(home.forge().textOf(registeredForge(), request).description()).startsWith("## Verification").doesNotContain("jdoe");
+    }
+
+    @Test
     void refusesADescriptionThatCarriesAnAttributionLineNamingTheLineAndPublishesNothing() throws IOException {
         committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"),

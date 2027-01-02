@@ -27,7 +27,7 @@ class WorkerBriefsTest {
             + " meanwhile without stopping, leave out an addition still unanswered at your done, and make every technical choice yourself.\n";
     private static final String WHAT_WAS_ADDED = "`## Added beyond the item` the single line `Nothing.` or one line `- D<n>: <what a person sees or uses>`"
             + " per addition, naming the answered decision that allowed it";
-    private static final int LINES_OF_THE_LARGEST_SHIP_BRIEF = 116;
+    private static final int LINES_OF_THE_LARGEST_SHIP_BRIEF = 118;
     private static final String PLAN = "Follow the plan that research task `plan-lamp` settled; its report follows verbatim.\n\n1. Fit the brass lamp.";
 
     private final WorkerBriefs briefs = new WorkerBriefs();
@@ -150,6 +150,7 @@ class WorkerBriefsTest {
                         + "```sh\nedi validate\n```\n\nBefore each validation, fetch, and when the branch is behind `origin/main` run"
                         + " `git merge --no-ff -m \"HRN-3 Merge origin/main into feature/HRN-3\" origin/main`; never rebase.\n",
                 "Never push the branch or open, edit or mark the merge request yourself",
+                "Run `edi push`, with which EDI checks the committed branch and pushes it, only when EDI asks you to because a validation did not publish.\n",
                 "marks the request ready for review once its checks pass at the head EDI published.\n",
                 "answer it with `edi validation answer <stage> --fixed <numbers>`, or dismiss one you judge wrong with `--dismiss <numbers> --why",
                 "raise an ask-captain finding with `edi status needs-decision --key <its key>` and stop; then run `edi validate` again.\n",
@@ -168,6 +169,15 @@ class WorkerBriefsTest {
         assertThat(briefs.briefFor(BriefFixtures.shipReleasedBy(labels))).contains("carries one of release::patch, release::minor: name the one"
                 + " this change needs on a line `Release label: <label>` of its own in your delivery note, or EDI sets release::patch.\n");
         assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).doesNotContain("Release label:");
+    }
+
+    @Test
+    void namesTheForgeReadsThroughEdiOnlyWhereTheProjectRegistersAForge() {
+        String reads = "You hold no login to the forge: read an issue with `edi forge issue <number>`, a merge or pull request with `edi forge request"
+                + " <number>`, and the failed steps' log of your own request with `edi forge failed-log`; `git fetch` brings the origin as EDI last fetched it.\n";
+
+        assertThat(BriefFixtures.everyKindOfBrief()).isNotEmpty().allSatisfy(facts -> assertThat(briefs.briefFor(facts).contains(reads))
+                .isEqualTo(facts.project().forge() != null));
     }
 
     @Test
@@ -292,7 +302,7 @@ class WorkerBriefsTest {
         assertThatThrownBy(() -> briefs.requireWithinItsLength(BriefFixtures.shipFollowing(null, buildInstructions(specLinesWithinTheBudget + 1), false)))
                 .isInstanceOf(Refusal.class)
                 .hasMessage("Counting the captain's intent as one line and leaving out any research plan and the steps already open, the brief would run to 121"
-                        + " lines, over the 120 a brief holds; its longest section is Validation and delivery, at 19"
+                        + " lines, over the 120 a brief holds; its longest section is Validation and delivery, at 20"
                         + " lines: shorten it, or point the worker to a file in the task directory.");
     }
 

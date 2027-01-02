@@ -20,11 +20,13 @@ import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.application.delivery.ProjectOrigins;
+import io.github.ythibos.edi.application.delivery.RequestTextWatch;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.worker.HandoverStages;
 import io.github.ythibos.edi.application.worker.WorkerContext;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
@@ -52,6 +54,7 @@ public class StartValidation {
     private final Git git;
     private final WorkersCopies copies;
     private final ProjectOrigins origins;
+    private final RequestTextWatch requestTexts;
     private final WorkersRoot workersRoot;
     private final ValidationQueue queue;
     private final ReviewScopes reviewScopes;
@@ -62,7 +65,7 @@ public class StartValidation {
     private final TransactionTemplate transaction;
 
     public StartValidation(WorkerContext context, DeliveryStore deliveries, ValidationStore validations, EventLog events, Git git,
-            WorkersCopies copies, ProjectOrigins origins, WorkersRoot workersRoot,
+            WorkersCopies copies, ProjectOrigins origins, RequestTextWatch requestTexts, WorkersRoot workersRoot,
             ValidationQueue queue, ReviewScopes reviewScopes, FinishedStages finishedStages, TargetMoves targetMoves, HandoverStages handovers,
             Clock clock, TransactionTemplate transaction) {
         this.context = context;
@@ -72,6 +75,7 @@ public class StartValidation {
         this.git = git;
         this.copies = copies;
         this.origins = origins;
+        this.requestTexts = requestTexts;
         this.workersRoot = workersRoot;
         this.queue = queue;
         this.reviewScopes = reviewScopes;
@@ -90,7 +94,7 @@ public class StartValidation {
     private Validation validate(Workplace workplace, String head, Actor actor) {
         List<Validation> earlier = transaction.execute(_ -> validations.of(workplace.task().id()));
         Optional<Validation> previous = earlier.isEmpty() ? Optional.empty() : Optional.of(earlier.getLast());
-        if (previous.filter(latest -> standsForTheHead(latest, head)).isPresent()) {
+        if (previous.filter(latest -> standsForTheHead(latest, head) && !awaitsANewText(latest)).isPresent()) {
             return previous.get();
         }
         requireEveryFixAnswered(ReviewHistory.of(earlier));
@@ -106,6 +110,11 @@ public class StartValidation {
 
     private static boolean standsForTheHead(Validation latest, String head) {
         return latest.validates(head) && !latest.settledShortOfAPass() && !latest.couldNotBeReviewed();
+    }
+
+    private boolean awaitsANewText(Validation latest) {
+        return latest.outcome() == ValidationOutcome.PASSED
+                && transaction.execute(_ -> deliveries.of(latest.task())).filter(Delivery::isOpen).filter(requestTexts::refusesTheTextOf).isPresent();
     }
 
     private static void requireEveryFixAnswered(ReviewHistory history) {

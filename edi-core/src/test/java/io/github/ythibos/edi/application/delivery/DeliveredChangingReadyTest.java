@@ -173,7 +173,7 @@ class DeliveredChangingReadyTest {
         assertThat(home.deliveries().of(LAMP).orElseThrow().textRefused()).isTrue();
         assertThat(home.inbox().unacknowledgedOf(LAMP)).singleElement().extracting(InboxMessage::body).asString().startsWith("The text of "
                 + lamp.address() + " changed, and the publish check refuses it: line 3 of the description: a \"Generated with\" line")
-                .endsWith("once the text holds, report done again with edi status done.");
+                .endsWith("validate again with edi validate; once that passes, report done again with edi status done.");
         assertThat(stage()).isEqualTo(TaskStage.CHANGING);
         assertThat(home.fleetSnapshot().snapshot().waiting().reviews()).isEmpty();
         assertThat(whyChanging()).contains("its text refused by the publish check");

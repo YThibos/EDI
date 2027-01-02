@@ -264,6 +264,7 @@ class FixLoopTest {
         committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         Validation approved = validatedAndReviewed(NO_FINDINGS);
         targetMoved("hull.txt", "HRN-2 Lay the hull");
+        home.fetchesTheOriginOf("harness");
         FixtureRepository.at(copy()).run("fetch", "--quiet", "origin");
         FixtureRepository.at(copy()).run("merge", "--quiet", "--no-ff", "-m", "HRN-3 Merge origin/main", "origin/main");
 
@@ -324,6 +325,7 @@ class FixLoopTest {
 
     private String mergedTheTargetResolving(String file, String resolution) throws IOException {
         FixtureRepository repository = FixtureRepository.at(copy());
+        home.fetchesTheOriginOf("harness");
         repository.run("fetch", "--quiet", "origin");
         try {
             repository.run("merge", "--quiet", "--no-ff", "-m", "HRN-3 Merge origin/main", "origin/main");

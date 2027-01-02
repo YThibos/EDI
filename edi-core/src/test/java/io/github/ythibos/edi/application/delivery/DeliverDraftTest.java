@@ -138,7 +138,7 @@ class DeliverDraftTest {
 
         assertThatThrownBy(() -> home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.")).isInstanceOf(Refusal.class)
                 .hasMessage("This done is accepted once its claims hold: the publish check refuses the text of " + opened.address()
-                        + " (line 2 of the description: a home path), so rewrite it on the forge without what those places name.");
+                        + " (line 2 of the description: a home path), so rewrite your delivery note, from which I compose it, without what those places name and validate again with edi validate.");
         assertThat(home.eventTypesOf(new TaskId("fit-lamp"))).endsWith("DeliveryRefused");
 
         home.forge().describes(opened.address(), new RequestText("HRN-3 Fit the lamp", "Fits the lamp.\n"));

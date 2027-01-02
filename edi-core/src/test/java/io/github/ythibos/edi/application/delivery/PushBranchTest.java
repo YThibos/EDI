@@ -23,6 +23,7 @@ import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.testing.FixtureRepository;
@@ -99,6 +100,29 @@ class PushBranchTest {
         home.pushBranch().pushTheBranchOf(LAMP);
 
         assertThat(headOnTheForge()).isEqualTo(polished);
+    }
+
+    @Test
+    void judgesOnlyWhatThePushAddsSoARuleTightenedSinceTheLastPushStrandsNoBranch() throws IOException {
+        copy.write("lamp.txt", "brass from acme-corp.example\n").commit("HRN-3 Fit the lamp");
+        home.pushBranch().pushTheBranchOf(LAMP);
+        home.writing("config/publish-denylist", "acme-corp.example\n");
+        String polished = copy.write("lamp.txt", "polished brass\n").commit("HRN-3 Polish the lamp").head();
+
+        home.pushBranch().pushTheBranchOf(LAMP);
+
+        assertThat(headOnTheForge()).isEqualTo(polished);
+    }
+
+    @Test
+    void pushesNothingMoreToABranchWhoseRequestMerged() throws IOException {
+        String head = copy.write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp").head();
+        RegisteredForge registered = home.registry().entryOf(HARNESS).requireForge();
+        home.forge().merges(home.forge().opensADraft(registered, BRANCH, new BaseBranch("main"), head).address(), head);
+
+        assertThatThrownBy(() -> home.pushBranch().pushTheBranchOf(LAMP)).isInstanceOf(Refusal.class).hasMessageContaining("merged");
+
+        assertThat(upstream.run("branch", "--list")).doesNotContain(BRANCH.toString());
     }
 
     @Test

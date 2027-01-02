@@ -27,12 +27,13 @@ public record TextVerdict(List<TextFinding> findings) {
     }
 
     public String asAGapOf(String request) {
-        return "the publish check refuses the text of " + request + " (" + placesInOneLine() + "), so rewrite it on the forge without what those places name";
+        return "the publish check refuses the text of " + request + " (" + placesInOneLine() + "), so rewrite your delivery note, from which I compose it, without what those places name and validate again with edi validate";
     }
 
     public String afterAChangeTo(String request) {
-        return "The text of " + request + " changed, and the publish check refuses it: " + placesInOneLine() + ". Rewrite it on the forge without what"
-                + " those places name, acknowledge this message, and once the text holds, report done again with edi status done.";
+        return "The text of " + request + " changed, and the publish check refuses it: " + placesInOneLine() + ". Rewrite your delivery note, from which"
+                + " I compose it, without what those places name, acknowledge this message and validate again with edi validate; once that passes, report"
+                + " done again with edi status done.";
     }
 
     public List<String> places() {

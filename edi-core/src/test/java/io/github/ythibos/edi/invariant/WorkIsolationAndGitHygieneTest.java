@@ -303,7 +303,8 @@ class WorkIsolationAndGitHygieneTest {
             assertThat(settings.path("attribution").path("commit").asString()).isEmpty();
             assertThat(settings.path("attribution").path("pr").asString()).isEmpty();
             assertThat(settings.path("attribution").path("sessionUrl").asBoolean(true)).isFalse();
-            assertThat(credentialAnsweredIn(worktree.root())).contains("password=scoped-secret");
+            assertThat(credentialAnsweredIn(home.home().root().resolve("projects/harness"))).contains("password=scoped-secret");
+            assertThat(credentialAnsweredIn(worktree.root())).doesNotContain("scoped-secret");
         }
     }
 
@@ -428,6 +429,7 @@ class WorkIsolationAndGitHygieneTest {
                     .write("lamp.txt", "A brass lamp.\n").commit("HRN-3 Describe the lamp");
             String pushedHead = worktree.head();
             upstream.write("module/pom.xml", "<project>\n  <version>2.0.0-SNAPSHOT</version>\n</project>\n").commit("Start the module");
+            home.fetchesTheOriginOf("harness");
             worktree.run("fetch", "--quiet", "origin");
             worktree.run("merge", "--quiet", "-m", "HRN-3 Merge the base", "origin/main");
 

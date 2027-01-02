@@ -305,6 +305,7 @@ import io.github.ythibos.edi.application.worker.WorkerInbox;
 import io.github.ythibos.edi.application.worker.WorkerListQuery;
 import io.github.ythibos.edi.application.worker.WorkerTokens;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
+import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.task.Holds;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -1009,8 +1010,12 @@ public final class TestHome {
         return new ProjectOrigins(git, new WorkersClones(git), workersRoot);
     }
 
+    public void fetchesTheOriginOf(String project) {
+        projectOrigins().fetch(registry.entryOf(new ProjectName(project)));
+    }
+
     public PushBranch pushBranch() {
-        return new PushBranch(workerContext(), workersCopies, projectOrigins(), publishCheck(), forges(), git, transaction);
+        return new PushBranch(workerContext(), workersCopies, projectOrigins(), publishCheck(), forges(), deliveryRecords(), git, transaction);
     }
 
     public ReadTheForge readTheForge() {
@@ -1127,7 +1132,7 @@ public final class TestHome {
     }
 
     public StartValidation startValidation() {
-        return new StartValidation(workerContext(), deliveries, validations, events, git, workersCopies, projectOrigins(), workersRoot, validationQueue(), reviewScopes(), finishedStages(),
+        return new StartValidation(workerContext(), deliveries, validations, events, git, workersCopies, projectOrigins(), requestTextWatch(), workersRoot, validationQueue(), reviewScopes(), finishedStages(),
                 targetMoves(), handoverStages(), clock, transaction);
     }
 

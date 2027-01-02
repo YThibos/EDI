@@ -27,6 +27,10 @@ final class BriefSections {
             + " write \"developer\" instead, say what the change does instead of naming a brief, and say a question and its answer in plain"
             + " words; the publish check refuses all three.";
 
+    private static final String THE_FORGE_THROUGH_EDI = "You hold no login to the forge: read an issue with `edi forge issue <number>`, a merge or pull request"
+            + " with `edi forge request <number>`, and the failed steps' log of your own request with `edi forge failed-log`; `git fetch` brings the origin as"
+            + " EDI last fetched it.";
+
     private static final String NOTHING_BEYOND_THE_ITEM = "- Nothing a person would see or use beyond the item, such as a command, an option, a"
             + " setting, a page, a wording or a default, is built before you ask it with `needs-decision` and it is answered: build the item"
             + " meanwhile without stopping, leave out an addition still unanswered at your done, and make every technical choice yourself.";
@@ -79,6 +83,9 @@ final class BriefSections {
         rules.add(aiScaffoldingRule(facts));
         if (isReadByAProjectsTeam(facts)) {
             rules.add(PLAIN_WORDING);
+        }
+        if (facts.project().forge() != null) {
+            rules.add(THE_FORGE_THROUGH_EDI);
         }
         facts.project().shipBriefRules().forEach(rule -> rules.add(shipBriefRule(rule)));
         if (isAShip(facts)) {
@@ -253,7 +260,9 @@ final class BriefSections {
                 + " and EDI then pushes that head and opens the merge request as a draft, with a title and description it composes from the task's record"
                 + " and your delivery note.\n"
                 + "Never push the branch or open, edit or mark the merge request yourself: EDI publishes only a head it validated,"
-                + " and marks the request ready for review once " + whenEdiMarksItReady(facts) + ".\n" + releaseLabelOf(facts)
+                + " and marks the request ready for review once " + whenEdiMarksItReady(facts) + ".\n"
+                + "Run `edi push`, with which EDI checks the committed branch and pushes it, only when EDI asks you to because a validation did not publish.\n"
+                + releaseLabelOf(facts)
                 + "Each finding that needs you arrives as one inbox message that says how to answer it: fix a fix finding with a commit on top and answer"
                 + " it with `edi validation answer <stage> --fixed <numbers>`, or dismiss one you judge wrong with `--dismiss <numbers> --why \"<reason>\"`;"
                 + " raise an ask-captain finding with `edi status needs-decision --key <its key>` and stop; then run `edi validate` again.\n"
