@@ -1,10 +1,8 @@
 package io.github.ythibos.edi.domain.wake;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswerRefused;
@@ -19,6 +17,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.BranchDeliveryFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.CaptainSaid;
 import io.github.ythibos.edi.domain.event.DomainEvent.ChangeAppliedToCaptain;
 import io.github.ythibos.edi.domain.event.DomainEvent.ChangeNotApplied;
+import io.github.ythibos.edi.domain.event.DomainEvent.ChecksLeftToThePrimary;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.CloneRefreshed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ContextLimitReached;
@@ -32,12 +31,21 @@ import io.github.ythibos.edi.domain.event.DomainEvent.DeferredLaunchFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.DeliveryRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.DispatchDeferred;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftClosed;
-import io.github.ythibos.edi.domain.event.DomainEvent.DraftMerged;
-import io.github.ythibos.edi.domain.event.DomainEvent.DraftOpened;
-import io.github.ythibos.edi.domain.event.DomainEvent.DraftRecorded;
 import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageArrived;
 import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageConfirmed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeOutageBegan;
+import io.github.ythibos.edi.domain.event.DomainEvent.DraftMerged;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingMet;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepFactReadable;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepFactUnreadable;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StopReplaced;
+import io.github.ythibos.edi.domain.event.DomainEvent.DraftOpened;
+import io.github.ythibos.edi.domain.event.DomainEvent.DraftRecorded;
 import io.github.ythibos.edi.domain.event.DomainEvent.FindingsAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.FindingsRaised;
 import io.github.ythibos.edi.domain.event.DomainEvent.FollowUpHeldBack;
@@ -56,35 +64,27 @@ import io.github.ythibos.edi.domain.event.DomainEvent.RecoveryFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.RequestTextRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.ResearchQueuedFirst;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewCounted;
-import io.github.ythibos.edi.domain.event.DomainEvent.ReviewCutOff;
-import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
-import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
-import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerResumed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ScoutPromoted;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceNotDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SlicePlanned;
 import io.github.ythibos.edi.domain.event.DomainEvent.StageChanged;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewCutOff;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerResumed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StageFinished;
 import io.github.ythibos.edi.domain.event.DomainEvent.StatusReported;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerAcknowledged;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerNotReceived;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerReceived;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerSent;
-import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
-import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
-import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingMet;
-import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
-import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
-import io.github.ythibos.edi.domain.event.DomainEvent.StepFactReadable;
-import io.github.ythibos.edi.domain.event.DomainEvent.StepFactUnreadable;
-import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
-import io.github.ythibos.edi.domain.event.DomainEvent.StopReplaced;
 import io.github.ythibos.edi.domain.event.DomainEvent.StoryNotPushed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StoryPushed;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskAdded;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskAdopted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCleanedUp;
+import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCostRecorded;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCostRecounted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskDispatched;
@@ -95,7 +95,6 @@ import io.github.ythibos.edi.domain.event.DomainEvent.TaskImported;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskKeyed;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskNoted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskReleased;
-import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetitled;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketAddedToSprint;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketChoiceRefused;
@@ -114,18 +113,18 @@ import io.github.ythibos.edi.domain.event.DomainEvent.WorkerBusyTooLong;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerDied;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerLaunchFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerNotified;
-import io.github.ythibos.edi.domain.event.DomainEvent.WorkerQuestionUnanswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerRanOnAnotherLogin;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerRelaunched;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerRetired;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerSessionEnded;
-import io.github.ythibos.edi.domain.event.DomainEvent.WorkerSilentSinceLaunch;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStale;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStarted;
-import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStillStoppedOnAnError;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopMissed;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopRequested;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerSilentSinceLaunch;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStillStoppedOnAnError;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStoppedOnAnError;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerQuestionUnanswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerTurnEnded;
 import io.github.ythibos.edi.domain.exchange.ExchangeMessage;
 import io.github.ythibos.edi.domain.project.WorkKey;
@@ -171,7 +170,7 @@ public final class WakeRule {
             case ReviewCutOff cutOff -> cutOffWake(cutOff);
             case HoldDateArrived due -> wake(WakeKind.HOLD_DUE, due, null, due.until().toString());
             case DraftMerged merged -> wake(WakeKind.DRAFT_MERGED, merged, null, merged.address().url());
-            case StepsAfterLandingListed listed -> checksWake(listed);
+            case ChecksLeftToThePrimary left -> wake(WakeKind.CHECKS_TO_RUN, left, null, checksOf(left));
             case DraftClosed closed -> wake(WakeKind.DRAFT_CLOSED, closed, null, closed.address().url());
             case BranchDeliveryFailed failed -> wake(WakeKind.DELIVERY_FAILED, failed, null, failed.because());
             case ChangeNotApplied notApplied -> wake(WakeKind.DELIVERY_FAILED, notApplied, null, notApplied.because());
@@ -211,7 +210,7 @@ public final class WakeRule {
                     StoryPushed _, StoryNotPushed _, ResearchQueuedFirst _,
                     ReviewCounted _, BoardArmed _, BoardRoundPosted _, BoardClosed _, BoardRetired _, CaptainSaid _, ScoutPromoted _, SlicePlanned _, TaskDropped _,
                     WorkDiscarded _, TaskImported _, TaskAdopted _, StepAfterLandingClosed _, StepAfterLandingChecked _,
-                    StepAfterLandingNotChecked _, StepAfterLandingPutBack _, StepAfterLandingMet _, StepFactUnreadable _, StepFactReadable _,
+                    StepAfterLandingNotChecked _, StepAfterLandingPutBack _, StepsAfterLandingListed _, StepAfterLandingMet _, StepFactUnreadable _, StepFactReadable _,
                     StopReplaced _, DecisionKeptOpen _, ExchangeMessageConfirmed _ -> Optional.empty();
         };
     }
@@ -242,11 +241,8 @@ public final class WakeRule {
         return retired.promotionOwed() ? WakeKind.RETIRED_OWING_ITS_PROMOTION : WakeKind.RETIRED_ON_ITS_OWN;
     }
 
-    private static Optional<Wake> checksWake(StepsAfterLandingListed listed) {
-        String checks = StepsOfALanding.amongEvents(List.of(listed)).stream().flatMap(landing -> landing.openForThePrimary().stream())
-                .map(check -> check.call() + " " + WorkerWords.quoted(check.written().text()))
-                .collect(Collectors.joining(", "));
-        return checks.isEmpty() ? Optional.empty() : wake(WakeKind.CHECKS_TO_RUN, listed, null, checks);
+    private static String checksOf(ChecksLeftToThePrimary left) {
+        return left.checks().stream().map(check -> check.call() + " " + WorkerWords.quoted(check.written().text())).collect(Collectors.joining(", "));
     }
 
     private static String heldBackOf(FollowUpHeldBack heldBack) {

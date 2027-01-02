@@ -18,6 +18,7 @@ import io.github.ythibos.edi.domain.delivery.WalkThroughRewrite;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent;
+import io.github.ythibos.edi.domain.event.DomainEvent.ChecksLeftToThePrimary;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StopReplaced;
 import io.github.ythibos.edi.domain.task.StageReached;
@@ -51,6 +52,7 @@ public class ListStepsOnceMerged {
         recordUnlessEmpty(listing, actor, at);
         replacements.forEach(replacement -> events.record(replacement, actor, at));
         facts.judgeTheStepsOf(task, readings, at);
+        recordTheChecksLeftOf(task, actor, at);
     }
 
     private Instant handOverOf(TaskId task, Instant merged) {
@@ -109,6 +111,13 @@ public class ListStepsOnceMerged {
     private void recordUnlessEmpty(StepsAfterLandingListed listing, Actor actor, Instant at) {
         if (!listing.steps().isEmpty() || !listing.goodToKnow().isEmpty() || !listing.proven().isEmpty()) {
             events.record(listing, actor, at);
+        }
+    }
+
+    private void recordTheChecksLeftOf(TaskId task, Actor actor, Instant at) {
+        List<StepAfterLanding> checks = steps.openForThePrimaryOf(task);
+        if (!checks.isEmpty()) {
+            events.record(new ChecksLeftToThePrimary(task, checks), actor, at);
         }
     }
 }

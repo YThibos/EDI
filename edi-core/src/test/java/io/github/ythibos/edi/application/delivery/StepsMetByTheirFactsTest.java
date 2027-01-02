@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.adapter.store.WakeStore.QueuedWake;
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.domain.Refusal;
@@ -36,6 +37,8 @@ import io.github.ythibos.edi.domain.status.CaptainAddress;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.wake.Wake;
+import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.ManualClock;
@@ -128,6 +131,19 @@ class StepsMetByTheirFactsTest {
         assertThat(merged.stepsAfterLanding()).isEmpty();
         assertThat(checkedForYou()).hasSize(1);
         assertThat(home.eventTypesOf(LAMP)).containsSubsequence("StepsAfterLandingListed", "StepAfterLandingMet");
+    }
+
+    @Test
+    void wakesThePrimaryOnlyForTheChecksWhoseFactDoesNotHoldAtTheMergeYet() throws IOException {
+        note("Check: `lamp status` -> it burns." + metOnce(TWELVE_STOPS), "Check: `horn status` -> it blows.");
+        assertThat(done()).isNull();
+        walkThroughHolds(12);
+
+        theForgeMerges();
+        home.followMerges().watchTheOpenDrafts();
+
+        assertThat(home.wakes().unacknowledged()).extracting(QueuedWake::wake).filteredOn(wake -> wake.kind() == WakeKind.CHECKS_TO_RUN)
+                .extracting(Wake::detail).containsExactly("step:fit-lamp:2 the worker's words: \"`horn status` -> it blows.\"");
     }
 
     @Test
@@ -270,11 +286,15 @@ class StepsMetByTheirFactsTest {
     }
 
     private MergedWork theCaptainMerges() throws IOException {
+        theForgeMerges();
+        return home.followMerges().mergedSaysTheCaptain("fit-lamp", Actor.PRIMARY);
+    }
+
+    private void theForgeMerges() throws IOException {
         Delivery delivery = home.deliveries().of(LAMP).orElseThrow();
         upstream.run("fetch", "--quiet", copy.root().toString(), "HEAD");
         upstream.run("merge", "--quiet", "--squash", "FETCH_HEAD");
         home.forge().merges(delivery.address(), upstream.commit("Fit the lamp, squashed").head());
-        return home.followMerges().mergedSaysTheCaptain("fit-lamp", Actor.PRIMARY);
     }
 
     private List<StepAfterLanding> open() {

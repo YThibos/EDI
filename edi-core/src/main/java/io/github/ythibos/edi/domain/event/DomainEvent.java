@@ -13,6 +13,7 @@ import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MetFact;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
+import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepCheck;
 import io.github.ythibos.edi.domain.delivery.StepEvidence;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
@@ -251,6 +252,13 @@ public sealed interface DomainEvent {
     }
 
     record StepAfterLandingNotChecked(TaskId task, int step, String because, Instant at) implements DomainEvent {
+    }
+
+    record ChecksLeftToThePrimary(TaskId task, List<StepAfterLanding> checks) implements DomainEvent {
+
+        public ChecksLeftToThePrimary {
+            checks = List.copyOf(checks);
+        }
     }
 
     record StepAfterLandingMet(TaskId task, int step, MetFact met) implements DomainEvent {

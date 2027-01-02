@@ -82,10 +82,25 @@ class StepFactTest {
                 .singleElement().extracting(StepGap::inWords).asString()
                 .startsWith("step 1 after the merge is met once `lamp status`, which is not on the closed list of facts, so name one of these: `installed <task>`");
         assertThat(StepNeedRules.gapsOf(2, WrittenStep.of("Look (looks): See the lamp. Met once: `installed fit-lamp`. Then go home.", List.of())))
-                .singleElement().extracting(StepGap::breaks).isEqualTo("says `Met once:` elsewhere than at its end, or more than once");
+                .singleElement().extracting(StepGap::breaks).isEqualTo("names a fact otherwise than in one `Met once:` at its end");
         assertThat(StepNeedRules.gapsOf(3, WrittenStep.of("Look (looks): See the lamp. Met once: `installed fit-lamp`. Met once: `story fit-lamp`.", List.of())))
                 .singleElement().extracting(StepGap::step).isEqualTo(3);
         assertThat(StepNeedRules.gapsOf(4, WrittenStep.of("Look (looks): See the lamp from the quay. Met once: `installed fit-lamp`.", List.of()))).isEqualTo(List.of());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"met once: `installed fit-lamp`.", "MET ONCE: `installed fit-lamp`.", "Met once `installed fit-lamp`.", "Met once : `installed fit-lamp`.",
+            "Met  once: `installed fit-lamp`.", "Met once: installed fit-lamp.", "Met once: ``installed fit-lamp``.", "Done once: `installed fit-lamp`.",
+            "`installed fit-lamp`", "Met once: `installed fit-lamp"})
+    void refusesAFactWhoseMarkerIsMiswrittenRatherThanLeaveItUnread(String closing) {
+        assertThat(StepNeedRules.gapsOf(1, WrittenStep.of("Word (server): Turn the lamp on for the night crew. " + closing, List.of())))
+                .singleElement().extracting(StepGap::breaks).isEqualTo("names a fact otherwise than in one `Met once:` at its end");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Ask the two crews that met once in May for the tide table.", "Ask the harbour team to merge `merged-tides` into the table."})
+    void leavesAStepThatNamesNoFactAlone(String act) {
+        assertThat(StepNeedRules.gapsOf(1, WrittenStep.of("Word (another team): " + act, List.of()))).isEmpty();
     }
 
     @Test

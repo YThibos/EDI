@@ -78,10 +78,10 @@ final class StepNeedRules {
     }
 
     private static Optional<StepGap> factOutOfPlace(int number, WrittenStep step) {
-        if (!CodeSpans.removedFrom(step.wholeText()).contains(StepFact.MARKER)) {
+        if (!StrayFact.isWrittenIn(step.wholeText())) {
             return Optional.empty();
         }
-        return Optional.of(new StepGap(number, "says `" + StepFact.MARKER + "` elsewhere than at its end, or more than once",
+        return Optional.of(new StepGap(number, "names a fact otherwise than in one `" + StepFact.MARKER + "` at its end",
                 "end the step itself, before its checklist, with one fact in a code span, as in"
                         + " \"Met once: `merged https://forge.example.org/harbour/tides/pull/12`.\""));
     }

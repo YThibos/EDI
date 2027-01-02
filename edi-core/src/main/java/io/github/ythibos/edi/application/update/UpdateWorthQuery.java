@@ -64,6 +64,10 @@ public class UpdateWorthQuery {
                 : new Unreadable(id + " changes another project than EDI, so no installed build holds it.");
     }
 
+    private static boolean deliversToEdiItself(Task task) {
+        return !task.intake().projects().isEmpty() && task.intake().projects().getFirst().isEdiItself();
+    }
+
     private FactReading installReadingOf(Landed change) {
         return installed.lacking(List.of(change.commit())).map(lacking -> lacking.isEmpty() ? heldByTheInstalledBuild(change) : new NotYet())
                 .orElseGet(() -> new Unreadable("the installed build is not recorded or the checkout of EDI cannot say what it holds"));
@@ -71,10 +75,6 @@ public class UpdateWorthQuery {
 
     private static FactReading heldByTheInstalledBuild(Landed change) {
         return new Met("the installed build holds " + change.commit() + ", the commit " + change.task().id() + " landed as");
-    }
-
-    private static boolean deliversToEdiItself(Task task) {
-        return !task.intake().projects().isEmpty() && task.intake().projects().getFirst().isEdiItself();
     }
 
     private List<Landed> mergedChangesOfEdi() {
