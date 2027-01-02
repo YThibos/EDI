@@ -83,6 +83,26 @@ class ThrowawayConsoleScriptTest {
     }
 
     @Test
+    void answersARequestForANewLinkTheMomentItSaysHowToAskForOne() throws IOException {
+        Path asking = Files.writeString(directory.resolve("asking.mjs"), """
+                const log = console.log;
+                console.log = (text) => {
+                  log(text);
+                  if (text.includes('kill -USR2')) process.kill(process.pid, 'SIGUSR2');
+                };
+                """);
+        Process console = started(List.of("node", "--import", asking.toUri().toString(), SCRIPT.toString(), homes.toRealPath().toString(),
+                "--core", standInCoreThatSignsIn("true").toString()));
+        BufferedReader output = console.inputReader();
+
+        assertThat(List.of(output.readLine(), output.readLine(), output.readLine(), output.readLine())).last().asString().contains("kill -USR2");
+        assertThat(output.readLine()).startsWith("Sign in: http://console/login#link-");
+
+        signal(console, "-TERM");
+        assertThat(TestProcesses.awaitExit(console.toHandle())).isTrue();
+    }
+
+    @Test
     void handsTheCoreNothingOfTheWorkerTheRealHomeOrTheWorkersTmuxServer() throws IOException {
         Process console = opened(standInCoreThatSignsIn("true"));
         console.inputReader().readLine();
