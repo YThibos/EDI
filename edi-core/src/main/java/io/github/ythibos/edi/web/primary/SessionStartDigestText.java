@@ -11,6 +11,7 @@ import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.application.access.OpenConsole.ConsoleOpening;
+import io.github.ythibos.edi.application.fleet.AskWaiting;
 import io.github.ythibos.edi.application.fleet.BoxOfStepsWaiting;
 import io.github.ythibos.edi.application.fleet.ChangingRequest;
 import io.github.ythibos.edi.application.fleet.FinishingTask;
@@ -26,6 +27,7 @@ import io.github.ythibos.edi.application.memory.MemoryCheck;
 import io.github.ythibos.edi.application.primary.SessionAnchor;
 import io.github.ythibos.edi.application.primary.SessionStartDigest;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.delivery.OpenAsk;
 import io.github.ythibos.edi.domain.delivery.OpenCheck;
 import io.github.ythibos.edi.domain.delivery.StepCheck;
 import io.github.ythibos.edi.domain.exchange.ExchangeStanding;
@@ -84,6 +86,7 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         lines.addAll(UpdateWords.lines(digest.fleet().update()));
         lines.addAll(waitingOnTheCaptain(digest.fleet()));
         lines.addAll(checksOf(digest.openChecks()));
+        lines.addAll(asksToCarryOut(digest.asksToCarryOut()));
         lines.addAll(atWork(digest.fleet()));
         lines.addAll(waitingOnOthers(digest.fleet()));
         lines.addAll(standingStill(digest.fleet()));
@@ -204,6 +207,7 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         waiting.boards().forEach(board -> lines.addAll(boardLines(board)));
         waiting.reviews().forEach(ready -> lines.add("  " + reviewLine(ready)));
         waiting.boxesOfSteps().forEach(box -> lines.add("  " + stepsLine(box)));
+        waiting.asksOnTheList().forEach(asking -> lines.add("  " + askLine(asking)));
         return lines;
     }
 
@@ -233,6 +237,10 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         return "steps  " + box.title() + "  " + WaitingWords.openSteps(box.open()) + "  " + box.call();
     }
 
+    private static String askLine(AskWaiting asking) {
+        return "your word  " + asking.task().intake().title() + "  " + asking.ask().step().call();
+    }
+
     private List<String> checksOf(List<OpenCheck> checks) {
         if (checks.isEmpty()) {
             return List.of();
@@ -240,6 +248,16 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
         List<String> lines = new ArrayList<>(List.of(Words.counted("Yours to check after a merge", checks.size())));
         checks.forEach(check -> lines.add("  " + checkLine(check)));
         lines.add("None is on the captain's list; read each command before you run it, and record what it answered with edi step checked <call>.");
+        return lines;
+    }
+
+    private static List<String> asksToCarryOut(List<OpenAsk> asks) {
+        if (asks.isEmpty()) {
+            return List.of();
+        }
+        List<String> lines = new ArrayList<>(List.of(Words.counted("Yours to do on the captain's word", asks.size())));
+        asks.forEach(ask -> lines.add("  " + ask.step().call() + "  " + WorkerWords.quoted(ask.step().wording())));
+        lines.add("He said do it to each, for that one act alone; do it, then record what shows it with edi step checked <call>.");
         return lines;
     }
 

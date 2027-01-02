@@ -11,11 +11,14 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.ythibos.edi.adapter.store.WakeStore.QueuedWake;
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
@@ -23,6 +26,7 @@ import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.call.CallKey;
+import io.github.ythibos.edi.domain.delivery.AnswerToAnAsk;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
@@ -57,6 +61,7 @@ class StepsMetByTheirFactsTest {
     private static final TaskId LAMP = new TaskId("fit-lamp");
     private static final CallKey.OfAStep FIRST = new CallKey.OfAStep(LAMP, 1);
     private static final String ASK = "Word (another team): Ask the harbour team for the tide table.";
+    private static final String WHERE_AND_UNDO = "\n   - Where: the harbour office\n   - Undo: withdraw the request\n";
     private static final String TWELVE_STOPS = "setting machine.yaml walkThrough.mostStops = 12";
     private static final String TWELVE_STOPS_HELD = "machine.yaml in the config directory holds walkThrough.mostStops = 12";
 
@@ -123,7 +128,7 @@ class StepsMetByTheirFactsTest {
         home.judgeStepsByTheirFacts().judgeEveryOpenStep();
 
         assertThat(open()).isEmpty();
-        assertThat(page().mergedDeliveries()).isEmpty();
+        assertThat(stepsOnTheList()).isEmpty();
         assertThat(checkedForYou()).singleElement().satisfies(checked -> {
             assertThat(checked.step().check()).isEqualTo(new StepCheckShown("met", null, null, TWELVE_STOPS_HELD, home.clock().now()));
             assertThat(checked.step().pieces()).extracting(ConsoleSitrep.Piece::text).contains(TWELVE_STOPS);
@@ -165,10 +170,38 @@ class StepsMetByTheirFactsTest {
         home.checkSteps().putBack(FIRST, Actor.CAPTAIN);
         home.judgeStepsByTheirFacts().judgeEveryOpenStep();
 
-        assertThat(stepsInTheBox()).singleElement().satisfies(step -> {
+        assertThat(stepsOnTheList()).singleElement().satisfies(step -> {
             assertThat(step.check()).isEqualTo(new StepCheckShown("put-back", null, null, TWELVE_STOPS_HELD, home.clock().now()));
             assertThat(step.waitsSince()).isNotNull();
         });
+        assertThat(checkedForYou()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void ticksAnAskOnceItsFactHoldsWhateverTheCaptainAnswered(AnswerToAnAsk answer) throws IOException {
+        mergedWith(ASK + metOnce(TWELVE_STOPS));
+        home.answerAnAsk().answer(FIRST, answer, Actor.CAPTAIN);
+
+        walkThroughHolds(12);
+        home.judgeStepsByTheirFacts().judgeEveryOpenStep();
+
+        assertThat(open()).isEmpty();
+        assertThat(checkedForYou()).singleElement().extracting(checked -> checked.step().check().because()).isEqualTo(TWELVE_STOPS_HELD);
+    }
+
+    @ParameterizedTest
+    @EnumSource
+    void neverTicksAnAskHePutBackOnItsFactWhateverHeAnswersNext(AnswerToAnAsk answer) throws IOException {
+        mergedWith(ASK + metOnce(TWELVE_STOPS));
+        walkThroughHolds(12);
+        home.judgeStepsByTheirFacts().judgeEveryOpenStep();
+        home.checkSteps().putBack(FIRST, Actor.CAPTAIN);
+
+        home.answerAnAsk().answer(FIRST, answer, Actor.CAPTAIN);
+        home.judgeStepsByTheirFacts().judgeEveryOpenStep();
+
+        assertThat(open()).hasSize(1);
         assertThat(checkedForYou()).isEmpty();
     }
 
@@ -176,13 +209,13 @@ class StepsMetByTheirFactsTest {
     void leavesAStepWhoseFactItCannotReadOnTheListAndSaysSoOnceUntilItCanReadItAgain() throws IOException {
         MergeRequestView tides = tidesRequest();
         mergedWith(ASK + metOnce("merged " + tides.address().url()));
-        assertThat(stepsInTheBox()).extracting(ConsoleSitrep.Step::factUnreadable).containsOnlyNulls();
+        assertThat(stepsOnTheList()).extracting(ConsoleSitrep.Step::factUnreadable).containsOnlyNulls();
 
         home.forge().cannotShow(tides.address());
         home.judgeStepsByTheirFacts().judgeEveryOpenStep();
         home.judgeStepsByTheirFacts().judgeEveryOpenStep();
 
-        assertThat(stepsInTheBox()).singleElement().satisfies(step -> {
+        assertThat(stepsOnTheList()).singleElement().satisfies(step -> {
             assertThat(step.done()).isFalse();
             assertThat(step.factUnreadable()).contains("the repository is unreachable");
             assertThat(step.waitsSince()).isNotNull();
@@ -192,7 +225,7 @@ class StepsMetByTheirFactsTest {
         home.forge().showsAgain(tides.address());
         home.judgeStepsByTheirFacts().judgeEveryOpenStep();
 
-        assertThat(stepsInTheBox()).extracting(ConsoleSitrep.Step::factUnreadable).containsOnlyNulls();
+        assertThat(stepsOnTheList()).extracting(ConsoleSitrep.Step::factUnreadable).containsOnlyNulls();
         assertThat(home.events().stepEventsAfterMerges()).filteredOn(StepFactReadable.class::isInstance).hasSize(1);
     }
 
@@ -213,7 +246,7 @@ class StepsMetByTheirFactsTest {
     void readsNoRequestOfAProjectTheRegistryDoesNotHold() throws IOException {
         mergedWith(ASK + metOnce("merged https://forge.example.org/harbour/tides/pull/12"));
 
-        assertThat(stepsInTheBox()).singleElement().extracting(ConsoleSitrep.Step::factUnreadable)
+        assertThat(stepsOnTheList()).singleElement().extracting(ConsoleSitrep.Step::factUnreadable)
                 .isEqualTo("https://forge.example.org/harbour/tides/pull/12 is a request of no registered project.");
     }
 
@@ -233,7 +266,7 @@ class StepsMetByTheirFactsTest {
     void saysOfAFactAboutATaskItDoesNotKnowThatItCannotBeRead() throws IOException {
         mergedWith(ASK + metOnce("story paint-moon"));
 
-        assertThat(stepsInTheBox()).singleElement().extracting(ConsoleSitrep.Step::factUnreadable).asString().contains("paint-moon");
+        assertThat(stepsOnTheList()).singleElement().extracting(ConsoleSitrep.Step::factUnreadable).asString().contains("paint-moon");
     }
 
     @Test
@@ -242,7 +275,7 @@ class StepsMetByTheirFactsTest {
         mergedWith(ASK, "Word (server): Raise the limit of the walk-through." + metOnce(TWELVE_STOPS));
         home.clock().advance(Duration.ofDays(3));
 
-        assertThat(stepsInTheBox()).extracting(ConsoleSitrep.Step::waitsSince).containsExactly(merged, null);
+        assertThat(stepsOnTheList()).extracting(ConsoleSitrep.Step::waitsSince).containsExactly(merged, null);
     }
 
     @Test
@@ -274,7 +307,7 @@ class StepsMetByTheirFactsTest {
 
     private void note(String... steps) throws IOException {
         StringBuilder written = new StringBuilder("## After the merge\n\n");
-        List.of(steps).forEach(step -> written.append("1. ").append(step).append('\n'));
+        List.of(steps).forEach(step -> written.append("1. ").append(step).append(step.startsWith("Word") ? WHERE_AND_UNDO : "\n"));
         Path directoryOfTheTask = Files.createDirectories(home.workersRoot().taskDirectory(LAMP));
         Files.writeString(directoryOfTheTask.resolve("report.md"),
                 written + "\n## Proven before the merge\n\n- The lamp burns - `LampTest`\n\n## Added beyond the item\n\nNothing.\n");
@@ -306,8 +339,9 @@ class StepsMetByTheirFactsTest {
         return home.stepsAfterLanding().openOf(LAMP);
     }
 
-    private List<ConsoleSitrep.Step> stepsInTheBox() {
-        return page().mergedDeliveries().getFirst().steps();
+    private List<ConsoleSitrep.Step> stepsOnTheList() {
+        ConsoleSitrep page = page();
+        return Stream.concat(page.asks().stream().map(ConsoleSitrep.Ask::step), page.mergedDeliveries().stream().flatMap(delivery -> delivery.steps().stream())).toList();
     }
 
     private List<ConsoleSitrep.CheckedStep> checkedForYou() {

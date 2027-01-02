@@ -109,6 +109,8 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
             case CHECKS_TO_RUN -> wake.task() + " landed with checks that are yours to run and not on the captain's list: " + wake.detail()
                     + "; read each command before you run it, then record what it answered with edi step checked <call>, or edi step not-checked <call>"
                     + " --because when you cannot run it.";
+            case WORD_GIVEN -> wake.task() + ": the captain said do it to " + wake.detail() + "; his word is for that one act alone, so do it and nothing beyond"
+                    + " it, then record what shows it with edi step checked <call>, or edi step not-checked <call> --because when you could not do it.";
             case DRAFT_CLOSED -> wake.task() + ": " + wake.detail() + " was closed without a merge; its work waits for the captain's word.";
             case DELIVERY_FAILED -> wake.task() + ": its delivery to the captain's checkout failed: " + wake.detail();
             case CLEANUP_REFUSED -> wake.task() + " was not cleaned up: " + wake.detail();

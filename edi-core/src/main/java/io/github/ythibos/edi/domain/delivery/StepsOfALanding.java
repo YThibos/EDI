@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -18,6 +19,7 @@ import io.github.ythibos.edi.domain.delivery.StepStanding.TickedByTheCaptain;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnAFact;
 import io.github.ythibos.edi.domain.delivery.StepStanding.Waiting;
 import io.github.ythibos.edi.domain.event.DomainEvent;
+import io.github.ythibos.edi.domain.event.DomainEvent.AskAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingMet;
@@ -30,7 +32,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.StopReplaced;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Integer, StepStanding> standings, List<String> goodToKnow,
-        List<String> proven, Map<Integer, String> unreadableFacts, Map<Integer, Instant> listedAt, boolean looksHeldBack) {
+        List<String> proven, Map<Integer, String> unreadableFacts, Set<Integer> everPutBack, Map<Integer, Instant> listedAt, boolean looksHeldBack) {
 
     private static final StepStanding WAITING = new Waiting();
 
@@ -40,12 +42,13 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         goodToKnow = List.copyOf(goodToKnow);
         proven = List.copyOf(proven);
         unreadableFacts = Map.copyOf(unreadableFacts);
+        everPutBack = Set.copyOf(everPutBack);
         listedAt = Map.copyOf(listedAt);
     }
 
     public StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Integer, StepStanding> standings, List<String> goodToKnow,
             List<String> proven) {
-        this(task, steps, standings, goodToKnow, proven, Map.of(), Map.of(), false);
+        this(task, steps, standings, goodToKnow, proven, Map.of(), Set.of(), Map.of(), false);
     }
 
     public static List<StepsOfALanding> amongRecorded(List<RecordedStepEvent> recorded) {
@@ -56,11 +59,12 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
     public static List<StepsOfALanding> amongEvents(List<DomainEvent> stepEvents) {
         Map<TaskId, Map<Integer, StepStanding>> standingsOfEachTask = standingsOfEachTask(stepEvents);
         Map<TaskId, Map<Integer, String>> unreadableFactsOfEachTask = unreadableFactsOfEachTask(stepEvents);
+        Map<TaskId, Set<Integer>> putBackOfEachTask = stepsEverPutBackOfEachTask(stepEvents);
         WritersOfKeptStops writers = WritersOfKeptStops.among(stepEvents);
         return latestListingOfEachTask(stepEvents).values().stream()
                 .map(listing -> new StepsOfALanding(listing.task(), numbered(listing).stream().map(writers::withItsWriter).toList(),
                         standingsOfEachTask.getOrDefault(listing.task(), Map.of()), listing.goodToKnow(), listing.proven(),
-                        unreadableFactsOfEachTask.getOrDefault(listing.task(), Map.of()), Map.of(), false))
+                        unreadableFactsOfEachTask.getOrDefault(listing.task(), Map.of()), putBackOfEachTask.getOrDefault(listing.task(), Set.of()), Map.of(), false))
                 .toList();
     }
 
@@ -73,17 +77,17 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
     }
 
     public StepsOfALanding withLooksHeldBack() {
-        return new StepsOfALanding(task, steps, standings, goodToKnow, proven, unreadableFacts, listedAt, true);
+        return new StepsOfALanding(task, steps, standings, goodToKnow, proven, unreadableFacts, everPutBack, listedAt, true);
     }
 
     public StepsOfALanding holdingOnly(Predicate<StepAfterLanding> held) {
-        return new StepsOfALanding(task, steps.stream().filter(held).toList(), standings, goodToKnow, proven, unreadableFacts, listedAt, looksHeldBack);
+        return new StepsOfALanding(task, steps.stream().filter(held).toList(), standings, goodToKnow, proven, unreadableFacts, everPutBack, listedAt, looksHeldBack);
     }
 
     private StepsOfALanding listedAsIn(Map<TaskId, Instant> listings) {
         Map<Integer, Instant> moments = steps.stream().filter(step -> listings.containsKey(step.writtenBy()))
                 .collect(Collectors.toMap(StepAfterLanding::number, step -> listings.get(step.writtenBy())));
-        return new StepsOfALanding(task, steps, standings, goodToKnow, proven, unreadableFacts, moments, looksHeldBack);
+        return new StepsOfALanding(task, steps, standings, goodToKnow, proven, unreadableFacts, everPutBack, moments, looksHeldBack);
     }
 
     public boolean hasAnOpenLook() {
@@ -100,6 +104,18 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
 
     public List<OpenCheck> openChecks() {
         return openForThePrimary().stream().map(step -> new OpenCheck(step, standingOf(step), unreadableFactOf(step))).toList();
+    }
+
+    public List<OpenAsk> openAsks() {
+        return open().stream().filter(StepAfterLanding::asksForTheCaptainsWord).map(this::askOf).toList();
+    }
+
+    private OpenAsk askOf(StepAfterLanding step) {
+        return new OpenAsk(step, standingOf(step), unreadableFactOf(step), waitsUnjudgedSince(step));
+    }
+
+    public StepsOfALanding withoutItsAsks() {
+        return holdingOnly(step -> !step.asksForTheCaptainsWord());
     }
 
     public List<StepAfterLanding> openStops() {
@@ -139,7 +155,7 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
     }
 
     private boolean isOpenToItsFact(StepAfterLanding step) {
-        return step.written().factToRead().isPresent() && standingOf(step).letsAFactTickIt();
+        return step.written().factToRead().isPresent() && standingOf(step).isOpen() && !everPutBack.contains(step.number());
     }
 
     public StepStanding standingOf(StepAfterLanding step) {
@@ -155,7 +171,11 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
     }
 
     private boolean isForTheCaptain(StepAfterLanding step) {
-        return !isForThePrimary(step) && !(looksHeldBack && isALook(step));
+        return !isForThePrimary(step) && !isAnAskOffTheList(step) && !(looksHeldBack && isALook(step));
+    }
+
+    private boolean isAnAskOffTheList(StepAfterLanding step) {
+        return step.asksForTheCaptainsWord() && !askOf(step).isOnTheList();
     }
 
     private static boolean isALook(StepAfterLanding step) {
@@ -184,6 +204,8 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
             case StepAfterLandingNotChecked notChecked -> standings.put(notChecked.step(), new NotChecked(notChecked.because(), notChecked.at()));
             case StopReplaced replaced -> standings.put(replaced.step(), Replaced.after(standings.getOrDefault(replaced.step(), WAITING)));
             case StepAfterLandingPutBack putBack -> standings.put(putBack.step(), new PutBack(putBack.evidence()));
+            case AskAnswered answered -> standings.put(answered.step(), answered.answer().standingSince(answered.at(),
+                    standings.getOrDefault(answered.step(), WAITING)));
             default -> { }
         }
     }
@@ -200,6 +222,11 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
             case StepFactReadable fact -> unreadable.remove(fact.step());
             default -> { }
         }
+    }
+
+    private static Map<TaskId, Set<Integer>> stepsEverPutBackOfEachTask(List<DomainEvent> stepEvents) {
+        return stepEvents.stream().filter(StepAfterLandingPutBack.class::isInstance).map(StepAfterLandingPutBack.class::cast)
+                .collect(Collectors.groupingBy(StepAfterLandingPutBack::task, Collectors.mapping(StepAfterLandingPutBack::step, Collectors.toSet())));
     }
 
     private static Map<TaskId, Instant> latestListingMomentOfEachTask(List<RecordedStepEvent> recorded) {

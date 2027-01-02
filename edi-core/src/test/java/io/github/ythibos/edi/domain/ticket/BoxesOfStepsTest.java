@@ -105,10 +105,10 @@ class BoxesOfStepsTest {
     }
 
     @Test
-    void keepsTheStopsOfATicketQuietWhileASliceIsAtWorkAndLeavesWhatNeedsTheCaptainsWordOnTheList() {
+    void keepsTheStopsOfATicketQuietWhileASliceIsAtWorkAndLeavesItsToDosOnTheList() {
         List<Task> slices = List.of(merged("fit-lamp", "HRB-47", "harbour", 1), working("hang-bell", "HRB-47", "harbour", 2));
         List<StepsOfALanding> landings = List.of(landing("fit-lamp", Set.of(2), look("See the lamp from the quay."), look("See the lamp by day."),
-                new WrittenStep(StepKind.WORD, "server", "Restart the gateway on the test server.", List.of())));
+                todo("Restart the gateway on the test server.")));
 
         BoxesOfSteps boxes = BoxesOfSteps.of(landings, Tickets.gather(slices, List.of(), NOTHING_COMPLETE, NO_EVERGREEN));
 
@@ -127,6 +127,17 @@ class BoxesOfStepsTest {
 
         assertThat(boxes.tickets()).singleElement().satisfies(ticket -> assertThat(callsOf(ticket)).containsExactly("step:fit-lamp:1", "step:hang-bell:1"));
         assertThat(boxes.quietTickets()).isEmpty();
+    }
+
+    @Test
+    void holdsNoAskForTheCaptainsWordInAnyBoxAndNoQuietLineBesideOne() {
+        WrittenStep ask = new WrittenStep(StepKind.WORD, "server", "Restart the gateway on the test server.", List.of());
+        List<Task> slices = List.of(merged("fit-lamp", "HRB-48", "harbour", 1), working("hang-bell", "HRB-48", "harbour", 2));
+        List<StepsOfALanding> landings = List.of(landing("fit-lamp", Set.of(1), look("See the lamp from the quay."), ask), landing("ring-bell", Set.of(), ask));
+
+        BoxesOfSteps boxes = BoxesOfSteps.of(landings, Tickets.gather(slices, List.of(), NOTHING_COMPLETE, NO_EVERGREEN));
+
+        assertThat(boxes).isEqualTo(new BoxesOfSteps(List.of(), List.of(), List.of()));
     }
 
     @Test

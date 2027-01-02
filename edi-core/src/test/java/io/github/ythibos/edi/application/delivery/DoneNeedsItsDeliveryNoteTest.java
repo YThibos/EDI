@@ -44,6 +44,7 @@ class DoneNeedsItsDeliveryNoteTest {
             + " allowing it.";
     private static final String NOTHING_AFTER_THE_MERGE = "## After the merge\n\nNothing.\n";
     private static final String NOTHING_ADDED = "\n## Added beyond the item\n\nNothing.\n";
+    private static final String WHERE_AND_UNDO = "   - Where: the test server\n   - Undo: run the script again with `--undo`\n";
     private static final String PROVEN = "\n## Proven before the merge\n\n- The gateway answers twice - GatewayTest - green in the request's CI run\n";
     private static final String ADDITIONS = "the `## Added beyond the item` section of the delivery note %s ";
     private static final TaskId HOOK = new TaskId("hang-lamp");
@@ -78,7 +79,7 @@ class DoneNeedsItsDeliveryNoteTest {
 
     @Test
     void acceptsADoneWhoseNoteNumbersItsStepsAfterTheMerge() throws IOException {
-        writeTheNote("## After the merge\n\n1. Word (server): Run the simulator script on the test server.\n2. Look (looks): Restart the gateway and check that it answers.\n"
+        writeTheNote("## After the merge\n\n1. Word (server): Run the simulator script on the test server.\n" + WHERE_AND_UNDO + "2. Look (looks): Restart the gateway and check that it answers.\n"
                 + PROVEN + NOTHING_ADDED);
 
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");
@@ -126,6 +127,8 @@ class DoneNeedsItsDeliveryNoteTest {
                 6. Look (looks): Run the simulator script on the test server.
                 7. Word (server): restart the gateway on the test   server.
                 8. Word (server): Run `harbour load` on the desktop so the core loads the new store.
+                   - Where: the desktop
+                   - Undo: run `harbour load --previous`
                 """);
 
         assertThat(report()).isInstanceOf(Refusal.class).hasMessageContainingAll(
@@ -135,7 +138,8 @@ class DoneNeedsItsDeliveryNoteTest {
                 "step 4 after the merge names `docs/notes/the-store.md` outside a link, so link to the document with a link that opens",
                 "step 5 after the merge links to `#checks`, which no heading of this note has, so link to one of the note's headings, `#after-the-merge`",
                 "step 6 after the merge repeats step 1, so drop it",
-                "step 7 after the merge repeats the open step `step:hang-lamp:1` of another ship of its ticket, or on an evergreen key another task on that key, so drop it")
+                "step 7 after the merge repeats the open step `step:hang-lamp:1` of another ship of its ticket, or on an evergreen key another task on that key, so drop it",
+                "step 2 leaves out `Where:` and `Undo:`, step 3 leaves out `Where:` and `Undo:`")
                 .message().doesNotContain("step 8");
         assertThat(home.eventTypesOf(LAMP)).endsWith("DeliveryRefused");
     }
@@ -149,6 +153,8 @@ class DoneNeedsItsDeliveryNoteTest {
                    - the sitrep page;
                    - the board page.
                 2. Word (server): Run `harbour load` on the desktop so the core loads the new store.
+                   - Where: the desktop
+                   - Undo: run `harbour load --previous`
 
                 ## Good to know after the merge
 

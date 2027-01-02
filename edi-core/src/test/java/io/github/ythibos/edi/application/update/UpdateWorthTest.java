@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.util.FileSystemUtils;
 
+import io.github.ythibos.edi.application.fleet.AskWaiting;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.Delivery;
@@ -157,7 +158,7 @@ class UpdateWorthTest {
         listed(BUOY, StepKind.WORD, "server", "Make the folder for the tide files on the test server.");
         install(lantern);
 
-        assertThat(home.fleetSnapshot().snapshot().waiting().mergedDeliveries()).extracting(waiting -> waiting.task().id()).containsExactly(BUOY);
+        assertThat(asksOnTheList()).extracting(asking -> asking.task().id()).containsExactly(BUOY);
     }
 
     @Test
@@ -166,14 +167,14 @@ class UpdateWorthTest {
                 step(StepKind.WORD, "server", "Make the folder for the tide files on the test server."));
         install(lantern);
 
-        assertThat(home.fleetSnapshot().snapshot().waiting().mergedDeliveries()).singleElement().satisfies(waiting -> assertThat(waiting.openSteps())
-                .extracting(open -> open.step().written().kind()).containsExactly(StepKind.WORD));
+        assertThat(home.fleetSnapshot().snapshot().waiting().mergedDeliveries()).isEmpty();
+        assertThat(asksOnTheList()).extracting(asking -> asking.ask().step().number()).containsExactly(2);
     }
 
     @Test
     void neverClosesAHeldBackLookWithTheTickOfItsBoxAndShowsItOnceTheBuildHoldsTheChange() throws IOException {
         listed(BUOY, step(StepKind.LOOK, "looks", "See the buoy shine in the harbour."),
-                step(StepKind.WORD, "server", "Make the folder for the tide files on the test server."));
+                step(StepKind.DO, null, "Make the folder for the tide files on the test server."));
         install(lantern);
 
         home.stepsAfterLanding().closeEveryOpenStep(BUOY, "I made the folder", Actor.CAPTAIN);
@@ -221,7 +222,7 @@ class UpdateWorthTest {
     @Test
     void ticksOnlyTheShownWordOfABoxWhileTheInstalledBuildCannotBeReadAfterItWasJudged() throws IOException {
         listed(BUOY, step(StepKind.LOOK, "looks", "See the buoy shine in the harbour."),
-                step(StepKind.WORD, "server", "Make the folder for the tide files on the test server."));
+                step(StepKind.DO, null, "Make the folder for the tide files on the test server."));
         install(lantern);
         assertThat(home.fleetSnapshot().snapshot().waiting().mergedDeliveries()).hasSize(1);
         FileSystemUtils.deleteRecursively(home.checkout());
@@ -268,7 +269,7 @@ class UpdateWorthTest {
         aTicketOfTwoBellsWhoseLookIsNotInstalled();
 
         assertThat(home.stepsAfterLanding().ticketWaitingOnTheCaptainWith(RING_BELL)).hasValueSatisfying(steps -> assertThat(steps.open())
-                .extracting(open -> open.written().kind()).containsExactly(StepKind.WORD));
+                .extracting(open -> open.written().kind()).containsExactly(StepKind.DO));
     }
 
     @Test
@@ -322,11 +323,15 @@ class UpdateWorthTest {
                 .contains("An update is worth it: 1 change waits\n  Paint the buoy\n");
     }
 
+    private List<AskWaiting> asksOnTheList() {
+        return home.fleetSnapshot().snapshot().waiting().asksOnTheList();
+    }
+
     private void aTicketOfTwoBellsWhoseLookIsNotInstalled() throws IOException {
         mergedForProjects(HANG_BELL, List.of(ProjectName.EDI), "EDI-12", "Hang the bell", buoy, 5);
         mergedForProjects(RING_BELL, List.of(ProjectName.EDI), "EDI-12", "Ring the bell", lantern, 6);
         listed(HANG_BELL, StepKind.LOOK, "looks", "See the bell hang in the harbour.");
-        listed(RING_BELL, StepKind.WORD, "server", "Make the folder for the tide files on the test server.");
+        listed(RING_BELL, StepKind.DO, null, "Make the folder for the tide files on the test server.");
         install(lantern);
     }
 

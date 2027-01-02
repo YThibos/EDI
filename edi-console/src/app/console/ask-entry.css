@@ -1,0 +1,86 @@
+:host {
+  display: block;
+}
+
+.sr-ask__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+}
+
+.sr-ask__k {
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  line-height: 1.7;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.sr-ask__v {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.sr-ask__unsaid {
+  color: var(--amber);
+}
+
+.sr-ask__checklist,
+.sr-ask__notes ul {
+  margin: 4px 0 0 1.2em;
+  padding: 0;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+.sr-ask__unreadable {
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--amber);
+  overflow-wrap: anywhere;
+}
+
+.sr-ask__waited {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-faint);
+}
+
+.sr-ask__offers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 4px;
+}
+
+.sr-ask__do {
+  color: var(--ion);
+  border-color: var(--ion-line);
+}
+
+.sr-ask__refusal {
+  margin: 4px 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--red);
+}
+
+.sr-ask__notes {
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}
+
+.sr-ask__notes summary {
+  cursor: pointer;
+}

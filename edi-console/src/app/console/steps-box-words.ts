@@ -1,4 +1,5 @@
 import { StepAfterLanding, StepKind, Ticket } from './sitrep';
+import { waitedHoursSince } from './waited';
 import { BoxOfSteps, openStepsOf } from './waiting';
 
 export interface StepGroup {
@@ -8,11 +9,10 @@ export interface StepGroup {
 
 export type ActOfABox = 'walk-through' | 'your word';
 
-const ACTS_OF_HIS_WORD: StepKind[] = ['word', 'do'];
 const KIND_WORDS: Record<StepKind, string> = { look: 'look', word: 'your word', check: 'check', test: 'test', do: 'do', unmarked: '' };
 
 export function actOf(box: BoxOfSteps): ActOfABox {
-  return openStepsOf(box).every((step) => ACTS_OF_HIS_WORD.includes(step.kind)) ? 'your word' : 'walk-through';
+  return openStepsOf(box).every((step) => step.kind === 'do') ? 'your word' : 'walk-through';
 }
 
 export function holdsAStop(box: BoxOfSteps): boolean {
@@ -26,7 +26,6 @@ export function walkThroughWaits(quiet: Ticket): boolean {
 export function kindsOf(box: BoxOfSteps): string {
   return [
     counted(stepsOfKind(box.steps, 'look').length, 'thing to look at', 'things to look at'),
-    counted(stepsOfKind(box.steps, 'word').length, 'ask for your word', 'asks for your word'),
     counted(stepsOfKind(box.steps, 'check').length, 'check', 'checks'),
     counted(stepsOfKind(box.steps, 'test').length, 'test', 'tests'),
     counted(stepsOfKind(box.steps, 'do').length, 'to-do', 'to-dos'),
@@ -44,10 +43,13 @@ export function kindWordOf(step: StepAfterLanding): string {
   return step.reason === null ? KIND_WORDS[step.kind] : `${KIND_WORDS[step.kind]} (${step.reason})`;
 }
 
+export function waitedWordsOf(step: StepAfterLanding, now: string): string | null {
+  return step.waitsSince === null ? null : `waiting for ${waitedHoursSince(step.waitsSince, now)}`;
+}
+
 export function stepGroupsOf(ticket: Ticket): StepGroup[] {
   return [
     { heading: 'To look at', steps: stepsOfKind(ticket.steps, 'look') },
-    { heading: 'Your word', steps: stepsOfKind(ticket.steps, 'word') },
     { heading: 'Checks', steps: stepsOfKind(ticket.steps, 'check') },
     { heading: 'Tests of the feature', steps: stepsOfKind(ticket.steps, 'test') },
     { heading: 'To do', steps: stepsOfKind(ticket.steps, 'do') },

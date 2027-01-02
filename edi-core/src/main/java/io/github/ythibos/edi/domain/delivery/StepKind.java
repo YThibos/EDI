@@ -48,6 +48,10 @@ public enum StepKind {
         return asWrittenToday() == LOOK;
     }
 
+    public boolean asksForTheCaptainsWord() {
+        return this == WORD;
+    }
+
     public boolean isMarked() {
         return this != UNMARKED;
     }

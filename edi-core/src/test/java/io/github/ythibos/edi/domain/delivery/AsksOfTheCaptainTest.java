@@ -54,6 +54,17 @@ class AsksOfTheCaptainTest {
                 .startsWith("the note asks for the captain's word 3 times, and a merge asks for it 2 times at most, so join into one step");
     }
 
+    @Test
+    void refusesAnAskThatDoesNotSayWhereItActsAndHowToUndoItNamingWhatItLeavesOut() {
+        String ask = "## After the merge\n\n1. Look (looks): See the lamp light up at the quay.\n2. Word (server): Restart the gateway on the test server.\n";
+
+        assertThat(gapsOf(ask + PROVEN, THREE)).containsExactly("the captain reads where an act happens and how to undo it before he gives his word, and"
+                + " step 2 leaves out `Where:` and `Undo:`, so write under each, indented, `- Where: <the place the act changes>` and `- Undo: <how to take it back>`,"
+                + " or `- Undo: <why nothing takes it back>`");
+        assertThat(gapsOf(ask + "   - where: the test server\n   - Undo:\n" + PROVEN, THREE)).singleElement().asString()
+                .contains("and step 2 leaves out `Undo:`, so write under each");
+    }
+
     private static List<String> gapsOf(String note, WalkThroughLimit limit) {
         return new AsksOfTheCaptain(DeliveryNotes.read(note), limit).gaps();
     }
@@ -63,7 +74,7 @@ class AsksOfTheCaptainTest {
     }
 
     private static String words(int count) {
-        return steps(count, "Word (server): Restart gateway %d on the test server.");
+        return steps(count, "Word (server): Restart gateway %d on the test server.\n   - Where: the test server\n   - Undo: nothing to undo, the gateway only restarts");
     }
 
     private static String steps(int count, String step) {

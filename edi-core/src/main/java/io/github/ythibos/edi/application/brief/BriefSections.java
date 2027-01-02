@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.domain.delivery.AdditionsStatement;
+import io.github.ythibos.edi.domain.delivery.AskedAct;
 import io.github.ythibos.edi.domain.delivery.AsksOfTheCaptain;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
@@ -37,7 +38,8 @@ final class BriefSections {
 
     private static final String STEPS_SAY_WHOM_THEY_NEED = "Each step opens with whom it needs, since EDI refuses the done otherwise: `Look (<reason>):` is for the"
             + " captain's eyes, reason " + StepKind.LOOK.reasonsInWords() + "; `Word (<reason>):` is for the captain's authority, reason " + StepKind.WORD.reasonsInWords()
-            + "; and `Check:` is EDI's, and holds a command in a code span, ` -> `, and the answer that passes.";
+            + ", with `- " + AskedAct.WHERE + " <the place the act changes>` and `- " + AskedAct.UNDO + " <how to take it back>` indented under it, which he reads before he"
+            + " says do it; and `Check:` is EDI's, and holds a command in a code span, ` -> `, and the answer that passes.";
 
     private static final String A_STEP_MAY_NAME_A_FACT = " A `Word` or a `Check` may end, before its checklist, with the one fact that shows it done, as in `` " + StepFact.MARKER
             + " `merged https://forge.example.org/harbour/tides/pull/12`. ``, and EDI reads that fact itself at your done, at the merge and in every delivery round:"
@@ -54,9 +56,11 @@ final class BriefSections {
             + DeliveryNote.GOOD_TO_KNOW_HEADING + "`, which are never ticked.\n"
             + "These pass: \"Look (signed in): Open a ship's page as harbour master and see its berth state beside the ship's name.\";"
             + " \"Look (looks): See the notice's message and its contact line sit under the title, in Dutch and in French.\";"
-            + " \"Word (server): Make the folder for the tide files on the test server and name it in the application's settings.\";"
+            + " \"Word (server): Make the folder for the tide files on the test server and name it in the application's settings.\","
+            + " with \"- Where: the data disk of the test server\" and \"- Undo: remove the folder and its line in the settings\" indented under it;"
             + " \"Check: `edi health` -> it names the worker user and a running service\";"
-            + " \"Word (another team): Ask the harbour team to accept the tide table's request. Met once: `merged https://forge.example.org/harbour/tides/pull/12`.\"."
+            + " \"Word (another team): Ask the harbour team to accept the tide table's request. Met once: `merged https://forge.example.org/harbour/tides/pull/12`.\","
+            + " with \"- Where: the harbour team's tide project\" and \"- Undo: ask them to revert the request\" indented under it."
             + " These are refused: \"Word (server): Run `edi update` on each machine that runs EDI.\" (an update is never a step);"
             + " \"Look (signed in): Ask for a second berth and see the `409` answer.\" (a fixed answer is proven by a test);"
             + " \"Look (to be sure): Open the harbour page and see that it works.\" (not one of the reasons);"
@@ -318,7 +322,8 @@ final class BriefSections {
     private static String whatADoneIsRefusedFor(BriefFacts facts) {
         return " Prove what you can before the done; a note with a `Look` lists what was proven, and how, under `## " + DeliveryNote.PROVEN_HEADING + "`."
                 + " A done is refused for an update, a choice, a story push, later work, a fixed answer under `Look`, more than "
-                + facts.walkThrough().stops() + " looks for the ticket, and more than " + AsksOfTheCaptain.MOST_WORDS + " asks for the captain's word.\n";
+                + facts.walkThrough().stops() + " looks for the ticket, more than " + AsksOfTheCaptain.MOST_WORDS + " asks for the captain's word, and an ask without its `"
+                + AskedAct.WHERE + "` and its `" + AskedAct.UNDO + "`.\n";
     }
 
     private static String walkThroughToRewrite(BriefFacts facts) {

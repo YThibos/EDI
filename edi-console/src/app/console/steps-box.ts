@@ -5,8 +5,7 @@ import { LinkChips } from './link-chips';
 import { MergedDelivery, Proof, StepAfterLanding, TaskLinks, Ticket } from './sitrep';
 import { StepEvidence } from './step-evidence';
 import { StepText } from './step-text';
-import { StepGroup, holdsAStop, kindWordOf, sliceNameOf, stepGroupsOf } from './steps-box-words';
-import { waitedHoursSince } from './waited';
+import { StepGroup, holdsAStop, kindWordOf, sliceNameOf, stepGroupsOf, waitedWordsOf } from './steps-box-words';
 
 interface NotesOfASlice {
   slice: string | null;
@@ -69,6 +68,6 @@ export class StepsBox {
   }
 
   private waitedFor(step: StepAfterLanding): string | null {
-    return step.waitsSince === null ? null : `waiting for ${waitedHoursSince(step.waitsSince, this.generated())}`;
+    return waitedWordsOf(step, this.generated());
   }
 }

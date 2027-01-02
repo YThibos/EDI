@@ -92,3 +92,4 @@ When the pipeline reads its intent from a file or standard input, or lets a runn
 - 30/12/2026: the brief states whom a step after the merge may need, its reasons, what a done is refused for with the machine's cap on looks, and the examples the core's tests hold it to, because workers wrote steps nobody but a test or EDI had to do ([delivery](delivery.md), EDI-458).
 - 01/01/2027: each slice rewrites its ticket's walk-through, so the brief lists the open stops it accounts for apart from the steps it may not repeat (EDI-458).
 - 02/01/2027: a step may name one fact the core reads, so the brief gives the closed list of facts and the form a step names one in ([merge-following](merge-following.md), EDI-458).
+- 02/01/2027: a `Word` also says where the act happens and how to undo it, so the brief names both items and its example holds them ([delivery](delivery.md), EDI-458).

@@ -12,7 +12,7 @@ public sealed interface StepStanding {
 
     default boolean isOpen() {
         return switch (this) {
-            case Waiting _, FailedItsCheck _, NotChecked _, PutBack _ -> true;
+            case Waiting _, FailedItsCheck _, NotChecked _, PutBack _, WordGiven _, TheCaptainsToDo _, PutOff _ -> true;
             case TickedByTheCaptain _, TickedOnACheck _, TickedOnAFact _, Replaced _ -> false;
         };
     }
@@ -24,19 +24,15 @@ public sealed interface StepStanding {
     default boolean leavesACheckWithThePrimary() {
         return switch (this) {
             case Waiting _, FailedItsCheck _ -> true;
-            case NotChecked _, PutBack _, TickedByTheCaptain _, TickedOnACheck _, TickedOnAFact _, Replaced _ -> false;
+            case NotChecked _, PutBack _, WordGiven _, TheCaptainsToDo _, PutOff _, TickedByTheCaptain _, TickedOnACheck _, TickedOnAFact _, Replaced _ -> false;
         };
-    }
-
-    default boolean letsAFactTickIt() {
-        return isOpen() && !(this instanceof PutBack);
     }
 
     default Optional<StepEvidence> evidenceThatTicked() {
         return switch (this) {
             case TickedOnACheck(StepCheck check) -> Optional.of(check);
             case TickedOnAFact(MetFact met) -> Optional.of(met);
-            case Waiting _, FailedItsCheck _, NotChecked _, PutBack _, TickedByTheCaptain _, Replaced _ -> Optional.empty();
+            case Waiting _, FailedItsCheck _, NotChecked _, PutBack _, WordGiven _, TheCaptainsToDo _, PutOff _, TickedByTheCaptain _, Replaced _ -> Optional.empty();
         };
     }
 
@@ -46,7 +42,15 @@ public sealed interface StepStanding {
             case NotChecked(String because, Instant at) -> Optional.of(new StepAfterLandingNotChecked(step.task(), step.number(), because, at));
             case PutBack(StepEvidence evidence) -> Optional.of(new StepAfterLandingPutBack(step.task(), step.number(), evidence));
             case Replaced(StepStanding before) -> before.carriedOnto(step);
-            case Waiting _, TickedByTheCaptain _, TickedOnACheck _, TickedOnAFact _ -> Optional.empty();
+            case Waiting _, WordGiven _, TheCaptainsToDo _, PutOff _, TickedByTheCaptain _, TickedOnACheck _, TickedOnAFact _ -> Optional.empty();
+        };
+    }
+
+    default StepStanding beforeHisAnswer() {
+        return switch (this) {
+            case TheCaptainsToDo(_, StepStanding before) -> before;
+            case PutOff(_, StepStanding before) -> before;
+            case Waiting _, FailedItsCheck _, NotChecked _, PutBack _, WordGiven _, TickedByTheCaptain _, TickedOnACheck _, TickedOnAFact _, Replaced _ -> this;
         };
     }
 
@@ -80,6 +84,15 @@ public sealed interface StepStanding {
     }
 
     record PutBack(StepEvidence evidence) implements StepStanding {
+    }
+
+    record WordGiven(Instant at) implements StepStanding {
+    }
+
+    record TheCaptainsToDo(Instant at, StepStanding before) implements StepStanding {
+    }
+
+    record PutOff(Instant at, StepStanding before) implements StepStanding {
     }
 
     record Replaced(StepStanding before) implements StepStanding {

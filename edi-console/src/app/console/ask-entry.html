@@ -1,0 +1,53 @@
+<dl class="sr-ask__facts">
+  <dt class="sr-ask__k">where</dt>
+  <dd class="sr-ask__v">
+    @if (ask().where.length) {
+      <app-step-text [pieces]="ask().where" />
+    } @else {
+      <span class="sr-ask__unsaid">the delivery note does not say</span>
+    }
+  </dd>
+  <dt class="sr-ask__k">undo</dt>
+  <dd class="sr-ask__v">
+    @if (ask().undo.length) {
+      <app-step-text [pieces]="ask().undo" />
+    } @else {
+      <span class="sr-ask__unsaid">the delivery note does not say</span>
+    }
+  </dd>
+</dl>
+@if (ask().step.checklist.length) {
+  <ul class="sr-ask__checklist">
+    @for (item of ask().step.checklist; track $index) {
+      <li>{{ item }}</li>
+    }
+  </ul>
+}
+@if (ask().step.check; as check) {
+  <app-step-evidence [check]="check" [asksYourWord]="true" [zone]="zone()" [generated]="generated()" />
+}
+@if (ask().step.factUnreadable; as because) {
+  <div class="sr-ask__unreadable">I cannot read whether it is met: {{ because }}</div>
+}
+@if (waited(); as words) {
+  <div class="sr-ask__waited">{{ words }}</div>
+}
+<div class="sr-ask__offers" role="group" [attr.aria-label]="'Answer ' + ask().step.call">
+  @for (offer of offers(); track offer.answer) {
+    <button type="button" class="sr-btn-small" [class.sr-ask__do]="offer.answer === 'do-it'" [disabled]="sending()" (click)="answer(offer)">{{ offer.label }}</button>
+  }
+</div>
+@if (refusal(); as sentence) {
+  <p class="sr-ask__refusal" role="alert">{{ sentence }}</p>
+}
+<app-link-chips [links]="links()" />
+@if (ask().notes.length) {
+  <details class="sr-ask__notes">
+    <summary>Good to know · {{ ask().notes.length === 1 ? '1 note' : ask().notes.length + ' notes' }}, nothing to tick</summary>
+    <ul>
+      @for (note of ask().notes; track $index) {
+        <li>{{ note }}</li>
+      }
+    </ul>
+  </details>
+}

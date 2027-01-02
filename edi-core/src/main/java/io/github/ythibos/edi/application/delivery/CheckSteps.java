@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.application.delivery;
 
 import java.time.Instant;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -9,6 +10,7 @@ import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.call.CallKey;
+import io.github.ythibos.edi.domain.delivery.OpenAsk;
 import io.github.ythibos.edi.domain.delivery.StepCheck;
 import io.github.ythibos.edi.domain.delivery.StepEvidence;
 import io.github.ythibos.edi.domain.delivery.StepStanding.PutBack;
@@ -63,8 +65,29 @@ public class CheckSteps {
 
     private void requireOneToCheck(CallKey.OfAStep step) {
         stepsAfterLanding.requireOpen(step.task(), step.number());
-        if (stepsAfterLanding.standingOf(step) instanceof PutBack) {
-            throw new Refusal(Rule.STEP_EVIDENCE, "The captain put " + step + " back on his list after your check, so only his own tick closes it.");
-        }
+        whyItIsTheCaptainsAlone(step).ifPresent(why -> {
+            throw new Refusal(Rule.STEP_EVIDENCE, why);
+        });
+    }
+
+    private Optional<String> whyItIsTheCaptainsAlone(CallKey.OfAStep step) {
+        return stepsAfterLanding.openAsk(step).map(CheckSteps::whyHisWordDoesNotStand).orElseGet(() -> whyOnlyHisTickClosesIt(step));
+    }
+
+    private static Optional<String> whyHisWordDoesNotStand(OpenAsk ask) {
+        String step = ask.step().call().toString();
+        return switch (ask.answer().orElse(null)) {
+            case DO_IT -> Optional.empty();
+            case MYSELF -> Optional.of("The captain does " + step + " himself, so leave it until he ticks it or says do it.");
+            case NOT_NOW -> Optional.of("The captain said not now to " + step + ", so leave it until he says do it.");
+            case null -> Optional.of(step + " asks for the captain's word, and no do it of his stands for it, so leave it until he says do it on the sitrep page,"
+                    + " once for each try; when he said it in the chat, ask him to press it there.");
+        };
+    }
+
+    private Optional<String> whyOnlyHisTickClosesIt(CallKey.OfAStep step) {
+        return stepsAfterLanding.standingOf(step) instanceof PutBack
+                ? Optional.of("The captain put " + step + " back on his list after your check, so only his own tick closes it.")
+                : Optional.empty();
     }
 }

@@ -33,6 +33,7 @@ import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.web.Confirmation.Acknowledged;
 import io.github.ythibos.edi.web.Confirmation.Adopted;
 import io.github.ythibos.edi.web.Confirmation.Answered;
+import io.github.ythibos.edi.web.Confirmation.AskAnswered;
 import io.github.ythibos.edi.web.Confirmation.BoardArmed;
 import io.github.ythibos.edi.web.Confirmation.BoardRoundPosted;
 import io.github.ythibos.edi.web.Confirmation.CaptainHeard;
@@ -120,6 +121,7 @@ class ConfirmationText implements TextPresenter<Confirmation> {
             case StepChecked checked -> DeliverySentences.stepChecked(checked);
             case StepNotChecked notChecked -> DeliverySentences.stepNotChecked(notChecked.call());
             case StepPutBack putBack -> DeliverySentences.stepPutBack(putBack.call());
+            case AskAnswered answered -> DeliverySentences.askAnswered(answered);
             case CaptainHeard heard -> captainHeard(heard);
             case Looked looked -> "Recorded that the captain looked at the " + looked.look().source().word() + ".";
             case Promoted promoted -> "Promoted the scout " + promoted.promoted().scout() + " to the ship " + promoted.promoted().ship().id()

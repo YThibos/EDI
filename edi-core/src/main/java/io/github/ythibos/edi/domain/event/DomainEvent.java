@@ -10,6 +10,7 @@ import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.decision.DecisionCard;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.delivery.AnswerToAnAsk;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MetFact;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
@@ -274,6 +275,9 @@ public sealed interface DomainEvent {
     }
 
     record StepAfterLandingPutBack(TaskId task, int step, StepEvidence evidence) implements DomainEvent {
+    }
+
+    record AskAnswered(TaskId task, int step, AnswerToAnAsk answer, String asked, Instant at) implements DomainEvent {
     }
 
     record RequestTextRefused(TaskId task, MergeRequestAddress address, List<String> findings) implements DomainEvent {

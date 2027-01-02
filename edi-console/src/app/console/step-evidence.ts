@@ -22,6 +22,7 @@ function outcomeWhenTicked(check: StepCheck): StepCheck['outcome'] {
 })
 export class StepEvidence {
   readonly check = input.required<StepCheck>();
+  readonly asksYourWord = input(false);
   readonly zone = input.required<string>();
   readonly generated = input.required<string>();
 
