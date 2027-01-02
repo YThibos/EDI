@@ -140,9 +140,9 @@ class ThrowawayConsoleScriptTest {
         Process console = started(List.of("node", "--import", recording.toUri().toString(), SCRIPT.toString(), homes.toRealPath().toString(),
                 "--core", standInCoreThatSignsIn("true").toString()));
         console.inputReader().readLine();
-        String port = console.inputReader().readLine().replaceAll("\\D+127\\.0\\.0\\.1:(\\d+)/", "$1");
+        String address = console.inputReader().readLine().substring("Console: ".length());
 
-        assertThat(Files.readAllLines(asked)).isNotEmpty().allMatch(address -> address.startsWith("http://127.0.0.1:" + port + "/"));
+        assertThat(Files.readAllLines(asked)).isNotEmpty().allMatch(request -> request.startsWith(address));
 
         signal(console, "-TERM");
         assertThat(TestProcesses.awaitExit(console.toHandle())).isTrue();

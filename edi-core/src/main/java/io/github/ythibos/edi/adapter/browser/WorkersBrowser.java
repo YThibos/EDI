@@ -32,7 +32,7 @@ public class WorkersBrowser {
             new FetchedBrowsers("puppeteer/chrome", "linux"), new FetchedBrowsers("ms-playwright", "chromium-"));
     private static final List<String> OPENING_AN_EMPTY_PAGE = List.of("--headless", "--dump-dom", "about:blank");
     private static final String A_PAGE = "<html";
-    private static final Duration PATIENCE = Duration.ofSeconds(20);
+    private static final Duration A_BROWSER_STARTS_WITHIN = Duration.ofSeconds(20);
     private static final Duration AN_UNUSED_BROWSER_STOPS_AFTER = Duration.ofMinutes(30);
 
     private final ExternalPrograms programs;
@@ -44,7 +44,7 @@ public class WorkersBrowser {
     @Autowired
     public WorkersBrowser(ExternalPrograms programs, EdiHome home, @Value("${edi.machine.path}") String searchPath,
             @Value("${edi.workers.browser-caches}") Path caches) {
-        this(programs, home, searchPath, caches, PATIENCE);
+        this(programs, home, searchPath, caches, A_BROWSER_STARTS_WITHIN);
     }
 
     WorkersBrowser(ExternalPrograms programs, EdiHome home, String searchPath, Path caches, Duration patience) {

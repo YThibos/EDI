@@ -15,6 +15,6 @@ Every call was read-only, apart from `gh pr ready`; `gh pr create`, `gh pr edit`
 | `--repo <host>/<owner>/<repo>` | Accepted with the host written out, so the registered host is named on every call. |
 | `GH_TOKEN` in the environment | Used for the call instead of the stored login. |
 | `gh auth status --active --hostname github.com` | Verified on gh 2.108.0 on 02/01/2027: names only the account a call without `GH_TOKEN` runs under; a worker reads it before it comments. |
-| `gh pr comment <url> --attach <file>` | A worker's command and none of EDI's own calls: the help of gh 2.108.0 lists `--attach` and says that attachments alone are enough for a comment; read there on 02/01/2027 and not run live. gh 2.96.0 has no `--attach`, so the command needs a newer one. |
+| `gh pr comment <url> --attach <file>` | A worker's command and none of EDI's own calls: verified on gh 2.108.0 on 02/01/2027 on a draft pull request: without a text it asks nothing, prints the comment's address, and the comment shows the picture, with what follows `#` after the file's path as its alternative text. gh 2.96.0 has no `--attach`, so the command needs a newer one. |
 
 EDI's adapter is `adapter.forge.GitHubForge` ([forge-adapters](../decisions/forge-adapters.md)).
