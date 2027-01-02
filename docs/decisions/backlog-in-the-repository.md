@@ -35,7 +35,7 @@ The research reports the specs rest on live in `docs/research`, reviewed with th
 
 An issue holds a full spec well under GitHub's body limit, and is written and read through REST, the only GitHub route the cloud session has, so one source serves both sessions.
 One source per item removes the drift between a file and its issue, and adding an item no longer needs a pull request.
-Authorship by the captain's account proves nothing about the captain's intent, since every session writes as it, so trust rests on a label only the primary adds on his word, checked by the actor of the label's event.
+Authorship by the captain's account proves nothing about the captain's intent, since every session that writes to GitHub writes as it, so trust rests on a label only the primary adds on his word, checked by the actor of the label's event.
 Opening the draft pull request first, closing the issue, keeps two sessions from taking the same one, and GitHub closes the issue when the pull request merges.
 The research reports are longer than an issue and are cited by many items, so they stay reviewed files.
 
@@ -44,7 +44,7 @@ The research reports are longer than an issue and are cited by many items, so th
 - Specs in `docs/backlog` with an issue per item that copies no criteria - every item needed a pull request to be added, and the files and the issues drifted apart.
 - A GitHub project as the source of the order or the state - the cloud session cannot read a project, since its API lives only in GraphQL and in user-level REST routes, so no fact the pickup reads may live only in a project field; a project stays an optional view for the captain.
 - Issue types for the kind of work - a repository owned by a personal account cannot set them today.
-- Trusting an issue by its author - the captain's account also opens issues for Renovate, the primary and every session.
+- Trusting an issue by its author - the captain's account also opens issues for Renovate, the primary and every session that writes to GitHub.
 - The research in the repository's wiki - the wiki has no review and no API, and a cloud session cannot reach it.
 - Specs in the EDI store only - unreachable from a cloud session, which is the reason for the backlog in the repository.
 - A blocker kept at its own priority - a bump on a blocked item then changes nothing until its blockers are raised by hand, and the captain's purpose for a bump is that the item gets picked up sooner.
