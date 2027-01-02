@@ -17,6 +17,10 @@ public record CategoryId(String value) {
         }
     }
 
+    public boolean builds() {
+        return equals(IMPLEMENTATION) || equals(IMPLEMENTATION_UNPLANNED) || equals(BUGFIX);
+    }
+
     public boolean isMechanical() {
         return equals(MECHANICAL);
     }

@@ -66,6 +66,14 @@ public class CaptainWordStore {
                 .list();
     }
 
+    public List<Authorisation> onTheTask(TaskId task) {
+        return store.sql("select session_id, task_id, plan_key, act, verbatim, said_at from captain_word where task_id = :task"
+                        + STILL_STANDING + " order by number")
+                .param("task", task.value())
+                .query((row, _) -> authorisation(row))
+                .list();
+    }
+
     private static Authorisation authorisation(ResultSet row) throws SQLException {
         String task = row.getString("task_id");
         String plan = row.getString("plan_key");

@@ -36,7 +36,9 @@ final class DispatchCommand implements Callable<Integer> {
         @Option(names = "--files", split = ",", paramLabel = "FILE", description = "Every file a mechanical task touches.")
         private List<String> files;
 
-        @Option(names = "--override-model", paramLabel = "MODEL", description = "The model the captain asked for, outranking the dispatch rules.")
+        @Option(names = "--override-model", paramLabel = "MODEL", description = "The model the captain asked for, outranking the dispatch rules;"
+                + " an urgent item runs below the model for urgent work only once the captain's word for it is recorded with edi captain said --task TASK"
+                + " --for smaller-model --message N, or they chose a dialog option that opens with smaller-model and names the task and no other.")
         private String overrideModel;
 
         @Option(names = "--override-effort", paramLabel = "EFFORT", description = "The effort the captain asked for: low, medium or high,"

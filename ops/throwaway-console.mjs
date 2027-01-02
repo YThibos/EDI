@@ -48,13 +48,14 @@ async function serveUntilStopped(home, core) {
 
 async function handOutSignInLinks(home, running) {
   const opened = await theConsoleOf(home, running);
-  sayWhereItIs(home, opened, await signInLinkTo(opened));
+  const signInLink = await signInLinkTo(opened);
   process.on('SIGUSR2', () =>
     signInLinkTo(opened).then(
       (link) => console.log(`Sign in: ${link}`),
       (refused) => console.error(refused.message),
     ),
   );
+  sayWhereItIs(home, opened, signInLink);
 }
 
 function askedFor(words) {

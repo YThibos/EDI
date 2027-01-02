@@ -13,8 +13,8 @@ import picocli.CommandLine.ParentCommand;
 import picocli.CommandLine.Spec;
 
 @Command(name = "health", description = "Reports whether EDI's core is running and healthy, whether the primary's edi wait is live, which user the workers launch as,"
-        + " how many deny-list terms each project's pushes are checked against, and says so when no browser starts for the workers to open a page in"
-        + " or Windows PowerShell cannot be found where the machine profile uses the Windows side;"
+        + " how many deny-list terms each project's pushes are checked against, and says so when no browser starts for the workers to open a page in,"
+        + " the dispatch rules name no route for urgent work or Windows PowerShell cannot be found where the machine profile uses the Windows side;"
         + " --metrics adds the core's own health over the last seven days, and --dump-recording writes out its flight recording for profiling.")
 final class HealthCommand implements Callable<Integer> {
 
@@ -60,6 +60,7 @@ final class HealthCommand implements Callable<Integer> {
             reported("/api/workers/user", "which user the workers launch as");
             reported("/api/workers/browser", "whether a browser starts for the workers to open a page in");
             reported("/api/publish-checks/terms", "how many deny-list terms each project's pushes are checked against");
+            reported("/api/dispatch-rules/urgent-route", "whether the dispatch rules name a route for urgent work");
             reported("/api/windows", "whether Windows PowerShell can be found");
         }
         boolean measured = !metrics || reported("/api/telemetry", "the core's own health");

@@ -1283,6 +1283,42 @@ class ApiTest {
     }
 
     @Test
+    void saysUnderTheHomesOwnTokenAndToNoWorkerWhenTheDispatchRulesNameNoRouteForUrgentWork() throws Exception {
+        Path rules = home.resolve("config/dispatch-rules.json");
+        String complete = Files.readString(rules);
+        HttpResponse<String> named = get("/api/dispatch-rules/urgent-route", TEXT);
+        HttpResponse<String> toAWorker = send(as(workerTokenFor("api-urgent"), "/api/dispatch-rules/urgent-route", TEXT).GET());
+
+        Files.writeString(rules, complete.replace("\"urgent\":", "\"retired\":"));
+        HttpResponse<String> missing = get("/api/dispatch-rules/urgent-route", TEXT);
+        Files.writeString(rules, complete);
+
+        assertThat(named.statusCode()).isEqualTo(200);
+        assertThat(named.body()).isEmpty();
+        assertThat(missing.body()).isEqualTo("The dispatch rules name no route for urgent work, so an urgent item runs on the model any other item would;"
+                + " add an urgent entry with its use and its why to " + rules + ".\n");
+        assertRefusal(toAWorker, 403, "edi health runs under the EDI home's own token, in the captain's terminal or the primary session.");
+    }
+
+    @Test
+    void recordsTheCaptainsWordForASmallerModelOnATaskAndNeverOnAPlanOrTheHome() throws Exception {
+        post("/api/tasks", "{\"id\":\"api-winch\",\"kind\":\"ship\",\"projects\":[\"harness\"],\"title\":\"Oil the winch\",\"key\":\"HRN-12\"}", TEXT);
+        UUID primary = UUID.randomUUID();
+        primaryHook(primary, "session-start", "{}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"The winch may run on Sonnet.\"}");
+
+        HttpResponse<String> onTheTask = captainSaidInSession(primary, "{\"message\":1,\"task\":\"api-winch\",\"for\":\"smaller-model\"}");
+        HttpResponse<String> onAPlan = captainSaidInSession(primary, "{\"message\":1,\"plan\":\"HRN-60\",\"for\":\"smaller-model\"}");
+        HttpResponse<String> onTheHome = captainSaidInSession(primary, "{\"message\":1,\"for\":\"smaller-model\"}");
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        assertThat(onTheTask.body()).isEqualTo("Recorded the captain's word to run api-winch on a smaller model although its item is urgent, for as long as"
+                + " the task lasts: \"The winch may run on Sonnet.\"\n");
+        assertThat(onAPlan.statusCode()).isGreaterThanOrEqualTo(400);
+        assertRefusal(onTheHome, 400, "The captain's word for smaller-model is on one task.");
+    }
+
+    @Test
     void countsTheDenyListTermsOfEachProjectUnderTheHomesOwnTokenAndToNoWorker() throws Exception {
         HttpResponse<String> terms = get("/api/publish-checks/terms", TEXT);
         HttpResponse<String> toAWorker = send(as(workerTokenFor("api-terms"), "/api/publish-checks/terms", TEXT).GET());
@@ -1418,7 +1454,7 @@ class ApiTest {
         assertRefusal(withoutTheWordForIt, 409, "To run one task above high, the effort ceiling, you need the captain's word on api-beacon in this session"
                 + " recorded for it: record it with edi captain said --task api-beacon --for effort-above-high --message <n>,"
                 + " or have the captain choose a dialog option that opens with effort-above-high and names api-beacon and no other task.");
-        assertRefusal(forAnotherAct, 400, "The captain's word is recorded for effort-above-high or do-it-yourself, not drop.");
+        assertRefusal(forAnotherAct, 400, "The captain's word is recorded for effort-above-high, smaller-model, do-it-yourself, not drop.");
         assertRefusal(forTheHome, 400, "The captain's word for effort-above-high is on one task or on one plan.");
         assertRefusal(withoutAReason, 400, "An override of the dispatch rules records the captain's reason for it.");
         assertRefusal(beyondTheHarness, 400, "Effort is low, medium or high, and high is the ceiling, so not ultra;"

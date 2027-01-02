@@ -51,7 +51,7 @@ class ResearchFirstTest {
         DispatchRules switchedOnForDocumentation = new DispatchRules(List.of(), List.of(
                 new DispatchCategory(CategoryId.RESEARCH, Set.of(), "", OPUS_HIGH, "Plans.", null, false),
                 new DispatchCategory(CategoryId.IMPLEMENTATION, Set.of(), "", SONNET_HIGH, "Planned work.", null, false),
-                new DispatchCategory(new CategoryId("documentation"), Set.of(), "", SONNET_HIGH, "Prose.", null, true)), PIPELINE_AGENT);
+                new DispatchCategory(new CategoryId("documentation"), Set.of(), "", SONNET_HIGH, "Prose.", null, true)), PIPELINE_AGENT, null);
 
         assertThatIllegalArgumentException().isThrownBy(() -> switchedOnForDocumentation.validatedAgainst(ROSTER))
                 .withMessage("The category documentation cannot switch research first on; only implementation-unplanned and bugfix work without a"
@@ -66,6 +66,6 @@ class ResearchFirstTest {
                 new DispatchCategory(CategoryId.RESEARCH, Set.of(), "", OPUS_HIGH, "Plans.", null, false),
                 new DispatchCategory(CategoryId.IMPLEMENTATION, Set.of(), "", SONNET_HIGH, "Planned work.", null, false),
                 new DispatchCategory(CategoryId.IMPLEMENTATION_UNPLANNED, Set.of(), "", OPUS_HIGH, "Unplanned work.", null, unplannedResearchFirst),
-                new DispatchCategory(CategoryId.BUGFIX, Set.of(), "", SONNET_HIGH, "Known causes.", null, bugfixResearchFirst)), PIPELINE_AGENT);
+                new DispatchCategory(CategoryId.BUGFIX, Set.of(), "", SONNET_HIGH, "Known causes.", null, bugfixResearchFirst)), PIPELINE_AGENT, null);
     }
 }

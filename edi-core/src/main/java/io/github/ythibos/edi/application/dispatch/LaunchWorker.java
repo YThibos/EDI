@@ -18,7 +18,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.browser.WorkersBrowser;
 import io.github.ythibos.edi.adapter.health.CoreMeters;
-import io.github.ythibos.edi.adapter.home.DispatchRulesFile;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.home.WorkerSettings;
 import io.github.ythibos.edi.adapter.home.WorkersRoot;
@@ -41,6 +40,7 @@ import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Launch;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
+import io.github.ythibos.edi.application.supervision.CurrentRoutes;
 import io.github.ythibos.edi.application.supervision.LeaveTheOutageList;
 import io.github.ythibos.edi.application.task.TaskStages;
 import io.github.ythibos.edi.application.worker.WorkerTokens;
@@ -50,7 +50,6 @@ import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.dispatch.CaptainOverride;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
-import io.github.ythibos.edi.domain.dispatch.DispatchRules;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskDispatched;
@@ -90,7 +89,7 @@ public class LaunchWorker {
     private final EventLog events;
     private final ProjectRegistry registry;
     private final MachineProfile machine;
-    private final DispatchRulesFile rulesFile;
+    private final CurrentRoutes routes;
     private final IsolatedCopies copies;
     private final WorkerPlaces places;
     private final WorkerBriefs briefs;
@@ -110,7 +109,7 @@ public class LaunchWorker {
 
     public LaunchWorker(EdiHome home, WorkersRoot workersRoot, TaskStore tasks, DispatchStore dispatches, WorkerStore workers,
             AdoptionStore adoptions, BoardStore boards, LeaveTheOutageList outageList, EventLog events, ProjectRegistry registry,
-            MachineProfile machine, DispatchRulesFile rulesFile, IsolatedCopies copies, WorkerPlaces places, WorkerBriefs briefs,
+            MachineProfile machine, CurrentRoutes routes, IsolatedCopies copies, WorkerPlaces places, WorkerBriefs briefs,
             WrittenBriefs writtenBriefs, GatherBriefFacts briefFacts, ResumeNotes resumeNotes, Handovers handovers, WorkerTokens tokens,
             WorkerRuntime runtime, ProcessTable processes, MachineBoot boot, WorkersBrowser browser, TaskStages stages, CoreMeters meters,
             Clock clock, TransactionTemplate transaction) {
@@ -125,7 +124,7 @@ public class LaunchWorker {
         this.events = events;
         this.registry = registry;
         this.machine = machine;
-        this.rulesFile = rulesFile;
+        this.routes = routes;
         this.copies = copies;
         this.places = places;
         this.briefs = briefs;
@@ -145,12 +144,14 @@ public class LaunchWorker {
     }
 
     public synchronized Launched launch(Dispatch dispatch, String because, Actor actor) {
+        routes.readThePrioritiesOf(List.of(dispatch.task()));
         return launched(dispatch, LaunchKind.DISPATCH, null, because, actor);
     }
 
     public synchronized Launched relaunch(TaskId task, LaunchKind kind, CaptainOverride captainsOverride, OutageEntry answered, String because,
             Actor actor) {
         requireAnEmptyCopy(task);
+        routes.readThePrioritiesOf(List.of(task));
         Dispatch dispatch = transaction.execute(_ -> dispatchToRelaunch(task, captainsOverride));
         return launched(dispatch, kind, answered, because, actor);
     }
@@ -227,6 +228,7 @@ public class LaunchWorker {
             return dispatch;
         }
         Dispatch overridden = dispatch.overriddenBy(captainsOverride);
+        routes.chosenForALaunchOf(tasks.get(task), overridden);
         dispatches.save(overridden);
         return overridden;
     }
@@ -236,8 +238,7 @@ public class LaunchWorker {
         task.requireFreeToWorkWhileItsBoardsAsk(boards.decisionsAskedOnTheBoardsOf(task.id()));
         ProjectEntry project = registry.entryOf(task.intake().projects().getFirst());
         WorkerSettings settings = machine.workers();
-        DispatchRules rules = rulesFile.validatedAgainst(settings.models());
-        ChosenRoute route = rules.routeFor(task.intake().projects(), dispatch.category(), task.intake().size(), dispatch.captainsOverride());
+        ChosenRoute route = routes.chosenForALaunchOf(task, dispatch);
         Worker earlier = workers.latestOf(task.id()).orElse(null);
         WorkerId worker = earlier == null ? WorkerId.first(task.id()) : earlier.id().next();
         SessionStart start = sessionStartFor(kind, task, earlier, project, answered);
@@ -391,8 +392,8 @@ public class LaunchWorker {
     private static DomainEvent launchEventOf(Incarnation incarnation, Worker worker, String because) {
         TaskId task = incarnation.task().id();
         return incarnation.kind() == LaunchKind.DISPATCH
-                ? new TaskDispatched(task, worker.id(), worker.category(), worker.route(), incarnation.dispatch().branch(), because)
-                : new WorkerRelaunched(task, worker.id(), incarnation.kind(), worker.route(), because);
+                ? new TaskDispatched(task, worker.id(), worker.category(), incarnation.route(), incarnation.dispatch().branch(), because)
+                : new WorkerRelaunched(task, worker.id(), incarnation.kind(), incarnation.route(), because);
     }
 
     private static Path written(Path file, String content) {

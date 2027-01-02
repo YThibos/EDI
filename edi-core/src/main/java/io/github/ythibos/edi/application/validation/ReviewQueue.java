@@ -13,6 +13,7 @@ import io.github.ythibos.edi.adapter.store.ReviewerStore;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.port.Clock;
+import io.github.ythibos.edi.application.task.TaskPriorities;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.AwaitedReview;
 import io.github.ythibos.edi.domain.validation.ReviewAtWork;

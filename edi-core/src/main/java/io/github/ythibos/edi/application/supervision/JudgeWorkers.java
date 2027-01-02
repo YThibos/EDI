@@ -117,7 +117,8 @@ public class JudgeWorkers {
             case STALE -> new WorkerStale(id.task(), id, notice.since());
             case BUSY_TOO_LONG -> new WorkerBusyTooLong(id.task(), id, notice.since());
             case WAIT_ENDED -> new DeclaredWaitEnded(id.task(), id, worker.lastStatus().report());
-            case DIED, LIMIT_RESUMED, LIMIT_HELD_BACK -> throw new IllegalArgumentException("A living worker is not noticed as " + notice.kind().word() + ".");
+            case DIED, LIMIT_RESUMED, LIMIT_HELD_BACK, URGENT_ON_A_SMALLER_MODEL -> throw new IllegalArgumentException(
+                    "A living worker is not noticed as " + notice.kind().word() + ".");
         };
     }
 }

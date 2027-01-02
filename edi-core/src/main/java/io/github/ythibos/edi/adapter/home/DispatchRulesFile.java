@@ -23,6 +23,7 @@ import io.github.ythibos.edi.domain.dispatch.ModelRoster;
 import io.github.ythibos.edi.domain.dispatch.PipelineAgent;
 import io.github.ythibos.edi.domain.dispatch.ProjectOverride;
 import io.github.ythibos.edi.domain.dispatch.Route;
+import io.github.ythibos.edi.domain.dispatch.UrgentRoute;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.task.TaskSize;
 import tools.jackson.core.JacksonException;
@@ -37,6 +38,7 @@ import tools.jackson.databind.node.ObjectNode;
         DispatchRulesFile.OverrideEntry.class,
         DispatchRulesFile.CategoryEntry.class,
         DispatchRulesFile.PipelineEntry.class,
+        DispatchRulesFile.UrgentEntry.class,
         DispatchRulesFile.RouteEntry.class})
 public class DispatchRulesFile {
 
@@ -45,6 +47,7 @@ public class DispatchRulesFile {
     private static final String CATEGORIES = "categories";
     private static final String PROJECT_OVERRIDES = "projectOverrides";
     private static final String PIPELINE = "pipeline";
+    private static final String URGENT = "urgent";
     private static final String ID = "id";
     private static final String PROJECT = "project";
     private static final String WHY = "why";
@@ -75,6 +78,7 @@ public class DispatchRulesFile {
         addLacking(document, examples, CATEGORIES, ID);
         addLacking(document, examples, PROJECT_OVERRIDES, PROJECT);
         addLacking(document, examples, PIPELINE);
+        addLacking(document, examples, URGENT);
         carryAll(document, CATEGORIES, ID, entry -> byCategory.get(new CategoryId(entry)));
         carryAll(document, PROJECT_OVERRIDES, PROJECT, entry -> byProject.get(new ProjectName(entry)));
         return document.equals(json.readTree(rules)) ? rules : json.writerWithDefaultPrettyPrinter().writeValueAsString(document) + "\n";
@@ -129,13 +133,15 @@ public class DispatchRulesFile {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record RulesDocument(String schema, List<OverrideEntry> projectOverrides, List<CategoryEntry> categories, PipelineEntry pipeline) {
+    record RulesDocument(String schema, List<OverrideEntry> projectOverrides, List<CategoryEntry> categories, PipelineEntry pipeline,
+            UrgentEntry urgent) {
 
         DispatchRules asRules() {
             return new DispatchRules(
                     Objects.requireNonNullElse(projectOverrides, List.<OverrideEntry>of()).stream().map(OverrideEntry::asOverride).toList(),
                     Objects.requireNonNullElse(categories, List.<CategoryEntry>of()).stream().map(CategoryEntry::asCategory).toList(),
-                    PipelineEntry.agentOf(pipeline));
+                    PipelineEntry.agentOf(pipeline),
+                    UrgentEntry.routeIfNamed(urgent));
         }
     }
 
@@ -192,6 +198,14 @@ public class DispatchRulesFile {
                 throw new IllegalArgumentException("it names no pipeline entry, so the validation pipeline's agent would run at the harness default.");
             }
             return new PipelineAgent(RouteEntry.routeOf(pipeline.use(), "The pipeline entry"), pipeline.why());
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record UrgentEntry(RouteEntry use, String why) {
+
+        static UrgentRoute routeIfNamed(UrgentEntry urgent) {
+            return urgent == null ? null : new UrgentRoute(RouteEntry.routeOf(urgent.use(), "The urgent entry"), urgent.why());
         }
     }
 
