@@ -42,4 +42,14 @@ class DirectoryBoundsTest {
 
         assertThat(DirectoryBounds.hold(directory, link)).isFalse();
     }
+
+    @Test
+    void holdNoFileThatAStepBackFromALinkLeadsToOutsideTheDirectory() throws IOException {
+        Path directory = Files.createDirectories(parent.resolve("harbour"));
+        Path elsewhere = Files.createDirectories(parent.resolve("elsewhere/pier"));
+        Files.writeString(parent.resolve("elsewhere/secret.txt"), "not for the harbour");
+        Path link = Files.createSymbolicLink(directory.resolve("link"), elsewhere);
+
+        assertThat(DirectoryBounds.hold(directory, link.resolve("../secret.txt"))).isFalse();
+    }
 }
