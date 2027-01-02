@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +34,7 @@ import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
 import io.github.ythibos.edi.domain.validation.ValidationStage;
+import io.github.ythibos.edi.domain.visor.Visor;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerActivity;
 import io.github.ythibos.edi.testing.TestHome;
@@ -98,6 +100,24 @@ class ShowTheVisorTest {
         visor.close();
 
         assertThat(shown()).isEqualTo("question\n");
+    }
+
+    @Test
+    void tellsOfEachChangeOfTheVisorOnceAndKeepsTheOneItShows() {
+        List<Object> told = new ArrayList<>();
+        visor = home.showTheVisorTelling(told::add);
+        visor.show();
+        Visor beforeAnyWork = visor.shown();
+        Worker lamp = servingWorker();
+
+        visor.show();
+        visor.show();
+        raise(lamp);
+        visor.show();
+
+        assertThat(beforeAnyWork).isEqualTo(Visor.IDLE);
+        assertThat(told).containsExactly(new VisorChanged(Visor.WORKING), new VisorChanged(Visor.QUESTION));
+        assertThat(visor.shown()).isEqualTo(Visor.QUESTION);
     }
 
     @ParameterizedTest

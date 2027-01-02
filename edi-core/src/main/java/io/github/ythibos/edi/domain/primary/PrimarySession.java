@@ -2,6 +2,7 @@ package io.github.ythibos.edi.domain.primary;
 
 import java.time.Instant;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 import io.github.ythibos.edi.domain.reply.Reply;
@@ -19,7 +20,8 @@ public record PrimarySession(
         UsageLimit limit,
         Instant limitReachedAt,
         Instant endedAt,
-        Instant sitrepOpenedAt) {
+        Instant sitrepOpenedAt,
+        Instant waitAskedForAt) {
 
     public PrimarySession {
         Objects.requireNonNull(id, "A primary session is named by its Claude Code session id.");
@@ -27,56 +29,57 @@ public record PrimarySession(
     }
 
     public static PrimarySession started(UUID id, SessionProcess process, Instant at) {
-        return new PrimarySession(id, at, process, null, null, null, null, null, null, null, null, null);
+        return new PrimarySession(id, at, process, null, null, null, null, null, null, null, null, null, null);
     }
 
     public PrimarySession restarted(SessionProcess restartedProcess) {
         return new PrimarySession(id, startedAt, restartedProcess == null ? process : restartedProcess, claimedAt,
-                turn, typedAt, notification, notifiedAt, limit, limitReachedAt, null, null);
+                turn, typedAt, notification, notifiedAt, limit, limitReachedAt, null, null, waitAskedForAt);
     }
 
     public PrimarySession claimed(Instant at) {
         return new PrimarySession(id, startedAt, process, at, turn, typedAt,
-                notification, notifiedAt, limit, limitReachedAt, endedAt, sitrepOpenedAt);
+                notification, notifiedAt, limit, limitReachedAt, endedAt, sitrepOpenedAt, waitAskedForAt);
     }
 
     public PrimarySession promptSubmitted(Prompt prompt, PromptId promptId, Instant at) {
         return new PrimarySession(id, startedAt, process, claimedAt, turnAfter(prompt, promptId, at),
-                prompt.isTypedByTheCaptain() ? at : typedAt, notification, notifiedAt, limit, limitReachedAt, endedAt, null);
+                prompt.isTypedByTheCaptain() ? at : typedAt, notification, notifiedAt, limit, limitReachedAt, endedAt, null, waitAskedForAt);
     }
 
     public PrimarySession settledAsTypedAt(Instant at, Instant claimMoment) {
         return new PrimarySession(id, startedAt, process, laterOf(claimedAt, claimMoment), turnOfTheMessageTypedAt(at), laterOf(typedAt, at),
-                notification, notifiedAt, limit, limitReachedAt, endedAt, sitrepOpenedAt);
+                notification, notifiedAt, limit, limitReachedAt, endedAt, sitrepOpenedAt, waitAskedForAt);
     }
 
     public PrimarySession movedToTheTurnOf(PromptId promptId, Instant at) {
         return turn != null && turn.isNotTheTurnOf(promptId) ? withTurn(PrimaryTurn.startedBy(promptId, false, at)) : this;
     }
 
-    public PrimarySession stopHeld(TurnEnd hold, Reply reply) {
-        return withTurn(turn.stopHeld(hold, reply));
+    public PrimarySession stopHeld(TurnEnd hold, Reply reply, Instant at) {
+        PrimarySession held = withTurn(turn.stopHeld(hold, reply));
+        return hold.asksAnIdleSessionToListen() ? held.askedForAWait(at) : held;
     }
 
     public PrimarySession turnEnded() {
-        return new PrimarySession(id, startedAt, process, claimedAt, turn, typedAt, notification, notifiedAt, null, null, endedAt, null);
+        return new PrimarySession(id, startedAt, process, claimedAt, turn, typedAt, notification, notifiedAt, null, null, endedAt, null, waitAskedForAt);
     }
 
     public PrimarySession notified(String kind, Instant at) {
-        return new PrimarySession(id, startedAt, process, claimedAt, turn, typedAt, kind, at, limit, limitReachedAt, endedAt, sitrepOpenedAt);
+        return new PrimarySession(id, startedAt, process, claimedAt, turn, typedAt, kind, at, limit, limitReachedAt, endedAt, sitrepOpenedAt, waitAskedForAt);
     }
 
     public PrimarySession stoppedOn(UsageLimit reached, Instant at) {
-        return new PrimarySession(id, startedAt, process, claimedAt, turn, typedAt, notification, notifiedAt, reached, at, endedAt, sitrepOpenedAt);
+        return new PrimarySession(id, startedAt, process, claimedAt, turn, typedAt, notification, notifiedAt, reached, at, endedAt, sitrepOpenedAt, waitAskedForAt);
     }
 
     public PrimarySession ended(Instant at) {
         return new PrimarySession(id, startedAt, process, claimedAt, turn, typedAt,
-                notification, notifiedAt, limit, limitReachedAt, at, sitrepOpenedAt);
+                notification, notifiedAt, limit, limitReachedAt, at, sitrepOpenedAt, null);
     }
 
     public PrimarySession sitrepOpened(Instant at) {
-        return new PrimarySession(id, startedAt, process, claimedAt, turn, typedAt, notification, notifiedAt, limit, limitReachedAt, endedAt, at);
+        return new PrimarySession(id, startedAt, process, claimedAt, turn, typedAt, notification, notifiedAt, limit, limitReachedAt, endedAt, at, waitAskedForAt);
     }
 
     public boolean isInATurnTheCaptainTyped() {
@@ -89,6 +92,10 @@ public record PrimarySession(
 
     public boolean wasTypedInAfter(Instant at) {
         return typedAt != null && typedAt.isAfter(at);
+    }
+
+    public boolean wasAskedForAWaitSince(Optional<Instant> lastStreamStartedAt) {
+        return waitAskedForAt != null && lastStreamStartedAt.filter(waitAskedForAt::isBefore).isEmpty();
     }
 
     public boolean isEnded() {
@@ -118,6 +125,11 @@ public record PrimarySession(
 
     private PrimarySession withTurn(PrimaryTurn newTurn) {
         return new PrimarySession(id, startedAt, process, claimedAt, newTurn, typedAt,
-                notification, notifiedAt, limit, limitReachedAt, endedAt, sitrepOpenedAt);
+                notification, notifiedAt, limit, limitReachedAt, endedAt, sitrepOpenedAt, waitAskedForAt);
+    }
+
+    private PrimarySession askedForAWait(Instant at) {
+        return new PrimarySession(id, startedAt, process, claimedAt, turn, typedAt,
+                notification, notifiedAt, limit, limitReachedAt, endedAt, sitrepOpenedAt, at);
     }
 }
