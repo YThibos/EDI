@@ -47,6 +47,7 @@
             junit.jupiter.execution.parallel.mode.classes.default=concurrent
         </test.junitConfiguration>
         <archunit.version>1.5.1</archunit.version>
+        <cucumber.version>8.1.0</cucumber.version>
         <commonmark.version>0.31.0</commonmark.version>
         <picocli.version>4.7.7</picocli.version>
         <dependency-check-maven.version>13.0.0</dependency-check-maven.version>
@@ -82,6 +83,13 @@
                 <groupId>com.tngtech.archunit</groupId>
                 <artifactId>archunit-junit5</artifactId>
                 <version>${archunit.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.cucumber</groupId>
+                <artifactId>cucumber-bom</artifactId>
+                <version>${cucumber.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
             <dependency>
                 <groupId>com.microsoft.onnxruntime</groupId>
