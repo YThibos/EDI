@@ -39,10 +39,10 @@ final class BriefSections {
             + " captain's eyes, reason " + StepKind.LOOK.reasonsInWords() + "; `Word (<reason>):` is for the captain's authority, reason " + StepKind.WORD.reasonsInWords()
             + "; and `Check:` is EDI's, and holds a command in a code span, ` -> `, and the answer that passes.";
 
-    private static final String A_STEP_MAY_NAME_A_FACT = " A step may end, before its checklist, with the one fact that shows it done, as in `` " + StepFact.MARKER
+    private static final String A_STEP_MAY_NAME_A_FACT = " A `Word` or a `Check` may end, before its checklist, with the one fact that shows it done, as in `` " + StepFact.MARKER
             + " `merged https://forge.example.org/harbour/tides/pull/12`. ``, and EDI reads that fact itself at your done, at the merge and in every delivery round:"
             + " it refuses a step that is already met, and ticks one that is met later with the fact as its evidence. The fact is one of these: "
-            + StepFact.FORMS + ".";
+            + StepFact.FORMS + ". A `Look` names none, since only the captain's own tick closes it, and EDI refuses a done that names one on it.";
 
     private static final String STEPS_STAND_ON_THEIR_OWN = "Each step stands on its own: four words or more outside code"
             + " spans and links in a `Look` or a `Word`; no pointer such as \"above\", \"below\", \"earlier\", \"previous\", \"the following\", \"that directory\" or"

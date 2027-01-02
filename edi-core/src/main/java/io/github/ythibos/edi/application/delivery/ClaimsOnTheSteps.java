@@ -34,7 +34,7 @@ public class ClaimsOnTheSteps {
                     + "` section holding one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "`");
         }
         TaskId task = workplace.task().id();
-        return Stream.of(linesOutsideTheFormat(workplace, note), gapsOfEachStep(task, note), stepsAlreadyMet(task, note), stopsLeftOut(task, note), asksOf(note).gaps())
+        return Stream.of(linesOutsideTheFormat(workplace, note), gapsOfEachStep(task, note), stepsAlreadyMet(note), stopsLeftOut(task, note), asksOf(note).gaps())
                 .flatMap(List::stream).toList();
     }
 
@@ -49,8 +49,8 @@ public class ClaimsOnTheSteps {
         return StepTextRules.gapsIn(note, steps.openBesideTheWalkThroughOf(task), steps.openStopsBeside(task)).stream().map(StepGap::inWords).toList();
     }
 
-    private List<String> stepsAlreadyMet(TaskId task, DeliveryNote note) {
-        return StepsAlreadyMet.gapsIn(note, facts.readingsOf(note.stepsAfterLanding()), steps.openStopsBeside(task)).stream().map(StepGap::inWords).toList();
+    private List<String> stepsAlreadyMet(DeliveryNote note) {
+        return StepsAlreadyMet.gapsIn(note, facts.readingsOf(note.stepsAfterLanding())).stream().map(StepGap::inWords).toList();
     }
 
     private List<String> stopsLeftOut(TaskId task, DeliveryNote note) {

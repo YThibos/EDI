@@ -139,7 +139,7 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
     }
 
     private boolean isOpenToItsFact(StepAfterLanding step) {
-        return step.written().namesAFact() && standingOf(step).letsAFactTickIt();
+        return step.written().factToRead().isPresent() && standingOf(step).letsAFactTickIt();
     }
 
     public StepStanding standingOf(StepAfterLanding step) {

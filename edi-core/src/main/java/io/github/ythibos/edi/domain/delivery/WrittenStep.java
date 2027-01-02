@@ -2,6 +2,7 @@ package io.github.ythibos.edi.domain.delivery;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -37,6 +38,10 @@ public record WrittenStep(StepKind kind, String reason, String text, String fact
         return fact != null;
     }
 
+    Optional<String> factToRead() {
+        return Optional.ofNullable(fact).filter(_ -> !kind.isAStop());
+    }
+
     public String textWithItsFact() {
         return namesAFact() ? text + " " + StepClosing.naming(fact) : text;
     }
@@ -57,10 +62,6 @@ public record WrittenStep(StepKind kind, String reason, String text, String fact
     public boolean asksTheSameAs(WrittenStep other) {
         return kind.mayAskTheSameAs(other.kind) && comparable(text).equals(comparable(other.text))
                 && comparableChecklist().equals(other.comparableChecklist());
-    }
-
-    boolean namesTheSameFactAs(WrittenStep other) {
-        return namesAFact() ? other.namesAFact() && comparable(fact).equals(comparable(other.fact)) : !other.namesAFact();
     }
 
     private static String comparable(String text) {

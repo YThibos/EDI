@@ -22,6 +22,7 @@ final class StepNeedRules {
         unknownReason(number, step).ifPresent(gaps::add);
         noCommandAndAnswer(number, step).ifPresent(gaps::add);
         fixedAnswerForTheEyes(number, step).ifPresent(gaps::add);
+        factOnALook(number, step).ifPresent(gaps::add);
         unknownFact(number, step).ifPresent(gaps::add);
         factOutOfPlace(number, step).ifPresent(gaps::add);
         gaps.addAll(NeverAStep.gapsOf(number, askedBy(step)));
@@ -69,16 +70,22 @@ final class StepNeedRules {
                 PROVE_IT_WITH_A_TEST + ", or write it as " + CHECK_FORM));
     }
 
-    private static Optional<StepGap> unknownFact(int number, WrittenStep step) {
-        if (!step.namesAFact() || StepFact.written(step.fact()).isPresent()) {
+    private static Optional<StepGap> factOnALook(int number, WrittenStep step) {
+        if (!step.kind().isAStop() || !step.namesAFact() && !StrayFact.isWrittenIn(step.wholeText())) {
             return Optional.empty();
         }
-        return Optional.of(new StepGap(number, "is met once " + CodeSpans.around(step.fact()) + ", which is not on the closed list of facts",
-                "name one of these: " + StepFact.FORMS + "; or leave the fact out when none of them shows the step done"));
+        return Optional.of(new StepGap(number, "names a fact on a `" + StepKind.LOOK.opener() + "`, which only the captain's own tick closes",
+                "leave the fact out, or write the step as a `" + StepKind.WORD.opener() + "` or a `" + StepKind.CHECK.opener() + ":` when a fact can show it done"));
+    }
+
+    private static Optional<StepGap> unknownFact(int number, WrittenStep step) {
+        return step.factToRead().filter(fact -> StepFact.written(fact).isEmpty())
+                .map(fact -> new StepGap(number, "is met once " + CodeSpans.around(fact) + ", which is not on the closed list of facts",
+                        "name one of these: " + StepFact.FORMS + "; or leave the fact out when none of them shows the step done"));
     }
 
     private static Optional<StepGap> factOutOfPlace(int number, WrittenStep step) {
-        if (!StrayFact.isWrittenIn(step.wholeText())) {
+        if (step.kind().isAStop() || !StrayFact.isWrittenIn(step.wholeText())) {
             return Optional.empty();
         }
         return Optional.of(new StepGap(number, "names a fact otherwise than in one `" + StepFact.MARKER + "` at its end",

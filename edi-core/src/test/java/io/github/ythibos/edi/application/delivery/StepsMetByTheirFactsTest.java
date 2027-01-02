@@ -26,9 +26,12 @@ import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepKind;
+import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepFactReadable;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepFactUnreadable;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StoryPushed;
 import io.github.ythibos.edi.domain.presence.Presence;
 import io.github.ythibos.edi.domain.project.WorkKey;
@@ -85,15 +88,22 @@ class StepsMetByTheirFactsTest {
     }
 
     @Test
-    void tellsTheWorkerToLeaveOutAStopItKeepsOnceItIsMet() throws IOException {
-        home.storing(List.of(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3")));
-        String stop = "Look (looks): See the lamp hang above the quay." + metOnce(TWELVE_STOPS);
-        noteOf(new TaskId("hang-lamp"), stop);
-        lists(new TaskId("hang-lamp"));
-        walkThroughHolds(12);
-        note(stop);
+    void refusesADoneWithALookThatNamesAFact() throws IOException {
+        note("Look (looks): See the lamp hang above the quay." + metOnce(TWELVE_STOPS));
 
-        assertThat(done()).hasMessageContaining("so drop it and name `step:hang-lamp:1` under `## Stops left out` with that as the reason");
+        assertThat(done()).isInstanceOf(Refusal.class).hasMessageContaining("step 1 after the merge names a fact on a `Look`, which only the captain's own tick closes");
+    }
+
+    @Test
+    void neverTicksALookOnAFactThatHolds() {
+        home.events().record(new StepsAfterLandingListed(LAMP, List.of(new WrittenStep(StepKind.LOOK, "looks", "See the lamp glow.", "story fit-lamp", List.of())),
+                List.of(), List.of()), Actor.CORE, home.clock().now());
+        theStoryIsPushed();
+
+        home.judgeStepsByTheirFacts().judgeEveryOpenStep();
+
+        assertThat(open()).hasSize(1);
+        assertThat(checkedForYou()).isEmpty();
     }
 
     @Test
@@ -209,10 +219,10 @@ class StepsMetByTheirFactsTest {
 
     @Test
     void ticksAStepOnceTheStoryOfTheTaskItNamesIsPushed() throws IOException {
-        mergedWith("Look (reads): Read the story of the lamp on the tracker." + metOnce("story fit-lamp"));
+        mergedWith(ASK + metOnce("story fit-lamp"));
         assertThat(open()).hasSize(1);
 
-        home.events().record(new StoryPushed(LAMP, WorkKey.parse("HRN-3"), "stories/HRN-3.md"), Actor.CORE, home.clock().now());
+        theStoryIsPushed();
         home.judgeStepsByTheirFacts().judgeEveryOpenStep();
 
         assertThat(checkedForYou()).singleElement().extracting(checked -> checked.step().check().because())
@@ -247,6 +257,10 @@ class StepsMetByTheirFactsTest {
         return " Met once: `" + fact + "`.";
     }
 
+    private void theStoryIsPushed() {
+        home.events().record(new StoryPushed(LAMP, WorkKey.parse("HRN-3"), "stories/HRN-3.md"), Actor.CORE, home.clock().now());
+    }
+
     private MergeRequestView tidesRequest() {
         return home.forge().opensAReadyMergeRequest(home.registry().entryOf(home.tasks().get(LAMP).intake().projects().getFirst()).requireForge(),
                 BranchName.parse("feature/HRN-9"), new BaseBranch("main"), "b".repeat(40));
@@ -259,20 +273,11 @@ class StepsMetByTheirFactsTest {
     }
 
     private void note(String... steps) throws IOException {
-        noteOf(LAMP, steps);
-    }
-
-    private void noteOf(TaskId task, String... steps) throws IOException {
         StringBuilder written = new StringBuilder("## After the merge\n\n");
         List.of(steps).forEach(step -> written.append("1. ").append(step).append('\n'));
-        Path directoryOfTheTask = Files.createDirectories(home.workersRoot().taskDirectory(task));
+        Path directoryOfTheTask = Files.createDirectories(home.workersRoot().taskDirectory(LAMP));
         Files.writeString(directoryOfTheTask.resolve("report.md"),
                 written + "\n## Proven before the merge\n\n- The lamp burns - `LampTest`\n\n## Added beyond the item\n\nNothing.\n");
-    }
-
-    private void lists(TaskId task) {
-        home.listStepsOnceMerged().listStepsOf(task, tidesRequest().address(), home.listStepsOnceMerged().factsNamedBy(task), Actor.CORE,
-                home.clock().now());
     }
 
     private Throwable done() {

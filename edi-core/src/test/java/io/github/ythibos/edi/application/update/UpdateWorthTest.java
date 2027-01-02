@@ -333,7 +333,7 @@ class UpdateWorthTest {
     @Test
     void ticksAStepThatNamesAChangeOfEdiOnceTheInstalledBuildHoldsIt() throws IOException {
         install(base);
-        listed(LANTERN, new WrittenStep(StepKind.LOOK, "looks", "See the lantern on the desk.", "installed fit-lantern", List.of()));
+        listed(LANTERN, new WrittenStep(StepKind.WORD, "server", "Turn the lantern on for the night crew.", "installed fit-lantern", List.of()));
         home.judgeStepsByTheirFacts().judgeEveryOpenStep();
         assertThat(home.stepsAfterLanding().openOf(LANTERN)).hasSize(1);
 

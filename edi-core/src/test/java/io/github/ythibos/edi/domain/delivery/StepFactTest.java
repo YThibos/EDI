@@ -64,28 +64,26 @@ class StepFactTest {
         assertThat(step.textWithItsFact()).isEqualTo("See the lamp from the quay.");
     }
 
-    @Test
-    void keepsAStopOnlyWhenTheStepRepeatsItsFactAsWell() {
-        WrittenStep named = WrittenStep.of("Look (looks): See the lamp from the quay. Met once: `installed fit-lamp`.", List.of());
-        WrittenStep unnamed = WrittenStep.of("Look (looks): See the lamp from the quay.", List.of());
-        StepAfterLanding stop = new StepAfterLanding(new TaskId("fit-lamp"), 1, named);
+    @ParameterizedTest
+    @ValueSource(strings = {"Met once: `installed fit-lamp`.", "Met once: `lamp status`.", "met once: `installed fit-lamp`.", "Met once: `installed fit-lamp`. Then go home."})
+    void refusesAnyFactOnALookSinceOnlyTheCaptainsTickClosesIt(String closing) {
+        WrittenStep look = WrittenStep.of("Look (looks): See the lamp from the quay. " + closing, List.of());
 
-        assertThat(stop.isKeptBy(named)).isTrue();
-        assertThat(stop.isKeptBy(unnamed)).isFalse();
-        assertThat(new StepAfterLanding(new TaskId("fit-lamp"), 1, unnamed).isKeptBy(named)).isFalse();
-        assertThat(named.asksTheSameAs(unnamed)).isTrue();
+        assertThat(look.factToRead()).isEmpty();
+        assertThat(StepNeedRules.gapsOf(1, look)).singleElement().extracting(StepGap::inWords).isEqualTo("step 1 after the merge names a fact on a `Look`, which only the"
+                + " captain's own tick closes, so leave the fact out, or write the step as a `Word` or a `Check:` when a fact can show it done");
     }
 
     @Test
     void refusesAFactOutsideTheListNamingTheListAndAFactThatIsNotAtTheEnd() {
-        assertThat(StepNeedRules.gapsOf(1, WrittenStep.of("Look (looks): See the lamp from the quay. Met once: `lamp status`.", List.of())))
+        assertThat(StepNeedRules.gapsOf(1, WrittenStep.of("Word (server): Turn the lamp on for the night crew. Met once: `lamp status`.", List.of())))
                 .singleElement().extracting(StepGap::inWords).asString()
                 .startsWith("step 1 after the merge is met once `lamp status`, which is not on the closed list of facts, so name one of these: `installed <task>`");
-        assertThat(StepNeedRules.gapsOf(2, WrittenStep.of("Look (looks): See the lamp. Met once: `installed fit-lamp`. Then go home.", List.of())))
+        assertThat(StepNeedRules.gapsOf(2, WrittenStep.of("Word (server): Turn the lamp on for the night crew. Met once: `installed fit-lamp`. Then go home.", List.of())))
                 .singleElement().extracting(StepGap::breaks).isEqualTo("names a fact otherwise than in one `Met once:` at its end");
-        assertThat(StepNeedRules.gapsOf(3, WrittenStep.of("Look (looks): See the lamp. Met once: `installed fit-lamp`. Met once: `story fit-lamp`.", List.of())))
+        assertThat(StepNeedRules.gapsOf(3, WrittenStep.of("Word (server): Turn the lamp on for the night crew. Met once: `installed fit-lamp`. Met once: `story fit-lamp`.", List.of())))
                 .singleElement().extracting(StepGap::step).isEqualTo(3);
-        assertThat(StepNeedRules.gapsOf(4, WrittenStep.of("Look (looks): See the lamp from the quay. Met once: `installed fit-lamp`.", List.of()))).isEqualTo(List.of());
+        assertThat(StepNeedRules.gapsOf(4, WrittenStep.of("Word (server): Turn the lamp on for the night crew. Met once: `installed fit-lamp`.", List.of()))).isEqualTo(List.of());
     }
 
     @ParameterizedTest

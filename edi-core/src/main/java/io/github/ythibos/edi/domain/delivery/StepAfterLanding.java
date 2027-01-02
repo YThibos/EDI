@@ -21,7 +21,7 @@ public record StepAfterLanding(TaskId task, int number, WrittenStep written, Tas
     }
 
     public boolean isKeptBy(WrittenStep step) {
-        return step.kind().isAStop() && written.asksTheSameAs(step) && written.namesTheSameFactAs(step);
+        return step.kind().isAStop() && written.asksTheSameAs(step);
     }
 
     public String wording() {

@@ -57,7 +57,7 @@ A check that passed takes the step out of its box and its counts and folds it un
 A check that failed ticks nothing: the step stays open in its box with the failed check under it, until a later check passes or the captain ticks it.
 `edi step not-checked <step> --because` records `StepAfterLandingNotChecked` for a step the primary could not check, which stays the captain's with the reason under it.
 "Put it back on my list" sends `POST /api/calls/{call}/put-back`, the captain's alone, and records `StepAfterLandingPutBack`: the step is open again in its box with the check he did not take and its time under it, and every later check of it is refused, so only his own tick closes it.
-A step may name one fact that shows it done, and the core reads that fact itself and ticks the step once it holds, with what shows it as the evidence (`StepFact`, [merge-following](merge-following.md)).
+A `Word` or a `Check` may name one fact that shows it done, and the core reads that fact itself and ticks the step once it holds, with what shows it as the evidence (`StepFact`, [merge-following](merge-following.md)).
 Such a step folds under "Checked for you" as a checked one does, reads "I read it and it is met" with the fact's evidence and no command, and is put back the same way, after which no reading of its fact ticks it.
 A step whose fact cannot be read stays open in its box and says why under its text, until the fact can be read again.
 An open step that no fact can judge, since it names none, its fact cannot be read or he put it back, says how long it has waited since its merge listed it, and a kept stop since the slice that first wrote it merged (`StepsOfALanding.waitsUnjudgedSince`).
