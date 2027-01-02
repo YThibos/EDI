@@ -60,6 +60,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `dispatch.waits-met` | `DispatchTask` | A task is dispatched only once each task it waits for is merged or landed, as its wait names. |
 | `dispatch.one-project` | `AdoptForkTask`, `TaskBranches` | A worker works in the isolated copy of exactly one project. |
 | `dispatch.category` | `DispatchTask` | A dispatch names a category from the dispatch rules. |
+| `dispatch.urgent-model` | `CurrentRoutes` | An urgent item is built by the model the dispatch rules name for urgent work, and by a smaller one only on the captain's word. |
 | `dispatch.mechanical-shape` | `Dispatch`, `DispatchTask`, `ExpectedChange` | A mechanical task states its exact change and its project names the verify command it is checked by. |
 | `dispatch.protected-files` | `ExpectedChange` | A mechanical task never edits a protected file. |
 | `dispatch.branch-kind` | `TaskBranches` | A branch is of a kind its project takes. |

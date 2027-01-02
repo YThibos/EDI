@@ -2,10 +2,11 @@ package io.github.ythibos.edi.application.dispatch;
 
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import io.github.ythibos.edi.adapter.home.InvalidConfiguration;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
@@ -13,6 +14,7 @@ import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.brief.BriefFacts;
 import io.github.ythibos.edi.application.brief.WrittenBriefs;
 import io.github.ythibos.edi.application.supervision.CurrentRoutes;
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.task.Task;
@@ -22,6 +24,8 @@ import io.github.ythibos.edi.domain.worker.Worker;
 
 @Service
 public class RewriteBrief {
+
+    private static final Logger LOG = LoggerFactory.getLogger(RewriteBrief.class);
 
     private final TaskStore tasks;
     private final DispatchStore dispatches;
@@ -45,12 +49,23 @@ public class RewriteBrief {
     }
 
     public void afterANoteOn(TaskId task) {
-        transaction.execute(_ -> briefedFactsOf(task)).map(briefFacts::withTheCriteriaOfItsItem).ifPresent(writtenBriefs::written);
+        if (writtenBriefs.isWrittenFor(task)) {
+            readItsPriorityUnlessRead(task);
+            transaction.execute(_ -> briefedFactsOf(task)).map(briefFacts::withTheCriteriaOfItsItem).ifPresent(writtenBriefs::written);
+        }
+    }
+
+    private void readItsPriorityUnlessRead(TaskId task) {
+        try {
+            routes.readThePriorityUnlessRead(task);
+        } catch (Refusal unreadableRules) {
+            LOG.warn("The priority of {} was not read for its brief: {}", task, unreadableRules.getMessage());
+        }
     }
 
     private Optional<BriefFacts> briefedFactsOf(TaskId id) {
         Task task = tasks.get(id);
-        if (task.state() != TaskState.IN_FLIGHT || !writtenBriefs.isWrittenFor(id)) {
+        if (task.state() != TaskState.IN_FLIGHT) {
             return Optional.empty();
         }
         return workers.latestOf(id).flatMap(worker -> dispatches.of(id)
@@ -66,8 +81,8 @@ public class RewriteBrief {
 
     private Optional<ChosenRoute> currentChoiceFor(Task task, Dispatch dispatch) {
         try {
-            return Optional.of(routes.chosenFor(task, dispatch));
-        } catch (InvalidConfiguration | IllegalArgumentException unresolvable) {
+            return Optional.of(routes.chosenForALaunchOf(task, dispatch));
+        } catch (IllegalArgumentException | Refusal unresolvable) {
             return Optional.empty();
         }
     }

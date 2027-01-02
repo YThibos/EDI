@@ -228,6 +228,9 @@ class ConfirmationText implements TextPresenter<Confirmation> {
         if (word.isFor(CaptainWordAct.DO_IT_YOURSELF)) {
             return doneWithoutAWorker(word);
         }
+        if (word.isFor(CaptainWordAct.SMALLER_MODEL)) {
+            return "to run " + word.task() + " on a smaller model although its item is urgent, for as long as the task lasts";
+        }
         return word.concernsTheHome() ? "for this session" : "on " + word.task() + " for this session";
     }
 

@@ -19,6 +19,7 @@ import io.github.ythibos.edi.application.primary.PrimarySessions;
 import io.github.ythibos.edi.application.worker.WorkerListQuery;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.dispatch.CaptainOverride;
+import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.Route;
@@ -66,6 +67,7 @@ public class RecoverFromOutage {
     public synchronized Launched answer(int number, RecoveryAction action, RouteChange change, Actor actor) {
         requireNoUsageLimitInForce();
         OutageEntry entry = listed(number);
+        routes.readThePrioritiesOf(List.of(entry.task()));
         CaptainOverride captainsOverride = transaction.execute(_ -> chosen(entry, action, change, actor));
         try {
             return launcher.relaunch(entry.task(), launchKindOf(action), captainsOverride, entry, entry.cause().sentence(), actor);
@@ -109,9 +111,15 @@ public class RecoverFromOutage {
         if (change == null || change.isEmpty()) {
             return null;
         }
-        Route now = routes.of(task, dispatches.of(task.id()).orElseThrow());
+        Dispatch dispatch = dispatches.of(task.id()).orElseThrow();
+        Route now = routes.chosenFor(task, dispatch).route();
         Route changed = new Route(change.model() == null ? now.model() : change.model(), change.effort() == null ? now.effort() : change.effort());
-        return new CaptainOverride(changed, "the captain's answer to number " + number + " on the outage hold list");
+        return new CaptainOverride(changed, "the captain's answer to number " + number + " on the outage hold list",
+                leavesTheTaskHeldToAModel(change, dispatch));
+    }
+
+    private static boolean leavesTheTaskHeldToAModel(RouteChange change, Dispatch dispatch) {
+        return change.model() != null || dispatch.isHeldToAModelByTheCaptain();
     }
 
     private static LaunchKind launchKindOf(RecoveryAction action) {

@@ -22,6 +22,7 @@ import io.github.ythibos.edi.domain.dispatch.EffortLevel;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.ProjectOverride;
 import io.github.ythibos.edi.domain.dispatch.Route;
+import io.github.ythibos.edi.domain.dispatch.UrgentRoute;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.task.TaskSize;
 import io.github.ythibos.edi.testing.ExampleHome;
@@ -72,6 +73,7 @@ class DispatchRulesFileTest {
 
         assertThat(research.path("use").path("effort").asString()).isEqualTo("low");
         assertThat(new JsonMapper().readTree(merged).path("pipeline")).isEqualTo(new JsonMapper().readTree(example).path("pipeline"));
+        assertThat(new JsonMapper().readTree(merged).path("urgent")).isEqualTo(new JsonMapper().readTree(example).path("urgent"));
         assertThat(research.path("why").asString())
                 .isEqualTo("Tuned on the shadow run. The old harness's routing rules for this work said: Plans decide rounds.");
         assertThat(new JsonMapper().readTree(merged).path("categories").valueStream().map(category -> category.path("id").asString()).toList())
@@ -97,7 +99,28 @@ class DispatchRulesFileTest {
             assertThat(small.route()).isEqualTo(new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.HIGH));
             assertThat(small.why()).startsWith("The captain asked for a rule that puts small items on Sonnet instead of Opus");
         });
+        assertThat(rules.urgentRouteIfNamed()).map(UrgentRoute::route).contains(new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH));
         assertThat(rules.pipelineAgent().route()).isEqualTo(new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH));
+    }
+
+    @Test
+    void refusesAnUrgentRouteWithoutAReasonOrOnAModelTheMachineDoesNotAllowNamingTheFile() throws IOException {
+        Files.createDirectories(home.resolve("config"));
+        Path file = home.resolve("config/dispatch-rules.json");
+
+        assertThatThrownBy(() -> rulesWithTheUrgentEntry(file, "{ \"use\": { \"model\": \"claude-opus-5-5\", \"effort\": \"high\" } }"))
+                .isInstanceOf(InvalidConfiguration.class).hasMessage(file + " is refused: The urgent entry states no why.");
+        assertThatThrownBy(() -> rulesWithTheUrgentEntry(file, "{ \"use\": { \"model\": \"claude-opus-9\", \"effort\": \"high\" }, \"why\": \"Strong.\" }"))
+                .isInstanceOf(InvalidConfiguration.class)
+                .hasMessageStartingWith(file + " is refused: The urgent entry runs claude-opus-9, which the machine profile does not allow; it allows ");
+        assertThatThrownBy(() -> rulesWithTheUrgentEntry(file, "{ \"why\": \"Strong.\" }"))
+                .isInstanceOf(InvalidConfiguration.class).hasMessage(file + " is refused: The urgent entry names no model to run on.");
+    }
+
+    private DispatchRules rulesWithTheUrgentEntry(Path file, String urgent) throws IOException {
+        Files.writeString(file, ExampleHome.file("config/dispatch-rules.json").replace("\"urgent\": {", "\"urgent\": " + urgent + ",\n  \"replaced\": {"));
+        return new DispatchRulesFile(new EdiHome(home), new JsonMapper())
+                .validatedAgainst(MachineProfile.workerRosterIn(ExampleHome.file("config/machine.yaml")));
     }
 
     @Test

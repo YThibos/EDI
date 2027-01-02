@@ -117,6 +117,11 @@ public class CaptainsWordEvidence {
                         + " --message <n>, or have the captain choose a dialog option that opens with " + act.word() + " and names " + task + " and no other task."));
     }
 
+    public Optional<CaptainsWord> saidForActOnTaskInAnySession(TaskId task, CaptainWordAct act) {
+        return transaction.execute(_ -> CaptainsAuthority.saidForActOnTaskInAnyExchange(task, act,
+                new Heard(words.onTheTask(task), messages.dialogAnswersOfEverySession(), Set.copyOf(tasks.ids()))));
+    }
+
     public CaptainsWord requireSaidForActOnPlan(WorkKey plan, CaptainWordAct act) {
         return transaction.execute(_ -> CaptainsAuthority.saidForActOnPlan(plan, act, words.onThePlan(plan)))
                 .orElseThrow(() -> new Refusal(Rule.CAPTAINS_WORD, "The plan " + plan + " names an effort above high, so its slices need the captain's word"

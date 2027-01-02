@@ -50,7 +50,7 @@ public class LaunchDeferredDispatches {
 
     private Optional<Launched> attemptedLaunchOf(Dispatch dispatch) {
         try {
-            return Optional.of(launcher.launch(dispatch, "a worker place on its project came free", Actor.CORE));
+            return Optional.of(launcher.launch(dispatch, dispatch.deferral().launchReason(), Actor.CORE));
         } catch (RuntimeException failed) {
             withdrawTheDeferral(dispatch, failed.getMessage());
             return Optional.empty();

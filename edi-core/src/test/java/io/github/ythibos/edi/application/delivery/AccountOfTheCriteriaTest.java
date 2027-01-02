@@ -141,9 +141,9 @@ class AccountOfTheCriteriaTest {
     }
 
     @Test
-    void launchesTheWorkerWhileTheForgeIsOutAndRefusesItsDoneUntilTheIssueIsRead() throws IOException {
+    void launchesTheWorkerWhileItsIssueCannotBeReadAndRefusesItsDoneUntilItIs() throws IOException {
         home.forge().holdsTheIssueKeyed(KEY, NUMBERED);
-        home.forge().answersNoIssues();
+        home.forge().showsNoIssueBodies();
 
         deliverTheLamp();
 

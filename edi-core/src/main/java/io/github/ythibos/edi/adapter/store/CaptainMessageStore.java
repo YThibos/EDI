@@ -159,6 +159,13 @@ public class CaptainMessageStore {
                 .list());
     }
 
+    public List<DialogAnswer> dialogAnswersOfEverySession() {
+        return store.sql("select session_id, number, kind, text, question, chosen, notes, sent_at from captain_message where kind = :kind order by sent_at, session_id, number")
+                .param("kind", DIALOG_ANSWER)
+                .query((row, _) -> (DialogAnswer) message(row))
+                .list();
+    }
+
     public int typedCountIn(UUID session) {
         return store.sql("select count(*) from captain_message where session_id = :session and kind = :kind")
                 .param("session", session.toString())

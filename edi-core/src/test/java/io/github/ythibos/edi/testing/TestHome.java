@@ -240,6 +240,7 @@ import io.github.ythibos.edi.application.supervision.DropFromOutage;
 import io.github.ythibos.edi.application.supervision.JudgeWorkers;
 import io.github.ythibos.edi.application.supervision.LeaveTheOutageList;
 import io.github.ythibos.edi.application.supervision.NoticeDueHolds;
+import io.github.ythibos.edi.application.supervision.NoticeUrgentWorkOnASmallerModel;
 import io.github.ythibos.edi.application.supervision.OutageHoldList;
 import io.github.ythibos.edi.application.supervision.OutageListQuery;
 import io.github.ythibos.edi.application.supervision.RecoverFromOutage;
@@ -256,6 +257,7 @@ import io.github.ythibos.edi.application.task.ReleaseTask;
 import io.github.ythibos.edi.application.task.RetitleTask;
 import io.github.ythibos.edi.application.task.TaskDetailQuery;
 import io.github.ythibos.edi.application.task.TaskListQuery;
+import io.github.ythibos.edi.application.task.TaskPriorities;
 import io.github.ythibos.edi.application.task.TaskStages;
 import io.github.ythibos.edi.application.task.WeekOfWork;
 import io.github.ythibos.edi.application.task.WorkedTimes;
@@ -287,7 +289,6 @@ import io.github.ythibos.edi.application.validation.ReviewScopes;
 import io.github.ythibos.edi.application.validation.StartValidation;
 import io.github.ythibos.edi.application.validation.TargetMoves;
 import io.github.ythibos.edi.application.validation.SuperviseReviewers;
-import io.github.ythibos.edi.application.validation.TaskPriorities;
 import io.github.ythibos.edi.application.validation.ValidationQueue;
 import io.github.ythibos.edi.application.validation.ValidationStatusQuery;
 import io.github.ythibos.edi.application.validation.VerifyStage;
@@ -414,6 +415,7 @@ public final class TestHome {
     private CheckTheExchange exchangeCheck;
     private final CoreStart coreStart;
     private ReviewQueue reviewQueue;
+    private TaskPriorities taskPriorities;
     private ReviewerLaunches reviewerLaunches;
 
     private TestHome(EdiHome home, DataSource store, FakeWorkerRuntime runtime, ManualClock clock) {
@@ -694,7 +696,7 @@ public final class TestHome {
     }
 
     public RewriteBrief rewriteBrief() {
-        return new RewriteBrief(tasks, dispatches, workers, registry, gatherBriefFacts(), new CurrentRoutes(dispatchRulesFile(), machineProfile()), writtenBriefs(),
+        return new RewriteBrief(tasks, dispatches, workers, registry, gatherBriefFacts(), currentRoutes(), writtenBriefs(),
                 transaction);
     }
 
@@ -978,7 +980,7 @@ public final class TestHome {
 
     public LaunchWorker launchWorkerOn(WorkerRuntime workerRuntime) {
         return new LaunchWorker(home, workersRoot, tasks, dispatches, workers, adoptions, boards, leaveTheOutageList(), events, registry, machineProfile(),
-                dispatchRulesFile(), isolatedCopies(), new WorkerPlaces(workers, tasks, primaryTasks, runsOfRecord(), workerRuntime, processes), new WorkerBriefs(),
+                currentRoutes(), isolatedCopies(), new WorkerPlaces(workers, tasks, primaryTasks, runsOfRecord(), workerRuntime, processes), new WorkerBriefs(),
                 writtenBriefs(), gatherBriefFacts(), resumeNotes(), new Handovers(git, workersCopies, resumeNotes(), runsOfRecord(), researchBeforeImplementation(), transaction),
                 workerTokens(), workerRuntime, processes, machineBoot(), workersBrowser(), taskStages(), meters, clock, transaction);
     }
@@ -992,8 +994,8 @@ public final class TestHome {
     }
 
     public DispatchTask dispatchTask() {
-        return new DispatchTask(tasks, dispatches, taskBranches(), primaryTasks, plans(), events, registry, machineProfile(), dispatchRulesFile(), workerPlaces(),
-                launchWorker(), cloneRefreshes(), researchBeforeImplementation(), awayLimit(), captainsWord(), clock, transaction);
+        return new DispatchTask(tasks, dispatches, taskBranches(), primaryTasks, plans(), events, registry, machineProfile(), dispatchRulesFile(), currentRoutes(),
+                workerPlaces(), launchWorker(), cloneRefreshes(), researchBeforeImplementation(), awayLimit(), captainsWord(), clock, transaction);
     }
 
     public LaunchDeferredDispatches launchDeferredDispatches() {
@@ -1294,9 +1296,20 @@ public final class TestHome {
         return reviewerLaunches;
     }
 
+    public void forgetThePrioritiesItRead() {
+        taskPriorities = null;
+    }
+
+    private TaskPriorities taskPriorities() {
+        if (taskPriorities == null) {
+            taskPriorities = new TaskPriorities(tasks, registry, forges(), transaction);
+        }
+        return taskPriorities;
+    }
+
     public ReviewQueue reviewQueue() {
         if (reviewQueue == null) {
-            reviewQueue = new ReviewQueue(validations, reviewers, workers, new TaskPriorities(workerContext(), forges(), transaction), clock, transaction);
+            reviewQueue = new ReviewQueue(validations, reviewers, workers, taskPriorities(), clock, transaction);
         }
         return reviewQueue;
     }
@@ -1597,7 +1610,7 @@ public final class TestHome {
 
     public OutageListQuery outageList() {
         return new OutageListQuery(outages, tasks, workers, dispatches, inbox, recoveryCosts,
-                new CurrentRoutes(dispatchRulesFile(), machineProfile()), new PushedWorkCheck(registry, git, workersCopies, workersRoot, clock), workersRoot, transaction);
+                currentRoutes(), new PushedWorkCheck(registry, git, workersCopies, workersRoot, clock), workersRoot, transaction);
     }
 
     public NoticeFullContexts noticeFullContexts() {
@@ -1634,7 +1647,7 @@ public final class TestHome {
 
     public RecoverFromOutage recoverFromOutage() {
         return new RecoverFromOutage(leaveTheOutageList(), tasks, dispatches, primarySessions(), workerList(),
-                new CurrentRoutes(dispatchRulesFile(), machineProfile()), launchWorker(), events, clock, transaction);
+                currentRoutes(), launchWorker(), events, clock, transaction);
     }
 
     public RelaunchWorker relaunchWorker() {
@@ -1649,12 +1662,20 @@ public final class TestHome {
         return new ResumeAfterUsageLimits(workerList(), runtime, notices, events, clock, transaction);
     }
 
+    public CurrentRoutes currentRoutes() {
+        return new CurrentRoutes(dispatchRulesFile(), machineProfile(), taskPriorities(), captainsWord());
+    }
+
+    public NoticeUrgentWorkOnASmallerModel noticeUrgentWorkOnASmallerModel() {
+        return new NoticeUrgentWorkOnASmallerModel(workerList(), currentRoutes(), taskPriorities(), dispatches, notices, events, clock, transaction);
+    }
+
     public NoticeDueHolds noticeDueHolds() {
         return new NoticeDueHolds(tasks, notices, events, clock, transaction);
     }
 
     public CheckMechanicalChange checkMechanicalChange() {
-        return new CheckMechanicalChange(workers, workerContext(), git, workersCopies, build, runtime, launchWorker(), deliverAcceptedWork(),
+        return new CheckMechanicalChange(workers, dispatches, workerContext(), git, workersCopies, build, runtime, launchWorker(), deliverAcceptedWork(),
                 doneClaims(), events, handoverStages(), ruleFirings, clock, transaction);
     }
 

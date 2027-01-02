@@ -54,6 +54,7 @@ public class OutageListQuery {
     }
 
     public OutageList list() {
+        routes.readThePrioritiesOf(transaction.execute(_ -> outages.open().stream().map(OutageEntry::task).toList()));
         List<OutageList.Entry> entries = transaction.execute(_ -> outages.open().stream().map(this::entryOf).toList());
         return new OutageList(entries.stream().map(this::withUnpushedWork).toList(), transaction.execute(_ -> recoveryCosts.all()));
     }
@@ -62,7 +63,7 @@ public class OutageListQuery {
         Task task = tasks.get(entry.task());
         Worker worker = workers.get(entry.worker()).orElseThrow();
         int unread = (int) inbox.unacknowledgedOf(task.id()).stream().filter(message -> !message.isReceived()).count();
-        return new OutageList.Entry(entry, task, worker, routes.of(task, dispatches.of(task.id()).orElseThrow()), unread, UnpushedWork.UNVERIFIED,
+        return new OutageList.Entry(entry, task, worker, routes.chosenFor(task, dispatches.of(task.id()).orElseThrow()).route(), unread, UnpushedWork.UNVERIFIED,
                 workersRoot.copyOf(projectOf(task), task.id()));
     }
 
