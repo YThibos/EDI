@@ -10,7 +10,8 @@ public final class DirectoryBounds {
     }
 
     public static boolean hold(Path directory, Path file) {
-        return file.startsWith(directory) && !file.equals(directory) && holdOnDisk(directory, file);
+        Path normalised = file.normalize();
+        return normalised.startsWith(directory) && !normalised.equals(directory) && holdOnDisk(directory, normalised);
     }
 
     private static boolean holdOnDisk(Path directory, Path file) {
