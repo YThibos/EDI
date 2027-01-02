@@ -22,16 +22,21 @@ record GitleaksFinding(
         return PublishFinding.onLine(PublishRule.SECRET, file, line, commit, "gitleaks rule " + rule);
     }
 
+    boolean isTheEndOfAText() {
+        return rule.equals(ScannedText.END_OF_TEXT);
+    }
+
+    String fileName() {
+        return Path.of(file).getFileName().toString();
+    }
+
     TextFinding asTextFinding() {
-        return new TextFinding(PublishRule.SECRET, RequestText.placeOf(partOf(file), line), "gitleaks rule " + rule);
+        return new TextFinding(PublishRule.SECRET, RequestText.placeOf(fileName(), ScannedText.lineInTheText(line)), "gitleaks rule " + rule);
     }
 
     TextFinding asHandOutFinding(List<StringBatch> batches) {
-        StringBatch batch = batches.get(Integer.parseInt(Path.of(file).getFileName().toString()));
-        return new TextFinding(PublishRule.SECRET, batch.file().placeOf(batch.stringOnLine(line)), "gitleaks rule " + rule);
-    }
-
-    private static String partOf(String file) {
-        return file.endsWith("/" + RequestText.TITLE) || file.equals(RequestText.TITLE) ? RequestText.TITLE : RequestText.DESCRIPTION;
+        StringBatch batch = batches.get(Integer.parseInt(fileName()));
+        int string = batch.stringOnLine(ScannedText.lineInTheText(line));
+        return new TextFinding(PublishRule.SECRET, batch.file().placeOf(string), "gitleaks rule " + rule);
     }
 }

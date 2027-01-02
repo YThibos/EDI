@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.adapter.store.WakeStore.QueuedWake;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.dispatch.DispatchRequest;
 import io.github.ythibos.edi.domain.Refusal;
@@ -25,6 +26,7 @@ import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskStage;
+import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.worker.DoneCheck;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerId;
@@ -152,6 +154,38 @@ class MechanicalChangeTest {
                 .contains("A mechanical worker's done was refused: its done's claims do not hold: message 1 waits unacknowledged.");
         assertThat(home.workersRoot().taskDirectory(TASK).resolve("mechanical-verify.log")).doesNotExist();
         assertThat(home.tasks().get(TASK).stage()).isEqualTo(TaskStage.WORKING);
+    }
+
+    @Test
+    void startsTheImplementationWorkerALittleLaterWhenThePriorityCouldNotBeReadAtTheHandOver() throws IOException {
+        Worker worker = mechanicalWorkerThatChanged("src/Lamp.java", "src/Horn.java");
+        home.forge().listsNoIssues();
+        home.checkMechanicalChange().check(worker.id());
+        assertThat(home.workers().get(new WorkerId(TASK, 2))).isEmpty();
+
+        home.forge().answersItsIssuesAgain();
+        home.launchDeferredDispatches().launchWhereThereIsRoom();
+
+        assertThat(home.workers().get(new WorkerId(TASK, 2)).orElseThrow().category()).isEqualTo(CategoryId.IMPLEMENTATION);
+        assertThat(home.events().ofTask(TASK)).filteredOn(event -> event.type().equals("TaskDispatched")).last()
+                .satisfies(event -> assertThat(event.text("because")).startsWith("the mechanical change of rename-lamp#1 was refused: the change touches"
+                        + " [src/Horn.java], which the brief did not name; its first launch failed: The priority of rename-lamp's item could not be read"));
+        assertThat(Files.readString(home.workersRoot().taskDirectory(TASK).resolve("brief.md")))
+                .contains("A mechanical worker's done was refused: the change touches [src/Horn.java], which the brief did not name.");
+    }
+
+    @Test
+    void wakesThePrimaryWhenTheHandOverStillCannotStartAndKeepsItForTheNextDispatch() throws IOException {
+        Worker worker = mechanicalWorkerThatChanged("src/Lamp.java", "src/Horn.java");
+        home.forge().listsNoIssues();
+        home.checkMechanicalChange().check(worker.id());
+
+        home.launchDeferredDispatches().launchWhereThereIsRoom();
+
+        assertThat(home.wakes().unacknowledged()).map(QueuedWake::wake).filteredOn(wake -> wake.kind() == WakeKind.DEFERRED_LAUNCH_FAILED).singleElement()
+                .satisfies(wake -> assertThat(wake.detail()).startsWith("The priority of rename-lamp's item could not be read").contains("Trying again is enough"));
+        assertThat(home.dispatches().deferred()).isEmpty();
+        assertThat(home.dispatches().of(TASK).orElseThrow().category()).isEqualTo(CategoryId.IMPLEMENTATION);
     }
 
     private Worker mechanicalWorkerThatChanged(String... files) throws IOException {

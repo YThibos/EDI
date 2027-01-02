@@ -7,9 +7,11 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.task.TaskPriority;
 import io.github.ythibos.edi.domain.task.TaskSize;
 
-public record DispatchRules(List<ProjectOverride> projectOverrides, List<DispatchCategory> categories, PipelineAgent pipelineAgent) {
+public record DispatchRules(List<ProjectOverride> projectOverrides, List<DispatchCategory> categories, PipelineAgent pipelineAgent,
+        UrgentRoute urgentRoute) {
 
     public DispatchRules {
         projectOverrides = List.copyOf(projectOverrides);
@@ -25,6 +27,7 @@ public record DispatchRules(List<ProjectOverride> projectOverrides, List<Dispatc
         requireEveryOverrideReachable();
         categories.forEach(category -> requireAllowedAndExplained(category, roster));
         requireAllowedAndExplained(pipelineAgent, roster);
+        urgentRouteIfNamed().ifPresent(urgent -> requireAllowedAndExplained(urgent, roster));
         requireResearchFirstOnlyWhereWorkIsUnplanned();
         requireResearchersNoWeakerThanImplementers(roster);
         return this;
@@ -38,12 +41,24 @@ public record DispatchRules(List<ProjectOverride> projectOverrides, List<Dispatc
                         + categoryNames() + "."));
     }
 
-    public ChosenRoute routeFor(List<ProjectName> projects, CategoryId category, TaskSize size, CaptainOverride captainsOverride) {
+    public Optional<UrgentRoute> urgentRouteIfNamed() {
+        return Optional.ofNullable(urgentRoute);
+    }
+
+    public ChosenRoute routeFor(List<ProjectName> projects, CategoryId category, TaskSize size, TaskPriority priority, CaptainOverride captainsOverride) {
         ChosenRoute categoryRoute = categoryEntryFor(category, size).chosenFor(size);
         if (captainsOverride != null) {
-            return captainsOverride.chosen();
+            return urgentLiftFor(category, priority, captainsOverride).orElseGet(captainsOverride::chosen);
         }
-        return projectOverrideFor(projects, category, size).map(override -> override.chosenFor(category, size)).orElse(categoryRoute);
+        return urgentRouteFor(category, priority).map(urgent -> urgent.chosenFor(category))
+                .or(() -> projectOverrideFor(projects, category, size).map(override -> override.chosenFor(category, size)))
+                .orElse(categoryRoute);
+    }
+
+    public Optional<Route> urgentRouteAbove(Route route, CategoryId category, ModelRoster roster) {
+        return urgentRouteFor(category, TaskPriority.URGENT)
+                .map(UrgentRoute::route)
+                .filter(urgent -> roster.isWeaker(route.model(), urgent.model()));
     }
 
     public ResearchFirst researchFirstFor(List<ProjectName> projects, CategoryId category, boolean causeUnknown) {
@@ -130,6 +145,14 @@ public record DispatchRules(List<ProjectOverride> projectOverrides, List<Dispatc
         roster.requireAllows(agent.route(), usedBy);
     }
 
+    private static void requireAllowedAndExplained(UrgentRoute urgent, ModelRoster roster) {
+        String usedBy = "The urgent entry";
+        if (!urgent.statesWhy()) {
+            throw new IllegalArgumentException(usedBy + " states no why.");
+        }
+        roster.requireAllows(urgent.route(), usedBy);
+    }
+
     private void requireResearchFirstOnlyWhereWorkIsUnplanned() {
         categories.stream()
                 .filter(category -> category.researchFirst() && !category.id().takesAResearchFirstSwitch())
@@ -169,6 +192,16 @@ public record DispatchRules(List<ProjectOverride> projectOverrides, List<Dispatc
 
     private String categoryNames() {
         return categories.stream().map(category -> category.id().value()).distinct().collect(Collectors.joining(", "));
+    }
+
+    private Optional<ChosenRoute> urgentLiftFor(CategoryId category, TaskPriority priority, CaptainOverride captainsOverride) {
+        return urgentRouteFor(category, priority)
+                .filter(_ -> !captainsOverride.namesAModel())
+                .map(urgent -> urgent.chosenFor(category, captainsOverride));
+    }
+
+    private Optional<UrgentRoute> urgentRouteFor(CategoryId category, TaskPriority priority) {
+        return urgentRouteIfNamed().filter(_ -> category.builds() && priority == TaskPriority.URGENT);
     }
 
     private Optional<ProjectOverride> projectOverrideFor(List<ProjectName> projects, CategoryId category, TaskSize size) {

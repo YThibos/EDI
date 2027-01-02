@@ -71,7 +71,7 @@ edi up --no-board          # open the primary session without opening the consol
 edi up --core-only         # start only the core
 edi up --resume <session>  # reopen an earlier primary session with its launch key, as edi up opens a new one
 edi console                # open the EDI console in the browser, signed in, from the primary session
-edi health                 # check that the core answers and the primary's wake stream is live, see which user workers launch as and how many deny-list terms each project is checked against, and learn when no browser starts for the workers or Windows PowerShell cannot be found
+edi health                 # check that the core answers and the primary's wake stream is live, see which user workers launch as and how many deny-list terms each project is checked against, and learn when no browser starts for the workers, the dispatch rules name no route for urgent work or Windows PowerShell cannot be found
 edi health --metrics       # add the core's own latencies and memory over the last week
 edi rules                  # how often each rule fired over the last week, and which never did
 edi speech on              # read the primary's finished replies of the kinds chosen aloud, those to what you typed unless speech.speaks lists others, from the next reply; edi speech off ends it

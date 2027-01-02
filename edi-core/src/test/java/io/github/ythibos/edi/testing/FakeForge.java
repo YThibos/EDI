@@ -51,6 +51,9 @@ public final class FakeForge implements Forge {
     private final Map<MergeRequestAddress, List<FailedCheckLog>> failedLogs = new HashMap<>();
     private final Map<WorkKey, String> issueBodies = new HashMap<>();
     private boolean issuesUnreadable;
+    private boolean issueListUnreadable;
+    private boolean issueBodiesUnreadable;
+    private int issueListings;
     private String loggedIn;
     private int lastNumber;
     private Runnable duringTheNextView = () -> {
@@ -86,7 +89,8 @@ public final class FakeForge implements Forge {
 
     @Override
     public synchronized List<OpenIssue> openIssues(RegisteredForge forge) {
-        if (issuesUnreadable) {
+        issueListings++;
+        if (issuesUnreadable || issueListUnreadable) {
             throw new ProgramFailure("gh issue list failed: the repository is unreachable");
         }
         return List.copyOf(issues.getOrDefault(forge.repository(), List.of()));
@@ -94,6 +98,10 @@ public final class FakeForge implements Forge {
 
     public synchronized void holdsTheIssue(RegisteredForge forge, OpenIssue issue) {
         issues.computeIfAbsent(forge.repository(), _ -> new ArrayList<>()).add(issue);
+    }
+
+    public synchronized int issueListings() {
+        return issueListings;
     }
 
     @Override
@@ -121,7 +129,7 @@ public final class FakeForge implements Forge {
 
     @Override
     public synchronized Optional<String> bodyOfTheIssueKeyed(RegisteredForge forge, WorkKey key) {
-        if (issuesUnreadable) {
+        if (issuesUnreadable || issueBodiesUnreadable) {
             throw new ProgramFailure("gh issue list failed: the repository is unreachable");
         }
         return Optional.ofNullable(issueBodies.get(key));
@@ -131,8 +139,22 @@ public final class FakeForge implements Forge {
         issueBodies.put(key, body);
     }
 
+    public synchronized void listsNoIssues() {
+        issueListUnreadable = true;
+    }
+
+    public synchronized void showsNoIssueBodies() {
+        issueBodiesUnreadable = true;
+    }
+
     public synchronized void answersNoIssues() {
         issuesUnreadable = true;
+    }
+
+    public synchronized void answersItsIssuesAgain() {
+        issuesUnreadable = false;
+        issueListUnreadable = false;
+        issueBodiesUnreadable = false;
     }
 
     @Override

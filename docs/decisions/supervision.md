@@ -101,3 +101,4 @@ When the round's tmux calls show up in its time, Claude Code reports a pending p
 - 30/12/2026: the round supervises and launches the end-to-end sessions of validations in the reviewers' queue (EDI-380).
 - 01/01/2027: the round cuts off a reviewer that began before this core started or that wrote nothing for `supervision.reviewerSilentAfter`, and starts its review again ([validation-reviewer](validation-reviewer.md), EDI-540).
 - 02/01/2027: two workers waited at a trust question and were listed as starting, so the launch watch reads the pane of a worker without a hook each round and raises the question with its directory (EDI-503).
+- 02/01/2027: a worker that runs below the model for urgent work while its item is urgent wakes the primary once, from the delivery round and not this one, since the priority is read from the forge ([dispatch-routing](dispatch-routing.md), EDI-546).

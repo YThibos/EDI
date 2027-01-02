@@ -32,6 +32,12 @@ public final class CaptainsAuthority {
                 chosenInADialog(exchange, heard.answers(), answer -> answer.authorises(act, task, heard.knownTasks()))));
     }
 
+    public static Optional<CaptainsWord> saidForActOnTaskInAnyExchange(TaskId task, CaptainWordAct act, Heard heard) {
+        return latest(Stream.concat(
+                heard.words().stream().filter(word -> word.concerns(task)).filter(word -> word.isFor(act)).map(CaptainsAuthority::said),
+                chosenInADialog(heard.answers().stream(), answer -> answer.authorises(act, task, heard.knownTasks()))));
+    }
+
     public static Optional<CaptainsWord> saidForActOnPlan(WorkKey plan, CaptainWordAct act, List<Authorisation> words) {
         return latest(words.stream().filter(word -> word.concernsThePlan(plan)).filter(word -> word.isFor(act)).map(CaptainsAuthority::said));
     }
@@ -51,7 +57,11 @@ public final class CaptainsAuthority {
     }
 
     private static Stream<Given> chosenInADialog(Exchange exchange, List<DialogAnswer> answers, Predicate<DialogAnswer> authorising) {
-        return answers.stream().filter(exchange::holds).filter(authorising).map(answer -> new Given(answer.sentAt(), answer.wholeText()));
+        return chosenInADialog(answers.stream().filter(exchange::holds), authorising);
+    }
+
+    private static Stream<Given> chosenInADialog(Stream<DialogAnswer> answers, Predicate<DialogAnswer> authorising) {
+        return answers.filter(authorising).map(answer -> new Given(answer.sentAt(), answer.wholeText()));
     }
 
     private static Optional<CaptainsWord> latest(Stream<Given> given) {

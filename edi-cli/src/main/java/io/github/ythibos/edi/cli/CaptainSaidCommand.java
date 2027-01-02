@@ -32,7 +32,8 @@ final class CaptainSaidCommand implements Callable<Integer> {
     private String plan;
 
     @Option(names = "--for", paramLabel = "ACT", description = "The one act this word is for: effort-above-high, which lets edi dispatch run this task,"
-            + " or every slice of this plan at its effort, above high; or do-it-yourself, on one task or on none, which lets the primary do that one task"
+            + " or every slice of this plan at its effort, above high; smaller-model, on one task, which lets its urgent item run on a model below the one"
+            + " for urgent work, on its relaunches too; or do-it-yourself, on one task or on none, which lets the primary do that one task"
             + " without a worker until it is done or dropped or the session ends. A word without it never lifts effort and never lets the primary do a task.")
     private String act;
 

@@ -103,6 +103,19 @@ class DeliverDraftTest {
     }
 
     @Test
+    void refusesToPostADescriptionThatCarriesASecretBehindAnOpeningGitleaksTakesForAPdfFile() throws IOException {
+        DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
+        FixtureRepository copy = pushed(dispatched);
+        home.forge().pushed(dispatched.launched().branch(), copy.head());
+        Files.writeString(home.workersRoot().taskDirectory(new TaskId("fit-lamp")).resolve("report.md"),
+                "%PDF- is how the lamp's manual opens.\nThe forge token is " + SyntheticSecrets.githubToken() + ".\n");
+
+        assertThatThrownBy(() -> home.deliverDraft().deliver(LAMP, Actor.PRIMARY)).isInstanceOf(Refusal.class)
+                .hasMessageStartingWith("The publish check refuses the request's text: line 2 of the description: gitleaks rule github-pat;");
+        assertThat(home.forge().openedDrafts()).isEmpty();
+    }
+
+    @Test
     void recordsTheDraftThePipelineAlreadyOpened() throws IOException {
         DispatchOutcome dispatched = DeliveryFixtures.dispatched(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"));
         FixtureRepository copy = pushed(dispatched);

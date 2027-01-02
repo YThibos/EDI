@@ -41,6 +41,6 @@ public record HandOutVerdict(List<TextFinding> findings) {
     private String conclusion() {
         return allowsHandOut()
                 ? "Clear: no secret and no personal material in the build CI hands out."
-                : "Refused: the build carries a secret or personal material, so CI hands none of it out.";
+                : "Refused: the build carries a secret, personal material or strings that were not scanned, so CI hands none of it out.";
     }
 }

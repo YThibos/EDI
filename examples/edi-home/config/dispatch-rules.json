@@ -15,6 +15,10 @@
       "why": "Every research and implementation task on EDI itself, other than a small item above, runs on Opus 5.5 at high effort: nothing more, nothing less."
     }
   ],
+  "urgent": {
+    "use": { "model": "claude-opus-5-5", "effort": "high" },
+    "why": "Work is harmed until an urgent item is done, so it is built right the first time, on the strongest model whatever its size or project."
+  },
   "pipeline": {
     "use": { "model": "claude-opus-5-5", "effort": "high" },
     "why": "The validation pipeline's reviewer is the last judge before the captain's own review, so it never runs at the harness default."
