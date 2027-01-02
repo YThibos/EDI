@@ -280,10 +280,7 @@ public class Git {
     }
 
     public void bindCredentials(Path clone, String urlPrefix, String helper) {
-        bindCredentialsIn(configurationOf(clone), urlPrefix, helper);
-    }
-
-    public void bindCredentialsIn(Path configuration, String urlPrefix, String helper) {
+        Path configuration = configurationOf(clone);
         String key = "credential." + urlPrefix + ".helper";
         run(OUTSIDE_ANY_REPOSITORY, "config", "--file", configuration.toString(), "--unset-all", key);
         addSetting(configuration, key, "");
@@ -292,6 +289,14 @@ public class Git {
 
     public void setIn(Path configuration, String key, String value) {
         git(OUTSIDE_ANY_REPOSITORY, "config", "--file", configuration.toString(), "--replace-all", key, value);
+    }
+
+    String settingsListedIn(Path configuration) {
+        return git(OUTSIDE_ANY_REPOSITORY, "config", "--file", configuration.toString(), "--null", "--list");
+    }
+
+    void unsetIn(Path configuration, String key) {
+        git(OUTSIDE_ANY_REPOSITORY, "config", "--file", configuration.toString(), "--unset-all", key);
     }
 
     Optional<String> settingIn(Path configuration, String key) {

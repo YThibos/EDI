@@ -83,7 +83,9 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `status.pause-end` | `StatusReport` | A paused status says when the pause ends, so an overrun is noticed. |
 | `delivery.done-claims` | `DoneClaims` | A done is accepted only once its inbox is read, its copy exists and its claims hold. |
 | `delivery.draft-review-only` | `DeliverDraft` | edi deliver opens drafts only for ships delivered for draft review. |
-| `delivery.delivered-from-the-copy` | `DeliverDraft` | A delivery comes from an isolated copy that still exists. |
+| `delivery.own-request-read` | `ReadTheForge` | A worker reads the failed log only of the open merge request from its own branch. |
+| `delivery.pushed-for-review` | `PushBranch` | edi push publishes only the branch of a ship delivered for draft review. |
+| `delivery.delivered-from-the-copy` | `DeliverDraft`, `PushBranch` | A delivery comes from an isolated copy that still exists. |
 | `delivery.validation-lineage` | `StartValidation` | A validation runs on a head that shares history with its target branch and keeps every commit the validation before it on its task validated. |
 | `delivery.review-report` | `ReportReview`, `ReviewReport` | A review or an end-to-end run is reported once, by its own session while it runs, as findings that each name a severity, a description and an action. |
 | `delivery.validation-answer` | `AnswerFindings`, `Finding`, `FindingAnswer`, `StartValidation`, `Validation`, `ValidationStage` | A finding of a validation of record is answered once by its task's worker, as fixed after a commit on top or dismissed with a reason, never an ask-captain finding dismissed, and the next validation starts only once every fix finding is answered. |

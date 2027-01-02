@@ -84,6 +84,8 @@ public enum Rule {
     PAUSE_END(RuleArea.STATUS, "A paused status says when the pause ends, so an overrun is noticed."),
     DONE_CLAIMS(RuleArea.DELIVERY, "A done is accepted only once its inbox is read, its copy exists and its claims hold."),
     DRAFT_REVIEW_ONLY(RuleArea.DELIVERY, "edi deliver opens drafts only for ships delivered for draft review."),
+    OWN_REQUEST_READ(RuleArea.DELIVERY, "A worker reads the failed log only of the open merge request from its own branch."),
+    PUSHED_FOR_REVIEW(RuleArea.DELIVERY, "edi push publishes only the branch of a ship delivered for draft review."),
     DELIVERED_FROM_THE_COPY(RuleArea.DELIVERY, "A delivery comes from an isolated copy that still exists."),
     VALIDATION_LINEAGE(RuleArea.DELIVERY, "A validation runs on a head that shares history with its target branch and keeps every commit the validation"
             + " before it on its task validated."),

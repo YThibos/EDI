@@ -5,9 +5,12 @@ import java.util.Optional;
 
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
+import io.github.ythibos.edi.domain.delivery.FailedCheckLog;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
+import io.github.ythibos.edi.domain.delivery.Issue;
 import io.github.ythibos.edi.domain.delivery.LabelChange;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.MergeRequestReading;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.OpenIssue;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
@@ -22,6 +25,12 @@ public interface Forge {
     List<MergeRequestView> openMergeRequests(RegisteredForge forge);
 
     List<OpenIssue> openIssues(RegisteredForge forge);
+
+    Issue issue(RegisteredForge forge, int number);
+
+    MergeRequestReading read(RegisteredForge forge, MergeRequestAddress address);
+
+    List<FailedCheckLog> failedLogsOn(RegisteredForge forge, MergeRequestAddress address);
 
     MergeRequestView view(RegisteredForge forge, MergeRequestAddress address);
 

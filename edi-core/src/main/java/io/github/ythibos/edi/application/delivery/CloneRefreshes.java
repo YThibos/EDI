@@ -34,15 +34,17 @@ public class CloneRefreshes {
     private final CloneRefreshStore refreshes;
     private final ProjectRegistry registry;
     private final Git git;
+    private final ProjectOrigins origins;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public CloneRefreshes(CloneRefreshStore refreshes, ProjectRegistry registry, Git git, EventLog events, Clock clock,
+    public CloneRefreshes(CloneRefreshStore refreshes, ProjectRegistry registry, Git git, ProjectOrigins origins, EventLog events, Clock clock,
             TransactionTemplate transaction) {
         this.refreshes = refreshes;
         this.registry = registry;
         this.git = git;
+        this.origins = origins;
         this.events = events;
         this.clock = clock;
         this.transaction = transaction;
@@ -79,7 +81,7 @@ public class CloneRefreshes {
         if (pending.isEmpty()) {
             return;
         }
-        git.fetchOrigin(registry.entryOf(project).projectClone());
+        origins.fetch(registry.entryOf(project));
         pending.stream().filter(refresh -> !verified(refresh)).findFirst().ifPresent(waiting -> {
             throw new Refusal(Rule.CLONE_CURRENT, "Follow-up work on " + project + " waits until its clone holds commit " + waiting.expectedCommit() + " on "
                     + waiting.baseRef() + ", which the merge of " + waiting.task() + " landed; the next dispatch fetches again.");
@@ -88,7 +90,7 @@ public class CloneRefreshes {
 
     private void refreshAfterAFetch(ProjectName project) {
         try {
-            git.fetchOrigin(registry.entryOf(project).projectClone());
+            origins.fetch(registry.entryOf(project));
             transaction.execute(_ -> refreshes.pendingFor(project)).forEach(this::verified);
         } catch (Refusal | ProgramFailure unreachable) {
             LOG.warn("The clone of {} could not fetch the merges it waits for: {}", project, unreachable.getMessage());

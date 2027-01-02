@@ -1,5 +1,7 @@
 package io.github.ythibos.edi.adapter.forge;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.time.format.DateTimeParseException;
@@ -18,10 +20,13 @@ import io.github.ythibos.edi.application.port.Forge;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
+import io.github.ythibos.edi.domain.delivery.FailedCheckLog;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
+import io.github.ythibos.edi.domain.delivery.Issue;
 import io.github.ythibos.edi.domain.delivery.LabelChange;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.MergeRequestReading;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
@@ -84,10 +89,30 @@ public class GitLabForge implements Forge {
     }
 
     @Override
+    public Issue issue(RegisteredForge forge, int number) {
+        JsonNode issue = json.readTree(calls.run(ForgeCommand.GLAB_ISSUE_VIEW,
+                List.of(String.valueOf(number), "-R", forge.repository().url(), "-F", "json"), Map.of(), null));
+        return GitLabReadings.issueIn(issue, notesOn(forge, "issues/" + number));
+    }
+
+    @Override
+    public MergeRequestReading read(RegisteredForge forge, MergeRequestAddress address) {
+        JsonNode request = shown(forge, address);
+        return new MergeRequestReading(viewOf(forge, request), GitLabReadings.authorOf(request), textIn(request), GitLabReadings.checksOn(request),
+                GitLabReadings.remarksIn(notesOn(forge, "merge_requests/" + address.number())));
+    }
+
+    @Override
+    public List<FailedCheckLog> failedLogsOn(RegisteredForge forge, MergeRequestAddress address) {
+        JsonNode pipeline = shown(forge, address).path("head_pipeline").path("id");
+        return pipeline.isNumber()
+                ? everyEntryAt(forge, "pipelines/" + pipeline.asLong() + "/jobs?scope=failed").stream().map(job -> failedLogOf(forge, job)).toList()
+                : List.of();
+    }
+
+    @Override
     public MergeRequestView view(RegisteredForge forge, MergeRequestAddress address) {
-        String viewed = calls.run(ForgeCommand.GLAB_MR_VIEW,
-                List.of(String.valueOf(address.number()), "-R", forge.repository().url(), "-F", "json"), Map.of(), null);
-        return viewOf(forge, json.readTree(viewed));
+        return viewOf(forge, shown(forge, address));
     }
 
     @Override
@@ -112,9 +137,7 @@ public class GitLabForge implements Forge {
 
     @Override
     public RequestText textOf(RegisteredForge forge, MergeRequestAddress address) {
-        JsonNode request = json.readTree(calls.run(ForgeCommand.GLAB_MR_VIEW,
-                List.of(String.valueOf(address.number()), "-R", forge.repository().url(), "-F", "json"), Map.of(), null));
-        return new RequestText(withoutTheDraftMark(request.path("title").asString("")), request.path("description").asString(""));
+        return textIn(shown(forge, address));
     }
 
     @Override
@@ -149,6 +172,32 @@ public class GitLabForge implements Forge {
     @Override
     public Optional<String> credentialHelperFor(RegisteredForge forge) {
         return Optional.empty();
+    }
+
+    private JsonNode shown(RegisteredForge forge, MergeRequestAddress address) {
+        return json.readTree(calls.run(ForgeCommand.GLAB_MR_VIEW,
+                List.of(String.valueOf(address.number()), "-R", forge.repository().url(), "-F", "json"), Map.of(), null));
+    }
+
+    private List<JsonNode> notesOn(RegisteredForge forge, String discussed) {
+        return everyEntryAt(forge, discussed + "/notes");
+    }
+
+    private FailedCheckLog failedLogOf(RegisteredForge forge, JsonNode job) {
+        return new FailedCheckLog(GitLabReadings.checkIn(job), JobLog.readable(readAt(forge, "jobs/" + job.path("id").asLong() + "/trace")));
+    }
+
+    private List<JsonNode> everyEntryAt(RegisteredForge forge, String endpoint) {
+        return Pages.everyEntry(number -> json.readTree(readAt(forge, Pages.numbered(endpoint, number))));
+    }
+
+    private String readAt(RegisteredForge forge, String endpoint) {
+        String project = "projects/" + URLEncoder.encode(forge.repository().path(), StandardCharsets.UTF_8) + "/";
+        return calls.run(ForgeCommand.GLAB_API_GET, List.of("--hostname", forge.repository().host(), project + endpoint), Map.of(), null);
+    }
+
+    private static RequestText textIn(JsonNode request) {
+        return new RequestText(withoutTheDraftMark(request.path("title").asString("")), request.path("description").asString(""));
     }
 
     private static String withoutTheDraftMark(String title) {

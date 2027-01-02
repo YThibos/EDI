@@ -40,16 +40,14 @@ class WorkersClonesTest {
     }
 
     @Test
-    void makesARepositoryOfItsOwnThatBorrowsTheProjectsObjectsAndPushesToTheForge() throws IOException {
-        clone.run("remote", "set-url", "origin", FORGE);
-
+    void makesARepositoryOfItsOwnThatBorrowsAndFetchesTheProjectsObjects() throws IOException {
         clones.cloneFrom(objects, copy, "origin/main");
 
         FixtureRepository made = FixtureRepository.at(copy.directory());
         assertThat(copy.directory().resolve(".git")).isDirectory();
         assertThat(copy.directory().resolve("README.md")).hasContent("A lamp.");
         assertThat(made.run("branch", "--show-current").strip()).isEqualTo(BRANCH.toString());
-        assertThat(made.run("remote", "get-url", "--push", "origin").strip()).isEqualTo(FORGE);
+        assertThat(made.run("remote", "get-url", "origin").strip()).isEqualTo(objects.toString());
         assertThat(clones.borrowsFrom(objects, copy.directory())).isTrue();
         assertThat(clones.borrowsFrom(objects, clone.root())).isFalse();
         assertThat(clone.run("worktree", "list", "--porcelain")).doesNotContain(copy.directory().toString());
@@ -65,6 +63,41 @@ class WorkersClonesTest {
         FixtureRepository made = FixtureRepository.at(copy.directory());
         assertThat(made.run("config", "--local", "--list")).contains("user.email=someone@example.org", "core.autocrlf=input")
                 .doesNotContain("/elsewhere", "branch.main.description");
+    }
+
+    @Test
+    void carriesNoLoginOfTheProjectIntoTheCopyAndForgetsEachOneItFindsThere() throws IOException {
+        String header = "http." + FORGE + ".extraHeader";
+        String rewritten = "url.https://someone:secret@forge.example.org/.insteadOf";
+        clone.configure("credential.helper", "store").configure("credential.https://forge.example.org.helper", "!answer-a-token")
+                .configure(header, "Authorization: Bearer secret").configure(rewritten, "https://forge.example.org/");
+
+        clones.cloneFrom(objects, copy, "origin/main");
+
+        FixtureRepository made = FixtureRepository.at(copy.directory());
+        assertThat(made.run("config", "--local", "--list")).doesNotContainIgnoringCase("credential.", "extraheader", "secret");
+
+        made.configure("credential.https://forge.example.org.helper", "!answer-a-token").configure(header, "Authorization: Bearer secret")
+                .configure(rewritten, "https://forge.example.org/");
+        clones.readTheForgeThroughTheCore(objects, copy, FORGE);
+
+        assertThat(made.run("config", "--local", "--list").lines().filter(setting -> setting.startsWith("credential."))).containsExactly("credential.helper=");
+        assertThat(made.run("config", "--local", "--list")).doesNotContainIgnoringCase("extraheader", "secret");
+        assertThat(made.run("remote", "get-url", "origin").strip()).isEqualTo(objects.toString());
+        assertThat(made.run("remote", "get-url", "--push", "origin").strip()).isEqualTo(FORGE);
+    }
+
+    @Test
+    void servesACopyWhatTheProjectsCloneFetchedSince() throws IOException {
+        clones.cloneFrom(objects, copy, "origin/main");
+        String landed = FixtureRepository.at(directory.resolve("upstream")).write("horn.txt", "brass\n").commit("Fit the horn").head();
+        git.fetchOrigin(clone.root());
+
+        clones.bringUpToDate(objects, clone.root());
+
+        FixtureRepository made = FixtureRepository.at(copy.directory());
+        made.run("fetch", "--quiet", "origin");
+        assertThat(made.run("rev-parse", "origin/main").strip()).isEqualTo(landed);
     }
 
     @Test

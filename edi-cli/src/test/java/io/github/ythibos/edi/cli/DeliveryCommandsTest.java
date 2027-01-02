@@ -16,6 +16,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import picocli.CommandLine;
 
@@ -52,6 +54,29 @@ class DeliveryCommandsTest {
         edi("cleanup", "D58");
         assertThat(core.received().target()).isEqualTo("/api/tasks/D58/cleanup");
         assertThat(core.received().method()).isEqualTo("POST");
+    }
+
+    @Test
+    void asksTheCoreToPushTheBranchOfTheCallingWorkersCopy() {
+        core.answering(200, "Pushed.\n");
+
+        assertThat(edi("push")).isZero();
+
+        assertThat(core.received().method()).isEqualTo("POST");
+        assertThat(core.received().target()).isEqualTo("/api/pushes");
+        assertThat(out).hasToString("Pushed.\n");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"issue 3, /api/forge/issues/3", "request 7, /api/forge/requests/7", "failed-log, /api/forge/failed-log"})
+    void readsTheForgeThroughTheCore(String read, String endpoint) {
+        core.answering(200, "As the forge shows it.\n");
+
+        assertThat(edi(("forge " + read).split(" "))).isZero();
+
+        assertThat(core.received().method()).isEqualTo("GET");
+        assertThat(core.received().target()).isEqualTo(endpoint);
+        assertThat(out).hasToString("As the forge shows it.\n");
     }
 
     @Test

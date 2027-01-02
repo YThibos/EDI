@@ -16,17 +16,22 @@ import org.junit.jupiter.api.io.TempDir;
 import io.github.ythibos.edi.adapter.process.ExternalPrograms;
 import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.domain.branch.BranchName;
+import io.github.ythibos.edi.domain.delivery.CheckOnTheHead;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
+import io.github.ythibos.edi.domain.delivery.FailedCheckLog;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
+import io.github.ythibos.edi.domain.delivery.Issue;
 import io.github.ythibos.edi.domain.delivery.LabelChange;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.MergeRequestReading;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.OpenIssue;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.delivery.Remark;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.testing.ForgeStandIns;
@@ -74,6 +79,64 @@ class GitHubForgeTest {
 
         assertThat(forge.openIssues(FORGE)).containsExactly(new OpenIssue("HRN-3 Fit the lamp", List.of("backlog", "priority-1-urgent")));
         assertThat(standIns.calls()).last().isEqualTo("issue list --repo github.com/example-owner/harness --state open --limit 1000 --json title,labels");
+    }
+
+    @Test
+    void readsAnIssueWithItsLabelsItsTextAndItsComments() throws IOException {
+        standIns.answering("issue-view", """
+                {"number":3,"url":"https://github.com/example-owner/harness/issues/3","state":"OPEN","author":{"login":"keeper"},
+                 "labels":[{"name":"backlog"}],"title":"HRN-3 Fit the lamp","body":"Brass.",
+                 "comments":[{"author":{"login":"rigger"},"createdAt":"2026-10-21T12:37:04Z","body":"In the hall?"}]}""");
+
+        assertThat(forge.issue(FORGE, 3)).isEqualTo(new Issue(3, "https://github.com/example-owner/harness/issues/3", "open", "keeper", List.of("backlog"),
+                "HRN-3 Fit the lamp", "Brass.", List.of(Remark.onTheWhole("rigger", Instant.parse("2026-10-21T12:37:04Z"), "In the hall?"))));
+        assertThat(standIns.calls()).last()
+                .isEqualTo("issue view 3 --repo github.com/example-owner/harness --json number,url,state,author,labels,title,body,comments");
+        assertThat(standIns.tokens()).containsExactly("none", ForgeStandIns.TOKEN);
+    }
+
+    @Test
+    void readsAPullRequestWithItsChecksAndEveryRemarkOnItInTheOrderTheyWereMade() throws IOException {
+        standIns.answering("pr-view", OPEN_DRAFT.replace("\"mergedAt\":null}", """
+                "mergedAt":null,"author":{"login":"rigger"},"title":"HRN-3 Fit the lamp","body":"Fits it.",
+                "statusCheckRollup":[{"name":"build","workflowName":"CI","status":"IN_PROGRESS","conclusion":"","detailsUrl":"https://ci.example.org/1"},
+                 {"context":"licences","state":"SUCCESS","targetUrl":"https://ci.example.org/2"}],
+                "comments":[{"author":{"login":"keeper"},"createdAt":"2026-10-21T12:00:00Z","body":"Does it light?"}],
+                "reviews":[{"author":{"login":"keeper"},"submittedAt":"2026-10-21T14:00:00Z","state":"CHANGES_REQUESTED","body":"See below."},
+                 {"author":{"login":"rigger"},"submittedAt":null,"state":"PENDING","body":"Not sent yet."}]}"""))
+                .answeringTheApiAt("repos/example-owner/harness/pulls/7/comments?per_page=100&page=1", """
+                        [{"user":{"login":"keeper"},"created_at":"2026-10-21T13:00:00Z","path":"lamp.txt","line":4,"body":"Polish this."},
+                         {"user":null,"created_at":"2026-10-21T13:30:00Z","path":"horn.txt","line":null,"original_line":null,"body":"And this."}]""");
+
+        MergeRequestReading reading = forge.read(FORGE, new MergeRequestAddress(FORGE.repository(), 7));
+
+        assertThat(reading.author()).isEqualTo("rigger");
+        assertThat(reading.text()).isEqualTo(new RequestText("HRN-3 Fit the lamp", "Fits it."));
+        assertThat(reading.request().headCommit()).isEqualTo("1111111111111111111111111111111111111111");
+        assertThat(reading.checks()).containsExactly(new CheckOnTheHead("CI / build", "in progress", "https://ci.example.org/1"),
+                new CheckOnTheHead("licences", "success", "https://ci.example.org/2"));
+        assertThat(reading.remarks()).containsExactly(
+                Remark.onTheWhole("keeper", Instant.parse("2026-10-21T12:00:00Z"), "Does it light?"),
+                new Remark("keeper", Instant.parse("2026-10-21T13:00:00Z"), "lamp.txt:4", "Polish this."),
+                new Remark("ghost", Instant.parse("2026-10-21T13:30:00Z"), "horn.txt", "And this."),
+                new Remark("keeper", Instant.parse("2026-10-21T14:00:00Z"), "review, changes requested", "See below."));
+    }
+
+    @Test
+    void readsTheLogOfTheFailedStepsOfEachFailingCheckAndOfNoOther() throws IOException {
+        standIns.answering("pr-view", """
+                {"statusCheckRollup":[
+                 {"name":"build","workflowName":"CI","conclusion":"FAILURE","detailsUrl":"https://github.com/example-owner/harness/actions/runs/11/job/12"},
+                 {"name":"lint","workflowName":"CI","conclusion":"SUCCESS","detailsUrl":"https://github.com/example-owner/harness/actions/runs/11/job/13"},
+                 {"context":"licences","state":"FAILURE","targetUrl":"https://ci.example.org/2"}]}""")
+                .answering("run-view", "build\tTest\t\u001B[31mThe lamp does not light.\u001B[0m\n");
+
+        assertThat(forge.failedLogsOn(FORGE, new MergeRequestAddress(FORGE.repository(), 7))).containsExactly(
+                new FailedCheckLog(new CheckOnTheHead("CI / build", "failure", "https://github.com/example-owner/harness/actions/runs/11/job/12"),
+                        "build\tTest\tThe lamp does not light."),
+                FailedCheckLog.keptElsewhere(new CheckOnTheHead("licences", "failure", "https://ci.example.org/2")));
+        assertThat(standIns.calls()).filteredOn(call -> call.startsWith("run "))
+                .containsExactly("run view --log-failed --job 12 --repo github.com/example-owner/harness");
     }
 
     @Test

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.application.delivery.DeliverDraft.DeliveredDraft;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.domain.Refusal;
@@ -54,7 +55,9 @@ class DeliverDraftTest {
     @BeforeEach
     void createTheHome() throws IOException {
         home = WorkerFixtures.homeWithProjects(directory);
-        forge = home.registry().entryOf(new ProjectName("harness")).requireForge();
+        ProjectEntry harness = home.registry().entryOf(new ProjectName("harness"));
+        forge = harness.requireForge();
+        FixtureRepository.at(harness.projectClone()).run("remote", "set-url", "--push", "origin", DeliveryFixtures.PUSH_URL);
     }
 
     @Test
@@ -200,8 +203,6 @@ class DeliverDraftTest {
     }
 
     private static FixtureRepository pushed(DispatchOutcome dispatched) throws IOException {
-        FixtureRepository copy = DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
-        copy.run("config", "--worktree", "remote.origin.pushurl", DeliveryFixtures.PUSH_URL);
-        return copy;
+        return DeliveryFixtures.committedIn(dispatched, "lamp.txt", "brass\n", "HRN-3 Fit the lamp");
     }
 }

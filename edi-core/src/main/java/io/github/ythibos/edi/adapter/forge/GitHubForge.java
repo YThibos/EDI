@@ -19,11 +19,15 @@ import org.springframework.stereotype.Component;
 import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.application.port.Forge;
 import io.github.ythibos.edi.domain.branch.BranchName;
+import io.github.ythibos.edi.domain.delivery.CheckOnTheHead;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
+import io.github.ythibos.edi.domain.delivery.FailedCheckLog;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
+import io.github.ythibos.edi.domain.delivery.Issue;
 import io.github.ythibos.edi.domain.delivery.LabelChange;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.MergeRequestReading;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
@@ -41,12 +45,14 @@ public class GitHubForge implements Forge {
     private static final String MOST_OPEN_ISSUES = "1000";
     private static final String ISSUE_FIELDS = "title,labels";
     private static final String TEXT_FIELDS = "title,body";
+    private static final String CHECK_FIELDS = "statusCheckRollup";
     private static final String WORKFLOW_SCOPE = "workflow";
     private static final String SKIPPED_CHECK = "SKIPPED";
     private static final Set<String> PASSING_CHECK = Set.of("SUCCESS", "NEUTRAL", SKIPPED_CHECK);
     private static final Set<String> FAILING_CHECK = Set.of("FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE");
     private static final String MERGEABLE = "MERGEABLE";
     private static final String CONFLICTING = "CONFLICTING";
+    private static final Pattern JOB = Pattern.compile("/actions/runs/\\d+/job/(\\d+)");
     private static final Pattern WORKFLOW_RUN = Pattern.compile("/actions/runs/(\\d+)/");
 
     private final ForgeCalls calls;
@@ -86,6 +92,27 @@ public class GitHubForge implements Forge {
     }
 
     @Override
+    public Issue issue(RegisteredForge forge, int number) {
+        return GitHubReadings.issueIn(json.readTree(asTheBoundAccount(forge, ForgeCommand.GH_ISSUE_VIEW,
+                List.of(String.valueOf(number), "--repo", repositoryOf(forge), "--json", GitHubReadings.ISSUE_FIELDS), null)));
+    }
+
+    @Override
+    public MergeRequestReading read(RegisteredForge forge, MergeRequestAddress address) {
+        JsonNode pull = json.readTree(asTheBoundAccount(forge, ForgeCommand.GH_PR_VIEW, List.of(String.valueOf(address.number()),
+                "--repo", repositoryOf(forge), "--json", FIELDS + "," + GitHubReadings.CONVERSATION_FIELDS), null));
+        return new MergeRequestReading(viewOf(forge, pull), GitHubReadings.authorOf(pull), textIn(pull),
+                latestRunOfEachCheck(pull).map(GitHubReadings::checkIn).toList(), GitHubReadings.remarksOn(pull, lineCommentsOn(forge, address)));
+    }
+
+    @Override
+    public List<FailedCheckLog> failedLogsOn(RegisteredForge forge, MergeRequestAddress address) {
+        JsonNode pull = json.readTree(asTheBoundAccount(forge, ForgeCommand.GH_PR_VIEW,
+                List.of(String.valueOf(address.number()), "--repo", repositoryOf(forge), "--json", CHECK_FIELDS), null));
+        return latestRunOfEachCheck(pull).filter(run -> FAILING_CHECK.contains(outcomeOf(run))).map(run -> failedLogOf(forge, run)).toList();
+    }
+
+    @Override
     public MergeRequestView view(RegisteredForge forge, MergeRequestAddress address) {
         String viewed = asTheBoundAccount(forge, ForgeCommand.GH_PR_VIEW,
                 List.of(String.valueOf(address.number()), "--repo", repositoryOf(forge), "--json", FIELDS), null);
@@ -111,7 +138,7 @@ public class GitHubForge implements Forge {
     public RequestText textOf(RegisteredForge forge, MergeRequestAddress address) {
         JsonNode pull = json.readTree(asTheBoundAccount(forge, ForgeCommand.GH_PR_VIEW,
                 List.of(String.valueOf(address.number()), "--repo", repositoryOf(forge), "--json", TEXT_FIELDS), null));
-        return new RequestText(pull.path("title").asString(""), pull.path("body").asString(""));
+        return textIn(pull);
     }
 
     @Override
@@ -141,6 +168,25 @@ public class GitHubForge implements Forge {
         return Optional.of("!f() { test \"$1\" = get || exit 0; GH_TOKEN=\"$(" + calls.commandLineOf(ForgeCommand.GH_AUTH_TOKEN) + " --hostname "
                 + quoted(forge.repository().host()) + " --user " + quoted(forge.account()) + ")\" exec "
                 + calls.commandLineOf(ForgeCommand.GH_AUTH_GIT_CREDENTIAL) + " get; }; f");
+    }
+
+    private List<JsonNode> lineCommentsOn(RegisteredForge forge, MergeRequestAddress address) {
+        String comments = "repos/" + forge.repository().path() + "/pulls/" + address.number() + "/comments";
+        return Pages.everyEntry(number -> json.readTree(asTheBoundAccount(forge, ForgeCommand.GH_API_GET,
+                List.of("--hostname", forge.repository().host(), Pages.numbered(comments, number)), null)));
+    }
+
+    private FailedCheckLog failedLogOf(RegisteredForge forge, JsonNode run) {
+        CheckOnTheHead check = GitHubReadings.checkIn(run);
+        Matcher job = JOB.matcher(check.link());
+        return job.find()
+                ? new FailedCheckLog(check, JobLog.readable(asTheBoundAccount(forge, ForgeCommand.GH_RUN_VIEW_FAILED_LOG,
+                        List.of("--job", job.group(1), "--repo", repositoryOf(forge)), null)))
+                : FailedCheckLog.keptElsewhere(check);
+    }
+
+    private static RequestText textIn(JsonNode pull) {
+        return new RequestText(pull.path("title").asString(""), pull.path("body").asString(""));
     }
 
     private String asTheBoundAccount(RegisteredForge forge, ForgeCommand command, List<String> arguments, String input) {

@@ -47,6 +47,8 @@ import picocli.CommandLine.Spec;
             WorkerCommand.class,
             WaitCommand.class,
             RecoverCommand.class,
+            PushCommand.class,
+            ForgeCommand.class,
             DeliverCommand.class,
             ValidateCommand.class,
             ValidationCommand.class,

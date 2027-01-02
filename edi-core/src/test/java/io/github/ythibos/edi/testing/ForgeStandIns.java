@@ -18,6 +18,11 @@ public final class ForgeStandIns {
                 cat > "$place/body.txt"
             fi
             answer="$place/answers/$1-$2"
+            for endpoint; do :; done
+            at="$place/answers/$1-at-$(printf '%%s' "$endpoint" | tr '/?&=%%' '-')"
+            if [ -f "$at" ]; then
+                answer="$at"
+            fi
             if [ -f "$answer" ]; then
                 cat "$answer"
             fi
@@ -40,6 +45,10 @@ public final class ForgeStandIns {
     public ForgeStandIns answering(String command, String answer) throws IOException {
         Files.writeString(place.resolve("answers").resolve(command), answer);
         return this;
+    }
+
+    public ForgeStandIns answeringTheApiAt(String endpoint, String answer) throws IOException {
+        return answering("api-at-" + endpoint.replaceAll("[/?&=%]", "-"), answer);
     }
 
     public String gh() {

@@ -57,6 +57,24 @@ class DispatchTaskTest {
     }
 
     @Test
+    void launchesAWorkerThatHoldsNoForgeLoginAndReadsTheForgeAsEdiLastFetchedIt() throws IOException {
+        home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3")));
+        FixtureRepository.at(home.registry().entryOf(new ProjectName("harness")).projectClone())
+                .configure("credential.https://github.com.helper", "!answer-a-token");
+
+        DispatchOutcome outcome = dispatch("fit-lamp", "implementation");
+
+        String noLogins = home.home().workerState(outcome.launched().worker().id()).resolve("no-forge-logins").toString();
+        assertThat(home.runtime().lastLaunch().environment()).containsEntry("GH_CONFIG_DIR", noLogins).containsEntry("GLAB_CONFIG_DIR", noLogins)
+                .containsEntry("GIT_TERMINAL_PROMPT", "0");
+        FixtureRepository copy = FixtureRepository.at(outcome.launched().worktree());
+        assertThat(copy.run("config", "--local", "--list").lines().filter(setting -> setting.startsWith("credential."))).containsExactly("credential.helper=");
+        assertThat(copy.run("remote", "get-url", "origin").strip()).isEqualTo(home.workersRoot().objectsOf(new ProjectName("harness")).toString());
+        assertThat(copy.run("remote", "get-url", "--push", "origin").strip()).isEqualTo("https://github.com/example-owner/harness");
+        copy.run("fetch", "--quiet", "origin");
+    }
+
+    @Test
     void launchesAWorkerInATaskAddressedCopyOnAKeyedBranchFromTheOriginBase() throws IOException {
         home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3")));
 

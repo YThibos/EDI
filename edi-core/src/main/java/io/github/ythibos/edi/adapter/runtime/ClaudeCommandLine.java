@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Launch;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
 import io.github.ythibos.edi.domain.dispatch.Route;
+import io.github.ythibos.edi.domain.guard.ForgeLogins;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.PermissionMode;
 
@@ -33,7 +34,7 @@ final class ClaudeCommandLine {
 
     static List<String> of(String claudeCode, String mise, boolean cloneTrustedByMise, Launch launch, Path settings, String systemPrompt,
             Set<String> inheritedVariables) {
-        List<String> words = new ArrayList<>(withoutInheritedOverrides(inheritedVariables, launch.login()));
+        List<String> words = new ArrayList<>(withoutWhatIsWithheldFrom(launch, inheritedVariables));
         words.addAll(gitScopeOf(launch.kind()));
         words.addAll(onTheCopysPinnedToolchain(mise, cloneTrustedByMise));
         words.add(claudeCode);
@@ -74,11 +75,16 @@ final class ClaudeCommandLine {
         return login.keepsClaudeCodesOwnDirectory() ? Stream.of(CONFIG_DIRECTORY) : Stream.empty();
     }
 
-    private static List<String> withoutInheritedOverrides(Set<String> inheritedVariables, Login login) {
+    private static List<String> withoutWhatIsWithheldFrom(Launch launch, Set<String> inheritedVariables) {
         Stream<String> gitOverrides = inheritedVariables.stream().filter(ClaudeCommandLine::isAGitConfigurationEntry);
-        Stream<String> unset = Stream.of(GIT_COMMAND_SCOPE_SWITCHES.stream(), gitOverrides, withheldFromClaudeCode(login, inheritedVariables).stream())
+        Stream<String> unset = Stream.of(GIT_COMMAND_SCOPE_SWITCHES.stream(), gitOverrides, forgeLoginsWithheldFrom(launch.kind()),
+                        withheldFromClaudeCode(launch.login(), inheritedVariables).stream())
                 .flatMap(variables -> variables).distinct().sorted();
         return Stream.concat(Stream.of("env"), unset.flatMap(variable -> Stream.of("-u", variable))).toList();
+    }
+
+    private static Stream<String> forgeLoginsWithheldFrom(LaunchKind kind) {
+        return kind.judgesAValidation() ? Stream.empty() : ForgeLogins.inherited().stream();
     }
 
     private static boolean isAGitConfigurationEntry(String variable) {

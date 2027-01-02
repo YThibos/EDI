@@ -7,6 +7,7 @@ import io.github.ythibos.edi.application.delivery.DeliverDraft.DeliveredDraft;
 import io.github.ythibos.edi.application.delivery.DiscardedWork;
 import io.github.ythibos.edi.application.delivery.DroppedTask;
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
+import io.github.ythibos.edi.application.delivery.PushBranch.PushedBranch;
 import io.github.ythibos.edi.application.delivery.RecountedCosts;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.migration.AdoptedTask;
@@ -80,6 +81,9 @@ public sealed interface Confirmation {
     }
 
     record StopRequested(StopWorker.StoppedWorker stopped) implements Confirmation {
+    }
+
+    record BranchPushed(PushedBranch pushed) implements Confirmation {
     }
 
     record DraftDelivered(DeliveredDraft delivered) implements Confirmation {

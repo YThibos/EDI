@@ -19,6 +19,7 @@ import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
+import io.github.ythibos.edi.application.delivery.ProjectOrigins;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.worker.HandoverStages;
 import io.github.ythibos.edi.application.worker.WorkerContext;
@@ -50,6 +51,7 @@ public class StartValidation {
     private final EventLog events;
     private final Git git;
     private final WorkersCopies copies;
+    private final ProjectOrigins origins;
     private final WorkersRoot workersRoot;
     private final ValidationQueue queue;
     private final ReviewScopes reviewScopes;
@@ -60,7 +62,7 @@ public class StartValidation {
     private final TransactionTemplate transaction;
 
     public StartValidation(WorkerContext context, DeliveryStore deliveries, ValidationStore validations, EventLog events, Git git,
-            WorkersCopies copies, WorkersRoot workersRoot, 
+            WorkersCopies copies, ProjectOrigins origins, WorkersRoot workersRoot,
             ValidationQueue queue, ReviewScopes reviewScopes, FinishedStages finishedStages, TargetMoves targetMoves, HandoverStages handovers,
             Clock clock, TransactionTemplate transaction) {
         this.context = context;
@@ -69,6 +71,7 @@ public class StartValidation {
         this.events = events;
         this.git = git;
         this.copies = copies;
+        this.origins = origins;
         this.workersRoot = workersRoot;
         this.queue = queue;
         this.reviewScopes = reviewScopes;
@@ -92,7 +95,7 @@ public class StartValidation {
         }
         requireEveryFixAnswered(ReviewHistory.of(earlier));
         Path clone = workplace.project().projectClone();
-        git.fetchOrigin(clone);
+        origins.fetch(workplace.project());
         previous.ifPresent(latest -> requireEveryCommitKept(clone, latest, head));
         BaseBranch target = transaction.execute(_ -> targetOf(workplace));
         Subject subject = new Subject(workplace, head, target, baseCommitOf(clone, head, target));

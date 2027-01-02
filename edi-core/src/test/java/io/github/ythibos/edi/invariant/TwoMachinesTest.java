@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
 
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
@@ -413,20 +414,21 @@ class TwoMachinesTest {
         private final TestProcesses processes = new TestProcesses();
 
         @Test
-        @DisplayName("AT-43 a worktree whose origin points at another repository is refused at push and at edi deliver")
+        @DisplayName("AT-43 a push from a copy to another repository is refused, and edi push and edi deliver refuse a clone whose origin points at one")
         @Tag("adapter")
         void aChangedOriginIsRefused() throws IOException, InterruptedException {
             TestHome home = WorkerFixtures.homeWithProjects(directory);
             FixtureRepository copy = publishedCopy(home, "fit-lamp", "HRN-3");
             copy.write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp");
             String elsewhere = "https://someone:" + SyntheticSecrets.githubToken() + "@github.com/someone-else/harness.git";
-            copy.run("config", "--worktree", "remote.origin.pushurl", elsewhere);
+            cloneOfTheHarness(home).run("remote", "set-url", "--push", "origin", elsewhere);
             home.forge().pushed(BranchName.parse("feature/HRN-3"), copy.head());
 
-            assertThatThrownBy(() -> home.deliverDraft().deliver(TaskReference.parse("fit-lamp"), Actor.PRIMARY))
-                    .isInstanceOf(Refusal.class)
-                    .hasMessage("This work is published only to https://github.com/example-owner/harness, the repository its project registers,"
-                            + " and the push goes to github.com/someone-else/harness.");
+            Stream.<ThrowingCallable>of(() -> home.deliverDraft().deliver(TaskReference.parse("fit-lamp"), Actor.PRIMARY),
+                    () -> home.pushBranch().pushTheBranchOf(new TaskId("fit-lamp"))).forEach(publishing -> assertThatThrownBy(publishing)
+                            .isInstanceOf(Refusal.class)
+                            .hasMessage("This work is published only to https://github.com/example-owner/harness, the repository its project registers,"
+                                    + " and the push goes to github.com/someone-else/harness."));
             HookRun push = PrePushHook.pushes(copy, home.home().root(), "feature/HRN-3", elsewhere, processes);
             assertThat(push.refused()).isTrue();
             assertThat(push.output()).contains("This work is published only to https://github.com/example-owner/harness")
@@ -490,8 +492,12 @@ class TwoMachinesTest {
         DispatchOutcome dispatched = home.dispatchTask().dispatch(TaskReference.parse(task),
                 new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), null), CallingSession.UNNAMED, Actor.PRIMARY);
         FixtureRepository copy = FixtureRepository.at(dispatched.launched().worktree());
-        copy.run("config", "--worktree", "remote.origin.pushurl", REGISTERED);
+        cloneOfTheHarness(home).run("remote", "set-url", "--push", "origin", REGISTERED);
         return copy;
+    }
+
+    private static FixtureRepository cloneOfTheHarness(TestHome home) {
+        return FixtureRepository.at(home.registry().entryOf(new ProjectName("harness")).projectClone());
     }
 
     private static String branchOf(TestHome home, String task) {

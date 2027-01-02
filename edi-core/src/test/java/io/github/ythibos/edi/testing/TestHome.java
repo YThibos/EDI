@@ -125,6 +125,9 @@ import io.github.ythibos.edi.application.delivery.FollowUpCarriage;
 import io.github.ythibos.edi.application.delivery.FollowUpDecision;
 import io.github.ythibos.edi.application.delivery.Forges;
 import io.github.ythibos.edi.application.delivery.LandedWorkCheck;
+import io.github.ythibos.edi.application.delivery.ProjectOrigins;
+import io.github.ythibos.edi.application.delivery.PushBranch;
+import io.github.ythibos.edi.application.delivery.ReadTheForge;
 import io.github.ythibos.edi.application.delivery.PipelineReadings;
 import io.github.ythibos.edi.application.delivery.PushedWorkCheck;
 import io.github.ythibos.edi.application.delivery.RecountTaskCosts;
@@ -999,7 +1002,19 @@ public final class TestHome {
     }
 
     public CloneRefreshes cloneRefreshes() {
-        return new CloneRefreshes(cloneRefreshes, registry, git, events, clock, transaction);
+        return new CloneRefreshes(cloneRefreshes, registry, git, projectOrigins(), events, clock, transaction);
+    }
+
+    public ProjectOrigins projectOrigins() {
+        return new ProjectOrigins(git, new WorkersClones(git), workersRoot);
+    }
+
+    public PushBranch pushBranch() {
+        return new PushBranch(workerContext(), workersCopies, projectOrigins(), publishCheck(), forges(), git, transaction);
+    }
+
+    public ReadTheForge readTheForge() {
+        return new ReadTheForge(workerContext(), forges(), transaction);
     }
 
     public LandedWorkCheck landedWork() {
@@ -1112,7 +1127,7 @@ public final class TestHome {
     }
 
     public StartValidation startValidation() {
-        return new StartValidation(workerContext(), deliveries, validations, events, git, workersCopies, workersRoot, validationQueue(), reviewScopes(), finishedStages(),
+        return new StartValidation(workerContext(), deliveries, validations, events, git, workersCopies, projectOrigins(), workersRoot, validationQueue(), reviewScopes(), finishedStages(),
                 targetMoves(), handoverStages(), clock, transaction);
     }
 
@@ -1178,7 +1193,7 @@ public final class TestHome {
     }
 
     public ChecksStage checksStage() {
-        return new ChecksStage(validations, deliveries, tasks, workerContext(), forges(), followMerges(), git, finishedStages(), steerWorker(),
+        return new ChecksStage(validations, deliveries, tasks, workerContext(), forges(), followMerges(), git, projectOrigins(), finishedStages(), steerWorker(),
                 targetMoves(), validationToTheWorker(), events, LONGEST_WAIT_FOR_CHECKS, clock, transaction);
     }
 
