@@ -27,7 +27,7 @@ class ClaudeCommandLineTest {
 
     private static final Path PLACE = Path.of("/work");
     private static final String[] FORGE_LOGINS = {"GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN", "GITLAB_TOKEN",
-        "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN", "GIT_ASKPASS", "SSH_ASKPASS"};
+        "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN", "GIT_ASKPASS", "SSH_ASKPASS", "SSH_AUTH_SOCK", "GIT_SSH", "GIT_SSH_COMMAND"};
 
     @ParameterizedTest
     @EnumSource(names = {"DISPATCH", "RESUME", "FRESH"})

@@ -24,7 +24,7 @@ class FailedChecksText implements TextPresenter<FailedChecks> {
     }
 
     private static String logged(FailedCheckLog failed) {
-        String log = failed.log().isEmpty() ? "The forge keeps no log of it; its link tells more." : failed.log();
-        return "\n" + failed.check().name() + ", " + failed.check().outcome() + ": " + failed.check().link() + "\n" + log + "\n";
+        return "\n" + failed.check().name() + ", " + failed.check().outcome() + ": " + failed.check().link() + "\n"
+                + (failed.isThere() ? failed.log() : failed.whyNone()) + "\n";
     }
 }

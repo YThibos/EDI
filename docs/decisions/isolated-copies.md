@@ -32,7 +32,7 @@ The core never runs git with a copy as its working tree and never adds one to `s
 `WorkersCopies.headOf` fetches the copy's head, branches, latest stash and its view of its own branch on the forge into the owner's clone under `refs/edi/copies/<task-id>/`, after checking that the copy's `.git` is a plain directory that points nowhere else, and every question about commits is then asked in the clone.
 Before a copy is deleted every stash its stash log names is fetched to `refs/edi/copies/<task-id>/kept-stashes/`, where it stays, since no landed-work test reads stashes.
 Uncommitted work is read by copying the files that are not ignored to a directory of its own under `edi-snapshots/` in the clone's git directory, comparing them there with that repository, and deleting it again (`CopySnapshot`); one a stopped core left behind goes when the copy is retired.
-The branch a copy has checked out, and the address it would push to, are read from its `HEAD` and `config` as plain text.
+The branch a copy has checked out, and the branch it tracks, are read from its `HEAD` and `config` as plain text.
 `ReadOutgoingWork` translates the revisions of a publish check on a copy into the commits the clone fetched ([publish-guard](publish-guard.md)).
 
 `CopyHooks` writes a `commit-msg` and a `pre-push` hook from `edi-core`'s `git-hooks/` templates into `hooks/<task-id>` and points the copy's `core.hooksPath` there, at every launch.

@@ -80,18 +80,23 @@ class ForgeReadingTextsTest {
     }
 
     @Test
-    void writesTheFailedLogOfEachFailingCheckAndSaysWhenTheForgeKeepsNone() {
-        FailedChecks failed = new FailedChecks(LAMP, "1111111", List.of(new FailedCheckLog(FAILED_BUILD, "build\tThe lamp does not light."),
-                FailedCheckLog.keptElsewhere(new CheckOnTheHead("licences", "failure", "https://ci.example.org/2"))));
+    void writesTheFailedLogOfEachFailingCheckAndSaysWhyOneIsMissing() {
+        FailedChecks failed = new FailedChecks(LAMP, "1111111", List.of(FailedCheckLog.of(FAILED_BUILD, "build\tThe lamp does not light."),
+                FailedCheckLog.keptElsewhere(new CheckOnTheHead("licences", "failure", "https://ci.example.org/2")),
+                FailedCheckLog.notGiven(new CheckOnTheHead("CI / native", "failure", "https://ci.example.org/13"), "run 11 is still in progress")));
 
         assertThat(new FailedChecksText().text(failed)).isEqualTo("""
-                Failed checks on https://github.com/example-owner/harness/pull/7 at 1111111 (2)
+                Failed checks on https://github.com/example-owner/harness/pull/7 at 1111111 (3)
 
                 CI / build, failure: https://ci.example.org/12
                 build\tThe lamp does not light.
 
                 licences, failure: https://ci.example.org/2
                 The forge keeps no log of it; its link tells more.
+
+                CI / native, failure: https://ci.example.org/13
+                The forge gave no log of it: run 11 is still in progress
+                While a run is still going its logs may not be there yet, so ask again once it is complete.
                 """);
     }
 }

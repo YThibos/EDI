@@ -80,7 +80,7 @@ class WorkerHoldsNoForgeLoginTest {
 
         assertThat(ranAsThePerson("gh", "auth", "status")).contains("github.com");
         assertThat(ranAsTheWorker("gh auth status")).contains("You are not logged into any GitHub hosts").doesNotContain(KEPT_LOGIN);
-        assertThat(ranAsTheWorker("env")).doesNotContain(KEPT_LOGIN).doesNotContain("GH_TOKEN", "GITHUB_TOKEN", "GITLAB_TOKEN", "ASKPASS");
+        assertThat(ranAsTheWorker("env")).doesNotContain(KEPT_LOGIN).doesNotContain("GH_TOKEN", "GITHUB_TOKEN", "GITLAB_TOKEN", "ASKPASS", "SSH_AUTH_SOCK", "GIT_SSH");
     }
 
     @Test
@@ -97,7 +97,8 @@ class WorkerHoldsNoForgeLoginTest {
                 new Login(LoginName.DEFAULT, null), copy, directory.resolve("clone"), directory, directory,
                 ForgeLogins.readFrom(directory.resolve("no-forge-logins").toString()), List.of(), PermissionMode.BYPASS, "Read the brief.");
         List<String> words = ClaudeCommandLine.of(claude.toString(), "mise", false, launch, directory.resolve("settings.json"), "Work.", Set.of());
-        Map<String, String> carried = Map.of("GH_TOKEN", KEPT_LOGIN, "GITHUB_TOKEN", KEPT_LOGIN, "GITLAB_TOKEN", KEPT_LOGIN, "GIT_ASKPASS", "/bin/echo");
+        Map<String, String> carried = Map.of("GH_TOKEN", KEPT_LOGIN, "GITHUB_TOKEN", KEPT_LOGIN, "GITLAB_TOKEN", KEPT_LOGIN, "GIT_ASKPASS", "/bin/echo",
+                "SSH_AUTH_SOCK", directory.resolve("agent").toString(), "GIT_SSH_COMMAND", "ssh -i " + directory.resolve("key"));
         return ran(copy, Stream.of(carried, ClaudeCommandLine.windowEnvironment(launch)).toList(), words);
     }
 

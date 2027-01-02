@@ -54,7 +54,7 @@ public class PushBranch {
         origins.fetch(workplace.project());
         requireACleanPush(workplace, head);
         forges.serving(forge).requireTheBoundAccount(forge);
-        records.openRequestFrom(workplace);
+        records.requireNoLandingYet(workplace);
         git.publishHead(workplace.project().projectClone(), head, workplace.dispatch().branch());
         origins.shareWithTheCopiesOf(workplace.project());
         return new PushedBranch(workplace.dispatch().branch(), head, forge.repository());

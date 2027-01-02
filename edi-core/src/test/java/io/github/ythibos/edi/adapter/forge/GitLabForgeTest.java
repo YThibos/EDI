@@ -101,7 +101,7 @@ class GitLabForgeTest {
                 .answeringTheApiAt("projects/team%2Fharness/jobs/12/trace",
                         "section_start:1:script\r\u001B[0KThe lamp\r\n\u001B[31mdoes not light.\u001B[0m\nsection_end:2:script\r\u001B[0K\n");
 
-        assertThat(forge.failedLogsOn(FORGE, new MergeRequestAddress(FORGE.repository(), 5))).containsExactly(new FailedCheckLog(
+        assertThat(forge.failedLogsOn(FORGE, new MergeRequestAddress(FORGE.repository(), 5))).containsExactly(FailedCheckLog.of(
                 new CheckOnTheHead("test / build", "failed", "https://forge.example.org/team/harness/-/jobs/12"), "The lamp\ndoes not light."));
     }
 

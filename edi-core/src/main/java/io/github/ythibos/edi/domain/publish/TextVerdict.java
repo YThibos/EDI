@@ -5,6 +5,8 @@ import java.util.stream.Stream;
 
 public record TextVerdict(List<TextFinding> findings) {
 
+    private static final String WHAT_THE_TASK_HOLDS = "the title or an acceptance criterion, which the task holds and not the delivery note";
+
     public TextVerdict {
         findings = List.copyOf(findings);
     }
@@ -23,17 +25,20 @@ public record TextVerdict(List<TextFinding> findings) {
 
     public String refusal() {
         return "The publish check refuses the request's text: " + placesInOneLine() + "; rewrite it without what those places name,"
-                + " since a request's text is published as a commit is.";
+                + " since a request's text is published as a commit is. A worker raises a refused place in " + WHAT_THE_TASK_HOLDS
+                + ", with edi status needs-decision.";
     }
 
     public String asAGapOf(String request) {
-        return "the publish check refuses the text of " + request + " (" + placesInOneLine() + "), so rewrite your delivery note, from which I compose it, without what those places name and validate again with edi validate";
+        return "the publish check refuses the text of " + request + " (" + placesInOneLine() + "), so rewrite your delivery note"
+                + " without what those places name and validate again with edi validate, or raise a refused place in " + WHAT_THE_TASK_HOLDS
+                + ", with edi status needs-decision";
     }
 
     public String afterAChangeTo(String request) {
-        return "The text of " + request + " changed, and the publish check refuses it: " + placesInOneLine() + ". Rewrite your delivery note, from which"
-                + " I compose it, without what those places name, acknowledge this message and validate again with edi validate; once that passes, report"
-                + " done again with edi status done.";
+        return "The text of " + request + " changed, and the publish check refuses it: " + placesInOneLine() + ". Rewrite your delivery note without"
+                + " what those places name, acknowledge this message and validate again with edi validate; once that passes, report done again with edi"
+                + " status done. Raise a refused place in " + WHAT_THE_TASK_HOLDS + ", with edi status needs-decision instead.";
     }
 
     public List<String> places() {

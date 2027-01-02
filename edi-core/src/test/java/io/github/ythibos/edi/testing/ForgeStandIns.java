@@ -20,6 +20,11 @@ public final class ForgeStandIns {
             if [ "$1 $2" = "pr create" ] && [ -f "$place/answers/once-opened" ]; then
                 mv "$place/answers/once-opened" "$place/answers/pr-list"
             fi
+            if [ -f "$place/refused-call" ]; then
+                case "$*" in
+                    *"$(cat "$place/refused-call")"*) cat "$place/refusal" >&2; exit 1 ;;
+                esac
+            fi
             answer="$place/answers/$1-$2"
             for endpoint; do :; done
             at="$place/answers/$1-at-$(printf '%%s' "$endpoint" | tr '/?&=%%' '-')"
@@ -52,6 +57,12 @@ public final class ForgeStandIns {
 
     public ForgeStandIns answeringTheApiAt(String endpoint, String answer) throws IOException {
         return answering("api-at-" + endpoint.replaceAll("[/?&=%]", "-"), answer);
+    }
+
+    public ForgeStandIns refusing(String wordsOfTheCall, String refusal) throws IOException {
+        Files.writeString(place.resolve("refused-call"), wordsOfTheCall);
+        Files.writeString(place.resolve("refusal"), refusal);
+        return this;
     }
 
     public ForgeStandIns listingOnceOpened(String request) throws IOException {

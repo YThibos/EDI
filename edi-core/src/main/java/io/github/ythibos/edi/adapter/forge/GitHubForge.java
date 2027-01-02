@@ -180,8 +180,8 @@ public class GitHubForge implements Forge {
         CheckOnTheHead check = GitHubReadings.checkIn(run);
         Matcher job = JOB.matcher(check.link());
         return job.find()
-                ? new FailedCheckLog(check, JobLog.readable(asTheBoundAccount(forge, ForgeCommand.GH_RUN_VIEW_FAILED_LOG,
-                        List.of("--job", job.group(1), "--repo", repositoryOf(forge)), null)))
+                ? JobLog.of(check, () -> asTheBoundAccount(forge, ForgeCommand.GH_RUN_VIEW_FAILED_LOG,
+                        List.of("--job", job.group(1), "--repo", repositoryOf(forge)), null))
                 : FailedCheckLog.keptElsewhere(check);
     }
 

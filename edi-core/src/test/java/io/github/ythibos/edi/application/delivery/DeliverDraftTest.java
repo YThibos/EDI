@@ -124,7 +124,8 @@ class DeliverDraftTest {
 
         assertThatThrownBy(() -> home.deliverDraft().deliver(LAMP, Actor.PRIMARY)).isInstanceOf(Refusal.class)
                 .hasMessage("The publish check refuses the request's text: line 2 of the description: a host and its port; rewrite it without what"
-                        + " those places name, since a request's text is published as a commit is.");
+                        + " those places name, since a request's text is published as a commit is. A worker raises a refused place in the title or an"
+                        + " acceptance criterion, which the task holds and not the delivery note, with edi status needs-decision.");
         assertThat(home.deliveries().of(new TaskId("fit-lamp"))).isEmpty();
     }
 
@@ -138,7 +139,9 @@ class DeliverDraftTest {
 
         assertThatThrownBy(() -> home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.")).isInstanceOf(Refusal.class)
                 .hasMessage("This done is accepted once its claims hold: the publish check refuses the text of " + opened.address()
-                        + " (line 2 of the description: a home path), so rewrite your delivery note, from which I compose it, without what those places name and validate again with edi validate.");
+                        + " (line 2 of the description: a home path), so rewrite your delivery note without what those places name and validate"
+                        + " again with edi validate, or raise a refused place in the title or an acceptance criterion, which the task holds and not the"
+                        + " delivery note, with edi status needs-decision.");
         assertThat(home.eventTypesOf(new TaskId("fit-lamp"))).endsWith("DeliveryRefused");
 
         home.forge().describes(opened.address(), new RequestText("HRN-3 Fit the lamp", "Fits the lamp.\n"));

@@ -32,7 +32,7 @@ class ReadTheForgeTest {
 
     private static final TaskId LAMP = new TaskId("fit-lamp");
     private static final BaseBranch MAIN = new BaseBranch("main");
-    private static final FailedCheckLog FAILED_BUILD = new FailedCheckLog(
+    private static final FailedCheckLog FAILED_BUILD = FailedCheckLog.of(
             new CheckOnTheHead("CI / build", "failure", "https://github.com/example-owner/harness/actions/runs/11/job/12"), "The lamp does not light.");
 
     @TempDir

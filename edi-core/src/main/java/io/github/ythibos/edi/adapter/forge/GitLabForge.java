@@ -184,7 +184,7 @@ public class GitLabForge implements Forge {
     }
 
     private FailedCheckLog failedLogOf(RegisteredForge forge, JsonNode job) {
-        return new FailedCheckLog(GitLabReadings.checkIn(job), JobLog.readable(readAt(forge, "jobs/" + job.path("id").asLong() + "/trace")));
+        return JobLog.of(GitLabReadings.checkIn(job), () -> readAt(forge, "jobs/" + job.path("id").asLong() + "/trace"));
     }
 
     private List<JsonNode> everyEntryAt(RegisteredForge forge, String endpoint) {

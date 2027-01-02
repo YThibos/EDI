@@ -132,11 +132,27 @@ class GitHubForgeTest {
                 .answering("run-view", "build\tTest\t\u001B[31mThe lamp does not light.\u001B[0m\n");
 
         assertThat(forge.failedLogsOn(FORGE, new MergeRequestAddress(FORGE.repository(), 7))).containsExactly(
-                new FailedCheckLog(new CheckOnTheHead("CI / build", "failure", "https://github.com/example-owner/harness/actions/runs/11/job/12"),
+                FailedCheckLog.of(new CheckOnTheHead("CI / build", "failure", "https://github.com/example-owner/harness/actions/runs/11/job/12"),
                         "build\tTest\tThe lamp does not light."),
                 FailedCheckLog.keptElsewhere(new CheckOnTheHead("licences", "failure", "https://ci.example.org/2")));
         assertThat(standIns.calls()).filteredOn(call -> call.startsWith("run "))
                 .containsExactly("run view --log-failed --job 12 --repo github.com/example-owner/harness");
+    }
+
+    @Test
+    void keepsTheOtherFailedLogsWhenTheForgeGivesNoneOfARunStillGoing() throws IOException {
+        standIns.answering("pr-view", """
+                {"statusCheckRollup":[
+                 {"name":"build","workflowName":"CI","conclusion":"FAILURE","detailsUrl":"https://github.com/example-owner/harness/actions/runs/11/job/12"},
+                 {"name":"scan","workflowName":"Scan","conclusion":"FAILURE","detailsUrl":"https://github.com/example-owner/harness/actions/runs/21/job/22"}]}""")
+                .answering("run-view", "scan\tRead\tThe lamp carries a secret.\n")
+                .refusing("--job 12 ", "run 11 is still in progress; logs will be available when it is complete\n");
+
+        assertThat(forge.failedLogsOn(FORGE, new MergeRequestAddress(FORGE.repository(), 7))).containsExactly(
+                FailedCheckLog.notGiven(new CheckOnTheHead("CI / build", "failure", "https://github.com/example-owner/harness/actions/runs/11/job/12"),
+                        "gh run view --log-failed failed: run 11 is still in progress; logs will be available when it is complete"),
+                FailedCheckLog.of(new CheckOnTheHead("Scan / scan", "failure", "https://github.com/example-owner/harness/actions/runs/21/job/22"),
+                        "scan\tRead\tThe lamp carries a secret."));
     }
 
     @Test

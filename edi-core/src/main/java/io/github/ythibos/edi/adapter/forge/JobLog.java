@@ -1,6 +1,11 @@
 package io.github.ythibos.edi.adapter.forge;
 
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
+
+import io.github.ythibos.edi.adapter.process.ProgramFailure;
+import io.github.ythibos.edi.domain.delivery.CheckOnTheHead;
+import io.github.ythibos.edi.domain.delivery.FailedCheckLog;
 
 final class JobLog {
 
@@ -9,7 +14,15 @@ final class JobLog {
     private JobLog() {
     }
 
-    static String readable(String log) {
+    static FailedCheckLog of(CheckOnTheHead check, Supplier<String> reading) {
+        try {
+            return FailedCheckLog.of(check, readable(reading.get()));
+        } catch (ProgramFailure refused) {
+            return FailedCheckLog.notGiven(check, refused.getMessage());
+        }
+    }
+
+    private static String readable(String log) {
         return TERMINAL_CODES.matcher(log).replaceAll("").strip();
     }
 }

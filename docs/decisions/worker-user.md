@@ -21,7 +21,7 @@ The tracker's keys file, the person's Claude logins and the person's own tmux se
 A worker keeps no forge access, and `edi` serves the issue and pull request reads it needs.
 The core pushes for it: `edi push` has the core fetch the task's branch into the project's clone, run the publish check there and push the commit it checked under the bound account (`PushBranch`, [publish-guard](publish-guard.md)).
 `edi forge issue <n>`, `edi forge request <n>` and `edi forge failed-log` are the reads, of the worker's own project alone, and the last of the worker's own request alone (`ReadTheForge`, [forge-adapters](forge-adapters.md)).
-A worker's launch withholds every forge token and askpass program the core inherited, and points `gh` and `glab` at a directory that holds no login (`ForgeLogins`, `ClaudeCommandLine`).
+A worker's launch withholds every forge token, askpass program, SSH agent and SSH command the core inherited, and points `gh` and `glab` at a directory that holds no login (`ForgeLogins`, `ClaudeCommandLine`).
 Its copy names no credential helper and resets the machine's own, and its `origin` is the project's repository in `objects/`, which the core brings up to date, so `git fetch` needs no login ([isolated-copies](isolated-copies.md)).
 A worker gets nothing for a project's own tracker tooling, and tooling that needs the keys runs through the core or not at all.
 A worker runs on the worker user's own Claude configuration directory, signed in once by the person the workers work for ([claude-logins](claude-logins.md)).
@@ -56,7 +56,7 @@ What the boundary leaves within a worker's reach:
 - A keys file, a Claude login or any other file of the person outside the EDI home stays readable to a worker when its permissions let other users read it.
 - The person is in the group, so anything the person puts in a group-writable directory of the group is open to workers.
 - A worker keeps whatever access the core gives its own token.
-- Until workers launch as the worker user, a worker that sets out to can still read the person's own forge logins from their files, since its launch takes them out of its environment and not out of its reach.
+- Until workers launch as the worker user, a worker that sets out to can still read the person's own forge logins from their files, an SSH key without a passphrase among them, which `ssh` also uses unasked for a push to the forge's SSH address, since its launch takes them out of its environment and not out of its reach.
 - Until then a tracker token the person's shell exports still reaches a worker's environment.
 
 The pre-tool guard stays in place as a net.

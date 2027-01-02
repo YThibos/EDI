@@ -11,7 +11,7 @@ public final class ForgeLogins {
     static final List<String> TOKENS = List.of("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN",
             "GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN");
 
-    private static final List<String> CREDENTIAL_PROGRAMS = List.of("GIT_ASKPASS", "SSH_ASKPASS");
+    private static final List<String> CREDENTIAL_PROGRAMS = List.of("GIT_ASKPASS", "SSH_ASKPASS", "SSH_AUTH_SOCK", "GIT_SSH", "GIT_SSH_COMMAND");
 
     private ForgeLogins() {
     }
