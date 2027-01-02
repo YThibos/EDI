@@ -23,6 +23,37 @@ description: >-
    Your core dispatches each eligible slice itself, within the plan's capacity, and wakes you with each: never dispatch a slice by hand, and when a wake says a slice could not be dispatched, put its cause right or hold the slice.
 6. An unregistered project cannot receive a ship: ask the captain to register it, and confirm delivery, tracker, base branch and AI scaffolding with the captain.
 
+## Read the item before the build
+
+Every ship on the EDI project comes from an item, and so does a ship on another project that carries a size; your core refuses its first dispatch until this reading is recorded.
+An item dispatched as `mechanical`, or of size XS, skips this reading.
+A plan's slice follows the same rule, so read the item of each slice when you enter the plan, before your core dispatches it.
+Read the whole item, and look for what it leaves open on five points:
+
+1. What is left out: what a reader might expect that the item neither asks for nor rules out.
+2. Behaviour in the cases the criteria do not name.
+   For an item whose feature keeps state, ask each of these nine:
+   - what happens when a later step fails after an earlier one was recorded;
+   - what happens when the same thing happens a second time;
+   - what happens when a stored copy is read after the world moved on;
+   - what happens when the task takes another route than the usual one: merged elsewhere, kept local, handed over, dropped or taken by the captain;
+   - what happens when the core or a session stops and comes back;
+   - what happens when there are two of a kind on one task;
+   - what happens when one of several fails;
+   - what happens when two things happen at once or in another order;
+   - what happens when the store already holds rows from before the change.
+3. What a person will see: a command, an option, a page, a message or a wording the item leaves to the worker.
+4. Defaults: a value or a behaviour that applies when nobody chooses.
+5. What must not change.
+
+A criterion about behaviour that names no trigger, or no response a person can check, is an open point too.
+A technical choice is none: names, structure, helpers and tests are the worker's.
+
+- With an open point, raise at most five questions in one round, the ones that decide most about what is built: one `edi decision raise <task> --card -` each, with lettered options and a recommendation, all raised before you tell the captain that they wait.
+- Write each answer into the item as a requirement, in the issue's "Requirements from decisions and answers" when the item is an issue, and into the task with `edi task note <task>`, which carries it into the brief.
+- Once every question is answered and written back, record the reading with `edi task questions <task> --asked D212,D213`, then dispatch.
+- With no open point, record that with `edi task questions <task> --none` and dispatch at once.
+
 ## Dispatch
 
 1. Pick the category by judgement: `research`, `implementation`, `implementation-unplanned`, `bugfix`, `documentation`, `operations`, `mechanical` or `review-fix`.

@@ -47,6 +47,7 @@ import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
+import io.github.ythibos.edi.domain.dispatch.ItemReading;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
@@ -94,6 +95,10 @@ class ConfirmationTextTest {
     void confirmsEachChangeInOneLine() {
         assertThat(text.text(new Confirmation.Queued(new AddedTask(new TaskId("lantern"), null, null)))).isEqualTo("Queued lantern.\n");
         assertThat(text.text(new Confirmation.Noted(new TaskId("lantern")))).isEqualTo("Noted on lantern.\n");
+        assertThat(text.text(new Confirmation.ItemRead(new TaskId("lantern"), new ItemReading(List.of()))))
+                .isEqualTo("Recorded that the item of lantern leaves nothing open.\n");
+        assertThat(text.text(new Confirmation.ItemRead(new TaskId("lantern"), new ItemReading(List.of(new DecisionNumber(7), new DecisionNumber(8))))))
+                .isEqualTo("Recorded that the item of lantern left open what D7 and D8 settled.\n");
         assertThat(text.text(new Confirmation.Held(PresenterFixtures.heldHorn(), HoldKind.DEFERRAL)))
                 .isEqualTo("Held fog-horn (deferral, until 2026-11-01): after the storm\n");
         assertThat(text.text(new Confirmation.Released(PresenterFixtures.lantern()))).isEqualTo("Released lantern; it is queued again.\n");

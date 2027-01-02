@@ -156,6 +156,25 @@ class DispatchEligibleSlicesTest {
     }
 
     @Test
+    void tellsThePrimaryTheCommandWhenTheItemOfASliceIsNotReadAndDispatchesItOnceItIs() throws IOException {
+        TestHome home = WorkerFixtures.homeWithProjects(directory);
+        String item = "| Field | Value |\n|---|---|\n| Size | M |\n";
+        home.addPlan().add(new PlanDraft(new PlanHeading(WorkKey.parse("HRN-40"), "Light the harbour", new ProjectName("harness"),
+                "docs/research/HRN-40-plan.md", promoteChosen(home), 1, null), List.of(
+                        new SliceDraft(1, "Fit the lamp", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-41"), item, NONE))), Actor.PRIMARY);
+        DispatchEligibleSlices eligibleSlices = home.dispatchEligibleSlices();
+
+        List<SliceDispatched> beforeTheReading = eligibleSlices.dispatchWhereThePlansHaveRoom();
+        home.itemReadOf(FIT_LAMP);
+        List<SliceDispatched> afterIt = eligibleSlices.dispatchWhereThePlansHaveRoom();
+
+        assertThat(beforeTheReading).isEmpty();
+        assertThat(wakesOf(home, WakeKind.SLICE_NOT_DISPATCHED)).singleElement().extracting(Wake::detail).asString()
+                .contains("edi task questions fit-the-lamp --none");
+        assertThat(afterIt).extracting(SliceDispatched::task).containsExactly(FIT_LAMP);
+    }
+
+    @Test
     void triesASliceWhoseLaunchFailedAgainTheNextRoundWithinACapacityOfOne() throws IOException {
         TestHome home = WorkerFixtures.homeWithProjects(directory);
         SliceWait afterTheLamp = new SliceWait.After(1, AwaitedStage.MERGED);

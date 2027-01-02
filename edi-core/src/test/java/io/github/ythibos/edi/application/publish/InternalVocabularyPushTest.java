@@ -182,7 +182,7 @@ class InternalVocabularyPushTest {
     }
 
     private FixtureRepository copyOf(String task, String project, String key) {
-        home.storing(List.of(WorkerFixtures.queuedShip(task, project, key)));
+        home.storingWithTheirItemsRead(List.of(WorkerFixtures.queuedShip(task, project, key)));
         Path worktree = home.dispatchTask().dispatch(TaskReference.parse(task), new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), null),
                 CallingSession.UNNAMED, Actor.PRIMARY).launched().worktree();
         return FixtureRepository.at(worktree);

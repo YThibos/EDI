@@ -7,6 +7,7 @@ Every project change is a worker's: the guard refuses the primary a write in a p
 ## Dispatch
 
 `edi dispatch` routes a task by its dispatch category, makes its isolated copy on a keyed branch from the fresh origin base, writes its brief, and launches a Claude Code worker on EDI's own tmux server with its own token, its hooks and attribution off ([dispatch-routing](decisions/dispatch-routing.md), [work-keys-and-branches](decisions/work-keys-and-branches.md), [isolated-copies](decisions/isolated-copies.md), [worker-sessions](decisions/worker-sessions.md), [worker-brief](decisions/worker-brief.md)).
+The first dispatch of a ship from an item is refused until `edi task questions` records what reading the item found open ([research-first](decisions/research-first.md), [the backlog](backlog-and-decisions.md#the-backlog)).
 A dispatch reads the machine profile, the registry, the dispatch rules and the craftsmanship rules from the EDI home (see [Configuration](configuration.md)).
 A dispatch beyond a project's `capacity` waits until one of the workers working on that project stops working, and a finished worker, an idle one or one waiting on a question does not count ([dispatch-routing](decisions/dispatch-routing.md)).
 A dispatch whose brief would run past 120 lines is refused, naming its longest section, and `edi brief --category` refuses it the same way ([worker-brief](decisions/worker-brief.md)).

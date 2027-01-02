@@ -19,6 +19,7 @@ import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.board.BoardBinding;
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
+import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.plan.Plan;
 import io.github.ythibos.edi.domain.status.StatusKey;
@@ -48,6 +49,7 @@ import io.github.ythibos.edi.web.Confirmation.Dropped;
 import io.github.ythibos.edi.web.Confirmation.FindingsAnswered;
 import io.github.ythibos.edi.web.Confirmation.Finished;
 import io.github.ythibos.edi.web.Confirmation.Held;
+import io.github.ythibos.edi.web.Confirmation.ItemRead;
 import io.github.ythibos.edi.web.Confirmation.KeptOpen;
 import io.github.ythibos.edi.web.Confirmation.Keyed;
 import io.github.ythibos.edi.web.Confirmation.MergedWorkFollowedUp;
@@ -96,6 +98,7 @@ class ConfirmationText implements TextPresenter<Confirmation> {
             case Planned planned -> planned(planned.plan());
             case Noted noted -> "Noted on " + noted.task() + ".";
             case Retitled retitled -> retitled.task().id() + " is titled \"" + retitled.task().intake().title() + "\" now.";
+            case ItemRead read -> itemRead(read);
             case Held held -> held(held);
             case Released released -> released(released.task());
             case Raised raised -> raised.number().toString();
@@ -308,6 +311,13 @@ class ConfirmationText implements TextPresenter<Confirmation> {
         return "Planned " + plan.key() + ": queued " + Words.quantity(plan.slices().size(), "slice") + ", "
                 + String.join(", ", plan.tasks().stream().map(TaskId::value).toList()) + "; edi plan show " + plan.key()
                 + " prints their stages and waits.";
+    }
+
+    private static String itemRead(ItemRead read) {
+        return read.reading().foundNothingOpen()
+                ? "Recorded that the item of " + read.task() + " leaves nothing open."
+                : "Recorded that the item of " + read.task() + " left open what "
+                        + Words.listed(read.reading().asked().stream().map(DecisionNumber::toString).toList()) + " settled.";
     }
 
     private static String held(Held held) {
