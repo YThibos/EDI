@@ -99,3 +99,4 @@ When the round's tmux calls show up in its time, Claude Code reports a pending p
 - 29/12/2026: no-mistakes was removed, so `ObservePipelines` and its `edi.delivery.pipelines` reading went, a worker waits only on its validation of record, and the pipeline's spend comes from EDI's reviewers (EDI-350).
 - 30/12/2026: the round supervises and launches the end-to-end sessions of validations in the reviewers' queue (EDI-380).
 - 01/01/2027: the round cuts off a reviewer that began before this core started or that wrote nothing for `supervision.reviewerSilentAfter`, and starts its review again ([validation-reviewer](validation-reviewer.md), EDI-540).
+- 02/01/2027: a worker that runs below the model for urgent work while its item is urgent wakes the primary once, from the delivery round and not this one, since the priority is read from the forge ([dispatch-routing](dispatch-routing.md), EDI-546).

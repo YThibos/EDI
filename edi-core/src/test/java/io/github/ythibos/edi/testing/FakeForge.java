@@ -93,6 +93,10 @@ public final class FakeForge implements Forge {
         issuesUnreadable = true;
     }
 
+    public synchronized void answersItsIssuesAgain() {
+        issuesUnreadable = false;
+    }
+
     @Override
     public synchronized MergeRequestView view(RegisteredForge forge, MergeRequestAddress address) {
         Runnable during = duringTheNextView;

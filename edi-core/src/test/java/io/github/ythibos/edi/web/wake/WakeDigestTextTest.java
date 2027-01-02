@@ -143,6 +143,16 @@ class WakeDigestTextTest {
     }
 
     @Test
+    void tellsThePrimaryWhichModelAnUrgentTaskRunsOnAndWhichOneUrgentWorkRunsOn() {
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.URGENT_ON_A_SMALLER_MODEL, LAMP, WorkerId.first(LAMP),
+                "claude-sonnet-5-5 at high, below claude-opus-5-5 at high", null))), 0, 1, 0, PRESENT, true);
+
+        assertThat(digest.text(delivery)).contains("1. fit-lamp#1's item became urgent while it runs on claude-sonnet-5-5 at high, below claude-opus-5-5 at"
+                + " high, the model for urgent work, and it works on; edi worker stop fit-lamp, then edi worker relaunch fit-lamp routes it by the rule for"
+                + " urgent work.\n");
+    }
+
+    @Test
     void tellsThePrimaryToWarnTheCaptainOfHeavyRunsAtOnce() {
         WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.HEAVY_RUNS_AT_ONCE, LAMP, WorkerId.first(LAMP),
                 "a native build while tune-horn#1 runs a test run", null))), 0, 2, 0, PRESENT, true);

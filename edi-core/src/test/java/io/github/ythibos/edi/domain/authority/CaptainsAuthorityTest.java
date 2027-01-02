@@ -73,6 +73,22 @@ class CaptainsAuthorityTest {
     }
 
     @Test
+    void aWordForASmallerModelLastsOnItsTaskWhicheverSessionHeardItAndIsNeverOnAPlanOrTheHome() {
+        Authorisation forTheLamp = new Authorisation(UUID.randomUUID(), LAMP, null, CaptainWordAct.SMALLER_MODEL, "Sonnet will do for the lamp.",
+                OPENED.minusSeconds(60));
+        Authorisation general = new Authorisation(SESSION, DOOR, null, null, "Go ahead with the door.", OPENED.plusSeconds(60));
+        Heard heard = said(List.of(forTheLamp, general));
+
+        assertThat(CaptainsAuthority.saidForActOnTaskInAnyExchange(LAMP, CaptainWordAct.SMALLER_MODEL, heard))
+                .contains(new CaptainsWord("Sonnet will do for the lamp."));
+        assertThat(CaptainsAuthority.saidForActOnTaskInAnyExchange(DOOR, CaptainWordAct.SMALLER_MODEL, heard)).isEmpty();
+        assertThatThrownBy(() -> new Authorisation(SESSION, null, null, CaptainWordAct.SMALLER_MODEL, "Everything.", OPENED))
+                .hasMessage("The captain's word for smaller-model is on one task.");
+        assertThatThrownBy(() -> new Authorisation(SESSION, null, GARAGE, CaptainWordAct.SMALLER_MODEL, "The garage.", OPENED))
+                .hasMessage("The captain's word for smaller-model is on one task, never on a plan.");
+    }
+
+    @Test
     void aWordOnAPlanIsForOneActAndNeverTouchesTheHomeOrATask() {
         Authorisation onThePlan = new Authorisation(SESSION, null, GARAGE, CaptainWordAct.EFFORT_ABOVE_HIGH, "The garage plan runs at xhigh.", OPENED.plusSeconds(60));
 

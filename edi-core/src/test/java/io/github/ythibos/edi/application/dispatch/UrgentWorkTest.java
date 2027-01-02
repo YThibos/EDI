@@ -1,0 +1,242 @@
+package io.github.ythibos.edi.application.dispatch;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import io.github.ythibos.edi.application.supervision.RecoverFromOutage.RouteChange;
+import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.authority.AnsweredQuestion;
+import io.github.ythibos.edi.domain.authority.CaptainWordAct;
+import io.github.ythibos.edi.domain.authority.Citation;
+import io.github.ythibos.edi.domain.delivery.ForgeKind;
+import io.github.ythibos.edi.domain.delivery.ForgeRepository;
+import io.github.ythibos.edi.domain.delivery.OpenIssue;
+import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.dispatch.CaptainOverride;
+import io.github.ythibos.edi.domain.dispatch.CategoryId;
+import io.github.ythibos.edi.domain.dispatch.EffortLevel;
+import io.github.ythibos.edi.domain.dispatch.ModelId;
+import io.github.ythibos.edi.domain.dispatch.Route;
+import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.authority.CallingSession;
+import io.github.ythibos.edi.domain.primary.PromptId;
+import io.github.ythibos.edi.domain.primary.SessionSource;
+import io.github.ythibos.edi.domain.recovery.RecoveryAction;
+import io.github.ythibos.edi.domain.rule.Rule;
+import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.task.TaskSize;
+import io.github.ythibos.edi.testing.ExampleHome;
+import io.github.ythibos.edi.testing.TestHome;
+import io.github.ythibos.edi.testing.WorkerFixtures;
+
+@Tag("adapter")
+class UrgentWorkTest {
+
+    private static final String RULES = "config/dispatch-rules.json";
+    private static final TaskId LAMP = new TaskId("fit-lamp");
+    private static final Route OPUS_HIGH = new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH);
+    private static final Route SONNET_HIGH = new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.HIGH);
+    private static final CaptainOverride ON_SONNET = new CaptainOverride(SONNET_HIGH, "small items go to Sonnet");
+    private static final String BY_THE_URGENT_RULE = "claude-opus-5-5 at high, chosen by the rule for urgent work on bugfix";
+    private static final String REFUSED_BELOW = "fit-lamp's item is urgent, and the captain's override runs it on claude-sonnet-5-5 at high, below"
+            + " claude-opus-5-5 at high, which the dispatch rules name for urgent work, so nothing was launched. Run it on claude-opus-5-5, or, to run one"
+            + " urgent task on a smaller model, record the captain's word on it with edi captain said --task fit-lamp --for smaller-model --message <n>, or"
+            + " have the captain choose a dialog option that opens with smaller-model and names fit-lamp and no other task.";
+    private static final String REFUSED_UNREAD = "The priority of fit-lamp's item could not be read, and it would run on claude-sonnet-5-5 at high, below"
+            + " claude-opus-5-5 at high, which the dispatch rules name for urgent work, so nothing was launched. Trying again is enough once its repository"
+            + " answers.";
+
+    @TempDir
+    private Path directory;
+
+    private TestHome home;
+
+    @BeforeEach
+    void prepareASmallDefect() throws IOException {
+        home = WorkerFixtures.homeWithProjects(directory);
+        home.storing(List.of(WorkerFixtures.sizedShip("fit-lamp", "EDI", "EDI-3", TaskSize.S)));
+    }
+
+    @Test
+    void buildsASmallUrgentDefectOnTheModelForUrgentWorkAndNamesTheRuleInTheBriefAndTheAnswer() {
+        labelled("priority-1-urgent");
+
+        String brief = home.dispatchTask().previewBrief(new TaskReference.ById(LAMP), bugfix(null), CallingSession.UNNAMED);
+        DispatchOutcome outcome = dispatched(null, CallingSession.UNNAMED);
+
+        assertThat(brief).contains("- Model: " + BY_THE_URGENT_RULE + "\n");
+        assertThat(outcome.launched().route()).hasToString(BY_THE_URGENT_RULE);
+        assertThat(home.runtime().lastLaunch().route()).isEqualTo(OPUS_HIGH);
+    }
+
+    @Test
+    void buildsASmallOrdinaryDefectOnTheSmallerModelAsBefore() {
+        labelled("priority-2-high");
+
+        assertThat(dispatched(null, CallingSession.UNNAMED).launched().route())
+                .hasToString("claude-sonnet-5-5 at high, chosen by the override for EDI on bugfix of size S");
+        assertThat(dispatchedAgain(ON_SONNET).launched().route()).hasToString("claude-sonnet-5-5 at high, chosen by the captain's override: small items go to Sonnet");
+    }
+
+    @Test
+    void refusesAnOverrideBelowTheModelForUrgentWorkWithoutTheCaptainsWordAndLaunchesNothing() {
+        labelled("priority-1-urgent");
+        CallingSession session = primarySession();
+        captainSays(session, "Fit the lamp today.", null);
+
+        assertThatThrownBy(() -> dispatched(ON_SONNET, session)).isInstanceOf(Refusal.class).hasMessage(REFUSED_BELOW)
+                .extracting(refused -> ((Refusal) refused).rule()).isEqualTo(Rule.URGENT_MODEL);
+        assertThatThrownBy(() -> home.dispatchTask().previewBrief(new TaskReference.ById(LAMP), bugfix(ON_SONNET), session)).hasMessage(REFUSED_BELOW);
+
+        assertThat(home.runtime().launches()).isEmpty();
+        assertThat(home.dispatches().of(LAMP)).isEmpty();
+    }
+
+    @Test
+    void launchesOnTheSmallerModelOnTheCaptainsWordForItAndRecordsTheWordWithTheRoute() {
+        labelled("priority-1-urgent");
+        CallingSession session = primarySession();
+        captainSays(session, "Sonnet will do\nfor the lamp.", CaptainWordAct.SMALLER_MODEL);
+        String onTheWord = "chosen by the captain's override: small items go to Sonnet, on the captain's word \"Sonnet will do for the lamp.\"";
+
+        assertThat(dispatched(ON_SONNET, session).launched().route()).hasToString("claude-sonnet-5-5 at high, " + onTheWord);
+        home.runtime().closeEveryWindow();
+        primarySession();
+        home.relaunchWorker().relaunch(new TaskReference.ById(LAMP), Actor.PRIMARY);
+
+        assertThat(home.runtime().lastLaunch().route()).isEqualTo(SONNET_HIGH);
+        assertThat(home.events().ofTask(LAMP)).filteredOn(event -> List.of("TaskDispatched", "WorkerRelaunched").contains(event.type()))
+                .extracting(event -> event.text("choice")).containsExactly(onTheWord, onTheWord);
+    }
+
+    @Test
+    void takesADialogAnswerThatNamesTheTaskAsTheCaptainsWord() {
+        labelled("priority-1-urgent");
+        CallingSession session = primarySession();
+        home.primaryHooks().dialogAnswered(session.id(), List.of(new AnsweredQuestion("Which model fits the lamp?", "smaller-model for fit-lamp", "")));
+
+        assertThat(dispatched(ON_SONNET, session).launched().route().choice()).endsWith("on the captain's word \"smaller-model for fit-lamp\"");
+    }
+
+    @Test
+    void relaunchesATaskThatBecameUrgentOnTheModelForUrgentWork() {
+        dispatched(null, CallingSession.UNNAMED);
+        assertThat(home.runtime().lastLaunch().route()).isEqualTo(SONNET_HIGH);
+        labelled("priority-1-urgent");
+        home.runtime().closeEveryWindow();
+
+        assertThat(home.relaunchWorker().relaunch(new TaskReference.ById(LAMP), Actor.PRIMARY).route()).hasToString(BY_THE_URGENT_RULE);
+    }
+
+    @Test
+    void refusesToRelaunchAnUrgentTaskOnItsEarlierOverrideBelowTheModelForUrgentWork() {
+        dispatched(ON_SONNET, CallingSession.UNNAMED);
+        labelled("priority-1-urgent");
+        home.runtime().closeEveryWindow();
+
+        assertThatThrownBy(() -> home.relaunchWorker().relaunch(new TaskReference.ById(LAMP), Actor.PRIMARY)).hasMessage(REFUSED_BELOW);
+
+        assertThat(home.runtime().launches()).hasSize(1);
+    }
+
+    @Test
+    void keepsNoOverrideARefusedRecoveryAskedFor() {
+        home.storing(List.of(WorkerFixtures.sizedShip("fit-horn", "EDI", "EDI-4", TaskSize.S)));
+        dispatched(null, CallingSession.UNNAMED);
+        home.dispatchTask().dispatch(TaskReference.parse("fit-horn"), bugfix(null), CallingSession.UNNAMED, Actor.PRIMARY);
+        labelled("priority-1-urgent");
+        home.runtime().restartTheServer();
+        home.judgeWorkers().judge();
+        assertThat(home.outageList().list().entries()).filteredOn(entry -> entry.task().id().equals(LAMP)).singleElement()
+                .satisfies(entry -> assertThat(entry.routeNow()).isEqualTo(OPUS_HIGH));
+
+        assertThatThrownBy(() -> home.recoverFromOutage().answer(1, RecoveryAction.FRESH, new RouteChange(SONNET_HIGH.model(), null), Actor.PRIMARY))
+                .hasMessageContaining(REFUSED_BELOW);
+        home.recoverFromOutage().answer(1, RecoveryAction.FRESH, null, Actor.PRIMARY);
+
+        assertThat(home.runtime().lastLaunch().route()).isEqualTo(OPUS_HIGH);
+    }
+
+    @Test
+    void refusesALaunchBelowTheModelForUrgentWorkWhileThePriorityCannotBeReadUntilItCan() {
+        home.forge().answersNoIssues();
+        assertThatThrownBy(() -> dispatched(null, CallingSession.UNNAMED)).isInstanceOf(Refusal.class).hasMessage(REFUSED_UNREAD);
+        assertThat(home.runtime().launches()).isEmpty();
+
+        home.forge().answersItsIssuesAgain();
+        assertThat(dispatched(null, CallingSession.UNNAMED).launched().worker().route()).isEqualTo(SONNET_HIGH);
+    }
+
+    @Test
+    void launchesWhatRunsOnTheModelForUrgentWorkOrBuildsNothingWhileThePriorityCannotBeRead() {
+        home.storing(List.of(WorkerFixtures.sizedShip("fit-horn", "EDI", "EDI-4", TaskSize.M), WorkerFixtures.queuedShip("tell-tale", "EDI", "EDI-5")));
+        home.forge().answersNoIssues();
+
+        home.dispatchTask().dispatch(TaskReference.parse("fit-horn"), bugfix(null), CallingSession.UNNAMED, Actor.PRIMARY);
+        home.dispatchTask().dispatch(TaskReference.parse("tell-tale"), new DispatchRequest(new CategoryId("documentation"), "", List.of(), null),
+                CallingSession.UNNAMED, Actor.PRIMARY);
+
+        assertThat(home.runtime().launches()).hasSize(2);
+    }
+
+    @Test
+    void routesAnUrgentItemAsAnyOtherWhenTheRulesNameNoRouteForUrgentWork() throws IOException {
+        home.writing(RULES, ExampleHome.file(RULES).replace("\"urgent\":", "\"retired\":"));
+        labelled("priority-1-urgent");
+
+        assertThat(dispatched(null, CallingSession.UNNAMED).launched().worker().route()).isEqualTo(SONNET_HIGH);
+    }
+
+    @Test
+    void namesTheRuleForUrgentWorkInTheBriefANoteRewritesAlsoAfterARestartOfTheCore() throws IOException {
+        labelled("priority-1-urgent");
+        dispatched(null, CallingSession.UNNAMED);
+        home.forgetThePrioritiesItRead();
+
+        home.noteTask().note(new TaskReference.ById(LAMP), "The lamp is brass.", Actor.PRIMARY);
+
+        assertThat(Files.readString(home.workersRoot().taskDirectory(LAMP).resolve("brief.md"))).contains("- Model: " + BY_THE_URGENT_RULE + "\n", "The lamp is brass.");
+    }
+
+    private DispatchOutcome dispatched(CaptainOverride captainsOverride, CallingSession session) {
+        return home.dispatchTask().dispatch(new TaskReference.ById(LAMP), bugfix(captainsOverride), session, Actor.PRIMARY);
+    }
+
+    private DispatchOutcome dispatchedAgain(CaptainOverride captainsOverride) {
+        home.runtime().closeEveryWindow();
+        return dispatched(captainsOverride, CallingSession.UNNAMED);
+    }
+
+    private static DispatchRequest bugfix(CaptainOverride captainsOverride) {
+        return new DispatchRequest(CategoryId.BUGFIX, "", List.of(), captainsOverride);
+    }
+
+    private void labelled(String priority) {
+        home.forge().holdsTheIssue(new RegisteredForge(new ForgeRepository(ForgeKind.GITHUB, "github.com", "example-owner/EDI"), "example-owner"),
+                new OpenIssue("EDI-3 Fit the lamp", List.of("backlog", priority)));
+    }
+
+    private CallingSession primarySession() {
+        UUID session = UUID.randomUUID();
+        home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
+        return new CallingSession(session);
+    }
+
+    private void captainSays(CallingSession session, String words, CaptainWordAct act) {
+        home.primaryHooks().promptSubmitted(session.id(), PromptId.UNNAMED, words, null);
+        int typed = home.captainMessages().sentIn(session.id()).messages().getLast().number();
+        home.captainsWord().record(session, new Citation.WholeMessage(typed), new TaskReference.ById(LAMP), null, act, Actor.PRIMARY);
+    }
+}

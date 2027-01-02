@@ -46,6 +46,7 @@ import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.task.TaskId;
+import io.github.ythibos.edi.domain.task.TaskPriority;
 import io.github.ythibos.edi.domain.task.TaskSize;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.LoginName;
@@ -208,9 +209,9 @@ class DispatchAndEffortTest {
             for (DispatchCategory category : rules.categories()) {
                 Route ediRoute = EDIS_RESEARCH_AND_IMPLEMENTATION.contains(category.id()) ? OPUS_HIGH : category.route();
                 for (TaskSize size : Arrays.asList(null, TaskSize.M, TaskSize.L)) {
-                    assertThat(rules.routeFor(EDI, category.id(), size, null).route()).as("EDI work as %s of size %s", category.id(), size).isEqualTo(ediRoute);
+                    assertThat(rules.routeFor(EDI, category.id(), size, TaskPriority.NORMAL, null).route()).as("EDI work as %s of size %s", category.id(), size).isEqualTo(ediRoute);
                 }
-                assertThat(rules.routeFor(List.of(new ProjectName("harness")), category.id(), TaskSize.S, null).route()).isEqualTo(category.route());
+                assertThat(rules.routeFor(List.of(new ProjectName("harness")), category.id(), TaskSize.S, TaskPriority.NORMAL, null).route()).isEqualTo(category.route());
             }
             home.storing(List.of(WorkerFixtures.queuedShip("fit-horn", "EDI", "EDI-9"), WorkerFixtures.queuedShip("fit-bell", "EDI", "EDI-10")));
             dispatch(home, "fit-horn", "implementation");
@@ -227,12 +228,12 @@ class DispatchAndEffortTest {
             DispatchRules rules = home.dispatchRulesFile().validatedAgainst(home.machineProfile().workers().models());
 
             for (TaskSize small : List.of(TaskSize.XS, TaskSize.S)) {
-                assertThat(rules.routeFor(EDI, CategoryId.IMPLEMENTATION, small, null).route()).isEqualTo(SONNET_HIGH);
-                assertThat(rules.routeFor(EDI, CategoryId.BUGFIX, small, null).route()).isEqualTo(SONNET_HIGH);
-                assertThat(rules.routeFor(EDI, CategoryId.IMPLEMENTATION_UNPLANNED, small, null).route()).isEqualTo(OPUS_HIGH);
-                assertThat(rules.routeFor(EDI, CategoryId.RESEARCH, small, null).route()).isEqualTo(OPUS_HIGH);
+                assertThat(rules.routeFor(EDI, CategoryId.IMPLEMENTATION, small, TaskPriority.NORMAL, null).route()).isEqualTo(SONNET_HIGH);
+                assertThat(rules.routeFor(EDI, CategoryId.BUGFIX, small, TaskPriority.NORMAL, null).route()).isEqualTo(SONNET_HIGH);
+                assertThat(rules.routeFor(EDI, CategoryId.IMPLEMENTATION_UNPLANNED, small, TaskPriority.NORMAL, null).route()).isEqualTo(OPUS_HIGH);
+                assertThat(rules.routeFor(EDI, CategoryId.RESEARCH, small, TaskPriority.NORMAL, null).route()).isEqualTo(OPUS_HIGH);
             }
-            assertThat(rules.routeFor(EDI, CategoryId.BUGFIX, TaskSize.XS, null).choice()).isEqualTo("chosen by the override for EDI on bugfix of size XS");
+            assertThat(rules.routeFor(EDI, CategoryId.BUGFIX, TaskSize.XS, TaskPriority.NORMAL, null).choice()).isEqualTo("chosen by the override for EDI on bugfix of size XS");
         }
     }
 
@@ -268,7 +269,8 @@ class DispatchAndEffortTest {
         @Test
         @DisplayName("AT-17 the dispatch resolver takes no budget input")
         void theResolverHasNoBudgetInput() throws NoSuchMethodException {
-            Method resolver = DispatchRules.class.getMethod("routeFor", List.class, CategoryId.class, TaskSize.class, CaptainOverride.class);
+            Method resolver = DispatchRules.class.getMethod("routeFor", List.class, CategoryId.class, TaskSize.class, TaskPriority.class,
+                    CaptainOverride.class);
 
             assertThat(resolver.getReturnType()).isEqualTo(ChosenRoute.class);
             assertThat(Stream.of(DispatchRules.class, DispatchTask.class, LaunchWorker.class, DispatchRequest.class, CaptainOverride.class)

@@ -2,6 +2,8 @@ package io.github.ythibos.edi.domain.dispatch;
 
 import java.util.Objects;
 
+import io.github.ythibos.edi.domain.task.CaptainsWord;
+
 public record ChosenRoute(Route route, String choice) {
 
     public ChosenRoute {
@@ -15,6 +17,10 @@ public record ChosenRoute(Route route, String choice) {
 
     public static ChosenRoute asAtItsLaunch(Route route) {
         return new ChosenRoute(route, "as at its launch");
+    }
+
+    public ChosenRoute onTheWordOf(CaptainsWord word) {
+        return new ChosenRoute(route, choice + ", on the captain's word \"" + word.verbatim().strip().replaceAll("\\s+", " ") + "\"");
     }
 
     @Override

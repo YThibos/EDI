@@ -61,6 +61,8 @@ public enum Rule {
     WAITS_MET(RuleArea.DISPATCH, "A task is dispatched only once each task it waits for is merged or landed, as its wait names."),
     ONE_PROJECT(RuleArea.DISPATCH, "A worker works in the isolated copy of exactly one project."),
     CATEGORY(RuleArea.DISPATCH, "A dispatch names a category from the dispatch rules."),
+    URGENT_MODEL(RuleArea.DISPATCH, "An urgent item is built by the model the dispatch rules name for urgent work, and by a smaller one only on the"
+            + " captain's word."),
     MECHANICAL_SHAPE(RuleArea.DISPATCH, "A mechanical task states its exact change and its project names the verify command it is checked by."),
     PROTECTED_FILES(RuleArea.DISPATCH, "A mechanical task never edits a protected file."),
     BRANCH_KIND(RuleArea.DISPATCH, "A branch is of a kind its project takes."),

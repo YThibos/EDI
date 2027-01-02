@@ -20,6 +20,7 @@ import io.github.ythibos.edi.domain.delivery.StepEvidence;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
+import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.exchange.ExchangeMessage;
 import io.github.ythibos.edi.domain.exchange.ExchangeOutage;
@@ -97,7 +98,7 @@ public sealed interface DomainEvent {
     record DeferredLaunchFailed(TaskId task, String because) implements DomainEvent {
     }
 
-    record TaskDispatched(TaskId task, WorkerId worker, CategoryId category, Route route, BranchName branch, String because) implements DomainEvent {
+    record TaskDispatched(TaskId task, WorkerId worker, CategoryId category, ChosenRoute route, BranchName branch, String because) implements DomainEvent {
     }
 
     record WorkerStarted(TaskId task, WorkerId worker) implements DomainEvent {
@@ -139,7 +140,7 @@ public sealed interface DomainEvent {
     record BranchDeliveryFailed(TaskId task, BranchName branch, String because) implements DomainEvent {
     }
 
-    record WorkerRelaunched(TaskId task, WorkerId worker, LaunchKind launch, Route route, String because) implements DomainEvent {
+    record WorkerRelaunched(TaskId task, WorkerId worker, LaunchKind launch, ChosenRoute route, String because) implements DomainEvent {
     }
 
     record WorkerNotified(TaskId task, WorkerId worker, String kind) implements DomainEvent {
@@ -182,6 +183,9 @@ public sealed interface DomainEvent {
     }
 
     record WorkerStale(TaskId task, WorkerId worker, Instant quietSince) implements DomainEvent {
+    }
+
+    record UrgentOnASmallerModel(TaskId task, WorkerId worker, Route runsOn, Route urgent) implements DomainEvent {
     }
 
     record WorkerBusyTooLong(TaskId task, WorkerId worker, Instant busySince) implements DomainEvent {

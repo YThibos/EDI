@@ -6,6 +6,7 @@ import java.util.stream.Collectors;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.AnswerToAnAsk;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.event.DomainEvent.UrgentOnASmallerModel;
 import io.github.ythibos.edi.domain.event.DomainEvent;
 import io.github.ythibos.edi.domain.event.DomainEvent.AskAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswerRefused;
@@ -165,6 +166,8 @@ public final class WakeRule {
             case LostInOutage lost -> wake(WakeKind.LOST_IN_OUTAGE, lost, lost.worker(), lost.number() + ": " + lost.cause().sentence());
             case WorkerStale stale -> Optional.of(new Wake(WakeKind.WORKER_STALE, stale.task(), stale.worker(), "", stale.quietSince()));
             case WorkerBusyTooLong busy -> Optional.of(new Wake(WakeKind.BUSY_TOO_LONG, busy.task(), busy.worker(), "", busy.busySince()));
+            case UrgentOnASmallerModel below -> wake(WakeKind.URGENT_ON_A_SMALLER_MODEL, below, below.worker(),
+                    below.runsOn() + ", below " + below.urgent());
             case HeavyRunsAtOnce atOnce -> wake(WakeKind.HEAVY_RUNS_AT_ONCE, atOnce, atOnce.worker(), runsOf(atOnce));
             case DeclaredWaitEnded ended -> Optional.of(new Wake(WakeKind.WAIT_ENDED, ended.task(), ended.worker(),
                     WorkerWords.quoted(ended.pause().text()), ended.pause().until()));

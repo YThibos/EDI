@@ -5,7 +5,6 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import io.github.ythibos.edi.adapter.home.InvalidConfiguration;
 import io.github.ythibos.edi.adapter.registry.ProjectRegistry;
 import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
@@ -13,6 +12,8 @@ import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.brief.BriefFacts;
 import io.github.ythibos.edi.application.brief.WrittenBriefs;
 import io.github.ythibos.edi.application.supervision.CurrentRoutes;
+import io.github.ythibos.edi.application.task.TaskPriorities;
+import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.task.Task;
@@ -29,28 +30,33 @@ public class RewriteBrief {
     private final ProjectRegistry registry;
     private final GatherBriefFacts briefFacts;
     private final CurrentRoutes routes;
+    private final TaskPriorities priorities;
     private final WrittenBriefs writtenBriefs;
     private final TransactionTemplate transaction;
 
     public RewriteBrief(TaskStore tasks, DispatchStore dispatches, WorkerStore workers, ProjectRegistry registry, GatherBriefFacts briefFacts,
-            CurrentRoutes routes, WrittenBriefs writtenBriefs, TransactionTemplate transaction) {
+            CurrentRoutes routes, TaskPriorities priorities, WrittenBriefs writtenBriefs, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.dispatches = dispatches;
         this.workers = workers;
         this.registry = registry;
         this.briefFacts = briefFacts;
         this.routes = routes;
+        this.priorities = priorities;
         this.writtenBriefs = writtenBriefs;
         this.transaction = transaction;
     }
 
     public void afterANoteOn(TaskId task) {
-        transaction.execute(_ -> briefedFactsOf(task)).ifPresent(writtenBriefs::written);
+        if (writtenBriefs.isWrittenFor(task)) {
+            priorities.readUnlessRead(task);
+            transaction.execute(_ -> briefedFactsOf(task)).ifPresent(writtenBriefs::written);
+        }
     }
 
     private Optional<BriefFacts> briefedFactsOf(TaskId id) {
         Task task = tasks.get(id);
-        if (task.state() != TaskState.IN_FLIGHT || !writtenBriefs.isWrittenFor(id)) {
+        if (task.state() != TaskState.IN_FLIGHT) {
             return Optional.empty();
         }
         return workers.latestOf(id).flatMap(worker -> dispatches.of(id)
@@ -66,8 +72,8 @@ public class RewriteBrief {
 
     private Optional<ChosenRoute> currentChoiceFor(Task task, Dispatch dispatch) {
         try {
-            return Optional.of(routes.chosenFor(task, dispatch));
-        } catch (InvalidConfiguration | IllegalArgumentException unresolvable) {
+            return Optional.of(routes.chosenForALaunchOf(task, dispatch));
+        } catch (IllegalArgumentException | Refusal unresolvable) {
             return Optional.empty();
         }
     }

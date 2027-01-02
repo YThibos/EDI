@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +39,8 @@ import io.github.ythibos.edi.testing.WorkerFixtures;
 class CaptainsMessagesTest {
 
     private static final TaskId LAMP = new TaskId("choose-lamp");
+    private static final Set<CaptainWordAct> RECORDED_FOR_THEMSELVES = Set.of(CaptainWordAct.EFFORT_ABOVE_HIGH, CaptainWordAct.SMALLER_MODEL,
+            CaptainWordAct.DO_IT_YOURSELF);
 
     @TempDir
     private Path directory;
@@ -230,7 +233,7 @@ class CaptainsMessagesTest {
     }
 
     private void record(CallingSession session, Citation citation, CaptainWordAct act) {
-        CaptainWordAct recordedFor = act == CaptainWordAct.EFFORT_ABOVE_HIGH || act == CaptainWordAct.DO_IT_YOURSELF ? act : null;
+        CaptainWordAct recordedFor = act != null && RECORDED_FOR_THEMSELVES.contains(act) ? act : null;
         home.captainsWord().record(session, citation, concernsTheHome(act) ? null : TaskReference.parse(LAMP.value()), null, recordedFor, Actor.PRIMARY);
     }
 
@@ -241,7 +244,7 @@ class CaptainsMessagesTest {
     private CaptainsWord authorised(CallingSession session, CaptainWordAct act) {
         return switch (act) {
             case PROMOTE, DROP, DISCARD_WORK -> home.captainsWord().requireOnTask(session, LAMP, act);
-            case EFFORT_ABOVE_HIGH, DO_IT_YOURSELF -> home.captainsWord().requireSaidForActOnTask(session, LAMP, act);
+            case EFFORT_ABOVE_HIGH, SMALLER_MODEL, DO_IT_YOURSELF -> home.captainsWord().requireSaidForActOnTask(session, LAMP, act);
             case TOUCH_A_SECRET, DELETE_UNLANDED_BRANCH, STOP_RUNNING_WORKERS -> home.captainsWord().requireOnTheHome(session, act);
         };
     }

@@ -23,6 +23,9 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
+import io.github.ythibos.edi.domain.dispatch.EffortLevel;
+import io.github.ythibos.edi.domain.dispatch.ModelId;
+import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.DomainEvent.AskAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewCutOff;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
@@ -62,6 +65,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.SteerReceived;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCleanedUp;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskNoted;
+import io.github.ythibos.edi.domain.event.DomainEvent.UrgentOnASmallerModel;
 import io.github.ythibos.edi.domain.event.DomainEvent.UsageLimitReached;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerDied;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerSilentSinceLaunch;
@@ -134,6 +138,9 @@ class WakeRuleTest {
                 .contains(new Wake(WakeKind.LOST_IN_OUTAGE, TASK, WORKER, "2: the machine restarted", null));
         assertThat(WakeRule.wakeFor(new UsageLimitReached(TASK, WORKER, new UsageLimit("session limit", RESET)), THE_WORKER))
                 .contains(new Wake(WakeKind.USAGE_LIMIT, TASK, WORKER, "session limit", RESET));
+        assertThat(WakeRule.wakeFor(new UrgentOnASmallerModel(TASK, WORKER, new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.HIGH),
+                new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH)), Actor.CORE)).contains(new Wake(WakeKind.URGENT_ON_A_SMALLER_MODEL, TASK, WORKER,
+                "claude-sonnet-5-5 at high, below claude-opus-5-5 at high", null));
         assertThat(WakeRule.wakeFor(new WorkerStale(TASK, WORKER, RESET), Actor.CORE)).contains(new Wake(WakeKind.WORKER_STALE, TASK, WORKER, "", RESET));
         assertThat(WakeRule.wakeFor(new WorkerStoppedOnAnError(TASK, WORKER, new ErrorStop(RESET, "overloaded")), THE_WORKER))
                 .contains(new Wake(WakeKind.STOPPED_ON_AN_ERROR, TASK, WORKER, "overloaded", RESET));

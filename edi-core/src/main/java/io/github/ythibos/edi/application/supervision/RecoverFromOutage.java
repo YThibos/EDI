@@ -66,6 +66,7 @@ public class RecoverFromOutage {
     public synchronized Launched answer(int number, RecoveryAction action, RouteChange change, Actor actor) {
         requireNoUsageLimitInForce();
         OutageEntry entry = listed(number);
+        routes.readThePrioritiesOf(List.of(entry.task()));
         CaptainOverride captainsOverride = transaction.execute(_ -> chosen(entry, action, change, actor));
         try {
             return launcher.relaunch(entry.task(), launchKindOf(action), captainsOverride, entry, entry.cause().sentence(), actor);
@@ -109,7 +110,7 @@ public class RecoverFromOutage {
         if (change == null || change.isEmpty()) {
             return null;
         }
-        Route now = routes.of(task, dispatches.of(task.id()).orElseThrow());
+        Route now = routes.chosenFor(task, dispatches.of(task.id()).orElseThrow()).route();
         Route changed = new Route(change.model() == null ? now.model() : change.model(), change.effort() == null ? now.effort() : change.effort());
         return new CaptainOverride(changed, "the captain's answer to number " + number + " on the outage hold list");
     }

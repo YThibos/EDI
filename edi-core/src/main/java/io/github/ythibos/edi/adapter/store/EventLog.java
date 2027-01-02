@@ -29,6 +29,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.StepFactReadable;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepFactUnreadable;
 import io.github.ythibos.edi.domain.event.DomainEvent.StoryNotPushed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StoryPushed;
+import io.github.ythibos.edi.domain.event.DomainEvent.UrgentOnASmallerModel;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationPassed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
@@ -435,8 +436,9 @@ public class EventLog {
             case DeferredLaunchFailed failed -> payload.put("because", failed.because());
             case TaskDispatched dispatched -> payload.put("worker", dispatched.worker().toString())
                     .put("category", dispatched.category().value())
-                    .put("model", dispatched.route().model().value())
-                    .put("effort", dispatched.route().namesAnEffort() ? dispatched.route().effort().word() : null)
+                    .put("model", dispatched.route().route().model().value())
+                    .put("effort", effortOf(dispatched.route().route()))
+                    .put("choice", dispatched.route().choice())
                     .put("branch", dispatched.branch().toString())
                     .put("because", dispatched.because());
             case WorkerStarted started -> payload.put("worker", started.worker().toString());
@@ -454,8 +456,9 @@ public class EventLog {
             case BranchDeliveryFailed failed -> payload.put("branch", failed.branch().toString()).put("because", failed.because());
             case WorkerRelaunched relaunched -> payload.put("worker", relaunched.worker().toString())
                     .put("launch", relaunched.launch().word())
-                    .put("model", relaunched.route().model().value())
-                    .put("effort", relaunched.route().namesAnEffort() ? relaunched.route().effort().word() : null)
+                    .put("model", relaunched.route().route().model().value())
+                    .put("effort", effortOf(relaunched.route().route()))
+                    .put("choice", relaunched.route().choice())
                     .put("because", relaunched.because());
             case WorkerNotified notified -> payload.put("worker", notified.worker().toString()).put("kind", notified.kind());
             case WorkerSessionEnded ended -> payload.put("worker", ended.worker().toString()).put("reason", ended.reason());
@@ -477,6 +480,8 @@ public class EventLog {
             case LimitResumeHeldBack heldBack -> payload.put("worker", heldBack.worker().toString()).put("pane", heldBack.pane().word());
             case WorkerDied died -> payload.put("worker", died.worker().toString()).put("cause", died.cause().word());
             case WorkerStale stale -> payload.put("worker", stale.worker().toString()).put("quietSince", Columns.text(stale.quietSince()));
+            case UrgentOnASmallerModel below -> payload.put("worker", below.worker().toString())
+                    .put("runsOn", below.runsOn().toString()).put("urgent", below.urgent().toString());
             case WorkerBusyTooLong busy -> payload.put("worker", busy.worker().toString()).put("busySince", Columns.text(busy.busySince()));
             case HeavyRunsAtOnce atOnce -> withEach(payload.put("worker", atOnce.worker().toString()).put("run", atOnce.run().words()), "beside",
                     atOnce.beside().stream().map(other -> other.worker() + " " + other.run().words()).toList());
@@ -600,6 +605,10 @@ public class EventLog {
             case ExchangeOutageBegan began -> payload.put("since", Columns.text(began.outage().since())).put("cause", began.outage().cause());
             case ExchangeMessageConfirmed confirmed -> payload.put("name", confirmed.name().value());
         };
+    }
+
+    private static String effortOf(Route route) {
+        return route.namesAnEffort() ? route.effort().word() : null;
     }
 
     private static ObjectNode withMessage(ObjectNode payload, ExchangeMessage message) {

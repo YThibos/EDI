@@ -9,6 +9,7 @@ import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
+import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.Route;
@@ -49,7 +50,7 @@ public final class WorkEvents {
         this.task = task;
     }
 
-    private static final Route ROUTE = new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.HIGH);
+    private static final ChosenRoute ROUTE = ChosenRoute.chosenBy(new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.HIGH), "the category implementation");
 
     public static WorkEvents of(TestHome home, String task) {
         return new WorkEvents(home, new TaskId(task));

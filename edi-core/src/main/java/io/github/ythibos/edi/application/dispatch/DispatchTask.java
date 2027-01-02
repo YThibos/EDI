@@ -19,6 +19,7 @@ import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.application.authority.CaptainsWordEvidence;
 import io.github.ythibos.edi.application.delivery.CloneRefreshes;
 import io.github.ythibos.edi.application.port.Clock;
+import io.github.ythibos.edi.application.supervision.CurrentRoutes;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
@@ -56,6 +57,7 @@ public class DispatchTask {
     private final ProjectRegistry registry;
     private final MachineProfile machine;
     private final DispatchRulesFile rulesFile;
+    private final CurrentRoutes routes;
     private final WorkerPlaces places;
     private final LaunchWorker launcher;
     private final CloneRefreshes refreshes;
@@ -66,7 +68,7 @@ public class DispatchTask {
     private final TransactionTemplate transaction;
 
     public DispatchTask(TaskStore tasks, DispatchStore dispatches, TaskBranches branches, PrimaryTaskStore primaryTasks, PlanStore plans, EventLog events,
-            ProjectRegistry registry, MachineProfile machine, DispatchRulesFile rulesFile, WorkerPlaces places, LaunchWorker launcher,
+            ProjectRegistry registry, MachineProfile machine, DispatchRulesFile rulesFile, CurrentRoutes routes, WorkerPlaces places, LaunchWorker launcher,
             CloneRefreshes refreshes, ResearchBeforeImplementation research, AwayLimit awayLimit, CaptainsWordEvidence captainsWord,
             Clock clock, TransactionTemplate transaction) {
         this.tasks = tasks;
@@ -78,6 +80,7 @@ public class DispatchTask {
         this.registry = registry;
         this.machine = machine;
         this.rulesFile = rulesFile;
+        this.routes = routes;
         this.places = places;
         this.launcher = launcher;
         this.refreshes = refreshes;
@@ -98,7 +101,9 @@ public class DispatchTask {
 
     private Dispatching authorisedDispatching(TaskReference reference, DispatchRequest request, CallingSession calling) {
         requireTheCaptainsWordAboveTheEffortCeiling(reference, request, calling);
-        requireNoWordForThePrimaryToDoIt(transaction.execute(_ -> tasks.get(reference)).id(), calling);
+        TaskId task = transaction.execute(_ -> tasks.get(reference)).id();
+        requireNoWordForThePrimaryToDoIt(task, calling);
+        routes.readThePrioritiesOf(List.of(task));
         Dispatching dispatching = transaction.execute(_ -> dispatching(reference, request));
         requireTheCaptainsWordForTheEffortOfItsPlan(dispatching);
         return dispatching;
@@ -132,7 +137,7 @@ public class DispatchTask {
         requirePlainTitleAtItsFirstDispatch(task, earlier);
         DispatchCategory category = rules.category(categoryOf(request, earlier));
         requireACauseOnlyForABugfix(request, category);
-        Optional<PlanLift> liftByItsPlan = effortOfItsPlan(task, request, earlier, rules, category);
+        Optional<PlanLift> liftByItsPlan = effortOfItsPlan(task, request, earlier, category);
         CaptainOverride captainsOverride = captainsOverrideOf(request, liftByItsPlan.map(PlanLift::override), earlier, settings);
         Dispatch dispatch = earlier
                 .map(redone -> redispatch(redone, project, category, request, captainsOverride))
@@ -172,17 +177,16 @@ public class DispatchTask {
         }
     }
 
-    private Optional<PlanLift> effortOfItsPlan(Task task, DispatchRequest request, Optional<Dispatch> earlier, DispatchRules rules,
-            DispatchCategory category) {
+    private Optional<PlanLift> effortOfItsPlan(Task task, DispatchRequest request, Optional<Dispatch> earlier, DispatchCategory category) {
         if (request.captainsOverride() != null || earlier.isPresent()) {
             return Optional.empty();
         }
         return plans.headingOfTheSlice(task.id())
-                .flatMap(heading -> heading.effortAboveTheCeiling().flatMap(effort -> liftTo(effort, heading, task, rules, category)));
+                .flatMap(heading -> heading.effortAboveTheCeiling().flatMap(effort -> liftTo(effort, heading, task, category)));
     }
 
-    private static Optional<PlanLift> liftTo(EffortLevel effort, PlanHeading heading, Task task, DispatchRules rules, DispatchCategory category) {
-        Route route = rules.routeFor(task.intake().projects(), category.id(), task.intake().size(), null).route();
+    private Optional<PlanLift> liftTo(EffortLevel effort, PlanHeading heading, Task task, DispatchCategory category) {
+        Route route = routes.chosenFor(task, category.id(), null).route();
         return Optional.of(route)
                 .filter(Route::namesAnEffort)
                 .map(routed -> new PlanLift(heading.key(),
