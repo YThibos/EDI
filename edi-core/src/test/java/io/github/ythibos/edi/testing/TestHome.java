@@ -28,6 +28,7 @@ import io.github.ythibos.edi.adapter.git.WorkersCopies;
 import io.github.ythibos.edi.adapter.health.CoreMeters;
 import io.github.ythibos.edi.adapter.home.DispatchRulesFile;
 import io.github.ythibos.edi.adapter.home.HomeSetup;
+import io.github.ythibos.edi.adapter.home.EdiConfiguration;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.home.TaskDirectories;
 import io.github.ythibos.edi.adapter.home.WorkersRoot;
@@ -122,7 +123,9 @@ import io.github.ythibos.edi.application.delivery.ClaimsOnTheSteps;
 import io.github.ythibos.edi.application.delivery.DoneClaims;
 import io.github.ythibos.edi.application.delivery.DropTask;
 import io.github.ythibos.edi.application.delivery.FollowMerges;
+import io.github.ythibos.edi.application.delivery.JudgeStepsByTheirFacts;
 import io.github.ythibos.edi.application.delivery.ListStepsOnceMerged;
+import io.github.ythibos.edi.application.delivery.StepFactReader;
 import io.github.ythibos.edi.application.delivery.FollowUpCarriage;
 import io.github.ythibos.edi.application.delivery.FollowUpDecision;
 import io.github.ythibos.edi.application.delivery.Forges;
@@ -992,7 +995,7 @@ public final class TestHome {
 
     public DoneClaims doneClaims() {
         return new DoneClaims(workerContext(), git, workersCopies, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), runsOfRecord(), notesOfTheDone(),
-                new ClaimsOnTheSteps(stepsAfterLanding(), machineProfile), decisions, events, clock, transaction);
+                new ClaimsOnTheSteps(stepsAfterLanding(), stepFactReader(), machineProfile), decisions, events, clock, transaction);
     }
 
     public DeliverAcceptedWork deliverAcceptedWork() {
@@ -1110,7 +1113,15 @@ public final class TestHome {
     }
 
     public ListStepsOnceMerged listStepsOnceMerged() {
-        return new ListStepsOnceMerged(events, deliveryNotes(), stepsAfterLanding());
+        return new ListStepsOnceMerged(events, deliveryNotes(), stepsAfterLanding(), judgeStepsByTheirFacts());
+    }
+
+    public JudgeStepsByTheirFacts judgeStepsByTheirFacts() {
+        return new JudgeStepsByTheirFacts(stepsAfterLanding(), stepFactReader(), events, clock, transaction);
+    }
+
+    private StepFactReader stepFactReader() {
+        return new StepFactReader(updateWorthQuery(), pushStory(), tasks, deliveries, registry, forges(), new EdiConfiguration(home));
     }
 
     public StepsAfterLanding stepsAfterLanding() {

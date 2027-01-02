@@ -87,7 +87,10 @@
       @if (!step.done && step.check; as check) {
         <app-step-evidence [check]="check" [zone]="zone()" [generated]="generated()" />
       }
-      @if (sliceOf(step); as from) {
+      @if (step.factUnreadable; as because) {
+        <div class="sr-box__unreadable">I cannot read whether it is met: {{ because }}</div>
+      }
+      @if (whereItStands(step); as from) {
         <div class="sr-box__from">{{ from }}</div>
       }
     </div>

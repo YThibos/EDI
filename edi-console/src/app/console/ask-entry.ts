@@ -7,6 +7,7 @@ import { LinkChips } from './link-chips';
 import { AnswerToAnAsk, Ask, TaskLinks } from './sitrep';
 import { StepEvidence } from './step-evidence';
 import { StepText } from './step-text';
+import { waitedWordsOf } from './steps-box-words';
 
 interface Offer {
   answer: AnswerToAnAsk;
@@ -37,6 +38,8 @@ export class AskEntry {
   protected readonly sending = signal(false);
   protected readonly refusal = signal<string | null>(null);
   protected readonly offers = computed(() => OFFERS.filter((offer) => offer.answer !== this.ask().answer));
+
+  protected readonly waited = computed(() => waitedWordsOf(this.ask().step, this.generated()));
 
   protected answer(offer: Offer): void {
     this.refusal.set(null);

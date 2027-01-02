@@ -14,11 +14,13 @@ public class DeliveryRound {
 
     private final FollowMerges merges;
     private final ChecksStage checks;
+    private final JudgeStepsByTheirFacts facts;
     private final RetireFinishedWork finishedWork;
 
-    public DeliveryRound(FollowMerges merges, ChecksStage checks, RetireFinishedWork finishedWork) {
+    public DeliveryRound(FollowMerges merges, ChecksStage checks, JudgeStepsByTheirFacts facts, RetireFinishedWork finishedWork) {
         this.merges = merges;
         this.checks = checks;
+        this.facts = facts;
         this.finishedWork = finishedWork;
     }
 
@@ -27,6 +29,7 @@ public class DeliveryRound {
         attempt("watch the open drafts", merges::watchTheOpenDrafts);
         attempt("read the checks of the published requests", checks::readThePublishedRequests);
         attempt("finish merges that waited for their clone", merges::finishEarlierMerges);
+        attempt("judge the open steps after a merge by their facts", facts::judgeEveryOpenStep);
         attempt("raise the follow-up decisions held back", merges::raiseTheFollowUpsHeldBack);
         attempt("retire the finished work", finishedWork::retire);
     }

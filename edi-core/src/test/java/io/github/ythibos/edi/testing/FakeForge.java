@@ -278,6 +278,10 @@ public final class FakeForge implements Forge {
         unreachable.add(address);
     }
 
+    public synchronized void showsAgain(MergeRequestAddress address) {
+        unreachable.remove(address);
+    }
+
     public synchronized void withoutTheWorkflowScope() {
         workflowScope = false;
     }
