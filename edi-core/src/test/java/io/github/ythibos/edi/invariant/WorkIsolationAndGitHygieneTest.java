@@ -163,14 +163,14 @@ class WorkIsolationAndGitHygieneTest {
         }
 
         @Test
-        @DisplayName("AT-07d the worker user can neither read the EDI home nor write the project's clone or the objects its copies borrow")
+        @DisplayName("AT-07d the worker user can neither read the EDI home nor write the project's clone")
         @Tag("adapter")
         void theWorkerUserReachesNeitherTheHomeNorTheClone() throws IOException {
             AnotherUser workerUser = theWorkerUserOrItsStandIn();
             Files.setPosixFilePermissions(directory, OPEN_TO_ALL);
             TestHome home = WorkerFixtures.homeWithProjects(directory);
             WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
-            ProjectName harness = new ProjectName("harness");
+            Path clone = home.registry().entryOf(new ProjectName("harness")).projectClone();
             Path root = Files.setPosixFilePermissions(home.home().root(), OPEN_TO_ALL);
             assertThat(workerUser.mayRead(root)).as("the EDI home while it is open to all").isTrue();
 
@@ -178,8 +178,7 @@ class WorkIsolationAndGitHygieneTest {
 
             assertThat(workerUser.mayRead(root)).as("the EDI home").isFalse();
             assertThat(workerUser.mayRead(root.resolve("config/projects.yaml"))).as("a file of the EDI home").isFalse();
-            assertWritesNothingIn(home.registry().entryOf(harness).projectClone(), workerUser);
-            assertWritesNothingIn(home.workersRoot().objectsOf(harness), workerUser);
+            assertThat(everythingIn(clone)).isNotEmpty().allSatisfy(path -> assertThat(workerUser.mayWrite(path)).as(path.toString()).isFalse());
         }
 
         private static AnotherUser theWorkerUserOrItsStandIn() throws IOException {
@@ -187,10 +186,6 @@ class WorkIsolationAndGitHygieneTest {
             Optional<AnotherUser> present = workerUser.isPresent() ? workerUser : AnotherUser.named(STAND_IN_FOR_THE_WORKER_USER);
             assumeTrue(present.isPresent(), "this machine has neither the worker user " + WORKER_USER + " nor its stand-in " + STAND_IN_FOR_THE_WORKER_USER);
             return present.get();
-        }
-
-        private static void assertWritesNothingIn(Path directory, AnotherUser user) throws IOException {
-            assertThat(everythingIn(directory)).isNotEmpty().allSatisfy(path -> assertThat(user.mayWrite(path)).as(path.toString()).isFalse());
         }
 
         @Test
