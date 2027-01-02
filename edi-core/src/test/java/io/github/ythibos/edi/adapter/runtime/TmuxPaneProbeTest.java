@@ -12,16 +12,26 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.ythibos.edi.domain.worker.PaneState;
 
 class TmuxPaneProbeTest {
+
+    private static final String PIER = "/srv/edi-work/of-the-northern-pier-of-the-northern-pier-of-the-northern-pier-of-the-no";
+    private static final String LONG_TASK = "fit-lamp-on-the-northern-pier-on-the-northern-pier-on-the-northern-pier-on-the-northern-pier-on-the-northern-pier"
+            + "-on-the-northern-pier-on-the-northern-pier-on-the-northern-pier-on-the-northern-pier-end";
 
     private final TmuxPaneProbe probe = new TmuxPaneProbe();
 
     @ParameterizedTest
     @CsvSource({
         "trust-dialog.txt, DIALOG_TRUST",
+        "trust-folder-dialog.txt, DIALOG_TRUST",
+        "trust-folder-dialog-wrapped.txt, DIALOG_TRUST",
+        "trust-repository-dialog.txt, DIALOG_TRUST",
+        "add-directory-dialog.txt, DIALOG_TRUST",
+        "add-directory-dialog-wrapped.txt, DIALOG_TRUST",
         "idle-fresh-session.txt, IDLE_PROMPT",
         "busy-processing.txt, BUSY",
         "busy-running-a-command.txt, BUSY",
@@ -36,6 +46,24 @@ class TmuxPaneProbeTest {
         "continue-after-reset.txt, DIALOG_CONTINUE_AFTER_RESET"})
     void readsTheStateOfEachCapturedPane(String fixture, PaneState state) throws IOException {
         assertThat(probe.classify(screen(fixture))).isEqualTo(state);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "trust-dialog.txt, /home/developer/.edi/worktrees/harness/probe-task",
+        "trust-folder-dialog.txt, " + PIER + "/work/copies/harness/fit-lamp",
+        "trust-folder-dialog-wrapped.txt, " + PIER + "/work/copies/harness/" + LONG_TASK,
+        "trust-repository-dialog.txt, " + PIER + "/clone",
+        "add-directory-dialog.txt, " + PIER + "/work/tasks/fit-lamp",
+        "add-directory-dialog-wrapped.txt, " + PIER + "/work/tasks/" + LONG_TASK})
+    void readsTheWholeDirectoryATrustQuestionNames(String fixture, String directory) throws IOException {
+        assertThat(probe.directoryToTrust(screen(fixture))).contains(directory);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"idle-fresh-session.txt", "busy-processing.txt", "permission-dialog.txt", "limit-wait-dialog.txt", "exit-picker.txt"})
+    void readsNoDirectoryToTrustFromAPaneThatAsksForNone(String fixture) throws IOException {
+        assertThat(probe.directoryToTrust(screen(fixture))).isEmpty();
     }
 
     @Test

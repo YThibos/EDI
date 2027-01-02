@@ -76,6 +76,9 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
             case FAILED -> who + " failed: " + wake.detail();
             case DONE -> who + " reports done: " + wake.detail();
             case LAUNCH_FAILED -> who + " sent no hook within two minutes of its launch; its pane shows " + wake.detail() + ".";
+            case ASKED_TO_TRUST -> who + " waits at Claude Code's question whether to trust " + wake.detail() + ", and I press no key into a dialog; "
+                    + stopAndRelaunch(wake) + " records the trust in its copy and its task directory again, and trust in any other directory is the"
+                    + " captain's to give.";
             case DEFERRED_LAUNCH_FAILED -> wake.task() + ": its deferred launch failed: " + wake.detail();
             case USAGE_LIMIT -> who + " stopped on the " + wake.detail() + resumeOf(wake);
             case CONTEXT_FULL -> who + "'s context has been full since " + moments.minute(wake.moment()) + ", so it can take no further prompt and a resume"

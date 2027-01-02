@@ -133,6 +133,16 @@ class WakeDigestTextTest {
     }
 
     @Test
+    void tellsThePrimaryWhichDirectoryALaunchIsAskedToTrustAndWhatPutsItRight() {
+        WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.ASKED_TO_TRUST, LAMP, WorkerId.first(LAMP),
+                "/srv/edi-work/tasks/fit-lamp", null))), 0, 1, 0, PRESENT, true);
+
+        assertThat(digest.text(delivery)).contains("1. fit-lamp#1 waits at Claude Code's question whether to trust /srv/edi-work/tasks/fit-lamp, and I press"
+                + " no key into a dialog; edi worker stop fit-lamp, then edi worker relaunch fit-lamp records the trust in its copy and its task directory"
+                + " again, and trust in any other directory is the captain's to give.\n");
+    }
+
+    @Test
     void tellsThePrimaryHowLongAWorkerHasBeenSilentSinceItsLaunch() {
         WakeDelivery delivery = new WakeDelivery(Optional.empty(), List.of(queued(1, new Wake(WakeKind.SILENT_SINCE_LAUNCH, LAMP, WorkerId.first(LAMP),
                 "", RAISED))), 0, 1, 0, PRESENT, true);

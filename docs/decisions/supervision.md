@@ -16,6 +16,7 @@ When a worker's conversation fills up with auto-compact off, Claude Code fires n
 `SupervisionRound` runs every `edi.supervision.round` (30 seconds), each part guarded so one failing part does not stop the others: overdue steers, missed launches, full contexts, missed stops, judging workers, workers at a standstill, unanswered worker questions, usage-limit resets ([recovery](recovery.md)), due holds, deferred dispatches, the eligible slices of plans ([plans](plans.md)), mechanical checks, presence, the calendar ([presence](presence.md)) and heavy runs at once ([local-native-builds](local-native-builds.md)).
 Each rule is a use case that tests call directly with a controllable clock.
 `NoticeMissedLaunches` records `WorkerLaunchFailed` once for a worker with no `SessionStart` or `UserPromptSubmit` hook two minutes after launch, with what the pane probe reads.
+It reads the pane of every worker that has sent no hook in each round, and one that shows a trust question is recorded at once as `WorkerAskedToTrust` with the directory the question names, once for each directory and also after the launch was recorded as failed, which wakes the primary within a minute of the question; the worker reads as a failed launch until a hook arrives, as it does when a person answers the question.
 `SupervisionRules` derives `WorkerHealth` afresh from the worker row, `WorkerRuntime.check` and the current `BootId`: stopped, failed to launch, finished, dead because the machine restarted, dead because its tmux server is gone or changed or its window closed, parked on a usage limit, its context full, stopped on an error, starting, busy, idle, or waiting until a declared pause ends.
 `MachineBoot` reads the kernel's boot id once at the core's start, every launch records it, and a worker launched in another boot is dead before tmux is asked at all.
 `TmuxClaudeRuntime.check` reads the server's pid and start time from tmux and tells `SERVER_GONE`, `SERVER_CHANGED`, `WINDOW_CLOSED` and `OPEN` apart.
@@ -48,7 +49,7 @@ A worker waiting on its own validation is doing its job, and the reading comes f
 
 - A timer per rule, per message or per launch - lost on a restart, and more threads with no shared order.
 - A health column the round updates - the old harness's false "alive".
-- Reading the pane to tell busy from idle, or for "Context limit reached" - the pane probe stays out of every health decision ([steering](steering.md)).
+- Reading the pane to tell busy from idle, or for "Context limit reached" - the pane probe stays out of every health decision but the launch's, where no hook can tell ([steering](steering.md)).
 - Keeping a worker's failed hooks in a file for the core to replay - the CLI would hold state the store should, and a replay could not wake the worker.
 - Ending the turn at every unheard `turn_duration` - an interrupt by the captain ends a turn with no stop hook, and must not be answered with a message.
 - Typing a resume line straight into the pane, as after a usage limit - nothing would prove it arrived, while a steer is proved by the worker's own hook and raised when overdue.
@@ -99,4 +100,5 @@ When the round's tmux calls show up in its time, Claude Code reports a pending p
 - 29/12/2026: no-mistakes was removed, so `ObservePipelines` and its `edi.delivery.pipelines` reading went, a worker waits only on its validation of record, and the pipeline's spend comes from EDI's reviewers (EDI-350).
 - 30/12/2026: the round supervises and launches the end-to-end sessions of validations in the reviewers' queue (EDI-380).
 - 01/01/2027: the round cuts off a reviewer that began before this core started or that wrote nothing for `supervision.reviewerSilentAfter`, and starts its review again ([validation-reviewer](validation-reviewer.md), EDI-540).
+- 02/01/2027: two workers waited at a trust question and were listed as starting, so the launch watch reads the pane of a worker without a hook each round and raises the question with its directory (EDI-503).
 - 02/01/2027: a worker that runs below the model for urgent work while its item is urgent wakes the primary once, from the delivery round and not this one, since the priority is read from the forge ([dispatch-routing](dispatch-routing.md), EDI-546).

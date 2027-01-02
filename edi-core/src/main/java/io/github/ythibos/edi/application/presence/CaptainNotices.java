@@ -21,7 +21,7 @@ public final class CaptainNotices {
             case "ChangeAppliedToCaptain" -> new CaptainNotice("Applied in your local copy", title);
             case "StatusReported" -> statusNotice(event, task);
             case "WorkerDied", "LostInOutage" -> new CaptainNotice(title + " stopped", "Its worker stopped unexpectedly; the primary sees to it.");
-            case "WorkerLaunchFailed", "DeferredLaunchFailed" -> new CaptainNotice(title + " did not start", "Its worker did not start.");
+            case "WorkerLaunchFailed", "WorkerAskedToTrust", "DeferredLaunchFailed" -> new CaptainNotice(title + " did not start", "Its worker did not start.");
             case "BranchDeliveryFailed", "ChangeNotApplied" -> new CaptainNotice("Delivery to your local copy failed", title + ": "
                     + text(event, "because"));
             default -> null;

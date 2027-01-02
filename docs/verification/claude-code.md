@@ -251,6 +251,24 @@ Claude Code ran through `env -i` or with `CLAUDE_CONFIG_DIR` named on the comman
 - So a resume runs on the login that holds the session's transcript, and the transcript path of a worker's first hook shows which directory it really runs on.
 - A worker on a directory whose first run is unfinished stops on the theme picker and is seen only as a missed launch, so EDI checks the global configuration before it asks `claude auth status`, which would otherwise write that file itself.
 
+## The trust questions of a launch, on 2.1.358
+
+Verified on Claude Code 2.1.358 on WSL2, 02/01/2027, for the trust a launch records ([worker-sessions](../decisions/worker-sessions.md)).
+Each session ran in a pseudo-terminal with the launcher's flags, in a throwaway home, on a configuration directory made for the check that held no login, with one recording hook per event.
+
+| Trusted before the launch | What the session showed | Hooks fired |
+|---|---|---|
+| nothing | "Trust this folder?" with the copy | none |
+| the copy | "Adding a new directory:" with the directory `--add-dir` names | none |
+| the copy and the task directory | the first prompt at work | `SessionStart`, `UserPromptSubmit` |
+| the copy and the task directory, with `--add-dir` naming a directory below the task directory | the first prompt at work | `SessionStart`, `UserPromptSubmit` |
+| the copy and the task directory by a path that runs through a link | "Trust this folder?" with the copy's real path | none |
+| the same two by their real paths | the first prompt at work | `SessionStart`, `UserPromptSubmit` |
+| a git worktree's task directory only | "Trust this repository?" with the main checkout, then "Opened from" and the worktree | none |
+
+- Every question stands with "No, exit" selected, names its directory between two blank lines, and breaks a long path at the pane's width, the first and the third behind a `│`.
+- The answer "Yes, add it" holds for that session only, as the question says; an entry with `hasTrustDialogAccepted` for the directory lasts.
+
 ## The attribution setting, from the settings reference, on 01/12/2026
 
 Read from the settings reference on code.claude.com on 1 December 2026, not verified by a run.
