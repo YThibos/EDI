@@ -65,6 +65,69 @@ The worker's settings send `Bash`, `Monitor`, `Read`, `Glob` and the file-writin
 A validation's reviewer passes through the same guard as a worker, and `ReadingPrograms` refuses under `guard.reviewer-reads-only` its every file write and every shell command that is not one of an allowlist of reading programs, or that writes a file ([validation-reviewer](validation-reviewer.md)).
 A validation's end-to-end session passes through it as a worker does, and `EndToEndCommands` refuses on top, under `guard.end-to-end-publishes-nothing`, every git command but a read, the forge clients, every `edi` command but its report, every connector, every write of its file tools outside its worktree and its validation's directory, and every change to the variables that keep git and the forge logins away ([validation-end-to-end](validation-end-to-end.md)).
 
+### The expansions and numbers it reads (proposed, not built)
+
+This table is a proposal that waits for an answer: the lines above state what the guard does now.
+It covers two classes of forms, how a parameter expansion is read and which words a shell evaluates as a number, and its rule for each form is one of two: `read`, with the exact reading, or `refused as unreadable`, under a rule of its own with its own message.
+A form of these two classes that the table does not list is refused as unreadable.
+Plain text is made of letters, digits and `_ . / : , + @ % = -`, and does not start with `=`.
+Forms 1 and 5 read alike in and outside double quotes.
+An example of every form was run in bash 5.2 and zsh 5.9, `watch` excepted, and each `read` gets a row in the harness for both shells.
+
+| No | Form | Example | What bash does | What zsh does | The guard's rule |
+|----|------|---------|----------------|---------------|------------------|
+| 1 | a plain name, a digit, a special parameter, a length, or an element by number, `@` or `*` | `$x`, `${x}`, `${#x}`, `${x[1]}`, `${x[@]}` | puts the value there, split at blanks | puts the value there, unsplit, and counts elements from 1 | read: part of its word, with an unknown value |
+| 2 | a default or an alternative of plain text, outside double quotes | `${x:-main}`, `${x-}`, `${x:+--all}` | puts the value or the text there, and runs it where the command starts | the same | read: the word twice, with an unknown value and with the text in its place |
+| 3 | an error text of plain text | `${x:?missing}` | puts the value there, or ends the script | the same | read: part of its word, with an unknown value |
+| 4 | a prefix or suffix pattern, or a replacement, of plain text, `*` and `?` | `${x%.*}`, `${x##*/}`, `${x//-/_}` | puts the changed value there | the same | read: part of its word, with an unknown value |
+| 5 | a part of the value by written numbers | `${x:0:7}`, `${x:2}` | puts that part there | the same | read: part of its word, with an unknown value |
+| 6 | forms 2 to 4 in double quotes or a here-document, whose text may also hold blanks, separators, parentheses, `$name`, `${name}` and `$(...)` | `"${x:-not set; (none)}"`, `"${x:-$HOME/a}"`, `"${x:-$(pwd)}"` | takes the blanks, separators and parentheses as text, and runs what `$(...)` holds | the same | read: one word, as in forms 2 to 4, with the commands in `$(...)` judged |
+| 7 | a blank, a separator, a parenthesis, a `#`, a `<`, a `~`, a glob or a leading `=` in a default outside double quotes | `${x:-a b}`, `${x:-a;b}`, `${x:-(a)}`, `${x:-=ls}` | text, split at blanks | text, unsplit, a glob qualifier that can run code, or the path of a program | refused as unreadable, `guard.unread-expansion` |
+| 8 | an expansion, a substitution or an arithmetic expression in a default outside double quotes | `${x:-$y}`, `${x:-${y}}`, `${x:-$(cmd)}` | runs `cmd`, splits the value | runs `cmd`, leaves the value whole | refused as unreadable, `guard.unread-expansion` |
+| 9 | a quote, a backslash or a backtick inside `${...}`, anywhere | `"${x%'"'}"`, `${x:-"a b"}`, `"${x//\"/}"` | pairs single quotes in a pattern, and in a here-document takes them as text | ends the expansion at another `}` | refused as unreadable, `guard.unread-expansion` |
+| 10 | a brace inside `${...}`, except around a plain name in form 6 | `${x:-{}`, `"${x:-${y:-z}}"`, `"${x:-{}}"` | ends at the first `}` | pairs a `{` outside double quotes | refused as unreadable, `guard.unread-expansion` |
+| 11 | a default that is assigned | `${x:=main}` | sets `x` | the same | refused as unreadable, `guard.unread-expansion` |
+| 12 | a subscript, or a part of the value, by anything but written numbers | `${x[i]}`, `${x[$i]}`, `${x:n}`, `${x: -1}` | evaluates it as arithmetic | evaluates it as arithmetic, or refuses it | refused as unreadable, `guard.unread-expansion` |
+| 13 | a form one shell alone has | `${x,,}`, `${!x}`, `${x@P}`, `${(e)x}`, `${=x}`, `$=x` | `@P` runs commands held in the value, and the zsh forms are errors | `(e)` runs commands held in the value, and the bash forms are errors | refused as unreadable, `guard.unread-expansion` |
+| 14 | a `$name` followed by `[` and anything but a written number and `]` | `$x[i]` | the value, then text | an element, its subscript evaluated | refused as unreadable, `guard.unread-expansion` |
+| 15 | a command in braces | `${ cmd; }`, `${\| cmd; }` | an error in 5.2, and runs `cmd` in 5.3 by its manual, which is not probed here | an error in the version probed | refused as unreadable, `guard.unread-expansion` |
+| 16 | a `$$` straight before `{`, `(` or, outside double quotes, `'` | `$${x` | the process id, then text | an expansion | refused as unreadable, `guard.unread-expansion` |
+| 17 | a `${` never closed | `${x` | an error | the same | refused as unreadable, `guard.unread-expansion` |
+| 18 | forms 1 to 5 in the text given to `eval`, `watch` or the `-c` of a shell | `eval ${x:-main}`, `bash -c "cd ${x}"` | runs the text with the value in it | the same | read: the text twice as commands, with unknown values and with the plain text of form 2 in their place |
+| 19 | form 6 there, when its text is more than plain | `eval "${x:-true; cmd}"` | runs `cmd` | the same | refused as unreadable, `guard.unread-expansion` |
+| 20 | an arithmetic expression of numbers, names, blanks, operators, paired parentheses, elements, forms 1 to 5 and `$(...)` | `$((n + 1))`, `((n > 0))`, `$(( $(date +%s) - start ))` | evaluates it, runs what `$(...)` holds, and sets the names it assigns | the same | read: the commands in `$(...)` judged, and each name it assigns taken as an assignment |
+| 21 | a quote, a backslash, a backtick, any other brace, or a `#` before a name in an arithmetic expression | `$(( "1" + 1 ))`, `$(( '1' ))`, `((#n))` | takes double quotes off, and single quotes or the `#` are errors | takes double quotes off, single quotes are errors, and the `#` gives a character's number | refused as unreadable, `guard.unread-number` |
+| 22 | a `((` whose parentheses do not pair up to a `))` | `((cmd); cmd)` | a subshell in a subshell | the same | refused as unreadable, `guard.unread-number` |
+| 23 | the older arithmetic form | `$[1 + 1]` | evaluates it | the same | refused as unreadable, `guard.unread-number` |
+| 24 | a word, in any place and for any program, that holds as text a name or one of `@*!?$-` straight before a `[`, and a `$(`, a backtick or a `${` with a blank or a `\|` behind it inside those brackets or behind a `[` never closed | `let 'x[$(cmd)]'`, `y='x[$(cmd)]'`, `printf %d 'x[$(cmd)]'` | runs `cmd` wherever the text is taken for a number or a name: 20 of the 115 places probed | the same, in 40 of the 115 places | refused as unreadable, `guard.unread-number` |
+| 25 | an array element written in quotes as its own subscript that holds such a substitution | `x['$(cmd)']=1`, `x=(['$(cmd)']=1)` | runs `cmd` | the same | refused as unreadable, `guard.unread-number` |
+| 26 | any other word, whatever program takes it for a number | `let n+=1`, `[ "$n" -eq 1 ]`, `printf %d "$n"`, `test -v x` | evaluates it and runs nothing from its text | the same | read: text, as for any other word |
+
+`guard.unread-expansion` says: the command holds a `${...}` the guard does not read; put the value in double quotes with a plain default, or work it out on a line of its own.
+`guard.unread-number` says: the command holds arithmetic or a subscript the guard does not read; write the number plainly, or work it out on a line of its own.
+Form 24 judges the text and not the program, so it takes the place of the list of builtins in `EvaluatedSubscripts` and `PrintedNumbers`: the probe found places that list lacks, such as `OPTIND=`, `HISTSIZE=`, a name reference and a value put in a variable first.
+
+Everyday lines this refuses:
+
+- `echo ${BRANCH:-not set}`, `cd ${DIR:-$HOME}` and `ls ${DIR:-~/src}`: the same in double quotes is read, except that a `~` there stays text.
+- `echo "${A:-${B:-c}}"`, a fallback behind a fallback, in or outside double quotes.
+- `echo "${JSON:-{}}"`, `echo "${x:-'a'}"`, `echo "${line//\"/}"` and `echo "${x%$'\n'}"`, a brace, a quote or an escape inside the expansion.
+- `: "${DIR:=/tmp/a}"`, a default that is assigned.
+- `echo "${names[i]}"`, `echo "${names[$i]}"`, `echo "${sha:0:$n}"` and `echo "${x: -4}"`, an element or a part by anything but a written number.
+- `echo "${name,,}"`, `echo "${name^}"`, `echo "${!name}"` and zsh's `${(f)lines}`.
+- `eval "${CMD:-make build}"`, a default of more than one word that is run.
+- `echo $(( "$a" + 1 ))` and `echo $[a + 1]`.
+- `((cd a; ls) | wc -l)`: a blank between the two parentheses is read.
+- `awk '{n[$(NF-1)]++}' f`, `grep 'x[$(]' f`, ``node -e 'a[`k`]'`` and `git commit -m 'Judge x[$(cmd)]'`, a text that no shell evaluates there.
+
+A throwaway script with these rules, run over the repository's 59 shell scripts, workflow steps and shell blocks, refused 3, for `${repository,,}`, `${!root_step_commands[@]}`, `${root_step_descriptions[number]}`, `${root_step_commands[number]//$'\n'/; }` and `${device:=cpu}`; a script run by its name is not read by the guard, so those keep running.
+Of the harmless examples in the harness's tables, 20 of 108 become refused.
+
+What the table does not settle, as on the branch's base:
+
+- The guard never follows a value: `${x}cmd` runs `cmd` when `x` is empty, `$((y))` runs a command that `y` holds as in form 24, and only a value written out in one word of the command is seen, not one joined from two or read from a file.
+- A text evaluated as a prompt or a word list, such as `PS4='$(cmd)'` or `compgen -W '$(cmd)'`, belongs to neither class.
+
 ## Why
 
 The rules are plain Java tested in milliseconds over a hundred command shapes, and a refusal tells the caller what to do instead.
