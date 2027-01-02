@@ -209,7 +209,7 @@ public class EventLog {
         if (actor.equals(Actor.PRIMARY) && event.task() != null) {
             wakes.acknowledgeActedOn(event.task(), at);
         }
-        publisher.publishEvent(new EventRecorded(sequence));
+        publisher.publishEvent(new EventRecorded(sequence, event));
     }
 
     public List<LoggedEvent> after(long sequence, int most) {

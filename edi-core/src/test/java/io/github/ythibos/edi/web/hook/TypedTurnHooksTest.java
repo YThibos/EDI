@@ -59,7 +59,7 @@ class TypedTurnHooksTest {
         afterTheAnswer = new AfterTheAnswer();
         controller = new HookController(home.workerHooks(), home.reportReview(), home.primaryHooks(), home.guardToolCall(), new MessageNotes(List.of()),
                 null, home.sessionStartDigest(), PresenterFixtures.sessionStartDigestText(), home.undeliveredAnswers(), home.speakFinishedReplies(speech),
-                home.checkTheExchange(), afterTheAnswer, new JsonMapper());
+                home.showTheMessageReadOn(home.showTheVisor()), home.checkTheExchange(), afterTheAnswer, new JsonMapper());
         home.changeSpeech(speech).change(SpeechChange.switchingTo(true));
         home.primaryHooks().sessionStarted(SESSION, null, SessionSource.LAUNCH);
     }

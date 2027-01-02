@@ -11,6 +11,7 @@ A typed prompt moves the presence, claims the primary role, makes its turn a typ
 ## Decision
 
 The core stores such a prompt as a message awaiting its source, with the prompt id its hook carried (`RecordedSource.NOT_YET_WRITTEN`, `captain_message.kind` `unplaced`, `checked_against_transcript` 0, `prompt_id`); until it settles it is not the captain's, moves nothing and draws nothing.
+The terminal's visor looks for the same entry by itself, moments after the hook, to show that a typed message is read; it settles nothing and stores nothing ([core-lifecycle](core-lifecycle.md)).
 
 ### When a message settles
 
@@ -122,3 +123,4 @@ When Claude Code names a prompt's origin in the hook's payload, or writes the en
 ## How we got here
 
 - 31/12/2026: every message the captain typed listed as not typed, because its entry was looked for at its own hook only; it settles once the entry is written, and after five reviews found one more case each in what a late settling does to the presence, the cases were enumerated and one rule took the place of the exceptions; a run with a real session then showed that a message typed while a turn runs has no entry of its own, so its attachment is read too (EDI-538).
+- 02/01/2027: the visor looks for the entry of a message by itself, without settling it (EDI-562).

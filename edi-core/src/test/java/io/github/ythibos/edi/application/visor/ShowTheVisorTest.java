@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,7 @@ import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.PipelineIntent;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.event.DomainEvent.TaskDone;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.validation.ReviewScope;
@@ -55,6 +57,11 @@ class ShowTheVisorTest {
     void openTheHome() throws IOException {
         home = WorkerFixtures.homeWithProjects(directory).continuingDecisionsFrom(57);
         visor = home.showTheVisor();
+    }
+
+    @AfterEach
+    void closeTheVisor() {
+        visor.close();
     }
 
     @Test
@@ -96,7 +103,7 @@ class ShowTheVisorTest {
         Worker lamp = servingWorker();
 
         raise(lamp);
-        visor.fleetChanged(new EventRecorded(1));
+        visor.fleetChanged(new EventRecorded(1, new TaskDone(lamp.id().task())));
         visor.close();
 
         assertThat(shown()).isEqualTo("question\n");
