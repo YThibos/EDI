@@ -78,8 +78,8 @@ class DueExpressionsTest {
 
     @Test
     void neverNamesAGlanceAgainOnceItWasOvertaken() {
-        DueExpressions glancing = DueExpressions.none(NOON).with(DueExpression.forAnEvent(GLANCE), TEN_SECONDS).namingTheShown();
-        DueExpressions overtaken = glancing.onceItIs(NOON.plusSeconds(3)).with(DueExpression.forAMessage(SMILE), TEN_SECONDS).namingTheShown();
+        DueExpressions glancing = DueExpressions.none(NOON).with(DueExpression.forAnEvent(GLANCE), TEN_SECONDS).withoutAnOvertakenGlance().namingTheShown();
+        DueExpressions overtaken = glancing.onceItIs(NOON.plusSeconds(3)).with(DueExpression.forAMessage(SMILE), TEN_SECONDS).withoutAnOvertakenGlance().namingTheShown();
 
         assertThat(overtaken.shown()).hasValue(SMILE);
         assertThat(overtaken.onceItIs(NOON.plusSeconds(13)).shown()).isEmpty();
@@ -87,10 +87,10 @@ class DueExpressionsTest {
 
     @Test
     void stillNamesAGlanceThatWaitedBehindAnotherExpression() {
-        DueExpressions smiling = DueExpressions.none(NOON).with(DueExpression.forAMessage(SMILE), TEN_SECONDS).namingTheShown();
-        DueExpressions waiting = smiling.onceItIs(NOON.plusSeconds(3)).with(DueExpression.forAnEvent(GLANCE), TEN_SECONDS).namingTheShown();
+        DueExpressions smiling = DueExpressions.none(NOON).with(DueExpression.forAMessage(SMILE), TEN_SECONDS).withoutAnOvertakenGlance().namingTheShown();
+        DueExpressions waiting = smiling.onceItIs(NOON.plusSeconds(3)).with(DueExpression.forAnEvent(GLANCE), TEN_SECONDS).withoutAnOvertakenGlance().namingTheShown();
 
-        assertThat(waiting.onceItIs(NOON.plusSeconds(10)).namingTheShown().shown()).hasValue(GLANCE);
+        assertThat(waiting.onceItIs(NOON.plusSeconds(10)).withoutAnOvertakenGlance().namingTheShown().shown()).hasValue(GLANCE);
     }
 
     @Test

@@ -43,7 +43,11 @@ public class ExpressionsOnTheVisor {
     }
 
     synchronized Face over(Visor visor) {
-        due = visor.givesWayToAnExpression() ? due.onceItIs(clock.now()).namingTheShown() : DueExpressions.none(clock.now());
+        if (!visor.givesWayToAnExpression()) {
+            end();
+            return visor;
+        }
+        due = due.onceItIs(clock.now()).withoutAnOvertakenGlance().namingTheShown();
         return due.shown().map(Face.class::cast).orElse(visor);
     }
 

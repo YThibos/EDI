@@ -51,10 +51,6 @@ public enum Expression implements Face {
         return this == READING ? A_MESSAGE_IS_READ_FOR : configured;
     }
 
-    boolean isNamedOnce() {
-        return this == GLANCE;
-    }
-
     private static Expression causedBy(StatusReport report) {
         return switch (report.state()) {
             case FAILED, BLOCKED -> SERIOUS;

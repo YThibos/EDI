@@ -4,10 +4,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 
 import io.github.ythibos.edi.domain.visor.DueExpression.Cause;
 
@@ -22,17 +24,12 @@ public record DueExpressions(SortedMap<DueExpression, Duration> left, Optional<E
     }
 
     public DueExpressions onceItIs(Instant now) {
-        SortedMap<DueExpression, Duration> stillLeft = new TreeMap<>(left);
-        Duration toPass = passedUntil(now);
-        while (!stillLeft.isEmpty() && toPass.isPositive()) {
-            toPass = toPass.minus(passedByTheShown(stillLeft, toPass));
-        }
-        return new DueExpressions(stillLeft, named, now);
+        return new DueExpressions(leftAfter(passedUntil(now), left), named, now);
     }
 
     public DueExpressions with(DueExpression due, Duration time) {
         SortedMap<DueExpression, Duration> withIt = new TreeMap<>(left);
-        if (due.expression().isNamedOnce()) {
+        if (due.expression() == Expression.GLANCE) {
             withIt.putIfAbsent(due, time);
         } else {
             withIt.put(due, time);
@@ -41,18 +38,15 @@ public record DueExpressions(SortedMap<DueExpression, Duration> left, Optional<E
     }
 
     public DueExpressions withoutTheAnswerToAnEarlierMessage() {
-        SortedMap<DueExpression, Duration> others = new TreeMap<>(left);
-        others.keySet().removeIf(due -> due.cause() == Cause.MESSAGE);
-        return new DueExpressions(others, named, at);
+        return without(due -> due.cause() == Cause.MESSAGE);
+    }
+
+    public DueExpressions withoutAnOvertakenGlance() {
+        return isTheNamedGlanceOvertaken() ? without(due -> due.expression() == Expression.GLANCE) : this;
     }
 
     public DueExpressions namingTheShown() {
-        Optional<Expression> shown = shown();
-        SortedMap<DueExpression, Duration> stillLeft = new TreeMap<>(left);
-        named.filter(Expression::isNamedOnce)
-                .filter(once -> !shown.equals(Optional.of(once)))
-                .ifPresent(once -> stillLeft.keySet().removeIf(due -> due.expression() == once));
-        return new DueExpressions(stillLeft, shown, at);
+        return new DueExpressions(left, shown(), at);
     }
 
     public Optional<Expression> shown() {
@@ -67,13 +61,13 @@ public record DueExpressions(SortedMap<DueExpression, Duration> left, Optional<E
         return now.isBefore(at) ? Duration.ZERO : Duration.between(at, now);
     }
 
-    private static Duration passedByTheShown(SortedMap<DueExpression, Duration> left, Duration toPass) {
+    private static SortedMap<DueExpression, Duration> leftAfter(Duration toPass, SortedMap<DueExpression, Duration> left) {
+        if (left.isEmpty() || !toPass.isPositive()) {
+            return left;
+        }
         Expression shown = left.firstKey().expression();
-        Duration leftOfIt = leftOf(shown, left);
-        Duration passed = toPass.compareTo(leftOfIt) < 0 ? toPass : leftOfIt;
-        left.replaceAll((due, time) -> due.expression() == shown ? time.minus(passed) : time);
-        left.values().removeIf(time -> !time.isPositive());
-        return passed;
+        Duration passed = Collections.min(List.of(toPass, leftOf(shown, left)));
+        return leftAfter(toPass.minus(passed), leftOnceShownFor(passed, shown, left));
     }
 
     private static Duration leftOf(Expression expression, SortedMap<DueExpression, Duration> left) {
@@ -82,5 +76,22 @@ public record DueExpressions(SortedMap<DueExpression, Duration> left, Optional<E
                 .map(Map.Entry::getValue)
                 .max(Comparator.naturalOrder())
                 .orElse(Duration.ZERO);
+    }
+
+    private static SortedMap<DueExpression, Duration> leftOnceShownFor(Duration passed, Expression shown, SortedMap<DueExpression, Duration> left) {
+        SortedMap<DueExpression, Duration> stillLeft = new TreeMap<>(left);
+        stillLeft.replaceAll((due, time) -> due.expression() == shown ? time.minus(passed) : time);
+        stillLeft.values().removeIf(time -> !time.isPositive());
+        return stillLeft;
+    }
+
+    private DueExpressions without(Predicate<DueExpression> dropped) {
+        SortedMap<DueExpression, Duration> others = new TreeMap<>(left);
+        others.keySet().removeIf(dropped);
+        return new DueExpressions(others, named, at);
+    }
+
+    private boolean isTheNamedGlanceOvertaken() {
+        return named.equals(Optional.of(Expression.GLANCE)) && !shown().equals(named);
     }
 }
