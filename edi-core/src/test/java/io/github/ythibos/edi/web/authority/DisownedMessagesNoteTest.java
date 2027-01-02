@@ -31,10 +31,10 @@ class DisownedMessagesNoteTest {
         home = TestHome.in(directory);
         session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Check the build.", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "Check the build.", null);
         home.jdbc().sql("update captain_message set checked_against_transcript = 0").update();
         home.runtime().transcriptHoldsScheduledPrompt("Check the build.");
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Is the lamp lit?", TRANSCRIPT);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "Is the lamp lit?", TRANSCRIPT);
         note = new DisownedMessagesNote(home.disownedMessages());
     }
 

@@ -11,6 +11,7 @@ import io.github.ythibos.edi.adapter.store.PrimarySessionStore;
 import io.github.ythibos.edi.domain.primary.PrimaryRole;
 import io.github.ythibos.edi.domain.primary.PrimarySession;
 import io.github.ythibos.edi.domain.primary.RoleReturn;
+import io.github.ythibos.edi.domain.primary.SessionProcess;
 import io.github.ythibos.edi.domain.primary.Standing;
 
 @Component
@@ -32,6 +33,10 @@ public class PrimarySessions {
 
     public Optional<PrimarySession> holder() {
         return transaction.execute(_ -> role().holder());
+    }
+
+    public Optional<SessionProcess> processHolding(UUID session) {
+        return transaction.execute(_ -> sessions.get(session)).map(PrimarySession::process).filter(processes::isRunning);
     }
 
     public Optional<RoleReturn> roleReturnTo(UUID session) {

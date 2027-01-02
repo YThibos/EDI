@@ -101,7 +101,7 @@ class DisownedMessagesTest {
         UUID other = UUID.randomUUID();
         home.primaryHooks().sessionStarted(other, null, SessionSource.LAUNCH);
 
-        home.primaryHooks().promptSubmitted(other, PromptId.UNNAMED, "Is the lamp lit?", TRANSCRIPT);
+        home.primaryHooks().promptSubmitted(other, null, PromptId.UNNAMED, "Is the lamp lit?", TRANSCRIPT);
 
         assertThat(home.disownedMessages().toTell()).isEmpty();
         assertThat(home.captainMessages().sentIn(other).lastTyped()).isPresent();
@@ -167,7 +167,7 @@ class DisownedMessagesTest {
     void goesOnToTheNextSessionWhenTheLookupOfATranscriptFails() {
         UUID other = UUID.randomUUID();
         home.primaryHooks().sessionStarted(other, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(other, PromptId.UNNAMED, TIMERS_WORDS, null);
+        home.primaryHooks().promptSubmitted(other, null, PromptId.UNNAMED, TIMERS_WORDS, null);
         home.jdbc().sql("update captain_message set checked_against_transcript = 0").update();
         home.runtime().sessionHasTranscript(session, TRANSCRIPT);
         home.runtime().sessionHasTranscript(other, TRANSCRIPT);
@@ -229,11 +229,11 @@ class DisownedMessagesTest {
     }
 
     private void typed(String words) {
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, words, TRANSCRIPT);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, words, TRANSCRIPT);
     }
 
     private void typedBeforeTheTranscriptIsKnown(String words) {
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, words, null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, words, null);
     }
 
     private void said(String words, String task) {

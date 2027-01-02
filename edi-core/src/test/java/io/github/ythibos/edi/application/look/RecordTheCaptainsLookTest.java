@@ -33,7 +33,7 @@ class RecordTheCaptainsLookTest {
     @Test
     void recordsTheLookAtTheSitrepShownInATurnTheCaptainTyped() {
         UUID session = startedSession();
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "How is the lamp?", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "How is the lamp?", null);
         home.clock().advance(Duration.ofMinutes(2));
 
         home.primaryHooks().sitrepShown(session);
@@ -44,8 +44,8 @@ class RecordTheCaptainsLookTest {
     @Test
     void recordsTheLookAtTheSitrepShownInATypedTurnAfterAWakeWasTakenIntoIt() {
         UUID session = startedSession();
-        home.primaryHooks().promptSubmitted(session, new PromptId("lamp"), "How is the lamp?", null);
-        home.primaryHooks().promptSubmitted(session, new PromptId("lamp"), "<task-notification>a background job ended</task-notification>", null);
+        home.primaryHooks().promptSubmitted(session, null, new PromptId("lamp"), "How is the lamp?", null);
+        home.primaryHooks().promptSubmitted(session, null, new PromptId("lamp"), "<task-notification>a background job ended</task-notification>", null);
         home.clock().advance(Duration.ofMinutes(2));
 
         home.primaryHooks().sitrepShown(session);
@@ -56,9 +56,9 @@ class RecordTheCaptainsLookTest {
     @Test
     void recordsNoLookForASitrepShownInATurnAWakeOrANoticeBegan() {
         UUID session = startedSession();
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, OperationalText.marked("a worker reported done"), null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, OperationalText.marked("a worker reported done"), null);
         home.primaryHooks().sitrepShown(session);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "<task-notification>a background job ended</task-notification>", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "<task-notification>a background job ended</task-notification>", null);
         home.primaryHooks().sitrepShown(session);
 
         assertThat(home.captainsLooks().latest()).isEmpty();
@@ -67,11 +67,11 @@ class RecordTheCaptainsLookTest {
     @Test
     void recordsNoLookForASitrepShownInATurnThatBeganAfterTheTypedOneEnded() {
         UUID session = startedSession();
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "How is the lamp?", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "How is the lamp?", null);
         home.primaryHooks().sitrepShown(session);
         CaptainsLook shown = home.captainsLooks().latest().orElseThrow();
         home.clock().advance(Duration.ofMinutes(10));
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, OperationalText.marked("a worker reported done"), null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, OperationalText.marked("a worker reported done"), null);
 
         home.primaryHooks().sitrepShown(session);
 
@@ -91,7 +91,7 @@ class RecordTheCaptainsLookTest {
     @Test
     void keepsOnlyTheLastLookWhereverTheCaptainLooked() {
         UUID session = startedSession();
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "How is the lamp?", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "How is the lamp?", null);
         home.primaryHooks().sitrepShown(session);
         home.clock().advance(Duration.ofMinutes(1));
 

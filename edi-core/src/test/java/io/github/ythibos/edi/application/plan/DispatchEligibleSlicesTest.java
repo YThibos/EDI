@@ -247,7 +247,7 @@ class DispatchEligibleSlicesTest {
         TestHome home = WorkerFixtures.homeWithProjects(directory);
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Ship the harbour plan, every slice of it.", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "Ship the harbour plan, every slice of it.", null);
         home.addPlan().add(threeSlices(2, PlanGo.named("the captain's go in chat"), NONE, NONE, CategoryId.IMPLEMENTATION), new Citation.WholeMessage(1),
                 new CallingSession(session), Actor.PRIMARY);
 
@@ -281,7 +281,7 @@ class DispatchEligibleSlicesTest {
         TestHome home = WorkerFixtures.homeWithProjects(directory);
         home.addPlan().add(threeSlicesAt(EffortLevel.XHIGH, 2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
         CallingSession heard = captainSaysForThePlan(home, "The harbour plan runs at xhigh.");
-        home.primaryHooks().sessionEnded(heard.id());
+        home.primaryHooks().sessionEnded(heard.id(), null);
         startsAPrimarySession(home);
 
         List<SliceDispatched> dispatched = home.dispatchEligibleSlices().dispatchWhereThePlansHaveRoom();
@@ -408,7 +408,7 @@ class DispatchEligibleSlicesTest {
 
     private static CallingSession captainSaysForThePlan(TestHome home, String words) {
         CallingSession session = startsAPrimarySession(home);
-        home.primaryHooks().promptSubmitted(session.id(), PromptId.UNNAMED, words, null);
+        home.primaryHooks().promptSubmitted(session.id(), null, PromptId.UNNAMED, words, null);
         int typed = home.captainMessages().sentIn(session.id()).messages().getLast().number();
         home.captainsWord().record(session, new Citation.WholeMessage(typed), null, WorkKey.parse("HRN-40"), CaptainWordAct.EFFORT_ABOVE_HIGH, Actor.PRIMARY);
         return session;

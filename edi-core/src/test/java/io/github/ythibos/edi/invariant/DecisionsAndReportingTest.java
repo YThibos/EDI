@@ -583,7 +583,7 @@ class DecisionsAndReportingTest {
         private static CallingSession captainSays(TestHome home, String words, String task) {
             UUID session = UUID.randomUUID();
             home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-            home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, words, null);
+            home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, words, null);
             CallingSession calling = new CallingSession(session);
             home.captainsWord().record(calling, new Citation.Verbatim(words), TaskReference.parse(task), null, null, Actor.PRIMARY);
             return calling;
@@ -654,7 +654,7 @@ class DecisionsAndReportingTest {
             TestHome home = TestHome.in(directory).registering(Intakes.REGISTRY);
             UUID primary = UUID.randomUUID();
             home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-            home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, "Queue the brass lamp.", null);
+            home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "Queue the brass lamp.", null);
             home.addTask().add(ship("fit-lamp", "Fit the brass lamp"), Actor.PRIMARY);
             home.raiseDecision().raise(TaskReference.parse("fit-lamp"), card("Which lamp?"), Actor.PRIMARY);
             home.listenForWakesIn(primary);
