@@ -53,6 +53,8 @@ import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.status.StatusKey;
+import io.github.ythibos.edi.domain.status.StatusReport;
+import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.domain.task.Hold;
 import io.github.ythibos.edi.domain.task.HoldKind;
@@ -157,13 +159,25 @@ class ConfirmationTextTest {
     @Test
     void confirmsAnAnswerCarriedToItsWorkerWithoutResolvingTheQuestionItAskedLater() {
         Task released = PresenterFixtures.lantern();
-        Worker waiting = relaunchedAs(LaunchKind.DISPATCH);
+        Worker waiting = relaunchedAs(LaunchKind.DISPATCH)
+                .reported(new StatusReport(StatusState.NEEDS_DECISION, new StatusKey("lamp-colour"), null, "Which colour?"), PresenterFixtures.AT);
         InboxMessage carried = InboxMessage.sent(LANTERN, 2, "Answer to D58", null, PresenterFixtures.AT);
         Optional<SteerWorker.Steered> steered = Optional.of(new SteerWorker.Steered(carried, waiting, SteerDelivery.AT_THE_NEXT_STOP));
 
         assertThat(text.text(new Confirmation.Answered(PresenterFixtures.answeredDecision(), released, TicketSettlement.none(), steered)))
                 .isEqualTo("Recorded the answer to D58 (option A); lantern is queued again. The answer goes to its worker without resolving the question"
                         + " it asked after the decision was raised; that question stays open. Message 2 waits for lantern#2; it is busy, so its next stop delivers the message.\n");
+    }
+
+    @Test
+    void confirmsAnAnswerThatSendsADeliveryBackToAWorkerThatWaitsOnNoQuestion() {
+        Worker delivered = relaunchedAs(LaunchKind.DISPATCH).reported(new StatusReport(StatusState.DONE, null, null, "Delivered."), PresenterFixtures.AT);
+        InboxMessage carried = InboxMessage.sent(LANTERN, 2, "Answer to D58", null, PresenterFixtures.AT);
+        Optional<SteerWorker.Steered> steered = Optional.of(new SteerWorker.Steered(carried, delivered, SteerDelivery.AT_THE_NEXT_STOP));
+
+        assertThat(text.text(new Confirmation.Answered(PresenterFixtures.answeredDecision(), PresenterFixtures.lantern(), TicketSettlement.none(), steered)))
+                .contains(" The answer sends the delivery back to its worker, and the task is changing until its next done. Message 2 waits for lantern#2;")
+                .doesNotContain("question");
     }
 
     @Test

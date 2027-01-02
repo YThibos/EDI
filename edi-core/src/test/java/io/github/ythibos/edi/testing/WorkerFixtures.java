@@ -87,6 +87,10 @@ public final class WorkerFixtures {
         return home.registering(withHarnessSettings(REGISTRY.replace("    " + GITHUB_HARNESS + "\n", ""), settings));
     }
 
+    public static TestHome harnessTrackedInJira(TestHome home) throws IOException {
+        return home.registering(REGISTRY.replace("tracker: { kind: edi, projectKey: HRN }", "tracker: { kind: jira, projectKey: HRN }"));
+    }
+
     public static TestHome harnessOnTheForgeAt(TestHome home, String host, String... settings) throws IOException {
         String onTheHost = GITHUB_HARNESS.replace("kind: github,", "kind: github, host: " + host + ",");
         return home.registering(withHarnessSettings(REGISTRY.replace(GITHUB_HARNESS, onTheHost), settings));

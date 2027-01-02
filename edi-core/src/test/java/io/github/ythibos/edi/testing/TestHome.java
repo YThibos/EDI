@@ -111,11 +111,13 @@ import io.github.ythibos.edi.application.decision.OvertakenDecisions;
 import io.github.ythibos.edi.application.decision.RaiseDecision;
 import io.github.ythibos.edi.application.decision.UndeliveredAnswersQuery;
 import io.github.ythibos.edi.application.delivery.AnswerAnAsk;
+import io.github.ythibos.edi.application.delivery.AskAboutCriteriaNotMet;
 import io.github.ythibos.edi.application.delivery.BaseMoves;
 import io.github.ythibos.edi.application.delivery.CaptainCheckouts;
 import io.github.ythibos.edi.application.delivery.CleanUpTask;
 import io.github.ythibos.edi.application.delivery.CloneRefreshes;
 import io.github.ythibos.edi.application.delivery.CopyRetirement;
+import io.github.ythibos.edi.application.delivery.CriteriaOfTheItem;
 import io.github.ythibos.edi.application.delivery.DeliverAcceptedWork;
 import io.github.ythibos.edi.application.delivery.DeliverDraft;
 import io.github.ythibos.edi.application.delivery.DeliveryRecords;
@@ -675,7 +677,7 @@ public final class TestHome {
     }
 
     public GatherBriefFacts gatherBriefFacts() {
-        return new GatherBriefFacts(home, workersRoot, machineProfile(), researchBeforeImplementation(), runtime, stepsAfterLanding());
+        return new GatherBriefFacts(home, workersRoot, machineProfile(), researchBeforeImplementation(), runtime, stepsAfterLanding(), criteriaOfTheItem());
     }
 
     public WrittenBriefs writtenBriefs() {
@@ -999,7 +1001,15 @@ public final class TestHome {
     }
 
     public HandoverStages handoverStages() {
-        return new HandoverStages(tasks, inbox, deliveryRecords(), taskStages());
+        return new HandoverStages(tasks, inbox, deliveryRecords(), taskStages(), askAboutCriteriaNotMet());
+    }
+
+    public AskAboutCriteriaNotMet askAboutCriteriaNotMet() {
+        return new AskAboutCriteriaNotMet(decisions, raiseDecision(), transaction);
+    }
+
+    public CriteriaOfTheItem criteriaOfTheItem() {
+        return new CriteriaOfTheItem(forges(), dispatches(), tasks, plans(), transaction);
     }
 
     public Forges forges() {
@@ -1012,7 +1022,7 @@ public final class TestHome {
 
     public DoneClaims doneClaims() {
         return new DoneClaims(workerContext(), git, workersCopies, inbox, deliveryRecords(), landedWork(), forges(), publishCheck(), runsOfRecord(), notesOfTheDone(),
-                new ClaimsOnTheSteps(stepsAfterLanding(), stepFactReader(), machineProfile), decisions, events, clock, transaction);
+                new ClaimsOnTheSteps(stepsAfterLanding(), stepFactReader(), machineProfile), criteriaOfTheItem(), decisions, events, clock, transaction);
     }
 
     public DeliverAcceptedWork deliverAcceptedWork() {
@@ -1235,7 +1245,7 @@ public final class TestHome {
     public ReviewerLaunches reviewerLaunches() {
         if (reviewerLaunches == null) {
             reviewerLaunches = new ReviewerLaunches(validations, reviewers, reviewQueue(), workerContext(), pinnedWorktrees(), endReview(),
-                    machineProfile(), dispatchRulesFile(), workerTokens(), runtime, git, reviewScopes(), home, workersRoot, machineBoot(), events, clock,
+                    machineProfile(), dispatchRulesFile(), workerTokens(), runtime, git, reviewScopes(), criteriaOfTheItem(), deliveryNotes(), home, workersRoot, machineBoot(), events, clock,
                     transaction);
         }
         return reviewerLaunches;
@@ -1354,7 +1364,7 @@ public final class TestHome {
     }
 
     public FinishTaskItself finishTaskItself() {
-        return new FinishTaskItself(tasks, primaryTasks, doneClaims(), taskStages(), deliveryRecords(), deliverAcceptedWork(), clock, transaction);
+        return new FinishTaskItself(tasks, primaryTasks, doneClaims(), taskStages(), deliveryRecords(), askAboutCriteriaNotMet(), deliverAcceptedWork(), clock, transaction);
     }
 
     public NoticeOverdueSteers noticeOverdueSteers() {

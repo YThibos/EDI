@@ -17,6 +17,11 @@ public final class ForgeStandIns {
             if [ "$1 $2" = "pr create" ] || [ "$1 $2" = "pr edit" ]; then
                 cat > "$place/body.txt"
             fi
+            failure="$place/failures/$1-$2"
+            if [ -f "$failure" ]; then
+                cat "$failure" >&2
+                exit 1
+            fi
             answer="$place/answers/$1-$2"
             if [ -f "$answer" ]; then
                 cat "$answer"
@@ -32,6 +37,7 @@ public final class ForgeStandIns {
     public static ForgeStandIns in(Path directory) throws IOException {
         ForgeStandIns standIns = new ForgeStandIns(Files.createDirectories(directory));
         Files.createDirectories(directory.resolve("answers"));
+        Files.createDirectories(directory.resolve("failures"));
         standIns.install("gh");
         standIns.install("glab");
         return standIns.answering("auth-token", TOKEN + "\n");
@@ -39,6 +45,11 @@ public final class ForgeStandIns {
 
     public ForgeStandIns answering(String command, String answer) throws IOException {
         Files.writeString(place.resolve("answers").resolve(command), answer);
+        return this;
+    }
+
+    public ForgeStandIns failing(String command, String error) throws IOException {
+        Files.writeString(place.resolve("failures").resolve(command), error);
         return this;
     }
 
