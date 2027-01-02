@@ -119,7 +119,7 @@ class PrimaryHooksTest {
         WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
         UUID primary = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, "How is the lamp?", null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "How is the lamp?", null);
 
         TurnEnd blind = home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end();
         streamIn(primary, home.processes().ownId(), true);
@@ -135,7 +135,7 @@ class PrimaryHooksTest {
         Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
         UUID primary = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, "How is the lamp?", null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "How is the lamp?", null);
         streamIn(primary, home.processes().ownId(), true);
         home.recordStatus().report(worker.id(), StatusState.NEEDS_DECISION, LAMP_CHOICE, null, "Brass or oil?");
         recordAnAnswerThatNeverReachedTheWorker(home.raiseDecision().raise(TaskReference.parse("fit-lamp"), Cards.card("Brass or oil?"), Actor.PRIMARY));
@@ -154,7 +154,7 @@ class PrimaryHooksTest {
         Worker worker = WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
         UUID primary = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, "How is the lamp?", null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "How is the lamp?", null);
         streamIn(primary, home.processes().ownId(), true);
         home.recordStatus().report(worker.id(), StatusState.NEEDS_DECISION, LAMP_CHOICE, null, "Brass or oil?");
         DecisionNumber raised = home.raiseDecision().raise(TaskReference.parse("fit-lamp"), Cards.card("Brass or oil?"), Actor.PRIMARY);
@@ -171,7 +171,7 @@ class PrimaryHooksTest {
         WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
         UUID primary = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, "How is the lamp?", null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "How is the lamp?", null);
         PrimaryWait beforeAnyStream = home.primaryWaits().current();
         Process stream = processes.register(new ProcessBuilder("sleep", "30").start());
         streamIn(primary, stream.pid(), true);
@@ -194,7 +194,7 @@ class PrimaryHooksTest {
     void tellsAWaitForOneWakeFromTheWakeStream() {
         UUID primary = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, "How is the lamp?", null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "How is the lamp?", null);
         streamIn(primary, home.processes().ownId(), false);
 
         assertThat(home.primaryWaits().current().sighting()).isEqualTo(PrimaryWait.Sighting.WAITING_ONCE);
@@ -208,8 +208,8 @@ class PrimaryHooksTest {
         UUID standby = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
         home.primaryHooks().sessionStarted(standby, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(standby, PromptId.UNNAMED, "<task-notification>done</task-notification>", null);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, "How is the lamp?", null);
+        home.primaryHooks().promptSubmitted(standby, null, PromptId.UNNAMED, "<task-notification>done</task-notification>", null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "How is the lamp?", null);
 
         assertThat(home.primaryHooks().stopping(standby, PromptId.UNNAMED, UNHEADED).end()).isEqualTo(TurnEnd.ENDS);
         for (int block = 0; block < 3; block++) {
@@ -244,7 +244,7 @@ class PrimaryHooksTest {
         UUID primary = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
         streamIn(primary, home.processes().ownId(), true);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, "<task-notification>fit-lamp#1 is done</task-notification>", null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "<task-notification>fit-lamp#1 is done</task-notification>", null);
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "The lamp is fitted.");
         home.addTask().add(Intakes.ship("fit-bell", "Fit the brass bell"), Actor.PRIMARY);
         home.raiseDecision().raise(TaskReference.parse("fit-bell"), Cards.card("Which bell?"), Actor.PRIMARY);
@@ -256,7 +256,7 @@ class PrimaryHooksTest {
     void endsAPlainTurnThatChangedNoStateWithoutHoldingTheStop() {
         UUID primary = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, "How does the lamp work?", null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "How does the lamp work?", null);
 
         assertThat(home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end()).isEqualTo(TurnEnd.ENDS);
     }
@@ -283,7 +283,7 @@ class PrimaryHooksTest {
         UUID primary = primaryPromptedWith(THREE_NUMBERED_ASKS);
         home.primaryHooks().stopping(primary, PromptId.UNNAMED, HEADED);
         home.clock().advance(Duration.ofMinutes(1));
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, "<task-notification>fit-lamp#1 is done</task-notification>", null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "<task-notification>fit-lamp#1 is done</task-notification>", null);
 
         assertThat(home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end()).isEqualTo(TurnEnd.ENDS);
     }
@@ -293,7 +293,7 @@ class PrimaryHooksTest {
         UUID primary = primaryPromptedWith(THREE_NUMBERED_ASKS);
         home.primaryHooks().stopping(primary, PromptId.UNNAMED, HEADED);
         home.clock().advance(Duration.ofMinutes(1));
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, "And the horn?", null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "And the horn?", null);
 
         assertThat(home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end()).isEqualTo(TurnEnd.ENDS);
     }
@@ -301,7 +301,7 @@ class PrimaryHooksTest {
     private UUID primaryPromptedWith(String message) {
         UUID primary = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, message, null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, message, null);
         return primary;
     }
 

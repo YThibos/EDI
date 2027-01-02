@@ -113,3 +113,4 @@ When workers run as another user or on another machine, or the core serves more 
 - 29/12/2026: `GET /api/checked-for-you` answers the home token and the captain's console session, and only that session puts a step back, since the step returns on the captain's own word (EDI-458).
 - 30/12/2026: an end-to-end session's token reaches the core's API as a reviewer's does, only for its hooks and its report (EDI-380).
 - 02/01/2027: the captain's word for an act after a merge is given on the console, so only his console session answers `POST /api/calls/{call}/answer` ([captains-list](captains-list.md), EDI-458).
+- 02/01/2027: `edi up --resume` opens no second copy of a session that is still open, so it reads which process holds one from `GET /api/primary/sessions/<session id>/process`, which answers every holder of the home token (EDI-531).

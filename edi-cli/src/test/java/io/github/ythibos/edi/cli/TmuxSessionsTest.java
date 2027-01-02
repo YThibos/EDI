@@ -35,7 +35,8 @@ class TmuxSessionsTest {
         sessions = new TmuxSessions(Map.of("TMUX", socket + ",1,0"));
         started = true;
         tmux("new-session", "-d", "-s", "scratch", "sleep", "600");
-        tmux("new-session", "-d", "-s", "edi-261118-0900", "sh", "-c", "sleep 600; exit");
+        tmux("new-session", "-d", "-s", "edi-261118-0900", "sh", "-c", "sleep 600 & tmux wait-for -S started; wait");
+        tmux("wait-for", "started");
     }
 
     @AfterEach
@@ -50,7 +51,8 @@ class TmuxSessionsTest {
         long pane = Long.parseLong(tmux("display-message", "-p", "-t", "edi-261118-0900", "#{pane_pid}"));
 
         assertThat(sessions.holding(pane)).contains("edi-261118-0900");
-        assertThat(ProcessHandle.of(pane).orElseThrow().children()).allSatisfy(child -> assertThat(sessions.holding(child.pid())).contains("edi-261118-0900"));
+        assertThat(ProcessHandle.of(pane).orElseThrow().children()).isNotEmpty()
+                .allSatisfy(child -> assertThat(sessions.holding(child.pid())).contains("edi-261118-0900"));
     }
 
     @Test

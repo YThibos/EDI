@@ -27,19 +27,19 @@ record TmuxSessions(Map<String, String> environment) {
         return String.join(" ", clientJoining(session));
     }
 
+    private static Set<String> ancestryOf(long process) {
+        return Stream.iterate(ProcessHandle.of(process), Optional::isPresent, handle -> handle.flatMap(ProcessHandle::parent))
+                .flatMap(Optional::stream)
+                .map(handle -> Long.toString(handle.pid()))
+                .collect(Collectors.toSet());
+    }
+
     private Stream<String> panes() {
         try {
             return LocalPrograms.outputUnder(environment, EVERY_PANE).lines();
         } catch (CommandFailure noServer) {
             return Stream.empty();
         }
-    }
-
-    private static Set<String> ancestryOf(long process) {
-        return Stream.iterate(ProcessHandle.of(process), Optional::isPresent, handle -> handle.flatMap(ProcessHandle::parent))
-                .flatMap(Optional::stream)
-                .map(handle -> Long.toString(handle.pid()))
-                .collect(Collectors.toSet());
     }
 
     private boolean isInsideOne() {

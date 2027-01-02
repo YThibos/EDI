@@ -197,11 +197,11 @@ class MessagesAwaitingTheirSourceTest {
 
     @Test
     void startsTheTurnOfAMessageThatJoinedARunningTurnAfreshWhenItSettlesAsTyped() {
-        home.primaryHooks().promptSubmitted(STANDBY, new PromptId("p1"), "Check the build.", TRANSCRIPT);
+        home.primaryHooks().promptSubmitted(STANDBY, null, new PromptId("p1"), "Check the build.", TRANSCRIPT);
         home.primarySessionStore().get(STANDBY).ifPresent(session -> home.primarySessionStore().save(session.stopHeld(TurnEnd.LAYS_OUT_THE_REPLY, new Reply("The old answer."))));
         home.clock().advance(Duration.ofSeconds(5));
         home.runtime().transcriptRecordsTheNextPromptAs(RecordedSource.NOT_YET_WRITTEN);
-        home.primaryHooks().promptSubmitted(STANDBY, new PromptId("p1"), WORDS, TRANSCRIPT);
+        home.primaryHooks().promptSubmitted(STANDBY, null, new PromptId("p1"), WORDS, TRANSCRIPT);
         home.runtime().transcriptHoldsTheEntryOfTheMessage(WORDS, RecordedSource.TYPED_BY_A_PERSON);
 
         home.primaryHooks().messagesSettled(STANDBY, TRANSCRIPT);
@@ -218,7 +218,7 @@ class MessagesAwaitingTheirSourceTest {
         submittedBeforeItsEntryIsWritten(STANDBY, WORDS);
         home.clock().advance(Duration.ofSeconds(5));
         home.runtime().transcriptRecordsTheNextPromptAs(RecordedSource.SCHEDULED_TASK);
-        home.primaryHooks().promptSubmitted(STANDBY, new PromptId("p2"), "Check the build.", TRANSCRIPT);
+        home.primaryHooks().promptSubmitted(STANDBY, null, new PromptId("p2"), "Check the build.", TRANSCRIPT);
         home.runtime().transcriptHoldsTheEntryOfTheMessage(WORDS, RecordedSource.TYPED_BY_A_PERSON);
 
         home.primaryHooks().messagesSettled(STANDBY, TRANSCRIPT);
@@ -229,7 +229,7 @@ class MessagesAwaitingTheirSourceTest {
     @Test
     void remembersThePromptIdTheHookCarriedForAMessageAwaitingItsSource() {
         home.runtime().transcriptRecordsTheNextPromptAs(RecordedSource.NOT_YET_WRITTEN);
-        home.primaryHooks().promptSubmitted(STANDBY, new PromptId("p1"), WORDS, TRANSCRIPT);
+        home.primaryHooks().promptSubmitted(STANDBY, null, new PromptId("p1"), WORDS, TRANSCRIPT);
 
         assertThat(home.captainMessages().awaitingTheirSource(STANDBY)).extracting(MessageAwaitingItsSource::prompt).containsExactly(new PromptId("p1"));
     }
@@ -266,6 +266,6 @@ class MessagesAwaitingTheirSourceTest {
 
     private void submittedBeforeItsEntryIsWritten(UUID session, String words) {
         home.runtime().transcriptRecordsTheNextPromptAs(RecordedSource.NOT_YET_WRITTEN);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, words, TRANSCRIPT);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, words, TRANSCRIPT);
     }
 }

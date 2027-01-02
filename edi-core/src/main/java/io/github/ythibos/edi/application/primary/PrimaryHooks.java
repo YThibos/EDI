@@ -96,22 +96,18 @@ public class PrimaryHooks {
         return start;
     }
 
-    public Prompt promptSubmitted(UUID id, PromptId promptId, String text, String transcript) {
+    public Prompt promptSubmitted(UUID id, Long claudePid, PromptId promptId, String text, String transcript) {
         awaiting.settledIn(id, transcript);
         disowned.timerMessagesRecordedAsTypedIn(id, transcript);
         Prompt prompt = new Prompt(text, runtime.sourceRecordedOf(transcript, promptId, text));
         transaction.executeWithoutResult(_ -> {
             Instant now = clock.now();
-            PrimarySession session = registered(id, now).promptSubmitted(prompt, promptId, now);
+            PrimarySession known = registered(id, now);
+            PrimarySession session = known.runningIn(processAfter(prompt, known, identified(claudePid))).promptSubmitted(prompt, promptId, now);
             sessions.save(session);
             recorded(session, prompt, promptId, now);
         });
         return prompt;
-    }
-
-    public void promptCameFrom(UUID id, Long claudePid, Prompt prompt) {
-        transaction.executeWithoutResult(_ -> sessions.get(id)
-                .ifPresent(session -> sessions.save(session.runningIn(processAfter(prompt, session, identified(claudePid))))));
     }
 
     public List<TypedMessage> messagesSettled(UUID id, String transcript) {
