@@ -140,7 +140,7 @@ class UrgentWorkTest {
     void takesADialogAnswerThatNamesTheTaskAsTheCaptainsWord() {
         labelled("priority-1-urgent");
         CallingSession session = primarySession();
-        home.primaryHooks().dialogAnswered(session.id(), List.of(new AnsweredQuestion("Which model fits the lamp?", "smaller-model for fit-lamp", "")));
+        home.primaryHooks().dialogAnswered(session.id(), PromptId.UNNAMED, List.of(new AnsweredQuestion("Which model fits the lamp?", "smaller-model for fit-lamp", "")));
 
         assertThat(dispatched(ON_SONNET, session).launched().route().choice()).endsWith("on the captain's word \"smaller-model for fit-lamp\"");
     }

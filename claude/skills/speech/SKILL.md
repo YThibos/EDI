@@ -8,12 +8,12 @@ user-invocable: true
 
 # speech
 
-Speech reads the primary's finished replies aloud; the console's Settings panel holds the same settings in its Speech part.
+Speech reads the primary's finished replies aloud, of the kinds the captain chose; the console's Settings panel holds the same settings in its Speech part.
 
 ## Plain `/speech`
 
 1. Run `edi speech show`.
-2. Answer with one line in the current personality, then its two lines verbatim: the switch with the state, and the delivery.
+2. Answer with one line in the current personality, then these lines of it verbatim: the switch with the state, the kinds read aloud and not, and the delivery.
 
 ## `/speech on` or `/speech off`
 

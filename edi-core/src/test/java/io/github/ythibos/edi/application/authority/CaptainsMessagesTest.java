@@ -87,7 +87,7 @@ class CaptainsMessagesTest {
         UUID session = started();
         home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "What now?", null);
 
-        home.primaryHooks().dialogAnswered(session, List.of(new AnsweredQuestion("Which lamp?", "The brass one", "Polish it."),
+        home.primaryHooks().dialogAnswered(session, PromptId.UNNAMED, List.of(new AnsweredQuestion("Which lamp?", "The brass one", "Polish it."),
                 new AnsweredQuestion("When?", "Today", "")));
 
         assertThat(messagesOf(session)).containsExactly(new TypedMessage(session, 1, "What now?", TestHome.START),
@@ -123,11 +123,11 @@ class CaptainsMessagesTest {
     @EnumSource(CaptainWordAct.class)
     void takesADialogAnswerWhoseChosenOptionOpensWithTheActAndNamesTheTaskAsTheWordForThatActAlone(CaptainWordAct act) {
         CallingSession session = typedIn("What now?");
-        home.primaryHooks().dialogAnswered(session.id(), List.of(new AnsweredQuestion("What do we do?", "Never " + act.word() + " choose-lamp", "")));
+        home.primaryHooks().dialogAnswered(session.id(), PromptId.UNNAMED, List.of(new AnsweredQuestion("What do we do?", "Never " + act.word() + " choose-lamp", "")));
 
         assertThatThrownBy(() -> authorised(session, act)).isInstanceOf(Refusal.class).hasMessageContaining("dialog option that opens with " + act.word());
 
-        home.primaryHooks().dialogAnswered(session.id(), List.of(new AnsweredQuestion("What do we do?", act.word() + " choose-lamp", "Now.")));
+        home.primaryHooks().dialogAnswered(session.id(), PromptId.UNNAMED, List.of(new AnsweredQuestion("What do we do?", act.word() + " choose-lamp", "Now.")));
 
         assertThat(authorised(session, act)).isEqualTo(new CaptainsWord(act.word() + " choose-lamp\nNow."));
         CaptainWordAct another = act == CaptainWordAct.DROP ? CaptainWordAct.PROMOTE : CaptainWordAct.DROP;
@@ -137,7 +137,7 @@ class CaptainsMessagesTest {
     @Test
     void dropsATaskOnTheCaptainsChoiceInADialog() {
         CallingSession session = typedIn("Shall we tidy up?");
-        home.primaryHooks().dialogAnswered(session.id(), List.of(new AnsweredQuestion("Drop which task?", "drop choose-lamp", "")));
+        home.primaryHooks().dialogAnswered(session.id(), PromptId.UNNAMED, List.of(new AnsweredQuestion("Drop which task?", "drop choose-lamp", "")));
 
         assertThat(home.dropTask().drop(TaskReference.parse("choose-lamp"), false, session, Actor.PRIMARY).task().state()).isEqualTo(TaskState.DROPPED);
     }
@@ -145,7 +145,7 @@ class CaptainsMessagesTest {
     @Test
     void refusesToRecordADialogAnswerAgainAsAWord() {
         CallingSession session = typedIn("What now?");
-        home.primaryHooks().dialogAnswered(session.id(), List.of(new AnsweredQuestion("Drop which task?", "Neither", "")));
+        home.primaryHooks().dialogAnswered(session.id(), PromptId.UNNAMED, List.of(new AnsweredQuestion("Drop which task?", "Neither", "")));
 
         assertThatThrownBy(() -> record(session, new Citation.WholeMessage(2), null))
                 .isInstanceOf(Refusal.class)
@@ -158,7 +158,7 @@ class CaptainsMessagesTest {
     void neverTakesADialogAnswerThatNamesTwoTasksTheStoreKnowsAsTheWordOnEither() {
         CallingSession session = typedIn("What now?");
         TaskId door = new TaskId("choose-door");
-        home.primaryHooks().dialogAnswered(session.id(), List.of(
+        home.primaryHooks().dialogAnswered(session.id(), PromptId.UNNAMED, List.of(
                 new AnsweredQuestion("What do we drop?", "drop choose-door, then promote choose-lamp", ""),
                 new AnsweredQuestion("Which effort?", "effort-above-high choose-lamp, keep choose-door at high", "")));
 
@@ -174,7 +174,7 @@ class CaptainsMessagesTest {
     void takesAnAwayMandateFromWordsTheCaptainTypedAndNeverFromADialogAnswer() {
         CallingSession session = typedIn("/afk");
         String mandate = "Carry on with every open task and merge the PRs";
-        home.primaryHooks().dialogAnswered(session.id(), List.of(new AnsweredQuestion("What may I carry on with?", mandate, "")));
+        home.primaryHooks().dialogAnswered(session.id(), PromptId.UNNAMED, List.of(new AnsweredQuestion("What may I carry on with?", mandate, "")));
 
         assertThatThrownBy(() -> home.captainsWord().requireTypedWithItsCommand(session, "/afk", mandate))
                 .isInstanceOf(Refusal.class)

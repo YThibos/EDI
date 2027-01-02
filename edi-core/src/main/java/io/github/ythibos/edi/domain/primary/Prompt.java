@@ -1,7 +1,11 @@
 package io.github.ythibos.edi.domain.primary;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import io.github.ythibos.edi.domain.OperationalText;
 
@@ -12,6 +16,7 @@ public record Prompt(String text, RecordedSource recorded) {
     private static final String MONITOR_SUMMARY = "<summary>Monitor";
     private static final String AGENT_MESSAGE = "<agent-message from=";
     private static final String USAGE_LIMIT_CONTINUATION = "Your claude.ai usage limit has reset. Continue the task you were working on when the limit was reached";
+    private static final Pattern NUMBERED_WAKE = Pattern.compile("^(\\d{1,18})\\. ", Pattern.MULTILINE);
 
     public Prompt {
         text = Objects.requireNonNullElse(text, "");
@@ -36,6 +41,14 @@ public record Prompt(String text, RecordedSource recorded) {
 
     public PromptOrigin origin() {
         return originByShape(text.strip()).orElseGet(this::originRecorded);
+    }
+
+    public TurnKind turnKind() {
+        return text.isBlank() ? TurnKind.UPKEEP : origin().turnKind();
+    }
+
+    public List<Long> wakesNamed() {
+        return origin() == PromptOrigin.WAKE_STREAM ? risingNumbersOf(NUMBERED_WAKE.matcher(text)) : List.of();
     }
 
     private PromptOrigin originRecorded() {
@@ -65,5 +78,16 @@ public record Prompt(String text, RecordedSource recorded) {
             return PromptOrigin.WAKE_STREAM;
         }
         return notification.contains(MONITOR_SUMMARY) ? PromptOrigin.MONITOR_EVENT : PromptOrigin.PRIMARYS_OWN_BACKGROUND_WORK;
+    }
+
+    private static List<Long> risingNumbersOf(Matcher numberedLine) {
+        List<Long> rising = new ArrayList<>();
+        while (numberedLine.find()) {
+            long number = Long.parseLong(numberedLine.group(1));
+            if (rising.isEmpty() || number > rising.getLast()) {
+                rising.add(number);
+            }
+        }
+        return List.copyOf(rising);
     }
 }

@@ -113,6 +113,11 @@ public class LocalSpeechProgram implements Speech {
     }
 
     @Override
+    public synchronized boolean isReading() {
+        return state().condition() == SpeechCondition.SPEAKING || holdsAFreshText();
+    }
+
+    @Override
     public synchronized SpeechState state() {
         exchange(connection::state);
         return state;
@@ -235,9 +240,17 @@ public class LocalSpeechProgram implements Speech {
     private void handOverTheHeldText() {
         HeldText text = held;
         held = null;
-        if (text != null && text.isFreshAt(clock.now(), machine.speechMachine().staleAfter())) {
+        if (text != null && isFresh(text)) {
             ask(() -> connection.speak(text.reply().words(), text.delivery()));
         }
+    }
+
+    private boolean holdsAFreshText() {
+        return held != null && isFresh(held);
+    }
+
+    private boolean isFresh(HeldText text) {
+        return text.isFreshAt(clock.now(), machine.speechMachine().staleAfter());
     }
 
     private void notAnswered(SpeechUnanswered unanswered) {

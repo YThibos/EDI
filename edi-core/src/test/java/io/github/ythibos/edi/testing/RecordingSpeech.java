@@ -34,6 +34,11 @@ public final class RecordingSpeech implements Speech {
     }
 
     @Override
+    public boolean isReading() {
+        return state.condition() == SpeechCondition.SPEAKING;
+    }
+
+    @Override
     public SpeechState state() {
         return state;
     }
@@ -53,6 +58,10 @@ public final class RecordingSpeech implements Speech {
 
     public List<String> heard() {
         return List.copyOf(heard);
+    }
+
+    public List<String> spoken() {
+        return heard.stream().filter(words -> !STOPPED.equals(words)).toList();
     }
 
     public List<Delivery> deliveries() {

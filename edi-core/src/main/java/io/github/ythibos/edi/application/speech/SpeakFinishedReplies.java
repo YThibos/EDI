@@ -41,7 +41,7 @@ public class SpeakFinishedReplies {
             if (hearing.isHandedToSpeech()) {
                 speech.speak(spokenWordsOf(stop.answer(), settings.delivery()), settings.delivery());
             }
-            hearings.keep(new HeardReply(clock.now(), hearing), stop.typedByTheCaptain());
+            hearings.keep(new HeardReply(clock.now(), stop.kind(), hearing));
         }
     }
 
@@ -59,7 +59,14 @@ public class SpeakFinishedReplies {
 
     private Hearing hearingOf(TurnStop stop, SpeechSettings settings) {
         Hearing hearing = settings.hearingOf(stop, presence.current(), clock.now());
-        return hearing.isHandedToSpeech() && spokenWordsOf(stop.answer(), settings.delivery()).isSilent() ? Hearing.REPLY_WITHOUT_WORDS : hearing;
+        return hearing.isHandedToSpeech() ? hearingAmongReadings(stop, settings.delivery()) : hearing;
+    }
+
+    private Hearing hearingAmongReadings(TurnStop stop, Delivery delivery) {
+        if (spokenWordsOf(stop.answer(), delivery).isSilent()) {
+            return Hearing.REPLY_WITHOUT_WORDS;
+        }
+        return stop.answersTheCaptain() || !speech.isReading() ? Hearing.HANDED_TO_SPEECH : Hearing.ANOTHER_REPLY_BEING_READ;
     }
 
     private static SpokenReply spokenWordsOf(Reply reply, Delivery delivery) {

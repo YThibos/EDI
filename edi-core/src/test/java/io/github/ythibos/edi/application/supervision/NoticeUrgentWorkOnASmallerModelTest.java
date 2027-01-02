@@ -28,6 +28,7 @@ import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.adapter.store.WakeStore.QueuedWake;
+import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.wake.Wake;
 import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -104,7 +105,7 @@ class NoticeUrgentWorkOnASmallerModelTest {
         WorkerFixtures.dispatchedShip(home, "fit-lamp", "HRN-3");
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().dialogAnswered(session, List.of(new AnsweredQuestion("Which model?", "smaller-model for fit-lamp", "")));
+        home.primaryHooks().dialogAnswered(session, PromptId.UNNAMED, List.of(new AnsweredQuestion("Which model?", "smaller-model for fit-lamp", "")));
         becomesUrgent("HRN-3");
 
         home.noticeUrgentWorkOnASmallerModel().notice();

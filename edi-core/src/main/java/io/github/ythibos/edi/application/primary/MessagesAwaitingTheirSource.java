@@ -77,7 +77,7 @@ public class MessagesAwaitingTheirSource {
     private void settled(NotTypedMessage message, RecordedSource source) {
         switch (source) {
             case TYPED_BY_A_PERSON -> transaction.executeWithoutResult(_ -> settledAsTyped(message));
-            case SCHEDULED_TASK -> transaction.executeWithoutResult(_ -> messages.settledAsScheduled(message));
+            case SCHEDULED_TASK -> transaction.executeWithoutResult(_ -> settledAsScheduled(message));
             case NOT_RECORDED, ANOTHER_SOURCE -> transaction.executeWithoutResult(_ -> messages.settledAsUnplaced(message));
             case NOT_YET_WRITTEN -> {
             }
@@ -91,6 +91,11 @@ public class MessagesAwaitingTheirSource {
             sessions.get(message.session()).ifPresent(session -> sessions.save(session.openedAgainByTheMessageTypedAt(typedAt).settledAsTypedAt(typedAt, claimMoment)));
             presence.messageSettledAsTypedAt(typedAt);
         }
+    }
+
+    private void settledAsScheduled(NotTypedMessage message) {
+        messages.settledAsScheduled(message);
+        sessions.get(message.session()).ifPresent(session -> sessions.save(session.settledAsScheduledAt(message.sentAt())));
     }
 
     private void unsettled(UUID session, RuntimeException failure) {

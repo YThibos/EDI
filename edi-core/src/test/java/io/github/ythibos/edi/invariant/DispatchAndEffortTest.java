@@ -119,7 +119,7 @@ class DispatchAndEffortTest {
             home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queuedShip("fit-horn", "harness", "HRN-4")));
             CallingSession session = primarySession(home);
             captainSaysForEffortAboveHigh(home, session, "fit-lamp", "Fit the lamp on Opus at xhigh, it matters.");
-            home.primaryHooks().dialogAnswered(session.id(), List.of(new AnsweredQuestion("How hard does the horn work?", "effort-above-high fit-horn at max",
+            home.primaryHooks().dialogAnswered(session.id(), PromptId.UNNAMED, List.of(new AnsweredQuestion("How hard does the horn work?", "effort-above-high fit-horn at max",
                     "")));
 
             dispatchAboveHigh(home, "fit-lamp", EffortLevel.XHIGH, session);

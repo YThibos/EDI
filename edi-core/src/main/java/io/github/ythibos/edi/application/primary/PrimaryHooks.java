@@ -35,6 +35,7 @@ import io.github.ythibos.edi.domain.primary.SessionStart;
 import io.github.ythibos.edi.domain.primary.Standing;
 import io.github.ythibos.edi.domain.primary.TurnCircumstances;
 import io.github.ythibos.edi.domain.primary.TurnEnd;
+import io.github.ythibos.edi.domain.primary.TurnKind;
 import io.github.ythibos.edi.domain.primary.TurnStop;
 import io.github.ythibos.edi.domain.reply.NumberedAsks;
 import io.github.ythibos.edi.domain.reply.Reply;
@@ -43,6 +44,7 @@ import io.github.ythibos.edi.domain.rule.RuleFired;
 import io.github.ythibos.edi.domain.rule.RuleOutcome;
 import io.github.ythibos.edi.domain.rule.RuleReason;
 import io.github.ythibos.edi.domain.task.TaskState;
+import io.github.ythibos.edi.domain.wake.WakeKind;
 import io.github.ythibos.edi.domain.worker.LimitStop;
 
 @Service
@@ -103,7 +105,7 @@ public class PrimaryHooks {
         transaction.executeWithoutResult(_ -> {
             Instant now = clock.now();
             PrimarySession known = registered(id, now);
-            PrimarySession session = known.runningIn(processAfter(prompt, known, identified(claudePid))).promptSubmitted(prompt, promptId, now);
+            PrimarySession session = known.runningIn(processAfter(prompt, known, identified(claudePid))).promptSubmitted(turnKindOf(prompt), promptId, now);
             sessions.save(session);
             recorded(session, prompt, promptId, now);
         });
@@ -123,10 +125,11 @@ public class PrimaryHooks {
         return awaiting.notesClaimedIn(id);
     }
 
-    public HookAnswer dialogAnswered(UUID id, List<AnsweredQuestion> answers) {
+    public HookAnswer dialogAnswered(UUID id, PromptId promptId, List<AnsweredQuestion> answers) {
         transaction.executeWithoutResult(_ -> {
             Instant now = clock.now();
-            sessions.save(registered(id, now));
+            PrimarySession session = registered(id, now);
+            sessions.save(answers.isEmpty() ? session : session.dialogAnswered(promptId, now));
             answers.forEach(answer -> captainMessages.recordDialogAnswer(id, answer, now));
         });
         return HookAnswer.PROCEED;
@@ -203,6 +206,10 @@ public class PrimaryHooks {
         return (prompt.mayBeTheCaptains() ? submitting.or(() -> recorded) : recorded.or(() -> submitting)).orElse(null);
     }
 
+    private TurnKind turnKindOf(Prompt prompt) {
+        return wakes.kindsOf(prompt.wakesNamed()).stream().map(WakeKind::turnKind).reduce(prompt.turnKind(), TurnKind::orTheMorePressing);
+    }
+
     private void recorded(PrimarySession session, Prompt prompt, PromptId promptId, Instant at) {
         if (prompt.text().isBlank()) {
             return;
@@ -238,7 +245,7 @@ public class PrimaryHooks {
         Standing standing = roles.role().standingOf(session.id());
         TurnEnd end = standing == Standing.PRIMARY ? endOf(session, reply) : TurnEnd.ENDS;
         sessions.save(end.holdsTheStop() ? session.stopHeld(end, reply, clock.now()) : session.turnEnded());
-        return new TurnStop(end, standing, session.isInATurnTheCaptainTyped(), session.answerEndedBy(reply));
+        return new TurnStop(end, standing, session.turnKind(), session.answerEndedBy(reply));
     }
 
     private TurnEnd endOf(PrimarySession session, Reply reply) {
@@ -248,7 +255,7 @@ public class PrimaryHooks {
 
     private boolean lacksItsHeadings(PrimarySession session, Reply reply) {
         return session.isInATurnTheCaptainTyped() && !reply.holdsARenderedHeading()
-                && captainMessages.sentIn(session.id()).lastTyped().map(NumberedAsks::in).filter(NumberedAsks::needHeadings).isPresent();
+                && captainMessages.sentIn(session.id()).lastTyped().filter(session::isInTheTurnThatTook).map(NumberedAsks::in).filter(NumberedAsks::needHeadings).isPresent();
     }
 
     private static Rule ruleHolding(TurnEnd end) {

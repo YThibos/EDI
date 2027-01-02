@@ -14,13 +14,13 @@ The two machines differ: the desktop speaks from its graphics card at normal pri
 
 The port and its adapter:
 
-- `Speech` in `application.port` is the seventh port: `speak(SpokenReply, Delivery)`, `stop()`, `state()`, which asks the program, `lastKnownState()`, which does not, and `switched()`, which never throw; a failure of speech only changes the state.
+- `Speech` in `application.port` is the seventh port: `speak(SpokenReply, Delivery)`, `stop()`, `state()`, which asks the program, `lastKnownState()`, which does not, `isReading()`, which asks whether a text is being read or waits for the program to load, and `switched()`, which never throw; a failure of speech only changes the state.
 - `adapter.speech.LocalSpeechProgram` implements it, owns `Program.SPEECH` and the choice of player, and is the one class that starts, ends and restarts the program; `SpeechConnection` carries its requests.
 - `SpeechState` holds a `SpeechCondition`, `OFF`, `STARTING`, `IDLE`, `SPEAKING`, `DROPPED` or `ERROR`, the time the core first saw it, and for a dropped text or an error the words that say why; the time stays while the condition and its words stay.
 
 The switch and the machine:
 
-- Speech is on only while `speech.enabled` is `true` in the home's `config/personal.yaml`, so it is off until something switches it on and an update changes nothing by itself; `PersonalConfiguration.speech` reads it, with the turns spoken ([speaking-finished-replies](speaking-finished-replies.md)) and the delivery, at every use.
+- Speech is on only while `speech.enabled` is `true` in the home's `config/personal.yaml`, so it is off until something switches it on and an update changes nothing by itself; `PersonalConfiguration.speech` reads it, with the kinds of reply read aloud ([speaking-finished-replies](speaking-finished-replies.md)) and the delivery, at every use.
 - The file is the switch's one source of truth: `edi speech on` and `off` post to `/api/speech`, where `ChangeSpeech` has `PersonalConfiguration.changeSpeech` write `speech.enabled` into the section where it stands, keeping the section's other keys and the rest of the file as written, though not the comments inside the section, and `edi speech show` reads the file and the state, so the command and the file never disagree and a hand edit counts as much as the command.
 - `LocalSpeechProgram.keepToTheSwitch` follows the switch when the core has started and every five seconds (`edi.speech.round`): it starts the program when speech is on, asks a running program for its state, and ends it when speech is off, and the core ends it when it stops.
 - `edi speech on` and `off` call `Speech.switched`, which forgets the failures counted so far and follows the switch at once, so `edi speech on` starts the program again even after speech gave up.
@@ -168,3 +168,4 @@ When a second engine or player joins, when the card's memory held by a long-runn
 - 29/12/2026: the captain's delivery, voice, speed, melody, pitch, effect strength and character, and the longest spoken length, joined the switch in `personal.yaml`, set through `edi speech set`, `/speech` and the console's Settings panel, and every speak request carries its delivery, so a change holds from the next reply without a restart (EDI-466).
 - 29/12/2026: the longest spoken length runs up to 10,000 characters, about ten minutes of speech, and the card's memory after such a text was measured (EDI-490).
 - 02/01/2027: the core follows a speech to its end every quarter of a second, so the terminal stops showing EDI speaking when the voice stops (EDI-527).
+- 02/01/2027: the port answers whether a reply is being read, so news never cuts it ([speaking-finished-replies](speaking-finished-replies.md), EDI-511).

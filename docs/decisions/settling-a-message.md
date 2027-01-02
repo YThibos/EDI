@@ -76,6 +76,8 @@ When the personal configuration cannot be read, the presence moves to present si
 | One that ran when the message arrived and that it joined | Afresh from the message as a typed turn, with no stop held and no answer kept |
 | A later one | Left as it is |
 
+A message that settles as a scheduled task's raises the turn it started or joined to a follow-up, and takes nothing else from it ([speaking-finished-replies](speaking-finished-replies.md)).
+
 ### The notes and the reading
 
 The notes a typed message draws ([sparks](sparks.md)) and the stop of a reading ([speaking-finished-replies](speaking-finished-replies.md)) are owed once the message settles (`captain_message.notes_owed`) and claimed once, by the first hook of the primary itself that can give them.
@@ -125,3 +127,4 @@ When Claude Code names a prompt's origin in the hook's payload, or writes the en
 
 - 31/12/2026: every message the captain typed listed as not typed, because its entry was looked for at its own hook only; it settles once the entry is written, and after five reviews found one more case each in what a late settling does to the presence, the cases were enumerated and one rule took the place of the exceptions; a run with a real session then showed that a message typed while a turn runs has no entry of its own, so its attachment is read too (EDI-538).
 - 02/01/2027: the visor looks for the entry of a message by itself, without settling it (EDI-562).
+- 02/01/2027: a message that settles as a scheduled task's raises the turn it started or joined to a follow-up, where it changed nothing in the turn before (EDI-511).

@@ -14,6 +14,7 @@ import io.github.ythibos.edi.domain.primary.PrimarySession;
 import io.github.ythibos.edi.domain.primary.PrimaryTurn;
 import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionProcess;
+import io.github.ythibos.edi.domain.primary.TurnKind;
 import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.worker.UsageLimit;
 
@@ -21,7 +22,7 @@ import io.github.ythibos.edi.domain.worker.UsageLimit;
 public class PrimarySessionStore {
 
     private static final String SELECT_SESSIONS = """
-            select session_id, started_at, claude_pid, claude_start_tick, claimed_at, turn_started_at, turn_prompt_id, turn_typed, stops_blocked, turn_answer,
+            select session_id, started_at, claude_pid, claude_start_tick, claimed_at, turn_started_at, turn_prompt_id, turn_kind, stops_blocked, turn_answer,
                    typed_at, notification, notified_at, limit_name, limit_resets_at, limit_reached_at, ended_at, sitrep_opened_at,
                    wait_asked_for_at
             from primary_session
@@ -39,14 +40,14 @@ public class PrimarySessionStore {
         UsageLimit limit = session.limit();
         store.sql("""
                         insert into primary_session (session_id, started_at, claude_pid, claude_start_tick, claimed_at, turn_started_at,
-                                                     turn_prompt_id, turn_typed, stops_blocked, turn_answer, typed_at, notification, notified_at,
+                                                     turn_prompt_id, turn_kind, stops_blocked, turn_answer, typed_at, notification, notified_at,
                                                      limit_name, limit_resets_at, limit_reached_at, ended_at, sitrep_opened_at, wait_asked_for_at)
-                        values (:session, :started, :pid, :startTick, :claimed, :turnStarted, :turnPromptId, :turnTyped, :stopsBlocked, :turnAnswer, :typed,
+                        values (:session, :started, :pid, :startTick, :claimed, :turnStarted, :turnPromptId, :turnKind, :stopsBlocked, :turnAnswer, :typed,
                                 :notification, :notified, :limitName, :limitResets, :limitReached, :ended, :sitrepOpened, :waitAskedFor)
                         on conflict (session_id) do update set
                             claude_pid = excluded.claude_pid, claude_start_tick = excluded.claude_start_tick,
                             claimed_at = excluded.claimed_at, turn_started_at = excluded.turn_started_at,
-                            turn_prompt_id = excluded.turn_prompt_id, turn_typed = excluded.turn_typed,
+                            turn_prompt_id = excluded.turn_prompt_id, turn_kind = excluded.turn_kind,
                             stops_blocked = excluded.stops_blocked, turn_answer = excluded.turn_answer, typed_at = excluded.typed_at,
                             notification = excluded.notification,
                             notified_at = excluded.notified_at, limit_name = excluded.limit_name, limit_resets_at = excluded.limit_resets_at,
@@ -59,7 +60,7 @@ public class PrimarySessionStore {
                 .param("claimed", Columns.text(session.claimedAt()))
                 .param("turnStarted", turn == null ? null : Columns.text(turn.startedAt()))
                 .param("turnPromptId", turn == null ? null : turn.promptId().value())
-                .param("turnTyped", turn != null && turn.typedByTheCaptain())
+                .param("turnKind", turn == null ? null : turn.kind().word())
                 .param("stopsBlocked", turn == null ? null : turn.stopsBlocked())
                 .param("turnAnswer", turn == null || turn.answer() == null ? null : turn.answer().text())
                 .param("typed", Columns.text(session.typedAt()))
@@ -122,7 +123,7 @@ public class PrimarySessionStore {
         if (started == null) {
             return null;
         }
-        return new PrimaryTurn(new PromptId(row.getString("turn_prompt_id")), Columns.instant(started), row.getBoolean("turn_typed"),
+        return new PrimaryTurn(new PromptId(row.getString("turn_prompt_id")), Columns.instant(started), TurnKind.called(row.getString("turn_kind")).orElseThrow(),
                 row.getInt("stops_blocked"), answer(row));
     }
 

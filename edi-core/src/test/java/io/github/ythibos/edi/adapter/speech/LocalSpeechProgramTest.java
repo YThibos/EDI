@@ -142,6 +142,31 @@ class LocalSpeechProgramTest {
     }
 
     @Test
+    void isReadingWhileTheProgramSpeaksAndNotOnceItIsIdle() throws IOException, InterruptedException {
+        speech = speechRunning(LISTENS_UNTIL_THE_CORE_LETS_GO);
+        switchSpeech(true);
+        speech.keepToTheSwitch();
+        try (StandInSocket _ = StandInSocket.answering(home.speechSocket(), SPEAKING)) {
+            assertThat(speech.isReading()).isTrue();
+        }
+        try (StandInSocket _ = StandInSocket.answering(home.speechSocket(), "{\"state\":\"idle\",\"words\":\"\",\"spoken\":1}")) {
+            assertThat(speech.isReading()).isFalse();
+        }
+    }
+
+    @Test
+    void isReadingWhileATextWaitsForTheProgramToLoadAndNotOnceItWaitedTooLong() throws IOException {
+        Files.writeString(root.resolve("config/machine.yaml"), "speech:\n  staleAfter: PT20S\n");
+        speakWhileTheProgramLoads();
+        boolean whileItWaits = speech.isReading();
+
+        clock.advance(Duration.ofSeconds(21));
+
+        assertThat(whileItWaits).isTrue();
+        assertThat(speech.isReading()).isFalse();
+    }
+
+    @Test
     void reportsATextDroppedForComingTooLateInTheProgramsWords() throws IOException, InterruptedException {
         speech = speechRunning(LISTENS_UNTIL_THE_CORE_LETS_GO);
         switchSpeech(true);

@@ -203,6 +203,11 @@ class HookControllerTest {
         }
 
         @Override
+        public boolean isReading() {
+            return false;
+        }
+
+        @Override
         public SpeechState state() {
             return SpeechState.off(TestHome.START);
         }

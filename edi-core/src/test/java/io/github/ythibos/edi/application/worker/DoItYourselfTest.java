@@ -309,7 +309,7 @@ class DoItYourselfTest {
         ToolCall doorEdit = new ToolCall("Edit", null, door.copy().resolve("door.txt").toString(), door.copy());
         itsProjectDeliversDraftsForReviewFromNowOn();
 
-        home.primaryHooks().dialogAnswered(session.id(), List.of(new AnsweredQuestion("Drop the door?", "drop fit-door", "")));
+        home.primaryHooks().dialogAnswered(session.id(), PromptId.UNNAMED, List.of(new AnsweredQuestion("Drop the door?", "drop fit-door", "")));
         home.dropTask().drop(TaskReference.parse(DOOR.value()), false, session, Actor.PRIMARY);
 
         assertThat(guarded(doorEdit, session).reason()).startsWith(REFUSED + "the isolated copy of fit-door" + RULE);
@@ -327,7 +327,7 @@ class DoItYourselfTest {
     @Test
     void takesTheCaptainsChoiceOfADialogOptionThatOpensWithTheActAndNamesTheTask() {
         CallingSession session = primarySessionIn("What now?");
-        home.primaryHooks().dialogAnswered(session.id(), List.of(new AnsweredQuestion("Who fits the lamp?", "do-it-yourself fit-lamp", "")));
+        home.primaryHooks().dialogAnswered(session.id(), PromptId.UNNAMED, List.of(new AnsweredQuestion("Who fits the lamp?", "do-it-yourself fit-lamp", "")));
 
         TakenTask taken = taken(session, LAMP);
 
