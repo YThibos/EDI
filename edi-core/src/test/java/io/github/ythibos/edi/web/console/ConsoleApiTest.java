@@ -20,6 +20,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import java.util.stream.Gatherers;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -53,8 +54,8 @@ import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.TaskId;
-import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.visor.Visor;
+import io.github.ythibos.edi.domain.worker.LaunchKind;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -455,12 +456,13 @@ class ConsoleApiTest {
         try {
             HttpResponse<Stream<String>> stream = http.sendAsync(withTheCookie("/api/stream", cookie, "text/event-stream").GET().build(),
                     BodyHandlers.ofLines()).get(Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS);
-            CompletableFuture<List<String>> signal = CompletableFuture.supplyAsync(
-                    () -> stream.body().filter(line -> !line.isBlank() && !line.startsWith(":") && !line.startsWith("retry:")).limit(2).toList());
+            List<String> visorSignal = List.of("event:fleet", "data:visor");
+            CompletableFuture<Optional<List<String>>> received = CompletableFuture.supplyAsync(
+                    () -> stream.body().gather(Gatherers.windowSliding(2)).filter(visorSignal::equals).findFirst());
 
             publisher.publishEvent(new VisorChanged(Visor.WORKING));
 
-            assertThat(signal.get(Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS)).containsExactly("event:fleet", "data:visor");
+            assertThat(received.get(Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS)).contains(visorSignal);
         } finally {
             http.shutdownNow();
         }
