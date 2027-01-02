@@ -1,5 +1,8 @@
 package io.github.ythibos.edi.domain.delivery;
 
+import java.util.ArrayList;
+import java.util.List;
+
 final class CodeSpans {
 
     private static final char BACKTICK = '`';
@@ -17,6 +20,21 @@ final class CodeSpans {
 
     static String removedFrom(String text) {
         return replacedIn(text, " ");
+    }
+
+    static List<String> contentsIn(String text) {
+        List<String> contents = new ArrayList<>();
+        int opening = text.indexOf(BACKTICK);
+        while (opening != NONE) {
+            int ticks = runOfBackticksAt(text, opening);
+            int closing = closingRunOf(text, opening + ticks, ticks);
+            if (closing == NONE) {
+                break;
+            }
+            contents.add(text.substring(opening + ticks, closing).strip());
+            opening = text.indexOf(BACKTICK, closing + ticks);
+        }
+        return contents;
     }
 
     static String replacedIn(String text, String replacement) {

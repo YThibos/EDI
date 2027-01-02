@@ -14,7 +14,11 @@ public final class StepExamples {
                     Word (server): Make the folder for the tide files on the test server and name it in the application's settings.
                        - Where: the data disk of the test server
                        - Undo: remove the folder and its line in the settings""",
-            "Check: `edi health` -> it names the worker user and a running service");
+            "Check: `edi health` -> it names the worker user and a running service",
+            """
+                    Word (another team): Ask the harbour team to accept the tide table's request. Met once: `merged https://forge.example.org/harbour/tides/pull/12`.
+                       - Where: the harbour team's tide project
+                       - Undo: ask them to revert the request""");
 
     private static final Map<String, String> REFUSED = refused();
 

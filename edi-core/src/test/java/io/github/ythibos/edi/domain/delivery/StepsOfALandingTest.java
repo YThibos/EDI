@@ -74,7 +74,7 @@ class StepsOfALandingTest {
 
         assertThat(lamp.stepsOfTheCaptain()).extracting(StepAfterLanding::number).containsExactly(2);
         assertThat(lamp.open()).extracting(StepAfterLanding::number).containsExactly(2);
-        assertThat(lamp.stepsTickedOnACheck()).containsExactly(new CheckedStep(lamp.steps().getFirst(), passed));
+        assertThat(lamp.stepsTickedOnEvidence()).containsExactly(new CheckedStep(lamp.steps().getFirst(), passed));
     }
 
     @Test
@@ -84,7 +84,7 @@ class StepsOfALandingTest {
         StepsOfALanding lamp = lampAfter(new StepAfterLandingChecked(LAMP, 1, failed), new StepAfterLandingNotChecked(LAMP, 2, "The server is closed.", AT));
 
         assertThat(lamp.open()).extracting(lamp::standingOf).containsExactly(new FailedItsCheck(failed), new NotChecked("The server is closed.", AT));
-        assertThat(lamp.stepsTickedOnACheck()).isEmpty();
+        assertThat(lamp.stepsTickedOnEvidence()).isEmpty();
     }
 
     @Test
@@ -95,7 +95,7 @@ class StepsOfALandingTest {
 
         assertThat(lamp.open()).extracting(StepAfterLanding::number).containsExactly(1, 2);
         assertThat(lamp.standingOf(lamp.steps().getFirst())).isEqualTo(new PutBack(passed));
-        assertThat(lamp.stepsTickedOnACheck()).isEmpty();
+        assertThat(lamp.stepsTickedOnEvidence()).isEmpty();
     }
 
     @Test

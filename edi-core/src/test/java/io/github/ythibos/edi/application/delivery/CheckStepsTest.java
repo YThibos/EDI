@@ -145,7 +145,7 @@ class CheckStepsTest {
         home.tickACall().tick(SECOND, Actor.CAPTAIN, "");
 
         assertThatThrownBy(() -> home.checkSteps().putBack(FIRST, Actor.CAPTAIN)).isInstanceOf(Refusal.class)
-                .hasMessage("step:fit-lamp:1 was not ticked on a check, so there is nothing to put back.");
+                .hasMessage("step:fit-lamp:1 was not ticked on a check or a fact, so there is nothing to put back.");
         assertThatThrownBy(() -> home.checkSteps().putBack(SECOND, Actor.CAPTAIN)).isInstanceOf(Refusal.class);
         assertThatThrownBy(() -> home.checkSteps().putBack(new CallKey.OfAStep(LAMP, 9), Actor.CAPTAIN))
                 .isInstanceOfSatisfying(Refusal.class, refusal -> assertThat(refusal.rule()).isEqualTo(Rule.STEPS_AFTER_LANDING))
