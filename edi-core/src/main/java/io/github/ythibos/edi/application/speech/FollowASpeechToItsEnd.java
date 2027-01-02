@@ -39,16 +39,16 @@ public class FollowASpeechToItsEnd implements AutoCloseable {
         looks.shutdownNow();
     }
 
-    private void look() {
-        if (speech.state().condition() == SpeechCondition.SPEAKING) {
-            lookAgainSoon();
-        }
-    }
-
     private synchronized void lookAgainSoon() {
         nextLook.cancel(false);
         if (!looks.isShutdown()) {
             nextLook = looks.schedule(this::look, BETWEEN_TWO_LOOKS.toMillis(), TimeUnit.MILLISECONDS);
+        }
+    }
+
+    private void look() {
+        if (speech.state().condition() == SpeechCondition.SPEAKING) {
+            lookAgainSoon();
         }
     }
 }

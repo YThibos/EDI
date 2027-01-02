@@ -12,13 +12,14 @@ Feature: The face behind the terminal shows EDI speaking
     Then the face shows that all is quiet
 
   Scenario: The face speaks again for a second reply
-    Given EDI starts to read a reply aloud
-    And the reply has been read to its end
+    Given EDI is reading a reply aloud
+    When the reply has been read to its end
+    Then the face shows that all is quiet
     When EDI starts to read a reply aloud
     Then the face shows EDI speaking
 
   Scenario: The face stops speaking when the reading breaks off
-    Given EDI starts to read a reply aloud
+    Given EDI is reading a reply aloud
     When the reading breaks off
     Then the face shows that all is quiet
 
@@ -32,9 +33,9 @@ Feature: The face behind the terminal shows EDI speaking
 
   Scenario: A question asked while a reply is read aloud is shown once the reading ends
     Given the task "fit-lamp"
-    And EDI starts to read a reply aloud
+    And EDI is reading a reply aloud
     When EDI asks "Which lamp?" about "fit-lamp"
-    Then the face shows EDI speaking
+    Then the face still shows EDI speaking
     When the reply has been read to its end
     Then the face shows that a question waits
 
@@ -46,6 +47,6 @@ Feature: The face behind the terminal shows EDI speaking
     Then the face shows that a question waits
 
   Scenario: The face falls quiet when EDI stops in the middle of a reply
-    Given EDI starts to read a reply aloud
+    Given EDI is reading a reply aloud
     When EDI stops
     Then the face shows that all is quiet
