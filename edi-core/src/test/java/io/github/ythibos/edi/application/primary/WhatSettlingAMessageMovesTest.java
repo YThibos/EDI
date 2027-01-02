@@ -156,7 +156,7 @@ class WhatSettlingAMessageMovesTest {
     @Test
     void keepsTheStopsHeldAndTheAnswerOfTheTurnTheMessageItselfStarted() {
         typedBeforeItsEntryIsWritten(FIRST, TURN);
-        home.primarySessionStore().save(session(FIRST).stopHeld(TurnEnd.STARTS_THE_WAIT, new Reply("The lamp burns.")));
+        home.primarySessionStore().save(session(FIRST).stopHeld(TurnEnd.STARTS_THE_WAIT, new Reply("The lamp burns."), home.clock().now()));
 
         settled(FIRST);
 

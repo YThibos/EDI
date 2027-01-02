@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.application.wake;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,6 +35,10 @@ public class WakeStreams {
 
     public Optional<WakeStream> liveOf(UUID session) {
         return streams.open().stream().filter(stream -> isLiveFor(stream, session)).findFirst();
+    }
+
+    public Optional<Instant> lastStartedIn(UUID session) {
+        return streams.lastStartedIn(session);
     }
 
     boolean isOpen(WakeStream stream) {

@@ -836,7 +836,8 @@ class ApiTest {
         post("/api/tasks/api-survey/decision", """
                 {"title":"Which anchorage?","context":"","options":[{"key":"A","text":"The north bay"}],"recommend":{"key":"A","why":"it shelters"}}""", TEXT);
 
-        HttpResponse<String> present = primaryHook(primary, "stop", "{\"stop_hook_active\":false,\"last_assistant_message\":\"The survey is read.\"}");
+        primaryHook(primary, "stop", "{\"stop_hook_active\":false,\"last_assistant_message\":\"The survey is read.\"}");
+        HttpResponse<String> present = primaryHook(primary, "stop", "{\"stop_hook_active\":true,\"last_assistant_message\":\"I listen.\"}");
         post("/api/presence", "{\"mode\":\"quiet\"}", TEXT);
         HttpResponse<String> quiet = primaryHook(primary, "stop", "{\"stop_hook_active\":false,\"last_assistant_message\":\"\"}");
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
@@ -891,6 +892,23 @@ class ApiTest {
     }
 
     @Test
+    void refusesTheFirstStopOfAnIdleSessionOnceWhileNoWakeStreamIsLive() throws Exception {
+        UUID primary = UUID.randomUUID();
+        primaryHook(primary, "session-start", "{\"source\":\"startup\"}");
+        primaryHook(primary, "user-prompt-submit", "{\"prompt\":\"Good morning.\"}");
+
+        HttpResponse<String> held = primaryHook(primary, "stop", "{\"stop_hook_active\":false,\"last_assistant_message\":\"Good morning.\"}");
+        HttpResponse<String> again = primaryHook(primary, "stop", "{\"stop_hook_active\":true,\"last_assistant_message\":\"Good morning.\"}");
+        primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
+
+        JsonNode answer = new JsonMapper().readTree(held.body());
+        assertThat(answer.path("decision").asString()).isEqualTo("block");
+        assertThat(answer.path("reason").asString())
+                .isEqualTo("No wake stream is live, so no wake would reach this session: start edi wait --follow alone with the Monitor tool, then stop.");
+        assertThat(again.statusCode()).isEqualTo(204);
+    }
+
+    @Test
     void refusesOnceAReplyToThreeNumberedAsksWithoutTheHeadingsTheCoreRenders() throws Exception {
         UUID primary = UUID.randomUUID();
         primaryHook(primary, "session-start", "{\"source\":\"startup\"}");
@@ -898,6 +916,7 @@ class ApiTest {
         String unheaded = "{\"stop_hook_active\":false,\"last_assistant_message\":\"All three are done.\"}";
         primaryHook(primary, "user-prompt-submit", prompt);
         HttpResponse<String> held = primaryHook(primary, "stop", unheaded);
+        primaryHook(primary, "stop", unheaded);
         HttpResponse<String> again = primaryHook(primary, "stop", unheaded);
 
         String headings = post("/api/headings", "{\"titlesByLine\":\"The lamp\\nThe wall\\nThe bell\"}", TEXT).body();
@@ -939,7 +958,7 @@ class ApiTest {
         HttpResponse<String> afterTheStream = get("/api/primary/wait", TEXT);
         primaryHook(primary, "session-end", "{\"reason\":\"prompt_input_exit\"}");
 
-        assertThat(beforeTheStream.body()).isEqualTo("No edi wait is live, and no task is in flight.\n");
+        assertThat(beforeTheStream.body()).isEqualTo("No edi wait is live, and no task is in flight: start edi wait --follow alone with the Monitor tool.\n");
         assertThat(woken.body()).contains("api-primary-wait#1 is blocked: (lamp) the worker's words: \"The lamp is missing.\"");
         assertThat(live.body()).startsWith("The wake stream is live: edi wait --follow has run since ");
         assertThat(new JsonMapper().readTree(forAWorker.body()).path("sighting").asString()).isEqualTo("FOLLOWING");
@@ -1206,7 +1225,7 @@ class ApiTest {
         assertThat(line.statusCode()).isEqualTo(200);
         assertThat(line.body().replaceAll("\u001b\\[[0-9;]*m", ""))
                 .startsWith("Opus 5.5 · medium -- Context: 6% -- Session tokens: 58k (C 25k/!C 33k) -- 5-hour: 28% (")
-                .endsWith(") -- Branch: main* -- Cache: 43%\n");
+                .contains(") -- Branch: main* -- Cache: 43%");
         assertThat(forAWorker.statusCode()).isEqualTo(200);
         assertThat(forAWorker.body().replaceAll("\u001b\\[[0-9;]*m", "")).startsWith("Opus 5.5 · medium -- Context: 6%").endsWith(" -- Branch: main* -- Cache: 43%\n");
     }

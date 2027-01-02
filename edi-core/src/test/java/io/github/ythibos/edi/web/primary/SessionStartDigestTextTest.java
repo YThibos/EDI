@@ -146,6 +146,21 @@ class SessionStartDigestTextTest {
         assertThat(digest).startsWith("EDI session-start digest\n" + confirmationOfTheAnchorIn(home) + "\nThis session is standby");
     }
 
+    @Test
+    void asksForTheWakeStreamWithNothingInFlightExceptInAStandbySession() throws IOException {
+        TestHome home = preparedHome();
+        UUID primary = UUID.randomUUID();
+        UUID standby = UUID.randomUUID();
+        home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
+        home.primaryHooks().sessionStarted(standby, null, SessionSource.LAUNCH);
+
+        String forThePrimary = PresenterFixtures.sessionStartDigestText().text(home.sessionStartDigest().digestFor(primary, home.home().root()));
+        String forTheStandby = PresenterFixtures.sessionStartDigestText().text(home.sessionStartDigest().digestFor(standby, home.home().root()));
+
+        assertThat(forThePrimary).endsWith("\nKeep one wake stream from this session's first turn on: edi wait --follow alone with the Monitor tool.\n");
+        assertThat(forTheStandby).doesNotContain("edi wait --follow");
+    }
+
     private static String confirmationOfTheAnchorIn(TestHome home) {
         return confirmationReading(home.home().root().resolve(".claude/output-styles/edi-primary.md"));
     }

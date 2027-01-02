@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +22,8 @@ import io.github.ythibos.edi.testing.InstalledPrograms;
 @Tag("adapter")
 class TmuxSessionsTest {
 
+    private static final String BELOW_THE_PANE = "below-the-pane.pid";
+
     @TempDir
     private Path directory;
 
@@ -35,7 +38,7 @@ class TmuxSessionsTest {
         sessions = new TmuxSessions(Map.of("TMUX", socket + ",1,0"));
         started = true;
         tmux("new-session", "-d", "-s", "scratch", "sleep", "600");
-        tmux("new-session", "-d", "-s", "edi-261118-0900", "sh", "-c", "sleep 600 & tmux wait-for -S started; wait");
+        tmux("new-session", "-d", "-s", "edi-261118-0900", "sh", "-c", "sleep 600 & echo $! > " + directory.resolve(BELOW_THE_PANE) + "; tmux wait-for -S started; wait");
         tmux("wait-for", "started");
     }
 
@@ -49,10 +52,10 @@ class TmuxSessionsTest {
     @Test
     void findsTheSessionWhosePaneHoldsTheProcessOrOneOfItsAncestors() throws Exception {
         long pane = Long.parseLong(tmux("display-message", "-p", "-t", "edi-261118-0900", "#{pane_pid}"));
+        long belowThePane = Long.parseLong(Files.readString(directory.resolve(BELOW_THE_PANE)).strip());
 
         assertThat(sessions.holding(pane)).contains("edi-261118-0900");
-        assertThat(ProcessHandle.of(pane).orElseThrow().children()).isNotEmpty()
-                .allSatisfy(child -> assertThat(sessions.holding(child.pid())).contains("edi-261118-0900"));
+        assertThat(sessions.holding(belowThePane)).contains("edi-261118-0900");
     }
 
     @Test

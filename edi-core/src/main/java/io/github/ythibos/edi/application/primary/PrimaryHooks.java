@@ -237,13 +237,13 @@ public class PrimaryHooks {
     private TurnStop answeredStop(PrimarySession session, Reply reply) {
         Standing standing = roles.role().standingOf(session.id());
         TurnEnd end = standing == Standing.PRIMARY ? endOf(session, reply) : TurnEnd.ENDS;
-        sessions.save(end.holdsTheStop() ? session.stopHeld(end, reply) : session.turnEnded());
+        sessions.save(end.holdsTheStop() ? session.stopHeld(end, reply, clock.now()) : session.turnEnded());
         return new TurnStop(end, standing, session.isInATurnTheCaptainTyped(), session.answerEndedBy(reply));
     }
 
     private TurnEnd endOf(PrimarySession session, Reply reply) {
         return TurnEnd.of(session.turn(), new TurnCircumstances(!tasks.inState(TaskState.IN_FLIGHT).isEmpty(), streams.liveOf(session.id()).isPresent(),
-                !undeliveredAnswers.waiting().isEmpty(), lacksItsHeadings(session, reply)));
+                session.wasAskedForAWaitSince(streams.lastStartedIn(session.id())), !undeliveredAnswers.waiting().isEmpty(), lacksItsHeadings(session, reply)));
     }
 
     private boolean lacksItsHeadings(PrimarySession session, Reply reply) {
@@ -252,7 +252,11 @@ public class PrimaryHooks {
     }
 
     private static Rule ruleHolding(TurnEnd end) {
-        return end == TurnEnd.LAYS_OUT_THE_REPLY ? Rule.REPLY_WITHOUT_HEADINGS : Rule.TURN_END_WITH_WORK_PENDING;
+        return switch (end) {
+            case LAYS_OUT_THE_REPLY -> Rule.REPLY_WITHOUT_HEADINGS;
+            case LISTENS_WHILE_IDLE -> Rule.ONE_WAKE_STREAM;
+            case CARRIES_THE_ANSWERS, STARTS_THE_WAIT, ENDS -> Rule.TURN_END_WITH_WORK_PENDING;
+        };
     }
 
     private boolean outlivesTheEndOf(Long claudePid, PrimarySession session) {

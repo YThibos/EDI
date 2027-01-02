@@ -6,6 +6,7 @@ import { Levels, PersonalityShown, personalityChange } from './personality';
 import { AnswerToAnAsk, CheckedStep, GivenAnswer, PresenceChoice, Sitrep } from './sitrep';
 import { SpeechSettingsShown } from './speech';
 import { AnsweredRounds, TaskDetail, TaskPageName, WorkerDetail } from './task-detail';
+import { Bridge } from '../bridge/bridge';
 import { Fleet } from '../fleet/fleet';
 import { WorkedWeek } from '../week/worked-week';
 
@@ -29,6 +30,10 @@ export class ConsoleApi {
 
   fleet(): Observable<Fleet> {
     return this.http.get<Fleet>('/api/fleet', { headers: { Accept: 'application/json' } });
+  }
+
+  bridge(): Observable<Bridge> {
+    return this.http.get<Bridge>('/api/bridge', { headers: { Accept: 'application/json' } });
   }
 
   week(from: string | null): Observable<WorkedWeek> {

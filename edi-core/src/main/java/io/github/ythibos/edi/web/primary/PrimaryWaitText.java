@@ -26,9 +26,8 @@ class PrimaryWaitText implements TextPresenter<PrimaryWait> {
         return switch (wait.sighting()) {
             case FOLLOWING -> "The wake stream is live: edi wait --follow has run since " + moments.minute(wait.since()) + ".\n";
             case WAITING_ONCE -> "edi wait is live since " + moments.minute(wait.since()) + " and ends at the next wake.\n";
-            case MISSING -> wait.needsAWait()
-                    ? "No edi wait is live" + whileInFlight(wait) + ": start edi wait --follow alone with the Monitor tool.\n"
-                    : "No edi wait is live, and no task is in flight.\n";
+            case MISSING -> "No edi wait is live" + (wait.needsAWait() ? whileInFlight(wait) : ", and no task is in flight")
+                    + ": start edi wait --follow alone with the Monitor tool.\n";
             case NO_PRIMARY -> "No edi wait is live" + whileInFlight(wait) + ": no session holds the primary role.\n";
         };
     }

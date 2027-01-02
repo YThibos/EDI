@@ -18,6 +18,7 @@
       <a class="sr-view" routerLink="/landed" routerLinkActive="sr-view--on">
         Landed@if (landed() > 0) {<span class="sr-view__count sr-view__count--calm">{{ landed() }}</span>}
       </a>
+      <a class="sr-view" routerLink="/bridge">Bridge</a>
     </nav>
     @if (mode(); as mode) {
       <span class="sr-presence">

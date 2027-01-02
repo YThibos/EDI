@@ -39,6 +39,7 @@ import io.github.ythibos.edi.domain.worker.UsageLimit;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.Cards;
 import io.github.ythibos.edi.testing.Intakes;
+import io.github.ythibos.edi.testing.PromptShapes;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.TestProcesses;
 import io.github.ythibos.edi.testing.WorkerFixtures;
@@ -219,6 +220,73 @@ class PrimaryHooksTest {
     }
 
     @Test
+    void holdsTheFirstStopOfAnIdleSessionOnceForItsMissingWakeStream() {
+        UUID primary = primaryPromptedWith("Good morning.");
+
+        TurnEnd held = home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end();
+        TurnEnd again = home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end();
+        home.clock().advance(Duration.ofMinutes(10));
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "And the bell?", null);
+        TurnEnd nextTurn = home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end();
+
+        assertThat(held).isEqualTo(TurnEnd.LISTENS_WHILE_IDLE);
+        assertThat(held.instruction()).contains("Monitor tool", "edi wait --follow");
+        assertThat(List.of(again, nextTurn)).containsOnly(TurnEnd.ENDS);
+        assertThat(home.ruleReport().since(TestHome.START).fired()).extracting(fired -> fired.rule()).containsExactly("wake.one-wake-stream");
+    }
+
+    @Test
+    void letsAnIdleSessionStopWhileItsWakeStreamIsLiveAndHoldsItOnceWhenTheStreamHasEnded() {
+        UUID primary = primaryPromptedWith("Good morning.");
+        TurnEnd beforeAnyStream = home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end();
+        home.clock().advance(Duration.ofSeconds(5));
+        UUID stream = UUID.randomUUID();
+        home.waitForWakes().heard(primary, new StreamPoll(stream, home.processes().ownId(), true, List.of(), false));
+
+        TurnEnd listening = home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end();
+        home.waitForWakes().heard(primary, new StreamPoll(stream, home.processes().ownId(), true, List.of(), true));
+        home.clock().advance(Duration.ofMinutes(30));
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, PromptShapes.MONITOR_STREAM_ENDED, null);
+        TurnEnd afterItEnded = home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end();
+        TurnEnd again = home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end();
+
+        assertThat(List.of(beforeAnyStream, listening, afterItEnded, again))
+                .containsExactly(TurnEnd.LISTENS_WHILE_IDLE, TurnEnd.ENDS, TurnEnd.LISTENS_WHILE_IDLE, TurnEnd.ENDS);
+    }
+
+    @Test
+    void holdsAnIdleSessionsStopAgainOnceTheSessionEndedAndWasResumed() {
+        UUID primary = primaryPromptedWith("Good morning.");
+        home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED);
+        home.primaryHooks().sessionEnded(primary, null);
+        home.primaryHooks().sessionStarted(primary, null, SessionSource.RESTART);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "Where were we?", null);
+
+        assertThat(home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end()).isEqualTo(TurnEnd.LISTENS_WHILE_IDLE);
+    }
+
+    @Test
+    void holdsForTheMissingWakeStreamAfterTheReplyGotItsHeadings() {
+        UUID primary = UUID.randomUUID();
+        home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, THREE_NUMBERED_ASKS, null);
+
+        assertThat(home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end()).isEqualTo(TurnEnd.LAYS_OUT_THE_REPLY);
+        assertThat(home.primaryHooks().stopping(primary, PromptId.UNNAMED, HEADED).end()).isEqualTo(TurnEnd.LISTENS_WHILE_IDLE);
+        assertThat(home.primaryHooks().stopping(primary, PromptId.UNNAMED, HEADED).end()).isEqualTo(TurnEnd.ENDS);
+    }
+
+    @Test
+    void neverHoldsTheStopOfAnIdleStandbySession() {
+        primaryPromptedWith("Good morning.");
+        UUID standby = UUID.randomUUID();
+        home.primaryHooks().sessionStarted(standby, null, SessionSource.LAUNCH);
+        home.primaryHooks().promptSubmitted(standby, null, PromptId.UNNAMED, "<task-notification>done</task-notification>", null);
+
+        assertThat(home.primaryHooks().stopping(standby, PromptId.UNNAMED, UNHEADED).end()).isEqualTo(TurnEnd.ENDS);
+    }
+
+    @Test
     void tellsTheNextSessionThatThePreviousPrimaryStoppedOnItsUsageLimit() throws IOException {
         Instant reset = home.clock().now().plus(Duration.ofHours(2));
         home.runtime().transcriptEndsOn(new LimitStop(home.clock().now(), new UsageLimit("session limit", reset)));
@@ -257,13 +325,14 @@ class PrimaryHooksTest {
         UUID primary = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
         home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "How does the lamp work?", null);
+        home.listenForWakesIn(primary);
 
         assertThat(home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end()).isEqualTo(TurnEnd.ENDS);
     }
 
     @Test
     void holdsAReplyWithoutHeadingsToThreeNumberedAsksOnceInItsTurn() {
-        UUID primary = primaryPromptedWith(THREE_NUMBERED_ASKS);
+        UUID primary = listeningPrimaryPromptedWith(THREE_NUMBERED_ASKS);
 
         TurnEnd held = home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end();
 
@@ -275,12 +344,12 @@ class PrimaryHooksTest {
 
     @Test
     void endsATurnWhoseReplyToThreeNumberedAsksHoldsARenderedHeading() {
-        assertThat(home.primaryHooks().stopping(primaryPromptedWith(THREE_NUMBERED_ASKS), PromptId.UNNAMED, HEADED).end()).isEqualTo(TurnEnd.ENDS);
+        assertThat(home.primaryHooks().stopping(listeningPrimaryPromptedWith(THREE_NUMBERED_ASKS), PromptId.UNNAMED, HEADED).end()).isEqualTo(TurnEnd.ENDS);
     }
 
     @Test
     void asksForNoHeadingsInTheTurnOfAWakeThatFollowsNumberedAsks() {
-        UUID primary = primaryPromptedWith(THREE_NUMBERED_ASKS);
+        UUID primary = listeningPrimaryPromptedWith(THREE_NUMBERED_ASKS);
         home.primaryHooks().stopping(primary, PromptId.UNNAMED, HEADED);
         home.clock().advance(Duration.ofMinutes(1));
         home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "<task-notification>fit-lamp#1 is done</task-notification>", null);
@@ -290,12 +359,18 @@ class PrimaryHooksTest {
 
     @Test
     void readsOnlyTheCaptainsLastMessageForNumberedAsks() {
-        UUID primary = primaryPromptedWith(THREE_NUMBERED_ASKS);
+        UUID primary = listeningPrimaryPromptedWith(THREE_NUMBERED_ASKS);
         home.primaryHooks().stopping(primary, PromptId.UNNAMED, HEADED);
         home.clock().advance(Duration.ofMinutes(1));
         home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "And the horn?", null);
 
         assertThat(home.primaryHooks().stopping(primary, PromptId.UNNAMED, UNHEADED).end()).isEqualTo(TurnEnd.ENDS);
+    }
+
+    private UUID listeningPrimaryPromptedWith(String message) {
+        UUID primary = primaryPromptedWith(message);
+        home.listenForWakesIn(primary);
+        return primary;
     }
 
     private UUID primaryPromptedWith(String message) {

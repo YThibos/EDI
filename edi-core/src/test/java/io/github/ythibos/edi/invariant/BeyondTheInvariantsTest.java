@@ -55,7 +55,6 @@ import io.github.ythibos.edi.application.migration.MigrationPlan;
 import io.github.ythibos.edi.application.migration.MigrationReport;
 import io.github.ythibos.edi.application.migration.SetAsideSection;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Launch;
-import io.github.ythibos.edi.application.wake.StreamPoll;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.branch.BranchName;
@@ -340,7 +339,7 @@ class BeyondTheInvariantsTest {
         Presence afterTheThreshold = followedAfter(home, Duration.ofMinutes(1));
         home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "<task-notification><status>completed</status></task-notification>", null);
         home.raiseDecision().raise(TaskReference.parse("fit-lamp"), Cards.card("Which lamp?"), Actor.PRIMARY);
-        home.waitForWakes().heard(session, new StreamPoll(UUID.randomUUID(), home.processes().ownId(), true, List.of(), false));
+        home.listenForWakesIn(session);
         TurnEnd quietStop = home.primaryHooks().stopping(session, PromptId.UNNAMED, new Reply("The lamp burns.")).end();
         home.eventFollowers().followTheLog();
         home.eventFollowers().followTheLog();
