@@ -58,8 +58,8 @@ The captain reads the sitrep to see what waits on them and what is underway, so 
 - PNG fallbacks exported by hand and committed - they drift from the drawing at its first change.
 - A transparent icon without the tile - the ion-blue glow fades on a light browser tab.
 - A second, simpler drawing for 16 pixels - two drawings to keep alike, when the faint detail already merges at that size.
-- The header's second row only from about 870 to 1000 CSS pixels, where the Bridge link itself causes the sideways scroll - the page would still scroll sideways from 561 to about 870; the captain gave no reason of their own.
-- No second row for the Bridge link, the header's rows left as they were - the sitrep page would scroll sideways from 561 to about 965 CSS pixels; the captain gave no reason of their own.
+- The header's second row only from 870 to 1000 CSS pixels, where the Bridge link itself causes the sideways scroll - the page would still scroll sideways from 561 to 870; the captain gave no reason of their own.
+- No second row for the Bridge link, the header's rows left as they were - the sitrep page would scroll sideways from 561 to 961 CSS pixels; the captain gave no reason of their own.
 
 ## Consequences
 
