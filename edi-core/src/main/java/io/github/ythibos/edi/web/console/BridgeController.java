@@ -1,7 +1,5 @@
 package io.github.ythibos.edi.web.console;
 
-import java.nio.file.Path;
-
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
@@ -11,6 +9,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
+import io.github.ythibos.edi.adapter.home.BridgeFile;
 import io.github.ythibos.edi.adapter.home.BridgeMedia;
 import io.github.ythibos.edi.application.visor.ShowTheVisor;
 import io.github.ythibos.edi.domain.bridge.BridgeMedium;
@@ -40,16 +39,22 @@ class BridgeController {
     ResponseEntity<Resource> medium(@PathVariable String word, Caller caller) {
         caller.requireThePrimaryOrTheCaptain(THE_BRIDGE_VIEW);
         return BridgeMedium.named(word)
-                .flatMap(medium -> media.fileOf(medium).flatMap(file -> medium.contentTypeOf(file.toString()).map(type -> served(file, type))))
-                .orElseGet(() -> ResponseEntity.notFound().build());
+                .flatMap(media::fileOf)
+                .map(BridgeController::served)
+                .orElseGet(BridgeController::notFound);
     }
 
     private String addressOf(BridgeMedium medium) {
         return media.fileOf(medium).map(_ -> BRIDGE + "/" + medium.word()).orElse(null);
     }
 
-    private static ResponseEntity<Resource> served(Path file, String type) {
-        return ResponseEntity.ok().contentType(MediaType.valueOf(type)).cacheControl(CacheControl.noCache()).lastModified(file.toFile().lastModified())
-                .header("X-Content-Type-Options", "nosniff").body(new FileSystemResource(file));
+    private static ResponseEntity<Resource> served(BridgeFile file) {
+        FileSystemResource content = new FileSystemResource(file.path());
+        return ResponseEntity.ok().contentType(MediaType.valueOf(file.contentType())).cacheControl(CacheControl.noCache())
+                .lastModified(content.getFile().lastModified()).header("X-Content-Type-Options", "nosniff").body(content);
+    }
+
+    private static ResponseEntity<Resource> notFound() {
+        return ResponseEntity.notFound().build();
     }
 }

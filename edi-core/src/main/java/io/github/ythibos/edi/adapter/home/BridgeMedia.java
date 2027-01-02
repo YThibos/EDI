@@ -20,11 +20,16 @@ public class BridgeMedia {
         this.machine = machine;
     }
 
-    public Optional<Path> fileOf(BridgeMedium medium) {
+    public Optional<BridgeFile> fileOf(BridgeMedium medium) {
         Path root = home.root().toAbsolutePath().normalize();
         return machine.bridgeMedium(medium)
                 .map(root::resolve)
                 .filter(file -> DirectoryBounds.hold(root, file))
-                .filter(Files::isRegularFile);
+                .filter(Files::isRegularFile)
+                .flatMap(file -> servedAs(medium, file));
+    }
+
+    private static Optional<BridgeFile> servedAs(BridgeMedium medium, Path file) {
+        return medium.contentTypeOf(file.toString()).map(contentType -> new BridgeFile(file, contentType));
     }
 }

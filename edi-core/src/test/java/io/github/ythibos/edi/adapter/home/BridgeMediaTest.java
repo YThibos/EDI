@@ -34,7 +34,7 @@ class BridgeMediaTest {
         BridgeMedia media = mediaNamedBy("bridge:\n  still: bridge/still.webp\n  arrival: bridge/arrival.mp4\n  loop: ' '\n");
         Path still = written("home/bridge/still.webp");
 
-        assertThat(media.fileOf(BridgeMedium.STILL)).hasValue(still);
+        assertThat(media.fileOf(BridgeMedium.STILL)).hasValue(new BridgeFile(still, "image/webp"));
         assertThat(media.fileOf(BridgeMedium.ARRIVAL)).isEmpty();
         assertThat(media.fileOf(BridgeMedium.LOOP)).isEmpty();
     }

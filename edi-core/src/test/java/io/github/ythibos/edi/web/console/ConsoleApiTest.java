@@ -29,6 +29,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.annotation.DirtiesContext.ClassMode;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -39,6 +40,7 @@ import io.github.ythibos.edi.adapter.store.PipelineReviewStore;
 import io.github.ythibos.edi.adapter.store.TaskCostStore;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
+import io.github.ythibos.edi.application.visor.VisorChanged;
 import io.github.ythibos.edi.application.worker.WorkerTokens;
 import io.github.ythibos.edi.domain.branch.BranchKind;
 import io.github.ythibos.edi.domain.branch.BranchName;
@@ -52,6 +54,7 @@ import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.LaunchKind;
+import io.github.ythibos.edi.domain.visor.Visor;
 import io.github.ythibos.edi.domain.worker.LoginName;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -100,6 +103,9 @@ class ConsoleApiTest {
 
     @Autowired
     private DeliveryNotesQuery deliveryNotes;
+
+    @Autowired
+    private ApplicationEventPublisher publisher;
 
     @BeforeAll
     static void prepareTheHome() throws IOException {
@@ -437,6 +443,24 @@ class ConsoleApiTest {
 
             assertThat(stream.statusCode()).isEqualTo(200);
             assertThat(firstSignal.get(Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS)).contains("event:fleet");
+        } finally {
+            http.shutdownNow();
+        }
+    }
+
+    @Test
+    void streamsASignalToTheConsoleWhenTheVisorChangesWithoutARecordedEvent() throws Exception {
+        String cookie = signedInCookie();
+        HttpClient http = HttpClient.newHttpClient();
+        try {
+            HttpResponse<Stream<String>> stream = http.sendAsync(withTheCookie("/api/stream", cookie, "text/event-stream").GET().build(),
+                    BodyHandlers.ofLines()).get(Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS);
+            CompletableFuture<List<String>> signal = CompletableFuture.supplyAsync(
+                    () -> stream.body().filter(line -> !line.isBlank() && !line.startsWith(":") && !line.startsWith("retry:")).limit(2).toList());
+
+            publisher.publishEvent(new VisorChanged(Visor.WORKING));
+
+            assertThat(signal.get(Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS)).containsExactly("event:fleet", "data:visor");
         } finally {
             http.shutdownNow();
         }
