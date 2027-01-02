@@ -498,7 +498,7 @@ describe('CaptainsList', () => {
 
     expect(texts(list, '.sr-ask__unsaid')).toEqual(['the delivery note does not say', 'the delivery note does not say']);
     expect(texts(list, '.sr-evidence__command')).toEqual(['ls /data']);
-    expect(texts(list, '.sr-evidence__because')).toEqual(['You put it back, so I leave it until you answer.']);
+    expect(texts(list, '.sr-evidence__because')).toEqual(['You put it back on your list.']);
   });
 
   it('says why an answer to an ask did not land, and offers the answers again', async () => {

@@ -131,7 +131,7 @@ class CheckStepsTest {
         assertThat(stepsInTheBox().getFirst().check()).isEqualTo(new StepCheckShown("put-back", "gateway health", "it runs", null, checkedAt));
         assertThatThrownBy(() -> passed(FIRST))
                 .isInstanceOfSatisfying(Refusal.class, refusal -> assertThat(refusal.rule()).isEqualTo(Rule.STEP_EVIDENCE))
-                .hasMessage("The captain put step:fit-lamp:1 back on his list after your check, so leave it until he ticks it, or says do it to an ask for his word.");
+                .hasMessage("The captain put step:fit-lamp:1 back on his list after your check, so only his own tick closes it.");
         assertThatThrownBy(() -> home.checkSteps().notChecked(FIRST, "It is his.", Actor.PRIMARY)).isInstanceOf(Refusal.class);
 
         home.tickACall().tick(FIRST, Actor.CAPTAIN, "");

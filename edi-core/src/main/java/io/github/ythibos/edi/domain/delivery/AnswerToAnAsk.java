@@ -24,11 +24,11 @@ public enum AnswerToAnAsk {
         return name().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 
-    StepStanding standingSince(Instant at) {
+    StepStanding standingSince(Instant at, StepStanding before) {
         return switch (this) {
             case DO_IT -> new WordGiven(at);
-            case MYSELF -> new TheCaptainsToDo(at);
-            case NOT_NOW -> new PutOff(at);
+            case MYSELF -> new TheCaptainsToDo(at, before.beforeHisAnswer());
+            case NOT_NOW -> new PutOff(at, before.beforeHisAnswer());
         };
     }
 }

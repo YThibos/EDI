@@ -38,6 +38,14 @@ public sealed interface StepStanding {
         };
     }
 
+    default StepStanding beforeHisAnswer() {
+        return switch (this) {
+            case TheCaptainsToDo(_, StepStanding before) -> before;
+            case PutOff(_, StepStanding before) -> before;
+            case Waiting _, FailedItsCheck _, NotChecked _, PutBack _, WordGiven _, TickedByTheCaptain _, TickedOnACheck _, Replaced _ -> this;
+        };
+    }
+
     static StepStanding after(StepCheck check) {
         return check.passed() ? new TickedOnACheck(check) : new FailedItsCheck(check);
     }
@@ -63,10 +71,10 @@ public sealed interface StepStanding {
     record WordGiven(Instant at) implements StepStanding {
     }
 
-    record TheCaptainsToDo(Instant at) implements StepStanding {
+    record TheCaptainsToDo(Instant at, StepStanding before) implements StepStanding {
     }
 
-    record PutOff(Instant at) implements StepStanding {
+    record PutOff(Instant at, StepStanding before) implements StepStanding {
     }
 
     record Replaced(StepStanding before) implements StepStanding {

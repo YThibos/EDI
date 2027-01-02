@@ -28,8 +28,12 @@ public record OpenAsk(StepAfterLanding step, StepStanding standing) {
         };
     }
 
+    public boolean waitsOnTheCaptain() {
+        return !isToBeCarriedOut();
+    }
+
     public boolean isOnTheList() {
-        return !isToBeCarriedOut() && !isPutOff();
+        return waitsOnTheCaptain() && !isPutOff();
     }
 
     public boolean isToBeCarriedOut() {

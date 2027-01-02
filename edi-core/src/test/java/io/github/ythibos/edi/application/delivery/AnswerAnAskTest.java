@@ -103,6 +103,7 @@ class AnswerAnAskTest {
         assertThat(wakes()).containsExactly(new Wake(WakeKind.WORD_GIVEN, LAMP, null, "step:fit-lamp:2 the worker's words: \"" + THE_ASK + "\"", null));
         assertThat(asksOnTheList()).containsExactly("step:fit-lamp:3");
         assertThat(page().asksPutOff()).isEmpty();
+        assertThat(home.fleetSnapshot().snapshot().waiting().asks()).extracting(ask -> ask.ask().step().number()).containsExactly(3);
         assertThat(home.stepsAfterLanding().asksToCarryOut()).extracting(ask -> ask.step().number()).containsExactly(2);
         assertThat(digest()).contains("Yours to do on the captain's word (1)\n  step:fit-lamp:2  the worker's words: \"" + THE_ASK + "\"\n"
                 + "He said do it to each, for that one act alone; do it, then record what shows it with edi step checked <call>.\n");
@@ -186,6 +187,33 @@ class AnswerAnAskTest {
     }
 
     @Test
+    void refusesACheckOfAnAskHeNeverSaidDoItToAndOfASecondTryOnTheSameWord() {
+        assertNoWordStandsFor(FOLDER);
+
+        answer(FOLDER, AnswerToAnAsk.DO_IT);
+        home.checkSteps().checked(FOLDER, "ls /data", "no such folder", "failed", Actor.PRIMARY);
+        assertNoWordStandsFor(FOLDER);
+
+        answer(TOKEN, AnswerToAnAsk.DO_IT);
+        home.checkSteps().notChecked(TOKEN, "The key store is closed.", Actor.PRIMARY);
+        assertNoWordStandsFor(TOKEN);
+        assertThat(asksOnTheList()).containsExactly("step:fit-lamp:2", "step:fit-lamp:3");
+    }
+
+    @Test
+    void keepsShowingWhatTheLastTryFoundWhenHePutsTheAskOffOrDoesItHimself() {
+        answer(FOLDER, AnswerToAnAsk.DO_IT);
+        home.checkSteps().checked(FOLDER, "ls /data", "no such folder", "failed", Actor.PRIMARY);
+        StepCheckShown found = new StepCheckShown("failed", "ls /data", "no such folder", null, home.clock().now());
+
+        answer(FOLDER, AnswerToAnAsk.NOT_NOW);
+        assertThat(page().asksPutOff()).extracting(ask -> ask.step().check()).containsExactly(found);
+
+        answer(FOLDER, AnswerToAnAsk.MYSELF);
+        assertThat(page().asks().getFirst().step().check()).isEqualTo(found);
+    }
+
+    @Test
     void takesNoSecondAnswerOnceHeSaidDoItAndNoneForAStepThatAsksForNoWord() {
         answer(FOLDER, AnswerToAnAsk.DO_IT);
 
@@ -215,6 +243,14 @@ class AnswerAnAskTest {
                 Presence.presentSince(home.clock().now()), null, null, null, null)))
                 .contains("Asks for your word after the merge: " + title + " - answer it on the sitrep page (step:fit-lamp:2)");
         assertThat(digest()).contains("  your word  " + title + "  step:fit-lamp:2\n");
+    }
+
+    private void assertNoWordStandsFor(CallKey.OfAStep ask) {
+        assertThatThrownBy(() -> home.checkSteps().checked(ask, "ls /data", "tides", "passed", Actor.PRIMARY))
+                .isInstanceOfSatisfying(Refusal.class, refusal -> assertThat(refusal.rule()).isEqualTo(Rule.STEP_EVIDENCE))
+                .hasMessage(ask + " asks for the captain's word, and no do it of his stands for it, so leave it until he says do it on the sitrep page, once for"
+                        + " each try; when he said it in the chat, close it with edi tick " + ask + " and his cited message.");
+        assertThatThrownBy(() -> home.checkSteps().notChecked(ask, "The key store is closed.", Actor.PRIMARY)).isInstanceOf(Refusal.class);
     }
 
     private void answer(CallKey.OfAStep step, AnswerToAnAsk answer) {

@@ -160,7 +160,8 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
             case StepAfterLandingNotChecked notChecked -> standings.put(notChecked.step(), new NotChecked(notChecked.because(), notChecked.at()));
             case StopReplaced replaced -> standings.put(replaced.step(), Replaced.after(standings.getOrDefault(replaced.step(), WAITING)));
             case StepAfterLandingPutBack putBack -> standings.put(putBack.step(), new PutBack(putBack.check()));
-            case AskAnswered answered -> standings.put(answered.step(), answered.answer().standingSince(answered.at()));
+            case AskAnswered answered -> standings.put(answered.step(), answered.answer().standingSince(answered.at(),
+                    standings.getOrDefault(answered.step(), WAITING)));
             default -> { }
         }
     }

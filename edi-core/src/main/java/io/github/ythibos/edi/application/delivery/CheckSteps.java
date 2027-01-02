@@ -10,17 +10,10 @@ import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.call.CallKey;
+import io.github.ythibos.edi.domain.delivery.OpenAsk;
 import io.github.ythibos.edi.domain.delivery.StepCheck;
-import io.github.ythibos.edi.domain.delivery.StepStanding.FailedItsCheck;
-import io.github.ythibos.edi.domain.delivery.StepStanding.NotChecked;
 import io.github.ythibos.edi.domain.delivery.StepStanding.PutBack;
-import io.github.ythibos.edi.domain.delivery.StepStanding.PutOff;
-import io.github.ythibos.edi.domain.delivery.StepStanding.Replaced;
-import io.github.ythibos.edi.domain.delivery.StepStanding.TheCaptainsToDo;
-import io.github.ythibos.edi.domain.delivery.StepStanding.TickedByTheCaptain;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnACheck;
-import io.github.ythibos.edi.domain.delivery.StepStanding.Waiting;
-import io.github.ythibos.edi.domain.delivery.StepStanding.WordGiven;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
@@ -79,11 +72,23 @@ public class CheckSteps {
     }
 
     private Optional<String> whyItIsTheCaptainsAlone(CallKey.OfAStep step) {
-        return switch (stepsAfterLanding.standingOf(step)) {
-            case PutBack _ -> Optional.of("The captain put " + step + " back on his list after your check, so leave it until he ticks it, or says do it to an ask for his word.");
-            case TheCaptainsToDo _ -> Optional.of("The captain does " + step + " himself, so only his own tick closes it.");
-            case PutOff _ -> Optional.of("The captain said not now to " + step + ", so leave it until he says do it.");
-            case Waiting _, FailedItsCheck _, NotChecked _, WordGiven _, TickedByTheCaptain _, TickedOnACheck _, Replaced _ -> Optional.empty();
+        return stepsAfterLanding.openAsk(step).map(CheckSteps::whyHisWordDoesNotStand).orElseGet(() -> whyOnlyHisTickClosesIt(step));
+    }
+
+    private static Optional<String> whyHisWordDoesNotStand(OpenAsk ask) {
+        String step = ask.step().call().toString();
+        return switch (ask.answer().orElse(null)) {
+            case DO_IT -> Optional.empty();
+            case MYSELF -> Optional.of("The captain does " + step + " himself, so only his own tick closes it.");
+            case NOT_NOW -> Optional.of("The captain said not now to " + step + ", so leave it until he says do it.");
+            case null -> Optional.of(step + " asks for the captain's word, and no do it of his stands for it, so leave it until he says do it on the sitrep page,"
+                    + " once for each try; when he said it in the chat, close it with edi tick " + step + " and his cited message.");
         };
+    }
+
+    private Optional<String> whyOnlyHisTickClosesIt(CallKey.OfAStep step) {
+        return stepsAfterLanding.standingOf(step) instanceof PutBack
+                ? Optional.of("The captain put " + step + " back on his list after your check, so only his own tick closes it.")
+                : Optional.empty();
     }
 }

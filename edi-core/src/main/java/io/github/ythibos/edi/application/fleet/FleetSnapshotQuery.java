@@ -34,6 +34,7 @@ import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionsOfATask;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.delivery.OpenAsk;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
@@ -157,7 +158,7 @@ public class FleetSnapshotQuery {
 
     private List<AskWaiting> asksIn(List<StepsOfALanding> landings) {
         return landings.stream()
-                .flatMap(landing -> landing.openAsks().stream().map(ask -> new AskWaiting(tasks.get(landing.task()), ask, landing.goodToKnow())))
+                .flatMap(landing -> landing.openAsks().stream().filter(OpenAsk::waitsOnTheCaptain).map(ask -> new AskWaiting(tasks.get(landing.task()), ask, landing.goodToKnow())))
                 .toList();
     }
 

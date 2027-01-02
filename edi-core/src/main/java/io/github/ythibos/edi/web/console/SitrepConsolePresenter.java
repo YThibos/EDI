@@ -310,7 +310,9 @@ public class SitrepConsolePresenter {
             case FailedItsCheck(StepCheck check) -> evidence(StepCheckShown.FAILED, check);
             case PutBack(StepCheck check) -> evidence(StepCheckShown.PUT_BACK, check);
             case NotChecked(String because, Instant at) -> new StepCheckShown(StepCheckShown.NOT_CHECKED, null, null, because, at);
-            case Waiting _, WordGiven _, TheCaptainsToDo _, PutOff _, TickedByTheCaptain _, Replaced _ -> null;
+            case TheCaptainsToDo(_, StepStanding before) -> checkShown(before);
+            case PutOff(_, StepStanding before) -> checkShown(before);
+            case Waiting _, WordGiven _, TickedByTheCaptain _, Replaced _ -> null;
         };
     }
 

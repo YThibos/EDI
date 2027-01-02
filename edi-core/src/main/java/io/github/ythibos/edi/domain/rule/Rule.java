@@ -97,7 +97,7 @@ public enum Rule {
     STEPS_AFTER_LANDING(RuleArea.DELIVERY, "A merged task's steps after the merge stay on the captain's list until he says he did each one, or a check"
             + " that passed ticks it, and one that opens with `Check:` stays the primary's."),
     STEP_EVIDENCE(RuleArea.DELIVERY, "A step after a merge is ticked without the captain only on the command that was run, its answer and a verdict that"
-            + " it passed, and never once he put it back on his list."),
+            + " it passed, an ask for his word only while his do it to it stands, and any other step never once he put it back on his list."),
     DELIVERY_RECORDED(RuleArea.DELIVERY, "Only a recorded delivery is followed."),
     REQUEST_FOLLOWED(RuleArea.DELIVERY, "A merge is followed only in the registered repository, and only once the forge shows it merged into the base branch."),
     OUTGOING_CLEAN(RuleArea.PUBLISH, "Nothing outgoing carries a secret, a denied term, a personal path, a network address, a SNAPSHOT version, a commit subject over 200 characters or, for a project other than EDI, internal vocabulary."),

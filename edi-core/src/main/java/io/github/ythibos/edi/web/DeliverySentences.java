@@ -108,7 +108,7 @@ final class DeliverySentences {
     }
 
     static String stepPutBack(CallKey step) {
-        return step + " is back on the captain's list, and only his own tick closes it.";
+        return step + " is back on the captain's list: only his own tick closes it, or for an ask for his word also a new do it.";
     }
 
     static String askAnswered(AskAnswered answered) {

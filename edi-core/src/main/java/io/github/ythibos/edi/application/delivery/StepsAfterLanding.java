@@ -116,8 +116,12 @@ public class StepsAfterLanding {
 
     OpenAsk openAskNamed(CallKey.OfAStep call) {
         requireOpen(call.task(), call.number());
-        return openAsks().filter(ask -> ask.step().call().equals(call)).findFirst()
+        return openAsk(call)
                 .orElseThrow(() -> new Refusal(Rule.STEPS_AFTER_LANDING, call + " does not ask for the captain's word, so it takes no answer."));
+    }
+
+    Optional<OpenAsk> openAsk(CallKey.OfAStep call) {
+        return openAsks().filter(ask -> ask.step().call().equals(call)).findFirst();
     }
 
     private Stream<OpenAsk> openAsks() {
