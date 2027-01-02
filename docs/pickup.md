@@ -95,7 +95,9 @@ A session never guesses an ambiguous or scope-changing call.
 ## A worker EDI dispatched
 
 A worker on the captain's machine reads an issue with `edi forge issue <n>`, a pull request with `edi forge request <n>` and its own request's failed checks with `edi forge failed-log`, and holds no login to the forge ([worker-user](decisions/worker-user.md)).
-Its brief replaces the steps above that write to the forge: it claims nothing, and EDI pushes its branch, opens the pull request, composes its text from the delivery note and marks it ready.
+Its brief replaces the steps above that write to the forge: it claims nothing, and EDI pushes its branch, opens the pull request and marks it ready.
+EDI composes the pull request's title and acceptance criteria from the task, and the rest of its text from the validation's evidence and the worker's delivery note.
+EDI adds no line that closes the issue, so the worker writes `Closes #<issue>` in its delivery note.
 It asks with `edi status needs-decision` where a cloud session comments.
 It does not run `pickup.mjs`, which asks the forge itself.
 

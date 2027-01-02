@@ -11,13 +11,14 @@ public final class ForgeLogins {
     static final List<String> TOKENS = List.of("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN",
             "GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN");
 
-    private static final List<String> CREDENTIAL_PROGRAMS = List.of("GIT_ASKPASS", "SSH_ASKPASS", "SSH_AUTH_SOCK", "GIT_SSH", "GIT_SSH_COMMAND");
+    private static final List<String> ASKPASS_PROGRAMS = List.of("GIT_ASKPASS", "SSH_ASKPASS");
+    private static final List<String> SSH_AGENT_AND_COMMANDS = List.of("SSH_AUTH_SOCK", "GIT_SSH", "GIT_SSH_COMMAND");
 
     private ForgeLogins() {
     }
 
     public static List<String> inherited() {
-        return Stream.concat(TOKENS.stream(), CREDENTIAL_PROGRAMS.stream()).toList();
+        return Stream.of(TOKENS, ASKPASS_PROGRAMS, SSH_AGENT_AND_COMMANDS).flatMap(List::stream).toList();
     }
 
     public static Map<String, String> readFrom(String emptyDirectory) {
