@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -28,7 +29,6 @@ import io.github.ythibos.edi.testing.RepositoryRoot;
 class BehaviourGuardsTheBuildTest {
 
     private static final int MOST_SCENARIOS_OVER_HTTP = 2;
-    private static final List<String> MODULES = List.of("edi-console", "edi-core", "edi-cli", "edi-speech");
 
     @Test
     void failsOnAScenarioThatDoesNotHold() {
@@ -56,7 +56,7 @@ class BehaviourGuardsTheBuildTest {
 
     @Test
     void keepsCucumberOutOfTheInstalledPrograms() {
-        assertThat(MODULES).flatExtracting(BehaviourGuardsTheBuildTest::scopesOfCucumberIn).isNotEmpty().containsOnly("test");
+        assertThat(everyPom()).flatExtracting(BehaviourGuardsTheBuildTest::scopesOfCucumberIn).isNotEmpty().containsOnly("test");
     }
 
     private static Events played(String feature) {
@@ -74,10 +74,16 @@ class BehaviourGuardsTheBuildTest {
                 .toList();
     }
 
-    private static List<String> scopesOfCucumberIn(String module) {
-        Element project = pomOf(RepositoryRoot.path().resolve(module).resolve("pom.xml"));
-        return elements(project, "dependency").filter(dependency -> "io.cucumber".equals(textOf(dependency, "groupId")))
-                .map(dependency -> textOf(dependency, "scope"))
+    private static List<Element> everyPom() {
+        Element root = pomOf(RepositoryRoot.path().resolve("pom.xml"));
+        Stream<Element> modules = elements(root, "subproject").map(module -> pomOf(RepositoryRoot.path().resolve(module.getTextContent()).resolve("pom.xml")));
+        return Stream.concat(Stream.of(root), modules).toList();
+    }
+
+    private static List<String> scopesOfCucumberIn(Element pom) {
+        return elements(pom, "dependency").filter(dependency -> "io.cucumber".equals(textOf(dependency, "groupId").orElseThrow()))
+                .filter(dependency -> !textOf(dependency, "scope").equals(Optional.of("import")))
+                .map(dependency -> textOf(dependency, "scope").orElse("compile"))
                 .toList();
     }
 
@@ -89,8 +95,8 @@ class BehaviourGuardsTheBuildTest {
         }
     }
 
-    private static String textOf(Element dependency, String name) {
-        return elements(dependency, name).map(Element::getTextContent).findFirst().orElse("compile");
+    private static Optional<String> textOf(Element dependency, String name) {
+        return elements(dependency, name).map(Element::getTextContent).findFirst();
     }
 
     private static Stream<Element> elements(Element parent, String name) {

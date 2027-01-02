@@ -14,7 +14,17 @@ Behaviour a person sees and uses is written as scenarios in a feature file under
 A scenario is for what EDI shows, accepts, refuses or remembers for a person, above all over a sequence of events.
 Technical behaviour, internal structure, parsing, edge values and shell scripts get no scenario and stay with small, quick tests, as does every further example of a rule a scenario already shows.
 
-For each feature that keeps state, each of the nine situations is asked, and each that applies becomes a scenario: a later step fails after an earlier one was recorded, the same thing happens twice, a stored copy is read after the world moved on, the task takes another route, EDI stops and comes back, there are two of a kind on one task, one of several fails, things happen in another order, and the store holds rows from before the change.
+For each feature that keeps state, each of these nine situations is asked, and each that applies becomes a scenario:
+
+- a later step fails after an earlier one was recorded;
+- the same thing happens a second time: a second run, a second raise or a repeated event;
+- a stored copy is read after the world moved on;
+- the task takes another route than the usual one: merged elsewhere, kept local, handed over, dropped or taken by the primary session;
+- the core or a session stops and comes back: a restart, a resume, a relaunch or an update;
+- there are two of a kind on one task: two decisions, two holds, two boards or two sessions;
+- one of several fails, and the rest must go on;
+- two things happen at once, or in another order;
+- the store already holds rows from before the change.
 
 `BehaviourAtTheApplicationLayerTest` plays every scenario on the application's own services through `TestHome`, without Spring, Docker or an external program.
 The forge, the tracker, the worker runtime and the clock are in-memory stand-ins, and the store is the real SQLite store in a throwaway directory, since the store is no port ([ports-and-architecture-rules](ports-and-architecture-rules.md)).
