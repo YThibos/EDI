@@ -72,6 +72,8 @@ public record ReviewBrief(Validation validation, List<String> changedPaths, Revi
         return "## Findings the worker answered" + BREAK
                 + "The worker answered these findings of the rounds before.\n"
                 + "Judge each fix in the change you read: a fix that does not hold is a new finding.\n"
+                + "A repair without a test that fails without it is a finding, and so is one whose commit message names no other place that holds the"
+                + " same rule where one exists.\n"
                 + "A dismissal carries the worker's reason; when the fault still stands, raise it again with `\"raisedAgain\"` naming the dismissal's"
                 + " key, and it goes to the captain, never back to the worker." + BREAK
                 + answered.stream().map(BriefPassages::answerOf).collect(Collectors.joining("\n"));
