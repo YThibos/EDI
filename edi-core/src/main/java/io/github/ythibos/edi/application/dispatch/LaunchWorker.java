@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.EdiHome;
+import io.github.ythibos.edi.adapter.browser.WorkersBrowser;
 import io.github.ythibos.edi.adapter.health.CoreMeters;
 import io.github.ythibos.edi.adapter.home.DispatchRulesFile;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
@@ -99,6 +101,7 @@ public class LaunchWorker {
     private final WorkerRuntime runtime;
     private final ProcessTable processes;
     private final MachineBoot boot;
+    private final WorkersBrowser browser;
     private final TaskStages stages;
     private final CoreMeters meters;
     private final Clock clock;
@@ -108,8 +111,8 @@ public class LaunchWorker {
             AdoptionStore adoptions, BoardStore boards, LeaveTheOutageList outageList, EventLog events, ProjectRegistry registry,
             MachineProfile machine, DispatchRulesFile rulesFile, IsolatedCopies copies, WorkerPlaces places, WorkerBriefs briefs,
             WrittenBriefs writtenBriefs, GatherBriefFacts briefFacts, ResumeNotes resumeNotes, Handovers handovers, WorkerTokens tokens,
-            WorkerRuntime runtime, ProcessTable processes, MachineBoot boot, TaskStages stages, CoreMeters meters, Clock clock,
-            TransactionTemplate transaction) {
+            WorkerRuntime runtime, ProcessTable processes, MachineBoot boot, WorkersBrowser browser, TaskStages stages, CoreMeters meters,
+            Clock clock, TransactionTemplate transaction) {
         this.home = home;
         this.workersRoot = workersRoot;
         this.tasks = tasks;
@@ -133,6 +136,7 @@ public class LaunchWorker {
         this.runtime = runtime;
         this.processes = processes;
         this.boot = boot;
+        this.browser = browser;
         this.stages = stages;
         this.meters = meters;
         this.clock = clock;
@@ -323,15 +327,20 @@ public class LaunchWorker {
     }
 
     private Launch launchOf(Incarnation incarnation, Path worktree, Path taskDirectory, Path stateDirectory, IssuedToken token, String firstPrompt) {
-        Map<String, String> environment = Map.of(
+        return new Launch(incarnation.task().id(), incarnation.launchedAs(), incarnation.session(), incarnation.route().route(), incarnation.login(), worktree,
+                incarnation.project().projectClone(), taskDirectory, stateDirectory, environmentOf(incarnation, token),
+                incarnation.settings().disallowedTools(), incarnation.settings().permissionMode(), firstPrompt);
+    }
+
+    private Map<String, String> environmentOf(Incarnation incarnation, IssuedToken token) {
+        Map<String, String> environment = new HashMap<>(browser.environmentFor(incarnation.task().id()));
+        environment.putAll(Map.of(
                 "EDI_HOME", home.root().toString(),
                 "EDI_ROLE", "worker",
                 "EDI_TASK_ID", incarnation.task().id().value(),
                 "EDI_WORKER", incarnation.worker().toString(),
-                "EDI_TOKEN_FILE", token.file().toString());
-        return new Launch(incarnation.task().id(), incarnation.launchedAs(), incarnation.session(), incarnation.route().route(), incarnation.login(), worktree,
-                incarnation.project().projectClone(), taskDirectory, stateDirectory, environment,
-                incarnation.settings().disallowedTools(), incarnation.settings().permissionMode(), firstPrompt);
+                "EDI_TOKEN_FILE", token.file().toString()));
+        return environment;
     }
 
     private Launched recorded(Incarnation incarnation, Optional<StageChange> start, WorkerWindow window, IssuedToken token, Path worktree,

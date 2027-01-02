@@ -10,6 +10,7 @@ edi:
   workers:
     socket: edi
     claude-home: ${user.home}
+    browser-caches: ${user.home}/.cache
 
 server:
   address: 127.0.0.1

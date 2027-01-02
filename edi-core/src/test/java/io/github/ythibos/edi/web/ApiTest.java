@@ -124,6 +124,8 @@ class ApiTest {
         properties.add("edi.home", () -> home.toString());
         properties.add("edi.workers.directory", () -> home.resolve("workers").toString());
         properties.add("edi.checkout", () -> home.resolve("checkout").toString());
+        properties.add("edi.machine.path", () -> home.resolve("no-programs").toString());
+        properties.add("edi.workers.browser-caches", () -> home.resolve("no-browsers").toString());
         properties.add("edi.workers.socket", () -> "edi-test-" + UUID.randomUUID());
         properties.add("edi.supervision.round", () -> "PT1H");
         properties.add("edi.console.windows-directory", () -> home.resolve("windows-drive").toString());
@@ -1230,6 +1232,16 @@ class ApiTest {
         assertThat(user.body()).isEqualTo("Workers launch as the same user as the core, " + System.getProperty("user.name")
                 + ": the machine profile names no worker user under workers.user.\n"
                 + "Their isolated copies are in " + home.resolve("workers/copies") + ", owned by " + System.getProperty("user.name") + ".\n");
+        assertRefusal(toAWorker, 403, "edi health runs under the EDI home's own token, in the captain's terminal or the primary session.");
+    }
+
+    @Test
+    void saysUnderTheHomesOwnTokenAndToNoWorkerThatNoBrowserIsThereForTheWorkers() throws Exception {
+        HttpResponse<String> browser = get("/api/workers/browser", TEXT);
+        HttpResponse<String> toAWorker = send(as(workerTokenFor("api-browser"), "/api/workers/browser", TEXT).GET());
+
+        assertThat(browser.statusCode()).isEqualTo(200);
+        assertThat(browser.body()).startsWith("The workers have no browser to open a page in: ").endsWith(".\n");
         assertRefusal(toAWorker, 403, "edi health runs under the EDI home's own token, in the captain's terminal or the primary session.");
     }
 

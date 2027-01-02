@@ -31,3 +31,21 @@ Verified 22/10/2026 on the same set-up, with classic Outlook running on the desk
 - With `WSL_INTEROP=/run/WSL/1_interop`, the program ran at the medium level and the export listed the day's meetings in about four seconds.
 - A systemd user timer reaches the same server, since it has no `WSL_INTEROP` and descends from the first process, which is why a timer's export worked while the core's failed.
 - On failure the script prints the exception's message as plain text on standard error and exits with 1, with no CLIXML around it.
+
+## Interop from a second user and a confined service
+
+Verified 02/01/2027 on WSL 3.0.5.0, kernel 6.18.58.1, Ubuntu 24.04.5 and systemd 255 (255.4-1ubuntu8.19), for the confinement of the workers' service ([worker-user](../decisions/worker-user.md)).
+The command was `powershell.exe -NoProfile -Command exit`, and "hidden" means covered by an empty mount in a private mount namespace (`unshare`) or by the unit's own settings (`systemd-run --user`, which AT-07g runs).
+
+| What was hidden | `powershell.exe` copied to a Linux directory | Host names |
+|---|---|---|
+| nothing | starts, exit 0 | resolve |
+| `/mnt` | starts, exit 0 | do not resolve, since `/etc/resolv.conf` links to `/mnt/wsl/resolv.conf` |
+| `/mnt`, with `/mnt/wsl/resolv.conf` put back | not tried | resolve |
+| `/mnt` and `/run/WSL`, with `/mnt/wsl/resolv.conf` put back | fails, exit 1, also with `WSL_INTEROP=/run/WSL/1_interop` | not tried |
+
+- A Windows program copied into the service's private `/tmp` does not start even with `/run/WSL` open, so a test of the interop sockets places the copy in `/dev/shm`.
+- WSL made `/run/WSL` at 09:16:13 and systemd made `/run/systemd` at 09:16:43 in the same start, so the sockets' directory is there before any unit starts.
+- The sockets in `/run/WSL` are open to every user (`srwxrwxrwx`), and so is `/run/dbus/system_bus_socket`.
+- polkit's rule for `org.freedesktop.login1.set-self-linger` is `allow_any` `yes`, so any user may ask for a service manager that outlives its logins; this was read in the policy file and not tried.
+- On 24/11/2026 the captain ran the same command as a second system user through `systemd-run` on WSL2: it ended with exit 0 plainly and with exit 1 under `InaccessiblePaths=/run/WSL`; the versions of that day were not recorded.

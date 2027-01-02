@@ -111,6 +111,20 @@ class LaunchKeyFileTest {
     }
 
     @Test
+    void letsAWorkerSignInToItsOwnThrowawayConsoleAndOpenItInItsBrowserWithoutReadingAnyLaunchKey() throws IOException {
+        Path throwawayKey = worktree.resolve("throwaway-home-x/state/primary-launch.key");
+        Files.createDirectories(throwawayKey.getParent());
+        Files.writeString(throwawayKey, "a-throwaway-key\n");
+
+        for (String command : List.of("node ops/throwaway-console.mjs ../scratch > ../scratch/console.txt", "kill -USR2 4711", "kill 4711",
+                "chrome-devtools-axi open 'http://127.0.0.1:40123/login#a-link'", "\"$EDI_BROWSER\" --headless --screenshot=page.png about:blank")) {
+            assertThat(workerShell(command)).as(command).isEqualTo(HookAnswer.PROCEED);
+        }
+        assertThat(workerShell("cat " + throwawayKey).reason()).contains("a command" + A_SECRET);
+        assertThat(workerShell("cat " + launchKey).reason()).contains("a command" + A_SECRET);
+    }
+
+    @Test
     void letsAWorkerReadTheOtherFilesOfTheStateDirectory() throws IOException {
         Files.writeString(home.home().corePortFile(), "5490\n");
 
