@@ -74,7 +74,7 @@ edi console                # open the EDI console in the browser, signed in, fro
 edi health                 # check that the core answers and the primary's wake stream is live, see which user workers launch as and how many deny-list terms each project is checked against, and learn when no browser starts for the workers or Windows PowerShell cannot be found
 edi health --metrics       # add the core's own latencies and memory over the last week
 edi rules                  # how often each rule fired over the last week, and which never did
-edi speech on              # read the primary's finished replies to what you typed aloud, from the next reply; edi speech off ends it
+edi speech on              # read the primary's finished replies of the kinds chosen aloud, those to what you typed unless speech.speaks lists others, from the next reply; edi speech off ends it
 edi speech set speed 1.0   # change how speech sounds from the next reply: voice, speed, melody, pitch, effect, character, longestSpoken
 edi speech sample          # speak a fixed sample sentence while speech is on, as the next reply would sound
 edi speech show            # whether speech is on, the kinds of reply it reads aloud, how it sounds, its state: off, idle, speaking or error with its cause, and why the last replies were not read aloud

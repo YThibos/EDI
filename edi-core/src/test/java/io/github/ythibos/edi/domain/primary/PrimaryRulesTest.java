@@ -11,8 +11,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 import io.github.ythibos.edi.domain.OperationalText;
-import io.github.ythibos.edi.domain.primary.PromptId;
-import io.github.ythibos.edi.domain.primary.TurnKind;
 import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.wake.WakeStream;
 import io.github.ythibos.edi.testing.PromptShapes;
