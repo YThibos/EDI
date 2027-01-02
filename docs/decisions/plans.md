@@ -66,7 +66,8 @@ The captain chose Q9 A: the core dispatches the next slice once its wait is met 
 
 - Good: `edi plan show` answers what can start next without reading notes or the forge.
 - Good: the primary's by-hand plan habits, queueing the next step before a merge and reading the forge for merge order, expire with this work.
-- Good: a plan dispatches itself, so the captain's go on it is the last prompt it needs, and the primary only hears of each slice as it starts.
+- Good: a plan dispatches itself once the items of its slices are read, so after the captain's go the only prompts left are the questions those items leave open, and the primary hears of each slice as it starts.
+- Bad: a slice from an item waits for the primary to read it, and for a round of at most five questions where it leaves something open.
 - Bad: a slice whose dispatch is refused keeps being tried each round until its cause is put right or the slice is held.
 - Bad: a plan entered with a go that cites no stored word of the captain never dispatches itself, and as a plan cannot yet be changed, its slices are dispatched by hand or the plan is entered again.
 - Bad: a slice's wait and a task's blockers are stored in two tables and joined when they are read.
@@ -86,3 +87,4 @@ When a slice needs to wait for more than one earlier slice, or a plan needs to c
 - 21/12/2026: the sitrep page and the captain report show a plan underway as one row with its counts, its strip of slices and its next slice, in place of one row per slice (EDI-93).
 - 21/12/2026: a plan's slices gather into one ticket under the plan's key, built once in the domain and holding the ships that joined its keys in its current round, so their steps after the merge show as one box (EDI-397).
 - 22/12/2026: a plan underway shows under At work only while a slice of it runs, and under Standing still otherwise (EDI-276).
+- 02/01/2027: a slice from an item is refused until its item is read for what it leaves open, like any ship, on the captain's answer of 2 January 2027 (EDI-501).

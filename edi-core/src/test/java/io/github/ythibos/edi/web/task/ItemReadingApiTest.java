@@ -94,10 +94,6 @@ class ItemReadingApiTest {
                 .formatted(id, title, Math.abs(id.hashCode() % 900) + 100));
     }
 
-    private static HttpResponse<String> get(String path) throws Exception {
-        return send(authorised(path).GET());
-    }
-
     private static HttpResponse<String> post(String path, String json) throws Exception {
         return send(authorised(path).header("Content-Type", JSON).POST(BodyPublishers.ofString(json)));
     }
