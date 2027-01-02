@@ -63,8 +63,7 @@
 .sr-views {
   display: flex;
   gap: 4px;
-  margin-left: 20px;
-  margin-right: auto;
+  margin: 0 auto 0 20px;
 }
 
 .sr-view {
