@@ -345,6 +345,8 @@ class ShellGuardTest {
         "gh api repos/owner/repo/issues/12/labels -f 'labels[]=merge-queue'",
         "gh api graphql -f query='query { repository(owner: \"o\", name: \"r\") { pullRequest(number: 12) { mergeable autoMergeRequest { enabledAt } } } }'",
         "gh api graphql -f query='mutation { addComment(input: {subjectId: \"PR_1\", body: \"mergePullRequest waits for the captain\"}) { clientMutationId } }'",
+        "edi push",
+        "edi forge failed-log | grep ERROR",
         "glab api projects/4/merge_requests/7/merge_ref",
         "glab api projects/4/merge_requests/7/merge",
         "glab api 'projects/4/merge_requests?state=merged&merge_when_pipeline_succeeds=true'"})

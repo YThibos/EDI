@@ -71,6 +71,11 @@ public class RequestTextWatch {
         }
     }
 
+    public boolean refusesTheTextOf(Delivery delivery) {
+        ProjectEntry project = transaction.execute(_ -> context.of(delivery.task()).project());
+        return !publishCheck.checkText(project.projectClone(), textOf(project.requireForge(), delivery)).allowsPosting();
+    }
+
     private void checkedUnlessAlreadyRead(Delivery seen) {
         ProjectEntry project = transaction.execute(_ -> context.of(seen.task()).project());
         RequestText text = textOf(project.requireForge(), seen);

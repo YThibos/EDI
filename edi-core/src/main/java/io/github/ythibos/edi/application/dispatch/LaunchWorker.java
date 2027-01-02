@@ -55,6 +55,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerRelaunched;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerRetired;
+import io.github.ythibos.edi.domain.guard.ForgeLogins;
 import io.github.ythibos.edi.domain.project.ProjectName;
 import io.github.ythibos.edi.domain.recovery.OutageEntry;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -333,12 +334,14 @@ public class LaunchWorker {
 
     private Launch launchOf(Incarnation incarnation, Path worktree, Path taskDirectory, Path stateDirectory, IssuedToken token, String firstPrompt) {
         return new Launch(incarnation.task().id(), incarnation.launchedAs(), incarnation.session(), incarnation.route().route(), incarnation.login(), worktree,
-                incarnation.project().projectClone(), taskDirectory, stateDirectory, environmentOf(incarnation, token),
+                incarnation.project().projectClone(), taskDirectory, stateDirectory,
+                environmentOf(incarnation, stateDirectory, token),
                 incarnation.settings().disallowedTools(), incarnation.settings().permissionMode(), firstPrompt);
     }
 
-    private Map<String, String> environmentOf(Incarnation incarnation, IssuedToken token) {
-        Map<String, String> environment = new HashMap<>(browser.environmentFor(incarnation.task().id()));
+    private Map<String, String> environmentOf(Incarnation incarnation, Path stateDirectory, IssuedToken token) {
+        Map<String, String> environment = new HashMap<>(ForgeLogins.readFrom(stateDirectory.resolve(ForgeLogins.NO_LOGINS).toString()));
+        environment.putAll(browser.environmentFor(incarnation.task().id()));
         environment.putAll(Map.of(
                 "EDI_HOME", home.root().toString(),
                 "EDI_ROLE", "worker",

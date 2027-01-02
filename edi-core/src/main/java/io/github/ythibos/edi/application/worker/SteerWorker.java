@@ -218,7 +218,7 @@ public class SteerWorker {
     }
 
     private static String fixTheChecksAfter(String why) {
-        return "Your task is changing again because " + why + ", the head you validated. Read them on the forge and fix them with a commit on top, never"
+        return "Your task is changing again because " + why + ", the head you validated. Read their failed log with edi forge failed-log and fix them with a commit on top, never"
                 + " by rewriting history, then validate again with edi validate, and once your request holds, report done again with edi status done.";
     }
 

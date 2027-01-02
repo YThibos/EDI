@@ -41,6 +41,9 @@ The session-start digest lists any of the machine profile, the personal configur
 - `console.wslDistribution` names the WSL distribution the core runs in, for the `file://wsl.localhost/<distribution>/<path>` address a step's "copy as address" button copies; without it the console takes WSL's `WSL_DISTRO_NAME`, and with neither it copies the plain Linux `file://<path>` address.
 - `bridge.still`, `bridge.loop` and `bridge.arrival` name the picture and the clips of the console's bridge view, as paths inside the EDI home such as `bridge/still.webp`; the still takes `.avif`, `.jpeg`, `.jpg`, `.png` or `.webp`, and the clips `.mp4` or `.webm`.
   Each is optional, a file that is not there is left out, and a path outside the home or another kind of file is refused; the page reads them when it opens (see [The console and research boards](console-and-boards.md)).
+- `visor.pictures` names the picture of each expression the face behind the terminal may show, `reading`, `serious`, `smile`, `smirk`, `pleased` and `glance`, as a path inside the EDI home, an absolute one or one under `~/`; an expression without a picture, or whose picture is not there, is never shown (see [core-lifecycle](decisions/core-lifecycle.md)).
+  `visor.shownFor` says how long an expression is shown, PT10S by default, while `reading` always takes two seconds, and `visor.expressions: false` switches them all off.
+  The core only writes the expression's word to `state/visor`; the terminal's own configuration says which picture belongs to a word.
 - `exchange.clone`, `exchange.ownBranch` and `exchange.checkEvery` name the local clone of the exchange between the captain's instances, this instance's own branch in it and how often the core checks it, PT5M by default; without the section nothing is checked (see [The exchange between instances](#the-exchange-between-instances)).
 
 ## The project registry

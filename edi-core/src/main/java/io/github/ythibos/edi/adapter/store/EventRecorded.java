@@ -1,4 +1,6 @@
 package io.github.ythibos.edi.adapter.store;
 
-public record EventRecorded(long sequence) {
+import io.github.ythibos.edi.domain.event.DomainEvent;
+
+public record EventRecorded(long sequence, DomainEvent event) {
 }

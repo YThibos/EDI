@@ -82,8 +82,8 @@ class ValidationTest {
 
         assertThat(failing.outcome()).isEqualTo(ValidationOutcome.FAILED);
         assertThat(failing.checks().findings()).singleElement().satisfies(finding -> {
-            assertThat(finding.description()).isEqualTo("The checks of https://github.com/example-owner/harness/pull/7 fail at 2222: read them on the"
-                    + " forge, fix them with a commit on top, never by rewriting history, and validate again.");
+            assertThat(finding.description()).isEqualTo("The checks of https://github.com/example-owner/harness/pull/7 fail at 2222: read their failed"
+                    + " log with edi forge failed-log, fix them with a commit on top, never by rewriting history, and validate again.");
             assertThat(finding.action()).isEqualTo(FindingAction.FIX);
         });
         assertThat(conflicting.checks().findings()).singleElement().satisfies(finding -> assertThat(finding.description()).isEqualTo(

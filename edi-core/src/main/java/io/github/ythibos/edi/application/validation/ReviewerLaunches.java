@@ -42,6 +42,7 @@ import io.github.ythibos.edi.domain.delivery.AccountedCriteria;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
+import io.github.ythibos.edi.domain.guard.ForgeLogins;
 import io.github.ythibos.edi.domain.guard.NothingToPublishWith;
 import io.github.ythibos.edi.domain.validation.AwaitedReview;
 import io.github.ythibos.edi.domain.validation.EndToEndBrief;
@@ -59,7 +60,6 @@ import io.github.ythibos.edi.domain.worker.WorkerWindow;
 public class ReviewerLaunches {
 
     private static final Logger LOG = LoggerFactory.getLogger(ReviewerLaunches.class);
-    private static final String NO_LOGINS = "no-forge-logins";
 
     private final ValidationStore validations;
     private final ReviewerStore reviewers;
@@ -230,7 +230,7 @@ public class ReviewerLaunches {
     private static Map<String, String> whatKeepsFromPublishing(AwaitedReview awaited, Path stateDirectory) {
         return switch (awaited.kind()) {
             case READER -> Map.of();
-            case END_TO_END -> NothingToPublishWith.environmentWithLoginsIn(stateDirectory.resolve(NO_LOGINS).toString());
+            case END_TO_END -> NothingToPublishWith.environmentWithLoginsIn(stateDirectory.resolve(ForgeLogins.NO_LOGINS).toString());
         };
     }
 

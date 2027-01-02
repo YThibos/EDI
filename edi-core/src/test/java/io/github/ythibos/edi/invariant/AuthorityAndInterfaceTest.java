@@ -233,10 +233,12 @@ class AuthorityAndInterfaceTest {
         private static ForgeStandIns everyForgeAnswerIn(Path place) throws IOException {
             String pull = """
                     {"number":7,"url":"https://github.com/example-owner/harness/pull/7","state":"OPEN","isDraft":true,"headRefName":"feature/HRN-3",
-                     "baseRefName":"main","headRefOid":"1111111111111111111111111111111111111111","mergeCommit":null}""";
+                     "baseRefName":"main","headRefOid":"1111111111111111111111111111111111111111","mergeCommit":null,
+                     "statusCheckRollup":[{"name":"build","conclusion":"FAILURE","detailsUrl":"https://github.com/example-owner/harness/actions/runs/11/job/12"}]}""";
             String request = """
                     {"iid":5,"web_url":"https://forge.example.org/team/harness/-/merge_requests/5","state":"opened","draft":true,
-                     "source_branch":"feature/HRN-3","target_branch":"main","sha":"2222222222222222222222222222222222222222"}""";
+                     "source_branch":"feature/HRN-3","target_branch":"main","sha":"2222222222222222222222222222222222222222",
+                     "head_pipeline":{"id":8,"status":"failed"}}""";
             return ForgeStandIns.in(place)
                     .answering("pr-list", "[" + pull + "]")
                     .answering("pr-view", pull)
@@ -245,6 +247,9 @@ class AuthorityAndInterfaceTest {
                     .answering("pr-ready", "")
                     .answering("auth-status", "{\"hosts\":{\"github.com\":[{\"login\":\"example-owner\",\"scopes\":\"repo, workflow\"}]}}")
                     .answering("api-user", "{\"username\":\"example-owner\"}")
+                    .answering("issue-view", "{\"number\":3,\"iid\":3,\"title\":\"HRN-3 Fit the lamp\"}")
+                    .answering("run-view", "The lamp does not light.")
+                    .answering("api---method", "[]")
                     .answering("mr-list", "[" + request + "]")
                     .answering("mr-view", request)
                     .answering("mr-create", "https://forge.example.org/team/harness/-/merge_requests/5\n")
@@ -255,6 +260,9 @@ class AuthorityAndInterfaceTest {
             BranchName branch = BranchName.parse("feature/HRN-3");
             MergeRequestView open = forge.mergeRequestsFrom(project, branch).getFirst();
             forge.view(project, open.address());
+            forge.issue(project, 3);
+            forge.read(project, open.address());
+            forge.failedLogsOn(project, open.address());
             forge.openDraft(project, DraftProposal.forWork(branch, new BaseBranch("main"), "Fit the lamp", "The brass lamp."));
             forge.update(project, open, new RequestText("HRN-3 Fit the lamp", "The brass lamp, lit."),
                     new LabelChange(List.of("release::minor"), List.of("release::patch")));

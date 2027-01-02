@@ -6,6 +6,7 @@ import java.util.stream.Stream;
 
 import io.github.ythibos.edi.application.delivery.DeliverDraft.DeliveredDraft;
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
+import io.github.ythibos.edi.application.delivery.PushBranch.PushedBranch;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.task.Task;
@@ -19,6 +20,10 @@ import io.github.ythibos.edi.web.text.Words;
 final class DeliverySentences {
 
     private DeliverySentences() {
+    }
+
+    static String pushed(PushedBranch pushed) {
+        return "Pushed " + pushed.branch() + " at " + pushed.head() + " to " + pushed.repository() + "; the publish check passed.";
     }
 
     static String delivered(DeliveredDraft delivered) {

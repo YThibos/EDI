@@ -20,6 +20,9 @@ edi worker list                                     # serving workers, their rou
 edi worker show fit-the-lamp                        # the worker from the store: its state, last status in full, open question, steers and pipeline
 edi worker peek fit-the-lamp                        # the worker pane's last lines and what EDI reads in them
 edi steer fit-the-lamp --resolves lamp-choice < answer.md
+edi forge issue 12                                  # a worker: an issue of its project, with its comments
+edi forge request 34                                # a worker: a pull or merge request, with its checks and comments
+edi forge failed-log                                # a worker: the failed steps' log of its own request
 edi status working -- tests pass                    # a worker reporting, under the token EDI gave it
 edi inbox                                           # a worker reading its messages
 edi inbox ack 1
@@ -32,11 +35,12 @@ The worker's copy is `copies/<project>/<task-id>` in the workers' root ([configu
 A worker looks at a page in the headless browser the core names in its environment: `EDI_BROWSER` holds its path, and `chrome-devtools-axi` uses it as it is, in a session of the worker's own ([workers-browser](decisions/workers-browser.md)).
 EDI takes `google-chrome`, `google-chrome-stable` or `chromium` from the `PATH`, then the newest Chrome that Puppeteer fetched into `~/.cache`, and then the newest that Playwright fetched there.
 `edi health` says so when there is none or it does not start, with the browser's own complaint; on Ubuntu 24.04 the packages `libnspr4`, `libnss3` and `libasound2t64` hold the libraries a fetched Chrome usually misses.
-A ship's brief asks for screenshots in the request when a person can see the change; posting them needs a `gh` or `glab` whose comment command has `--attach`, which gh 2.108.0 and glab 1.141.0 have and gh 2.96.0 and glab 1.106.0 have not.
+When a person can see the change, a ship's brief asks the worker to keep screenshots of it in the task directory and to name them in the delivery note; no worker posts a picture, since it holds no login to the forge.
 
 ## Reporting and steering
 
 Workers report with `edi status` and read `edi inbox`.
+A worker holds no login to the forge: EDI pushes its branch, and `edi forge` reads issues, requests and failed checks for it ([worker-user](decisions/worker-user.md)).
 `edi steer` delivers a message at the worker's next stop or its idle prompt and proves it arrived ([steering](decisions/steering.md)).
 A worker's `done` is refused while a message waits unacknowledged in its inbox ([delivery](decisions/delivery.md)).
 A worker's `needs-decision` or `blocked` is addressed to EDI, so the sitrep page shows its task as with EDI, the sitrep draws a `Waiting on EDI` entry for it in the decision zone, and once a steer that resolves its key is sent the question no longer shows ([fleet-snapshot](decisions/fleet-snapshot.md)).

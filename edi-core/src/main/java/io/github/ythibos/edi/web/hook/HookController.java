@@ -24,6 +24,7 @@ import io.github.ythibos.edi.application.primary.OpenTheSitrepAtSessionStart;
 import io.github.ythibos.edi.application.primary.PrimaryHooks;
 import io.github.ythibos.edi.application.primary.SessionStartDigest;
 import io.github.ythibos.edi.application.primary.SessionStartDigestQuery;
+import io.github.ythibos.edi.application.primary.ShowTheMessageRead;
 import io.github.ythibos.edi.application.speech.SpeakFinishedReplies;
 import io.github.ythibos.edi.application.validation.ReportReview;
 import io.github.ythibos.edi.application.worker.GuardToolCall;
@@ -71,13 +72,14 @@ class HookController {
     private final SessionStartDigestText digestText;
     private final UndeliveredAnswersQuery undeliveredAnswers;
     private final SpeakFinishedReplies replies;
+    private final ShowTheMessageRead visor;
     private final CheckTheExchange exchange;
     private final AfterTheAnswer afterTheAnswer;
     private final JsonMapper json;
 
     HookController(WorkerHooks workerHooks, ReportReview reviews, PrimaryHooks primaryHooks, GuardToolCall guard, MessageNotes notes,
             OpenTheSitrepAtSessionStart sitrep, SessionStartDigestQuery digests, SessionStartDigestText digestText,
-            UndeliveredAnswersQuery undeliveredAnswers, SpeakFinishedReplies replies, CheckTheExchange exchange, AfterTheAnswer afterTheAnswer,
+            UndeliveredAnswersQuery undeliveredAnswers, SpeakFinishedReplies replies, ShowTheMessageRead visor, CheckTheExchange exchange, AfterTheAnswer afterTheAnswer,
             JsonMapper json) {
         this.workerHooks = workerHooks;
         this.reviews = reviews;
@@ -89,6 +91,7 @@ class HookController {
         this.digestText = digestText;
         this.undeliveredAnswers = undeliveredAnswers;
         this.replies = replies;
+        this.visor = visor;
         this.exchange = exchange;
         this.afterTheAnswer = afterTheAnswer;
         this.json = json;
@@ -171,6 +174,7 @@ class HookController {
         List<TypedMessage> earlier = primaryHooks.notesClaimedIn(session);
         stopTheReadingsThatBeganBefore(earlier, call.request());
         afterTheAnswer.hand(call.request(), () -> replies.messageArrived(prompt));
+        afterTheAnswer.hand(call.request(), () -> visor.messageArrived(prompt, promptId, transcript));
         return notes.forTheCaptainsMessages(session, withThePromptTheCaptainTyped(textsOf(earlier), prompt))
                 .map(lines -> asJson(additionalContext(HookEvent.USER_PROMPT_SUBMIT, lines)))
                 .orElseGet(() -> ResponseEntity.noContent().build());

@@ -121,17 +121,19 @@ public class IsolatedCopies {
 
     private void madeReady(ProjectEntry project, WorkersCopy copy, BaseBranch base) {
         hooks.installFor(copy, base);
-        bindTheForgeAccount(project, copy);
+        clones.readTheForgeThroughTheCore(objectsOf(project), copy, whereItIsPublished(project));
+        bindTheForgeAccount(project);
     }
 
-    private void bindTheForgeAccount(ProjectEntry project, WorkersCopy copy) {
+    private String whereItIsPublished(ProjectEntry project) {
+        return project.forge() == null ? git.pushUrlOf(project.projectClone(), ORIGIN) : project.forge().repository().url();
+    }
+
+    private void bindTheForgeAccount(ProjectEntry project) {
         RegisteredForge forge = project.forge();
         if (forge != null) {
-            String host = "https://" + forge.repository().host();
-            forges.serving(forge).credentialHelperFor(forge).ifPresent(helper -> {
-                git.bindCredentials(project.projectClone(), host, helper);
-                git.bindCredentialsIn(copy.configuration(), host, helper);
-            });
+            forges.serving(forge).credentialHelperFor(forge)
+                    .ifPresent(helper -> git.bindCredentials(project.projectClone(), "https://" + forge.repository().host(), helper));
         }
     }
 

@@ -17,16 +17,21 @@ import io.github.ythibos.edi.adapter.process.ExternalPrograms;
 import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.branch.BranchName;
+import io.github.ythibos.edi.domain.delivery.CheckOnTheHead;
 import io.github.ythibos.edi.domain.delivery.DraftProposal;
+import io.github.ythibos.edi.domain.delivery.FailedCheckLog;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
+import io.github.ythibos.edi.domain.delivery.Issue;
 import io.github.ythibos.edi.domain.delivery.LabelChange;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.MergeRequestReading;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.delivery.Remark;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.task.BaseBranch;
 import io.github.ythibos.edi.testing.ForgeStandIns;
@@ -53,6 +58,58 @@ class GitLabForgeTest {
     void installTheStandIns() throws IOException {
         standIns = ForgeStandIns.in(directory.resolve("tools"));
         forge = new GitLabForge(new ForgeCalls(new ExternalPrograms(), standIns.gh(), standIns.glab()), new JsonMapper());
+    }
+
+    @Test
+    void readsAnIssueWithItsTextAndWhatPeopleSaidOnItButNotWhatTheForgeNotedItself() throws IOException {
+        standIns.answering("issue-view", """
+                {"iid":3,"web_url":"https://forge.example.org/team/harness/-/issues/3","state":"opened","author":{"username":"keeper"},
+                 "labels":["backlog"],"title":"HRN-3 Fit the lamp","description":"Brass."}""")
+                .answeringTheApiAt("projects/team%2Fharness/issues/3/notes?per_page=100&page=1", """
+                        [{"author":{"username":"rigger"},"created_at":"2026-10-21T12:37:04.512Z","body":"In the hall?","system":false},
+                         {"author":{"username":"keeper"},"created_at":"2026-10-21T12:30:00.000Z","body":"added the label backlog","system":true}]""");
+
+        assertThat(forge.issue(FORGE, 3)).isEqualTo(new Issue(3, "https://forge.example.org/team/harness/-/issues/3", "opened", "keeper", List.of("backlog"),
+                "HRN-3 Fit the lamp", "Brass.", List.of(Remark.onTheWhole("rigger", Instant.parse("2026-10-21T12:37:04.512Z"), "In the hall?"))));
+        assertThat(standIns.calls()).containsExactly("issue view 3 -R https://forge.example.org/team/harness -F json",
+                "api --method GET --hostname forge.example.org projects/team%2Fharness/issues/3/notes?per_page=100&page=1");
+    }
+
+    @Test
+    void readsAMergeRequestWithItsPipelineAndTheRemarksOnItsLines() throws IOException {
+        standIns.answering("mr-view", """
+                {"iid":5,"web_url":"https://forge.example.org/team/harness/-/merge_requests/5","state":"opened","draft":true,"source_branch":"feature/HRN-3",
+                 "target_branch":"main","sha":"2222","author":{"username":"rigger"},"title":"Draft: HRN-3 Fit the lamp","description":"Fits it.",
+                 "head_pipeline":{"id":8,"status":"failed","web_url":"https://forge.example.org/team/harness/-/pipelines/8"}}""")
+                .answeringTheApiAt("projects/team%2Fharness/merge_requests/5/notes?per_page=100&page=1", """
+                        [{"author":{"username":"keeper"},"created_at":"2026-10-21T13:00:00Z","body":"Polish this.","system":false,
+                          "position":{"new_path":"lamp.txt","new_line":4,"old_line":null}}]""");
+
+        MergeRequestReading reading = forge.read(FORGE, new MergeRequestAddress(FORGE.repository(), 5));
+
+        assertThat(reading.author()).isEqualTo("rigger");
+        assertThat(reading.text()).isEqualTo(new RequestText("HRN-3 Fit the lamp", "Fits it."));
+        assertThat(reading.checks()).containsExactly(new CheckOnTheHead("pipeline", "failed", "https://forge.example.org/team/harness/-/pipelines/8"));
+        assertThat(reading.remarks()).containsExactly(new Remark("keeper", Instant.parse("2026-10-21T13:00:00Z"), "lamp.txt:4", "Polish this."));
+    }
+
+    @Test
+    void readsTheLogOfEachFailedJobOfTheHeadPipeline() throws IOException {
+        standIns.answering("mr-view", "{\"iid\":5,\"head_pipeline\":{\"id\":8,\"status\":\"failed\"}}")
+                .answeringTheApiAt("projects/team%2Fharness/pipelines/8/jobs?scope=failed&per_page=100&page=1", """
+                        [{"id":12,"stage":"test","name":"build","status":"failed","web_url":"https://forge.example.org/team/harness/-/jobs/12"}]""")
+                .answeringTheApiAt("projects/team%2Fharness/jobs/12/trace",
+                        "section_start:1:script\r\u001B[0KThe lamp\r\n\u001B[31mdoes not light.\u001B[0m\nsection_end:2:script\r\u001B[0K\n");
+
+        assertThat(forge.failedLogsOn(FORGE, new MergeRequestAddress(FORGE.repository(), 5))).containsExactly(FailedCheckLog.of(
+                new CheckOnTheHead("test / build", "failed", "https://forge.example.org/team/harness/-/jobs/12"), "The lamp\ndoes not light."));
+    }
+
+    @Test
+    void readsNoFailedLogBeforeAPipelineRan() throws IOException {
+        standIns.answering("mr-view", "{\"iid\":5,\"head_pipeline\":null}");
+
+        assertThat(forge.failedLogsOn(FORGE, new MergeRequestAddress(FORGE.repository(), 5))).isEmpty();
     }
 
     @Test

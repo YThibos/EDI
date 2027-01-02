@@ -173,7 +173,9 @@ class DeliveredChangingReadyTest {
         assertThat(home.deliveries().of(LAMP).orElseThrow().textRefused()).isTrue();
         assertThat(home.inbox().unacknowledgedOf(LAMP)).singleElement().extracting(InboxMessage::body).asString().startsWith("The text of "
                 + lamp.address() + " changed, and the publish check refuses it: line 3 of the description: a \"Generated with\" line")
-                .endsWith("once the text holds, report done again with edi status done.");
+                .contains("validate again with edi validate; once that passes, report done again with edi status done.")
+                .endsWith("Raise a refused place in the title or an acceptance criterion, which the task holds and not the delivery note, with edi"
+                        + " status needs-decision instead.");
         assertThat(stage()).isEqualTo(TaskStage.CHANGING);
         assertThat(home.fleetSnapshot().snapshot().waiting().reviews()).isEmpty();
         assertThat(whyChanging()).contains("its text refused by the publish check");

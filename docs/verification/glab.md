@@ -3,6 +3,7 @@
 Verified on glab 1.106.0 (`glab --version`) on WSL2 Ubuntu 24.04, 16/10/2026, against an on-premises GitLab.
 Every call was read-only; `glab mr create` and `glab mr update` are exercised against a recording stand-in in the tests, never against the forge.
 The fields EDI reads for a merge request's mergeability, `has_conflicts` and `detailed_merge_status`, are not verified live yet: the adapter's reading of them rests on GitLab's merge request API and on the stand-in, and so does `glab mr update --ready --yes`.
+Nor are the reads of `edi forge`, `glab issue view` and `glab api --method GET`, which rest on GitLab's API documentation and on the stand-in.
 
 | Call | Result on 1.106.0 |
 |---|---|
@@ -13,6 +14,6 @@ The fields EDI reads for a merge request's mergeability, `has_conflicts` and `de
 | `glab mr view <iid> -R <url> -F json` | Prints one object with the same fields. |
 | `glab api user --hostname <host>` | Prints the logged-in user, whose `username` the adapter compares with the bound account. |
 | `-R <full URL>` | Accepted, so a call never depends on the directory it runs in. |
-| `glab mr note create <iid> --resolvable=false --attach <file>` | A worker's command and none of EDI's own calls: the help of glab 1.141.0 lists both options; read there on 02/01/2027 and not run live, glab 1.106.0 has no `--attach`, so the command needs a newer one. |
+| `glab mr note create <iid> --resolvable=false --attach <file>` | Neither EDI nor a worker runs it: the help of glab 1.141.0 lists both options; read there on 02/01/2027 and not run live, glab 1.106.0 has no `--attach`, so the command needs a newer one. |
 
 EDI's adapter is `adapter.forge.GitLabForge` ([forge-adapters](../decisions/forge-adapters.md)).
