@@ -81,3 +81,4 @@ When Claude Code raises the limit on hook context or offers a reloadable system 
 - 29/12/2026: with no-mistakes removed, the validation service and its proxy settings went, so the digest carries no notice about them (EDI-350).
 - 30/12/2026: a check left to the primary was named once, in its wake, and then nowhere, so the digest lists every open or failed one until it is ticked, as the captain chose ([merge-following](merge-following.md), EDI-458).
 - 02/01/2027: a wake names an act the captain allowed once, so the digest lists each one until it is done and a new session carries it out ([captains-list](captains-list.md), EDI-458).
+- 02/01/2027: a check and an act he allowed are on no page while they are the primary's, so the digest says why the fact of one cannot be read, and an act whose fact holds leaves the digest as one that is done does ([merge-following](merge-following.md), EDI-458).

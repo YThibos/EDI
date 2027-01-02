@@ -132,3 +132,4 @@ When the forges offer a cheap local notification of a new or merged request.
 - 02/01/2027: nothing checked a step against the world after it was written, so a step may name one fact of a closed list, which the core reads at the done, at the merge and in every delivery round ([captains-list](captains-list.md), EDI-458).
 - 02/01/2027: a fact on a `Look` at EDI itself would have ticked it the moment the build that shows it was installed, so a `Look` names no fact and only his own tick closes one, as the captain chose in D232 (EDI-458).
 - 02/01/2027: an ask for the captain's word is an entry of its own that he answers on the page, so the outcome of a merge names it apart and no box's tick closes it ([captains-list](captains-list.md), EDI-458).
+- 02/01/2027: an ask he put back takes a new "Do it", so a put-back no longer leaves every step to his own tick, and what it ends for good is the reading of the step's fact ([captains-list](captains-list.md), EDI-458).
