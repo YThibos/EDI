@@ -286,6 +286,17 @@ class StepsMetByTheirFactsTest {
                 .contains("its fact cannot be read: fit-lamp changes another project than EDI, so no installed build holds it.");
     }
 
+    @Test
+    void saysInTheDigestOfThePrimaryThatTheFactOfAnActHeSaidDoItToCannotBeRead() throws IOException {
+        mergedWith(ASK + metOnce("installed fit-lamp"));
+
+        home.answerAnAsk().answer(FIRST, AnswerToAnAsk.DO_IT, Actor.CAPTAIN);
+
+        assertThat(stepsOnTheList()).isEmpty();
+        assertThat(PresenterFixtures.sessionStartDigestText().text(home.sessionStartDigest().digestFor(UUID.randomUUID(), home.home().root())))
+                .contains("its fact cannot be read: fit-lamp changes another project than EDI, so no installed build holds it.");
+    }
+
     private static String metOnce(String fact) {
         return " Met once: `" + fact + "`.";
     }

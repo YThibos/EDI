@@ -256,14 +256,18 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
             return List.of();
         }
         List<String> lines = new ArrayList<>(List.of(Words.counted("Yours to do on the captain's word", asks.size())));
-        asks.forEach(ask -> lines.add("  " + ask.step().call() + "  " + WorkerWords.quoted(ask.step().wording())));
+        asks.forEach(ask -> lines.add("  " + ask.step().call() + "  " + WorkerWords.quoted(ask.step().wording()) + whyUnreadable(ask.unreadableFact())));
         lines.add("He said do it to each, for that one act alone; do it, then record what shows it with edi step checked <call>.");
         return lines;
     }
 
     private String checkLine(OpenCheck check) {
         return check.step().call() + check.failure().map(this::failedAt).orElse("  not run yet") + "  " + WorkerWords.quoted(check.step().written().textWithItsFact())
-                + check.unreadableFact().map(because -> "  its fact cannot be read: " + because).orElse("");
+                + whyUnreadable(check.unreadableFact());
+    }
+
+    private static String whyUnreadable(Optional<String> unreadableFact) {
+        return unreadableFact.map(because -> "  its fact cannot be read: " + because).orElse("");
     }
 
     private String failedAt(StepCheck failure) {

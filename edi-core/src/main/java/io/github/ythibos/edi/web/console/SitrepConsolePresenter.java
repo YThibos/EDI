@@ -546,8 +546,13 @@ public class SitrepConsolePresenter {
 
     private CheckedStep checkedStep(StepCheckedForTheCaptain ticked, Map<TaskId, TaskLinks> links) {
         Task task = ticked.task();
-        StepStanding standing = StepStanding.tickedOn(ticked.checked().evidence());
-        return new CheckedStep(task.intake().title(), projectsOf(task), step(ticked.checked().step(), ticked.checked().step().written().checklist(), standing, Optional.empty(), Optional.empty(), links));
+        return new CheckedStep(task.intake().title(), projectsOf(task), tickedStep(ticked.checked().step(), ticked.checked().evidence(), links));
+    }
+
+    private Step tickedStep(StepAfterLanding step, StepEvidence evidence, Map<TaskId, TaskLinks> links) {
+        Optional<String> noUnreadableFact = Optional.empty();
+        Optional<Instant> noWaiting = Optional.empty();
+        return step(step, step.written().checklist(), StepStanding.tickedOn(evidence), noUnreadableFact, noWaiting, links);
     }
 
     private record ChartedTask(Task task, Charted row) {
