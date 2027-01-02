@@ -62,12 +62,12 @@ import io.github.ythibos.edi.testing.AnotherUser;
 import io.github.ythibos.edi.testing.ExampleHome;
 import io.github.ythibos.edi.testing.FixtureRepository;
 import io.github.ythibos.edi.testing.InstalledPrograms;
+import io.github.ythibos.edi.testing.OnAnotherFileSystem;
 import io.github.ythibos.edi.testing.Patience;
 import io.github.ythibos.edi.testing.PlantedCommand;
 import io.github.ythibos.edi.testing.PrePushHook;
 import io.github.ythibos.edi.testing.PrePushHook.HookRun;
 import io.github.ythibos.edi.testing.RecordingProjectBuild;
-import io.github.ythibos.edi.testing.SharedMemory;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.TestProcesses;
 import io.github.ythibos.edi.testing.WorkerFixtures;
@@ -191,9 +191,9 @@ class WorkIsolationAndGitHygieneTest {
         }
 
         @Test
-        @DisplayName("AT-07f the workers' service hides the interop sockets, every mounted Windows drive, every other home and the shared /tmp")
+        @DisplayName("AT-07f the workers' service hides the interop sockets, the system bus, every mounted Windows drive, every other home and the shared /tmp")
         void theWorkersServiceIsConfined() throws IOException {
-            assertThat(WorkersService.confinement()).containsExactlyInAnyOrder("InaccessiblePaths=-/run/WSL -/usr/lib/wsl/drivers", "TemporaryFileSystem=/mnt:ro",
+            assertThat(WorkersService.confinement()).containsExactlyInAnyOrder("InaccessiblePaths=-/run/WSL -/run/dbus -/usr/lib/wsl/drivers", "TemporaryFileSystem=/mnt:ro",
                     "BindReadOnlyPaths=-/mnt/wsl/resolv.conf", "ProtectHome=tmpfs", "BindPaths=/home/" + WORKER_USER, "PrivateTmp=yes", "NoNewPrivileges=yes");
         }
 
@@ -217,7 +217,7 @@ class WorkIsolationAndGitHygieneTest {
         @Test
         @DisplayName("AT-07g on WSL a Windows program a worker brought along starts only while the interop sockets are left open to the workers' service")
         @Tag("adapter")
-        void theWorkersServiceStartsNoWindowsProgramAWorkerBroughtAlong(@TempDir(factory = SharedMemory.class) Path outsideThePrivateTmp) throws IOException, InterruptedException {
+        void theWorkersServiceStartsNoWindowsProgramAWorkerBroughtAlong(@TempDir(factory = OnAnotherFileSystem.class) Path outsideThePrivateTmp) throws IOException, InterruptedException {
             assumeTheWorkersServiceCanBeTriedOnWsl();
             Path brought = Files.copy(WINDOWS_POWERSHELL, outsideThePrivateTmp.resolve("brought.exe"));
             Files.setPosixFilePermissions(brought, PosixFilePermissions.fromString("rwxr-xr-x"));
@@ -227,8 +227,24 @@ class WorkIsolationAndGitHygieneTest {
             assertThat(WorkersService.confined(startIt)).as("as the unit confines it").isFalse();
         }
 
+        @Test
+        @DisplayName("AT-07g a command confined as the workers' service cannot ask systemd-logind for a service manager of its own outside the confinement")
+        @Tag("adapter")
+        void theWorkersServiceAsksNoOtherServiceToStartAnything() throws IOException, InterruptedException {
+            assumeTheWorkersServiceCanBeTriedHere();
+            String askLogind = "loginctl list-sessions";
+            assumeTrue(WorkersService.unconfined(askLogind), "systemd-logind does not answer on this machine");
+
+            assertThat(WorkersService.confinedWithout("InaccessiblePaths", askLogind)).as("with the system bus left open").isTrue();
+            assertThat(WorkersService.confined(askLogind)).as("as the unit confines it").isFalse();
+        }
+
         private static void assumeTheWorkersServiceCanBeTriedOnWsl() throws IOException {
             assumeTrue(Files.isExecutable(WINDOWS_POWERSHELL), "this machine is not WSL with its Windows drive at /mnt/c");
+            assumeTheWorkersServiceCanBeTriedHere();
+        }
+
+        private static void assumeTheWorkersServiceCanBeTriedHere() throws IOException {
             assumeTrue(AnotherUser.named(WORKER_USER).isPresent(), "this machine has no worker user " + WORKER_USER + "; ops/install.sh sets it up");
             assumeTrue(WorkersService.canBeTriedHere(), "this user has no systemd of its own to start a confined command with");
         }
