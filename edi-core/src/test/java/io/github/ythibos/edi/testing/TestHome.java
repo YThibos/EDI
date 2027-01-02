@@ -275,6 +275,7 @@ import io.github.ythibos.edi.application.validation.TaskPriorities;
 import io.github.ythibos.edi.application.validation.ValidationQueue;
 import io.github.ythibos.edi.application.validation.ValidationStatusQuery;
 import io.github.ythibos.edi.application.validation.VerifyStage;
+import io.github.ythibos.edi.application.wake.StreamPoll;
 import io.github.ythibos.edi.application.wake.WaitForWakes;
 import io.github.ythibos.edi.application.wake.WakeStreams;
 import io.github.ythibos.edi.application.worker.OpenWorkerQuestionsQuery;
@@ -1465,6 +1466,12 @@ public final class TestHome {
 
     public WaitForWakes waitForWakes() {
         return new WaitForWakes(wakes, wakeStreams(), primarySessions(), decisions, tasks, outages, presence, new PersonalConfiguration(home), clock, transaction);
+    }
+
+    public void listenForWakesIn(UUID session) {
+        if (wakeStreams().liveOf(session).isEmpty()) {
+            waitForWakes().heard(session, new StreamPoll(UUID.randomUUID(), processes.ownId(), true, List.of(), false));
+        }
     }
 
     public WakeStreams wakeStreams() {

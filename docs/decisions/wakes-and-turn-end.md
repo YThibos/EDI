@@ -6,6 +6,7 @@
 
 Wakes must survive a crash between printing and handling, and routine events never wake the primary.
 A turn must not end while work is in flight and nothing would tell the primary what needs it.
+A wake also comes with nothing in flight: a message from another instance, the captain's "Do it" after a merge, an answer given on the page or on a board, and a hold whose date arrived.
 In quiet and away a routine wake turn ends with no chat text at all, and wakes are batched ([presence](presence.md)).
 Claude Code opens a turn with `UserPromptSubmit`, except the reply after a shell command the captain ran in the chat, and keeps calling the Stop hook while it blocks.
 Its Monitor tool runs a command in the background and turns each line the command prints into a notification for the session, until the command ends or the monitor's timeout kills it.
@@ -36,11 +37,12 @@ While the captain keeps the chat quiet, `WaitForWakes` delivers at once the wake
 A prompt starts a turn, with no stop held yet, unless it is not the captain's and carries the running turn's `prompt_id`, which Claude Code gives a wake it takes into a running turn, and then it joins that turn and leaves its held stops as they are; a prompt without a `prompt_id` starts a turn ([speaking-finished-replies](speaking-finished-replies.md)).
 `TurnEnd.of` holds the primary's stop, at the turn's first stop only, for a reply to three asks or more numbered in rising order that lacks its headings ([reply-layout](reply-layout.md)).
 It holds the stop, next, while an answered decision leaves the question its task's worker asked no later than the decision was raised without a steer that resolves its key, and the hook names `edi steer <task> --resolves <key>` for each (`UndeliveredAnswersQuery`).
-It holds the stop, last, when a task is in flight and the core knows no live wake stream of the session, naming the Monitor tool and `edi wait --follow`.
+It holds the stop, last, when the core knows no live wake stream of the session, naming the Monitor tool and `edi wait --follow`: at every stop while a task is in flight, and once for each missing stream while none is, with or without an exchange.
+`primary_session.wait_asked_for_at` keeps when an idle session's stop was held for its missing stream, and the session is asked again only once a stream it started since has ended, or once it ended and was resumed.
 It holds the stop for nothing else, and the hook adds nothing to a turn it lets end ([chat-and-sitrep](chat-and-sitrep.md)).
 A turn's stop is held at most three times, and a standby session's stop is never held.
 `PrimaryWait` reads the role holder's live stream at the moment it is asked: following, waiting for one wake, missing, or missing because no session holds the role.
-`GET /api/primary/wait` answers it to any caller, `edi health` prints it below the core's own line without changing its exit code, and the status line adds "Wait: none" in dark red while a task is in flight and no stream is live, which the console's Fleet view says in red from the same `PrimaryWaitQuery` ([console](console.md)).
+`GET /api/primary/wait` answers it to any caller, `edi health` prints it below the core's own line without changing its exit code, and the status line adds "Wait: none" in dark red while no stream is live in an open primary session, with the number of tasks in flight when there are any; the console's Fleet view says from the same `PrimaryWaitQuery` that no stream is live, in red while a task is in flight ([console](console.md)).
 
 ## Why
 
@@ -49,6 +51,7 @@ Counting a wake delivered only once its stream printed it, and acknowledged only
 A session that ends cleanly had every wake it printed in front of it, so its end settles them, and a wake that only informs is not replayed to every later session.
 One stream per session turns the wake loop's three tool calls per wake into one notification per wake and a restart when the monitor's timeout ends it.
 Liveness read from the stream's own process, rather than from what a turn's last stop saw, holds between turns and is the same answer for the stop hook, `edi health`, the status line and the Fleet view.
+An idle session is held once and not at every stop, since a primary that cannot start the stream would otherwise pay a turn for each reply, while the status line and `edi health` keep saying that no stream is live.
 The turn-end rules read only the store, the presence, the process table and the reply Claude Code hands the hook, so they hold whatever the primary remembers, and an unanswerable block cannot burn the captain's usage.
 
 ## Alternatives rejected
@@ -61,6 +64,8 @@ The turn-end rules read only the store, the presence, the process table and the 
 - A server-sent stream held open by the core - a write into the socket says nothing about the stream having printed it, and a core restart would end it.
 - Reading the session's background jobs from the Stop hook's `background_tasks` - they say a command runs, not that it prints anywhere, and say nothing between turns.
 - Checking for a live wait with `pgrep -f` - the pattern matches the checking shell itself.
+- Holding an idle session's stop only where an exchange is set up, or only while something open could wake it - the first misses the captain's "Do it" in a home without an exchange, and the second is a list every new wake must be added to.
+- Keeping in the core's memory that an idle session was asked - a restart of the core would ask it again for the same missing stream.
 - Failing `edi health` when the wait is missing - scripts read its exit code as the core's health alone.
 
 ## Consequences
@@ -70,7 +75,9 @@ The turn-end rules read only the store, the presence, the process table and the 
 - Good: a dead stream reads as missing at once, in the stop hook, `edi health`, the status line and the Fleet view, and the next stream replaces it and is offered what it never printed.
 - Good: in quiet a worker's question, a pipeline gate or a done reaches the primary at once, so no worker waits on the batch.
 - Good: an answer that never reached its waiting worker, from whatever path recorded it, holds the turn that would leave the worker idle.
+- Good: a session with nothing in flight hears a wake from its first turn on.
 - Bad: the Monitor tool ends a stream at its timeout, so the primary starts it again then; the notification of its end is what tells it.
+- Bad: at the Monitor tool's longest timeout of 30 minutes, an idle session spends 48 short turns in a full day on starting its stream again.
 - Bad: a wake a session printed and let pass is settled when that session ends cleanly, so the next session is not told of it again; only a crashed session's wakes reach the next one.
 - Bad: a closed standard output is read from `/proc/self/fd/1` and `/proc/self/fdinfo/1`, so off Linux `edi wait` cannot tell and starts.
 
@@ -101,3 +108,4 @@ When Claude Code's Monitor tool changes how it delivers lines or drops its timeo
 - 31/12/2026: a message from another instance that wants a reply wakes the primary at once in quiet and away, as `exchange-reply-wanted`, while one that wants no reply keeps the batch, so two working instances never wait on the captain's absence (EDI-528).
 - 01/01/2027: a review cut off by its reviewer's silence wakes the primary, as `review-cut-off` when it starts again and as `review-cut-off-twice` when its validation failed ([validation-reviewer](validation-reviewer.md), EDI-540).
 - 02/01/2027: the captain's "Do it" on the sitrep page wakes the primary as `word-given`, also in quiet, since he waits for the act he allowed ([captains-list](captains-list.md), EDI-458).
+- 02/01/2027: a message from another instance waited 45 minutes in a session with nothing in flight and no stream, so an idle session's stop is held once for each missing stream; the captain's choice dropped the exception for a home without an exchange, since a "Do it" and an answer on the page wake the primary there too (EDI-547).

@@ -26,6 +26,10 @@ public record PrimaryWait(Sighting sighting, Instant since, int tasksInFlight) {
         return tasksInFlight > 0 && isNotLive();
     }
 
+    public boolean leavesWakesUnheard() {
+        return sighting == Sighting.MISSING || needsAWait();
+    }
+
     private static Sighting sightingOf(WakeStream stream) {
         return stream.follows() ? Sighting.FOLLOWING : Sighting.WAITING_ONCE;
     }

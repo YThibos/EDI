@@ -45,6 +45,13 @@ public class WakeStreamStore {
         return store.sql(SELECT_STREAMS + "where ended_at is null and id = :id").param("id", id.toString()).query((row, _) -> stream(row)).optional();
     }
 
+    public Optional<Instant> lastStartedIn(UUID session) {
+        return store.sql("select started_at from wake_stream where session_id = :session order by started_at desc limit 1")
+                .param("session", session.toString())
+                .query((row, _) -> Columns.instant(row.getString("started_at")))
+                .optional();
+    }
+
     public boolean hasEnded(UUID id) {
         return store.sql("select exists (select 1 from wake_stream where id = :id and ended_at is not null)")
                 .param("id", id.toString())

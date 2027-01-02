@@ -15,7 +15,7 @@ The anchor holds EDI's character, an index of the hard rules by number, the turn
 
 The primary and the workers answer every Claude Code hook through `edi hook <event>` ([worker-sessions](decisions/worker-sessions.md), [primary-anchor-and-skills](decisions/primary-anchor-and-skills.md)).
 The session the captain typed in last is the primary and any other stands by; a call made inside a Claude Code session names it, so a standby session's changes are refused.
-The primary's reply says what its turn changed for the captain and what it needs, the stop hook adds nothing to it ([chat-and-sitrep](decisions/chat-and-sitrep.md)), a reply to three numbered asks or more stands under the headings `edi heading` renders ([reply-layout](decisions/reply-layout.md)), and its wake stream stays live while work is in flight ([wakes-and-turn-end](decisions/wakes-and-turn-end.md)).
+The primary's reply says what its turn changed for the captain and what it needs, the stop hook adds nothing to it ([chat-and-sitrep](decisions/chat-and-sitrep.md)), a reply to three numbered asks or more stands under the headings `edi heading` renders ([reply-layout](decisions/reply-layout.md)), and its wake stream stays live from the session's first turn on, whether or not work is in flight ([wakes-and-turn-end](decisions/wakes-and-turn-end.md)).
 The wake stream is `edi wait --follow`, which the primary starts alone with Claude Code's Monitor tool, once per session; it prints each wake the moment it is raised and keeps running ([wakes-and-turn-end](decisions/wakes-and-turn-end.md)).
 `edi wait` serves only the primary: the core refuses a second stream while one is live, and `edi wait` refuses to start when its standard output leads nowhere.
 
@@ -30,7 +30,7 @@ Each session starts from a digest the core rebuilds from the store ([primary-sta
 
 [claude/primary/settings.json](../claude/primary/settings.json) also runs `edi statusline` as the session's status line, after every update and once a minute ([primary-anchor-and-skills](decisions/primary-anchor-and-skills.md)).
 It shows the model and effort, the context used, the session tokens with the cached and uncached split, the 5-hour and weekly limits with their resets, the branch of the working directory and the cache hit ratio.
-While work is in flight and no wake stream is live, it ends with "Wait: none" in dark red; `edi health` says the same in words.
+While no wake stream is live in an open primary session, it ends with "Wait: none" in dark red, whether or not work is in flight; `edi health` says the same in words.
 [claude/worker/settings.json](../claude/worker/settings.json) runs it in every worker too, without the wait, and the console's Fleet view shows the usage and each worker's context from these lines ([The console](console-and-boards.md)).
 
 ## Workers

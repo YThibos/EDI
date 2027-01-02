@@ -15,7 +15,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import io.github.ythibos.edi.application.wake.StreamPoll;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.primary.Prompt;
 import io.github.ythibos.edi.domain.primary.PromptId;
@@ -107,10 +106,10 @@ class SpeakFinishedRepliesTest {
     @Test
     void speaksTheAnswerOfATurnHeldForTheWaitAndNotItsClosingLine() {
         WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
-        UUID primary = primaryAsked(QUESTION);
+        UUID primary = primaryNotListeningAsked(QUESTION);
 
         TurnStop held = stopWith(primary, ANSWER);
-        followTheWakes(primary);
+        home.listenForWakesIn(primary);
         stopWith(primary, CLOSING_LINE);
 
         assertThat(held.end()).isEqualTo(TurnEnd.STARTS_THE_WAIT);
@@ -120,11 +119,11 @@ class SpeakFinishedRepliesTest {
     @Test
     void speaksTheReplyWrittenAgainWhenItsTurnIsThenHeldForTheWait() {
         WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
-        UUID primary = primaryAsked(THREE_NUMBERED_ASKS);
+        UUID primary = primaryNotListeningAsked(THREE_NUMBERED_ASKS);
 
         TurnStop laidOut = stopWith(primary, ANSWER);
         TurnStop waited = stopWith(primary, HEADED);
-        followTheWakes(primary);
+        home.listenForWakesIn(primary);
         stopWith(primary, CLOSING_LINE);
 
         assertThat(List.of(laidOut.end(), waited.end())).containsExactly(TurnEnd.LAYS_OUT_THE_REPLY, TurnEnd.STARTS_THE_WAIT);
@@ -250,6 +249,12 @@ class SpeakFinishedRepliesTest {
     }
 
     private UUID primaryAsked(String message) {
+        UUID primary = primaryNotListeningAsked(message);
+        home.listenForWakesIn(primary);
+        return primary;
+    }
+
+    private UUID primaryNotListeningAsked(String message) {
         UUID primary = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
         home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, message, null);
@@ -260,10 +265,6 @@ class SpeakFinishedRepliesTest {
         TurnStop stop = home.primaryHooks().stopping(session, PromptId.UNNAMED, reply);
         replies.turnStopped(stop);
         return stop;
-    }
-
-    private void followTheWakes(UUID primary) {
-        home.waitForWakes().heard(primary, new StreamPoll(UUID.randomUUID(), home.processes().ownId(), true, List.of(), false));
     }
 
     private void speakEveryTurn() throws IOException {
