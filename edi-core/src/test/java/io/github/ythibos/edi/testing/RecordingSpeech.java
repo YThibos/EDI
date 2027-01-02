@@ -6,6 +6,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import io.github.ythibos.edi.application.port.Speech;
 import io.github.ythibos.edi.domain.speech.Delivery;
+import io.github.ythibos.edi.domain.speech.SpeechCondition;
 import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.speech.SpokenReply;
 
@@ -15,7 +16,7 @@ public final class RecordingSpeech implements Speech {
 
     private final List<String> heard = new CopyOnWriteArrayList<>();
     private final List<Delivery> deliveries = new CopyOnWriteArrayList<>();
-    private final SpeechState state;
+    private volatile SpeechState state;
 
     public RecordingSpeech(Instant at) {
         this.state = SpeechState.off(at);
@@ -44,6 +45,10 @@ public final class RecordingSpeech implements Speech {
 
     @Override
     public void switched() {
+    }
+
+    public void enters(SpeechCondition condition) {
+        state = new SpeechState(condition, state.since(), "");
     }
 
     public List<String> heard() {

@@ -154,18 +154,18 @@ public class LocalSpeechProgram implements Speech {
     }
 
     private void enter(SpeechCondition condition, String words) {
-        SpeechState next = state.becoming(condition, words, clock.now());
-        if (next != state) {
-            changed(next);
+        SpeechState before = state;
+        state = before.becoming(condition, words, clock.now());
+        if (state != before) {
+            tellOfTheChange();
         }
-        state = next;
     }
 
-    private void changed(SpeechState next) {
-        if (next.condition() == SpeechCondition.ERROR) {
-            LOG.warn("Speech failed: {}; the speech program's log is {}", next.words(), home.speechLog());
+    private void tellOfTheChange() {
+        if (state.condition() == SpeechCondition.ERROR) {
+            LOG.warn("Speech failed: {}; the speech program's log is {}", state.words(), home.speechLog());
         }
-        publisher.publishEvent(new SpeechChanged(next.condition()));
+        publisher.publishEvent(new SpeechChanged(state.condition()));
     }
 
     private void keepSpeaking() {
