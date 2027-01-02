@@ -6,8 +6,8 @@ import io.github.ythibos.edi.adapter.store.LoggedEvent;
 
 final class Setbacks {
 
-    static final Set<String> EVENTS = Set.of("StatusReported", "WorkerDied", "LostInOutage", "WorkerLaunchFailed", "DeferredLaunchFailed",
-            "BranchDeliveryFailed", "ChangeNotApplied", "CleanupRefused", "RecoveryFailed", "TicketUpdateRefused");
+    static final Set<String> EVENTS = Set.of("StatusReported", "WorkerDied", "LostInOutage", "WorkerLaunchFailed", "WorkerAskedToTrust",
+            "DeferredLaunchFailed", "BranchDeliveryFailed", "ChangeNotApplied", "CleanupRefused", "RecoveryFailed", "TicketUpdateRefused");
     private static final String FAILED = "failed";
 
     private Setbacks() {

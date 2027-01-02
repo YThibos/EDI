@@ -61,6 +61,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.TaskCleanedUp;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskNoted;
 import io.github.ythibos.edi.domain.event.DomainEvent.UsageLimitReached;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerAskedToTrust;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerDied;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerSilentSinceLaunch;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStillStoppedOnAnError;
@@ -137,6 +138,8 @@ class WakeRuleTest {
                 .contains(new Wake(WakeKind.STOPPED_ON_AN_ERROR, TASK, WORKER, "overloaded", RESET));
         assertThat(WakeRule.wakeFor(new WorkerStillStoppedOnAnError(TASK, WORKER, new ErrorStop(RESET, "overloaded")), Actor.CORE))
                 .contains(new Wake(WakeKind.STOPPED_ON_AN_ERROR, TASK, WORKER, "overloaded", RESET));
+        assertThat(WakeRule.wakeFor(new WorkerAskedToTrust(TASK, WORKER, "/srv/edi-work/tasks/fit-lamp"), Actor.CORE))
+                .contains(new Wake(WakeKind.ASKED_TO_TRUST, TASK, WORKER, "/srv/edi-work/tasks/fit-lamp", null));
         assertThat(WakeRule.wakeFor(new WorkerSilentSinceLaunch(TASK, WORKER, RESET), Actor.CORE))
                 .contains(new Wake(WakeKind.SILENT_SINCE_LAUNCH, TASK, WORKER, "", RESET));
         assertThat(WakeRule.wakeFor(new WorkerQuestionUnanswered(TASK, WORKER, new StatusReport(StatusState.NEEDS_DECISION, new StatusKey("lamp"), null,

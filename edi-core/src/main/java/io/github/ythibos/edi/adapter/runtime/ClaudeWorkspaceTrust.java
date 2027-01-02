@@ -7,7 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.PosixFilePermission;
+import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
@@ -32,25 +34,41 @@ public class ClaudeWorkspaceTrust {
         this.json = json;
     }
 
-    public synchronized void trust(Path directory, Login login) {
+    public synchronized void trust(List<Path> directories, Login login) {
         Path configFile = logins.globalConfigurationOf(login);
-        if (!Files.isRegularFile(configFile)) {
-            throw new Refusal(Rule.CLAUDE_LOGIN, "The Claude login " + login.name() + " has no global configuration " + configFile + " to record its trust in " + directory + ".");
-        }
+        requireAConfigurationToRecordIn(configFile, directories, login);
         ObjectNode config = (ObjectNode) json.readTree(contentOf(configFile));
-        String key = directory.toAbsolutePath().normalize().toString();
-        if (config.path(PROJECTS).path(key).path(TRUST_ACCEPTED).asBoolean(false)) {
-            return;
+        List<String> untrusted = directories.stream().map(ClaudeWorkspaceTrust::nameClaudeCodeKnowsItBy).filter(name -> !isTrusted(config, name)).toList();
+        if (!untrusted.isEmpty()) {
+            untrusted.forEach(name -> projectEntry(config, name).put(TRUST_ACCEPTED, true));
+            replace(configFile, json.writerWithDefaultPrettyPrinter().writeValueAsString(config));
         }
-        projectEntry(config, key).put(TRUST_ACCEPTED, true);
-        replace(configFile, json.writerWithDefaultPrettyPrinter().writeValueAsString(config));
     }
 
-    private static ObjectNode projectEntry(ObjectNode config, String key) {
+    private static void requireAConfigurationToRecordIn(Path configFile, List<Path> directories, Login login) {
+        if (!Files.isRegularFile(configFile)) {
+            throw new Refusal(Rule.CLAUDE_LOGIN, "The Claude login " + login.name() + " has no global configuration " + configFile + " to record its trust in "
+                    + directories.stream().map(Path::toString).collect(Collectors.joining(" and ")) + ".");
+        }
+    }
+
+    private static String nameClaudeCodeKnowsItBy(Path directory) {
+        try {
+            return directory.toRealPath().toString();
+        } catch (IOException unresolvable) {
+            throw new UncheckedIOException(unresolvable);
+        }
+    }
+
+    private static boolean isTrusted(ObjectNode config, String name) {
+        return config.path(PROJECTS).path(name).path(TRUST_ACCEPTED).asBoolean(false);
+    }
+
+    private static ObjectNode projectEntry(ObjectNode config, String name) {
         JsonNode projects = config.path(PROJECTS);
         ObjectNode entries = projects.isObject() ? (ObjectNode) projects : config.putObject(PROJECTS);
-        JsonNode entry = entries.path(key);
-        return entry.isObject() ? (ObjectNode) entry : entries.putObject(key);
+        JsonNode entry = entries.path(name);
+        return entry.isObject() ? (ObjectNode) entry : entries.putObject(name);
     }
 
     private static String contentOf(Path file) {

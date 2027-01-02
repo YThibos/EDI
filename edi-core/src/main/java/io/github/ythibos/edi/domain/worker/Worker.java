@@ -187,8 +187,12 @@ public record Worker(
         return doneCheck == DoneCheck.ACCEPTED || doneCheck == DoneCheck.REFUSED;
     }
 
+    public boolean awaitsItsFirstHook() {
+        return hasSentNoHook() && launchFailedAt == null && !isRetired();
+    }
+
     public boolean missedItsLaunch(Instant now, Duration patience) {
-        return hasSentNoHook() && launchFailedAt == null && !isRetired() && !now.isBefore(launchedAt().plus(patience));
+        return awaitsItsFirstHook() && !now.isBefore(launchedAt().plus(patience));
     }
 
     public boolean failedItsLaunch() {

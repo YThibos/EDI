@@ -3,6 +3,7 @@ package io.github.ythibos.edi.application.worker;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -11,7 +12,10 @@ import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
+import io.github.ythibos.edi.application.port.WorkerRuntime.PaneReading;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.event.DomainEvent;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerAskedToTrust;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerLaunchFailed;
 import io.github.ythibos.edi.domain.worker.PaneState;
 import io.github.ythibos.edi.domain.worker.Worker;
@@ -36,20 +40,33 @@ public class NoticeMissedLaunches {
     }
 
     public List<Worker> notice() {
-        List<Worker> missed = transaction.execute(_ -> workers.serving().stream()
-                .filter(worker -> worker.missedItsLaunch(clock.now(), PATIENCE))
-                .toList());
-        return missed.stream().map(this::reportedFailed).toList();
+        List<Worker> awaited = transaction.execute(_ -> workers.serving().stream().filter(Worker::awaitsItsFirstHook).toList());
+        return awaited.stream().flatMap(worker -> stoppedAtItsLaunch(worker).stream()).toList();
     }
 
-    private Worker reportedFailed(Worker worker) {
-        PaneState pane = runtime.isRunning(worker.window()) ? runtime.peek(worker.window()).state() : PaneState.UNKNOWN;
-        return transaction.execute(_ -> {
+    private Optional<Worker> stoppedAtItsLaunch(Worker worker) {
+        Optional<PaneReading> pane = paneOf(worker);
+        Optional<String> directoryToTrust = pane.flatMap(PaneReading::directoryToTrust);
+        if (directoryToTrust.isPresent()) {
+            return recordedFailed(worker, new WorkerAskedToTrust(worker.id().task(), worker.id(), directoryToTrust.get()));
+        }
+        if (worker.missedItsLaunch(clock.now(), PATIENCE)) {
+            return recordedFailed(worker, new WorkerLaunchFailed(worker.id().task(), worker.id(), pane.map(PaneReading::state).orElse(PaneState.UNKNOWN)));
+        }
+        return Optional.empty();
+    }
+
+    private Optional<PaneReading> paneOf(Worker worker) {
+        return runtime.isRunning(worker.window()) ? Optional.of(runtime.peek(worker.window())) : Optional.empty();
+    }
+
+    private Optional<Worker> recordedFailed(Worker read, DomainEvent why) {
+        return transaction.execute(_ -> workers.get(read.id()).filter(Worker::awaitsItsFirstHook).map(worker -> {
             Instant now = clock.now();
             Worker failed = worker.launchFailed(now);
             workers.update(failed);
-            events.record(new WorkerLaunchFailed(worker.id().task(), worker.id(), pane), Actor.CORE, now);
+            events.record(why, Actor.CORE, now);
             return failed;
-        });
+        }));
     }
 }

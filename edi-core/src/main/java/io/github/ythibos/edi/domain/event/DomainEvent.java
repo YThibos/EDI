@@ -103,6 +103,9 @@ public sealed interface DomainEvent {
     record WorkerLaunchFailed(TaskId task, WorkerId worker, PaneState pane) implements DomainEvent {
     }
 
+    record WorkerAskedToTrust(TaskId task, WorkerId worker, String directory) implements DomainEvent {
+    }
+
     record WorkerRetired(TaskId task, WorkerId worker, String because) implements DomainEvent {
     }
 

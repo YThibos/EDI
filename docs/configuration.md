@@ -174,7 +174,7 @@ projects:
 
 Every launch states its worker's directory itself: `CLAUDE_CONFIG_DIR` set in the worker's window for a named directory, and unset in the worker's command for Claude Code's own.
 A `CLAUDE_CONFIG_DIR` exported in the shell that starts the core or the workers' tmux server decides nothing; to move the `default` login, name its directory under `claude.logins.default`.
-The trust entry of a launch goes into the global configuration of the launch's login, and EDI writes nothing else into a login's directory.
+The trust entries of a launch, for the task's isolated copy and its task directory, go into the global configuration of the launch's login, and EDI writes nothing else into a login's directory.
 
 A dispatch or a relaunch onto a login that is not ready is refused before a copy, a branch or a window exists.
 A login is ready when `claude auth status` exits 0 for its directory and its global configuration, `.claude.json`, exists and records its first run as finished.

@@ -132,6 +132,7 @@ final class CaptainFacingStrings {
                 event("WorkerDied", JSON.createObjectNode().put("cause", "window-gone")),
                 event("LostInOutage", JSON.createObjectNode().put("cause", "machine-restarted")),
                 event("WorkerLaunchFailed", JSON.createObjectNode()),
+                event("WorkerAskedToTrust", JSON.createObjectNode().put("directory", "/srv/edi-work/tasks/fit-lamp")),
                 event("DeferredLaunchFailed", JSON.createObjectNode().put("because", "the copy could not be made")),
                 event("BranchDeliveryFailed", JSON.createObjectNode().put("because", "your copy has changes in lamp.txt")),
                 event("ChangeNotApplied", JSON.createObjectNode().put("because", "lamp.txt has changes")));

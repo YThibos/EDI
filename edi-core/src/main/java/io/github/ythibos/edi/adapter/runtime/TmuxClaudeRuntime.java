@@ -81,7 +81,7 @@ public class TmuxClaudeRuntime implements WorkerRuntime {
     @Override
     public WorkerWindow launch(Launch launch) {
         LocalHooks.refuseHooksIn(launch.worktree(), json);
-        trust.trust(launch.kind().judgesAValidation() ? launch.projectClone() : launch.worktree(), launch.login());
+        trust.trust(directoriesOpenedBy(launch), launch.login());
         Path settings = WorkerSettingsFile.writtenInto(launch.stateDirectory(), ClaudeLayer.settingsOf(launch.kind()), ediCommand(), json);
         List<String> claude = ClaudeCommandLine.of(claudeCode, mise, miseTrust.trusts(launch.projectClone()), launch, settings,
                 ClaudeLayer.systemPromptOf(launch.kind()), System.getenv().keySet());
@@ -105,7 +105,7 @@ public class TmuxClaudeRuntime implements WorkerRuntime {
     @Override
     public PaneReading peek(WorkerWindow window) {
         List<String> lines = captured(window, tmux::visibleLines);
-        return new PaneReading(probe.classify(lines), lines);
+        return new PaneReading(probe.classify(lines), lines, probe.directoryToTrust(lines));
     }
 
     @Override
@@ -191,6 +191,11 @@ public class TmuxClaudeRuntime implements WorkerRuntime {
     @Override
     public Optional<String> transcriptOnTheDefaultLoginOf(UUID session) {
         return sessions.transcriptOnTheDefaultLoginOf(session).map(Path::toString);
+    }
+
+    private static List<Path> directoriesOpenedBy(Launch launch) {
+        Path repository = launch.kind().judgesAValidation() ? launch.projectClone() : launch.worktree();
+        return List.of(repository, launch.taskDirectory());
     }
 
     private Path ediCommand() {
