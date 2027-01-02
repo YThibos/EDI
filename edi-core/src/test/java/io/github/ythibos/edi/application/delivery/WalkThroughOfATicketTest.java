@@ -237,7 +237,7 @@ class WalkThroughOfATicketTest {
     }
 
     private void landsOnTheList(TaskId slice) {
-        home.listStepsOnceMerged().listStepsOf(slice, REQUEST, Actor.CORE, home.clock().now());
+        home.listStepsOnceMerged().listStepsOf(slice, REQUEST, home.listStepsOnceMerged().factsNamedBy(slice), Actor.CORE, home.clock().now());
         home.putAt(slice, TaskStage.MERGED);
     }
 

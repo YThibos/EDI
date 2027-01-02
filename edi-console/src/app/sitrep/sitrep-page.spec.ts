@@ -713,6 +713,8 @@ describe('SitrepPage', () => {
         checklist: [],
         done: true,
         check: { outcome: 'passed', command: 'gateway health', answer: 'it runs', because: null, at: '2026-10-15T05:30:00Z' },
+        factUnreadable: null,
+        waitsSince: null,
       },
     };
     const nothingWaits = sitrepFixture({ decisions: [], checkedForYouTotal: 1 });

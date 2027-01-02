@@ -25,8 +25,8 @@ public class CheckedForTheCaptainQuery {
 
     public List<StepCheckedForTheCaptain> latestFirst() {
         return transaction.execute(_ -> stepsAfterLanding.landings().stream()
-                .flatMap(landing -> landing.stepsTickedOnACheck().stream())
-                .sorted(Comparator.comparing((CheckedStep checked) -> checked.check().at()).reversed())
+                .flatMap(landing -> landing.stepsTickedOnEvidence().stream())
+                .sorted(Comparator.comparing((CheckedStep checked) -> checked.evidence().at()).reversed())
                 .map(checked -> new StepCheckedForTheCaptain(tasks.get(checked.step().task()), tasks.get(checked.step().writtenBy()), checked))
                 .toList());
     }

@@ -199,7 +199,7 @@ class BoxesOfStepsTest {
         assertThat(boxes.deliveries()).isEmpty();
         assertThat(boxes.tickets()).singleElement().satisfies(ticket -> {
             assertThat(ticket.inOrderOfKind()).extracting(step -> step.call().toString()).containsExactly("step:fit-lamp:1", "step:hang-bell:1");
-            assertThat(ticket.inOrderOfKind()).extracting(step -> ticket.standingOf(step).isOpen()).containsExactly(false, true);
+            assertThat(ticket.inOrderOfKind()).extracting(step -> ticket.landingOf(step).standingOf(step).isOpen()).containsExactly(false, true);
         });
     }
 
