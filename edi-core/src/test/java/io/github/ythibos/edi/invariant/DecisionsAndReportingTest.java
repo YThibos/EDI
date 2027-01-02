@@ -657,6 +657,7 @@ class DecisionsAndReportingTest {
             home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, "Queue the brass lamp.", null);
             home.addTask().add(ship("fit-lamp", "Fit the brass lamp"), Actor.PRIMARY);
             home.raiseDecision().raise(TaskReference.parse("fit-lamp"), card("Which lamp?"), Actor.PRIMARY);
+            home.listenForWakesIn(primary);
 
             assertThat(home.primaryHooks().stopping(primary, PromptId.UNNAMED, new Reply("The lamp burns.")).end()).isEqualTo(TurnEnd.ENDS);
         }

@@ -22,7 +22,6 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import io.github.ythibos.edi.application.port.Speech;
-import io.github.ythibos.edi.application.wake.StreamPoll;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.project.ProjectName;
@@ -113,6 +112,7 @@ class HookControllerTest {
         home.changeSpeech(speech).change(SpeechChange.switchingTo(true));
         home.primaryHooks().sessionStarted(SESSION, null, SessionSource.LAUNCH);
         promptOf(new Caller.Primary(SESSION));
+        home.listenForWakesIn(SESSION);
 
         ResponseEntity<String> answered = answerAndFollow(new Caller.Primary(SESSION), "It is brass.");
 
@@ -130,7 +130,7 @@ class HookControllerTest {
         Reviewer reviewer = home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
         home.primaryHooks().sessionStarted(SESSION, null, SessionSource.LAUNCH);
         promptOf(new Caller.Primary(SESSION));
-        home.waitForWakes().heard(SESSION, new StreamPoll(UUID.randomUUID(), home.processes().ownId(), true, List.of(), false));
+        home.listenForWakesIn(SESSION);
 
         answerAndFollow(new WorkerCaller(worker.id()), "It is copper.");
         answerAndFollow(new ReviewerCaller(reviewer.validation(), reviewer.kind()), "It is tin.");

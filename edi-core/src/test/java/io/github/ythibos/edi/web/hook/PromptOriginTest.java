@@ -423,6 +423,7 @@ class PromptOriginTest {
 
     private void stop(UUID session, String reply) throws Exception {
         home.clock().advance(Duration.ofSeconds(1));
+        home.listenForWakesIn(session);
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/hooks/stop");
         controller.hook("stop", new JsonMapper().readTree(payload(session, "last_assistant_message", reply)), new Caller.Primary(session), null, null, null,
                 request);

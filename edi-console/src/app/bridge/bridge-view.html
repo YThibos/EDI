@@ -1,0 +1,20 @@
+<main class="sr-bridge" [attr.data-visor]="visor()">
+  <h1 class="sr-bridge__name">Bridge</h1>
+  @if (mediaAtOpening(); as media) {
+    <app-bridge-scene [media]="media" />
+  }
+  <div class="sr-bridge__words">
+    <app-access-notice [access]="reading.access()">
+      @if (state(); as state) {
+        <p class="sr-bridge__state" role="status">{{ state }}</p>
+      } @else if (unread()) {
+        <div class="sr-panel sr-notice">
+          <div class="sr-notice__pad">
+            <h2 class="sr-notice__title">I could not read my bridge</h2>
+            <p class="sr-notice__detail">I read it again at the next change; a wrong <code>bridge</code> setting in the machine profile is one cause.</p>
+          </div>
+        </div>
+      }
+    </app-access-notice>
+  </div>
+</main>

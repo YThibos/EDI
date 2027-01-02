@@ -32,7 +32,8 @@ class PrimaryWaitTextTest {
                 .isEqualTo("No edi wait is live while 3 tasks are in flight: start edi wait --follow alone with the Monitor tool.\n");
         assertThat(presenter.text(new PrimaryWait(Sighting.MISSING, null, 1)))
                 .isEqualTo("No edi wait is live while 1 task is in flight: start edi wait --follow alone with the Monitor tool.\n");
-        assertThat(presenter.text(new PrimaryWait(Sighting.MISSING, null, 0))).isEqualTo("No edi wait is live, and no task is in flight.\n");
+        assertThat(presenter.text(new PrimaryWait(Sighting.MISSING, null, 0)))
+                .isEqualTo("No edi wait is live, and no task is in flight: start edi wait --follow alone with the Monitor tool.\n");
         assertThat(presenter.text(new PrimaryWait(Sighting.NO_PRIMARY, null, 2)))
                 .isEqualTo("No edi wait is live while 2 tasks are in flight: no session holds the primary role.\n");
     }

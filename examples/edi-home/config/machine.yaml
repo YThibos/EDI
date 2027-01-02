@@ -46,6 +46,10 @@ presence:
   calendar: outlook
 console:
   openSitrepAtSessionStart: true
+bridge:
+  still: bridge/still.webp
+  loop: bridge/loop.mp4
+  arrival: bridge/arrival.mp4
 speech:
   device: cpu
   threads: 4

@@ -26,6 +26,11 @@ The Fleet view shows how EDI and its workers fare, read again every five seconds
 - the five-hour and weekly use with their resets and the time of the reading, in grey when that is more than ten minutes ago, and a limit whose reset has passed in grey by itself;
 - a tile per worker with its state, model, effort, context, in amber above 80%, and the last lines of its pane; the title opens the task's Live tab.
 
+The Bridge link after the tabs opens the bridge view at `/bridge`, a page for a second screen or an idle moment that fills the window with EDI on the bridge and holds no controls ([console](decisions/console.md)).
+One quiet line says how the fleet stands, in the colour of the terminal's visor: cyan when all is quiet, amber when something waits on the captain and purple while work is under way, and it follows every change by itself.
+The pictures and clips are the captain's own: `bridge.still`, `bridge.loop` and `bridge.arrival` in the machine profile name them inside the EDI home, and without them the line stands on a plain dark background ([configuration](configuration.md)).
+The arrival plays once when the page opens, without sound, and a reader whose system asks for reduced motion sees the still alone.
+
 The header clock reads as a stardate, such as "SD 2026.295 · 11:14 CEST", and on a screen 350 CSS pixels wide or narrower it keeps only the time.
 
 Each decision card takes an option, the captain's own words, or both, and records them verbatim as the captain's answer; Reconcile asks the primary to re-check the decision against reality instead of answering it ([captain-decisions](decisions/captain-decisions.md)).
