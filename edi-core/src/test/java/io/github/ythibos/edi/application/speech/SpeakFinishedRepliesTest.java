@@ -117,6 +117,18 @@ class SpeakFinishedRepliesTest {
     }
 
     @Test
+    void speaksTheAnswerOfAnIdleTurnHeldForItsMissingWakeStreamAndNotItsClosingLine() {
+        UUID primary = primaryNotListeningAsked(QUESTION);
+
+        TurnStop held = stopWith(primary, ANSWER);
+        home.listenForWakesIn(primary);
+        stopWith(primary, CLOSING_LINE);
+
+        assertThat(held.end()).isEqualTo(TurnEnd.LISTENS_WHILE_IDLE);
+        assertThat(speech.heard()).containsExactly(SPOKEN);
+    }
+
+    @Test
     void speaksTheReplyWrittenAgainWhenItsTurnIsThenHeldForTheWait() {
         WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), CategoryId.IMPLEMENTATION);
         UUID primary = primaryNotListeningAsked(THREE_NUMBERED_ASKS);

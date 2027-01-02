@@ -42,7 +42,7 @@ It holds the stop, last, when the core knows no live wake stream of the session,
 It holds the stop for nothing else, and the hook adds nothing to a turn it lets end ([chat-and-sitrep](chat-and-sitrep.md)).
 A turn's stop is held at most three times, and a standby session's stop is never held.
 `PrimaryWait` reads the role holder's live stream at the moment it is asked: following, waiting for one wake, missing, or missing because no session holds the role.
-`GET /api/primary/wait` answers it to any caller, `edi health` prints it below the core's own line without changing its exit code, and the status line adds "Wait: none" in dark red while no stream is live in an open primary session, with the number of tasks in flight when there are any; the console's Fleet view says from the same `PrimaryWaitQuery` that no stream is live, in red while a task is in flight ([console](console.md)).
+`GET /api/primary/wait` answers it to any caller, `edi health` prints it below the core's own line without changing its exit code, and the status line adds "Wait: none" in dark red while no stream is live in an open primary session, or while no session holds the primary role and a task is in flight, with the number of tasks in flight when there are any; the console's Fleet view says from the same `PrimaryWaitQuery` that no stream is live, in red while a task is in flight ([console](console.md)).
 
 ## Why
 
