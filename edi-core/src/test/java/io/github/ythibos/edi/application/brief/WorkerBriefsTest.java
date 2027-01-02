@@ -27,7 +27,7 @@ class WorkerBriefsTest {
             + " meanwhile without stopping, leave out an addition still unanswered at your done, and make every technical choice yourself.\n";
     private static final String WHAT_WAS_ADDED = "`## Added beyond the item` the single line `Nothing.` or one line `- D<n>: <what a person sees or uses>`"
             + " per addition, naming the answered decision that allowed it";
-    private static final int LINES_OF_THE_LARGEST_SHIP_BRIEF = 116;
+    private static final int LINES_OF_THE_LARGEST_SHIP_BRIEF = 117;
     private static final String PLAN = "Follow the plan that research task `plan-lamp` settled; its report follows verbatim.\n\n1. Fit the brass lamp.";
 
     private final WorkerBriefs briefs = new WorkerBriefs();
@@ -171,6 +171,22 @@ class WorkerBriefsTest {
     }
 
     @Test
+    void asksAShipWithARequestForScreenshotsThereWhenAPersonCanSeeTheChange() {
+        String asked = "When a person can see the change, such as a page or a message, look at it in the headless browser `EDI_BROWSER` names, with"
+                + " invented data only, and once EDI has published the request put screenshots of it there as a comment, with `%s`, but only"
+                + " while `%s` names `example-owner`, the project's account: under any other, keep them in the task directory, switch no account and say so in the"
+                + " delivery note, as you say there what was not looked at where no browser starts.\n";
+
+        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains(asked.formatted("gh pr comment <url> --attach <file>",
+                "gh auth status --active --hostname github.com"));
+        assertThat(briefs.briefFor(BriefFixtures.shipOnGitLab()))
+                .contains(asked.formatted("glab mr note create <number> --resolvable=false --attach <file> < /dev/null",
+                        "glab api user --hostname gitlab.example.org"));
+        assertThat(briefs.briefFor(BriefFixtures.shipBuildingANativeImage(DeliveryMode.LOCAL_BRANCH))).doesNotContain("screenshots");
+        assertThat(briefs.briefFor(BriefFixtures.scout())).doesNotContain("screenshots");
+    }
+
+    @Test
     void takesTheValidationsPassAndTheReadyMarkAsTheEvidenceOfDone() {
         assertThat(briefs.briefFor(BriefFixtures.shipWithoutANativeImageWhereCi(true)))
                 .contains("## Definition of done\n\nYour last validation passed at your last commit and EDI marked its merge request ready for review, and"
@@ -293,7 +309,7 @@ class WorkerBriefsTest {
         assertThatThrownBy(() -> briefs.requireWithinItsLength(BriefFixtures.shipFollowing(null, buildInstructions(specLinesWithinTheBudget + 1), false)))
                 .isInstanceOf(Refusal.class)
                 .hasMessage("Counting the captain's intent as one line and leaving out any research plan and the steps already open, the brief would run to 121"
-                        + " lines, over the 120 a brief holds; its longest section is Validation and delivery, at 19"
+                        + " lines, over the 120 a brief holds; its longest section is Validation and delivery, at 20"
                         + " lines: shorten it, or point the worker to a file in the task directory.");
     }
 

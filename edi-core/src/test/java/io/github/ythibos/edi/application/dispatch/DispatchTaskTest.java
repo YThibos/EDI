@@ -40,6 +40,7 @@ import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.testing.ExampleHome;
 import io.github.ythibos.edi.testing.FixtureRepository;
+import io.github.ythibos.edi.testing.StandInScripts;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
 
@@ -75,6 +76,26 @@ class DispatchTaskTest {
         assertThat(Files.readString(home.home().root().resolve("data/tasks/fit-lamp/brief.md"))).contains("# Brief: fit-lamp", "feature/HRN-3");
         assertThat(home.tasks().get(new TaskId("fit-lamp")).state()).isEqualTo(TaskState.IN_FLIGHT);
         assertThat(home.eventTypesOf(new TaskId("fit-lamp"))).containsExactly("TaskDispatched", "StageChanged");
+    }
+
+    @Test
+    void givesAWorkerTheBrowserFetchedOnThisMachineInASessionOfItsOwn() throws IOException {
+        Path browser = StandInScripts.installed(home.browserCaches().resolve("ms-playwright/chromium-1228/chrome-linux64/chrome"), "#!/bin/sh\n");
+        home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3")));
+
+        dispatch("fit-lamp", "implementation");
+
+        assertThat(home.runtime().lastLaunch().environment()).containsEntry("EDI_BROWSER", browser.toString())
+                .containsEntry("CHROME_DEVTOOLS_AXI_EXECUTABLE_PATH", browser.toString()).containsEntry("CHROME_DEVTOOLS_AXI_SESSION", "fit-lamp");
+    }
+
+    @Test
+    void launchesAWorkerWithoutABrowserWhereNoneIsFound() throws IOException {
+        home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3")));
+
+        dispatch("fit-lamp", "implementation");
+
+        assertThat(home.runtime().lastLaunch().environment()).containsEntry("EDI_TASK_ID", "fit-lamp").doesNotContainKey("EDI_BROWSER");
     }
 
     @Test
