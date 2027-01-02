@@ -24,6 +24,9 @@ import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerResumed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StageFinished;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingMet;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepFactReadable;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepFactUnreadable;
 import io.github.ythibos.edi.domain.event.DomainEvent.StoryNotPushed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StoryPushed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationFailed;
@@ -32,8 +35,10 @@ import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkBooked;
 import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.delivery.CheckVerdict;
+import io.github.ythibos.edi.domain.delivery.MetFact;
 import io.github.ythibos.edi.domain.delivery.RecordedStepEvent;
 import io.github.ythibos.edi.domain.delivery.StepCheck;
+import io.github.ythibos.edi.domain.delivery.StepEvidence;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
@@ -53,6 +58,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.BranchDeliveryFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.CaptainSaid;
 import io.github.ythibos.edi.domain.event.DomainEvent.ChangeAppliedToCaptain;
 import io.github.ythibos.edi.domain.event.DomainEvent.ChangeNotApplied;
+import io.github.ythibos.edi.domain.event.DomainEvent.ChecksLeftToThePrimary;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.FollowUpHeldBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.CloneRefreshed;
@@ -163,6 +169,7 @@ import io.github.ythibos.edi.domain.wake.WakeRule;
 import io.github.ythibos.edi.domain.worker.ErrorStop;
 import io.github.ythibos.edi.domain.worker.TokenUsage;
 import io.github.ythibos.edi.domain.worker.WorkerId;
+
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -174,6 +181,7 @@ public class EventLog {
     private static final String STAGE_DERIVED = "StageDerived";
     private static final List<String> STEP_EVENTS_AFTER_MERGES = List.of(StepsAfterLandingListed.class.getSimpleName(), StepAfterLandingClosed.class.getSimpleName(),
             StepAfterLandingChecked.class.getSimpleName(), StepAfterLandingNotChecked.class.getSimpleName(), StepAfterLandingPutBack.class.getSimpleName(),
+            StepAfterLandingMet.class.getSimpleName(), StepFactUnreadable.class.getSimpleName(), StepFactReadable.class.getSimpleName(),
             StopReplaced.class.getSimpleName(), AskAnswered.class.getSimpleName());
 
     private final JdbcClient store;
@@ -354,14 +362,30 @@ public class EventLog {
         if (type.equals(StopReplaced.class.getSimpleName())) {
             return new StopReplaced(task, step, new TaskId(payload.path("by").asString()), payload.path("because").asString(null));
         }
+        if (type.equals(StepAfterLandingMet.class.getSimpleName())) {
+            return new StepAfterLandingMet(task, step, metFactOf(payload));
+        }
+        if (type.equals(StepFactUnreadable.class.getSimpleName())) {
+            return new StepFactUnreadable(task, step, payload.path("because").asString());
+        }
+        if (type.equals(StepFactReadable.class.getSimpleName())) {
+            return new StepFactReadable(task, step);
+        }
         if (type.equals(AskAnswered.class.getSimpleName())) {
             return new AskAnswered(task, step, AnswerToAnAsk.named(payload.path("answer").asString()), payload.path("asked").asString(),
                     Columns.instant(payload.path("at").asString()));
         }
-        StepCheck check = stepCheckOf(payload);
         return type.equals(StepAfterLandingPutBack.class.getSimpleName())
-                ? new StepAfterLandingPutBack(task, step, check)
-                : new StepAfterLandingChecked(task, step, check);
+                ? new StepAfterLandingPutBack(task, step, stepEvidenceOf(payload))
+                : new StepAfterLandingChecked(task, step, stepCheckOf(payload));
+    }
+
+    private static MetFact metFactOf(JsonNode payload) {
+        return new MetFact(payload.path("fact").asString(), payload.path("shownBy").asString(), Columns.instant(payload.path("at").asString()));
+    }
+
+    private static StepEvidence stepEvidenceOf(JsonNode payload) {
+        return payload.has("fact") ? metFactOf(payload) : stepCheckOf(payload);
     }
 
     private static StepCheck stepCheckOf(JsonNode payload) {
@@ -377,7 +401,7 @@ public class EventLog {
         return step.isString()
                 ? WrittenStep.unmarked(step.asString())
                 : new WrittenStep(StepKind.named(step.path("kind").asString()), step.path("reason").asString(null), step.path("text").asString(),
-                        textsOf(step.path("checklist")));
+                        step.path("fact").asString(null), textsOf(step.path("checklist")));
     }
 
     private static List<String> textsOf(JsonNode array) {
@@ -487,7 +511,11 @@ public class EventLog {
             case StepAfterLandingChecked checked -> withStepCheck(payload.put("step", checked.step()), checked.check());
             case StepAfterLandingNotChecked notChecked -> payload.put("step", notChecked.step()).put("because", notChecked.because())
                     .put("at", Columns.text(notChecked.at()));
-            case StepAfterLandingPutBack putBack -> withStepCheck(payload.put("step", putBack.step()), putBack.check());
+            case StepAfterLandingPutBack putBack -> withStepEvidence(payload.put("step", putBack.step()), putBack.evidence());
+            case ChecksLeftToThePrimary left -> withEach(payload, "steps", left.checks().stream().map(check -> check.call().toString()).toList());
+            case StepAfterLandingMet met -> withMetFact(payload.put("step", met.step()), met.met());
+            case StepFactUnreadable unreadable -> payload.put("step", unreadable.step()).put("because", unreadable.because());
+            case StepFactReadable readable -> payload.put("step", readable.step());
             case StopReplaced replaced -> payload.put("step", replaced.step()).put("by", replaced.by().value()).put("because", replaced.because());
             case AskAnswered answered -> payload.put("step", answered.step()).put("answer", answered.answer().word()).put("asked", answered.asked())
                     .put("at", Columns.text(answered.at()));
@@ -638,13 +666,28 @@ public class EventLog {
 
     private static ObjectNode withWrittenSteps(ObjectNode payload, List<WrittenStep> steps) {
         ArrayNode written = payload.putArray("steps");
-        steps.forEach(step -> withEach(withItsReason(written.addObject().put("kind", step.kind().word()), step).put("text", step.text()), "checklist",
-                step.checklist()));
+        steps.forEach(step -> withEach(withItsFact(withItsReason(written.addObject().put("kind", step.kind().word()), step).put("text", step.text()), step),
+                "checklist", step.checklist()));
         return payload;
     }
 
     private static ObjectNode withItsReason(ObjectNode written, WrittenStep step) {
         return step.reason() == null ? written : written.put("reason", step.reason());
+    }
+
+    private static ObjectNode withItsFact(ObjectNode written, WrittenStep step) {
+        return step.namesAFact() ? written.put("fact", step.fact()) : written;
+    }
+
+    private static ObjectNode withStepEvidence(ObjectNode payload, StepEvidence evidence) {
+        return switch (evidence) {
+            case StepCheck check -> withStepCheck(payload, check);
+            case MetFact met -> withMetFact(payload, met);
+        };
+    }
+
+    private static ObjectNode withMetFact(ObjectNode payload, MetFact met) {
+        return payload.put("fact", met.fact()).put("shownBy", met.shownBy()).put("at", Columns.text(met.at()));
     }
 
     private static ObjectNode withStepCheck(ObjectNode payload, StepCheck check) {

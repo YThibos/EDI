@@ -1,12 +1,10 @@
 package io.github.ythibos.edi.domain.wake;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.AnswerToAnAsk;
-import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent;
 import io.github.ythibos.edi.domain.event.DomainEvent.AskAnswered;
@@ -22,6 +20,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.BranchDeliveryFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.CaptainSaid;
 import io.github.ythibos.edi.domain.event.DomainEvent.ChangeAppliedToCaptain;
 import io.github.ythibos.edi.domain.event.DomainEvent.ChangeNotApplied;
+import io.github.ythibos.edi.domain.event.DomainEvent.ChecksLeftToThePrimary;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.CloneRefreshed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ContextLimitReached;
@@ -41,8 +40,11 @@ import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeOutageBegan;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftMerged;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingMet;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepFactReadable;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepFactUnreadable;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StopReplaced;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftOpened;
@@ -172,7 +174,7 @@ public final class WakeRule {
             case ReviewCutOff cutOff -> cutOffWake(cutOff);
             case HoldDateArrived due -> wake(WakeKind.HOLD_DUE, due, null, due.until().toString());
             case DraftMerged merged -> wake(WakeKind.DRAFT_MERGED, merged, null, merged.address().url());
-            case StepsAfterLandingListed listed -> checksWake(listed);
+            case ChecksLeftToThePrimary left -> wake(WakeKind.CHECKS_TO_RUN, left, null, checksOf(left));
             case AskAnswered answered -> wordGivenWake(answered);
             case DraftClosed closed -> wake(WakeKind.DRAFT_CLOSED, closed, null, closed.address().url());
             case BranchDeliveryFailed failed -> wake(WakeKind.DELIVERY_FAILED, failed, null, failed.because());
@@ -213,7 +215,8 @@ public final class WakeRule {
                     StoryPushed _, StoryNotPushed _, ResearchQueuedFirst _,
                     ReviewCounted _, BoardArmed _, BoardRoundPosted _, BoardClosed _, BoardRetired _, CaptainSaid _, ScoutPromoted _, SlicePlanned _, TaskDropped _,
                     WorkDiscarded _, TaskImported _, TaskAdopted _, StepAfterLandingClosed _, StepAfterLandingChecked _,
-                    StepAfterLandingNotChecked _, StepAfterLandingPutBack _, StopReplaced _, DecisionKeptOpen _, ExchangeMessageConfirmed _ -> Optional.empty();
+                    StepAfterLandingNotChecked _, StepAfterLandingPutBack _, StepsAfterLandingListed _, StepAfterLandingMet _, StepFactUnreadable _, StepFactReadable _,
+                    StopReplaced _, DecisionKeptOpen _, ExchangeMessageConfirmed _ -> Optional.empty();
         };
     }
 
@@ -243,11 +246,8 @@ public final class WakeRule {
         return retired.promotionOwed() ? WakeKind.RETIRED_OWING_ITS_PROMOTION : WakeKind.RETIRED_ON_ITS_OWN;
     }
 
-    private static Optional<Wake> checksWake(StepsAfterLandingListed listed) {
-        String checks = StepsOfALanding.amongEvents(List.of(listed)).stream().flatMap(landing -> landing.openForThePrimary().stream())
-                .map(check -> check.call() + " " + WorkerWords.quoted(check.written().text()))
-                .collect(Collectors.joining(", "));
-        return checks.isEmpty() ? Optional.empty() : wake(WakeKind.CHECKS_TO_RUN, listed, null, checks);
+    private static String checksOf(ChecksLeftToThePrimary left) {
+        return left.checks().stream().map(check -> check.call() + " " + WorkerWords.quoted(check.written().text())).collect(Collectors.joining(", "));
     }
 
     private static Optional<Wake> wordGivenWake(AskAnswered answered) {

@@ -6,7 +6,7 @@ import java.util.Locale;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.rule.Rule;
 
-public record StepCheck(String command, String answer, CheckVerdict verdict, Instant at) {
+public record StepCheck(String command, String answer, CheckVerdict verdict, Instant at) implements StepEvidence {
 
     static final int LONGEST_ANSWER = 2000;
 

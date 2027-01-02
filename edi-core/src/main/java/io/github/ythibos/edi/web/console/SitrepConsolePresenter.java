@@ -35,8 +35,11 @@ import io.github.ythibos.edi.domain.delivery.AnswerToAnAsk;
 import io.github.ythibos.edi.domain.delivery.AskedAct;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
+import io.github.ythibos.edi.domain.delivery.MetFact;
+import io.github.ythibos.edi.domain.delivery.OpenAsk;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepCheck;
+import io.github.ythibos.edi.domain.delivery.StepEvidence;
 import io.github.ythibos.edi.domain.delivery.StepStanding;
 import io.github.ythibos.edi.domain.delivery.StepStanding.FailedItsCheck;
 import io.github.ythibos.edi.domain.delivery.StepStanding.NotChecked;
@@ -46,6 +49,7 @@ import io.github.ythibos.edi.domain.delivery.StepStanding.Replaced;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TheCaptainsToDo;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TickedByTheCaptain;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnACheck;
+import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnAFact;
 import io.github.ythibos.edi.domain.delivery.StepStanding.Waiting;
 import io.github.ythibos.edi.domain.delivery.StepStanding.WordGiven;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
@@ -274,18 +278,20 @@ public class SitrepConsolePresenter {
         Task task = waiting.task();
         StepsOfALanding steps = waiting.steps();
         return new MergedDelivery(steps.call().toString(), task.id().value(), task.intake().title(), projectsOf(task),
-                steps.stepsOfTheCaptain().stream().map(step -> step(step, steps.standingOf(step), links)).toList(), steps.goodToKnow(),
+                steps.stepsOfTheCaptain().stream().map(step -> step(step, steps, links)).toList(), steps.goodToKnow(),
                 provenIn(steps, links));
     }
 
-    private Step step(StepAfterLanding step, StepStanding standing, Map<TaskId, TaskLinks> links) {
-        return step(step, step.written().checklist(), standing, links);
+    private Step step(StepAfterLanding step, StepsOfALanding landing, Map<TaskId, TaskLinks> links) {
+        return step(step, step.written().checklist(), landing.standingOf(step), landing.unreadableFactOf(step), landing.waitsUnjudgedSince(step), links);
     }
 
-    private Step step(StepAfterLanding step, List<String> checklist, StepStanding standing, Map<TaskId, TaskLinks> links) {
+    private Step step(StepAfterLanding step, List<String> checklist, StepStanding standing, Optional<String> unreadableFact, Optional<Instant> waitsSince,
+            Map<TaskId, TaskLinks> links) {
         WrittenStep written = step.written();
         return new Step(step.call().toString(), step.task().value(), step.number(), written.kind().word(), written.reason(), written.text(),
-                piecesOf(step, written.text(), links), checklist, !standing.isOpen(), checkShown(standing));
+                piecesOf(step, written.textWithItsFact(), links), checklist, !standing.isOpen(), checkShown(standing),
+                unreadableFact.orElse(null), waitsSince.orElse(null));
     }
 
     private List<Piece> piecesOf(StepAfterLanding step, String text, Map<TaskId, TaskLinks> links) {
@@ -295,9 +301,13 @@ public class SitrepConsolePresenter {
     private Ask ask(AskWaiting waiting, Map<TaskId, TaskLinks> links) {
         StepAfterLanding step = waiting.ask().step();
         AskedAct act = waiting.ask().act();
-        return new Ask(waiting.task().intake().title(), projectsOf(waiting.task()), step(step, act.checklist(), waiting.ask().standing(), links),
+        return new Ask(waiting.task().intake().title(), projectsOf(waiting.task()), askedStep(waiting.ask(), links),
                 act.where().map(where -> piecesOf(step, where, links)).orElse(List.of()), act.undo().map(undo -> piecesOf(step, undo, links)).orElse(List.of()),
                 waiting.ask().answer().map(AnswerToAnAsk::word).orElse(null), waiting.goodToKnow());
+    }
+
+    private Step askedStep(OpenAsk ask, Map<TaskId, TaskLinks> links) {
+        return step(ask.step(), ask.act().checklist(), ask.standing(), ask.unreadableFact(), ask.waitsUnjudgedSince(), links);
     }
 
     private List<Proof> provenIn(StepsOfALanding steps, Map<TaskId, TaskLinks> links) {
@@ -307,8 +317,9 @@ public class SitrepConsolePresenter {
     private static StepCheckShown checkShown(StepStanding standing) {
         return switch (standing) {
             case TickedOnACheck(StepCheck check) -> evidence(StepCheckShown.PASSED, check);
+            case TickedOnAFact(MetFact met) -> evidence(StepCheckShown.MET, met);
             case FailedItsCheck(StepCheck check) -> evidence(StepCheckShown.FAILED, check);
-            case PutBack(StepCheck check) -> evidence(StepCheckShown.PUT_BACK, check);
+            case PutBack(StepEvidence evidence) -> evidence(StepCheckShown.PUT_BACK, evidence);
             case NotChecked(String because, Instant at) -> new StepCheckShown(StepCheckShown.NOT_CHECKED, null, null, because, at);
             case TheCaptainsToDo(_, StepStanding before) -> checkShown(before);
             case PutOff(_, StepStanding before) -> checkShown(before);
@@ -316,8 +327,11 @@ public class SitrepConsolePresenter {
         };
     }
 
-    private static StepCheckShown evidence(String outcome, StepCheck check) {
-        return new StepCheckShown(outcome, check.command(), check.answer(), null, check.at());
+    private static StepCheckShown evidence(String outcome, StepEvidence evidence) {
+        return switch (evidence) {
+            case StepCheck check -> new StepCheckShown(outcome, check.command(), check.answer(), null, check.at());
+            case MetFact met -> new StepCheckShown(outcome, null, null, met.shownBy(), met.at());
+        };
     }
 
     private ConsoleSitrep.Ticket ticket(TicketWaiting waiting, Map<TaskId, TaskLinks> links) {
@@ -326,7 +340,7 @@ public class SitrepConsolePresenter {
         return new ConsoleSitrep.Ticket(steps.call().toString(), ticket.key().toString(),
                 ticket.slices().stream().flatMap(slice -> projectsOf(slice).stream()).distinct().toList(),
                 ticket.slices().stream().map(slice -> slice(slice, steps, links)).toList(),
-                steps.inOrderOfKind().stream().map(step -> step(step, steps.standingOf(step), links)).toList());
+                steps.inOrderOfKind().stream().map(step -> step(step, steps.landingOf(step), links)).toList());
     }
 
     private Slice slice(Task slice, StepsOfATicket steps, Map<TaskId, TaskLinks> links) {
@@ -532,8 +546,13 @@ public class SitrepConsolePresenter {
 
     private CheckedStep checkedStep(StepCheckedForTheCaptain ticked, Map<TaskId, TaskLinks> links) {
         Task task = ticked.task();
-        StepStanding standing = new TickedOnACheck(ticked.checked().check());
-        return new CheckedStep(task.intake().title(), projectsOf(task), step(ticked.checked().step(), standing, links));
+        return new CheckedStep(task.intake().title(), projectsOf(task), tickedStep(ticked.checked().step(), ticked.checked().evidence(), links));
+    }
+
+    private Step tickedStep(StepAfterLanding step, StepEvidence evidence, Map<TaskId, TaskLinks> links) {
+        Optional<String> noUnreadableFact = Optional.empty();
+        Optional<Instant> noWaiting = Optional.empty();
+        return step(step, step.written().checklist(), StepStanding.tickedOn(evidence), noUnreadableFact, noWaiting, links);
     }
 
     private record ChartedTask(Task task, Charted row) {

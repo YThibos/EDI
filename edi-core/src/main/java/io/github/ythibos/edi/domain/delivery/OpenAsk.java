@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.domain.delivery;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import io.github.ythibos.edi.domain.delivery.StepStanding.FailedItsCheck;
@@ -10,10 +11,11 @@ import io.github.ythibos.edi.domain.delivery.StepStanding.Replaced;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TheCaptainsToDo;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TickedByTheCaptain;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnACheck;
+import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnAFact;
 import io.github.ythibos.edi.domain.delivery.StepStanding.Waiting;
 import io.github.ythibos.edi.domain.delivery.StepStanding.WordGiven;
 
-public record OpenAsk(StepAfterLanding step, StepStanding standing) {
+public record OpenAsk(StepAfterLanding step, StepStanding standing, Optional<String> unreadableFact, Optional<Instant> waitsUnjudgedSince) {
 
     public AskedAct act() {
         return new AskedAct(step.written());
@@ -24,7 +26,7 @@ public record OpenAsk(StepAfterLanding step, StepStanding standing) {
             case WordGiven _ -> Optional.of(AnswerToAnAsk.DO_IT);
             case TheCaptainsToDo _ -> Optional.of(AnswerToAnAsk.MYSELF);
             case PutOff _ -> Optional.of(AnswerToAnAsk.NOT_NOW);
-            case Waiting _, FailedItsCheck _, NotChecked _, PutBack _, TickedByTheCaptain _, TickedOnACheck _, Replaced _ -> Optional.empty();
+            case Waiting _, FailedItsCheck _, NotChecked _, PutBack _, TickedByTheCaptain _, TickedOnACheck _, TickedOnAFact _, Replaced _ -> Optional.empty();
         };
     }
 
