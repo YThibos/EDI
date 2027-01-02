@@ -1,7 +1,7 @@
 # The GitHub command: the calls EDI makes
 
 Verified on gh 2.96.0 (`gh --version`) on WSL2 Ubuntu 24.04, 16/10/2026, with two accounts logged in to `github.com`.
-Every call was read-only, apart from `gh pr ready`; `gh pr create`, `gh pr edit` and `gh pr ready` are exercised against a recording stand-in in the tests.
+Every call was read-only, apart from `gh pr ready` and `gh pr comment`; `gh pr create`, `gh pr edit` and `gh pr ready` are exercised against a recording stand-in in the tests.
 
 | Call | Result on 2.96.0 |
 |---|---|
