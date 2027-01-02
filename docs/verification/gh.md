@@ -14,5 +14,7 @@ Every call was read-only, apart from `gh pr ready`; `gh pr create`, `gh pr edit`
 | `gh issue list --repo github.com/<owner>/<repo> --state open --limit 1000 --json title,labels` | Verified on gh 2.108.0 on 01/01/2027: prints an array with one object per open issue, 74 of them in one call, each with its `title` and its `labels`, a list of objects with `id`, `name`, `description` and `color`, and an empty list for an issue without a label; EDI reads only each label's `name`. |
 | `--repo <host>/<owner>/<repo>` | Accepted with the host written out, so the registered host is named on every call. |
 | `GH_TOKEN` in the environment | Used for the call instead of the stored login. |
+| `gh auth status --active --hostname github.com` | Verified on gh 2.108.0 on 02/01/2027: names only the account a call without `GH_TOKEN` runs under; a worker reads it before it comments. |
+| `gh pr comment <url> --attach <file>` | A worker's command and none of EDI's own calls: the help of gh 2.108.0 lists `--attach` and says that attachments alone are enough for a comment; read there on 02/01/2027 and not run live. gh 2.96.0 has no `--attach`, so the command needs a newer one. |
 
 EDI's adapter is `adapter.forge.GitHubForge` ([forge-adapters](../decisions/forge-adapters.md)).

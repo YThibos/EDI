@@ -58,6 +58,14 @@ class WorkersBrowserTest {
     }
 
     @Test
+    void takesABrowserOfPuppeteerBeforeOneOfPlaywrightSinceTheirReleasesAreNumberedApart() throws IOException {
+        fetched("ms-playwright/chromium-1228", STARTS);
+        Path ofPuppeteer = fetched("puppeteer/chrome/linux-150.0.7871.24", STARTS);
+
+        assertThat(browser().environmentFor(TASK)).containsEntry("EDI_BROWSER", ofPuppeteer.toString());
+    }
+
+    @Test
     void saysNothingOfABrowserThatStarts() throws IOException {
         fetched("ms-playwright/chromium-1228", STARTS);
 

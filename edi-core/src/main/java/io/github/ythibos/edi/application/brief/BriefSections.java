@@ -10,6 +10,8 @@ import io.github.ythibos.edi.domain.delivery.AdditionsStatement;
 import io.github.ythibos.edi.domain.delivery.AsksOfTheCaptain;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
+import io.github.ythibos.edi.domain.delivery.ForgeRepository;
+import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepKind;
@@ -287,19 +289,27 @@ final class BriefSections {
     }
 
     private static String screenshotsOf(BriefFacts facts) {
-        return Optional.ofNullable(facts.project().forge()).map(forge -> showingTheChangeOn(forge.kind())).orElse("");
+        return Optional.ofNullable(facts.project().forge()).map(BriefSections::showingTheChangeOn).orElse("");
     }
 
-    private static String showingTheChangeOn(ForgeKind forge) {
+    private static String showingTheChangeOn(RegisteredForge forge) {
         return "When a person can see the change, such as a page or a message, look at it in the headless browser `EDI_BROWSER` names, with invented data only,"
-                + " and once EDI has published the request put screenshots of it there as a comment, with `" + commentingWithAPictureOn(forge) + "`;"
-                + " where no browser starts, say in the delivery note what was not looked at.\n";
+                + " and once EDI has published the request put screenshots of it there as a comment, with `" + commentingWithAPictureOn(forge.kind()) + "`,"
+                + " but only while `" + namingTheAccountOn(forge.repository()) + "` names `" + forge.account() + "`, the project's account: under any other, keep them in"
+                + " the task directory, switch no account and say so in the delivery note, as you say there what was not looked at where no browser starts.\n";
     }
 
     private static String commentingWithAPictureOn(ForgeKind forge) {
         return switch (forge) {
             case GITHUB -> "gh pr comment <url> --attach <file>";
             case GITLAB -> "glab mr note create <number> --resolvable=false --attach <file> < /dev/null";
+        };
+    }
+
+    private static String namingTheAccountOn(ForgeRepository repository) {
+        return switch (repository.kind()) {
+            case GITHUB -> "gh auth status --active --hostname " + repository.host();
+            case GITLAB -> "glab api user --hostname " + repository.host();
         };
     }
 

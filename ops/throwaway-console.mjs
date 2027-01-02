@@ -35,6 +35,7 @@ async function serveUntilStopped(home, core) {
   const ended = theEndOf(running);
   const stop = stoppedWithThisScript(running);
   try {
+    await theStartOf(running);
     await handOutSignInLinks(home, running);
   } catch (refused) {
     running.kill();
@@ -111,6 +112,13 @@ function theEndOf(running) {
   });
 }
 
+function theStartOf(running) {
+  return new Promise((started, refused) => {
+    running.on('spawn', started);
+    running.on('error', (reason) => refused(new Error(`The core could not be started: ${reason.message}`)));
+  });
+}
+
 function stoppedWithThisScript(running) {
   const stop = { asked: false };
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
@@ -131,15 +139,16 @@ async function theConsoleOf(home, running) {
   const deadline = Date.now() + PATIENCE_MS;
   while (Date.now() < deadline) {
     if (hasEnded(running)) throw endedByItself(home);
-    const address = `http://127.0.0.1:${recordedIn(home, 'core.port')}`;
-    if (await answers(address)) return { address, home };
+    const port = recordedIn(home, 'core.port');
+    const address = `http://127.0.0.1:${port}`;
+    if (port && (await answers(address))) return { address, home };
     await pause(BETWEEN_LOOKS_MS);
   }
   throw new Error(`The core did not answer within ${PATIENCE_MS / 1000} seconds.`);
 }
 
 function hasEnded(running) {
-  return running.pid === undefined || running.exitCode !== null || running.signalCode !== null;
+  return running.exitCode !== null || running.signalCode !== null;
 }
 
 function recordedIn(home, file) {

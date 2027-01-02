@@ -116,6 +116,39 @@ class ThrowawayConsoleScriptTest {
     }
 
     @Test
+    void saysWhyACoreCannotBeStartedAndDeletesItsHome() throws IOException {
+        Process console = opened(directory.resolve("bin/mistyped-core"));
+
+        assertThat(TestProcesses.awaitExit(console.toHandle())).isTrue();
+        assertThat(console.exitValue()).isEqualTo(1);
+        assertThat(console.errorReader().lines())
+                .containsExactly("The core could not be started: spawn " + directory.resolve("bin/mistyped-core") + " ENOENT");
+        assertThat(entriesOf(homes)).isEmpty();
+    }
+
+    @Test
+    void asksNoOtherServerOfTheMachineWhileTheCoreHasNotNamedItsPort() throws IOException {
+        Path asked = directory.resolve("asked");
+        Path recording = Files.writeString(directory.resolve("recording.mjs"), """
+                import { appendFileSync } from 'node:fs';
+                const fetched = globalThis.fetch;
+                globalThis.fetch = (address, ...rest) => {
+                  appendFileSync('%s', `${address}\\n`);
+                  return fetched(address, ...rest);
+                };
+                """.formatted(asked));
+        Process console = started(List.of("node", "--import", recording.toUri().toString(), SCRIPT.toString(), homes.toRealPath().toString(),
+                "--core", standInCoreThatSignsIn("true").toString()));
+        console.inputReader().readLine();
+        String port = console.inputReader().readLine().replaceAll("\\D+127\\.0\\.0\\.1:(\\d+)/", "$1");
+
+        assertThat(Files.readAllLines(asked)).isNotEmpty().allMatch(address -> address.startsWith("http://127.0.0.1:" + port + "/"));
+
+        signal(console, "-TERM");
+        assertThat(TestProcesses.awaitExit(console.toHandle())).isTrue();
+    }
+
+    @Test
     void refusesToStartWithoutADirectoryForItsHome() throws IOException {
         Process console = started(List.of("node", SCRIPT.toString()));
 

@@ -173,12 +173,15 @@ class WorkerBriefsTest {
     @Test
     void asksAShipWithARequestForScreenshotsThereWhenAPersonCanSeeTheChange() {
         String asked = "When a person can see the change, such as a page or a message, look at it in the headless browser `EDI_BROWSER` names, with"
-                + " invented data only, and once EDI has published the request put screenshots of it there as a comment, with `%s`; where no browser"
-                + " starts, say in the delivery note what was not looked at.\n";
+                + " invented data only, and once EDI has published the request put screenshots of it there as a comment, with `%s`, but only"
+                + " while `%s` names `example-owner`, the project's account: under any other, keep them in the task directory, switch no account and say so in the"
+                + " delivery note, as you say there what was not looked at where no browser starts.\n";
 
-        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains(asked.formatted("gh pr comment <url> --attach <file>"));
+        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains(asked.formatted("gh pr comment <url> --attach <file>",
+                "gh auth status --active --hostname github.com"));
         assertThat(briefs.briefFor(BriefFixtures.shipOnGitLab()))
-                .contains(asked.formatted("glab mr note create <number> --resolvable=false --attach <file> < /dev/null"));
+                .contains(asked.formatted("glab mr note create <number> --resolvable=false --attach <file> < /dev/null",
+                        "glab api user --hostname gitlab.example.org"));
         assertThat(briefs.briefFor(BriefFixtures.shipBuildingANativeImage(DeliveryMode.LOCAL_BRANCH))).doesNotContain("screenshots");
         assertThat(briefs.briefFor(BriefFixtures.scout())).doesNotContain("screenshots");
     }
