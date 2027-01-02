@@ -14,7 +14,7 @@ A directory whose first run is unfinished stops an interactive session on the th
 The machine profile maps each login's name to its configuration directory under `claude.logins` (`MachineProfile.claudeLogins`, `ClaudeLogins`), and the login named `default` needs no entry: it is Claude Code's own directory, unless the profile names a directory for it.
 A registry entry's `login` names the login its project's workers run on, `default` when it names none (`ProjectEntry.login`), and a registry whose entry names a login the profile does not name is refused, naming the entry and the login; `edi project list` shows a login other than `default`.
 `LaunchWorker` resolves the launch's login (`WorkerRuntime.Login`), and every launch states the directory itself: `ClaudeCommandLine` sets `CLAUDE_CONFIG_DIR` in the window's environment for a named directory and unsets it in the worker's command for Claude Code's own, so no variable the core or the tmux server inherited decides a worker's login.
-`ClaudeWorkspaceTrust` writes the launch's trust entry into the global configuration of the launch's login (`ClaudeLoginFiles`), and refuses a launch whose login has none.
+`ClaudeWorkspaceTrust` writes the launch's trust entries into the global configuration of the launch's login (`ClaudeLoginFiles`), and refuses a launch whose login has none.
 A dispatch, a relaunch and a deferred launch first require the login to be ready (`WorkerRuntime.requireReady`, `ClaudeLoginReadiness`), before a copy, a branch or a window exists: its global configuration exists, records the first run as finished (`hasCompletedOnboarding`), and `claude auth status` on its directory exits 0.
 `claude auth status` runs without the inherited `CLAUDE*` variables the worker's command withholds (`ClaudeCommandLine.withheldFromClaudeCode`), so it judges the environment the worker starts in.
 Nothing but that exit code is read from Claude Code, and no credentials file is opened; the refusal names the login, what it lacks and the command that fixes it.
@@ -36,7 +36,7 @@ Checking the global configuration before asking `claude auth status` keeps that 
 - `default` as whatever directory the core inherited - one `export` in the shell that starts the core or the tmux server would move every worker without a word.
 - A login chosen by the dispatch rules - they stay about model and effort, and a project's subscription is not a category's.
 - One shared sessions folder for every login - two accounts' transcripts in one folder, each login's clean-up pruning the other's.
-- EDI linking the skills and settings into a login's directory - EDI never creates another tool's configuration beyond the trust entry, and a link made at launch could replace what the captain keeps there.
+- EDI linking the skills and settings into a login's directory - EDI never creates another tool's configuration beyond the trust entries, and a link made at launch could replace what the captain keeps there.
 
 ## Consequences
 

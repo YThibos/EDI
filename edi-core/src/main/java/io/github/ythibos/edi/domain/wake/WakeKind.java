@@ -11,6 +11,7 @@ public enum WakeKind {
     FAILED,
     DONE,
     LAUNCH_FAILED,
+    ASKED_TO_TRUST,
     DEFERRED_LAUNCH_FAILED,
     USAGE_LIMIT,
     LIMIT_RESUME_HELD_BACK,

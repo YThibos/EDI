@@ -27,4 +27,6 @@ user-invocable: true
 
 - You never edit Claude Code's settings for yourself: the captain adds their own allow rules, such as `Bash(edi *)`.
 - Machine tools are the captain's own `/laptop-update`, not yours.
+- An update leaves nobody a directory to trust by hand: every launch records Claude Code's trust in the task's own copy and task directory.
+  A worker that already waits at a trust question gets it with `edi worker stop <task>`, then `edi worker relaunch <task>`.
 - Report the new version in one line, with what changed for the captain in outcomes.

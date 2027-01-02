@@ -3,6 +3,8 @@ package io.github.ythibos.edi.adapter.runtime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
@@ -14,14 +16,19 @@ public class TmuxPaneProbe {
     private static final int LINES_READ = 30;
     private static final char PROMPT = '\u276F';
     private static final char RULE = '\u2500';
+    private static final String FRAME = "\u2502";
     private static final char NO_BREAK_SPACE = '\u00A0';
     private static final Map<PaneState, List<String>> DIALOG_SIGNS = Map.of(
-            PaneState.DIALOG_TRUST, List.of("yes, i trust this folder", "is this a project you created or one you trust"),
+            PaneState.DIALOG_TRUST, List.of("yes, i trust this folder", "is this a project you created or one you trust",
+                    "yes, i trust this repository", "this session hasn't worked here before"),
             PaneState.DIALOG_SPEND_CAP, List.of("monthly spend limit"),
             PaneState.DIALOG_LIMIT_WAIT, List.of("wait for limit to reset", "wait here, then continue automatically"),
             PaneState.DIALOG_CONTINUE_AFTER_RESET, List.of("to continue after reset"));
     private static final List<PaneState> DIALOGS_IN_ORDER = List.of(
             PaneState.DIALOG_TRUST, PaneState.DIALOG_SPEND_CAP, PaneState.DIALOG_LIMIT_WAIT, PaneState.DIALOG_CONTINUE_AFTER_RESET);
+    private static final List<String> TRUST_QUESTIONS = List.of("accessing workspace:", "trust this folder?", "trust this repository?",
+            "adding a new directory:");
+    private static final String OPENED_FROM = "Opened from";
 
     public PaneState classify(List<String> visibleLines) {
         List<String> lines = lastLinesOf(visibleLines);
@@ -43,6 +50,17 @@ public class TmuxPaneProbe {
         return showsAnEmptyComposer(lines) ? PaneState.IDLE_PROMPT : PaneState.UNKNOWN;
     }
 
+    public Optional<String> directoryToTrust(List<String> visibleLines) {
+        String named = lastLinesOf(visibleLines).stream()
+                .map(TmuxPaneProbe::withoutItsFrame)
+                .dropWhile(line -> !asksForTrust(line))
+                .skip(1)
+                .dropWhile(String::isEmpty)
+                .takeWhile(TmuxPaneProbe::carriesOnTheDirectory)
+                .collect(Collectors.joining());
+        return Optional.of(named).filter(directory -> !directory.isEmpty());
+    }
+
     public boolean holdsInTheComposer(List<String> visibleLines, String text) {
         List<String> lines = lastLinesOf(visibleLines);
         String typed = PROMPT + " " + text;
@@ -61,6 +79,19 @@ public class TmuxPaneProbe {
             end--;
         }
         return stripped.subList(Math.max(0, end - LINES_READ), end);
+    }
+
+    private static String withoutItsFrame(String line) {
+        String content = line.strip();
+        return content.startsWith(FRAME) ? content.substring(FRAME.length()).strip() : content;
+    }
+
+    private static boolean asksForTrust(String line) {
+        return TRUST_QUESTIONS.contains(line.toLowerCase(Locale.ROOT));
+    }
+
+    private static boolean carriesOnTheDirectory(String line) {
+        return !line.isEmpty() && !line.startsWith(OPENED_FROM);
     }
 
     private static boolean showsTheExitPicker(List<String> lines) {
