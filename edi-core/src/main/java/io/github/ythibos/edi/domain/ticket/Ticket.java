@@ -23,6 +23,10 @@ public record Ticket(WorkKey key, List<Task> slices, List<Task> shipsOfEndedRoun
         return slices.stream().filter(slice -> slice.stage().isStillToBeMerged()).toList();
     }
 
+    public List<Task> atWork() {
+        return slices.stream().filter(slice -> slice.stage().isMergeable()).toList();
+    }
+
     public boolean gathersSeveralSlices() {
         return slices.size() > 1;
     }

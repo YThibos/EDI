@@ -30,6 +30,9 @@
                 <button type="button" class="sr-entry__name" (click)="toggle(entry)">{{ entry.card.title }}</button>
               </div>
               <div class="sr-entry__sub">
+                @if (entry.card.urgent) {
+                  <span class="sr-row__error">urgent</span> ·
+                }
                 @if (entry.card.stops; as stops) {
                   <span class="sr-entry__stops">stops {{ stops }}</span> ·
                 }
@@ -70,7 +73,7 @@
                 <button type="button" class="sr-entry__name" (click)="toggle(entry)">{{ sliceNamesOf(entry.ticket) }}</button>
               </div>
               <div class="sr-entry__sub">
-                {{ kindsOf(entry.ticket) }} · {{ doneOf(entry.ticket) }}
+                {{ kindsOf(entry.ticket) }} · {{ slicesMergedIn(entry.ticket) }} · {{ doneOf(entry.ticket) }}
                 <ng-container *ngTemplateOutlet="marks; context: { $implicit: entry.ticket.steps }" />
                 @if (stillToBeMergedIn(entry.ticket); as pending) {
                   · <span class="sr-entry__stops">{{ pending }}</span>
@@ -81,26 +84,33 @@
               <div class="sr-entry__title">
                 <span class="sr-row__key">{{ entry.ticket.key }}</span>{{ ' ' }}<span>{{ sliceNamesOf(entry.ticket) }}</span>
               </div>
-              <div class="sr-entry__sub">nothing yours now · {{ stillToBeMergedIn(entry.ticket) }} · {{ stepsTicked(entry.ticket) }} · not counted</div>
+              @if (walkThroughWaits(entry.ticket)) {
+                <div class="sr-entry__sub">
+                  {{ kindsOf(entry.ticket) }} · {{ slicesMergedIn(entry.ticket) }} · {{ doneOf(entry.ticket) }}
+                  <ng-container *ngTemplateOutlet="marks; context: { $implicit: entry.ticket.steps }" />
+                  · {{ stillToBeMergedIn(entry.ticket) }} · not counted
+                </div>
+                @if (expanded() !== entry.key) {
+                  <button type="button" class="sr-btn-small sr-entry__walk" (click)="toggle(entry)">Walk it now</button>
+                }
+              } @else {
+                <div class="sr-entry__sub">nothing yours now · {{ stillToBeMergedIn(entry.ticket) }} · {{ stepsTicked(entry.ticket) }} · not counted</div>
+              }
             }
           </div>
           <app-waits-on [waitsOn]="isQuiet(entry) ? waitsOnAWorker : waitsOnYou" />
           @if (entry.kind === 'decision') {
-            @if (entry.card.urgent) {
-              <span class="sr-badge sr-badge--danger"><span class="sr-badge__dot"></span>urgent</span>
-            } @else {
-              <span class="sr-badge sr-badge--solid"><span class="sr-badge__dot"></span>decision</span>
-            }
+            <span class="sr-badge" [class.sr-badge--danger]="entry.card.urgent" [class.sr-badge--solid]="!entry.card.urgent"><span class="sr-badge__dot"></span>decision</span>
           } @else if (entry.kind === 'board') {
             <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>board</span>
           } @else if (entry.kind === 'review') {
             <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>review</span>
           } @else if (entry.kind === 'delivery') {
-            <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>steps</span>
+            <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>{{ actOf(entry.delivery) }}</span>
           } @else if (entry.kind === 'ticket') {
-            <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>ticket</span>
+            <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>{{ actOf(entry.ticket) }}</span>
           } @else if (entry.kind === 'quiet-ticket') {
-            <span class="sr-badge sr-badge--neutral"><span class="sr-badge__dot"></span>waits on slices</span>
+            <span class="sr-badge sr-badge--neutral"><span class="sr-badge__dot"></span>{{ walkThroughWaits(entry.ticket) ? 'walk-through' : 'waits on slices' }}</span>
           }
           @if (opensFurther(entry)) {
             <button
@@ -122,7 +132,7 @@
               <app-decision-card [card]="entry.card" [links]="links()[entry.card.task]" (settled)="settled.emit()" />
             } @else if (entry.kind === 'delivery') {
               <app-steps-box [delivery]="entry.delivery" [links]="links()" [zone]="zone()" [generated]="generated()" [ticking]="ticking()" (tickStep)="tickStep($event)" />
-            } @else if (entry.kind === 'ticket') {
+            } @else if (entry.kind === 'ticket' || entry.kind === 'quiet-ticket') {
               <app-steps-box [ticket]="entry.ticket" [links]="links()" [zone]="zone()" [generated]="generated()" [ticking]="ticking()" (tickStep)="tickStep($event)" />
             } @else if (entry.kind === 'review') {
               @if (entry.review.afterLanding.steps.length) {

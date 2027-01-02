@@ -323,7 +323,7 @@ class StepNeedRulesTest {
     }
 
     private static List<StepGap> gapsOf(String step) {
-        return StepTextRules.gapsIn(noteWith(step), List.of());
+        return StepTextRules.gapsIn(noteWith(step), List.of(), List.of());
     }
 
     private static DeliveryNote noteWith(String step) {

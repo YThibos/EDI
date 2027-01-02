@@ -3,15 +3,10 @@ package io.github.ythibos.edi.domain.delivery;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
-public record AsksOfTheCaptain(DeliveryNote note, List<StepAfterLanding> openLooksOfTheTicket, WalkThroughLimit limit) {
+public record AsksOfTheCaptain(DeliveryNote note, WalkThroughLimit limit) {
 
     public static final int MOST_WORDS = 2;
-
-    public AsksOfTheCaptain {
-        openLooksOfTheTicket = List.copyOf(openLooksOfTheTicket);
-    }
 
     public List<String> gaps() {
         List<String> gaps = new ArrayList<>();
@@ -31,18 +26,12 @@ public record AsksOfTheCaptain(DeliveryNote note, List<StepAfterLanding> openLoo
     }
 
     private Optional<String> walkThroughTooLong() {
-        int stops = looks() + openLooksOfTheTicket.size();
-        if (looks() == 0 || stops <= limit.stops()) {
+        if (looks() <= limit.stops()) {
             return Optional.empty();
         }
-        return Optional.of("the ticket's walk-through would hold " + stops + " looks" + openBeside() + ", and it holds " + limit.stops()
+        return Optional.of("the ticket's walk-through would hold " + looks() + " looks, and it holds " + limit.stops()
                 + " at most, so join the looks at one screen into one step and prove before the done what a test can answer;"
                 + " when each of them still needs the captain's eyes, ask with `edi status needs-decision` for a higher `walkThrough.mostStops`");
-    }
-
-    private String openBeside() {
-        return openLooksOfTheTicket.isEmpty() ? "" : ", " + openLooksOfTheTicket.size() + " of them open from its other slices ("
-                + openLooksOfTheTicket.stream().map(look -> "`" + look.call() + "`").collect(Collectors.joining(", ")) + ")";
     }
 
     private Optional<String> tooManyWords() {

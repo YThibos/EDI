@@ -93,24 +93,4 @@
 
 .sr-checked__back {
   flex: none;
-  padding: 4px 10px;
-  font: inherit;
-  font-size: var(--fs-xs);
-  color: var(--text);
-  background: var(--panel-sunk);
-  border: 1px solid var(--line-bright);
-  border-radius: var(--radius-xs);
-  cursor: pointer;
-}
-
-.sr-checked__back:hover,
-.sr-checked__back:focus-visible {
-  color: var(--ion);
-  border-color: var(--ion-line);
-  outline: none;
-}
-
-.sr-checked__back:disabled {
-  opacity: 0.45;
-  cursor: default;
 }

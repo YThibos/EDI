@@ -28,7 +28,7 @@
         </div>
         <button
           type="button"
-          class="sr-checked__back"
+          class="sr-btn-small sr-checked__back"
           [disabled]="puttingBack() !== null"
           [attr.aria-label]="'Put ' + checked.step.call + ' back on my list'"
           (click)="putBack(checked.step.call)"

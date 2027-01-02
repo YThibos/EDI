@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -13,23 +14,18 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.TaskStore;
-import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.ticket.TicketsQuery;
 import io.github.ythibos.edi.application.update.UpdateWorthQuery;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.call.CallKey;
-import io.github.ythibos.edi.domain.delivery.DeliveryNote;
-import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.OpenCheck;
+import io.github.ythibos.edi.domain.delivery.RecordedStepEvent;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
-import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.StepStanding;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
-import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
-import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.Task;
@@ -44,42 +40,20 @@ import io.github.ythibos.edi.domain.update.UpdateWorth;
 public class StepsAfterLanding {
 
     private final EventLog events;
-    private final DeliveryNotesQuery notes;
     private final TaskStore tasks;
     private final TicketsQuery tickets;
     private final UpdateWorthQuery updates;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public StepsAfterLanding(EventLog events, DeliveryNotesQuery notes, TaskStore tasks, TicketsQuery tickets, UpdateWorthQuery updates,
+    public StepsAfterLanding(EventLog events, TaskStore tasks, TicketsQuery tickets, UpdateWorthQuery updates,
             Clock clock, TransactionTemplate transaction) {
         this.events = events;
-        this.notes = notes;
         this.tasks = tasks;
         this.tickets = tickets;
         this.updates = updates;
         this.clock = clock;
         this.transaction = transaction;
-    }
-
-    public void listOnceMerged(TaskId task, MergeRequestAddress request, Actor actor, Instant at) {
-        DeliveryNote note = notes.noteOf(task);
-        List<WrittenStep> steps = stepsToList(note, task, request);
-        if (!steps.isEmpty() || !note.goodToKnow().isEmpty()) {
-            events.record(new StepsAfterLandingListed(task, steps, note.goodToKnow()), actor, at);
-        }
-    }
-
-    private List<WrittenStep> stepsToList(DeliveryNote note, TaskId task, MergeRequestAddress request) {
-        if (note.hasTheSectionAfterLanding() && !note.statesTheStepsAfterLanding()) {
-            return List.of(WrittenStep.unmarked(unreadableNote(note, request)));
-        }
-        return note.stepsAfterLanding();
-    }
-
-    private static String unreadableNote(DeliveryNote note, MergeRequestAddress request) {
-        return "The steps after the merge in the delivery note could not be read as a numbered list; read [the note's steps](#" + note.anchorOfTheSteps()
-                + ") for [the request](" + request.url() + ").";
     }
 
     public List<StepAfterLanding> open() {
@@ -104,6 +78,25 @@ public class StepsAfterLanding {
         return openForTheCaptain().stream().filter(step -> step.task().equals(task)).toList();
     }
 
+    public List<StepAfterLanding> onTheCaptainsListOf(TaskId task) {
+        updates.judgeWhatTheInstalledBuildHolds();
+        return transaction.execute(_ -> besideAWaitingWalkThrough(task));
+    }
+
+    private List<StepAfterLanding> besideAWaitingWalkThrough(TaskId task) {
+        List<StepAfterLanding> open = openForTheCaptainOf(task);
+        List<StepAfterLanding> waiting = open.isEmpty() ? List.of() : waitingWalkThroughWith(task).map(StepsOfATicket::openStops).orElse(List.of());
+        return open.stream().filter(step -> !waiting.contains(step)).toList();
+    }
+
+    private Optional<StepsOfATicket> waitingWalkThroughWith(TaskId task) {
+        return stepsOfTheTicketWith(task).filter(StepsOfATicket::walkThroughWaits);
+    }
+
+    private Optional<StepsOfATicket> stepsOfTheTicketWith(TaskId task) {
+        return ticketOf(tasks.get(task)).filter(Ticket::gathersSeveralSlices).map(ticket -> new StepsOfATicket(ticket, landings()));
+    }
+
     public List<StepAfterLanding> openForThePrimaryOf(TaskId task) {
         return landings().stream().filter(landing -> landing.task().equals(task)).flatMap(landing -> landing.openForThePrimary().stream()).toList();
     }
@@ -113,23 +106,46 @@ public class StepsAfterLanding {
     }
 
     public Optional<StepsOfATicket> ticketWaitingOnTheCaptainWith(TaskId task) {
-        updates.judgeWhatTheInstalledBuildHolds();
-        return transaction.execute(_ -> ticketOf(tasks.get(task)).filter(Ticket::gathersSeveralSlices).map(ticket -> new StepsOfATicket(ticket, landings()))
-                .filter(StepsOfATicket::waitsOnTheCaptain));
+        return ticketGatheringSlicesWith(task).filter(StepsOfATicket::waitsOnTheCaptain);
     }
 
-    public List<StepAfterLanding> openBeside(TaskId task) {
+    private Optional<StepsOfATicket> ticketGatheringSlicesWith(TaskId task) {
+        updates.judgeWhatTheInstalledBuildHolds();
+        return transaction.execute(_ -> stepsOfTheTicketWith(task));
+    }
+
+    public List<StepAfterLanding> openBesideTheWalkThroughOf(TaskId task) {
         return transaction.execute(_ -> {
             Set<TaskId> beside = tasksBeside(tasks.get(task));
-            return open().stream().filter(step -> beside.contains(step.task())).toList();
+            List<StepAfterLanding> walkThrough = openStopsBeside(task);
+            return open().stream().filter(step -> beside.contains(step.task()) && !walkThrough.contains(step)).toList();
         });
     }
 
-    public List<StepAfterLanding> openLooksOfItsTicketBeside(TaskId task) {
+    public List<StepAfterLanding> openStopsBeside(TaskId task) {
         return transaction.execute(_ -> {
             Set<TaskId> slices = otherSlicesOfTheTicketOf(tasks.get(task));
-            return open().stream().filter(step -> slices.contains(step.task()) && step.written().kind() == StepKind.LOOK).toList();
+            return open().stream().filter(step -> slices.contains(step.task()) && step.isAStop()).toList();
         });
+    }
+
+    List<StepAfterLanding> stopsTickedBesideSince(TaskId task, Instant moment) {
+        return stopsBesideSince(task, moment, StepsOfALanding::tickedStops);
+    }
+
+    List<StepAfterLanding> stopsReplacedBesideSince(TaskId task, Instant moment) {
+        return stopsBesideSince(task, moment, StepsOfALanding::replacedStops);
+    }
+
+    private List<StepAfterLanding> stopsBesideSince(TaskId task, Instant moment, Function<StepsOfALanding, List<StepAfterLanding>> sought) {
+        Set<TaskId> slices = otherSlicesOfTheTicketOf(tasks.get(task));
+        List<RecordedStepEvent> recorded = events.recordedStepEventsAfterMerges();
+        List<StepAfterLanding> before = stopsIn(recorded.stream().filter(event -> event.at().isBefore(moment)), sought);
+        return stopsIn(recorded.stream(), sought).stream().filter(stop -> slices.contains(stop.task()) && !before.contains(stop)).toList();
+    }
+
+    private static List<StepAfterLanding> stopsIn(Stream<RecordedStepEvent> recorded, Function<StepsOfALanding, List<StepAfterLanding>> sought) {
+        return StepsOfALanding.amongEvents(recorded.map(RecordedStepEvent::event).toList()).stream().flatMap(landing -> sought.apply(landing).stream()).toList();
     }
 
     private UpdateWorth awaitingTheInstall(List<TaskId> tasksWithALook) {
@@ -168,6 +184,10 @@ public class StepsAfterLanding {
         return tickets.ticketsOf(List.of(task)).stream().filter(ticket -> ticket.holds(task.id())).findFirst();
     }
 
+    StepStanding standingOf(StepAfterLanding step) {
+        return standingOf(new CallKey.OfAStep(step.task(), step.number()));
+    }
+
     StepStanding standingOf(CallKey.OfAStep call) {
         return landings().stream().filter(landing -> landing.task().equals(call.task()))
                 .flatMap(landing -> landing.steps().stream().filter(step -> step.number() == call.number()).map(landing::standingOf))
@@ -200,13 +220,18 @@ public class StepsAfterLanding {
     public void closeEveryOpenStep(TaskId task, String verbatim, Actor actor) {
         requireTheInstalledBuildJudgedFor(List.of(task));
         transaction.executeWithoutResult(_ -> {
-            List<StepAfterLanding> open = openForTheCaptainOf(task);
+            List<StepAfterLanding> open = besideAWaitingWalkThrough(task);
             if (open.isEmpty()) {
-                throw new Refusal(Rule.STEPS_AFTER_LANDING, noOpenStep(task));
+                throw new Refusal(Rule.STEPS_AFTER_LANDING, nothingToTickOf(task));
             }
             Instant now = clock.now();
             open.forEach(step -> events.record(new StepAfterLandingClosed(task, step.number(), verbatim), actor, now));
         });
+    }
+
+    private String nothingToTickOf(TaskId task) {
+        return openForTheCaptainOf(task).isEmpty() ? noOpenStep(task)
+                : waitingWalkThroughWith(task).map(StepsAfterLanding::walkThroughStillWaits).orElseGet(() -> noOpenStep(task));
     }
 
     public void closeEveryOpenStepOfTheTicket(WorkKey key, String verbatim, Actor actor) {
@@ -214,9 +239,10 @@ public class StepsAfterLanding {
         transaction.executeWithoutResult(_ -> {
             refuseAnEvergreenKey(key);
             Optional<StepsOfATicket> box = tickets.ticket(key).map(ticket -> new StepsOfATicket(ticket, landings()));
-            List<StepAfterLanding> open = box.map(StepsOfATicket::open).orElse(List.of());
+            List<StepAfterLanding> open = box.map(StepsOfATicket::openOnTheList).orElse(List.of());
             if (open.isEmpty()) {
-                throw new Refusal(Rule.STEPS_AFTER_LANDING, key + " has no step after the merge waiting on the captain.");
+                throw new Refusal(Rule.STEPS_AFTER_LANDING, box.filter(StepsOfATicket::walkThroughWaits).map(StepsAfterLanding::walkThroughStillWaits)
+                        .orElse(key + " has no step after the merge waiting on the captain."));
             }
             Instant now = clock.now();
             open.forEach(step -> events.record(new StepAfterLandingClosed(step.task(), step.number(), verbatim), actor, now));
@@ -237,6 +263,11 @@ public class StepsAfterLanding {
         if (tickets.isEvergreen(key)) {
             throw new Refusal(Rule.STEPS_AFTER_LANDING, key + " is an evergreen key, so its deliveries form no ticket; tick them one by one with steps:<task>.");
         }
+    }
+
+    private static String walkThroughStillWaits(StepsOfATicket steps) {
+        return "The walk-through of " + steps.ticket().key() + " waits while a slice of it is at work, so tick each stop he walked already on its own: "
+                + steps.openStops().stream().map(stop -> stop.call().toString()).collect(Collectors.joining(", ")) + ".";
     }
 
     private static String noOpenStep(TaskId task, int number, List<StepAfterLanding> open) {

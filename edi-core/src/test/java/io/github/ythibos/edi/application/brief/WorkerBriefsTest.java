@@ -243,6 +243,16 @@ class WorkerBriefsTest {
     }
 
     @Test
+    void handsTheWalkThroughOfTheTicketToItsNextSliceToRewrite() {
+        List<StepAfterLanding> stops = List.of(new StepAfterLanding(new TaskId("hang-lamp"), 2, new WrittenStep(StepKind.LOOK, "looks", "See the hook hold the lamp.", List.of())));
+
+        assertThat(briefs.briefFor(BriefFixtures.shipWithTheWalkThroughToRewrite(stops))).contains("The captain walks `HRN-3` once, and your `Look` steps replace the stops"
+                + " still open of its walk-through at the merge,", "name each one you leave out under `## Stops left out` as `` - `step:<task>:<number>`: <why> ``,"
+                + " or EDI refuses the done:\n- `step:hang-lamp:2` Look (looks): See the hook hold the lamp.\nPut any order the merge must keep");
+        assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).doesNotContain("The captain walks");
+    }
+
+    @Test
     void leavesTheOpenStepsBesideItOutOfTheBriefsLength() {
         List<StepAfterLanding> open = IntStream.rangeClosed(1, 200)
                 .mapToObj(number -> new StepAfterLanding(new TaskId("hang-lamp"), number, WrittenStep.unmarked("Restart gateway " + number + ".")))

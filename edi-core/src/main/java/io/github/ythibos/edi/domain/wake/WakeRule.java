@@ -41,6 +41,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StopReplaced;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftOpened;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftRecorded;
 import io.github.ythibos.edi.domain.event.DomainEvent.FindingsAnswered;
@@ -207,7 +208,7 @@ public final class WakeRule {
                     StoryPushed _, StoryNotPushed _, ResearchQueuedFirst _,
                     ReviewCounted _, BoardArmed _, BoardRoundPosted _, BoardClosed _, BoardRetired _, CaptainSaid _, ScoutPromoted _, SlicePlanned _, TaskDropped _,
                     WorkDiscarded _, TaskImported _, TaskAdopted _, StepAfterLandingClosed _, StepAfterLandingChecked _,
-                    StepAfterLandingNotChecked _, StepAfterLandingPutBack _, DecisionKeptOpen _, ExchangeMessageConfirmed _ -> Optional.empty();
+                    StepAfterLandingNotChecked _, StepAfterLandingPutBack _, StopReplaced _, DecisionKeptOpen _, ExchangeMessageConfirmed _ -> Optional.empty();
         };
     }
 

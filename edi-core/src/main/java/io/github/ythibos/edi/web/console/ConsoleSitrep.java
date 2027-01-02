@@ -101,11 +101,13 @@ public record ConsoleSitrep(
             Instant stoppedOnAnErrorAt) {
     }
 
-    public record MergedDelivery(String call, String task, String title, List<String> projects, List<Step> steps, List<String> notes) {
+    public record MergedDelivery(String call, String task, String title, List<String> projects, List<Step> steps, List<String> notes,
+            List<Proof> proven) {
 
         public MergedDelivery {
             steps = List.copyOf(steps);
             notes = List.copyOf(notes);
+            proven = List.copyOf(proven);
         }
     }
 
@@ -118,10 +120,18 @@ public record ConsoleSitrep(
         }
     }
 
-    public record Slice(String task, String name, boolean stillToBeMerged, List<String> notes) {
+    public record Slice(String task, String name, boolean stillToBeMerged, List<String> notes, List<Proof> proven) {
 
         public Slice {
             notes = List.copyOf(notes);
+            proven = List.copyOf(proven);
+        }
+    }
+
+    public record Proof(List<Piece> pieces) {
+
+        public Proof {
+            pieces = List.copyOf(pieces);
         }
     }
 

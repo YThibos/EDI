@@ -44,6 +44,10 @@ public enum StepKind {
         return String.join(", ", quoted.subList(0, quoted.size() - 1)) + " or " + quoted.getLast();
     }
 
+    public boolean isAStop() {
+        return asWrittenToday() == LOOK;
+    }
+
     public boolean isMarked() {
         return this != UNMARKED;
     }

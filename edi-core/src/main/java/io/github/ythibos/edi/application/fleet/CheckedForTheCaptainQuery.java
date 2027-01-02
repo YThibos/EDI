@@ -27,7 +27,7 @@ public class CheckedForTheCaptainQuery {
         return transaction.execute(_ -> stepsAfterLanding.landings().stream()
                 .flatMap(landing -> landing.stepsTickedOnACheck().stream())
                 .sorted(Comparator.comparing((CheckedStep checked) -> checked.check().at()).reversed())
-                .map(checked -> new StepCheckedForTheCaptain(tasks.get(checked.step().task()), checked))
+                .map(checked -> new StepCheckedForTheCaptain(tasks.get(checked.step().task()), tasks.get(checked.step().writtenBy()), checked))
                 .toList());
     }
 }

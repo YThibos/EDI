@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.web;
 
+import java.util.List;
 import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.application.delivery.DeliverDraft.DeliveredDraft;
@@ -8,6 +9,7 @@ import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.ticket.StepsOfATicket;
+import io.github.ythibos.edi.domain.ticket.Ticket;
 import io.github.ythibos.edi.domain.tracker.StoryPush;
 import io.github.ythibos.edi.web.Confirmation.StepChecked;
 import io.github.ythibos.edi.web.text.Words;
@@ -64,8 +66,19 @@ final class DeliverySentences {
     }
 
     private static String ticketTotal(StepsOfATicket ticket) {
-        return "\nIts ticket " + ticket.ticket().key() + " holds " + Words.quantity(ticket.open().size(), "step") + " open in all; close every one with edi tick "
-                + ticket.call() + " and his cited message.";
+        return stepsOnTheList(ticket) + (ticket.walkThroughWaits() ? walkThroughWaiting(ticket) : "");
+    }
+
+    private static String stepsOnTheList(StepsOfATicket ticket) {
+        List<StepAfterLanding> open = ticket.openOnTheList();
+        return open.isEmpty() ? "" : "\nIts ticket " + ticket.ticket().key() + " holds " + Words.quantity(open.size(), "step")
+                + " open in all; close every one with edi tick " + ticket.call() + " and his cited message.";
+    }
+
+    private static String walkThroughWaiting(StepsOfATicket ticket) {
+        return "\nThe walk-through of " + ticket.ticket().key() + ", " + Words.quantity(ticket.openStops().size(), "stop") + ", waits as a quiet line while "
+                + ticket.ticket().atWork().stream().map(Ticket::nameOf).collect(Collectors.joining(", "))
+                + " is at work, so ask the captain for none of it yet; he opens it sooner with \"Walk it now\" on the sitrep page.";
     }
 
     private static String stepOf(StepAfterLanding step) {

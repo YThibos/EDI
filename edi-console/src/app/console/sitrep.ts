@@ -119,6 +119,7 @@ export interface MergedDelivery {
   projects: string[];
   steps: StepAfterLanding[];
   notes: string[];
+  proven: Proof[];
 }
 
 export interface Ticket {
@@ -134,6 +135,11 @@ export interface TicketSlice {
   name: string;
   stillToBeMerged: boolean;
   notes: string[];
+  proven: Proof[];
+}
+
+export interface Proof {
+  pieces: StepPiece[];
 }
 
 export type StepKind = 'look' | 'word' | 'check' | 'test' | 'do' | 'unmarked';

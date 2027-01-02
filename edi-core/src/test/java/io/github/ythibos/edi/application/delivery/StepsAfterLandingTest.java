@@ -581,7 +581,7 @@ class StepsAfterLandingTest {
         assertThat(consoleSitrep().mergedDeliveries()).extracting(ConsoleSitrep.MergedDelivery::call)
                 .containsExactlyInAnyOrder("steps:fit-lamp", "steps:paint-lamp");
         assertThat(consoleSitrep().tickets()).isEmpty();
-        assertThat(home.stepsAfterLanding().openBeside(filedLater.id())).extracting(StepAfterLanding::call).containsExactly(restart);
+        assertThat(home.stepsAfterLanding().openBesideTheWalkThroughOf(filedLater.id())).extracting(StepAfterLanding::call).containsExactly(restart);
 
         home.tickACall().tick(restart, Actor.CAPTAIN, "");
 
@@ -640,7 +640,7 @@ class StepsAfterLandingTest {
         listed("paint-lamp", "Check the paint on the lamp.");
         listed("oil-gate", "Oil the gate before the rain.");
 
-        assertThat(home.stepsAfterLanding().openBeside(LAMP)).extracting(StepAfterLanding::call).extracting(Object::toString)
+        assertThat(home.stepsAfterLanding().openBesideTheWalkThroughOf(LAMP)).extracting(StepAfterLanding::call).extracting(Object::toString)
                 .containsExactlyInAnyOrder("step:hang-lamp:1", "step:paint-lamp:1");
     }
 
@@ -654,9 +654,9 @@ class StepsAfterLandingTest {
         listed("paint-lamp", "Check the paint on the lamp.");
         listed("light-harbour", "Look at the harbour from the quay after dark.");
 
-        assertThat(home.stepsAfterLanding().openBeside(LAMP)).extracting(StepAfterLanding::call).extracting(Object::toString)
+        assertThat(home.stepsAfterLanding().openBesideTheWalkThroughOf(LAMP)).extracting(StepAfterLanding::call).extracting(Object::toString)
                 .containsExactlyInAnyOrder("step:paint-lamp:1", "step:light-harbour:1");
-        assertThat(home.stepsAfterLanding().openBeside(new TaskId("light-harbour"))).extracting(StepAfterLanding::call).extracting(Object::toString)
+        assertThat(home.stepsAfterLanding().openBesideTheWalkThroughOf(new TaskId("light-harbour"))).extracting(StepAfterLanding::call).extracting(Object::toString)
                 .containsExactlyInAnyOrder("step:fit-lamp:1", "step:paint-lamp:1");
         home.stepsAfterLanding().closeEveryOpenStepOfTheTicket(WorkKey.parse("HRN-40"), "I did all of HRN-40", Actor.CAPTAIN);
         assertThat(home.stepsAfterLanding().open()).isEmpty();
@@ -689,7 +689,7 @@ class StepsAfterLandingTest {
     }
 
     private void listed(String task, String step) {
-        home.events().record(new StepsAfterLandingListed(new TaskId(task), List.of(WrittenStep.unmarked(step)), List.of()), Actor.CORE, home.clock().now());
+        home.events().record(new StepsAfterLandingListed(new TaskId(task), List.of(WrittenStep.unmarked(step)), List.of(), List.of()), Actor.CORE, home.clock().now());
     }
 
     private StepsAfterLandingListed listing() {

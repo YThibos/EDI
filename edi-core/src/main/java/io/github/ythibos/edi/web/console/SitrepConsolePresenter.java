@@ -38,6 +38,7 @@ import io.github.ythibos.edi.domain.delivery.StepStanding;
 import io.github.ythibos.edi.domain.delivery.StepStanding.FailedItsCheck;
 import io.github.ythibos.edi.domain.delivery.StepStanding.NotChecked;
 import io.github.ythibos.edi.domain.delivery.StepStanding.PutBack;
+import io.github.ythibos.edi.domain.delivery.StepStanding.Replaced;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TickedByTheCaptain;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnACheck;
 import io.github.ythibos.edi.domain.delivery.StepStanding.Waiting;
@@ -78,6 +79,7 @@ import io.github.ythibos.edi.web.console.ConsoleSitrep.PlanSlice;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.StageCount;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Option;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.PresenceShown;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.Proof;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Recommendation;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.ResearchDone;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Review;
@@ -157,7 +159,7 @@ public class SitrepConsolePresenter {
     }
 
     public List<CheckedStep> checkedForYou(List<StepCheckedForTheCaptain> checked, Function<Collection<Task>, Map<TaskId, TaskLinks>> linksOf) {
-        Map<TaskId, TaskLinks> links = linksOf.apply(checked.stream().map(StepCheckedForTheCaptain::task).distinct().toList());
+        Map<TaskId, TaskLinks> links = linksOf.apply(checked.stream().map(StepCheckedForTheCaptain::writer).distinct().toList());
         return checked.stream().map(ticked -> checkedStep(ticked, links)).toList();
     }
 
@@ -261,13 +263,18 @@ public class SitrepConsolePresenter {
         Task task = waiting.task();
         StepsOfALanding steps = waiting.steps();
         return new MergedDelivery(steps.call().toString(), task.id().value(), task.intake().title(), projectsOf(task),
-                steps.stepsOfTheCaptain().stream().map(step -> step(step, steps.standingOf(step), links.get(task.id()))).toList(), steps.goodToKnow());
+                steps.stepsOfTheCaptain().stream().map(step -> step(step, steps.standingOf(step), links)).toList(), steps.goodToKnow(),
+                provenIn(steps, links));
     }
 
-    private Step step(StepAfterLanding step, StepStanding standing, TaskLinks links) {
+    private Step step(StepAfterLanding step, StepStanding standing, Map<TaskId, TaskLinks> links) {
         WrittenStep written = step.written();
         return new Step(step.call().toString(), step.task().value(), step.number(), written.kind().word(), written.reason(), written.text(),
-                stepTexts.piecesOf(step.task(), written.text(), links), written.checklist(), !standing.isOpen(), checkShown(standing));
+                stepTexts.piecesOf(step.writtenBy(), written.text(), links.get(step.writtenBy())), written.checklist(), !standing.isOpen(), checkShown(standing));
+    }
+
+    private List<Proof> provenIn(StepsOfALanding steps, Map<TaskId, TaskLinks> links) {
+        return steps.proven().stream().map(proof -> new Proof(stepTexts.piecesOf(steps.task(), proof, links.get(steps.task())))).toList();
     }
 
     private static StepCheckShown checkShown(StepStanding standing) {
@@ -276,7 +283,7 @@ public class SitrepConsolePresenter {
             case FailedItsCheck(StepCheck check) -> evidence(StepCheckShown.FAILED, check);
             case PutBack(StepCheck check) -> evidence(StepCheckShown.PUT_BACK, check);
             case NotChecked(String because, Instant at) -> new StepCheckShown(StepCheckShown.NOT_CHECKED, null, null, because, at);
-            case Waiting _, TickedByTheCaptain _ -> null;
+            case Waiting _, TickedByTheCaptain _, Replaced _ -> null;
         };
     }
 
@@ -289,16 +296,15 @@ public class SitrepConsolePresenter {
         Ticket ticket = steps.ticket();
         return new ConsoleSitrep.Ticket(steps.call().toString(), ticket.key().toString(),
                 ticket.slices().stream().flatMap(slice -> projectsOf(slice).stream()).distinct().toList(),
-                ticket.slices().stream().map(slice -> slice(slice, steps)).toList(),
-                steps.inOrderOfKind().stream().map(step -> step(step, steps.standingOf(step), links.get(step.task()))).toList());
+                ticket.slices().stream().map(slice -> slice(slice, steps, links)).toList(),
+                steps.inOrderOfKind().stream().map(step -> step(step, steps.standingOf(step), links)).toList());
     }
 
-    private static Slice slice(Task slice, StepsOfATicket steps) {
-        return new Slice(slice.id().value(), Ticket.nameOf(slice), slice.stage().isStillToBeMerged(), notesOf(slice, steps));
-    }
-
-    private static List<String> notesOf(Task slice, StepsOfATicket steps) {
-        return steps.landings().stream().filter(landing -> landing.task().equals(slice.id())).flatMap(landing -> landing.goodToKnow().stream()).toList();
+    private Slice slice(Task slice, StepsOfATicket steps, Map<TaskId, TaskLinks> links) {
+        List<StepsOfALanding> landings = steps.landings().stream().filter(landing -> landing.task().equals(slice.id())).toList();
+        return new Slice(slice.id().value(), Ticket.nameOf(slice), slice.stage().isStillToBeMerged(),
+                landings.stream().flatMap(landing -> landing.goodToKnow().stream()).toList(),
+                landings.stream().flatMap(landing -> provenIn(landing, links).stream()).toList());
     }
 
     private static AfterLanding afterLanding(Task task, Map<TaskId, DeliveryNote> notes) {
@@ -498,7 +504,7 @@ public class SitrepConsolePresenter {
     private CheckedStep checkedStep(StepCheckedForTheCaptain ticked, Map<TaskId, TaskLinks> links) {
         Task task = ticked.task();
         StepStanding standing = new TickedOnACheck(ticked.checked().check());
-        return new CheckedStep(task.intake().title(), projectsOf(task), step(ticked.checked().step(), standing, links.get(task.id())));
+        return new CheckedStep(task.intake().title(), projectsOf(task), step(ticked.checked().step(), standing, links));
     }
 
     private record ChartedTask(Task task, Charted row) {

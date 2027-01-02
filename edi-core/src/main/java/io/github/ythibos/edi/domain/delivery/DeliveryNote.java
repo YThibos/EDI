@@ -10,14 +10,14 @@ import java.util.regex.Pattern;
 
 public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goodToKnow, List<String> provenBeforeLanding, String landingOrder,
         boolean hasTheSectionAfterLanding, List<String> linesOutsideTheStepsFormat, List<String> headingAnchors, String anchorOfTheSteps,
-        AdditionsStatement additions) {
+        AdditionsStatement additions, StopsLeftOut stopsLeftOut) {
 
     public static final String AFTER_THE_MERGE_HEADING = "After the merge";
     public static final String GOOD_TO_KNOW_HEADING = "Good to know after the merge";
     public static final String PROVEN_HEADING = "Proven before the merge";
     public static final String NO_STEPS_LINE = "Nothing.";
     public static final DeliveryNote BLANK = new DeliveryNote(List.of(), List.of(), List.of(), null, false, List.of(), List.of(), null,
-            AdditionsStatement.UNWRITTEN);
+            AdditionsStatement.UNWRITTEN, StopsLeftOut.NONE);
 
     static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s(.*)$");
     private static final Pattern LIST_ITEM = Pattern.compile("^\\s{0,3}(?:[-*+]|\\d{1,3}[.)])\\s(.*)$");
@@ -28,6 +28,7 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
     private static final String PROVEN_TITLE = PROVEN_HEADING.toLowerCase(Locale.ROOT);
     private static final String ORDER_HEADING = "merge order";
     private static final String ADDITIONS_TITLE = AdditionsStatement.HEADING.toLowerCase(Locale.ROOT);
+    private static final String STOPS_LEFT_OUT_TITLE = StopsLeftOut.HEADING.toLowerCase(Locale.ROOT);
 
     public DeliveryNote {
         stepsAfterLanding = List.copyOf(stepsAfterLanding);
@@ -45,11 +46,12 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
         return new DeliveryNote(steps.steps(), itemsIn(withoutFences(sectionHeaded(sections, GOOD_TO_KNOW_TITLE::equals))),
                 provenIn(sectionHeaded(sections, PROVEN_TITLE::equals)),
                 landingOrderIn(withoutFences(sectionHeaded(sections, title -> title.contains(ORDER_HEADING)))), !content.isEmpty(),
-                steps.linesOutsideTheFormat(), anchorsOf(headings), anchorOfTheSteps(headings), additionsIn(sections));
+                steps.linesOutsideTheFormat(), anchorsOf(headings), anchorOfTheSteps(headings), additionsIn(sections),
+                StopsLeftOut.in(withoutFences(sectionHeaded(sections, STOPS_LEFT_OUT_TITLE::equals))));
     }
 
-    public static String withTheAdditionsInPlainWords(String markdown) {
-        return AdditionsInPlainWords.of(markdown.lines().toList());
+    public static String asAProjectsReadersSeeIt(String markdown) {
+        return NoteAsItsReadersSeeIt.of(markdown.lines().toList());
     }
 
     public List<WrittenStep> stepsForTheCaptain() {
@@ -100,7 +102,7 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
 
     private static List<String> provenIn(List<String> body) {
         List<String> content = body.stream().filter(line -> !line.isBlank()).toList();
-        return saysNothing(content) ? List.of() : content;
+        return saysNothing(content) ? List.of() : itemsIn(withoutFences(content));
     }
 
     private static boolean saysNothing(List<String> content) {

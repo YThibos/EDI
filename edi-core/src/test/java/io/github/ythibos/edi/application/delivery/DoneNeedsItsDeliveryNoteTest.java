@@ -114,7 +114,7 @@ class DoneNeedsItsDeliveryNoteTest {
     void refusesADoneWhoseStepsBreakTheRuleNamingEveryStepItsRuleAndARewriteInOneAnswer() throws IOException {
         home.storing(List.of(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3")));
         home.events().record(new StepsAfterLandingListed(new TaskId("hang-lamp"), List.of(WrittenStep.unmarked("Restart the gateway on the test server.")),
-                List.of()), Actor.CORE, home.clock().now());
+                List.of(), List.of()), Actor.CORE, home.clock().now());
         writeTheNote("""
                 ## After the merge
 
@@ -165,7 +165,7 @@ class DoneNeedsItsDeliveryNoteTest {
         home.writing("config/machine.yaml", MachineFixture.LAPTOP.profile().replace("tooling: SVC-2", "tooling: HRN-3"));
         home.storing(List.of(Stages.retired(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3"), TestHome.START)));
         home.events().record(new StepsAfterLandingListed(new TaskId("hang-lamp"), List.of(WrittenStep.unmarked("Restart the gateway on the test server.")),
-                List.of()), Actor.CORE, home.clock().now());
+                List.of(), List.of()), Actor.CORE, home.clock().now());
         writeTheNote("## After the merge\n\n1. Word (server): restart the gateway on the test   server.\n");
 
         assertThat(report()).isInstanceOf(Refusal.class).hasMessageContaining(
@@ -245,16 +245,34 @@ class DoneNeedsItsDeliveryNoteTest {
     }
 
     @Test
-    void refusesAWalkThroughOfTheTicketOverTheLimitOfTheMachineProfileUntilItIsRaised() throws IOException {
+    void refusesAnOpenStopOfAnotherSliceLeftOutWithoutAReasonUntilItIsKeptOrExplained() throws IOException {
+        listTheStopsOfTheHook();
+        writeTheNote("## After the merge\n\n1. Look (looks): See the hook hold the lamp.\n" + PROVEN + NOTHING_ADDED);
+
+        assertThat(report()).isInstanceOf(Refusal.class).hasMessageContaining("the note leaves out the open stop `step:hang-lamp:2` of the ticket's walk-through,"
+                + " \"Test: See the old hook.\", without a reason").hasMessageNotContaining("step:hang-lamp:1");
+
+        writeTheNote("## After the merge\n\n1. Look (looks): See the hook hold the lamp.\n\n## Stops left out\n\n- `step:hang-lamp:2`: the lamp replaced the old hook\n"
+                + PROVEN + NOTHING_ADDED);
+        home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");
+
+        assertThat(home.deliveries().of(LAMP)).isPresent();
+    }
+
+    private void listTheStopsOfTheHook() {
         home.storing(List.of(WorkerFixtures.queuedShip("hang-lamp", "harness", "HRN-3")));
         home.events().record(new StepsAfterLandingListed(HOOK, List.of(new WrittenStep(StepKind.LOOK, "looks", "See the hook hold the lamp.", List.of()),
-                new WrittenStep(StepKind.TEST, "See the old hook.", List.of())), List.of()), Actor.CORE, home.clock().now());
+                new WrittenStep(StepKind.TEST, "See the old hook.", List.of())), List.of(), List.of()), Actor.CORE, home.clock().now());
+    }
+
+    @Test
+    void refusesAWalkThroughOfTheTicketOverTheLimitOfTheMachineProfileUntilItIsRaised() throws IOException {
         String profile = MachineFixture.LAPTOP.profile();
         home.writing("config/machine.yaml", profile + "\nwalkThrough:\n  mostStops: 1\n");
-        writeTheNote("## After the merge\n\n1. " + StepExamples.PASSING.getFirst() + "\n" + PROVEN + NOTHING_ADDED);
+        writeTheNote("## After the merge\n\n1. " + StepExamples.PASSING.getFirst() + "\n2. " + StepExamples.PASSING.get(1) + "\n" + PROVEN + NOTHING_ADDED);
 
         assertThat(report()).isInstanceOf(Refusal.class).hasMessageContaining(
-                "the ticket's walk-through would hold 2 looks, 1 of them open from its other slices (`step:hang-lamp:1`), and it holds 1 at most");
+                "the ticket's walk-through would hold 2 looks, and it holds 1 at most");
 
         home.writing("config/machine.yaml", profile + "\nwalkThrough:\n  mostStops: 2\n");
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");

@@ -11,6 +11,7 @@ import io.github.ythibos.edi.domain.delivery.AsksOfTheCaptain;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.StepGap;
 import io.github.ythibos.edi.domain.delivery.StepTextRules;
+import io.github.ythibos.edi.domain.delivery.WalkThroughRewrite;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 @Component
@@ -30,7 +31,7 @@ public class ClaimsOnTheSteps {
                     + "` section holding one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "`");
         }
         TaskId task = workplace.task().id();
-        return Stream.of(linesOutsideTheFormat(workplace, note), gapsOfEachStep(task, note), asksOf(task, note).gaps()).flatMap(List::stream).toList();
+        return Stream.of(linesOutsideTheFormat(workplace, note), gapsOfEachStep(task, note), stopsLeftOut(task, note), asksOf(note).gaps()).flatMap(List::stream).toList();
     }
 
     private static List<String> linesOutsideTheFormat(Workplace workplace, DeliveryNote note) {
@@ -41,10 +42,14 @@ public class ClaimsOnTheSteps {
     }
 
     private List<String> gapsOfEachStep(TaskId task, DeliveryNote note) {
-        return StepTextRules.gapsIn(note, steps.openBeside(task)).stream().map(StepGap::inWords).toList();
+        return StepTextRules.gapsIn(note, steps.openBesideTheWalkThroughOf(task), steps.openStopsBeside(task)).stream().map(StepGap::inWords).toList();
     }
 
-    private AsksOfTheCaptain asksOf(TaskId task, DeliveryNote note) {
-        return new AsksOfTheCaptain(note, steps.openLooksOfItsTicketBeside(task), machine.walkThroughLimit());
+    private List<String> stopsLeftOut(TaskId task, DeliveryNote note) {
+        return new WalkThroughRewrite(note, steps.openStopsBeside(task)).gaps();
+    }
+
+    private AsksOfTheCaptain asksOf(DeliveryNote note) {
+        return new AsksOfTheCaptain(note, machine.walkThroughLimit());
     }
 }

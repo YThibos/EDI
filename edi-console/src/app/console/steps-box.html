@@ -23,6 +23,21 @@
 } @else if (delivery(); as delivery) {
   <app-link-chips [links]="links()[delivery.task]" />
 }
+@if (proven().length > 0) {
+  <details class="sr-box__notes sr-box__proven">
+    <summary>Proven before the merge · {{ proven().length === 1 ? '1 check' : proven().length + ' checks' }}, nothing to tick</summary>
+    <ul>
+      @for (ofASlice of proven(); track $index) {
+        <li>
+          @if (ofASlice.slice) {
+            <span class="sr-box__from">{{ ofASlice.slice }}</span>{{ ' ' }}
+          }
+          <app-step-text [pieces]="ofASlice.proof.pieces" />
+        </li>
+      }
+    </ul>
+  </details>
+}
 @if (noteCount() > 0) {
   <details class="sr-box__notes">
     <summary>Good to know · {{ noteCount() === 1 ? '1 note' : noteCount() + ' notes' }}, nothing to tick</summary>

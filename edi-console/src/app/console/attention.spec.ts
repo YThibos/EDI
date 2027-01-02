@@ -129,8 +129,8 @@ describe('Attention', () => {
       key: 'HRB-14',
       projects: fitLamp.projects,
       slices: [
-        { task: fitLamp.task, name: 'Fit the lamp on the north pier', stillToBeMerged: false, notes: [] },
-        { task: 'hang-lamp', name: 'Hang the lamp on the north pier', stillToBeMerged: true, notes: [] },
+        { task: fitLamp.task, name: 'Fit the lamp on the north pier', stillToBeMerged: false, notes: [], proven: [] },
+        { task: 'hang-lamp', name: 'Hang the lamp on the north pier', stillToBeMerged: true, notes: [], proven: [] },
       ],
       steps: fitLamp.steps,
     };

@@ -67,7 +67,11 @@ final class TicketFixtures {
         List<StepAfterLanding> numbered = IntStream.range(0, steps.length)
                 .mapToObj(index -> new StepAfterLanding(id, index + 1, steps[index])).toList();
         Map<Integer, StepStanding> standings = closed.stream().collect(Collectors.toMap(number -> number, _ -> new TickedByTheCaptain()));
-        return new StepsOfALanding(id, numbered, standings, List.of());
+        return new StepsOfALanding(id, numbered, standings, List.of(), List.of());
+    }
+
+    static WrittenStep look(String text) {
+        return new WrittenStep(StepKind.LOOK, "looks", text, List.of());
     }
 
     static WrittenStep test(String text) {
