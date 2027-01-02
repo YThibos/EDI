@@ -2,6 +2,7 @@ package io.github.ythibos.edi.web;
 
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import io.github.ythibos.edi.application.delivery.DeliverDraft.DeliveredDraft;
 import io.github.ythibos.edi.application.delivery.FollowMerges.MergedWork;
@@ -12,6 +13,7 @@ import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.ticket.StepsOfATicket;
 import io.github.ythibos.edi.domain.ticket.Ticket;
 import io.github.ythibos.edi.domain.tracker.StoryPush;
+import io.github.ythibos.edi.web.Confirmation.AskAnswered;
 import io.github.ythibos.edi.web.Confirmation.StepChecked;
 import io.github.ythibos.edi.web.text.Words;
 
@@ -49,16 +51,26 @@ final class DeliverySentences {
     }
 
     private static String stepsOf(MergedWork work) {
-        return deliveryStepsOf(work) + checksOf(work) + work.ticketWaiting().map(DeliverySentences::ticketTotal).orElse("");
+        return deliveryStepsOf(work) + asksOf(work) + checksOf(work) + work.ticketWaiting().map(DeliverySentences::ticketTotal).orElse("");
     }
 
     private static String deliveryStepsOf(MergedWork work) {
-        if (work.stepsAfterLanding().isEmpty()) {
+        String steps = listed(work.stepsAfterLanding().stream().filter(step -> !step.asksForTheCaptainsWord()));
+        if (steps.isEmpty()) {
             return "";
         }
-        String steps = work.stepsAfterLanding().stream().map(DeliverySentences::stepOf).collect(Collectors.joining("\n"));
         return "\nThe captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message,"
                 + " and check yourself, with edi step checked <call>, each one a command can answer:\n" + steps;
+    }
+
+    private static String asksOf(MergedWork work) {
+        String asks = listed(work.stepsAfterLanding().stream().filter(StepAfterLanding::asksForTheCaptainsWord));
+        return asks.isEmpty() ? "" : "\nAsks for the captain's word, each an entry of its own on the sitrep page; do one only once he says do it, which wakes you:\n"
+                + asks;
+    }
+
+    private static String listed(Stream<StepAfterLanding> steps) {
+        return steps.map(DeliverySentences::stepOf).collect(Collectors.joining("\n"));
     }
 
     private static String checksOf(MergedWork work) {
@@ -67,7 +79,7 @@ final class DeliverySentences {
         }
         return "\nYours to check after the merge, and not on the captain's list; read each command a worker wrote before you run it, and record what it"
                 + " answered with edi step checked <call>:\n"
-                + work.checksOfThePrimary().stream().map(DeliverySentences::stepOf).collect(Collectors.joining("\n"));
+                + listed(work.checksOfThePrimary().stream());
     }
 
     private static String ticketTotal(StepsOfATicket ticket) {
@@ -77,7 +89,7 @@ final class DeliverySentences {
     private static String stepsOnTheList(StepsOfATicket ticket) {
         List<StepAfterLanding> open = ticket.openOnTheList();
         return open.isEmpty() ? "" : "\nIts ticket " + ticket.ticket().key() + " holds " + Words.quantity(open.size(), "step")
-                + " open in all; close every one with edi tick " + ticket.call() + " and his cited message.";
+                + " open in its entry; close every one with edi tick " + ticket.call() + " and his cited message.";
     }
 
     private static String walkThroughWaiting(StepsOfATicket ticket) {
@@ -93,7 +105,7 @@ final class DeliverySentences {
     static String stepChecked(StepChecked checked) {
         return checked.check().passed()
                 ? "Ticked " + checked.call() + " on your check; the sitrep page folds it under \"Checked for you\" with its evidence, and the captain can put it back on his list."
-                : checked.call() + " failed its check, so it stays open with the evidence; file the bug, tell the captain, and check it again once it is fixed.";
+                : checked.call() + " failed its check, so it stays open with the evidence; file the bug, tell the captain, and check it again once it is fixed, an ask for his word only after a new do it.";
     }
 
     static String stepNotChecked(CallKey step) {
@@ -101,7 +113,15 @@ final class DeliverySentences {
     }
 
     static String stepPutBack(CallKey step) {
-        return step + " is back on the captain's list, and only his own tick closes it.";
+        return step + " is back on the captain's list: only his own tick closes it, or for an ask for his word also a new do it.";
+    }
+
+    static String askAnswered(AskAnswered answered) {
+        return switch (answered.answer()) {
+            case DO_IT -> "Recorded the captain's word on " + answered.call() + ", for that one act; you do it and tick it with its evidence.";
+            case MYSELF -> answered.call() + " is the captain's own to do, and stays on his list until he ticks it.";
+            case NOT_NOW -> answered.call() + " waits as a quiet line on the sitrep page until the captain answers it again.";
+        };
     }
 
     static String cleanedUp(Task task) {

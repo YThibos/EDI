@@ -4,9 +4,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import io.github.ythibos.edi.domain.call.CallKey;
+import io.github.ythibos.edi.domain.delivery.AnswerToAnAsk;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent;
+import io.github.ythibos.edi.domain.event.DomainEvent.AskAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswerRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardArmed;
@@ -169,6 +172,7 @@ public final class WakeRule {
             case HoldDateArrived due -> wake(WakeKind.HOLD_DUE, due, null, due.until().toString());
             case DraftMerged merged -> wake(WakeKind.DRAFT_MERGED, merged, null, merged.address().url());
             case StepsAfterLandingListed listed -> checksWake(listed);
+            case AskAnswered answered -> wordGivenWake(answered);
             case DraftClosed closed -> wake(WakeKind.DRAFT_CLOSED, closed, null, closed.address().url());
             case BranchDeliveryFailed failed -> wake(WakeKind.DELIVERY_FAILED, failed, null, failed.because());
             case ChangeNotApplied notApplied -> wake(WakeKind.DELIVERY_FAILED, notApplied, null, notApplied.because());
@@ -243,6 +247,12 @@ public final class WakeRule {
                 .map(check -> check.call() + " " + WorkerWords.quoted(check.written().text()))
                 .collect(Collectors.joining(", "));
         return checks.isEmpty() ? Optional.empty() : wake(WakeKind.CHECKS_TO_RUN, listed, null, checks);
+    }
+
+    private static Optional<Wake> wordGivenWake(AskAnswered answered) {
+        return answered.answer() == AnswerToAnAsk.DO_IT
+                ? wake(WakeKind.WORD_GIVEN, answered, null, new CallKey.OfAStep(answered.task(), answered.step()) + " " + WorkerWords.quoted(answered.asked()))
+                : Optional.empty();
     }
 
     private static String heldBackOf(FollowUpHeldBack heldBack) {

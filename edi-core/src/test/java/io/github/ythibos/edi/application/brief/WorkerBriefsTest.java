@@ -229,9 +229,10 @@ class WorkerBriefsTest {
         assertThat(briefs.briefFor(BriefFixtures.shipWhereCi(true))).contains(
                 "Each step opens with whom it needs, since EDI refuses the done otherwise: `Look (<reason>):` is for the captain's eyes, reason `signed in`,"
                         + " `looks`, `reads` or `own device`; `Word (<reason>):` is for the captain's authority, reason `server`, `credential`, `database`,"
-                        + " `release`, `root`, `deletion` or `another team`; and `Check:` is EDI's, and holds a command in a code span, ` -> `, and the answer"
+                        + " `release`, `root`, `deletion` or `another team`, with `- Where: <the place the act changes>` and `- Undo: <how to take it back>` indented under"
+                        + " it, which he reads before he says do it; and `Check:` is EDI's, and holds a command in a code span, ` -> `, and the answer"
                         + " that passes. Prove what you can before the done; a note with a `Look` lists what was proven, and how, under `## Proven before the merge`. A done is refused for an update, a choice, a story"
-                        + " push, later work, a fixed answer under `Look`, more than 10 looks for the ticket, and more than 2 asks for the captain's word.\n",
+                        + " push, later work, a fixed answer under `Look`, more than 10 looks for the ticket, more than 2 asks for the captain's word, and an ask without its `Where:` and its `Undo:`.\n",
                 "Each step stands on its own: four words or more outside code spans and links in a `Look` or a `Word`;",
                 "no pointer such as \"above\", \"below\", \"earlier\", \"previous\", \"the following\", \"that directory\" or \"this directory\";",
                 "An indented list under a step is that step's checklist, and what the captain should know but not do goes as bullets under"

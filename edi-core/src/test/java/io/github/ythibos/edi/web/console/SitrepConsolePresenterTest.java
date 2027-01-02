@@ -90,7 +90,7 @@ class SitrepConsolePresenterTest {
     private static final Instant NOW = PresenterFixtures.AT.plusSeconds(3_600);
     private static final MergeRequestAddress DRAFT = new MergeRequestAddress(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), 12);
 
-    private static final WaitingOnTheCaptain NOTHING_WAITING = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+    private static final WaitingOnTheCaptain NOTHING_WAITING = new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 
     private final SitrepConsolePresenter presenter = PresenterFixtures.sitrepConsolePresenter();
 
@@ -181,7 +181,7 @@ class SitrepConsolePresenterTest {
         Task lamp = ship("fit-lamp", "Fit the lamp");
         Board board = new Board(new BoardId(3), research.id(), "/tmp/board.html", BoardRounds.LINK, List.of(), 0, 2, NOW, null, null);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(new WaitingBoard(board, research, List.of())),
-                List.of(new ReadyForReview(lamp, delivery(lamp), 0)), List.of(), List.of(), List.of(), List.of(), List.of());
+                List.of(new ReadyForReview(lamp, delivery(lamp), 0)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 
         ConsoleSitrep sitrep = presented(snapshot(waiting, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
@@ -195,7 +195,7 @@ class SitrepConsolePresenterTest {
     void namesTheWorkADecisionStopsWhenItsWorkerWaitsForIt() {
         Task horn = keyed(ship("horn", "EDI-31 Tune the horn"), "EDI-31");
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(new OpenDecision(PresenterFixtures.openDecision(), horn, true)), List.of(),
-                List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+                List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
 
         ConsoleSitrep sitrep = presented(snapshot(waiting, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
@@ -205,7 +205,7 @@ class SitrepConsolePresenterTest {
     @Test
     void carriesTheStepsAfterLandingAndTheMergeOrderFromEachReviewsDeliveryNote() {
         Task lamp = ship("fit-lamp", "Fit the lamp");
-        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(new ReadyForReview(lamp, delivery(lamp), 0)), List.of(), List.of(), List.of(), List.of(), List.of());
+        WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(new ReadyForReview(lamp, delivery(lamp), 0)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         DeliveryNote note = new DeliveryNote(List.of(WrittenStep.unmarked("Run edi up."),
                 new WrittenStep(StepKind.CHECK, "`edi health` -> it runs", List.of())), List.of(), List.of(), "Merges after #329.", true, List.of(), List.of(), null,
                 AdditionsStatement.UNWRITTEN, StopsLeftOut.NONE);
@@ -304,7 +304,7 @@ class SitrepConsolePresenterTest {
         Task lamp = at(ship("fit-lamp", "Fit the lamp"), TaskStage.READY);
         Instant stoppedAt = NOW.minus(Duration.ofMinutes(15));
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(new ReadyForReview(lamp, delivery(lamp), 0)), List.of(), List.of(),
-                List.of(), List.of(), stoppedOnAnErrorAt(stoppedAt, horn, lamp).errorStopped());
+                List.of(), List.of(), List.of(), stoppedOnAnErrorAt(stoppedAt, horn, lamp).errorStopped());
 
         ConsoleSitrep sitrep = presented(snapshot(waiting, List.of(), List.of(),
                 List.of(new FinishingTask(horn, null, List.of(), List.of()), new FinishingTask(bell, null, List.of(), List.of())), List.of(), List.of(),
@@ -322,7 +322,7 @@ class SitrepConsolePresenterTest {
         Instant asked = NOW.minus(Duration.ofMinutes(20));
         Worker gated = workerOn(horn).reported(new StatusReport(StatusState.NEEDS_DECISION, new StatusKey("pitch"), null, "Which pitch?"), asked);
         WaitingOnTheCaptain waiting = new WaitingOnTheCaptain(List.of(), List.of(), List.of(),
-                List.of(new WorkerQuestion(horn, gated, Duration.ofMinutes(20))), List.of(), List.of(), List.of(), List.of());
+                List.of(new WorkerQuestion(horn, gated, Duration.ofMinutes(20))), List.of(), List.of(), List.of(), List.of(), List.of());
 
         ConsoleSitrep sitrep = presented(snapshot(waiting, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of()));
 
@@ -501,11 +501,11 @@ class SitrepConsolePresenterTest {
     }
 
     private static WaitingOnTheCaptain theLampDecision() {
-        return new WaitingOnTheCaptain(List.of(new OpenDecision(PresenterFixtures.openDecision(), PresenterFixtures.captainItem(), false)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+        return new WaitingOnTheCaptain(List.of(new OpenDecision(PresenterFixtures.openDecision(), PresenterFixtures.captainItem(), false)), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
     }
 
     private static WaitingOnTheCaptain stoppedOnAnErrorAt(Instant stoppedAt, Task... tasks) {
-        return new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
+        return new WaitingOnTheCaptain(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(),
                 Stream.of(tasks).map(task -> new ErrorStoppedWorker(task, stoppedAt, Duration.between(stoppedAt, NOW))).toList());
     }
 

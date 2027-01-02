@@ -13,7 +13,7 @@ final class TickCommand implements Callable<Integer> {
     private CoreExchange core;
 
     @Parameters(paramLabel = "CALL", description = "The step or steps as the sitrep names them: step:<task>:<number>, steps:<task> for every step a merged delivery has on the list, or ticket:<key> for every one a ticket has on it;"
-            + " a walk-through that waits while a slice is at work is not on the list, so its stops are ticked one by one.")
+            + " a walk-through that waits while a slice is at work is not on the list, so its stops are ticked one by one, and an ask for the captain's word is an entry of its own, ticked with its own step:<task>:<number>.")
     private String call;
 
     @Mixin

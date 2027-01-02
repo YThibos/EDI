@@ -4,22 +4,24 @@ import { Component, inject, input, linkedSignal, output, signal } from '@angular
 import { RouterLink } from '@angular/router';
 
 import { refusalOf } from './answer-sentence';
-import { ListEntry, callOf, canBeTicked, hasATick, isQuiet, opensFurther, stopsAWorker } from './captains-list-entries';
+import { AskEntry } from './ask-entry';
+import { ListEntry, callOf, canBeTicked, hasATick, isQuiet, opensFurther, quietHeadOf, stopsAWorker } from './captains-list-entries';
 import { ConsoleApi } from './console-api';
 import { DecisionCardView } from './decision-card';
 import { stoppedOnAnErrorSince } from './error-stop';
 import { LinkChips } from './link-chips';
 import { projectsOf } from './projects';
-import { StepAfterLanding, TaskLinks, WaitingBoard } from './sitrep';
+import { Ask, StepAfterLanding, TaskLinks, WaitingBoard, WaitsOn } from './sitrep';
 import { waitedSince } from './waited';
 import { WAITS_ON_A_WORKER, WAITS_ON_YOU, WaitsOnLabel } from './waits-on';
+import { StepText } from './step-text';
 import { StepsBox } from './steps-box';
 import { actOf, doneOf, kindsOf, sliceNamesOf, slicesMergedIn, stepsTicked, stillToBeMergedIn, walkThroughWaits } from './steps-box-words';
 import { BoxOfSteps, openStepsOf } from './waiting';
 
 @Component({
   selector: 'app-captains-list',
-  imports: [RouterLink, LinkChips, DecisionCardView, StepsBox, NgTemplateOutlet, WaitsOnLabel],
+  imports: [RouterLink, LinkChips, DecisionCardView, StepsBox, StepText, AskEntry, NgTemplateOutlet, WaitsOnLabel],
   templateUrl: './captains-list.html',
   styleUrl: './captains-list.css',
 })
@@ -38,8 +40,6 @@ export class CaptainsList {
   });
   protected readonly ticking = signal<string | null>(null);
   protected readonly refusal = signal<string | null>(null);
-  protected readonly waitsOnYou = WAITS_ON_YOU;
-  protected readonly waitsOnAWorker = WAITS_ON_A_WORKER;
   protected readonly opensFurther = opensFurther;
   protected readonly canBeTicked = canBeTicked;
   protected readonly hasATick = hasATick;
@@ -71,9 +71,18 @@ export class CaptainsList {
     return !!box && this.ticking() !== entry.key && openStepsOf(box).length < box.steps.length;
   }
 
-  protected isFirstQuiet(index: number): boolean {
+  protected quietHeadAt(index: number): string | null {
     const entries = this.entries();
-    return isQuiet(entries[index]) && (index === 0 || !isQuiet(entries[index - 1]));
+    const head = quietHeadOf(entries[index]);
+    return index > 0 && quietHeadOf(entries[index - 1]) === head ? null : head;
+  }
+
+  protected isOnYourWord(entry: ListEntry): entry is ListEntry & { ask: Ask } {
+    return entry.kind === 'ask' || entry.kind === 'ask-put-off';
+  }
+
+  protected waitsOn(entry: ListEntry): WaitsOn {
+    return entry.kind === 'quiet-ticket' ? WAITS_ON_A_WORKER : WAITS_ON_YOU;
   }
 
   protected tickLabel(entry: ListEntry): string {

@@ -21,6 +21,8 @@ public record ConsoleSitrep(
         List<MergedDelivery> mergedDeliveries,
         List<Ticket> tickets,
         List<Ticket> quietTickets,
+        List<Ask> asks,
+        List<Ask> asksPutOff,
         int checkedForYouTotal,
         UpdateLine update,
         List<Question> workerQuestions,
@@ -45,6 +47,8 @@ public record ConsoleSitrep(
         mergedDeliveries = List.copyOf(mergedDeliveries);
         tickets = List.copyOf(tickets);
         quietTickets = List.copyOf(quietTickets);
+        asks = List.copyOf(asks);
+        asksPutOff = List.copyOf(asksPutOff);
         workerQuestions = List.copyOf(workerQuestions);
         atWork = List.copyOf(atWork);
         plansAtWork = List.copyOf(plansAtWork);
@@ -141,6 +145,15 @@ public record ConsoleSitrep(
         public Step {
             pieces = List.copyOf(pieces);
             checklist = List.copyOf(checklist);
+        }
+    }
+
+    public record Ask(String title, List<String> projects, Step step, List<Piece> where, List<Piece> undo, String answer, List<String> notes) {
+
+        public Ask {
+            where = List.copyOf(where);
+            undo = List.copyOf(undo);
+            notes = List.copyOf(notes);
         }
     }
 

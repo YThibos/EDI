@@ -12,7 +12,7 @@ import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 public record StepsOfATicket(Ticket ticket, List<StepsOfALanding> landings) {
 
     public StepsOfATicket {
-        landings = landings.stream().filter(landing -> ticket.holds(landing.task()))
+        landings = landings.stream().filter(landing -> ticket.holds(landing.task())).map(StepsOfALanding::withoutItsAsks)
                 .sorted(Comparator.comparingInt(landing -> ticket.orderOf(landing.task())))
                 .toList();
     }

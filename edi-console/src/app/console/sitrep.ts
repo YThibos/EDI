@@ -13,6 +13,8 @@ export interface Sitrep {
   mergedDeliveries: MergedDelivery[];
   tickets: Ticket[];
   quietTickets: Ticket[];
+  asks: Ask[];
+  asksPutOff: Ask[];
   checkedForYouTotal: number;
   update: UpdateLine | null;
   workerQuestions: WorkerQuestion[];
@@ -165,6 +167,18 @@ export interface CheckedStep {
   title: string;
   projects: string[];
   step: StepAfterLanding;
+}
+
+export type AnswerToAnAsk = 'do-it' | 'myself' | 'not-now';
+
+export interface Ask {
+  title: string;
+  projects: string[];
+  step: StepAfterLanding;
+  where: StepPiece[];
+  undo: StepPiece[];
+  answer: AnswerToAnAsk | null;
+  notes: string[];
 }
 
 export interface StepPiece {
