@@ -80,13 +80,6 @@ class BehaviourGuardsTheBuildTest {
         return Stream.concat(Stream.of(root), modules).toList();
     }
 
-    private static List<String> scopesOfCucumberIn(Element pom) {
-        return elements(pom, "dependency").filter(dependency -> "io.cucumber".equals(textOf(dependency, "groupId").orElseThrow()))
-                .filter(dependency -> !textOf(dependency, "scope").equals(Optional.of("import")))
-                .map(dependency -> textOf(dependency, "scope").orElse("compile"))
-                .toList();
-    }
-
     private static Element pomOf(Path pom) {
         try (var content = Files.newInputStream(pom)) {
             return DocumentBuilderFactory.newDefaultInstance().newDocumentBuilder().parse(content).getDocumentElement();
@@ -95,12 +88,19 @@ class BehaviourGuardsTheBuildTest {
         }
     }
 
-    private static Optional<String> textOf(Element dependency, String name) {
-        return elements(dependency, name).map(Element::getTextContent).findFirst();
-    }
-
     private static Stream<Element> elements(Element parent, String name) {
         NodeList found = parent.getElementsByTagName(name);
         return Stream.iterate(0, position -> position < found.getLength(), position -> position + 1).map(found::item).map(Element.class::cast);
+    }
+
+    private static List<String> scopesOfCucumberIn(Element pom) {
+        return elements(pom, "dependency").filter(dependency -> "io.cucumber".equals(textOf(dependency, "groupId").orElseThrow()))
+                .filter(dependency -> !textOf(dependency, "scope").equals(Optional.of("import")))
+                .map(dependency -> textOf(dependency, "scope").orElse("compile"))
+                .toList();
+    }
+
+    private static Optional<String> textOf(Element dependency, String name) {
+        return elements(dependency, name).map(Element::getTextContent).findFirst();
     }
 }

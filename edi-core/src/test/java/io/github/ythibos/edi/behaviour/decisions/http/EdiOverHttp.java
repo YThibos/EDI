@@ -83,43 +83,12 @@ public class EdiOverHttp implements PlayedEdi {
         return new GivenByTheCaptain(answer.hasNonNull("option") ? OptionKey.parse(answer.get("option").asString()) : null, answer.get("verbatim").asString());
     }
 
-    private static Map<String, Object> cardOf(DecisionCard question) {
-        return Map.of("title", question.title(), "context", question.context(),
-                "options", question.options().stream().map(EdiOverHttp::optionOf).toList(),
-                "recommend", Map.of("key", question.recommendation().key().toString(), "why", question.recommendation().why()));
-    }
-
-    private static Map<String, String> optionOf(DecisionOption option) {
-        return Map.of("key", option.key().toString(), "text", option.text());
-    }
-
     private String signedInToTheConsole() {
         bodyOf(asThePrimary("/api/console/open", TEXT).POST(written(Map.of())));
         String signInLink = sent(HttpRequest.newBuilder(core.browser().lastOpened()).GET()).headers().firstValue("Location").orElseThrow();
         String token = signInLink.substring(signInLink.indexOf('#') + 1);
         HttpResponse<String> signedIn = sent(fromTheConsolePage("/api/console/session", TEXT).POST(written(Map.of("token", token))));
         return signedIn.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0];
-    }
-
-    private HttpRequest.Builder asThePrimary(String path, String accepted) {
-        return requestTo(path, accepted).header("Authorization", "Bearer " + core.homeToken()).header("EDI-Primary-Launch-Key", core.primaryLaunchKey());
-    }
-
-    private HttpRequest.Builder inTheConsole(String path, String accepted) {
-        return fromTheConsolePage(path, accepted).header("Cookie", consoleSession);
-    }
-
-    private HttpRequest.Builder fromTheConsolePage(String path, String accepted) {
-        return requestTo(path, accepted).header("X-EDI-Console", "1");
-    }
-
-    private HttpRequest.Builder requestTo(String path, String accepted) {
-        return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + core.port() + path)).timeout(Patience.FOR_REAL_WORK)
-                .header("Accept", accepted).header("Content-Type", JSON);
-    }
-
-    private HttpRequest.BodyPublisher written(Object body) {
-        return BodyPublishers.ofString(json.writeValueAsString(body));
     }
 
     private String bodyOf(HttpRequest.Builder request) {
@@ -137,5 +106,36 @@ public class EdiOverHttp implements PlayedEdi {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(stopped);
         }
+    }
+
+    private HttpRequest.Builder asThePrimary(String path, String accepted) {
+        return requestTo(path, accepted).header("Authorization", "Bearer " + core.homeToken()).header("EDI-Primary-Launch-Key", core.primaryLaunchKey());
+    }
+
+    private HttpRequest.Builder requestTo(String path, String accepted) {
+        return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + core.port() + path)).timeout(Patience.FOR_REAL_WORK)
+                .header("Accept", accepted).header("Content-Type", JSON);
+    }
+
+    private HttpRequest.BodyPublisher written(Object body) {
+        return BodyPublishers.ofString(json.writeValueAsString(body));
+    }
+
+    private HttpRequest.Builder fromTheConsolePage(String path, String accepted) {
+        return requestTo(path, accepted).header("X-EDI-Console", "1");
+    }
+
+    private static Map<String, Object> cardOf(DecisionCard question) {
+        return Map.of("title", question.title(), "context", question.context(),
+                "options", question.options().stream().map(EdiOverHttp::optionOf).toList(),
+                "recommend", Map.of("key", question.recommendation().key().toString(), "why", question.recommendation().why()));
+    }
+
+    private static Map<String, String> optionOf(DecisionOption option) {
+        return Map.of("key", option.key().toString(), "text", option.text());
+    }
+
+    private HttpRequest.Builder inTheConsole(String path, String accepted) {
+        return fromTheConsolePage(path, accepted).header("Cookie", consoleSession);
     }
 }
