@@ -12,8 +12,8 @@ import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.OpenAsk;
 import io.github.ythibos.edi.domain.delivery.StepCheck;
+import io.github.ythibos.edi.domain.delivery.StepEvidence;
 import io.github.ythibos.edi.domain.delivery.StepStanding.PutBack;
-import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnACheck;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
@@ -57,10 +57,9 @@ public class CheckSteps {
 
     public void putBack(CallKey.OfAStep step, Actor actor) {
         transaction.executeWithoutResult(_ -> {
-            if (!(stepsAfterLanding.standingOf(step) instanceof TickedOnACheck(StepCheck check))) {
-                throw new Refusal(Rule.STEP_EVIDENCE, step + " was not ticked on a check, so there is nothing to put back.");
-            }
-            events.record(new StepAfterLandingPutBack(step.task(), step.number(), check), actor, clock.now());
+            StepEvidence evidence = stepsAfterLanding.standingOf(step).evidenceThatTicked()
+                    .orElseThrow(() -> new Refusal(Rule.STEP_EVIDENCE, step + " was not ticked on a check or a fact, so there is nothing to put back."));
+            events.record(new StepAfterLandingPutBack(step.task(), step.number(), evidence), actor, clock.now());
         });
     }
 

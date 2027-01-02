@@ -15,6 +15,7 @@ import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepFact;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.StopsLeftOut;
 import io.github.ythibos.edi.domain.mechanical.ExpectedChange;
@@ -44,6 +45,11 @@ final class BriefSections {
             + ", with `- " + AskedAct.WHERE + " <the place the act changes>` and `- " + AskedAct.UNDO + " <how to take it back>` indented under it, which he reads before he"
             + " says do it; and `Check:` is EDI's, and holds a command in a code span, ` -> `, and the answer that passes.";
 
+    private static final String A_STEP_MAY_NAME_A_FACT = " A `Word` or a `Check` may end, before its checklist, with the one fact that shows it done, as in `` " + StepFact.MARKER
+            + " `merged https://forge.example.org/harbour/tides/pull/12`. ``, and EDI reads that fact itself at your done, at the merge and in every delivery round:"
+            + " it refuses a step that is already met, and ticks one that is met later with the fact as its evidence. The fact is one of these: "
+            + StepFact.FORMS + ". A `Look` names none, since only the captain's own tick closes it, and EDI refuses a done that names one on it.";
+
     private static final String STEPS_STAND_ON_THEIR_OWN = "Each step stands on its own: four words or more outside code"
             + " spans and links in a `Look` or a `Word`; no pointer such as \"above\", \"below\", \"earlier\", \"previous\", \"the following\", \"that directory\" or"
             + " \"this directory\"; a document as a link that opens, never a bare `.md`, `.html`, `.pdf`, `.png`, `.txt` or `.json` path, and a folder or"
@@ -56,7 +62,9 @@ final class BriefSections {
             + " \"Look (looks): See the notice's message and its contact line sit under the title, in Dutch and in French.\";"
             + " \"Word (server): Make the folder for the tide files on the test server and name it in the application's settings.\","
             + " with \"- Where: the data disk of the test server\" and \"- Undo: remove the folder and its line in the settings\" indented under it;"
-            + " \"Check: `edi health` -> it names the worker user and a running service\"."
+            + " \"Check: `edi health` -> it names the worker user and a running service\";"
+            + " \"Word (another team): Ask the harbour team to accept the tide table's request. Met once: `merged https://forge.example.org/harbour/tides/pull/12`.\","
+            + " with \"- Where: the harbour team's tide project\" and \"- Undo: ask them to revert the request\" indented under it."
             + " These are refused: \"Word (server): Run `edi update` on each machine that runs EDI.\" (an update is never a step);"
             + " \"Look (signed in): Ask for a second berth and see the `409` answer.\" (a fixed answer is proven by a test);"
             + " \"Look (to be sure): Open the harbour page and see that it works.\" (not one of the reasons);"
@@ -323,7 +331,7 @@ final class BriefSections {
                     + "In that note, put the steps that remain after the merge under `## " + DeliveryNote.AFTER_THE_MERGE_HEADING
                     + "`, one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "` when there is none, and under "
                     + WHAT_WAS_ADDED + "; EDI refuses a done without either section, and lists each `Look` and `Word` to the captain when the merge is recorded.\n"
-                    + STEPS_SAY_WHOM_THEY_NEED + whatADoneIsRefusedFor(facts) + STEPS_STAND_ON_THEIR_OWN + "\n"
+                    + STEPS_SAY_WHOM_THEY_NEED + A_STEP_MAY_NAME_A_FACT + whatADoneIsRefusedFor(facts) + STEPS_STAND_ON_THEIR_OWN + "\n"
                     + walkThroughToRewrite(facts) + openStepsBeside(facts)
                     + "Put any order the merge must keep under `## Merge order`; the sitrep page shows it with the review.\n"
                     + "Then run `edi status done -- <the merge request's full URL>`.\n"

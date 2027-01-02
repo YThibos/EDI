@@ -110,6 +110,8 @@ function stepsOf(task: string, count: number): StepAfterLanding[] {
     checklist: [],
     done: false,
     check: null,
+    factUnreadable: null,
+    waitsSince: null,
   }));
 }
 

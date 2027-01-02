@@ -32,6 +32,22 @@ A note with a `Look` lists what was proven before the merge, and how, under `## 
 The note's looks are the whole walk-through of the ticket, so the done is also refused for each open stop of another slice of the running round that the note neither repeats word for word as a `Look` nor names under `## Stops left out` as `` - `step:<task>:<number>`: <why> `` (`WalkThroughRewrite`, `StopsLeftOut`, [captains-list](captains-list.md)).
 A stop kept word for word keeps its links as well, so the rules below on the words and links of a step are not asked of it again, since its links open from the slice that first wrote it.
 A walk-through holds 10 looks unless the machine profile sets `walkThrough.mostStops`, which is read at each done, and the refusal tells the worker to ask for a higher limit when every look still needs the captain's eyes, since what needs checking is checked.
+A `Word` or a `Check` may also end with the one fact that shows it done, `` Met once: `<fact>`. ``, from the closed list of [merge-following](merge-following.md), and the core reads it at the done: a step that is already met is a gap that says what shows it (`StepsAlreadyMet`), and a fact outside the list, a second one, one that is not at the step's end and one written in any other way is a gap as well, since nothing would read it (`StrayFact`).
+The rule is one: the step is read as its words only, a word being a run of letters and digits and everything else a separator, and outside that closing neither "met" followed by "once", nor "metonce", nor a code span with a fact of the list may stand in it, so no sign around the two words or between them hides them.
+
+| Written in a `Word` or a `Check` | Outcome |
+|---|---|
+| `` Met once: `installed fit-lamp`. `` as the step's end, before its checklist | read as its fact |
+| the same with a fact outside the list | refused, naming the list |
+| the same twice, or with words after it | refused |
+| the words in another case, without the colon or with another separator | refused |
+| the words inside a code span, or with emphasis signs around either or both whole words | refused |
+| the words in a sentence that names no fact | refused, and the worker words it otherwise |
+| other words and a code span with a fact of the list | refused |
+| other words, or the two words with a sign inside one of them or with letters or digits between them, as an HTML tag puts there, and no such code span: the stated limit of the rule | plain text, since nothing tells it from any other sentence |
+
+A fact that does not hold yet, or that cannot be read, holds no done.
+A fact on a `Look` is a gap, since only the captain's own tick closes a `Look`.
 Each step also stands on its own, and `StepTextRules` makes every step that does not a gap of the done as well, each gap naming the step's number, the rule it breaks and a rewrite that would pass: one that holds, as a whole word in any case, "above", "below", "earlier", "previous", "the following", "that directory" or "this directory"; a `Look` or a `Word` with fewer than four words outside code spans and links; one that names a path ending in `.md`, `.html`, `.pdf`, `.png`, `.txt` or `.json` outside a link and a code span; one that links to a heading its note does not have; and one that asks the same as an earlier step of the note or as an open step of another ship of its ticket, whichever round that ship belongs to ([merge-following](merge-following.md)), or on an evergreen key another task on that key, its text and its checklist equal but for case and whitespace, and its kind the same unless either step is unmarked (`WrittenStep.asksTheSameAs`).
 Every ship's note, whatever its delivery, also holds a `## Added beyond the item` section: the single line `Nothing.`, or one list line `- D<n>: <what a person sees or uses>` per addition, where `D<n>` is a decision of the task the captain has answered (`AdditionsStatement`).
 The done is refused without that section, with it empty, with a line of another form, and with a line whose decision is open, belongs to another task or does not exist, each gap naming the line and the form it must take; whether the answer allowed the addition is for the review to read.
@@ -116,4 +132,6 @@ Never for the merge authority; the claims are revisited when a delivery mode oth
 - 30/12/2026: steps reached the captain that a test, EDI or nobody had to do, so a done accepts only a step that says whom it needs and why, refuses an update, a choice, a story push, later work and a fixed answer for the captain's eyes, asks for what was proven before the merge, and caps the asks, the looks of a ticket at 10 as a setting of the machine profile because the captain wanted no hard cap (EDI-458).
 - 30/12/2026: a rule that read a whole step for an update, a story push or later work was corrected in six reviews and still misread new sentences, so it reads only how a sentence or an act opens and its misses are an accepted limit, as the captain chose (EDI-458).
 - 01/01/2027: each slice of a ticket added its looks to those still open, so a note's looks are the ticket's whole walk-through, and a done that leaves out an open stop without a reason is refused (EDI-458).
+- 02/01/2027: two of the 77 steps of 23 December were already met when they were listed, so a done is refused for a step whose named fact already holds (EDI-458).
+- 02/01/2027: four review rounds each found one more spelling of `Met once:` that no rule read, so the words of a step are compared with every sign read as a separator, and what that leaves unread is the last row of the table (EDI-458).
 - 02/01/2027: the captain gives his word on the sitrep page from what the step says, so a `Word` also says where the act happens and how to undo it, and a done without them is refused ([captains-list](captains-list.md), EDI-458).

@@ -315,7 +315,7 @@ public class FleetSnapshotQuery {
     }
 
     private static int stepsCheckedAmong(List<StepsOfALanding> landings) {
-        return landings.stream().mapToInt(landing -> landing.stepsTickedOnACheck().size()).sum();
+        return landings.stream().mapToInt(landing -> landing.stepsTickedOnEvidence().size()).sum();
     }
 
     private static boolean isWork(Task task) {

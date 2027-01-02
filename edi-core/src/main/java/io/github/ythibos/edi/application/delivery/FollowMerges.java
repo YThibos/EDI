@@ -30,6 +30,7 @@ import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.CloneRefresh;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.delivery.FactReadings;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
@@ -243,7 +244,8 @@ public class FollowMerges {
 
     private Delivery recordedAsLanded(Delivery delivery, MergeRequestView view, Actor actor) {
         RequestMerged merge = followedMergeOf(delivery.task(), view);
-        return transaction.execute(_ -> recordedAsMerged(delivery, view, merge, actor));
+        FactReadings readings = listing.factsNamedBy(delivery.task());
+        return transaction.execute(_ -> recordedAsMerged(delivery, view, merge, readings, actor));
     }
 
     private RequestMerged followedMergeOf(TaskId task, MergeRequestView view) {
@@ -251,11 +253,11 @@ public class FollowMerges {
         return new RequestMerged(view.headCommit(), landedWork.commitsAfter(workplace, view.headCommit()));
     }
 
-    private Delivery recordedAsMerged(Delivery delivery, MergeRequestView view, RequestMerged merge, Actor actor) {
+    private Delivery recordedAsMerged(Delivery delivery, MergeRequestView view, RequestMerged merge, FactReadings readings, Actor actor) {
         Instant now = clock.now();
         Delivery merged = records.observed(delivery, view, now);
         events.record(new DraftMerged(delivery.task(), view.address(), view.landedCommit()), actor, now);
-        listing.listStepsOf(delivery.task(), view.address(), actor, now);
+        listing.listStepsOf(delivery.task(), view.address(), readings, actor, now);
         Task task = movedToMerged(delivery.task(), view, merge, actor, now);
         refreshes.awaitTheMergeOf(task, view, now);
         return merged;
@@ -365,7 +367,8 @@ public class FollowMerges {
 
     private MergedWork recordedAndFollowed(TaskId task, MergeRequestView request, Actor actor) {
         RequestMerged merge = followedMergeOf(task, request);
-        Delivery merged = transaction.execute(_ -> recordedAsMerged(records.recorded(task, request, actor), request, merge, actor));
+        FactReadings readings = listing.factsNamedBy(task);
+        Delivery merged = transaction.execute(_ -> recordedAsMerged(records.recorded(task, request, actor), request, merge, readings, actor));
         return followedOnceRecorded(merged, request, actor);
     }
 

@@ -20,6 +20,7 @@ import io.github.ythibos.edi.domain.delivery.AnswerToAnAsk;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.event.DomainEvent.AskAnswered;
@@ -34,6 +35,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.BoardReceiptNotSent;
 import io.github.ythibos.edi.domain.event.DomainEvent.BranchDeliveredToCaptain;
 import io.github.ythibos.edi.domain.event.DomainEvent.BranchDeliveryFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ChangeNotApplied;
+import io.github.ythibos.edi.domain.event.DomainEvent.ChecksLeftToThePrimary;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionKeptOpen;
@@ -148,14 +150,14 @@ class WakeRuleTest {
 
     @Test
     void wakesThePrimaryForTheChecksAMergeLeavesItAndForNoStepOfTheCaptain() {
-        WrittenStep look = new WrittenStep(StepKind.LOOK, "looks", "See the lamp from the quay.", List.of());
         WrittenStep check = new WrittenStep(StepKind.CHECK, "`lamp status` -> it burns", List.of());
+        ChecksLeftToThePrimary left = new ChecksLeftToThePrimary(TASK, List.of(new StepAfterLanding(TASK, 2, check), new StepAfterLanding(TASK, 3, check)));
 
-        assertThat(WakeRule.wakeFor(new StepsAfterLandingListed(TASK, List.of(look, check, check), List.of(), List.of()), Actor.CORE)).contains(new Wake(
+        assertThat(WakeRule.wakeFor(left, Actor.CORE)).contains(new Wake(
                 WakeKind.CHECKS_TO_RUN, TASK, null, "step:" + TASK + ":2 the worker's words: \"`lamp status` -> it burns\", step:" + TASK
                         + ":3 the worker's words: \"`lamp status` -> it burns\"", null));
-        assertThat(WakeRule.wakeFor(new StepsAfterLandingListed(TASK, List.of(look), List.of(), List.of()), Actor.CORE)).isEmpty();
-        assertThat(WakeRule.wakeFor(new StepsAfterLandingListed(TASK, List.of(check), List.of(), List.of()), Actor.PRIMARY)).isEmpty();
+        assertThat(WakeRule.wakeFor(new StepsAfterLandingListed(TASK, List.of(check), List.of(), List.of()), Actor.CORE)).isEmpty();
+        assertThat(WakeRule.wakeFor(left, Actor.PRIMARY)).isEmpty();
     }
 
     @Test

@@ -12,8 +12,11 @@ import io.github.ythibos.edi.domain.decision.DecisionCard;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.delivery.AnswerToAnAsk;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
+import io.github.ythibos.edi.domain.delivery.MetFact;
 import io.github.ythibos.edi.domain.delivery.PipelineReview;
+import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepCheck;
+import io.github.ythibos.edi.domain.delivery.StepEvidence;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
@@ -255,10 +258,26 @@ public sealed interface DomainEvent {
     record StepAfterLandingNotChecked(TaskId task, int step, String because, Instant at) implements DomainEvent {
     }
 
+    record ChecksLeftToThePrimary(TaskId task, List<StepAfterLanding> checks) implements DomainEvent {
+
+        public ChecksLeftToThePrimary {
+            checks = List.copyOf(checks);
+        }
+    }
+
+    record StepAfterLandingMet(TaskId task, int step, MetFact met) implements DomainEvent {
+    }
+
+    record StepFactUnreadable(TaskId task, int step, String because) implements DomainEvent {
+    }
+
+    record StepFactReadable(TaskId task, int step) implements DomainEvent {
+    }
+
     record StopReplaced(TaskId task, int step, TaskId by, String because) implements DomainEvent {
     }
 
-    record StepAfterLandingPutBack(TaskId task, int step, StepCheck check) implements DomainEvent {
+    record StepAfterLandingPutBack(TaskId task, int step, StepEvidence evidence) implements DomainEvent {
     }
 
     record AskAnswered(TaskId task, int step, AnswerToAnAsk answer, String asked, Instant at) implements DomainEvent {

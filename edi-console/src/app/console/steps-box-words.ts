@@ -1,4 +1,5 @@
 import { StepAfterLanding, StepKind, Ticket } from './sitrep';
+import { waitedHoursSince } from './waited';
 import { BoxOfSteps, openStepsOf } from './waiting';
 
 export interface StepGroup {
@@ -40,6 +41,10 @@ export function doneOf(box: BoxOfSteps): string {
 
 export function kindWordOf(step: StepAfterLanding): string {
   return step.reason === null ? KIND_WORDS[step.kind] : `${KIND_WORDS[step.kind]} (${step.reason})`;
+}
+
+export function waitedWordsOf(step: StepAfterLanding, now: string): string | null {
+  return step.waitsSince === null ? null : `waiting for ${waitedHoursSince(step.waitsSince, now)}`;
 }
 
 export function stepGroupsOf(ticket: Ticket): StepGroup[] {

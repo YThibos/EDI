@@ -100,4 +100,5 @@ When Claude Code's Monitor tool changes how it delivers lines or drops its timeo
 - 30/12/2026: the listing of a merged delivery's steps wakes the primary when it holds a `Check`, also in quiet, since the primary settles it without the captain (EDI-458).
 - 31/12/2026: a message from another instance that wants a reply wakes the primary at once in quiet and away, as `exchange-reply-wanted`, while one that wants no reply keeps the batch, so two working instances never wait on the captain's absence (EDI-528).
 - 01/01/2027: a review cut off by its reviewer's silence wakes the primary, as `review-cut-off` when it starts again and as `review-cut-off-twice` when its validation failed ([validation-reviewer](validation-reviewer.md), EDI-540).
+- 02/01/2027: a check whose fact already holds at the merge is no work for the primary, so the wake names the checks the facts left open rather than every check listed (EDI-458).
 - 02/01/2027: the captain's "Do it" on the sitrep page wakes the primary as `word-given`, also in quiet, since he waits for the act he allowed ([captains-list](captains-list.md), EDI-458).
