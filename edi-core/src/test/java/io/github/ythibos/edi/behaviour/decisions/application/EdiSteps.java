@@ -62,7 +62,7 @@ public class EdiSteps {
     private CallingSession heard(String words, String task) {
         UUID session = UUID.randomUUID();
         edi.home().primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        edi.home().primaryHooks().promptSubmitted(session, PromptId.UNNAMED, words, null);
+        edi.home().primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, words, null);
         CallingSession calling = new CallingSession(session);
         edi.home().captainsWord().record(calling, new Citation.Verbatim(words), TaskReference.parse(task), null, null, Actor.PRIMARY);
         return calling;
