@@ -40,6 +40,8 @@ import io.github.ythibos.edi.domain.task.TaskSize;
 import io.github.ythibos.edi.testing.ExampleHome;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @Tag("adapter")
 class UrgentWorkTest {
@@ -218,6 +220,33 @@ class UrgentWorkTest {
         assertThat(dispatched(null, CallingSession.UNNAMED).launched().worker().route()).isEqualTo(SONNET_HIGH);
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            # task     | category      | override | word  | not urgent | urgent  | not readable
+            fit-lamp   | documentation |          | false | sonnet     | sonnet  | sonnet
+            fit-lamp   | bugfix        |          | false | sonnet     | opus    | refused
+            fit-lamp   | bugfix        | effort   | false | sonnet     | opus    | refused
+            fit-lamp   | bugfix        | effort   | true  | sonnet     | opus    | refused
+            fit-anchor | bugfix        |          | false | opus       | opus    | opus
+            fit-lamp   | bugfix        | opus     | false | opus       | opus    | opus
+            fit-lamp   | bugfix        | sonnet   | false | sonnet     | refused | refused
+            fit-lamp   | bugfix        | sonnet   | true  | sonnet     | sonnet  | sonnet
+            """)
+    void holdsEveryLaunchToTheTableOfTheRecord(String task, String category, String override, boolean word, String notUrgent, String urgent,
+            String notReadable) {
+        home.storingWithTheirItemsRead(List.of(WorkerFixtures.sizedShip("fit-anchor", "EDI", "EDI-3", TaskSize.M)));
+        if (word) {
+            captainSays(primarySession(), "Sonnet will do for the lamp.", CaptainWordAct.SMALLER_MODEL);
+        }
+        DispatchRequest request = new DispatchRequest(new CategoryId(category), "", List.of(), overrideTo(override));
+
+        assertThat(modelFor(task, request)).isEqualTo(notUrgent);
+        labelled("priority-1-urgent");
+        assertThat(modelFor(task, request)).isEqualTo(urgent);
+        home.forge().answersNoIssues();
+        assertThat(modelFor(task, request)).isEqualTo(notReadable);
+    }
+
     @Test
     void takesTheCaptainsWordWhileThePriorityCannotBeReadOnlyForAnOverrideThatNamesTheSmallerModel() {
         CallingSession session = primarySession();
@@ -269,6 +298,24 @@ class UrgentWorkTest {
         home.noteTask().note(new TaskReference.ById(LAMP), "The lamp is brass.", Actor.PRIMARY);
 
         assertThat(home.forge().issueListings()).isZero();
+    }
+
+    private static CaptainOverride overrideTo(String override) {
+        return switch (override) {
+            case null -> null;
+            case "effort" -> CaptainOverride.ofTheEffortAlone(SONNET_HIGH, "high will do");
+            case "opus" -> new CaptainOverride(OPUS_HIGH, "the strongest model");
+            default -> ON_SONNET;
+        };
+    }
+
+    private String modelFor(String task, DispatchRequest request) {
+        try {
+            String brief = home.dispatchTask().previewBrief(TaskReference.parse(task), request, CallingSession.UNNAMED);
+            return brief.contains("- Model: claude-opus-5-5 at high") ? "opus" : "sonnet";
+        } catch (Refusal refused) {
+            return "refused";
+        }
     }
 
     private DispatchOutcome dispatched(CaptainOverride captainsOverride, CallingSession session) {
