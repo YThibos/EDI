@@ -3,7 +3,7 @@ package io.github.ythibos.edi.domain.guard;
 record HereDocumentDelimiter(String text, boolean quoted, int end) {
 
     private static final String WORD_BREAKS = " \t\n;&|()<>";
-    private static final String READ_IN_SEVERAL_WAYS = "$`";
+    private static final String READ_IN_SEVERAL_WAYS = "$`}";
     private static final String READ_IN_SEVERAL_WAYS_IN_DOUBLE_QUOTES = "$`\\\n";
 
     static HereDocumentDelimiter writtenAt(String script, int start) {

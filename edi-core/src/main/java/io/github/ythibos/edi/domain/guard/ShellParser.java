@@ -20,11 +20,8 @@ final class ShellParser {
     private static final String PARAMETER_ESCAPES = DOUBLE_QUOTE_ESCAPES + "}'";
     private static final Pattern SINGLE_QUOTED_ALIKE_IN_EVERY_SHELL = Pattern.compile("'(?:[^'\"{}$`\\\\]|\\\\[A-Za-z0-9])*+'");
     private static final String BRACE_SUBSTITUTION_OPENERS = " \t\n|";
-    private static final Pattern ASSIGNMENT = Pattern.compile("[A-Za-z_]\\w*+\\+?=.*", Pattern.DOTALL);
     private static final Pattern PROGRAM_BY_DEFAULT = Pattern.compile(
             "\"?\\$\\{[A-Za-z_]\\w*+:?[-=](?<program>[^{}\"'$`\\\\;|&\\n()<>]*+)(?:}\"?(?<rest>[^;|&\\n()<>]*+)|(?!}))");
-    private static final Pattern STARTS_OF_A_COMMAND = Pattern.compile("[;|&\\n(]");
-    private static final String NOTHING_IN_QUOTES = "''";
     private static final String EXTENDED_GLOB_OPENERS = "?*+@!";
     private static final String QUOTES_AND_ESCAPES = "'\"\\`$\n";
     private static final String SUBSTITUTION_OPENERS = "$<>";
@@ -41,7 +38,6 @@ final class ShellParser {
     private final int nesting;
     private final boolean substitution;
     private final List<List<ShellWord>> commands = new ArrayList<>();
-    private final List<Expansion> expansionsWithCommands = new ArrayList<>();
     private final Deque<HereDocumentMark> heredocs = new ArrayDeque<>();
     private List<ShellWord> words = new ArrayList<>();
     private int position;
@@ -93,6 +89,7 @@ final class ShellParser {
             } else if (COMMAND_SEPARATORS.indexOf(character) >= 0) {
                 readSeparator(character);
             } else {
+                addWhatRunsInside(runByADefault());
                 readWord(NOT_REDIRECTED);
             }
         }
@@ -133,10 +130,7 @@ final class ShellParser {
                 position++;
             } else if (current() == '#') {
                 skipComment();
-            } else if (startsAProcessSubstitution()) {
-                position++;
-                words.add(processSubstitution());
-            } else if (WORD_BREAKS.indexOf(current()) >= 0) {
+            } else if (WORD_BREAKS.indexOf(current()) >= 0 && !startsAProcessSubstitution()) {
                 throw noArray();
             } else {
                 readWord(NOT_REDIRECTED);
@@ -168,8 +162,7 @@ final class ShellParser {
 
     private void readRedirection() {
         if (startsAProcessSubstitution()) {
-            position++;
-            words.add(processSubstitution());
+            readWord(NOT_REDIRECTED);
         } else if (text.startsWith("<<<", position)) {
             position += 3;
             readRedirectionTarget(_ -> Redirection.HERE_STRING);
@@ -184,13 +177,6 @@ final class ShellParser {
 
     private boolean startsAProcessSubstitution() {
         return (current() == '<' || current() == '>') && peek(1) == '(';
-    }
-
-    private ShellWord processSubstitution() {
-        WrittenWord written = new WrittenWord();
-        List<ShellCommand> substitutions = new ArrayList<>();
-        readParenthesisedSubstitution(written, substitutions);
-        return written.word(substitutions, Redirection.NONE);
     }
 
     private void readRedirectionTarget(Function<String, Redirection> redirection) {
@@ -257,10 +243,18 @@ final class ShellParser {
         position = lineEndFrom(position);
     }
 
+    private List<ShellCommand> runByADefault() {
+        Matcher named = PROGRAM_BY_DEFAULT.matcher(text).region(position, text.length());
+        if (!CommandWrappers.standBeforeAProgram(words) || !named.lookingAt()) {
+            return List.of();
+        }
+        return ShellScript.commandsIn(named.group("program") + Optional.ofNullable(named.group("rest")).orElse(""), nesting + 1);
+    }
+
     private void readWord(Function<String, Redirection> redirection) {
         WrittenWord written = new WrittenWord();
-        List<ShellCommand> substitutions = new ArrayList<>(startsTheCommand() ? runByADefault() : List.of());
-        while (!atEnd() && (WORD_BREAKS.indexOf(current()) < 0 || startsAGlobGroup(written))) {
+        List<ShellCommand> substitutions = new ArrayList<>();
+        while (!atEnd() && (WORD_BREAKS.indexOf(current()) < 0 || startsAProcessSubstitution() || startsAGlobGroup(written))) {
             readWordPart(written, substitutions);
         }
         if (written.holdsABraceOfAGroup()) {
@@ -268,18 +262,6 @@ final class ShellParser {
                     + " tell what it runs.");
         }
         words.add(written.word(substitutions, namesAFileDescriptor(written.text()) ? Redirection.DESCRIPTOR : redirection.apply(written.text())));
-    }
-
-    private boolean startsTheCommand() {
-        return words.stream().allMatch(word -> ASSIGNMENT.matcher(word.text()).matches());
-    }
-
-    private List<ShellCommand> runByADefault() {
-        Matcher named = PROGRAM_BY_DEFAULT.matcher(text).region(position, text.length());
-        if (!named.lookingAt()) {
-            return List.of();
-        }
-        return ShellScript.commandsIn(named.group("program") + Optional.ofNullable(named.group("rest")).orElse(""), nesting + 1);
     }
 
     private boolean startsAGlobGroup(WrittenWord written) {
@@ -320,12 +302,12 @@ final class ShellParser {
             readUnquotedParameter(written, substitutions);
         } else if (character == '$' && peek(1) == '(' && peek(2) == '(') {
             readArithmetic(written, substitutions);
-        } else if (character == '$' && peek(1) == '(') {
+        } else if (character == '$' && peek(1) == '(' || startsAProcessSubstitution()) {
             position++;
             readParenthesisedSubstitution(written, substitutions);
         } else if (character == '`') {
             readBacktickSubstitution(written, substitutions);
-        } else if (EXTENDED_GLOB_OPENERS.indexOf(character) >= 0 && peek(1) == '(' && groupEnd(position + 1) > 0) {
+        } else if (startsAnExtendedGlob(written)) {
             readGlobGroup(written, substitutions, position + 1);
         } else if (character == '(') {
             readGlobGroup(written, substitutions, position);
@@ -338,6 +320,11 @@ final class ShellParser {
     private boolean startsAnUnquotedExpansion(char character) {
         boolean anArithmeticOrAQuote = peek(1) == '\'' || peek(1) == '"' || peek(1) == '(' && peek(2) == '(';
         return character == '`' || character == '$' && !anArithmeticOrAQuote;
+    }
+
+    private boolean startsAnExtendedGlob(WrittenWord written) {
+        boolean negatesAFunctionWithoutAName = written.text().isEmpty() && text.startsWith("!()", position);
+        return EXTENDED_GLOB_OPENERS.indexOf(current()) >= 0 && peek(1) == '(' && groupEnd(position + 1) > 0 && !negatesAFunctionWithoutAName;
     }
 
     private int groupEnd(int open) {
@@ -509,7 +496,6 @@ final class ShellParser {
     }
 
     private void readUnquotedParameter(WrittenWord written, List<ShellCommand> substitutions) {
-        int open = position;
         int openParentheses = 0;
         openAnExpansion(written);
         while (!atEnd() && current() != '}') {
@@ -519,9 +505,6 @@ final class ShellParser {
         if (openParentheses > 0) {
             throw endsInSeveralPlaces();
         }
-        if (STARTS_OF_A_COMMAND.matcher(text).region(open, position).find()) {
-            expansionsWithCommands.add(new Expansion(open + "${".length(), position));
-        }
         closeAnExpansion(written);
     }
 
@@ -529,10 +512,7 @@ final class ShellParser {
         boolean opensAnExtendedGlob = EXTENDED_GLOB_OPENERS.indexOf(current()) >= 0 && peek(1) == '(';
         if (current() == '{') {
             throw endsInSeveralPlaces();
-        } else if (startsAProcessSubstitution()) {
-            position++;
-            readParenthesisedSubstitution(written, substitutions);
-        } else if (opensAnExtendedGlob || WORD_BREAKS.indexOf(current()) >= 0) {
+        } else if (opensAnExtendedGlob || WORD_BREAKS.indexOf(current()) >= 0 && !startsAProcessSubstitution()) {
             openAsWritten(written, 1);
         } else {
             readWordPart(written, substitutions);
@@ -653,15 +633,6 @@ final class ShellParser {
             commands.add(words);
             words = new ArrayList<>();
         }
-        expansionsWithCommands.forEach(expansion -> addWhatRunsInside(commandsStartedIn(expansion)));
-        expansionsWithCommands.clear();
-    }
-
-    private List<ShellCommand> commandsStartedIn(Expansion expansion) {
-        String inside = text.substring(expansion.start(), expansion.end());
-        String behind = text.substring(expansion.end() + "}".length(), Math.min(position, text.length()));
-        boolean betweenWords = WORD_BREAKS.replace(")", "").indexOf(inside.charAt(inside.length() - 1)) >= 0;
-        return ShellScript.commandsAfterTheFirstIn(inside + (betweenWords ? "" : NOTHING_IN_QUOTES) + behind, nesting + 1);
     }
 
     private void skipBlanks() {
@@ -686,9 +657,6 @@ final class ShellParser {
     private char peek(int ahead) {
         int at = position + ahead;
         return at < text.length() ? text.charAt(at) : '\0';
-    }
-
-    private record Expansion(int start, int end) {
     }
 
     private record Arithmetic(List<ShellCommand> commands, int end) {

@@ -56,7 +56,7 @@ public record ShellWord(String text, String pattern, List<ShellCommand> substitu
         return new ShellWord(withoutEscapes(spread), spread, substitutions, redirection, ansiCQuoted, splitByTheShell);
     }
 
-    private static String withoutEscapes(String pattern) {
+    static String withoutEscapes(String pattern) {
         StringBuilder text = new StringBuilder();
         for (int at = 0; at < pattern.length(); at++) {
             boolean escapes = pattern.charAt(at) == ESCAPE && at + 1 < pattern.length();

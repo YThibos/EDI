@@ -8,14 +8,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 final class CommandWrappers {
 
+    private static final String WORD_TO_MATCH = "case";
     private static final Set<String> KEYWORDS = Set.of(
             "if", "then", "else", "elif", "fi", "do", "done", "while", "until", "for", "select",
-            "case", "esac", "function", "coproc", "!", "{", "}", "]]");
+            WORD_TO_MATCH, "esac", "function", "coproc", "!", "{", "}", "]]");
     static final OptionGrammar XARGS = new OptionGrammar("ILnPsdEa", "eil",
             Set.of("max-args", "max-procs", "max-chars", "delimiter", "arg-file", "process-slot-var"), Set.of("replace", "eof", "max-lines"));
 
@@ -48,9 +48,9 @@ final class CommandWrappers {
             entry("command", new Wrapper(CommandWrappers::commandBuiltin, isFilledInBeforeTheCommandAfter(NO_VALUES))),
             entry("xargs", new Wrapper((arguments, nesting) -> unwrap(XARGS.read(arguments).rest(), true, nesting),
                     isFilledInBeforeTheCommandAfter(XARGS))),
-            entry("watch", new Wrapper((arguments, nesting) -> ShellScript.commandsIn(joined(WATCH.read(arguments).rest()), nesting + 1),
+            entry("watch", new Wrapper((arguments, nesting) -> EvaluatedText.of(WATCH.read(arguments).rest()).commandsIn(nesting + 1),
                     isFilledInBeforeTheCommandAfter(WATCH))),
-            entry("eval", new Wrapper((arguments, nesting) -> ShellScript.commandsIn(joined(arguments), nesting + 1), _ -> false)),
+            entry("eval", new Wrapper((arguments, nesting) -> EvaluatedText.of(arguments).commandsIn(nesting + 1), _ -> false)),
             entry("find", new Wrapper((arguments, nesting) -> findActions(spreadByTheirBraces(arguments), nesting), _ -> false)),
             entry("exec", runningAfter(EXEC)),
             entry("nohup", runningAfter(NO_VALUES)),
@@ -81,6 +81,11 @@ final class CommandWrappers {
 
     static boolean leaveTheirCommandToTheShell(ShellCommand command) {
         return Optional.ofNullable(WRAPPERS.get(command.program())).filter(wrapper -> wrapper.filledInByTheShell().test(command.arguments())).isPresent();
+    }
+
+    static boolean standBeforeAProgram(List<ShellWord> words) {
+        boolean namesAProgramNext = words.isEmpty() || words.getLast().redirectionTarget() || !words.getLast().text().equals(WORD_TO_MATCH);
+        return namesAProgramNext && firstCommandWord(words) == words.size();
     }
 
     private static List<ShellCommand> unwrap(List<ShellWord> words, boolean argumentsFromInput, int nesting) {
@@ -209,10 +214,6 @@ final class CommandWrappers {
         String name = assigned.endsWith("+") ? assigned.substring(0, assigned.length() - 1) : assigned;
         int subscript = name.indexOf('[');
         return subscript > 0 && name.endsWith("]") ? name.substring(0, subscript) : name;
-    }
-
-    private static String joined(List<ShellWord> words) {
-        return words.stream().map(ShellWord::text).collect(Collectors.joining(" "));
     }
 
     private record Wrapper(Running running, Predicate<List<ShellWord>> filledInByTheShell) {

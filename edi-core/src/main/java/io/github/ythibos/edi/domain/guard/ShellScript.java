@@ -16,12 +16,6 @@ public final class ShellScript {
         return commandsOf(ShellParser.simpleCommandsIn(script, nesting), nesting);
     }
 
-    static List<ShellCommand> commandsAfterTheFirstIn(String script, int nesting) {
-        List<List<ShellWord>> simpleCommands = ShellParser.simpleCommandsIn(script, nesting);
-        Stream<ShellCommand> insideTheFirst = simpleCommands.stream().limit(1).flatMap(List::stream).flatMap(word -> word.substitutions().stream());
-        return Stream.concat(insideTheFirst, commandsOf(simpleCommands.stream().skip(1).toList(), nesting).stream()).toList();
-    }
-
     static List<ShellCommand> commandsOf(List<List<ShellWord>> simpleCommands, int nesting) {
         return simpleCommands.stream()
                 .flatMap(words -> CommandWrappers.unwrapped(words, nesting).stream())

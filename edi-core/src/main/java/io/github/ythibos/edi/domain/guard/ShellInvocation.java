@@ -59,7 +59,7 @@ final class ShellInvocation {
         if (readsStandardInput || position >= arguments.size()) {
             throw new UnreadableCommand("The shell reads its script from standard input, which the guard cannot see.");
         }
-        return runsACommandString ? ShellScript.commandsIn(arguments.get(position).text(), nesting + 1) : List.of();
+        return runsACommandString ? EvaluatedText.of(List.of(arguments.get(position))).commandsIn(nesting + 1) : List.of();
     }
 
     private List<ShellWord> wordsUpToTheScript() {

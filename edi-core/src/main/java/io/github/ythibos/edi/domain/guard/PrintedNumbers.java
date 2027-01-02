@@ -8,16 +8,17 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
-record PrintedNumbers(String format, List<String> values) {
+record PrintedNumbers(String format, boolean sorted, List<String> values) {
 
     private static final Pattern PRINTF_VARIABLE = Pattern.compile("-v(?<joined>.*)", Pattern.DOTALL);
     private static final Pattern PRINT_OPTION_WITH_A_VALUE = Pattern.compile("-[A-Za-z]*?(?<letter>[CfuvxX])(?<joined>.*)", Pattern.DOTALL);
+    private static final Pattern SORTING_PRINT_OPTION = Pattern.compile("-[A-Za-z&&[^CfuvxX]]*?[oO].*", Pattern.DOTALL);
     private static final String FORMAT = "f";
     private static final String JOINED = "joined";
-    private static final String END_OF_OPTIONS = "--";
-    private static final Set<String> ENDS_OF_PRINT_OPTIONS = Set.of("-", END_OF_OPTIONS);
+    private static final Pattern PRINT_OPTION = Pattern.compile("-[^-\\d].*", Pattern.DOTALL);
+    private static final Set<String> ENDS_OF_OPTIONS = Set.of("-", "--");
     private static final Pattern CONVERSION = Pattern.compile("%(?:%|(?:\\d++\\$)?+[-+ #0']*+(?<width>\\*(?:\\d++\\$)?+|\\d++)?+(?:\\.(?<precision>\\*(?:\\d++\\$)?+|\\d*+))?+[hlLjzt]*+"
-            + "(?<kind>\\([^)]*+\\)T|[A-Za-z]))");
+            + "(?<kind>\\([^)]*+\\)T|[A-Za-z])?+)");
     private static final String NUMBERED_VALUE = "$";
     private static final String TAKEN_FROM_A_VALUE = "*";
     private static final String TEXT_KINDS = "sbqQc";
@@ -31,31 +32,54 @@ record PrintedNumbers(String format, List<String> values) {
     }
 
     private static PrintedNumbers ofPrintf(List<String> arguments) {
-        int at = 0;
-        Matcher variable = PRINTF_VARIABLE.matcher(arguments.isEmpty() ? "" : arguments.getFirst());
-        if (variable.matches()) {
-            at += variable.group(JOINED).isEmpty() ? 2 : 1;
-        }
-        at += at < arguments.size() && arguments.get(at).equals(END_OF_OPTIONS) ? 1 : 0;
-        return at < arguments.size() ? new PrintedNumbers(arguments.get(at), arguments.subList(at + 1, arguments.size())) : new PrintedNumbers("", List.of());
+        PrintedNumbers read = new PrintedNumbers("", false, arguments).afterTheVariable().afterTheEndOfTheOptions();
+        return new PrintedNumbers(read.valueAt(0), false, read.valuesFrom(1));
+    }
+
+    private PrintedNumbers afterTheVariable() {
+        Matcher variable = PRINTF_VARIABLE.matcher(valueAt(0));
+        return variable.matches() ? new PrintedNumbers(format, sorted, valuesFrom(variable.group(JOINED).isEmpty() ? 2 : 1)) : this;
+    }
+
+    private String valueAt(int index) {
+        return valuesFrom(index).stream().findFirst().orElse("");
+    }
+
+    private List<String> valuesFrom(int first) {
+        return values.stream().skip(first).toList();
+    }
+
+    private PrintedNumbers afterTheEndOfTheOptions() {
+        boolean ended = ENDS_OF_OPTIONS.contains(valueAt(0));
+        return ended ? new PrintedNumbers(format, sorted, valuesFrom(1)) : this;
     }
 
     private static PrintedNumbers ofPrint(List<String> arguments) {
-        String format = "";
-        int at = 0;
-        while (at < arguments.size() && arguments.get(at).startsWith("-")) {
-            String option = arguments.get(at++);
-            if (ENDS_OF_PRINT_OPTIONS.contains(option)) {
-                break;
-            }
-            Matcher valued = PRINT_OPTION_WITH_A_VALUE.matcher(option);
-            if (valued.matches()) {
-                boolean apart = valued.group(JOINED).isEmpty() && at < arguments.size();
-                String value = apart ? arguments.get(at++) : valued.group(JOINED);
-                format = valued.group("letter").equals(FORMAT) ? value : format;
-            }
+        PrintedNumbers read = new PrintedNumbers("", false, arguments);
+        while (read.startsWithAnOption()) {
+            read = read.afterAnOption();
         }
-        return new PrintedNumbers(format, arguments.subList(at, arguments.size()));
+        return read.afterTheEndOfTheOptions();
+    }
+
+    private boolean startsWithAnOption() {
+        return PRINT_OPTION.matcher(valueAt(0)).matches();
+    }
+
+    private PrintedNumbers afterAnOption() {
+        boolean sorts = sorted || SORTING_PRINT_OPTION.matcher(valueAt(0)).matches();
+        Matcher valued = PRINT_OPTION_WITH_A_VALUE.matcher(valueAt(0));
+        if (!valued.matches()) {
+            return new PrintedNumbers(format, sorts, valuesFrom(1));
+        }
+        boolean givesTheFormat = valued.group("letter").equals(FORMAT);
+        boolean takesTheNextWord = valued.group(JOINED).isEmpty();
+        return new PrintedNumbers(givesTheFormat ? valueOf(valued) : format, sorts, valuesFrom(takesTheNextWord ? 2 : 1));
+    }
+
+    private String valueOf(Matcher option) {
+        String joined = option.group(JOINED);
+        return joined.isEmpty() ? valueAt(1) : joined;
     }
 
     private List<String> evaluated() {
@@ -65,6 +89,9 @@ record PrintedNumbers(String format, List<String> values) {
                 return values;
             }
             takesANumber.addAll(takenBy(conversion));
+        }
+        if (sorted && takesANumber.contains(true)) {
+            return values;
         }
         return IntStream.range(0, takesANumber.isEmpty() ? 0 : values.size()).filter(at -> takesANumber.get(at % takesANumber.size())).mapToObj(values::get).toList();
     }
