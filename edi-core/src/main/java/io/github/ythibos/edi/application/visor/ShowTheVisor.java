@@ -8,6 +8,7 @@ import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -36,17 +37,20 @@ public class ShowTheVisor implements AutoCloseable {
     private final RunsOfRecord runsOfRecord;
     private final VisorFile file;
     private final TransactionTemplate transaction;
+    private final ApplicationEventPublisher publisher;
     private final ExecutorService runs = Executors.newVirtualThreadPerTaskExecutor();
+    private volatile Visor shown = Visor.IDLE;
     private boolean coreStopped;
 
     public ShowTheVisor(FleetSnapshotQuery fleet, WorkerStore workers, WorkerListQuery workerList, RunsOfRecord runsOfRecord,
-            VisorFile file, TransactionTemplate transaction) {
+            VisorFile file, TransactionTemplate transaction, ApplicationEventPublisher publisher) {
         this.fleet = fleet;
         this.workers = workers;
         this.workerList = workerList;
         this.runsOfRecord = runsOfRecord;
         this.file = file;
         this.transaction = transaction;
+        this.publisher = publisher;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -62,6 +66,10 @@ public class ShowTheVisor implements AutoCloseable {
     @Scheduled(fixedDelay = 10, initialDelay = 10, timeUnit = TimeUnit.SECONDS)
     public void followTheFleet() {
         show();
+    }
+
+    public Visor shown() {
+        return shown;
     }
 
     public void show() {
@@ -97,7 +105,16 @@ public class ShowTheVisor implements AutoCloseable {
 
     private synchronized void showWhatTheFleetCalls() {
         if (!coreStopped) {
-            file.show(visorOfTheFleet());
+            Visor called = visorOfTheFleet();
+            tellOfAChangeTo(called);
+            file.show(called);
+        }
+    }
+
+    private void tellOfAChangeTo(Visor called) {
+        if (called != shown) {
+            shown = called;
+            publisher.publishEvent(new VisorChanged(called));
         }
     }
 

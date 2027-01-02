@@ -334,7 +334,7 @@ describe('SitrepPage', () => {
 
     expect(page.querySelector('app-landed-list')).toBeNull();
     expect(page.textContent).not.toContain('Recently landed');
-    expect(texts(page, '.sr-view')).toEqual(['Sitrep1', 'Fleet', 'Week', 'Landed1']);
+    expect(texts(page, '.sr-view')).toEqual(['Sitrep1', 'Fleet', 'Week', 'Landed1', 'Bridge']);
   });
 
   it('starts what is charted next at about two thirds of its former width and folds it into a strip that shows its count', async () => {

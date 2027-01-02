@@ -337,11 +337,12 @@ class ConsoleApiTest {
         HttpResponse<String> fleet = send(HttpRequest.newBuilder(uri("/fleet")).GET());
         HttpResponse<String> week = send(HttpRequest.newBuilder(uri("/week")).GET());
         HttpResponse<String> landed = send(HttpRequest.newBuilder(uri("/landed")).GET());
+        HttpResponse<String> bridge = send(HttpRequest.newBuilder(uri("/bridge")).GET());
         HttpResponse<String> task = send(HttpRequest.newBuilder(uri("/task/fit-lamp")).GET());
         HttpResponse<String> taskTab = send(HttpRequest.newBuilder(uri("/task/fit-lamp/report")).GET());
 
-        assertThat(Stream.of(fleet, week, landed, task, taskTab).map(HttpResponse::body)).allSatisfy(body -> assertThat(body).contains("<app-root></app-root>"));
-        Stream.of(console, signIn, fleet, week, landed, task, taskTab).forEach(page -> {
+        assertThat(Stream.of(fleet, week, landed, bridge, task, taskTab).map(HttpResponse::body)).allSatisfy(body -> assertThat(body).contains("<app-root></app-root>"));
+        Stream.of(console, signIn, fleet, week, landed, bridge, task, taskTab).forEach(page -> {
             assertThat(page.statusCode()).isEqualTo(200);
             assertThat(page.headers().firstValue("Cache-Control")).contains("no-cache");
             assertThat(page.headers().firstValue("Last-Modified")).isEmpty();
@@ -591,6 +592,51 @@ class ConsoleApiTest {
         assertThat(toTheWorker.statusCode()).isEqualTo(403);
         assertThat(toTheWorker.body()).isEqualTo("The Fleet view is the primary's and the captain's to read; a worker reads its brief and edi inbox.\n");
         assertThat(lineFromTheConsole.statusCode()).isEqualTo(403);
+    }
+
+    @Test
+    void servesTheBridgeWithItsConfiguredMediaToTheConsoleAndThePrimaryAndRefusesAWorker() throws Exception {
+        String cookie = signedInCookie();
+        String worker = workerTokenFor("bridge-watch");
+        Files.writeString(Files.createDirectories(home.resolve("bridge")).resolve("arrival.mp4"), "a short clip");
+        Files.writeString(home.resolve("config/machine.yaml"), "bridge:\n  still: bridge/missing.webp\n  arrival: bridge/arrival.mp4\n");
+
+        HttpResponse<String> bridge = send(withTheCookie("/api/bridge", cookie, JSON).GET());
+        HttpResponse<String> toThePrimary = send(withTheHomeToken("/api/bridge", JSON).GET());
+        HttpResponse<String> toTheWorker = send(withToken(worker, "/api/bridge", JSON).GET());
+        HttpResponse<String> clipToTheWorker = send(withToken(worker, "/api/bridge/arrival", "*/*").GET());
+        HttpResponse<String> clipToNobody = send(HttpRequest.newBuilder(uri("/api/bridge/arrival")).GET());
+
+        assertThat(bridge.statusCode()).isEqualTo(200);
+        assertThat(bridge.body()).matches("\\{\"visor\":\"(idle|question|working)\",\"still\":null,\"loop\":null,\"arrival\":\"/api/bridge/arrival\"}");
+        assertThat(toThePrimary.statusCode()).isEqualTo(200);
+        assertThat(toTheWorker.statusCode()).isEqualTo(403);
+        assertThat(toTheWorker.body()).isEqualTo("The bridge view is the primary's and the captain's to read; a worker reads its brief and edi inbox.\n");
+        assertThat(clipToTheWorker.statusCode()).isEqualTo(403);
+        assertThat(clipToNobody.statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    void servesABridgeClipWholeOrTheRangeTheBrowserAsksForAndNothingThatIsNotConfigured() throws Exception {
+        String cookie = signedInCookie();
+        Files.writeString(Files.createDirectories(home.resolve("bridge")).resolve("arrival.mp4"), "a short clip");
+        Files.writeString(home.resolve("config/machine.yaml"), "bridge:\n  arrival: bridge/arrival.mp4\n");
+
+        HttpResponse<String> clip = send(withTheCookie("/api/bridge/arrival", cookie, "*/*").GET());
+        HttpResponse<String> range = send(withTheCookie("/api/bridge/arrival", cookie, "*/*").header("Range", "bytes=2-6").GET());
+        HttpResponse<String> notConfigured = send(withTheCookie("/api/bridge/loop", cookie, "*/*").GET());
+        HttpResponse<String> unknown = send(withTheCookie("/api/bridge/departure", cookie, "*/*").GET());
+
+        assertThat(clip.statusCode()).isEqualTo(200);
+        assertThat(clip.body()).isEqualTo("a short clip");
+        assertThat(clip.headers().firstValue("Content-Type")).hasValue("video/mp4");
+        assertThat(clip.headers().firstValue("Cache-Control")).hasValue("no-cache");
+        assertThat(clip.headers().firstValue("X-Content-Type-Options")).hasValue("nosniff");
+        assertThat(clip.headers().firstValue("Content-Security-Policy")).hasValue("frame-ancestors 'none'");
+        assertThat(range.statusCode()).isEqualTo(206);
+        assertThat(range.body()).isEqualTo("short");
+        assertThat(notConfigured.statusCode()).isEqualTo(404);
+        assertThat(unknown.statusCode()).isEqualTo(404);
     }
 
     @Test

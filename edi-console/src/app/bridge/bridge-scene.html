@@ -1,0 +1,9 @@
+@if (media().still; as still) {
+  <img class="sr-scene" [src]="still" alt="" />
+}
+@if (loop(); as loop) {
+  <video class="sr-scene" data-clip="loop" [src]="loop" [muted]="true" autoplay loop playsinline (playing)="loopShows.set(true)" (error)="loopShows.set(true)"></video>
+}
+@if (arrival(); as arrival) {
+  <video class="sr-scene" data-clip="arrival" [src]="arrival" [muted]="true" autoplay playsinline (ended)="arrivalOver.set(true)" (error)="arrivalOver.set(true)"></video>
+}

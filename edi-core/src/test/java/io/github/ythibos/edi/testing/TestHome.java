@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import javax.sql.DataSource;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -1296,7 +1297,11 @@ public final class TestHome {
     }
 
     public ShowTheVisor showTheVisor() {
-        return new ShowTheVisor(fleetSnapshot(), workers, workerList(), runsOfRecord(), new VisorFile(home), transaction);
+        return showTheVisorTelling(_ -> { });
+    }
+
+    public ShowTheVisor showTheVisorTelling(ApplicationEventPublisher publisher) {
+        return new ShowTheVisor(fleetSnapshot(), workers, workerList(), runsOfRecord(), new VisorFile(home), transaction, publisher);
     }
 
     public TaskBranches taskBranches() {
