@@ -22,8 +22,9 @@ Each copy is owned by the user its worker launches as, which is the person's own
 Until then this layout protects no secret: a worker still reaches whatever the person reaches.
 
 `IsolatedCopies.prepare` reuses a task's copy when it is one it made, on the task's branch, or makes it after a fetch of the clone's `origin`, on a new branch from `origin/<base>`, the task's base or else the project's; the parent must resolve inside `copies/` before anything is made.
-`WorkersClones` clones with `git clone --shared` from the project's bare repository in `objects/`, which borrows its objects by the same alternates file as `git clone --reference`, points the copy's `origin` at the forge, and carries over the clone's settings that concern more than one repository.
+`WorkersClones` clones with `git clone --shared` from the project's bare repository in `objects/`, which borrows its objects by the same alternates file as `git clone --reference`, points the copy's `origin` at that same repository for a fetch and at the forge for a push, and carries over the clone's settings that concern more than one repository.
 The project's repository in `objects/` is filled by a fetch from the owner's clone, is owned by the core's user, is read-only to the group and never prunes an object, since a copy could still borrow it.
+Every fetch the core makes for a validation, a push or its own refresh of the clones also brings that repository up to date, so a worker's `git fetch` gives the origin as EDI last fetched it, without a login (`ProjectOrigins`).
 `IsolatedCopies.requireIsolated` holds before every launch, on real paths: the copy lies inside `copies/`, is not the project's clone, is a repository of its own and borrows from that project's objects.
 No pool is kept, and a copy is removed only by cleanup after the landed-work test or on the captain's word ([cleanup](cleanup.md), [captains-word](captains-word.md)).
 
@@ -37,7 +38,7 @@ The branch a copy has checked out, and the address it would push to, are read fr
 `CopyHooks` writes a `commit-msg` and a `pre-push` hook from `edi-core`'s `git-hooks/` templates into `hooks/<task-id>` and points the copy's `core.hooksPath` there, at every launch.
 The `commit-msg` hook is POSIX shell with the key filled in, refusing a subject without the key, a subject longer than 200 characters, any `Co-authored-by` line, a `Signed-off-by` naming a model, agent or tool, and a "Generated with" line.
 The `pre-push` hook runs `edi publish-check` with git's push URL on the commits each pushed ref adds to both its remote branch and the base, `origin/<base>..<local head>` excluding the remote branch's head, and refuses the push when `edi` is missing or the check fails ([publish-guard](publish-guard.md)).
-A task works on one project; the project's clone and the copy each get a credential helper bound to its forge account ([forge-adapters](forge-adapters.md)).
+A task works on one project; the project's clone alone gets a credential helper bound to its forge account, and the copy's configuration resets any helper of the machine ([forge-adapters](forge-adapters.md)).
 
 At its start the core moves the task directories to `tasks/` and leaves a link at `data/tasks` in the home, so every path written through the home still opens (`TaskDirectories`).
 It moves them again when the machine profile names another place, and refuses to choose when both places hold some.
@@ -91,3 +92,4 @@ When workers launch as the worker user, a task needs copies of several projects 
 - 27/10/2026: the `pre-push` hook judges only the commits new to both the remote branch and the base, so neither a merged base nor a tightened rule strands a push (EDI-78).
 - 29/12/2026: a copy became a clone of its own in the workers' root outside the home, with the task directories beside it, and the core reads it by fetching and keeps its stashes in the project's clone when it goes; the captain chose to build the layout before workers launch as the worker user, and to have the core refuse to start over open copies in the old place (EDI-317).
 - 29/12/2026: `edi-core check-start` also refuses a registry that names a validation other than `edi`, and with no-mistakes removed no copy leaves a gate repository behind (EDI-350).
+- 02/01/2027: a copy fetches from the project's repository in `objects/` and holds no credential helper, since a worker holds no forge login (EDI-318).

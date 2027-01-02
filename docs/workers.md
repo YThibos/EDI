@@ -19,6 +19,9 @@ edi worker list                                     # serving workers, their rou
 edi worker show fit-the-lamp                        # the worker from the store: its state, last status in full, open question, steers and pipeline
 edi worker peek fit-the-lamp                        # the worker pane's last lines and what EDI reads in them
 edi steer fit-the-lamp --resolves lamp-choice < answer.md
+edi forge issue 12                                  # a worker: an issue of its project, with its comments
+edi forge request 34                                # a worker: a pull or merge request, with its checks and comments
+edi forge failed-log                                # a worker: the failed steps' log of its own request
 edi status working -- tests pass                    # a worker reporting, under the token EDI gave it
 edi inbox                                           # a worker reading its messages
 edi inbox ack 1
@@ -29,6 +32,7 @@ The worker's copy is `copies/<project>/<task-id>` in the workers' root ([configu
 ## Reporting and steering
 
 Workers report with `edi status` and read `edi inbox`.
+A worker holds no login to the forge: EDI pushes its branch, and `edi forge` reads issues, requests and failed checks for it ([worker-user](decisions/worker-user.md)).
 `edi steer` delivers a message at the worker's next stop or its idle prompt and proves it arrived ([steering](decisions/steering.md)).
 A worker's `done` is refused while a message waits unacknowledged in its inbox ([delivery](decisions/delivery.md)).
 A worker's `needs-decision` or `blocked` is addressed to EDI, so the sitrep page shows its task as with EDI, the sitrep draws a `Waiting on EDI` entry for it in the decision zone, and once a steer that resolves its key is sent the question no longer shows ([fleet-snapshot](decisions/fleet-snapshot.md)).

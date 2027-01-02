@@ -19,6 +19,10 @@ The boundary is the operating system's own permission check: files and sockets t
 The EDI home is open to its owner alone ([machine-and-person-specifics](machine-and-person-specifics.md)), so once workers launch as the worker user everything in it is closed to them by permission: the core's home token, the store, the memory and the machine profile.
 The tracker's keys file, the person's Claude logins and the person's own tmux server usually lie outside the EDI home, and they are closed only as far as their own permissions, or those of the directories above them, exclude other users; EDI neither sets nor checks those.
 A worker keeps no forge access, and `edi` serves the issue and pull request reads it needs.
+The core pushes for it: `edi push` has the core fetch the task's branch into the project's clone, run the publish check there and push the commit it checked under the bound account (`PushBranch`, [publish-guard](publish-guard.md)).
+`edi forge issue <n>`, `edi forge request <n>` and `edi forge failed-log` are the reads, of the worker's own project alone, and the last of the worker's own request alone (`ReadTheForge`, [forge-adapters](forge-adapters.md)).
+A worker's launch withholds every forge token and askpass program the core inherited, and points `gh` and `glab` at a directory that holds no login (`ForgeLogins`, `ClaudeCommandLine`).
+Its copy names no credential helper and resets the machine's own, and its `origin` is the project's repository in `objects/`, which the core brings up to date, so `git fetch` needs no login ([isolated-copies](isolated-copies.md)).
 A worker gets nothing for a project's own tracker tooling, and tooling that needs the keys runs through the core or not at all.
 A worker runs on the worker user's own Claude configuration directory, signed in once by the person the workers work for ([claude-logins](claude-logins.md)).
 
@@ -52,6 +56,8 @@ What the boundary leaves within a worker's reach:
 - A keys file, a Claude login or any other file of the person outside the EDI home stays readable to a worker when its permissions let other users read it.
 - The person is in the group, so anything the person puts in a group-writable directory of the group is open to workers.
 - A worker keeps whatever access the core gives its own token.
+- Until workers launch as the worker user, a worker that sets out to can still read the person's own forge logins from their files, since its launch takes them out of its environment and not out of its reach.
+- Until then a tracker token the person's shell exports still reaches a worker's environment.
 
 The pre-tool guard stays in place as a net.
 It still refuses the commands it refuses today, so a mistake that the permission check would catch is refused earlier and with a reason a worker can read, and a machine without a worker user keeps the guard as its only wall, as before.
@@ -84,6 +90,8 @@ One confirmed root step names its commands before it runs them, so the person se
 - Bad: a person who declines the step is asked again at each update.
 - Bad: the group membership applies at the person's next login, and a running core keeps its old groups, so a person who has just run the install logs in again and restarts the core before the core can reach the worker user's files.
 - Bad: while the launch is unchanged the worker user protects nothing, and the report says so.
+- Bad: a script of a project that calls `gh` or `glab` itself finds no login in a worker's shell, and a submodule or a large file kept on a private forge cannot be fetched from a copy.
+- Bad: a worker sees of the forge only what the three reads show, so a question they do not answer goes to EDI.
 
 ## When to revisit
 
@@ -94,3 +102,4 @@ When workers launch as the worker user and one worker's reach into another's bec
 - 23/11/2026: the captain chose, on the research board, that workers lose their reach through a separate worker user, built as slices S0 to S6, with the guard kept as a net (EDI-137).
 - 23/12/2026: slice S1 installs the user, the group and the workers' service from `ops/install.sh`, names the user in the machine profile, and reports them in `edi health` (EDI-316).
 - 29/12/2026: slice S2 moved the isolated copies and the task directories out of the EDI home into the workers' root, which the install makes at `/var/lib/edi-work`, and keeps the tracker's keys file from a worker's shell (EDI-317).
+- 02/01/2027: slice S3 has the core push a worker's branch and read the forge for it, and launches every worker without a forge login (EDI-318).
