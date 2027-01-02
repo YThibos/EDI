@@ -31,7 +31,7 @@ import io.github.ythibos.edi.adapter.health.CoreMeters;
 import io.github.ythibos.edi.adapter.home.DispatchRulesFile;
 import io.github.ythibos.edi.adapter.home.HomeSetup;
 import io.github.ythibos.edi.adapter.home.EdiConfiguration;
-import io.github.ythibos.edi.adapter.home.ExpressionPictures;
+import io.github.ythibos.edi.adapter.home.VisorPictures;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.home.TaskDirectories;
 import io.github.ythibos.edi.adapter.home.WorkersRoot;
@@ -303,6 +303,7 @@ import io.github.ythibos.edi.application.worker.CountRecoveryCost;
 import io.github.ythibos.edi.application.worker.GuardToolCall;
 import io.github.ythibos.edi.application.visor.ExpressionsOnTheVisor;
 import io.github.ythibos.edi.application.visor.ShowTheVisor;
+import io.github.ythibos.edi.application.visor.SpeakingOnTheVisor;
 import io.github.ythibos.edi.application.worker.HandoverStages;
 import io.github.ythibos.edi.application.worker.InboxNotice;
 import io.github.ythibos.edi.application.worker.MirrorWorker;
@@ -376,6 +377,7 @@ public final class TestHome {
     private final WakeStore wakes;
     private final PrimarySessionStore primarySessions;
     private final ObservedReplyHearings replyHearings = new ObservedReplyHearings();
+    private Speech speech = new RecordingSpeech(START);
     private final NoticeStore notices;
     private final OutageStore outages;
     private final RecoveryCostStore recoveryCosts;
@@ -530,6 +532,11 @@ public final class TestHome {
             profile.append("    ").append(expression.word()).append(": ").append(picture).append("\n");
         }
         return writing("config/machine.yaml", profile.toString());
+    }
+
+    public TestHome speakingThrough(Speech program) {
+        speech = program;
+        return this;
     }
 
     public TestHome storing(List<Task> fixtureTasks) {
@@ -1410,16 +1417,16 @@ public final class TestHome {
     }
 
     private ShowTheVisor showTheVisor(Clock time, VisorFile file, ApplicationEventPublisher publisher) {
-        return new ShowTheVisor(fleetSnapshot(), workers, workerList(), runsOfRecord(), new ExpressionsOnTheVisor(expressionPictures(), time),
-                file, transaction, publisher);
+        return new ShowTheVisor(fleetSnapshot(), workers, workerList(), runsOfRecord(), new SpeakingOnTheVisor(speech, visorPictures()),
+                new ExpressionsOnTheVisor(visorPictures(), time), file, transaction, publisher);
     }
 
     public ShowTheMessageRead showTheMessageReadOn(ShowTheVisor visor) {
-        return new ShowTheMessageRead(visor, new AnswerToTheMood(), expressionPictures(), runtime, clock);
+        return new ShowTheMessageRead(visor, new AnswerToTheMood(), visorPictures(), runtime, clock);
     }
 
-    private ExpressionPictures expressionPictures() {
-        return new ExpressionPictures(home, machineProfile);
+    private VisorPictures visorPictures() {
+        return new VisorPictures(home, machineProfile);
     }
 
     public TaskBranches taskBranches() {

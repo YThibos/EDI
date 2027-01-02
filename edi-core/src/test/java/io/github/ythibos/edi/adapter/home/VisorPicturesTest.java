@@ -18,30 +18,30 @@ import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.domain.visor.Expression;
 
 @Tag("adapter")
-class ExpressionPicturesTest {
+class VisorPicturesTest {
 
     @TempDir
     private Path directory;
 
     @Test
     void showsNoExpressionWithoutAVisorSection() throws IOException {
-        assertThat(picturesNamedBy("machine: laptop\n").showAny()).isFalse();
+        assertThat(picturesNamedBy("machine: laptop\n").showAnExpression()).isFalse();
     }
 
     @Test
     void showsAnExpressionWhosePictureIsThereForTenSecondsAndNoOther() throws IOException {
-        ExpressionPictures pictures = picturesNamedBy("visor:\n  pictures:\n    smile: visor/smile.png\n    smirk: visor/missing.png\n    glance: ' '\n");
+        VisorPictures pictures = picturesNamedBy("visor:\n  pictures:\n    smile: visor/smile.png\n    smirk: visor/missing.png\n    glance: ' '\n");
         written("home/visor/smile.png");
 
         assertThat(pictures.timeToShow(Expression.SMILE)).hasValue(Duration.ofSeconds(10));
         assertThat(pictures.timeToShow(Expression.SMIRK)).isEmpty();
         assertThat(pictures.timeToShow(Expression.GLANCE)).isEmpty();
-        assertThat(pictures.showAny()).isTrue();
+        assertThat(pictures.showAnExpression()).isTrue();
     }
 
     @Test
     void showsAnExpressionForTheTimeTheMachineGivesAndAMessageBeingReadForTwoSeconds() throws IOException {
-        ExpressionPictures pictures = picturesNamedBy("""
+        VisorPictures pictures = picturesNamedBy("""
                 visor:
                   shownFor: PT4S
                   pictures:
@@ -56,28 +56,44 @@ class ExpressionPicturesTest {
 
     @Test
     void showsNoExpressionOnceTheyAreSwitchedOff() throws IOException {
-        ExpressionPictures pictures = picturesNamedBy("visor:\n  expressions: false\n  pictures:\n    smile: visor/smile.png\n");
+        VisorPictures pictures = picturesNamedBy("visor:\n  expressions: false\n  pictures:\n    smile: visor/smile.png\n");
         written("home/visor/smile.png");
 
-        assertThat(pictures.showAny()).isFalse();
+        assertThat(pictures.showAnExpression()).isFalse();
+    }
+
+    @Test
+    void showsSpeakingWhenItsPictureIsThereWithTheExpressionsSwitchedOffToo() throws IOException {
+        VisorPictures pictures = picturesNamedBy("visor:\n  expressions: false\n  pictures:\n    speaking: visor/speaking.png\n");
+        boolean withoutTheFile = pictures.showSpeaking();
+        written("home/visor/speaking.png");
+
+        assertThat(withoutTheFile).isFalse();
+        assertThat(pictures.showSpeaking()).isTrue();
+        assertThat(pictures.showAnExpression()).isFalse();
+    }
+
+    @Test
+    void showsNoSpeakingWithoutAPictureNamedForIt() throws IOException {
+        assertThat(picturesNamedBy("visor:\n  pictures:\n    smile: visor/smile.png\n").showSpeaking()).isFalse();
     }
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
             "shownFor: soon | visor.shownFor holds \"soon\", which is not a duration such as PT10S.",
             "shownFor: PT0S | visor.shownFor is PT0S, while an expression is shown for longer than no time.",
-            "pictures: { grin: visor/grin.png } | \"grin\" is no expression; the expressions are reading, serious, smile, smirk, pleased, glance." })
+            "pictures: { grin: visor/grin.png } | \"grin\" is no picture of the visor; its pictures are reading, serious, smile, smirk, pleased, glance, speaking." })
     void refusesASettingItCannotFollow(String setting, String because) throws IOException {
-        ExpressionPictures pictures = picturesNamedBy("visor:\n  " + setting + "\n");
+        VisorPictures pictures = picturesNamedBy("visor:\n  " + setting + "\n");
 
         assertThatThrownBy(() -> pictures.timeToShow(Expression.SMILE)).isInstanceOf(InvalidConfiguration.class).hasMessageContaining(because);
     }
 
-    private ExpressionPictures picturesNamedBy(String profile) throws IOException {
+    private VisorPictures picturesNamedBy(String profile) throws IOException {
         EdiHome home = new EdiHome(directory.resolve("home"));
         Files.createDirectories(home.machineProfile().getParent());
         Files.writeString(home.machineProfile(), profile);
-        return new ExpressionPictures(home, new MachineProfile(home));
+        return new VisorPictures(home, new MachineProfile(home));
     }
 
     private Path written(String file) throws IOException {

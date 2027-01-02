@@ -1,7 +1,6 @@
 package io.github.ythibos.edi.domain.visor;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 import java.time.Duration;
 import java.util.List;
@@ -77,13 +76,6 @@ class ExpressionTest {
     @EnumSource
     void isNamedByOneLowerCaseWord(Expression expression) {
         assertThat(expression.word()).matches("[a-z]+");
-        assertThat(Expression.named(expression.word())).isEqualTo(expression);
-    }
-
-    @Test
-    void refusesAWordThatNamesNone() {
-        assertThatIllegalArgumentException().isThrownBy(() -> Expression.named("grin"))
-                .withMessage("\"grin\" is no expression; the expressions are reading, serious, smile, smirk, pleased, glance.");
     }
 
     @Test

@@ -43,6 +43,7 @@ public class ShowTheVisor implements AutoCloseable {
     private final WorkerStore workers;
     private final WorkerListQuery workerList;
     private final RunsOfRecord runsOfRecord;
+    private final SpeakingOnTheVisor speaking;
     private final ExpressionsOnTheVisor expressions;
     private final VisorFile file;
     private final TransactionTemplate transaction;
@@ -54,11 +55,13 @@ public class ShowTheVisor implements AutoCloseable {
     private boolean coreStopped;
 
     public ShowTheVisor(FleetSnapshotQuery fleet, WorkerStore workers, WorkerListQuery workerList, RunsOfRecord runsOfRecord,
-            ExpressionsOnTheVisor expressions, VisorFile file, TransactionTemplate transaction, ApplicationEventPublisher publisher) {
+            SpeakingOnTheVisor speaking, ExpressionsOnTheVisor expressions, VisorFile file, TransactionTemplate transaction,
+            ApplicationEventPublisher publisher) {
         this.fleet = fleet;
         this.workers = workers;
         this.workerList = workerList;
         this.runsOfRecord = runsOfRecord;
+        this.speaking = speaking;
         this.expressions = expressions;
         this.file = file;
         this.transaction = transaction;
@@ -79,6 +82,8 @@ public class ShowTheVisor implements AutoCloseable {
     public void speechChanged(SpeechChanged changed) {
         if (changed.condition() == SpeechCondition.SPEAKING) {
             runs.submit(() -> showAfter(expressions::end));
+        } else {
+            runs.submit(this::show);
         }
     }
 
@@ -140,7 +145,7 @@ public class ShowTheVisor implements AutoCloseable {
         if (!coreStopped) {
             Visor called = visorOfTheFleet();
             tellOfAChangeTo(called);
-            file.show(expressions.over(called));
+            file.show(expressions.over(speaking.over(called)));
             showAgainWhenTheExpressionEnds();
         }
     }

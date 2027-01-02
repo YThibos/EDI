@@ -89,8 +89,10 @@ Failures:
 - A running program that stops answering, and a switch the core cannot read, turn the state to `ERROR` too, without counting as a failure.
 - The core logs an error once, when the state enters it, with its words and the path of the program's log, however many rounds and questions see it again.
 - Every change of the state publishes `SpeechChanged`, on which the console stream signals the sitrep page to read again; the sitrep reads `lastKnownState`, the state the round and the last exchange saw, so a stalled program never holds it up, while `edi speech show` asks the program; `ConsoleSitrep.speech` shows the state as off, idle, speaking or error, `STARTING` and `DROPPED` as idle with their words (`SpeechWords`), and the header shows it beside the presence with the time it was entered, and its words on hover.
+- While the program speaks, `FollowASpeechToItsEnd` asks for its state every quarter of a second, through the port and so under the adapter's one lock, until the speech has ended; the terminal's visor shows the speaking state for exactly that long ([core-lifecycle](core-lifecycle.md)), and nothing is asked between the rounds while nobody speaks.
+- `SpeechChanged` is published once the new state is the one `lastKnownState` gives, so whoever hears of a change reads the state it tells of.
 - `SpeechRestarts` holds the rule: a start comes at most once a minute after the last, three failures in a row leave speech off until `edi speech on`, or a hand edit of the switch off and on again, and a text spoken to its end, as the program's `spoken` count shows, starts the count again.
-- The round notices an end within its five seconds, so every change to the adapter's state happens under its one lock.
+- The round notices an end of the program within its five seconds, and an exchange at once, so every change to the adapter's state happens under its one lock.
 
 Installing:
 
@@ -129,6 +131,8 @@ Sending the delivery with every text keeps the core the one reader of the captai
 - Preparing the whole text before playing - the first word would wait for the last sentence.
 - Restarting at once after every end - a program that crashes at load would restart without pause.
 - Acting on the program's end the moment it comes - a second path that changes the adapter's state outside its round and its lock, for a gain of at most five seconds.
+- The program telling the core when a text ends - a request held open beside the others, with a thread and a patience of its own, for a gain of at most a quarter of a second.
+- A shorter round for everything - it would read the switch and wake the core all day, while only a speech under way needs a closer look.
 - The program lowering its own priority - Linux would lower only the thread that asked.
 - The switch in `machine.yaml` - the file is written by hand, and the switch is the captain's choice that the core writes.
 - The switch kept by the command in the store - the command and the file could disagree, and a hand edit would no longer count.
@@ -163,4 +167,5 @@ When a second engine or player joins, when the card's memory held by a long-runn
 - 29/12/2026: the port's `switched` replaced `keepToTheSwitch` and forgets past failures, so `edi speech on` starts speech again after it gave up; a text sent while the program loads is held until its first answer; and the sitrep reads `lastKnownState` without asking the program (EDI-465).
 - 29/12/2026: the captain's delivery, voice, speed, melody, pitch, effect strength and character, and the longest spoken length, joined the switch in `personal.yaml`, set through `edi speech set`, `/speech` and the console's Settings panel, and every speak request carries its delivery, so a change holds from the next reply without a restart (EDI-466).
 - 29/12/2026: the longest spoken length runs up to 10,000 characters, about ten minutes of speech, and the card's memory after such a text was measured (EDI-490).
+- 02/01/2027: the core follows a speech to its end every quarter of a second, so the terminal stops showing EDI speaking when the voice stops (EDI-527).
 - 02/01/2027: the port answers whether a reply is being read, so news never cuts it ([speaking-finished-replies](speaking-finished-replies.md), EDI-511).

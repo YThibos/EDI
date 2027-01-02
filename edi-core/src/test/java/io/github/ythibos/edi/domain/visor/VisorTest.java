@@ -19,8 +19,14 @@ class VisorTest {
     }
 
     @ParameterizedTest
-    @CsvSource({ "IDLE, idle", "QUESTION, question", "WORKING, working" })
+    @CsvSource({ "IDLE, idle", "QUESTION, question", "WORKING, working", "SPEAKING, speaking" })
     void isWrittenAsOneLowerCaseWord(Visor visor, String word) {
         assertThat(visor.word()).isEqualTo(word);
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "IDLE, true", "WORKING, true", "QUESTION, false", "SPEAKING, false" })
+    void givesWayToAnExpressionUnlessItAsksOrSpeaks(Visor visor, boolean givesWay) {
+        assertThat(visor.givesWayToAnExpression()).isEqualTo(givesWay);
     }
 }

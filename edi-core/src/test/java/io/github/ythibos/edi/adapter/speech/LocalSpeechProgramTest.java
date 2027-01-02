@@ -30,12 +30,16 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.context.ApplicationEventPublisher;
 
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.home.PersonalConfiguration;
 import io.github.ythibos.edi.adapter.process.ExternalPrograms;
 import io.github.ythibos.edi.adapter.process.ProcessTable;
+import io.github.ythibos.edi.application.speech.FollowASpeechToItsEnd;
 import io.github.ythibos.edi.domain.speech.Delivery;
 import io.github.ythibos.edi.domain.speech.SpeechCondition;
 import io.github.ythibos.edi.domain.speech.SpeechState;
@@ -355,10 +359,44 @@ class LocalSpeechProgramTest {
         assertThat(published).containsExactly(new SpeechChanged(SpeechCondition.ERROR));
     }
 
+    @ParameterizedTest
+    @CsvSource({ "idle, IDLE", "dropped, DROPPED", "failed, ERROR" })
+    void followsASpeechToItsEndWithoutWaitingForTheNextRound(String answered, SpeechCondition ended) throws IOException, InterruptedException {
+        BlockingQueue<SpeechCondition> changes = new LinkedBlockingQueue<>();
+        speech = speechRunning(LISTENS_UNTIL_THE_CORE_LETS_GO, changed -> changes.add(((SpeechChanged) changed).condition()));
+        switchSpeech(true);
+        speech.keepToTheSwitch();
+        try (StandInSocket program = StandInSocket.answering(home.speechSocket(), SPEAKING);
+             FollowASpeechToItsEnd follower = new FollowASpeechToItsEnd(speech)) {
+            speech.speak(new SpokenReply(LAMP_LIT), Delivery.SETTLED);
+            follower.speechChanged(new SpeechChanged(SpeechCondition.SPEAKING));
+
+            program.answersFromNowOn("{\"state\":\"" + answered + "\",\"words\":\"\",\"spoken\":0}");
+
+            assertThat(List.of(changes.take(), changes.take())).containsExactly(SpeechCondition.STARTING, SpeechCondition.SPEAKING);
+            assertThat(changes.poll(Patience.FOR_REAL_WORK.toSeconds(), TimeUnit.SECONDS)).isEqualTo(ended);
+        }
+    }
+
+    @Test
+    void tellsOfAChangeOnceTheNewStateHolds() throws IOException {
+        List<SpeechCondition> heldWhenTold = new ArrayList<>();
+        speech = speechRunning(LISTENS_UNTIL_THE_CORE_LETS_GO, _ -> heldWhenTold.add(speech.lastKnownState().condition()));
+        switchSpeech(true);
+
+        speech.keepToTheSwitch();
+
+        assertThat(heldWhenTold).containsExactly(SpeechCondition.STARTING);
+    }
+
     private LocalSpeechProgram speechRunning(String standIn) throws IOException {
+        return speechRunning(standIn, published::add);
+    }
+
+    private LocalSpeechProgram speechRunning(String standIn, ApplicationEventPublisher publisher) throws IOException {
         Path program = StandInScripts.installed(root.resolve("bin/edi-speech"), standIn);
         return new LocalSpeechProgram(new PersonalConfiguration(home), new MachineProfile(home), programs, processTable, connection, clock, home,
-                published::add, program.toString());
+                publisher, program.toString());
     }
 
     private void speakWhileTheProgramLoads() throws IOException {
@@ -431,7 +469,7 @@ class LocalSpeechProgramTest {
 
         private final Path socket;
         private final ServerSocketChannel server;
-        private final String answer;
+        private volatile String answer;
         private final BlockingQueue<String> requests = new LinkedBlockingQueue<>();
 
         private StandInSocket(Path socket, ServerSocketChannel server, String answer) {
@@ -443,6 +481,10 @@ class LocalSpeechProgramTest {
 
         static StandInSocket answering(Path socket, String answer) throws IOException {
             return new StandInSocket(socket, ServerSocketChannel.open(StandardProtocolFamily.UNIX).bind(UnixDomainSocketAddress.of(socket)), answer);
+        }
+
+        void answersFromNowOn(String next) {
+            answer = next;
         }
 
         List<String> requests() {

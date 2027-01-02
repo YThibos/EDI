@@ -17,7 +17,7 @@ import io.github.ythibos.edi.behaviour.played.PlayedScenarios;
 @SelectPackages("behaviour")
 @ConfigurationParameter(key = GLUE_PROPERTY_NAME, value = "io.github.ythibos.edi.behaviour.played,"
         + "io.github.ythibos.edi.behaviour.decisions.steps,io.github.ythibos.edi.behaviour.decisions.application,"
-        + "io.github.ythibos.edi.behaviour.urgent,io.github.ythibos.edi.behaviour.speech")
+        + "io.github.ythibos.edi.behaviour.face,io.github.ythibos.edi.behaviour.urgent,io.github.ythibos.edi.behaviour.speech")
 @ConfigurationParameter(key = JUNIT_PLATFORM_NAMING_STRATEGY_PROPERTY_NAME, value = "long")
 class BehaviourAtTheApplicationLayerTest {
 

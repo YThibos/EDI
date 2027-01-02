@@ -25,6 +25,7 @@ import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.primary.TurnKind;
 import io.github.ythibos.edi.domain.speech.HeardReply;
 import io.github.ythibos.edi.domain.speech.Hearing;
+import io.github.ythibos.edi.domain.speech.SpeechCondition;
 import io.github.ythibos.edi.testing.CapturedLogs;
 import io.github.ythibos.edi.testing.PromptShapes;
 import io.github.ythibos.edi.testing.RecordingSpeech;
@@ -270,11 +271,11 @@ class TurnKindHooksTest {
         speaking(EVERY_KIND);
         primary.prompt(TURN, QUESTION);
         primary.stop(TURN, ANSWER);
-        speech.isStillReading(true);
+        speech.enters(SpeechCondition.SPEAKING);
         primary.prompt(NEXT_TURN, wakes.of(TurnKind.WORKER_NEEDS_YOU));
 
         HeardReply duringTheReading = primary.stop(NEXT_TURN, NEWS);
-        speech.isStillReading(false);
+        speech.enters(SpeechCondition.IDLE);
         HeardReply afterTheReading = primary.stop(NEXT_TURN, NEWS);
 
         assertThat(duringTheReading.hearing()).isEqualTo(Hearing.ANOTHER_REPLY_BEING_READ);
@@ -285,7 +286,7 @@ class TurnKindHooksTest {
     @Test
     void readsTheReplyToWhatTheCaptainTypedAlsoWhileAReplyIsBeingRead() throws Exception {
         speaking(EVERY_KIND);
-        speech.isStillReading(true);
+        speech.enters(SpeechCondition.SPEAKING);
         primary.prompt(TURN, QUESTION);
 
         primary.stop(TURN, ANSWER);

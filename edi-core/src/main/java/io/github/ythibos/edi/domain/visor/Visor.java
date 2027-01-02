@@ -5,7 +5,8 @@ import java.util.Locale;
 public enum Visor implements Face {
     IDLE,
     QUESTION,
-    WORKING;
+    WORKING,
+    SPEAKING;
 
     public static Visor showing(int waitingOnTheCaptain, boolean workUnderWay) {
         if (waitingOnTheCaptain > 0) {
@@ -20,6 +21,6 @@ public enum Visor implements Face {
     }
 
     public boolean givesWayToAnExpression() {
-        return this != QUESTION;
+        return this != QUESTION && this != SPEAKING;
     }
 }

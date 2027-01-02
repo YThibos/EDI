@@ -19,6 +19,7 @@ import io.github.ythibos.edi.domain.primary.TurnKind;
 import io.github.ythibos.edi.domain.primary.TurnStop;
 import io.github.ythibos.edi.domain.reply.Reply;
 import io.github.ythibos.edi.domain.speech.HeardReply;
+import io.github.ythibos.edi.domain.speech.SpeechCondition;
 import io.github.ythibos.edi.testing.RecordingSpeech;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WakeNotifications;
@@ -93,7 +94,7 @@ public class SpokenReplySteps {
 
     @When("EDI replies {string} while the last reply is still read")
     public void ediRepliesWhileTheLastReplyIsStillRead(String reply) {
-        speech.isStillReading(true);
+        speech.enters(SpeechCondition.SPEAKING);
         ediReplies(reply);
     }
 
