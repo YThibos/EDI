@@ -19,9 +19,9 @@ Delivery follows the worker's activity, which its hooks keep: busy from `UserPro
 A busy worker gets nothing typed; its next `Stop` hook marks the message received and blocks the stop once with a notice to run `edi inbox`.
 An idle worker gets the line `EDI_OP: message <n> waiting: run edi inbox` typed only when the pane probe shows the idle prompt, and the `UserPromptSubmit` hook carrying that line marks it received; a typed line carries the visible marker without U+2063 (`OperationalText.typed`).
 `edi inbox` marks what it shows as received, and `edi inbox ack <n>` acknowledges a message once acted on; a worker's done waits until every message is acknowledged ([delivery](delivery.md)); a message no hook or read received after five minutes raises `SteerNotReceived` once (`NoticeOverdueSteers`).
-`TmuxPaneProbe` is the only code that reads a pane: the last 30 lines, checked in a fixed order for the background-task exit picker, the trust dialog, the three limit dialogs, a permission dialog, busy, and the idle prompt, which is a lone `❯` between two rule lines; anything else, including a composer holding text, is `unknown`.
+`TmuxPaneProbe` is the only code that reads a pane: the last 30 lines, checked in a fixed order for the background-task exit picker, the trust questions, whose directory it reads too, the three limit dialogs, a permission dialog, busy, and the idle prompt, which is a lone `❯` between two rule lines; anything else, including a composer holding text, is `unknown`.
 A key reaches a pane only through `WorkerRuntime.press(window, Keystroke)`, where a `Keystroke` is a `Line` of literal text, typed with `send-keys -l` and Enter after a positive idle probe, or `Escape`.
-No health decision depends on the probe.
+No health decision depends on the probe, except that a worker that has sent no hook and shows a trust question is read as a failed launch ([supervision](supervision.md)).
 
 ## Why
 
@@ -54,3 +54,4 @@ When Claude Code changes a screen the probe reads, offers a way to push a messag
 - 25/11/2026: the core's carry-on message leaves the stage as it is, and a change the core makes to a handed-over task steers its worker once to report done again (EDI-86).
 - 02/12/2026: a followed merge into the base steers every other delivered, ready or changing task with an open request on that base once to merge the base and re-run its pipeline (EDI-67).
 - 02/12/2026: the base-moved steer names the work key the merge commit's subject starts with, BaseSync sends it too, and both send it once per move of the target (EDI-146).
+- 02/01/2027: the probe knows Claude Code's three trust questions, about a folder, a repository and an added directory, and reads the directory each one names (EDI-503).

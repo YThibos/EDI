@@ -128,11 +128,12 @@ public interface WorkerRuntime {
         }
     }
 
-    record PaneReading(PaneState state, List<String> lines) {
+    record PaneReading(PaneState state, List<String> lines, Optional<String> directoryToTrust) {
 
         public PaneReading {
             Objects.requireNonNull(state, "A pane reading classifies the pane.");
             lines = List.copyOf(lines);
+            Objects.requireNonNull(directoryToTrust, "A pane reading says which directory a trust question names, if the pane asks one.");
         }
     }
 }
