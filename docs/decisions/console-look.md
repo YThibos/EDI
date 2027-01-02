@@ -13,7 +13,7 @@ On the captain's 1920 by 1080 laptop screen, at 100% and 125% scaling, the first
 The console uses the approved skin: deep-space navy, an ion-blue signal colour, amber for anything waiting on the captain, green for nominal and red for trouble, with Exo 2, Inter and JetBrains Mono; dark only, its colour tokens fixed in `edi-console/src/styles.css`.
 Dark-proofing is the `color-scheme` and `darkreader-lock` meta tags, `data-theme="dark"` and `:root { color-scheme: dark }`, and nothing more.
 The console is a zoneless Angular application of standalone components driven by signals; the sitrep page is composed of `ConsoleHeader`, `AccessNotice`, `HudStrip`, `CaptainsList` with `DecisionCardView` and `StepEvidence`, `CheckedForYou` with `StepEvidence`, `OngoingList`, `ChartedList`, `ResearchDoneList`, `WaitingOnOthersList`, `StandingStillList`, `WaitsOnLabel`, two `ColumnBorderHandle`s and `SettingsPanel` with `PersonalityDesk` and `SpeechDesk`, with `TaskPanel` routed over it, every class prefixed `sr-`.
-On every view the header takes a second row on windows narrower than 1100 CSS pixels, since its tabs, presence and clock no longer fit beside each other at 961 and below.
+On every view the header takes a second row on windows of 1100 CSS pixels wide or narrower, since its tabs, the Bridge link, presence and clock no longer fit beside each other at 961 and below.
 The 1100 is an estimate and not a measurement: it leaves room for the header's longest words, such as a speech error with its date.
 The header's subtitle beside the EDI wordmark names the view on screen, as wide as its longest name, Sign in; the Sitrep, Fleet, Week and Landed tabs follow it in the mono face, the active one in ion, the Sitrep tab with the waiting count in an amber pill and the Landed tab with the count of what landed in a calm pill, while the presence sits beside the clock, so the tabs keep their place across views and on signing in.
 Fleet is `FleetView` under the same header and `AccessNotice`: a `HealthStrip` of two panels, My session and Usage, above a grid of `WorkerTile`, as many beside each other as fit.
@@ -58,6 +58,8 @@ The captain reads the sitrep to see what waits on them and what is underway, so 
 - PNG fallbacks exported by hand and committed - they drift from the drawing at its first change.
 - A transparent icon without the tile - the ion-blue glow fades on a light browser tab.
 - A second, simpler drawing for 16 pixels - two drawings to keep alike, when the faint detail already merges at that size.
+- The header's second row only from about 870 to 1000 CSS pixels, where the Bridge link itself causes the sideways scroll - the page would still scroll sideways from 561 to about 870; the captain gave no reason of their own.
+- No second row for the Bridge link, the header's rows left as they were - the sitrep page would scroll sideways from 561 to about 965 CSS pixels; the captain gave no reason of their own.
 
 ## Consequences
 
@@ -90,5 +92,5 @@ When the captain asks for a different look, reads the sitrep on a screen of anot
 - 29/12/2026: the Personality latch became the Settings latch, whose one panel holds the personality and speech desks, checked at 1280 and 390 CSS pixels ([docs/images/settings/](../images/settings/)) (EDI-466).
 - 29/12/2026: the strip that replaces the list said everything was ticked off, although a decision answered or a request merged now empties the list with nothing ticked, so it says nothing needs the captain (EDI-458).
 - 29/12/2026: "Checked for you" took its place between the columns and the band, checked at 1500 and 420 CSS pixels wide (EDI-458).
-- 02/01/2027: the bridge view took its place behind a plain link after the tabs, and the header, which scrolled the page sideways between 561 and 870 CSS pixels, takes a second row below 1100; checked at 1920, 1536, 1280, 1101, 1100, 900, 800, 700, 600, 560, 390, 350 and 320 CSS pixels wide (EDI-446).
+- 02/01/2027: the bridge view took its place behind a plain link after the tabs, and the header, which scrolled the page sideways between 561 and 870 CSS pixels without the link and up to 961 with it, takes a second row at 1100 and below; checked at 1920, 1536, 1280, 1101, 1100, 900, 800, 700, 600, 560, 390, 350 and 320 CSS pixels wide (EDI-446).
 - 02/01/2027: the captain chose to keep the header's second row on every view, rather than only where the new link causes the scroll or not at all (D236 A, EDI-446).
