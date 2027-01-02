@@ -988,7 +988,7 @@ public final class TestHome {
     }
 
     public CriteriaOfTheItem criteriaOfTheItem() {
-        return new CriteriaOfTheItem(forges(), plans(), transaction);
+        return new CriteriaOfTheItem(forges(), dispatches(), tasks, plans(), transaction);
     }
 
     public Forges forges() {

@@ -12,7 +12,7 @@ public record CriteriaAccount(List<Line> lines) {
     public static final String NOT_MET_FORM = "<number>. Not met: <why>";
     public static final CriteriaAccount UNWRITTEN = new CriteriaAccount(List.of());
 
-    private static final Pattern LINE = Pattern.compile("^ {0,3}(?:[-*+]\\s+)?(?<number>\\d{1,3})[.):]\\s+(?<account>\\S.*)$");
+    private static final Pattern LINE = Pattern.compile("^(?:[-*+]\\s+)?(?<number>\\d{1,3})[.):]\\s+(?<account>\\S.*)$");
 
     public CriteriaAccount {
         lines = List.copyOf(lines);
@@ -20,7 +20,7 @@ public record CriteriaAccount(List<Line> lines) {
 
     static CriteriaAccount in(List<String> sectionBody) {
         List<Line> lines = new ArrayList<>();
-        for (String text : sectionBody) {
+        for (String text : CodeFence.outsideFences(sectionBody)) {
             Matcher line = LINE.matcher(text);
             if (line.matches()) {
                 lines.add(new Line(Integer.parseInt(line.group("number")), line.group("account")));

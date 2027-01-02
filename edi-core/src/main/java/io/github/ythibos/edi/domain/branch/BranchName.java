@@ -59,14 +59,14 @@ public record BranchName(BranchKind kind, WorkKey workKey, int followUp) {
         return WORK_KEY_CAPTURE;
     }
 
-    public boolean isAFollowUp() {
-        return followUp != NO_FOLLOW_UP;
+    public boolean isAFollowUpOf(BranchName earlier) {
+        return workKey.equals(earlier.workKey) && followUp > earlier.followUp;
     }
 
     @Override
     public String toString() {
         String keyed = kind.word() + KIND_SEPARATOR + workKey;
-        return isAFollowUp() ? keyed + NUMBER_SEPARATOR + followUp : keyed;
+        return followUp == NO_FOLLOW_UP ? keyed : keyed + NUMBER_SEPARATOR + followUp;
     }
 
     private boolean isFor(BranchKind otherKind, WorkKey otherKey) {

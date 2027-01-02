@@ -53,6 +53,14 @@ class AccountedCriteriaTest {
     }
 
     @Test
+    void takesNoNumberInsideTheEvidenceOfOneCriterionAsTheLineOfAnother() {
+        assertThat(accountedIn("1. Shown by:\n   1. `LampTest`\n   2. `HallTest`\n3. `ShadeTest`\n").gapsIn("report.md"))
+                .containsExactly(SECTION + "has no line for criterion 2 of the item" + FORM);
+        assertThat(accountedIn("1. `lamp dim --check` prints:\n\n```\n2. dimmed\n```\n\n3. `ShadeTest`\n").gapsIn("report.md"))
+                .containsExactly(SECTION + "has no line for criterion 2 of the item" + FORM);
+    }
+
+    @Test
     void takesAnEvidenceThatOnlyMentionsTheWordsAsMet() {
         assertThat(accountedIn("1. `LampTest` shows the lamp when its limit is not met\n2. `DimmerTest`\n3. `ShadeTest`\n").notMet()).isEmpty();
     }

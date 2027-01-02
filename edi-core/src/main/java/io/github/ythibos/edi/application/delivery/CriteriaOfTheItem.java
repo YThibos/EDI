@@ -9,12 +9,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.process.ProgramFailure;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
+import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.PlanStore;
+import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.domain.delivery.NumberedCriteria;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.validation.AcceptanceCriteria;
 
 @Component
@@ -23,11 +26,15 @@ public class CriteriaOfTheItem {
     private static final Logger LOG = LoggerFactory.getLogger(CriteriaOfTheItem.class);
 
     private final Forges forges;
+    private final DispatchStore dispatches;
+    private final TaskStore tasks;
     private final PlanStore plans;
     private final TransactionTemplate transaction;
 
-    public CriteriaOfTheItem(Forges forges, PlanStore plans, TransactionTemplate transaction) {
+    public CriteriaOfTheItem(Forges forges, DispatchStore dispatches, TaskStore tasks, PlanStore plans, TransactionTemplate transaction) {
         this.forges = forges;
+        this.dispatches = dispatches;
+        this.tasks = tasks;
         this.plans = plans;
         this.transaction = transaction;
     }
@@ -58,8 +65,15 @@ public class CriteriaOfTheItem {
     }
 
     private boolean buildsAWholeIssue(Task task, ProjectEntry project, Dispatch dispatch) {
-        return project.forge() != null && !project.tracker().isExternal() && !dispatch.branch().isAFollowUp()
+        return project.forge() != null && !project.tracker().isExternal() && !followsAShipThatStands(dispatch, project)
                 && !isASliceOfThePlanKeyed(dispatch.branch().workKey(), task);
+    }
+
+    private boolean followsAShipThatStands(Dispatch dispatch, ProjectEntry project) {
+        return transaction.execute(_ -> dispatches.ofOtherTasksIn(project.project().name(), dispatch.task()).stream()
+                .filter(other -> dispatch.branch().isAFollowUpOf(other.branch()))
+                .map(other -> tasks.get(other.task()))
+                .anyMatch(other -> other.intake().kind() == TaskKind.SHIP && other.stage() != TaskStage.DROPPED));
     }
 
     private boolean isASliceOfThePlanKeyed(WorkKey key, Task task) {

@@ -96,6 +96,19 @@ class AccountOfTheCriteriaTest {
     }
 
     @Test
+    void asksTheTaskThatTakesOverADroppedOneForTheCriteriaNoDeliveryAccountedFor() throws IOException {
+        home.forge().holdsTheIssueKeyed(KEY, NUMBERED);
+        WorkerFixtures.dispatchedShip(home, "hang-shade", KEY.toString());
+        home.putAt(new TaskId("hang-shade"), TaskStage.DROPPED);
+
+        deliverTheLamp();
+
+        assertThat(home.dispatches().of(LAMP).orElseThrow().branch()).hasToString("feature/HRN-3-1");
+        assertThat(briefOfTheLamp()).contains("The item numbers its acceptance criteria 1 to 2");
+        assertThat(report()).isInstanceOf(Refusal.class).hasMessageContaining("has no line for criteria 1 and 2 of the item");
+    }
+
+    @Test
     void asksNoFollowUpOnAKeyForTheCriteriaTheFirstTaskOnItAccountsFor() throws IOException {
         home.forge().holdsTheIssueKeyed(KEY, NUMBERED);
         WorkerFixtures.dispatchedShip(home, "hang-shade", KEY.toString());
@@ -168,6 +181,7 @@ class AccountOfTheCriteriaTest {
         assertThat(home.decisions().everyOneOfTask(LAMP)).hasSize(1);
 
         answer('A');
+        home.workerInbox().acknowledge(worker.id(), 1);
         report();
         assertThat(home.decisions().everyOneOfTask(LAMP)).hasSize(2);
 
@@ -192,17 +206,57 @@ class AccountOfTheCriteriaTest {
 
     @Test
     void keepsAReportDeliveryOpenUntilTheQuestionIsAnswered() throws IOException {
-        home.forge().holdsTheIssueKeyed(KEY, NUMBERED);
-        worker = WorkerFixtures.dispatched(home, WorkerFixtures.queuedShip(LAMP.value(), "harness", KEY.toString(), DeliveryMode.REPORT));
-        writeTheNote(DIMMER_NOT_MET);
-
-        assertThat(report()).isNull();
+        reportTheLampWithItsDimmerNotMet();
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.DELIVERED);
 
         answer('B');
         home.retireFinishedWork().retire();
 
         assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.RETIRED);
+    }
+
+    @Test
+    void sendsAReportDeliveryBackToItsWorkerWhenTheCaptainWantsTheCriteriaMetAndNeverRetiresIt() throws IOException {
+        reportTheLampWithItsDimmerNotMet();
+
+        answer('A');
+        home.retireFinishedWork().retire();
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(home.inbox().allOf(LAMP)).singleElement().satisfies(message -> assertThat(message.body())
+                .contains("Chosen: option A, Have them met", "bring the account of the criteria in your delivery note up to date", "edi status done"));
+    }
+
+    @Test
+    void handsAnAnswerInTheCaptainsOwnWordsToTheWorkerInsteadOfTakingItAsAnAcceptance() throws IOException {
+        reportTheLampWithItsDimmerNotMet();
+
+        answer(null, "Use the spare dimmer from the shed.");
+        home.retireFinishedWork().retire();
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(home.inbox().allOf(LAMP)).singleElement()
+                .satisfies(message -> assertThat(message.body()).contains("Use the spare dimmer from the shed."));
+    }
+
+    @Test
+    void sendsALocalDeliveryBackToItsWorkerToo() throws IOException {
+        home.forge().holdsTheIssueKeyed(KEY, NUMBERED);
+        deliver(WorkerFixtures.queuedShip(LAMP.value(), "harness", KEY.toString(), DeliveryMode.LOCAL_BRANCH));
+        writeTheNote(DIMMER_NOT_MET);
+        assertThat(report()).isNull();
+
+        answer('A');
+        home.retireFinishedWork().retire();
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
+    }
+
+    private void reportTheLampWithItsDimmerNotMet() throws IOException {
+        home.forge().holdsTheIssueKeyed(KEY, NUMBERED);
+        worker = WorkerFixtures.dispatched(home, WorkerFixtures.queuedShip(LAMP.value(), "harness", KEY.toString(), DeliveryMode.REPORT));
+        writeTheNote(DIMMER_NOT_MET);
+        assertThat(report()).isNull();
     }
 
     private void deliverTheLamp() throws IOException {
@@ -221,9 +275,13 @@ class AccountOfTheCriteriaTest {
     }
 
     private void answer(char option) {
+        answer(new OptionKey(option), String.valueOf(option));
+    }
+
+    private void answer(OptionKey option, String words) {
         Decision open = home.decisions().everyOneOfTask(LAMP).getLast();
         home.answerDecision().answer(new TaskReference.ByDecision(open.number()),
-                new GivenAnswer(String.valueOf(option), new OptionKey(option), "", AnswerChannel.CHAT), Actor.PRIMARY);
+                new GivenAnswer(words, option, "", AnswerChannel.CHAT), Actor.PRIMARY);
     }
 
     private String briefOfTheLamp() throws IOException {

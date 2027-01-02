@@ -2,6 +2,7 @@ package io.github.ythibos.edi.domain.delivery;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.domain.decision.Decision;
@@ -17,14 +18,19 @@ public record CriteriaNotMet(TaskId task, AccountedCriteria accounted) {
     private static final OptionKey MEET_THEM = new OptionKey('A');
     private static final OptionKey WITHOUT_THEM = new OptionKey('B');
     private static final OptionKey LATER = new OptionKey('C');
+    private static final Set<OptionKey> ACCEPTING = Set.of(WITHOUT_THEM, LATER);
 
     public CriteriaNotMet {
         Objects.requireNonNull(task, "A criterion not met is one of a task's delivery.");
         Objects.requireNonNull(accounted, () -> "The delivery of " + task + " accounts for its criteria, if only for none.");
     }
 
+    public static boolean sendsItsTaskBack(Decision answered) {
+        return isAboutCriteriaNotMet(answered) && !answered.answer().closesAsOvertaken() && !acceptsTheDelivery(answered);
+    }
+
     public boolean isToBeAskedAfter(List<Decision> raisedOnTheTask) {
-        List<Decision> asked = raisedOnTheTask.stream().filter(decision -> decision.card().asksTheSameAs(card())).toList();
+        List<Decision> asked = raisedOnTheTask.stream().filter(CriteriaNotMet::isAboutCriteriaNotMet).toList();
         if (accounted.notMet().isEmpty()) {
             return asked.stream().anyMatch(decision -> decision.isOpen() && !isTheQuestionOf(decision));
         }
@@ -32,7 +38,19 @@ public record CriteriaNotMet(TaskId task, AccountedCriteria accounted) {
     }
 
     public DecisionCard card() {
-        return new DecisionCard("Accept the delivery of " + task + " with acceptance criteria not met?", context(), options(), recommendation());
+        return new DecisionCard(titleFor(task), context(), options(), recommendation());
+    }
+
+    private static boolean acceptsTheDelivery(Decision answered) {
+        return answered.answer().choosesAnOption() && ACCEPTING.contains(answered.answer().option());
+    }
+
+    private static boolean isAboutCriteriaNotMet(Decision decision) {
+        return decision.card().title().equals(titleFor(decision.task()));
+    }
+
+    private static String titleFor(TaskId task) {
+        return "Accept the delivery of " + task + " with acceptance criteria not met?";
     }
 
     private boolean isTheQuestionOf(Decision decision) {

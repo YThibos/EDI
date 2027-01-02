@@ -17,7 +17,7 @@ public record NumberedCriteria(List<String> wordings) {
     }
 
     public static NumberedCriteria in(String acceptanceCriteria) {
-        List<String> lines = outsideFences(acceptanceCriteria.lines().toList());
+        List<String> lines = CodeFence.outsideFences(acceptanceCriteria.lines().toList());
         return countFromOne(lines) ? new NumberedCriteria(wordingsIn(lines)) : NONE;
     }
 
@@ -31,11 +31,6 @@ public record NumberedCriteria(List<String> wordings) {
 
     public String wordingOf(int number) {
         return wordings.get(number - 1);
-    }
-
-    private static List<String> outsideFences(List<String> lines) {
-        CodeFence fence = new CodeFence();
-        return lines.stream().filter(line -> fence.read(line) == CodeFence.Line.TEXT).toList();
     }
 
     private static boolean countFromOne(List<String> lines) {

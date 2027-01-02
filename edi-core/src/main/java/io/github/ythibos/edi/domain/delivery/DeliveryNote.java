@@ -49,7 +49,7 @@ public record DeliveryNote(List<WrittenStep> stepsAfterLanding, List<String> goo
                 landingOrderIn(withoutFences(sectionHeaded(sections, title -> title.contains(ORDER_HEADING)))), !content.isEmpty(),
                 steps.linesOutsideTheFormat(), anchorsOf(headings), anchorOfTheSteps(headings), additionsIn(sections),
                 StopsLeftOut.in(withoutFences(sectionHeaded(sections, STOPS_LEFT_OUT_TITLE::equals))),
-                CriteriaAccount.in(withoutFences(sectionHeaded(sections, CRITERIA_TITLE::equals))));
+                CriteriaAccount.in(sectionHeaded(sections, CRITERIA_TITLE::equals)));
     }
 
     public static String asAProjectsReadersSeeIt(String markdown) {
