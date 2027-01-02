@@ -90,7 +90,9 @@ class StepFactTest {
     @ValueSource(strings = {"met once: `installed fit-lamp`.", "MET ONCE: `installed fit-lamp`.", "Met once `installed fit-lamp`.", "Met once : `installed fit-lamp`.",
             "Met  once: `installed fit-lamp`.", "Met once: installed fit-lamp.", "Met once: ``installed fit-lamp``.", "Done once: `installed fit-lamp`.",
             "`installed fit-lamp`", "Met once: `installed fit-lamp", "Met once installed fit-lamp.", "Met once - `lamp status`.", "Met-once: `lamp status`.",
-            "Met once the lamp burns."})
+            "Met once the lamp burns.",
+            "`Met once: installed fit-lamp`.", "`` Met once: `installed fit-lamp`. ``", "`Met once:` `installed fit-lamp`.", "`Met once`: lamp status.",
+            "**Met once:** `installed fit-lamp`.", "Met `once`: lamp status.", "met_once: lamp status.", "Metonce: lamp status."})
     void refusesAFactWhoseMarkerIsMiswrittenRatherThanLeaveItUnread(String closing) {
         assertThat(StepNeedRules.gapsOf(1, WrittenStep.of("Word (server): Turn the lamp on for the night crew. " + closing, List.of())))
                 .singleElement().extracting(StepGap::breaks).isEqualTo("names a fact otherwise than in one `Met once:` at its end");
