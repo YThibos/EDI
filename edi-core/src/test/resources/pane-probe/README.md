@@ -20,6 +20,19 @@ Workspace paths were replaced with `/home/developer/.edi/worktrees/harness/probe
 | `exit-picker.txt` | the picker `/exit` opens while background work runs, with "Exit and stop tasks" selected | `dialog-exit-picker` |
 | `permission-dialog.txt` | the permission dialog for a shell command | `dialog-permission` |
 
+## Captured through a pseudo-terminal
+
+These were captured on Claude Code 2.1.358 on 02/01/2027, through a pseudo-terminal of 120 by 40 and a terminal emulator instead of tmux.
+The machine's path was replaced with one of the same length under `/srv/edi-work`, so every line breaks where Claude Code broke it; nothing else was changed.
+
+| File | What the pane showed | State |
+|---|---|---|
+| `trust-folder-dialog.txt` | the question about a copy Claude Code does not trust | `dialog-trust` |
+| `trust-folder-dialog-wrapped.txt` | the same question about a copy whose path takes three lines | `dialog-trust` |
+| `trust-repository-dialog.txt` | the question about a clone one of whose worktrees was opened | `dialog-trust` |
+| `add-directory-dialog.txt` | the question about the task directory `--add-dir` names | `dialog-trust` |
+| `add-directory-dialog-wrapped.txt` | the same question about a task directory whose path takes three lines | `dialog-trust` |
+
 ## Reconstructed from the installed binary
 
 A usage limit and a spend limit cannot be reached on demand, so these three screens were assembled from the dialog texts the Claude Code 2.1.301 executable contains verbatim ("Stop and wait for limit to reset", "Upgrade your plan", "You've hit your monthly spend limit", "Adjust monthly spend limit", " to continue after reset"), laid out like the captured dialogs above.
