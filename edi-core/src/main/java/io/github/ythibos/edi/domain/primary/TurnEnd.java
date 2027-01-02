@@ -7,7 +7,8 @@ public enum TurnEnd {
     LAYS_OUT_THE_REPLY("The captain numbered three asks or more and the reply holds no rendered heading: render one per topic with edi heading,"
             + " answer each topic under its own as the edi-reply skill says, then stop."),
     CARRIES_THE_ANSWERS("An answered decision has not reached the worker waiting on its question: carry each answer below, then stop."),
-    STARTS_THE_WAIT("Work is in flight and no wake stream is live: start edi wait --follow alone with the Monitor tool, then stop.");
+    STARTS_THE_WAIT("Work is in flight and no wake stream is live: start edi wait --follow alone with the Monitor tool, then stop."),
+    LISTENS_WHILE_IDLE("No wake stream is live, so no wake would reach this session: start edi wait --follow alone with the Monitor tool, then stop.");
 
     static final int MOST_BLOCKED_STOPS = 3;
 
@@ -32,6 +33,10 @@ public enum TurnEnd {
         return this == LAYS_OUT_THE_REPLY;
     }
 
+    public boolean asksAnIdleSessionToListen() {
+        return this == LISTENS_WHILE_IDLE;
+    }
+
     public String instruction() {
         return instruction;
     }
@@ -46,6 +51,9 @@ public enum TurnEnd {
         if (circumstances.answerUndelivered()) {
             return Optional.of(CARRIES_THE_ANSWERS);
         }
-        return circumstances.needsAWait() ? Optional.of(STARTS_THE_WAIT) : Optional.empty();
+        if (circumstances.leaveWorkUnheard()) {
+            return Optional.of(STARTS_THE_WAIT);
+        }
+        return circumstances.leaveAnIdleSessionNotListening() ? Optional.of(LISTENS_WHILE_IDLE) : Optional.empty();
     }
 }

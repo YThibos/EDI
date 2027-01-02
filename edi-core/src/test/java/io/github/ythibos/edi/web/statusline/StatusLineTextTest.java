@@ -82,7 +82,7 @@ class StatusLineTextTest {
     }
 
     @Test
-    void marksAMissingWaitInDarkRedOnlyWhileWorkIsInFlight() throws IOException {
+    void marksAMissingWaitInDarkRedWithAndWithoutWorkInFlight() throws IOException {
         PrimaryWait missing = new PrimaryWait(PrimaryWait.Sighting.MISSING, null, 3);
         PrimaryWait missingWithNothingInFlight = new PrimaryWait(PrimaryWait.Sighting.MISSING, null, 0);
         PrimaryWait waitingOnce = new PrimaryWait(PrimaryWait.Sighting.WAITING_ONCE, Instant.EPOCH, 3);
@@ -92,7 +92,8 @@ class StatusLineTextTest {
                         + " -- Wait: none (3 in flight)\n");
         assertThat(withVisibleColours(rendered("without-limits-or-cache.json", Optional.of(CLEAN), missing)))
                 .endsWith("<95,175,175>Wait:</> <160,40,40>none</> <128,128,128>(3 in flight)</>\n");
-        assertThat(withoutColours(rendered("without-limits-or-cache.json", Optional.of(CLEAN), missingWithNothingInFlight))).doesNotContain("Wait");
+        assertThat(withoutColours(rendered("without-limits-or-cache.json", Optional.of(CLEAN), missingWithNothingInFlight)))
+                .endsWith(" -- Cache: 0% -- Wait: none\n");
         assertThat(withoutColours(rendered("without-limits-or-cache.json", Optional.of(CLEAN), waitingOnce))).doesNotContain("Wait");
         assertThat(withoutColours(rendered("without-limits-or-cache.json", Optional.of(CLEAN)))).doesNotContain("Wait");
     }

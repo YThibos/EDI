@@ -22,7 +22,8 @@ public class PrimarySessionStore {
 
     private static final String SELECT_SESSIONS = """
             select session_id, started_at, claude_pid, claude_start_tick, claimed_at, turn_started_at, turn_prompt_id, turn_typed, stops_blocked, turn_answer,
-                   typed_at, notification, notified_at, limit_name, limit_resets_at, limit_reached_at, ended_at, sitrep_opened_at
+                   typed_at, notification, notified_at, limit_name, limit_resets_at, limit_reached_at, ended_at, sitrep_opened_at,
+                   wait_asked_for_at
             from primary_session
             """;
 
@@ -39,9 +40,9 @@ public class PrimarySessionStore {
         store.sql("""
                         insert into primary_session (session_id, started_at, claude_pid, claude_start_tick, claimed_at, turn_started_at,
                                                      turn_prompt_id, turn_typed, stops_blocked, turn_answer, typed_at, notification, notified_at,
-                                                     limit_name, limit_resets_at, limit_reached_at, ended_at, sitrep_opened_at)
+                                                     limit_name, limit_resets_at, limit_reached_at, ended_at, sitrep_opened_at, wait_asked_for_at)
                         values (:session, :started, :pid, :startTick, :claimed, :turnStarted, :turnPromptId, :turnTyped, :stopsBlocked, :turnAnswer, :typed,
-                                :notification, :notified, :limitName, :limitResets, :limitReached, :ended, :sitrepOpened)
+                                :notification, :notified, :limitName, :limitResets, :limitReached, :ended, :sitrepOpened, :waitAskedFor)
                         on conflict (session_id) do update set
                             claude_pid = excluded.claude_pid, claude_start_tick = excluded.claude_start_tick,
                             claimed_at = excluded.claimed_at, turn_started_at = excluded.turn_started_at,
@@ -50,7 +51,7 @@ public class PrimarySessionStore {
                             notification = excluded.notification,
                             notified_at = excluded.notified_at, limit_name = excluded.limit_name, limit_resets_at = excluded.limit_resets_at,
                             limit_reached_at = excluded.limit_reached_at, ended_at = excluded.ended_at,
-                            sitrep_opened_at = excluded.sitrep_opened_at""")
+                            sitrep_opened_at = excluded.sitrep_opened_at, wait_asked_for_at = excluded.wait_asked_for_at""")
                 .param("session", session.id().toString())
                 .param("started", Columns.text(session.startedAt()))
                 .param("pid", process == null ? null : process.pid())
@@ -69,6 +70,7 @@ public class PrimarySessionStore {
                 .param("limitReached", Columns.text(session.limitReachedAt()))
                 .param("ended", Columns.text(session.endedAt()))
                 .param("sitrepOpened", Columns.text(session.sitrepOpenedAt()))
+                .param("waitAskedFor", Columns.text(session.waitAskedForAt()))
                 .update();
     }
 
@@ -101,7 +103,8 @@ public class PrimarySessionStore {
                 limit(row),
                 Columns.instant(row.getString("limit_reached_at")),
                 Columns.instant(row.getString("ended_at")),
-                Columns.instant(row.getString("sitrep_opened_at")));
+                Columns.instant(row.getString("sitrep_opened_at")),
+                Columns.instant(row.getString("wait_asked_for_at")));
     }
 
     private static SessionProcess process(ResultSet row) throws SQLException {
