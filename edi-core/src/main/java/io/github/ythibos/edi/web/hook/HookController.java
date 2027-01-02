@@ -167,8 +167,8 @@ class HookController {
     }
 
     private ResponseEntity<String> promptSubmitted(UUID session, PromptId promptId, String text, String transcript, PrimaryCall call) {
-        primaryHooks.promptCameFrom(session, call.claudePid());
         Prompt prompt = primaryHooks.promptSubmitted(session, promptId, text, transcript);
+        primaryHooks.promptCameFrom(session, call.claudePid(), prompt);
         List<TypedMessage> earlier = primaryHooks.notesClaimedIn(session);
         stopTheReadingsThatBeganBefore(earlier, call.request());
         afterTheAnswer.hand(call.request(), () -> replies.messageArrived(prompt));

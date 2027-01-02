@@ -96,13 +96,6 @@ public class PrimaryHooks {
         return start;
     }
 
-    public void promptCameFrom(UUID id, Long claudePid) {
-        transaction.executeWithoutResult(_ -> {
-            PrimarySession session = registered(id, clock.now());
-            sessions.save(session.runningIn(processOf(session, claudePid)));
-        });
-    }
-
     public Prompt promptSubmitted(UUID id, PromptId promptId, String text, String transcript) {
         awaiting.settledIn(id, transcript);
         disowned.timerMessagesRecordedAsTypedIn(id, transcript);
@@ -114,6 +107,11 @@ public class PrimaryHooks {
             recorded(session, prompt, promptId, now);
         });
         return prompt;
+    }
+
+    public void promptCameFrom(UUID id, Long claudePid, Prompt prompt) {
+        transaction.executeWithoutResult(_ -> sessions.get(id)
+                .ifPresent(session -> sessions.save(session.runningIn(processAfter(prompt, session, identified(claudePid))))));
     }
 
     public List<TypedMessage> messagesSettled(UUID id, String transcript) {
@@ -204,8 +202,9 @@ public class PrimaryHooks {
         return sessions.get(id).orElseGet(() -> PrimarySession.started(id, null, now));
     }
 
-    private SessionProcess processOf(PrimarySession session, Long claudePid) {
-        return identified(claudePid).or(() -> Optional.ofNullable(session.process()).filter(processes::isRunning)).orElse(null);
+    private SessionProcess processAfter(Prompt prompt, PrimarySession session, Optional<SessionProcess> submitting) {
+        Optional<SessionProcess> recorded = Optional.ofNullable(session.process()).filter(processes::isRunning);
+        return (prompt.mayBeTheCaptains() ? submitting.or(() -> recorded) : recorded.or(() -> submitting)).orElse(null);
     }
 
     private void recorded(PrimarySession session, Prompt prompt, PromptId promptId, Instant at) {

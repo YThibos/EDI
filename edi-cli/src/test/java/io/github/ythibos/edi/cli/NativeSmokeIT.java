@@ -272,6 +272,28 @@ class NativeSmokeIT {
     }
 
     @Test
+    void theCommandOpensNoThirdCopyOfASessionStillOpenAfterItsOlderCopyEnded() throws Exception {
+        String id = UUID.randomUUID().toString();
+        Process older = processes.register(new ProcessBuilder("sleep", "60").start());
+        Process newer = processes.register(new ProcessBuilder("sleep", "60").start());
+        String session = "{\"session_id\":\"" + id + "\"}";
+        ediIn(Path.of(""), copyOf(id, older), session, "hook", "session-start");
+        ediIn(Path.of(""), copyOf(id, newer), session, "hook", "session-start");
+        typed(copyOf(id, newer), "Is the native door open?");
+
+        ediIn(Path.of(""), copyOf(id, older), session, "hook", "session-end");
+        older.destroy();
+        TestProcesses.awaitExit(older.toHandle());
+        CommandRun third = ediIn(Path.of(""), Map.of("TMUX", home.resolve("no-tmux-server") + ",1,0"), "", "up", "--resume", id);
+        ediIn(Path.of(""), copyOf(id, newer), session, "hook", "session-end");
+        newer.destroy();
+        TestProcesses.awaitExit(newer.toHandle());
+
+        assertThat(third.exitCode()).as(third.output()).isOne();
+        assertThat(third.output()).contains("Session " + id + " is already open in process " + newer.pid() + ", so edi up opens no second copy of it.");
+    }
+
+    @Test
     void theCommandRefusesAWakeStreamWhoseStandardOutputIsClosed() throws Exception {
         Map<String, String> primary = Map.of("CLAUDE_CODE_SESSION_ID", UUID.randomUUID().toString());
 
@@ -824,6 +846,10 @@ class NativeSmokeIT {
 
     private static CommandRun edi(String input, String... arguments) throws Exception {
         return ediIn(Path.of(""), input, arguments);
+    }
+
+    private static Map<String, String> copyOf(String session, Process claude) {
+        return Map.of("CLAUDE_CODE_SESSION_ID", session, "CLAUDE_PID", Long.toString(claude.pid()));
     }
 
     private static CommandRun typed(Map<String, String> primary, String words) throws Exception {

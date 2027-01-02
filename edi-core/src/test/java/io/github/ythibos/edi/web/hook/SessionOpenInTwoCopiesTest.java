@@ -83,6 +83,17 @@ class SessionOpenInTwoCopiesTest {
     }
 
     @Test
+    void keepsTheSessionOpenWhenTheOlderCopyEndsAfterANoticeArrivedInIt() {
+        typed(newer.pid());
+        prompted(older.pid(), WAKE);
+
+        ended(SESSION, older.pid());
+
+        assertThat(recorded().isEnded()).isFalse();
+        assertThat(recorded().process().pid()).isEqualTo(newer.pid());
+    }
+
+    @Test
     void endsTheSessionWhenTheNewerCopyEnds() {
         ended(SESSION, newer.pid());
 
