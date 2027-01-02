@@ -4,14 +4,13 @@ import java.util.regex.Pattern;
 
 final class StrayFact {
 
-    private static final String SPAN = "`";
-    private static final Pattern MISWRITTEN_MARKER = Pattern.compile("\\bmet\\s+once\\s?[:" + SPAN + "]", Pattern.CASE_INSENSITIVE);
+    private static final Pattern WORDS_OF_THE_MARKER = Pattern.compile("\\bmet\\W+once\\b", Pattern.CASE_INSENSITIVE);
 
     private StrayFact() {
     }
 
     static boolean isWrittenIn(String text) {
-        return MISWRITTEN_MARKER.matcher(CodeSpans.replacedIn(text, SPAN)).find()
+        return WORDS_OF_THE_MARKER.matcher(CodeSpans.removedFrom(text)).find()
                 || CodeSpans.contentsIn(text).stream().anyMatch(code -> StepFact.written(code).isPresent());
     }
 }

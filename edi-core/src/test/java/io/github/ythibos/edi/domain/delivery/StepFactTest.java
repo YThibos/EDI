@@ -71,7 +71,7 @@ class StepFactTest {
 
         assertThat(look.factToRead()).isEmpty();
         assertThat(StepNeedRules.gapsOf(1, look)).singleElement().extracting(StepGap::inWords).isEqualTo("step 1 after the merge names a fact on a `Look`, which only the"
-                + " captain's own tick closes, so leave the fact out, or write the step as a `Word` or a `Check:` when a fact can show it done");
+                + " captain's own tick closes, so leave the fact and the words `met once` out, or write the step as a `Word` or a `Check:` when a fact can show it done");
     }
 
     @Test
@@ -89,14 +89,15 @@ class StepFactTest {
     @ParameterizedTest
     @ValueSource(strings = {"met once: `installed fit-lamp`.", "MET ONCE: `installed fit-lamp`.", "Met once `installed fit-lamp`.", "Met once : `installed fit-lamp`.",
             "Met  once: `installed fit-lamp`.", "Met once: installed fit-lamp.", "Met once: ``installed fit-lamp``.", "Done once: `installed fit-lamp`.",
-            "`installed fit-lamp`", "Met once: `installed fit-lamp"})
+            "`installed fit-lamp`", "Met once: `installed fit-lamp", "Met once installed fit-lamp.", "Met once - `lamp status`.", "Met-once: `lamp status`.",
+            "Met once the lamp burns."})
     void refusesAFactWhoseMarkerIsMiswrittenRatherThanLeaveItUnread(String closing) {
         assertThat(StepNeedRules.gapsOf(1, WrittenStep.of("Word (server): Turn the lamp on for the night crew. " + closing, List.of())))
                 .singleElement().extracting(StepGap::breaks).isEqualTo("names a fact otherwise than in one `Met once:` at its end");
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Ask the two crews that met once in May for the tide table.", "Ask the harbour team to merge `merged-tides` into the table."})
+    @ValueSource(strings = {"Ask the two crews that met in May for the tide table once more.", "Ask the harbour team to merge `merged-tides` into the table."})
     void leavesAStepThatNamesNoFactAlone(String act) {
         assertThat(StepNeedRules.gapsOf(1, WrittenStep.of("Word (another team): " + act, List.of()))).isEmpty();
     }

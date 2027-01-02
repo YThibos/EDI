@@ -75,7 +75,7 @@ final class StepNeedRules {
             return Optional.empty();
         }
         return Optional.of(new StepGap(number, "names a fact on a `" + StepKind.LOOK.opener() + "`, which only the captain's own tick closes",
-                "leave the fact out, or write the step as a `" + StepKind.WORD.opener() + "` or a `" + StepKind.CHECK.opener() + ":` when a fact can show it done"));
+                "leave the fact and the words `met once` out, or write the step as a `" + StepKind.WORD.opener() + "` or a `" + StepKind.CHECK.opener() + ":` when a fact can show it done"));
     }
 
     private static Optional<StepGap> unknownFact(int number, WrittenStep step) {
@@ -90,7 +90,7 @@ final class StepNeedRules {
         }
         return Optional.of(new StepGap(number, "names a fact otherwise than in one `" + StepFact.MARKER + "` at its end",
                 "end the step itself, before its checklist, with one fact in a code span, as in"
-                        + " \"Met once: `merged https://forge.example.org/harbour/tides/pull/12`.\""));
+                        + " \"Met once: `merged https://forge.example.org/harbour/tides/pull/12`.\", or leave the words out when it names no fact"));
     }
 
     private static boolean asksAFixedAnswer(WrittenStep step) {
