@@ -54,7 +54,7 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-dim);
-  width: calc(7ch + 0.98em);
+  width: calc(7ch + 7 * 0.14em);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
