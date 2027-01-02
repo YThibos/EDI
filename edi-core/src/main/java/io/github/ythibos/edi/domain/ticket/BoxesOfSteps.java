@@ -2,6 +2,7 @@ package io.github.ythibos.edi.domain.ticket;
 
 import java.util.List;
 
+import io.github.ythibos.edi.domain.delivery.OpenAsk;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 
 public record BoxesOfSteps(List<StepsOfALanding> deliveries, List<StepsOfATicket> tickets, List<StepsOfATicket> quietTickets) {
@@ -16,7 +17,12 @@ public record BoxesOfSteps(List<StepsOfALanding> deliveries, List<StepsOfATicket
         List<StepsOfATicket> gathered = ticketsOfSeveralSlices(landings, tickets);
         return new BoxesOfSteps(deliveriesOutside(gathered, landings),
                 gathered.stream().map(StepsOfATicket::onTheList).filter(StepsOfATicket::waitsOnTheCaptain).toList(),
-                gathered.stream().filter(StepsOfATicket::waitsOnASlice).map(StepsOfATicket::quietly).toList());
+                gathered.stream().filter(StepsOfATicket::waitsOnASlice).filter(ticket -> ticket.walkThroughWaits() || !asksForHisWord(ticket, landings))
+                        .map(StepsOfATicket::quietly).toList());
+    }
+
+    private static boolean asksForHisWord(StepsOfATicket ticket, List<StepsOfALanding> landings) {
+        return landings.stream().filter(landing -> ticket.ticket().holds(landing.task())).flatMap(landing -> landing.openAsks().stream()).anyMatch(OpenAsk::isOnTheList);
     }
 
     private static List<StepsOfATicket> ticketsOfSeveralSlices(List<StepsOfALanding> landings, List<Ticket> tickets) {
@@ -26,7 +32,7 @@ public record BoxesOfSteps(List<StepsOfALanding> deliveries, List<StepsOfATicket
     }
 
     private static List<StepsOfALanding> deliveriesOutside(List<StepsOfATicket> gathered, List<StepsOfALanding> landings) {
-        return landings.stream().filter(StepsOfALanding::waitsOnTheCaptain)
+        return landings.stream().map(StepsOfALanding::withoutItsAsks).filter(StepsOfALanding::waitsOnTheCaptain)
                 .filter(landing -> gathered.stream().noneMatch(ticket -> ticket.ticket().holds(landing.task())))
                 .toList();
     }

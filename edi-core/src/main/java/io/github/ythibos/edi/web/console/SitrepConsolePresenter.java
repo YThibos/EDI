@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 
 import org.springframework.stereotype.Component;
 
+import io.github.ythibos.edi.application.fleet.AskWaiting;
 import io.github.ythibos.edi.application.fleet.FinishingTask;
 import io.github.ythibos.edi.application.fleet.FleetSnapshot;
 import io.github.ythibos.edi.application.fleet.LandedTask;
@@ -30,6 +31,8 @@ import io.github.ythibos.edi.application.fleet.WaitingBoard;
 import io.github.ythibos.edi.application.fleet.WaitsOn;
 import io.github.ythibos.edi.application.fleet.WorkerQuestion;
 import io.github.ythibos.edi.domain.decision.DecisionCard;
+import io.github.ythibos.edi.domain.delivery.AnswerToAnAsk;
+import io.github.ythibos.edi.domain.delivery.AskedAct;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
@@ -38,10 +41,13 @@ import io.github.ythibos.edi.domain.delivery.StepStanding;
 import io.github.ythibos.edi.domain.delivery.StepStanding.FailedItsCheck;
 import io.github.ythibos.edi.domain.delivery.StepStanding.NotChecked;
 import io.github.ythibos.edi.domain.delivery.StepStanding.PutBack;
+import io.github.ythibos.edi.domain.delivery.StepStanding.PutOff;
 import io.github.ythibos.edi.domain.delivery.StepStanding.Replaced;
+import io.github.ythibos.edi.domain.delivery.StepStanding.TheCaptainsToDo;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TickedByTheCaptain;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnACheck;
 import io.github.ythibos.edi.domain.delivery.StepStanding.Waiting;
+import io.github.ythibos.edi.domain.delivery.StepStanding.WordGiven;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.plan.Plan;
@@ -63,6 +69,7 @@ import io.github.ythibos.edi.domain.task.Wait;
 import io.github.ythibos.edi.domain.validation.RunOfRecord;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.AfterLanding;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.Ask;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Board;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.BoardDecision;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Card;
@@ -75,6 +82,7 @@ import io.github.ythibos.edi.web.console.ConsoleSitrep.NextSlice;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Ongoing;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.OngoingPlan;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.OutsideWait;
+import io.github.ythibos.edi.web.console.ConsoleSitrep.Piece;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.PlanSlice;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.StageCount;
 import io.github.ythibos.edi.web.console.ConsoleSitrep.Option;
@@ -142,6 +150,8 @@ public class SitrepConsolePresenter {
                 fleet.waiting().mergedDeliveries().stream().map(waiting -> mergedDelivery(waiting, links)).toList(),
                 fleet.waiting().tickets().stream().map(waiting -> ticket(waiting, links)).toList(),
                 fleet.waiting().quietTickets().stream().map(waiting -> ticket(waiting, links)).toList(),
+                fleet.waiting().asksOnTheList().stream().map(waiting -> ask(waiting, links)).toList(),
+                fleet.waiting().asksPutOff().stream().map(waiting -> ask(waiting, links)).toList(),
                 fleet.stepsCheckedForTheCaptain(),
                 updateOf(fleet),
                 fleet.waiting().workerQuestions().stream().map(SitrepConsolePresenter::workerQuestion).toList(),
@@ -196,6 +206,7 @@ public class SitrepConsolePresenter {
                         fleet.waiting().mergedDeliveries().stream().map(MergedDeliveryWaiting::task),
                         Stream.concat(fleet.waiting().tickets().stream(), fleet.waiting().quietTickets().stream())
                                 .flatMap(waiting -> waiting.steps().ticket().slices().stream()),
+                        fleet.waiting().asks().stream().map(AskWaiting::task),
                         fleet.ongoingOutsideThePlans().stream().map(OngoingTask::task),
                         fleet.waitingOnOthers().stream().map(ParkedTask::task),
                         fleet.finishing().stream().map(FinishingTask::task),
@@ -268,9 +279,25 @@ public class SitrepConsolePresenter {
     }
 
     private Step step(StepAfterLanding step, StepStanding standing, Map<TaskId, TaskLinks> links) {
+        return step(step, step.written().checklist(), standing, links);
+    }
+
+    private Step step(StepAfterLanding step, List<String> checklist, StepStanding standing, Map<TaskId, TaskLinks> links) {
         WrittenStep written = step.written();
         return new Step(step.call().toString(), step.task().value(), step.number(), written.kind().word(), written.reason(), written.text(),
-                stepTexts.piecesOf(step.writtenBy(), written.text(), links.get(step.writtenBy())), written.checklist(), !standing.isOpen(), checkShown(standing));
+                piecesOf(step, written.text(), links), checklist, !standing.isOpen(), checkShown(standing));
+    }
+
+    private List<Piece> piecesOf(StepAfterLanding step, String text, Map<TaskId, TaskLinks> links) {
+        return stepTexts.piecesOf(step.writtenBy(), text, links.get(step.writtenBy()));
+    }
+
+    private Ask ask(AskWaiting waiting, Map<TaskId, TaskLinks> links) {
+        StepAfterLanding step = waiting.ask().step();
+        AskedAct act = waiting.ask().act();
+        return new Ask(waiting.task().intake().title(), projectsOf(waiting.task()), step(step, act.checklist(), waiting.ask().standing(), links),
+                act.where().map(where -> piecesOf(step, where, links)).orElse(List.of()), act.undo().map(undo -> piecesOf(step, undo, links)).orElse(List.of()),
+                waiting.ask().answer().map(AnswerToAnAsk::word).orElse(null), waiting.goodToKnow());
     }
 
     private List<Proof> provenIn(StepsOfALanding steps, Map<TaskId, TaskLinks> links) {
@@ -283,7 +310,7 @@ public class SitrepConsolePresenter {
             case FailedItsCheck(StepCheck check) -> evidence(StepCheckShown.FAILED, check);
             case PutBack(StepCheck check) -> evidence(StepCheckShown.PUT_BACK, check);
             case NotChecked(String because, Instant at) -> new StepCheckShown(StepCheckShown.NOT_CHECKED, null, null, because, at);
-            case Waiting _, TickedByTheCaptain _, Replaced _ -> null;
+            case Waiting _, WordGiven _, TheCaptainsToDo _, PutOff _, TickedByTheCaptain _, Replaced _ -> null;
         };
     }
 

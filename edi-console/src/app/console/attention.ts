@@ -59,6 +59,7 @@ function newsIn(sitrep: Sitrep): News[] {
     ...sitrep.reviews.map((review) => newsOfOne(`review:${review.url}`, `I have ${review.title} ready for your review.`)),
     ...sitrep.mergedDeliveries.map((delivery) => newsOfABox(delivery, `Yours after the merge of ${delivery.title}: ${stepsWaiting(delivery)}.`)),
     ...sitrep.tickets.map((ticket) => newsOfABox(ticket, `Yours after the merges of ${ticket.key}: ${stepsWaiting(ticket)}.`)),
+    ...sitrep.asks.map((ask) => newsOfOne(ask.step.call, `I ask your word after the merge of ${ask.title}: ${ask.step.text}`)),
   ];
 }
 

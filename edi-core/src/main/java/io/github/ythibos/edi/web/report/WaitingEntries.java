@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
+import io.github.ythibos.edi.application.fleet.AskWaiting;
 import io.github.ythibos.edi.application.fleet.BoxOfStepsWaiting;
 import io.github.ythibos.edi.application.fleet.ErrorStoppedWorker;
 import io.github.ythibos.edi.application.fleet.OpenDecision;
@@ -25,6 +26,7 @@ final class WaitingEntries {
                         waiting.boards().stream().map(WaitingEntries::boardQuestions),
                         waiting.reviews().stream().map(WaitingEntries::review),
                         waiting.boxesOfSteps().stream().map(WaitingEntries::stepsBox),
+                        waiting.asksOnTheList().stream().map(WaitingEntries::ask),
                         waiting.workerQuestions().stream().map(WaitingEntries::workerWaiting),
                         waiting.errorStopped().stream().map(WaitingEntries::errorStopped))
                 .flatMap(Function.identity())
@@ -53,6 +55,10 @@ final class WaitingEntries {
 
     private static DecisionZone.Entry stepsBox(BoxOfStepsWaiting box) {
         return new DecisionZone.StepsBox(ProjectSet.of(box.tasks()), box.title(), box.open(), box.call());
+    }
+
+    private static DecisionZone.Entry ask(AskWaiting asking) {
+        return new DecisionZone.Ask(ProjectSet.of(asking.task()), asking.task().intake().title(), asking.ask().step().call());
     }
 
     private static DecisionZone.Entry workerWaiting(WorkerQuestion question) {

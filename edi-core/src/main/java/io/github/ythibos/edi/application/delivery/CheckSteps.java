@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.application.delivery;
 
 import java.time.Instant;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -10,8 +11,16 @@ import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.delivery.StepCheck;
+import io.github.ythibos.edi.domain.delivery.StepStanding.FailedItsCheck;
+import io.github.ythibos.edi.domain.delivery.StepStanding.NotChecked;
 import io.github.ythibos.edi.domain.delivery.StepStanding.PutBack;
+import io.github.ythibos.edi.domain.delivery.StepStanding.PutOff;
+import io.github.ythibos.edi.domain.delivery.StepStanding.Replaced;
+import io.github.ythibos.edi.domain.delivery.StepStanding.TheCaptainsToDo;
+import io.github.ythibos.edi.domain.delivery.StepStanding.TickedByTheCaptain;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnACheck;
+import io.github.ythibos.edi.domain.delivery.StepStanding.Waiting;
+import io.github.ythibos.edi.domain.delivery.StepStanding.WordGiven;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
@@ -64,8 +73,17 @@ public class CheckSteps {
 
     private void requireOneToCheck(CallKey.OfAStep step) {
         stepsAfterLanding.requireOpen(step.task(), step.number());
-        if (stepsAfterLanding.standingOf(step) instanceof PutBack) {
-            throw new Refusal(Rule.STEP_EVIDENCE, "The captain put " + step + " back on his list after your check, so only his own tick closes it.");
-        }
+        whyItIsTheCaptainsAlone(step).ifPresent(why -> {
+            throw new Refusal(Rule.STEP_EVIDENCE, why);
+        });
+    }
+
+    private Optional<String> whyItIsTheCaptainsAlone(CallKey.OfAStep step) {
+        return switch (stepsAfterLanding.standingOf(step)) {
+            case PutBack _ -> Optional.of("The captain put " + step + " back on his list after your check, so only his own tick closes it.");
+            case TheCaptainsToDo _ -> Optional.of("The captain does " + step + " himself, so only his own tick closes it.");
+            case PutOff _ -> Optional.of("The captain said not now to " + step + ", so leave it until he says do it.");
+            case Waiting _, FailedItsCheck _, NotChecked _, WordGiven _, TickedByTheCaptain _, TickedOnACheck _, Replaced _ -> Optional.empty();
+        };
     }
 }

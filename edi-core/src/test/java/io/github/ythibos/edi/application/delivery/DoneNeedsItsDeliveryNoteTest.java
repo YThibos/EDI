@@ -44,6 +44,7 @@ class DoneNeedsItsDeliveryNoteTest {
             + " allowing it.";
     private static final String NOTHING_AFTER_THE_MERGE = "## After the merge\n\nNothing.\n";
     private static final String NOTHING_ADDED = "\n## Added beyond the item\n\nNothing.\n";
+    private static final String WHERE_AND_UNDO = "   - Where: the test server\n   - Undo: run the script again with `--undo`\n";
     private static final String PROVEN = "\n## Proven before the merge\n\n- The gateway answers twice - GatewayTest - green in the request's CI run\n";
     private static final String ADDITIONS = "the `## Added beyond the item` section of the delivery note %s ";
     private static final TaskId HOOK = new TaskId("hang-lamp");
@@ -78,7 +79,7 @@ class DoneNeedsItsDeliveryNoteTest {
 
     @Test
     void acceptsADoneWhoseNoteNumbersItsStepsAfterTheMerge() throws IOException {
-        writeTheNote("## After the merge\n\n1. Word (server): Run the simulator script on the test server.\n2. Look (looks): Restart the gateway and check that it answers.\n"
+        writeTheNote("## After the merge\n\n1. Word (server): Run the simulator script on the test server.\n" + WHERE_AND_UNDO + "2. Look (looks): Restart the gateway and check that it answers.\n"
                 + PROVEN + NOTHING_ADDED);
 
         home.recordStatus().report(worker.id(), StatusState.DONE, null, null, "Delivered.");
@@ -149,6 +150,8 @@ class DoneNeedsItsDeliveryNoteTest {
                    - the sitrep page;
                    - the board page.
                 2. Word (server): Run `harbour load` on the desktop so the core loads the new store.
+                   - Where: the desktop
+                   - Undo: run `harbour load --previous`
 
                 ## Good to know after the merge
 

@@ -35,6 +35,10 @@ public final class WaitingWords {
         return "Yours after the merge: " + box + " - " + openSteps(open) + " (" + call + ")";
     }
 
+    public static String askForHisWord(String task, CallKey call) {
+        return "Asks for your word after the merge: " + task + " - answer it on the sitrep page (" + call + ")";
+    }
+
     public static String openSteps(int open) {
         return Words.quantity(open, "step") + " open";
     }

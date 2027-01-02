@@ -3,6 +3,7 @@ package io.github.ythibos.edi.domain.delivery;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 public record AsksOfTheCaptain(DeliveryNote note, WalkThroughLimit limit) {
 
@@ -13,6 +14,7 @@ public record AsksOfTheCaptain(DeliveryNote note, WalkThroughLimit limit) {
         nothingProven().ifPresent(gaps::add);
         walkThroughTooLong().ifPresent(gaps::add);
         tooManyWords().ifPresent(gaps::add);
+        gaps.addAll(wordsNotAskedInFull());
         return gaps;
     }
 
@@ -42,6 +44,15 @@ public record AsksOfTheCaptain(DeliveryNote note, WalkThroughLimit limit) {
         return Optional.of("the note asks for the captain's word " + words + " times, and a merge asks for it " + MOST_WORDS
                 + " times at most, so join into one step what one word covers, as in"
                 + " \"Word (server): Make the folder for the tide files on the test server and name it in the application's settings.\"");
+    }
+
+    private List<String> wordsNotAskedInFull() {
+        List<WrittenStep> steps = note.stepsAfterLanding();
+        return IntStream.range(0, steps.size())
+                .filter(index -> steps.get(index).kind().asksForTheCaptainsWord())
+                .mapToObj(index -> new AskedAct(steps.get(index)).gap(index + 1))
+                .flatMap(Optional::stream)
+                .toList();
     }
 
     private int looks() {

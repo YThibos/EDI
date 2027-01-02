@@ -19,6 +19,7 @@ import io.github.ythibos.edi.application.ticket.TicketsQuery;
 import io.github.ythibos.edi.application.update.UpdateWorthQuery;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.call.CallKey;
+import io.github.ythibos.edi.domain.delivery.OpenAsk;
 import io.github.ythibos.edi.domain.delivery.OpenCheck;
 import io.github.ythibos.edi.domain.delivery.RecordedStepEvent;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
@@ -83,6 +84,10 @@ public class StepsAfterLanding {
         return transaction.execute(_ -> besideAWaitingWalkThrough(task));
     }
 
+    private List<StepAfterLanding> inTheEntryOf(TaskId task) {
+        return besideAWaitingWalkThrough(task).stream().filter(step -> !step.asksForTheCaptainsWord()).toList();
+    }
+
     private List<StepAfterLanding> besideAWaitingWalkThrough(TaskId task) {
         List<StepAfterLanding> open = openForTheCaptainOf(task);
         List<StepAfterLanding> waiting = open.isEmpty() ? List.of() : waitingWalkThroughWith(task).map(StepsOfATicket::openStops).orElse(List.of());
@@ -103,6 +108,20 @@ public class StepsAfterLanding {
 
     public List<OpenCheck> openChecks() {
         return landings().stream().flatMap(landing -> landing.openChecks().stream()).toList();
+    }
+
+    public List<OpenAsk> asksToCarryOut() {
+        return openAsks().filter(OpenAsk::isToBeCarriedOut).toList();
+    }
+
+    OpenAsk openAskNamed(CallKey.OfAStep call) {
+        requireOpen(call.task(), call.number());
+        return openAsks().filter(ask -> ask.step().call().equals(call)).findFirst()
+                .orElseThrow(() -> new Refusal(Rule.STEPS_AFTER_LANDING, call + " does not ask for the captain's word, so it takes no answer."));
+    }
+
+    private Stream<OpenAsk> openAsks() {
+        return landings().stream().flatMap(landing -> landing.openAsks().stream());
     }
 
     public Optional<StepsOfATicket> ticketWaitingOnTheCaptainWith(TaskId task) {
@@ -220,7 +239,7 @@ public class StepsAfterLanding {
     public void closeEveryOpenStep(TaskId task, String verbatim, Actor actor) {
         requireTheInstalledBuildJudgedFor(List.of(task));
         transaction.executeWithoutResult(_ -> {
-            List<StepAfterLanding> open = besideAWaitingWalkThrough(task);
+            List<StepAfterLanding> open = inTheEntryOf(task);
             if (open.isEmpty()) {
                 throw new Refusal(Rule.STEPS_AFTER_LANDING, nothingToTickOf(task));
             }
@@ -231,7 +250,12 @@ public class StepsAfterLanding {
 
     private String nothingToTickOf(TaskId task) {
         return openForTheCaptainOf(task).isEmpty() ? noOpenStep(task)
-                : waitingWalkThroughWith(task).map(StepsAfterLanding::walkThroughStillWaits).orElseGet(() -> noOpenStep(task));
+                : waitingWalkThroughWith(task).map(StepsAfterLanding::walkThroughStillWaits).orElseGet(() -> onlyAsksOf(task));
+    }
+
+    private String onlyAsksOf(TaskId task) {
+        return task + " holds only asks for the captain's word, each answered on the sitrep page or ticked on its own: "
+                + openForTheCaptainOf(task).stream().map(ask -> ask.call().toString()).collect(Collectors.joining(", ")) + ".";
     }
 
     public void closeEveryOpenStepOfTheTicket(WorkKey key, String verbatim, Actor actor) {
@@ -242,7 +266,7 @@ public class StepsAfterLanding {
             List<StepAfterLanding> open = box.map(StepsOfATicket::openOnTheList).orElse(List.of());
             if (open.isEmpty()) {
                 throw new Refusal(Rule.STEPS_AFTER_LANDING, box.filter(StepsOfATicket::walkThroughWaits).map(StepsAfterLanding::walkThroughStillWaits)
-                        .orElse(key + " has no step after the merge waiting on the captain."));
+                        .orElse(key + " has no step after the merge waiting on the captain in its entry; an ask for his word is ticked on its own."));
             }
             Instant now = clock.now();
             open.forEach(step -> events.record(new StepAfterLandingClosed(step.task(), step.number(), verbatim), actor, now));
