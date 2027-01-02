@@ -63,8 +63,7 @@
 .sr-views {
   display: flex;
   gap: 4px;
-  margin-left: 20px;
-  margin-right: auto;
+  margin: 0 auto 0 20px;
 }
 
 .sr-view {
@@ -231,10 +230,10 @@
   align-items: flex-end;
   gap: 2px;
   flex: none;
+  font-family: var(--font-mono);
 }
 
 .sr-clock__sd {
-  font-family: var(--font-mono);
   font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -242,7 +241,6 @@
 }
 
 .sr-clock__home {
-  font-family: var(--font-mono);
   font-size: var(--fs-2xs);
   letter-spacing: 0.06em;
   color: var(--text-faint);

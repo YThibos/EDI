@@ -116,13 +116,13 @@ class PresenceFollowingTest {
     void endsQuietAndAwayAtTheCaptainsNextTypedMessage() {
         UUID session = typed("Fit the lamp.");
         home.changePresence().quiet();
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Back from the meeting.", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "Back from the meeting.", null);
         PresenceMode afterQuiet = home.presenceQuery().current().mode();
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "/afk Carry on with the lamp.", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "/afk Carry on with the lamp.", null);
         home.changePresence().away("Carry on with the lamp.");
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "<task-notification>fit-lamp#1 is working</task-notification>", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "<task-notification>fit-lamp#1 is working</task-notification>", null);
         PresenceMode afterAWake = home.presenceQuery().current().mode();
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Back from lunch.", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "Back from lunch.", null);
 
         assertThat(afterQuiet).isEqualTo(PresenceMode.PRESENT);
         assertThat(afterAWake).isEqualTo(PresenceMode.AWAY);
@@ -145,7 +145,7 @@ class PresenceFollowingTest {
     private UUID typed(String prompt) {
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, prompt, null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, prompt, null);
         return session;
     }
 }

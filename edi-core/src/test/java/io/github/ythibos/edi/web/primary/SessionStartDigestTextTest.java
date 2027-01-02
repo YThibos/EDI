@@ -138,7 +138,7 @@ class SessionStartDigestTextTest {
         UUID primary = UUID.randomUUID();
         UUID standby = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, "Status?", null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, "Status?", null);
         home.primaryHooks().sessionStarted(standby, null, SessionSource.LAUNCH);
 
         String digest = PresenterFixtures.sessionStartDigestText().text(home.sessionStartDigest().digestFor(standby, home.home().root()));

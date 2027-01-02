@@ -26,6 +26,7 @@ import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.delivery.AccountedCriteria;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
@@ -56,6 +57,7 @@ public class DoneClaims {
     private final RunsOfRecord runsOfRecord;
     private final DeliveryNotesQuery notes;
     private final ClaimsOnTheSteps steps;
+    private final CriteriaOfTheItem criteria;
     private final DecisionStore decisions;
     private final EventLog events;
     private final Clock clock;
@@ -63,7 +65,7 @@ public class DoneClaims {
 
     public DoneClaims(WorkerContext context, Git git, WorkersCopies copies, InboxStore inbox, DeliveryRecords records, LandedWorkCheck landedWork, Forges forges,
             PublishCheck publishCheck, RunsOfRecord runsOfRecord, DeliveryNotesQuery notes, ClaimsOnTheSteps steps,
-            DecisionStore decisions, EventLog events, Clock clock, TransactionTemplate transaction) {
+            CriteriaOfTheItem criteria, DecisionStore decisions, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.context = context;
         this.git = git;
         this.copies = copies;
@@ -75,6 +77,7 @@ public class DoneClaims {
         this.runsOfRecord = runsOfRecord;
         this.notes = notes;
         this.steps = steps;
+        this.criteria = criteria;
         this.decisions = decisions;
         this.events = events;
         this.clock = clock;
@@ -99,15 +102,18 @@ public class DoneClaims {
     private ClaimedDone claimedIn(Workplace workplace) {
         return switch (workplace.kind()) {
             case SHIP -> claimedByTheShip(workplace);
-            case SCOUT -> new ClaimedDone(doneReportedIn(workplace, List.of(), List.of()), Optional.empty());
-            case CAPTAIN -> new ClaimedDone(new DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), false), Optional.empty());
+            case SCOUT -> new ClaimedDone(doneReportedIn(workplace, List.of(), List.of()), Optional.empty(), AccountedCriteria.NONE);
+            case CAPTAIN -> new ClaimedDone(new DoneReported(List.of(), List.of(), List.of(), Optional.empty(), List.of(), false), Optional.empty(),
+                    AccountedCriteria.NONE);
         };
     }
 
     private ClaimedDone claimedByTheShip(Workplace workplace) {
         requireTheCopy(workplace);
         Optional<MergeRequestView> request = requestOf(workplace);
-        return new ClaimedDone(doneReportedIn(workplace, snapshotVersionsIn(workplace), handOverGapsOf(workplace, request)), request);
+        DeliveryNote note = notes.noteOf(workplace.task().id());
+        AccountedCriteria accounted = accountedCriteriaOf(workplace, note);
+        return new ClaimedDone(doneReportedIn(workplace, snapshotVersionsIn(workplace), handOverGapsOf(workplace, request, note, accounted)), request, accounted);
     }
 
     private static void requireTheCopy(Workplace workplace) {
@@ -120,6 +126,10 @@ public class DoneClaims {
         return workplace.followsARequest() ? records.requestFrom(workplace) : Optional.empty();
     }
 
+    private AccountedCriteria accountedCriteriaOf(Workplace workplace, DeliveryNote note) {
+        return new AccountedCriteria(criteria.builtBy(workplace.task(), workplace.project(), workplace.dispatch()), note.criteriaAccount());
+    }
+
     private List<String> snapshotVersionsIn(Workplace workplace) {
         Path clone = workplace.project().projectClone();
         String head = copies.headOf(workplace.copy());
@@ -128,9 +138,9 @@ public class DoneClaims {
         return SnapshotVersions.locationsOf(refused);
     }
 
-    private List<String> handOverGapsOf(Workplace workplace, Optional<MergeRequestView> request) {
-        DeliveryNote note = notes.noteOf(workplace.task().id());
-        return Stream.concat(deliveryGapsOf(workplace, request, note).stream(), additionGapsOf(workplace, note).stream()).toList();
+    private List<String> handOverGapsOf(Workplace workplace, Optional<MergeRequestView> request, DeliveryNote note, AccountedCriteria accounted) {
+        return Stream.of(deliveryGapsOf(workplace, request, note), additionGapsOf(workplace, note), accounted.gapsIn(workplace.report().toString()))
+                .flatMap(List::stream).toList();
     }
 
     private List<String> deliveryGapsOf(Workplace workplace, Optional<MergeRequestView> request, DeliveryNote note) {
@@ -228,6 +238,6 @@ public class DoneClaims {
         return workplace.kind() == TaskKind.SCOUT && !done.reportFiled() ? " A scout delivers its findings in " + workplace.report() + "." : "";
     }
 
-    public record ClaimedDone(DoneReported done, Optional<MergeRequestView> request) {
+    public record ClaimedDone(DoneReported done, Optional<MergeRequestView> request, AccountedCriteria criteria) {
     }
 }

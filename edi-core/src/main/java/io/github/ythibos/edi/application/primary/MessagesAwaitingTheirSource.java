@@ -88,7 +88,7 @@ public class MessagesAwaitingTheirSource {
         if (messages.settledAsTyped(message)) {
             Instant typedAt = message.sentAt();
             Instant claimMoment = roles.role().claimMomentOfTheMessageTypedAt(typedAt);
-            sessions.get(message.session()).ifPresent(session -> sessions.save(session.settledAsTypedAt(typedAt, claimMoment)));
+            sessions.get(message.session()).ifPresent(session -> sessions.save(session.openedAgainByTheMessageTypedAt(typedAt).settledAsTypedAt(typedAt, claimMoment)));
             presence.messageSettledAsTypedAt(typedAt);
         }
     }

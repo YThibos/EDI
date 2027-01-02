@@ -45,7 +45,7 @@ public class RewriteBrief {
     }
 
     public void afterANoteOn(TaskId task) {
-        transaction.execute(_ -> briefedFactsOf(task)).ifPresent(writtenBriefs::written);
+        transaction.execute(_ -> briefedFactsOf(task)).map(briefFacts::withTheCriteriaOfItsItem).ifPresent(writtenBriefs::written);
     }
 
     private Optional<BriefFacts> briefedFactsOf(TaskId id) {

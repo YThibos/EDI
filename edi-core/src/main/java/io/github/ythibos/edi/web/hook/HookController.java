@@ -150,13 +150,13 @@ class HookController {
             case SESSION_START -> sessionStarted(sessionIn(payload), projectDirectoryOf(call.projectDirectory(), payload), call.claudePid(), sourceOf(payload),
                     call.origin(), call.console());
             case USER_PROMPT_SUBMIT -> promptSubmitted(sessionIn(payload), promptIdIn(payload), payload.path("prompt").asString(""),
-                    textIn(payload, "transcript_path"), call.request());
+                    textIn(payload, "transcript_path"), call);
             case PRE_TOOL_USE -> toolCalled(payload, call.request());
             case POST_TOOL_USE -> rendered(toolUsed(sessionIn(payload), payload));
             case STOP -> rendered(turnStopped(sessionIn(payload), payload, call.request()));
             case STOP_FAILURE -> rendered(turnFailed(sessionIn(payload), payload, call.request()));
             case NOTIFICATION -> rendered(primaryHooks.notified(sessionIn(payload), textIn(payload, "notification_type")));
-            case SESSION_END -> rendered(sessionEnded(sessionIn(payload), payload, call.request()));
+            case SESSION_END -> rendered(sessionEnded(sessionIn(payload), payload, call));
         };
     }
 
@@ -169,12 +169,12 @@ class HookController {
         return asJson(additionalContext(HookEvent.SESSION_START, digestText.text(told)));
     }
 
-    private ResponseEntity<String> promptSubmitted(UUID session, PromptId promptId, String text, String transcript, HttpServletRequest request) {
-        Prompt prompt = primaryHooks.promptSubmitted(session, promptId, text, transcript);
+    private ResponseEntity<String> promptSubmitted(UUID session, PromptId promptId, String text, String transcript, PrimaryCall call) {
+        Prompt prompt = primaryHooks.promptSubmitted(session, call.claudePid(), promptId, text, transcript);
         List<TypedMessage> earlier = primaryHooks.notesClaimedIn(session);
-        stopTheReadingsThatBeganBefore(earlier, request);
-        afterTheAnswer.hand(request, () -> replies.messageArrived(prompt));
-        afterTheAnswer.hand(request, () -> visor.messageArrived(prompt, promptId, transcript));
+        stopTheReadingsThatBeganBefore(earlier, call.request());
+        afterTheAnswer.hand(call.request(), () -> replies.messageArrived(prompt));
+        afterTheAnswer.hand(call.request(), () -> visor.messageArrived(prompt, promptId, transcript));
         return notes.forTheCaptainsMessages(session, withThePromptTheCaptainTyped(textsOf(earlier), prompt))
                 .map(lines -> asJson(additionalContext(HookEvent.USER_PROMPT_SUBMIT, lines)))
                 .orElseGet(() -> ResponseEntity.noContent().build());
@@ -248,9 +248,9 @@ class HookController {
         return primaryHooks.stopFailed(session, textIn(payload, "transcript_path"));
     }
 
-    private HookAnswer sessionEnded(UUID session, JsonNode payload, HttpServletRequest request) {
-        settleTheMessagesAtTheEnd(session, payload, request);
-        return primaryHooks.sessionEnded(session);
+    private HookAnswer sessionEnded(UUID session, JsonNode payload, PrimaryCall call) {
+        settleTheMessagesAtTheEnd(session, payload, call.request());
+        return primaryHooks.sessionEnded(session, call.claudePid());
     }
 
     private static Path projectDirectoryOf(String forwarded, JsonNode payload) {

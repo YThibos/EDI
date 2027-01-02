@@ -332,19 +332,19 @@ class BeyondTheInvariantsTest {
                 .writing("config/personal.yaml", "presence:\n  calendarIgnore: [Example at the office]\n");
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Fit the brass lamp.", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "Fit the brass lamp.", null);
         home.addTask().add(Intakes.ship("fit-lamp", "Fit the brass lamp"), Actor.PRIMARY);
 
         Presence beforeTheThreshold = followedAfter(home, Duration.ofMinutes(14));
         Presence afterTheThreshold = followedAfter(home, Duration.ofMinutes(1));
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "<task-notification><status>completed</status></task-notification>", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "<task-notification><status>completed</status></task-notification>", null);
         home.raiseDecision().raise(TaskReference.parse("fit-lamp"), Cards.card("Which lamp?"), Actor.PRIMARY);
         home.listenForWakesIn(session);
         TurnEnd quietStop = home.primaryHooks().stopping(session, PromptId.UNNAMED, new Reply("The lamp burns.")).end();
         home.eventFollowers().followTheLog();
         home.eventFollowers().followTheLog();
         Presence afterAMonth = followedAfter(home, Duration.ofDays(30));
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "I am back.", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "I am back.", null);
 
         assertThat(beforeTheThreshold.mode()).isEqualTo(PresenceMode.PRESENT);
         assertThat(afterTheThreshold).extracting(Presence::mode, Presence::cause, Presence::since)
@@ -361,7 +361,7 @@ class BeyondTheInvariantsTest {
                 calendarEntry("Sprint review", meetingStart, meetingStart.plus(Duration.ofHours(1)), false, 3, 2)));
         Presence underPresenceMarkers = followedAfter(home, Duration.ofMinutes(4));
         Presence inTheMeeting = followedAfter(home, Duration.ofMinutes(2));
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "/demo", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "/demo", null);
         Presence demo = home.changePresence().demo();
         Presence demoThroughTheMeeting = followedAfter(home, Duration.ofMinutes(50));
         Presence afterTheMeeting = followedAfter(home, Duration.ofMinutes(10));

@@ -8,6 +8,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import io.github.ythibos.edi.domain.delivery.NumberedCriteria;
+
 public record AcceptanceCriteria(String text) {
 
     private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s(.*)$");
@@ -23,6 +25,10 @@ public record AcceptanceCriteria(String text) {
 
     public static Optional<AcceptanceCriteria> inTheTasksRecord(String... texts) {
         return Stream.of(texts).flatMap(record -> sectionIn(record).stream()).findFirst();
+    }
+
+    public NumberedCriteria numbered() {
+        return NumberedCriteria.in(text);
     }
 
     private static Optional<AcceptanceCriteria> sectionIn(String record) {

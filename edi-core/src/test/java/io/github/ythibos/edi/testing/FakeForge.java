@@ -26,6 +26,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.OpenIssue;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.BaseBranch;
@@ -43,6 +44,7 @@ public final class FakeForge implements Forge {
     private final Set<MergeRequestAddress> unreachable = new HashSet<>();
     private boolean workflowScope = true;
     private final Map<ForgeRepository, List<OpenIssue>> issues = new HashMap<>();
+    private final Map<WorkKey, String> issueBodies = new HashMap<>();
     private boolean issuesUnreadable;
     private String loggedIn;
     private int lastNumber;
@@ -87,6 +89,18 @@ public final class FakeForge implements Forge {
 
     public synchronized void holdsTheIssue(RegisteredForge forge, OpenIssue issue) {
         issues.computeIfAbsent(forge.repository(), _ -> new ArrayList<>()).add(issue);
+    }
+
+    @Override
+    public synchronized Optional<String> bodyOfTheIssueKeyed(RegisteredForge forge, WorkKey key) {
+        if (issuesUnreadable) {
+            throw new ProgramFailure("gh issue list failed: the repository is unreachable");
+        }
+        return Optional.ofNullable(issueBodies.get(key));
+    }
+
+    public synchronized void holdsTheIssueKeyed(WorkKey key, String body) {
+        issueBodies.put(key, body);
     }
 
     public synchronized void answersNoIssues() {

@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.adapter.store.InboxStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
+import io.github.ythibos.edi.application.delivery.AskAboutCriteriaNotMet;
 import io.github.ythibos.edi.application.delivery.DeliveryRecords;
 import io.github.ythibos.edi.application.delivery.DoneClaims.ClaimedDone;
 import io.github.ythibos.edi.application.task.TaskStages;
@@ -26,12 +27,14 @@ public class HandoverStages {
     private final InboxStore inbox;
     private final DeliveryRecords records;
     private final TaskStages stages;
+    private final AskAboutCriteriaNotMet criteriaNotMet;
 
-    public HandoverStages(TaskStore tasks, InboxStore inbox, DeliveryRecords records, TaskStages stages) {
+    public HandoverStages(TaskStore tasks, InboxStore inbox, DeliveryRecords records, TaskStages stages, AskAboutCriteriaNotMet criteriaNotMet) {
         this.tasks = tasks;
         this.inbox = inbox;
         this.records = records;
         this.stages = stages;
+        this.criteriaNotMet = criteriaNotMet;
     }
 
     public void delivered(WorkerId worker, ClaimedDone claimed, Actor actor, Instant at) {
@@ -41,6 +44,7 @@ public class HandoverStages {
         }
         if (task.stage().isOngoing() || task.stage().isHandedOver()) {
             claimed.request().ifPresent(request -> records.deliveredAt(task.id(), request));
+            criteriaNotMet.onceDelivered(task.id(), claimed.criteria());
         }
     }
 

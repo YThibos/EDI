@@ -23,6 +23,7 @@ import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.delivery.AnswerToAnAsk;
 import io.github.ythibos.edi.domain.delivery.StepCheck;
+import io.github.ythibos.edi.domain.dispatch.ItemReading;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.look.CaptainsLook;
 import io.github.ythibos.edi.domain.plan.Plan;
@@ -45,6 +46,9 @@ public sealed interface Confirmation {
     }
 
     record Retitled(Task task) implements Confirmation {
+    }
+
+    record ItemRead(TaskId task, ItemReading reading) implements Confirmation {
     }
 
     record Held(Task task, HoldKind kind) implements Confirmation {

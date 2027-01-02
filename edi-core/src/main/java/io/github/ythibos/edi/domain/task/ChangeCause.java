@@ -12,7 +12,8 @@ public enum ChangeCause {
     WORKER_PAUSED("its worker paused"),
     REQUEST_HEAD_MOVED("its request's head moved"),
     BASE_MOVED("its base moved"),
-    REQUEST_CLOSED("its request was closed");
+    REQUEST_CLOSED("its request was closed"),
+    CRITERIA_NOT_MET("the captain did not accept it with acceptance criteria not met");
 
     private final String sentence;
 

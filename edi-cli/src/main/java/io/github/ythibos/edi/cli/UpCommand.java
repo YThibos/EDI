@@ -1,6 +1,7 @@
 package io.github.ythibos.edi.cli;
 
 import java.io.PrintWriter;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 
@@ -37,7 +38,7 @@ final class UpCommand implements Callable<Integer> {
     public Integer call() {
         try {
             startTheCoreUnlessItRuns();
-            return coreOnly ? 0 : primaryWindow().open(launchOfThePrimary());
+            return coreOnly ? 0 : openThePrimary();
         } catch (CommandFailure | CoreUnavailable failed) {
             spec.commandLine().getErr().println(failed.getMessage());
             return REFUSED;
@@ -56,15 +57,39 @@ final class UpCommand implements Callable<Integer> {
         out.flush();
     }
 
+    private int openThePrimary() {
+        refuseASecondCopyOfTheResumedSession();
+        return primaryWindow().open(launchOfThePrimary());
+    }
+
+    private void refuseASecondCopyOfTheResumedSession() {
+        Optional.ofNullable(resumedSession).flatMap(this::openCopyOf).ifPresent(copy -> {
+            throw new CommandFailure(copy.refusalOfASecondOne());
+        });
+    }
+
+    private Optional<OpenCopy> openCopyOf(UUID session) {
+        String process = answerOf(new CoreClient().get(edi.core(), "/api/primary/sessions/" + session + "/process", TEXT)).strip();
+        return process.isEmpty() ? Optional.empty() : Optional.of(copyIn(Long.parseLong(process), session));
+    }
+
+    private OpenCopy copyIn(long process, UUID session) {
+        TmuxSessions tmux = new TmuxSessions(edi.environment());
+        return new OpenCopy(session, process, tmux.holding(process).map(tmux::commandJoining).orElse(null));
+    }
+
     PrimaryWindow primaryWindow() {
         return new PrimaryWindow(edi.environment(), edi.home(), UpLaunch.asked(noBoard));
     }
 
     private PrimaryLaunch launchOfThePrimary() {
-        CoreReply reply = new CoreClient().post(edi.core(), "/api/primary/launch", "{}", TEXT);
+        return PrimaryLaunch.read(answerOf(new CoreClient().post(edi.core(), "/api/primary/launch", "{}", TEXT))).resuming(resumedSession);
+    }
+
+    private static String answerOf(CoreReply reply) {
         if (!reply.succeeded()) {
             throw new CommandFailure(reply.body().strip());
         }
-        return PrimaryLaunch.read(reply.body()).resuming(resumedSession);
+        return reply.body();
     }
 }

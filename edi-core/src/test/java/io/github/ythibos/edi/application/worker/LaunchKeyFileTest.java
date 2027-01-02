@@ -144,7 +144,7 @@ class LaunchKeyFileTest {
     private CallingSession primarySessionIn(String typed) {
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, typed, null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, typed, null);
         return new CallingSession(session);
     }
 }

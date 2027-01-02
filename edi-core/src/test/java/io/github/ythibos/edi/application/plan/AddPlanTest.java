@@ -114,7 +114,7 @@ class AddPlanTest {
         TestHome home = TestHome.in(directory).registering(REGISTRY);
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Ship the harbour plan.", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "Ship the harbour plan.", null);
 
         assertThatThrownBy(() -> home.addPlan().add(threeSlices(2), new Citation.WholeMessage(2), new CallingSession(session), Actor.PRIMARY))
                 .isInstanceOf(Refusal.class).hasMessageContaining("The captain sent no message 2 in this session");

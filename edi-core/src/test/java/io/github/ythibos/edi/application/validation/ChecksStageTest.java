@@ -322,7 +322,7 @@ class ChecksStageTest {
     private CallingSession captainSays(String words) {
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, words, null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, words, null);
         CallingSession calling = new CallingSession(session);
         home.captainsWord().record(calling, new Citation.Verbatim(words), new TaskReference.ById(LAMP), null, null, Actor.PRIMARY);
         return calling;

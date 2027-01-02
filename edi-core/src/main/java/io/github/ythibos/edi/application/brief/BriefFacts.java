@@ -6,6 +6,7 @@ import java.util.Objects;
 
 import io.github.ythibos.edi.adapter.git.WorkersCopy;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
+import io.github.ythibos.edi.domain.delivery.NumberedCriteria;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.WalkThroughLimit;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
@@ -31,7 +32,8 @@ public record BriefFacts(
         boolean asksForTheTimeWorked,
         List<StepAfterLanding> openStepsBeside,
         List<StepAfterLanding> openStops,
-        WalkThroughLimit walkThrough) {
+        WalkThroughLimit walkThrough,
+        NumberedCriteria criteria) {
 
     public BriefFacts {
         Objects.requireNonNull(task, "A brief is for a task.");
@@ -41,6 +43,7 @@ public record BriefFacts(
         Objects.requireNonNull(route, "A brief names the route its worker runs on.");
         Objects.requireNonNull(base, "A brief names the base branch.");
         Objects.requireNonNull(walkThrough, "A brief says how many looks a ticket's walk-through holds.");
+        Objects.requireNonNull(criteria, "A brief knows the numbered criteria of its item, if only that there are none.");
         if (project.craftRules() && (craftRules == null || craftRules.isBlank())) {
             throw new IllegalArgumentException(project.project().name() + " follows the craft rules, so its brief carries their text.");
         }
@@ -72,9 +75,14 @@ public record BriefFacts(
         return plan != null;
     }
 
+    public BriefFacts askingToAccountFor(NumberedCriteria numbered) {
+        return new BriefFacts(task, worker, project, dispatch, route, base, worktree, taskDirectory, ediSocket, craftRules, plan, asksForTheTimeWorked,
+                openStepsBeside, openStops, walkThrough, numbered);
+    }
+
     BriefFacts asCountedForItsLength() {
         Task unnoted = new Task(task.id(), task.intake(), task.stage(), "", task.holds(), task.created(), task.closed());
         return new BriefFacts(unnoted, worker, project, dispatch, route, base, worktree, taskDirectory, ediSocket, craftRules, null, asksForTheTimeWorked,
-                List.of(), List.of(), walkThrough);
+                List.of(), List.of(), walkThrough, criteria);
     }
 }

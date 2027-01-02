@@ -147,8 +147,8 @@ class SpeakFinishedRepliesTest {
         UUID primary = primaryAsked(QUESTION);
         UUID standby = UUID.randomUUID();
         home.primaryHooks().sessionStarted(standby, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(standby, PromptId.UNNAMED, "Is the bell polished?", null);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, QUESTION, null);
+        home.primaryHooks().promptSubmitted(standby, null, PromptId.UNNAMED, "Is the bell polished?", null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, QUESTION, null);
 
         stopWith(standby, ANSWER);
 
@@ -167,7 +167,7 @@ class SpeakFinishedRepliesTest {
         UUID primary = primaryAsked(QUESTION);
         stopWith(primary, ANSWER);
         home.clock().advance(Duration.ofMinutes(1));
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, WAKE, null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, WAKE, null);
 
         stopWith(primary, new Reply("The lamp is fitted."));
         speakEveryTurn();
@@ -212,7 +212,7 @@ class SpeakFinishedRepliesTest {
     void keepsThatTheReplyToATypedMessageHadNoWordsAndThatAWakeTurnWasNotTyped() throws InterruptedException {
         UUID primary = primaryAsked(QUESTION);
         stopWith(primary, new Reply(""));
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, WAKE, null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, WAKE, null);
 
         stopWith(primary, ANSWER);
 
@@ -224,8 +224,8 @@ class SpeakFinishedRepliesTest {
         UUID primary = primaryAsked(THREE_NUMBERED_ASKS);
         UUID standby = UUID.randomUUID();
         home.primaryHooks().sessionStarted(standby, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(standby, PromptId.UNNAMED, "Is the bell polished?", null);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, THREE_NUMBERED_ASKS, null);
+        home.primaryHooks().promptSubmitted(standby, null, PromptId.UNNAMED, "Is the bell polished?", null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, THREE_NUMBERED_ASKS, null);
 
         TurnStop held = stopWith(primary, ANSWER);
         stopWith(standby, ANSWER);
@@ -269,7 +269,7 @@ class SpeakFinishedRepliesTest {
     private UUID primaryNotListeningAsked(String message) {
         UUID primary = UUID.randomUUID();
         home.primaryHooks().sessionStarted(primary, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(primary, PromptId.UNNAMED, message, null);
+        home.primaryHooks().promptSubmitted(primary, null, PromptId.UNNAMED, message, null);
         return primary;
     }
 

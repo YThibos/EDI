@@ -116,7 +116,7 @@ class DispatchTaskTest {
 
     @Test
     void runsASmallEdiTaskOnSonnetAndALargeOneOnOpusAndSaysWhichRuleChoseEach() throws IOException {
-        home.storing(List.of(WorkerFixtures.sizedShip("fit-horn", "EDI", "EDI-9", TaskSize.S), WorkerFixtures.sizedShip("fit-bell", "EDI", "EDI-10", TaskSize.L),
+        home.storingWithTheirItemsRead(List.of(WorkerFixtures.sizedShip("fit-horn", "EDI", "EDI-9", TaskSize.S), WorkerFixtures.sizedShip("fit-bell", "EDI", "EDI-10", TaskSize.L),
                 WorkerFixtures.queuedShip("fit-gong", "EDI", "EDI-11")));
 
         DispatchOutcome small = dispatch("fit-horn", "implementation");
@@ -247,7 +247,7 @@ class DispatchTaskTest {
     void launchesTheWorkerOfAProjectOnTheClaudeLoginItsRegistryEntryNamesOnceThatLoginIsReady() throws IOException {
         Path secondLogin = directory.resolve("logins/second");
         home = WorkerFixtures.homeWithHarnessOnTheLogin(directory.resolve("on-a-login"), "second", secondLogin);
-        home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queuedShip("fit-mast", "EDI", "EDI-4")));
+        home.storingWithTheirItemsRead(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queuedShip("fit-mast", "EDI", "EDI-4")));
 
         dispatch("fit-lamp", "implementation");
         Launch onTheSecond = home.runtime().lastLaunch();

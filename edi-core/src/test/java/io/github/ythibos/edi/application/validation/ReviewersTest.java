@@ -30,6 +30,7 @@ import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.rule.Rule;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.validation.Finding;
@@ -123,6 +124,36 @@ class ReviewersTest {
                 .doesNotContain("### `docs/**`");
         assertThat(validation.review().state()).isEqualTo(StageState.RUNNING);
         assertThat(home.eventTypesOf(LAMP)).contains("ReviewerLaunched");
+    }
+
+    @Test
+    void showsTheReviewerTheAccountOfTheCriteriaToCheckAgainstTheChange() throws IOException {
+        home.forge().holdsTheIssueKeyed(WorkKey.parse("HRN-3"), "## Acceptance criteria\n\n1. The lamp lights.\n2. The switch dims it.\n3. The shade is brass.\n");
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
+        WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
+        Files.writeString(home.workersRoot().taskDirectory(LAMP).resolve("report.md"),
+                "## Acceptance criteria\n\n1. `LampTest.lights`\n2. Not met: the dimmer is out of stock\n");
+        validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+
+        home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
+
+        assertThat(briefOfTheReviewer()).contains("## The account of the acceptance criteria", "Check each line against the change",
+                "A criterion whose evidence does not show it is a finding with the action `fix` that names the criterion's number.",
+                "- Criterion 1: \"The lamp lights.\"\n  The delivery note: the worker's words: \"`LampTest.lights`\"\n",
+                "- Criterion 2: \"The switch dims it.\"\n  The delivery note: the worker's words: \"Not met: the dimmer is out of stock\"\n",
+                "- Criterion 3: \"The shade is brass.\"\n  The delivery note: no line yet\n");
+    }
+
+    @Test
+    void leavesTheAccountOutOfTheReviewOfAnItemWithoutNumberedCriteriaOrWhoseIssueCannotBeRead() throws IOException {
+        home.forge().answersNoIssues();
+        WorkerFixtures.harnessWith(home).queueingValidationsByHand();
+        WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
+        validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
+
+        home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
+
+        assertThat(briefOfTheReviewer()).contains("## The project's review rules").doesNotContain("The account of the acceptance criteria");
     }
 
     @Test
@@ -465,6 +496,10 @@ class ReviewersTest {
 
     private HookAnswer reviewerRuns(Reviewer reviewer, Path worktree, String command) {
         return home.guardToolCall().checkForReviewer(reviewer.validation(), new ToolCall("Bash", command, null, worktree));
+    }
+
+    private String briefOfTheReviewer() throws IOException {
+        return Files.readString(home.runtime().lastLaunch().taskDirectory().resolve("review.md"));
     }
 
     private String committed(TaskId task, String file, String content, String subject) throws IOException {
