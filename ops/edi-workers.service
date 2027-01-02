@@ -12,6 +12,13 @@ RuntimeDirectoryMode=0770
 ExecStart=/usr/bin/tmux -D -S /run/edi-workers/tmux.sock
 Restart=on-failure
 RestartSec=5
+InaccessiblePaths=-/run/WSL -/run/dbus -/usr/lib/wsl/drivers
+TemporaryFileSystem=/mnt:ro
+BindReadOnlyPaths=-/mnt/wsl/resolv.conf
+ProtectHome=tmpfs
+BindPaths=/home/edi-worker
+PrivateTmp=yes
+NoNewPrivileges=yes
 
 [Install]
 WantedBy=multi-user.target
