@@ -26,6 +26,12 @@
 @if (ask().step.check; as check) {
   <app-step-evidence [check]="check" [asksYourWord]="true" [zone]="zone()" [generated]="generated()" />
 }
+@if (ask().step.factUnreadable; as because) {
+  <div class="sr-ask__unreadable">I cannot read whether it is met: {{ because }}</div>
+}
+@if (waited(); as words) {
+  <div class="sr-ask__waited">{{ words }}</div>
+}
 <div class="sr-ask__offers" role="group" [attr.aria-label]="'Answer ' + ask().step.call">
   @for (offer of offers(); track offer.answer) {
     <button type="button" class="sr-btn-small" [class.sr-ask__do]="offer.answer === 'do-it'" [disabled]="sending()" (click)="answer(offer)">{{ offer.label }}</button>

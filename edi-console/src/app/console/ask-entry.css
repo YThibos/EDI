@@ -41,6 +41,21 @@
   overflow-wrap: anywhere;
 }
 
+.sr-ask__unreadable {
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  line-height: 1.45;
+  color: var(--amber);
+  overflow-wrap: anywhere;
+}
+
+.sr-ask__waited {
+  margin-top: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
+  color: var(--text-faint);
+}
+
 .sr-ask__offers {
   display: flex;
   flex-wrap: wrap;

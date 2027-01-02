@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
+import io.github.ythibos.edi.domain.delivery.FactReadings;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepsOfALanding;
@@ -17,6 +18,7 @@ import io.github.ythibos.edi.domain.delivery.WalkThroughRewrite;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent;
+import io.github.ythibos.edi.domain.event.DomainEvent.ChecksLeftToThePrimary;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StopReplaced;
 import io.github.ythibos.edi.domain.task.StageReached;
@@ -29,20 +31,28 @@ public class ListStepsOnceMerged {
     private final EventLog events;
     private final DeliveryNotesQuery notes;
     private final StepsAfterLanding steps;
+    private final JudgeStepsByTheirFacts facts;
 
-    public ListStepsOnceMerged(EventLog events, DeliveryNotesQuery notes, StepsAfterLanding steps) {
+    public ListStepsOnceMerged(EventLog events, DeliveryNotesQuery notes, StepsAfterLanding steps, JudgeStepsByTheirFacts facts) {
         this.events = events;
         this.notes = notes;
         this.steps = steps;
+        this.facts = facts;
     }
 
-    public void listStepsOf(TaskId task, MergeRequestAddress request, Actor actor, Instant at) {
+    public FactReadings factsNamedBy(TaskId task) {
+        return facts.readingsOf(notes.noteOf(task).stepsAfterLanding());
+    }
+
+    public void listStepsOf(TaskId task, MergeRequestAddress request, FactReadings readings, Actor actor, Instant at) {
         DeliveryNote note = notes.noteOf(task);
         Instant handOver = handOverOf(task, at);
         StepsAfterLandingListed listing = listingOf(note, task, request, handOver);
         List<DomainEvent> replacements = replacementsBy(listing, note, handOver);
         recordUnlessEmpty(listing, actor, at);
         replacements.forEach(replacement -> events.record(replacement, actor, at));
+        facts.judgeTheStepsOf(task, readings, at);
+        recordTheChecksLeftOf(task, actor, at);
     }
 
     private Instant handOverOf(TaskId task, Instant merged) {
@@ -101,6 +111,13 @@ public class ListStepsOnceMerged {
     private void recordUnlessEmpty(StepsAfterLandingListed listing, Actor actor, Instant at) {
         if (!listing.steps().isEmpty() || !listing.goodToKnow().isEmpty() || !listing.proven().isEmpty()) {
             events.record(listing, actor, at);
+        }
+    }
+
+    private void recordTheChecksLeftOf(TaskId task, Actor actor, Instant at) {
+        List<StepAfterLanding> checks = steps.openForThePrimaryOf(task);
+        if (!checks.isEmpty()) {
+            events.record(new ChecksLeftToThePrimary(task, checks), actor, at);
         }
     }
 }

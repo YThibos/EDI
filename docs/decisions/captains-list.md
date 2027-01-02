@@ -1,4 +1,4 @@
-# What needs the captain is one list of entries that leave it when they no longer wait, and the steps after a merge by his tick or by a check that shows its evidence
+# What needs the captain is one list of entries that leave it when they no longer wait, and the steps after a merge by his tick, or by a check or a fact that shows its evidence
 
 **Kind:** Design
 
@@ -49,6 +49,7 @@ What closes an ask follows from his last answer, and every other way is refused 
 | "Not now" | refused | closes it | taken | leaves it |
 
 So an act he allowed closes only with its evidence, and one "Do it" allows one try.
+A fact the ask names closes it in every row once it holds, with the fact as its evidence, since an act that is done needs no word any more, and never once he put it back, or the fact he did not take would close it again right after his new "Do it".
 The ask's own tick is the captain's on the page, which offers it once he said "I do it myself", or, in every row but "Do it", `edi tick` with his message cited that he did it himself, kept with the tick as for every step; a "do it" he says in the chat is pressed on the page.
 A ticket's quiet line for nothing open is not shown while an ask of that ticket is on the list, so the page never says both that nothing is his and that something is.
 A box that holds a stop shows, folded under its slices, what was proven before the merge, per slice and with nothing to tick, as the listing recorded it from the note at the merge.
@@ -74,6 +75,10 @@ A check that passed takes the step out of its box and its counts and folds it un
 A check that failed ticks nothing: the step stays open in its box with the failed check under it, until a later check passes or the captain ticks it.
 `edi step not-checked <step> --because` records `StepAfterLandingNotChecked` for a step the primary could not check, which stays the captain's with the reason under it.
 "Put it back on my list" sends `POST /api/calls/{call}/put-back`, the captain's alone, and records `StepAfterLandingPutBack`: the step is open again in its box with the check he did not take and its time under it, and every later check of it is refused, so only his own tick closes it, or for an ask a new "Do it".
+A `Word` or a `Check` may name one fact that shows it done, and the core reads that fact itself and ticks the step once it holds, with what shows it as the evidence (`StepFact`, [merge-following](merge-following.md)).
+Such a step folds under "Checked for you" as a checked one does, reads "I read it and it is met" with the fact's evidence and no command, and is put back the same way, after which no reading of its fact ticks it, whatever he answers to an ask next.
+A step on his list whose fact cannot be read, in its box or as an ask of its own, stays open and says why under its text, until the fact can be read again; for what is the primary's, a `Check` and an act he said do it to, the session-start digest says why ([primary-startup-context](primary-startup-context.md)).
+An open step on his list that no fact can judge, since it names none, its fact cannot be read or he put it back, says how long it has waited since its merge listed it, and a kept stop since the slice that first wrote it merged (`StepsOfALanding.waitsUnjudgedSince`).
 How each step stands is `StepStanding`, read from the step's recorded events, the last one deciding (`StepsOfALanding`), so no table holds it; a ticket whose steps were all checked for the captain has no box and no quiet line, and a slice also completes at its last check (`SliceCompletion`).
 An update of EDI is never an entry and never a step: one line above the lists says "An update is worth it: n changes wait" and unfolds to the titles of the merged changes of EDI that the installed build lacks (`UpdateWorth`, `UpdateWorthQuery`).
 `InstalledBuild` reads the commit `edi update` recorded in `state/installed-build`, and a merged change of EDI is lacking when its delivery's landed commit is not an ancestor of that commit in the clone `edi.checkout` names, which git answers in one call for every change not judged yet.
@@ -106,6 +111,7 @@ An entry that settles leaves at once, so the captain's tick only ever says that 
 - Ticking a step on a failed check, with the bug beside it - the step would leave the list although what it asks for does not hold.
 - Letting the primary check again a step the captain put back - the same evidence would take it off his list against his word.
 - The core running a step's command itself - a worker's text would run on the captain's machine unread.
+- The primary reading the list again at each session start, to find the steps already met - it rests on memory, and a step met in between still shows.
 - Asking for his word inside the delivery's box - the ask is hidden in a folded entry, and the box's tick would say he did an act he was asked to allow.
 - Letting one "Do it" cover a second try or a later act - the act he read about failed, so what he allows next is another act.
 - Closing an act he allowed in the chat with `edi tick` - the tick says that he did it, and the act would leave the list with no evidence and no way to put it back.
@@ -119,6 +125,7 @@ An entry that settles leaves at once, so the captain's tick only ever says that 
 - Bad: a merged request, an answer or a round the captain has not looked at yet is gone from the list, and only the Landed tab and the task panel hold it.
 - Good: the captain reads what was checked and how, and one press makes a step his again.
 - Bad: the primary's answer is its own words, so the evidence is as honest as the primary, and only the captain's reading of it catches a wrong one.
+- Good: a step that is already met leaves the list by itself, and one nothing can judge shows its age.
 - Bad: the section only grows, and so does what unfolding it reads, so it stays folded and the page document holds only its count.
 - Bad: a step put back in a round that ended shows in the box of its delivery, apart from the ticket's running round.
 - Bad: a ship that joins a key while an earlier ship on it is still open joins that ship's round, so a follow-up keyed before the last step of the round is ticked shows in the same box.
@@ -155,4 +162,6 @@ When the list grows long enough to need grouping or search, or another kind of e
 - 30/12/2026: a step says whom it needs and why, so a box groups and counts looks and asks for the captain's word, and a check is not on the list at all (EDI-458).
 - 31/12/2026: seven wordings of "run the update" stood among the 77 steps of 23 December, so an update is one line above the lists that says how many merged changes of EDI the installed build lacks and unfolds to their titles, has no tick and is in no count, a look at EDI itself waits until the installed build holds its change, and the session-start digest prints the same line (EDI-458).
 - 01/01/2027: a ticket of several slices asked the captain for the looks of each slice, 14 of them for one page, so a ticket has one walk-through that each slice rewrites, a stop left out without a reason is refused, it waits in a quiet line while a slice is at work unless he opens it with "Walk it now", and a badge names the act, as he chose on the board of EDI-458 (EDI-458).
+- 02/01/2027: two of three steps the captain handed over on 23 December had been done for days and still stood on the list, so a step may name one fact the core reads, one that is met is ticked with the fact as its evidence, one whose fact cannot be read says so, and one no fact can judge says how long it has waited, as he chose on the board of EDI-458 (EDI-458).
 - 02/01/2027: an act that needs the captain's word waited in a box with a tick, which says he did it and not that the primary may, so each ask is an entry labelled `your word` that says what, where and how to undo it and takes "Do it", "I do it myself" or "Not now", as he chose on the board of EDI-458 (EDI-458).
+- 02/01/2027: an ask may name a fact as well, so a fact that holds closes it whatever he answered, and never once he put it back, since the fact he did not take would close it again right after his new "Do it" (EDI-458).
