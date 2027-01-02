@@ -14,10 +14,10 @@ public sealed interface StepFact {
             + " tracker; `merged <the request's full URL>`, when a request of a registered project is merged into its base; or `setting <file> <key> = <value>`,"
             + " when " + ConfigurationFileName.NAMES + " in the `config` directory holds that value, the key written as in `walkThrough.mostStops`";
 
-    Pattern WRITTEN = Pattern.compile("(?<kind>installed|story|merged|setting)\\s+(?<subject>\\S.*)");
+    Pattern KIND_AND_SUBJECT = Pattern.compile("(?<kind>installed|story|merged|setting)\\s++(?<subject>\\S.*)");
 
     static Optional<StepFact> written(String words) {
-        Matcher fact = WRITTEN.matcher(words.strip());
+        Matcher fact = KIND_AND_SUBJECT.matcher(words.strip());
         return fact.matches() ? about(fact.group("kind"), fact.group("subject")) : Optional.empty();
     }
 
@@ -52,7 +52,7 @@ public sealed interface StepFact {
 
     record ConfiguredSetting(ConfigurationFileName file, String key, String value) implements StepFact {
 
-        private static final Pattern SETTING = Pattern.compile("(?<file>\\S+)\\s+(?<key>[\\w-]+(?:\\.[\\w-]+)*)\\s*=\\s*(?<value>\\S.*)");
+        private static final Pattern SETTING = Pattern.compile("(?<file>\\S++)\\s++(?<key>[\\w-]++(?:\\.[\\w-]++)*+)\\s*+=\\s*+(?<value>\\S.*)");
 
         private static Optional<StepFact> written(String words) {
             Matcher setting = SETTING.matcher(words);
