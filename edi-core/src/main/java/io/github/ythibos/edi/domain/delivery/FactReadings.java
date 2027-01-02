@@ -9,8 +9,6 @@ import java.util.function.Function;
 
 public record FactReadings(Map<String, FactReading> readings) {
 
-    public static final FactReadings NONE = new FactReadings(Map.of());
-
     public FactReadings {
         readings = Map.copyOf(readings);
     }
