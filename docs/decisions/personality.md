@@ -38,6 +38,7 @@ Each trait keeps at most 20 examples, the oldest of a full trait making room, a 
 The chain's fourth note (`CaptainsExampleNote`, `MessageNotePlace.EXAMPLE`) shows one of them as a register to match, never a line to repeat: on a message with a mood an example of that mood, otherwise one on every eighth message the captain types, taking the traits and their examples in turn by the count of the typed messages of the session, so nothing more is stored and the choice is deterministic.
 The chain belongs to the primary's hook alone: a worker's and a reviewer's prompt never reach it (`HookControllerTest`).
 The captain report, boards, decision cards, worker statuses and everything others read carry no personality, which `ArchitectureRulesTest` holds and a canary acceptance test under I-38 pins over every brief, pipeline intent, steer, status, board and decision card; notifications stay plain, and the console greeting keeps the address word.
+The mood reaches one thing outside the primary's own words, the face behind the terminal, and only as the expression that answers it: `AnswerToTheMood` turns the mood into an `Expression`, `ShowTheMessageRead` in `application.primary`, which the rule lets read the personality, hands that expression to the visor, and the visor knows neither the mood nor the message ([core-lifecycle](core-lifecycle.md)).
 The register is inspired by EDI of the Mass Effect games, by BioWare, whom the README and `edi-personality` credit without quoting a line of the games.
 
 ## Why
@@ -92,3 +93,4 @@ When the captain asks to collapse scales, a new preset ships, or the anchor near
 - 29/12/2026: the personality desk became the first part of the console's one settings panel, opened by the Settings latch, unchanged in what it does (EDI-466).
 - 30/12/2026: the reminder and the mood stay silent on a subagent's report, another session's message and Claude Code's continuation after a usage limit, which are not messages the captain typed (EDI-510).
 - 30/12/2026: the reminder and the mood stay silent on a prompt a scheduled task submits, or whose source the core cannot tell (EDI-526).
+- 02/01/2027: the mood of a typed message also chooses the expression of the face behind the terminal (EDI-562).

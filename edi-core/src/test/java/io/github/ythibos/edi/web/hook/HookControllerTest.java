@@ -22,6 +22,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import io.github.ythibos.edi.application.port.Speech;
+import io.github.ythibos.edi.application.visor.ShowTheVisor;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.project.ProjectName;
@@ -30,8 +31,10 @@ import io.github.ythibos.edi.domain.speech.SpeechChange;
 import io.github.ythibos.edi.domain.speech.SpeechState;
 import io.github.ythibos.edi.domain.speech.SpokenReply;
 import io.github.ythibos.edi.domain.validation.Reviewer;
+import io.github.ythibos.edi.domain.visor.Expression;
 import io.github.ythibos.edi.domain.worker.Worker;
 import io.github.ythibos.edi.testing.FixtureRepository;
+import io.github.ythibos.edi.testing.ObservedVisorFile;
 import io.github.ythibos.edi.testing.Patience;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
@@ -53,6 +56,8 @@ class HookControllerTest {
     private TestHome home;
     private RecordingNote note;
     private AnswerWitness speech;
+    private ObservedVisorFile shown;
+    private ShowTheVisor visor;
     private AfterTheAnswer afterTheAnswer;
     private HookController controller;
 
@@ -62,15 +67,18 @@ class HookControllerTest {
         WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         note = new RecordingNote();
         speech = new AnswerWitness();
+        shown = new ObservedVisorFile(home.home());
+        visor = home.showTheVisorWriting(shown);
         afterTheAnswer = new AfterTheAnswer();
         controller = new HookController(home.workerHooks(), home.reportReview(), home.primaryHooks(), home.guardToolCall(), new MessageNotes(List.of(note)),
                 null, home.sessionStartDigest(), PresenterFixtures.sessionStartDigestText(), home.undeliveredAnswers(), home.speakFinishedReplies(speech),
-                home.checkTheExchange(), afterTheAnswer, new JsonMapper());
+                home.showTheMessageReadOn(visor), home.checkTheExchange(), afterTheAnswer, new JsonMapper());
     }
 
     @AfterEach
     void endTheWorkAfterTheAnswers() {
         afterTheAnswer.close();
+        visor.close();
     }
 
     @Test
@@ -137,6 +145,17 @@ class HookControllerTest {
         answerAndFollow(new Caller.Primary(SESSION), "It is brass.");
 
         assertThat(speech.heardOnceThePrimarySpoke()).containsExactly(new Heard("It is brass.", true));
+    }
+
+    @Test
+    void showsOnTheVisorThatAMessageTheCaptainTypedIsRead() throws Exception {
+        home.withAPlaceholderForEveryExpression("");
+        MockHttpServletRequest prompt = new MockHttpServletRequest("POST", "/api/hooks/user-prompt-submit");
+
+        controller.hook("user-prompt-submit", new JsonMapper().readTree(WINKING_MESSAGE), new Caller.Primary(SESSION), null, null, null, prompt);
+        afterTheAnswer.afterCompletion(prompt, speech.answer, controller, null);
+
+        shown.await(Expression.READING);
     }
 
     private ResponseEntity<String> answerAndFollow(Caller caller, String reply) throws Exception {

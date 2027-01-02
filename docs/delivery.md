@@ -69,6 +69,7 @@ A request that targets another branch, such as a slice branch, is named with its
 
 ```sh
 edi task add --kind ship --project EDI --title "Fit the lamp" --key EDI-14 --delivery local-apply
+edi push                                            # a worker: have EDI check the branch and push it, when EDI asks
 edi deliver fit-the-lamp                            # open the draft from the pushed branch when the validation did not publish
 edi merged fit-the-lamp                             # the captain merged it: check the forge, refresh the clone, clean up
 edi merged https://github.com/owner/repo/pull/7     # the same, by the draft's address
@@ -79,7 +80,7 @@ edi cleanup fit-the-lamp                            # retire a landed task's cop
 edi task recount-costs --since 2026-11-02           # recount the pipeline's spend of the task costs counted since that day
 ```
 
-`edi deliver` opens the draft of a task whose validation did not publish ([delivery](decisions/delivery.md)).
+When a task's validation did not publish, its worker runs `edi push`, with which EDI checks the branch and pushes it under the bound account, and `edi deliver` then opens the draft ([delivery](decisions/delivery.md)).
 `edi task show` names a task's stage and the stages it reached, a ship's draft, its latest validation of record, its active time and, once cleaned up, what it cost.
 `edi task recount-costs` reads the pipeline's spend of each task cost counted since a day again and records every cost it changes ([cleanup](decisions/cleanup.md)).
 A cleanup that finds unlanded work lists every uncommitted path and unlanded commit and changes nothing.
@@ -98,4 +99,5 @@ An isolated copy's `pre-push` hook checks only the commits a push adds to both i
 A push from a project's isolated copy, and the check in the project's registered clone, may still name that project's own forge host and account and, for a project tracked on JIRA, the tracker's host and the name of its keys file ([publish-guard](decisions/publish-guard.md)); every other term of the machine-wide deny-list applies to every project.
 The deny-lists a project's registry entry names apply to that project alone and spare nothing, and one that is missing or holds no term refuses the check ([configuration](configuration.md#the-publish-deny-lists)).
 
-A request's title and description pass the same check when `edi deliver` or a validation's Publish stage posts or records them, when a done is accepted, and again whenever EDI sees the request's head or text change; they also never carry a line that attributes the work to a tool, in any project, and a text that fails wakes the task's worker and keeps the request from reading as ready for review until its worker reports done again on a rewritten text ([publish-guard](decisions/publish-guard.md)).
+A request's title and description pass the same check when `edi deliver` or a validation's Publish stage posts or records them, when a done is accepted, and again whenever EDI sees the request's head or text change; they also never carry a line that attributes the work to a tool, in any project, and a text that fails wakes the task's worker and keeps the request from reading as ready for review until its worker reports done again on a text that passes ([publish-guard](decisions/publish-guard.md)).
+The worker rewrites its delivery note and validates again; a refused place in the title or an acceptance criterion, which the task holds, it raises with `edi status needs-decision`.

@@ -10,7 +10,7 @@ import java.nio.file.StandardCopyOption;
 import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.EdiHome;
-import io.github.ythibos.edi.domain.visor.Visor;
+import io.github.ythibos.edi.domain.visor.Face;
 
 @Component
 public class VisorFile {
@@ -21,8 +21,8 @@ public class VisorFile {
         this.file = home.visorState();
     }
 
-    public void show(Visor visor) {
-        String wanted = visor.word() + "\n";
+    public void show(Face face) {
+        String wanted = face.word() + "\n";
         try {
             if (!holds(wanted)) {
                 replaceWith(wanted);

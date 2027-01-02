@@ -59,7 +59,7 @@ class SessionOpenInTwoCopiesTest {
         afterTheAnswer = new AfterTheAnswer();
         controller = new HookController(home.workerHooks(), home.reportReview(), home.primaryHooks(), home.guardToolCall(), new MessageNotes(List.of()),
                 home.openTheSitrepAtSessionStart(null), home.sessionStartDigest(), PresenterFixtures.sessionStartDigestText(), home.undeliveredAnswers(),
-                home.speakFinishedReplies(new RecordingSpeech(TestHome.START)), home.checkTheExchange(), afterTheAnswer, json);
+                home.speakFinishedReplies(new RecordingSpeech(TestHome.START)), home.showTheMessageReadOn(home.showTheVisor()), home.checkTheExchange(), afterTheAnswer, json);
         older = claude();
         newer = claude();
         started(SESSION, older);

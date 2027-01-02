@@ -59,8 +59,8 @@ public record Finding(
     }
 
     public static Finding ofFailingChecks(MergeRequestAddress request, String head) {
-        return raised(FindingSeverity.ERROR, null, null, "The checks of " + request + " fail at " + head + ": read them on the forge, fix them with a"
-                + " commit on top, never by rewriting history, and validate again.", FindingAction.FIX);
+        return raised(FindingSeverity.ERROR, null, null, "The checks of " + request + " fail at " + head + ": read their failed log with edi forge"
+                + " failed-log, fix them with a commit on top, never by rewriting history, and validate again.", FindingAction.FIX);
     }
 
     public static Finding ofAConflictWithTheTarget(MergeRequestAddress request, String targetRef, String targetCommit) {
@@ -80,7 +80,7 @@ public record Finding(
 
     public static Finding ofAWaitThatRanOut(StageName stage, Duration longestWait, String awaited) {
         return raised(FindingSeverity.ERROR, null, null, stage.word() + " waited longer than " + longestWait.toMinutes() + " minutes for " + awaited
-                + ": see on the forge what holds it, settle that, and validate again.", FindingAction.FIX);
+                + ": see with edi forge request what holds it, settle that, and validate again.", FindingAction.FIX);
     }
 
     public static Finding ofARequestPutBackToDraft(MergeRequestAddress request) {

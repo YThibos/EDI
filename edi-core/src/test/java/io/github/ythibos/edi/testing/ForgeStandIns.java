@@ -17,12 +17,25 @@ public final class ForgeStandIns {
             if [ "$1 $2" = "pr create" ] || [ "$1 $2" = "pr edit" ]; then
                 cat > "$place/body.txt"
             fi
+            if [ "$1 $2" = "pr create" ] && [ -f "$place/answers/once-opened" ]; then
+                mv "$place/answers/once-opened" "$place/answers/pr-list"
+            fi
+            if [ -f "$place/refused-call" ]; then
+                case "$*" in
+                    *"$(cat "$place/refused-call")"*) cat "$place/refusal" >&2; exit 1 ;;
+                esac
+            fi
             failure="$place/failures/$1-$2"
             if [ -f "$failure" ]; then
                 cat "$failure" >&2
                 exit 1
             fi
             answer="$place/answers/$1-$2"
+            for endpoint; do :; done
+            at="$place/answers/$1-at-$(printf '%%s' "$endpoint" | tr '/?&=%%' '-')"
+            if [ -f "$at" ]; then
+                answer="$at"
+            fi
             if [ -f "$answer" ]; then
                 cat "$answer"
             fi
@@ -46,6 +59,20 @@ public final class ForgeStandIns {
     public ForgeStandIns answering(String command, String answer) throws IOException {
         Files.writeString(place.resolve("answers").resolve(command), answer);
         return this;
+    }
+
+    public ForgeStandIns answeringTheApiAt(String endpoint, String answer) throws IOException {
+        return answering("api-at-" + endpoint.replaceAll("[/?&=%]", "-"), answer);
+    }
+
+    public ForgeStandIns refusing(String wordsOfTheCall, String refusal) throws IOException {
+        Files.writeString(place.resolve("refused-call"), wordsOfTheCall);
+        Files.writeString(place.resolve("refusal"), refusal);
+        return this;
+    }
+
+    public ForgeStandIns listingOnceOpened(String request) throws IOException {
+        return answering("pr-list", "[]").answering("once-opened", "[" + request + "]");
     }
 
     public ForgeStandIns failing(String command, String error) throws IOException {

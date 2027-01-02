@@ -139,6 +139,7 @@ class ValidationsTest {
         String stackedOnHead = FixtureRepository.at(directory.resolve("upstream/harness")).branch("feature/HRN-2")
                 .write("hull.txt", "oak\n").commit("HRN-2 Lay the hull").head();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
+        home.fetchesTheOriginOf("harness");
         FixtureRepository.at(copyOf(LAMP)).run("fetch", "--quiet", "origin");
         FixtureRepository.at(copyOf(LAMP)).run("merge", "--quiet", "--no-ff", "-m", "HRN-3 Merge the hull", "origin/feature/HRN-2");
         String head = committed(LAMP, "lamp.txt", "HRN-3 Fit the lamp");

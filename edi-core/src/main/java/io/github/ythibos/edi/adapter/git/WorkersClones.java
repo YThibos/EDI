@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.adapter.home.FileTrees;
 import io.github.ythibos.edi.adapter.process.ProgramRun;
+import io.github.ythibos.edi.domain.delivery.RemoteAddress;
 
 @Component
 public class WorkersClones {
@@ -25,10 +26,15 @@ public class WorkersClones {
     private static final String ORIGIN_BRANCHES = "refs/remotes/origin/";
     private static final String ORIGIN_HEAD = ORIGIN_BRANCHES + "HEAD";
     private static final String ALTERNATES = "objects/info/alternates";
+    private static final String EVERY_CREDENTIAL_HELPER = "credential.helper";
     private static final String NUL = "\0";
     private static final String KEY_AND_VALUE = "\n";
     private static final List<String> SETTINGS_OF_ONE_REPOSITORY = List.of("core.repositoryformatversion", "core.bare", "core.worktree", "core.hookspath",
             "core.filemode", "core.logallrefupdates", "extensions.", "remote.", "branch.", "submodule.", "include.", "includeif.");
+
+    private static final List<String> LOGIN_SETTINGS = List.of("core.askpass", "core.sshcommand");
+    private static final List<String> HTTP_LOGINS = List.of(".extraheader", ".cookiefile", ".sslcert", ".sslkey");
+    private static final List<String> SECRET_NAMES = List.of("token", "password");
 
     private final Git git;
 
@@ -50,6 +56,18 @@ public class WorkersClones {
             git.git(unfinished, "symbolic-ref", "HEAD", BRANCHES + copy.branch());
             git.git(unfinished, "read-tree", "HEAD");
         });
+    }
+
+    public void readTheForgeThroughTheCore(Path objects, WorkersCopy copy, String publishedAt) {
+        git.setIn(copy.configuration(), "remote.origin.url", objects.toString());
+        git.setIn(copy.configuration(), "remote.origin.pushurl", RemoteAddress.withoutLogin(publishedAt));
+        forgetEveryLoginIn(copy.configuration());
+    }
+
+    public void bringUpToDate(Path objects, Path clone) {
+        if (Files.isDirectory(objects)) {
+            fill(objects, clone);
+        }
     }
 
     public boolean borrowsFrom(Path objects, Path copy) {
@@ -81,7 +99,6 @@ public class WorkersClones {
     private void startedFrom(Path objects, WorkersCopy copy, Path unfinished, String startPoint) {
         fill(objects, copy.projectClone());
         git.git(objects, "clone", "--quiet", "--no-checkout", "--shared", objects.toString(), unfinished.toString());
-        pointAtTheForge(copy.projectClone(), unfinished);
         carryTheSettings(copy.projectClone(), unfinished);
         if (!git.hasRef(unfinished, startPoint)) {
             git.git(unfinished, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", copy.projectClone().toString(), startPoint);
@@ -118,20 +135,24 @@ public class WorkersClones {
         }
     }
 
-    private void pointAtTheForge(Path clone, Path unfinished) {
-        settingsOf(clone).filter(setting -> setting.key().equals("remote.origin.url") || setting.key().equals("remote.origin.pushurl"))
-                .forEach(setting -> git.git(unfinished, "config", setting.key(), setting.value()));
-    }
-
     private void carryTheSettings(Path clone, Path unfinished) {
         Path configuration = unfinished.resolve(".git").resolve("config");
-        settingsOf(clone).filter(Setting::concernsMoreThanOneRepository)
+        settingsOf(clone).filter(Setting::concernsMoreThanOneRepository).filter(setting -> !setting.opensTheForge())
                 .forEach(setting -> git.addSetting(configuration, setting.key(), setting.value()));
     }
 
     private Stream<Setting> settingsOf(Path clone) {
-        return Stream.of(git.git(clone, "config", "--local", "--includes", "--null", "--list").split(NUL)).filter(entry -> !entry.isEmpty())
-                .map(Setting::read);
+        return settingsListedIn(git.git(clone, "config", "--local", "--includes", "--null", "--list"));
+    }
+
+    private void forgetEveryLoginIn(Path configuration) {
+        settingsListedIn(git.settingsListedIn(configuration)).filter(Setting::opensTheForge).map(Setting::key).distinct()
+                .forEach(key -> git.unsetIn(configuration, key));
+        git.setIn(configuration, EVERY_CREDENTIAL_HELPER, "");
+    }
+
+    private static Stream<Setting> settingsListedIn(String listing) {
+        return Stream.of(listing.split(NUL)).filter(entry -> !entry.isEmpty()).map(Setting::read);
     }
 
     private record Setting(String key, String value) {
@@ -142,8 +163,17 @@ public class WorkersClones {
         }
 
         boolean concernsMoreThanOneRepository() {
-            String name = key.toLowerCase(Locale.ROOT);
-            return SETTINGS_OF_ONE_REPOSITORY.stream().noneMatch(name::startsWith);
+            return SETTINGS_OF_ONE_REPOSITORY.stream().noneMatch(name()::startsWith);
+        }
+
+        boolean opensTheForge() {
+            return name().startsWith("credential.") || LOGIN_SETTINGS.contains(name()) || name().startsWith("http.") && HTTP_LOGINS.stream().anyMatch(name()::endsWith)
+                    || name().startsWith("url.") && name().contains("@") || RemoteAddress.carriesALogin(key) || RemoteAddress.carriesALogin(value)
+                    || SECRET_NAMES.stream().anyMatch(name()::endsWith);
+        }
+
+        private String name() {
+            return key.toLowerCase(Locale.ROOT);
         }
     }
 }

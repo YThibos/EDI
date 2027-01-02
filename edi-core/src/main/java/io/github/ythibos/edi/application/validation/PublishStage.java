@@ -15,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.adapter.git.Git;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
+import io.github.ythibos.edi.application.delivery.BaseOnTheForge;
 import io.github.ythibos.edi.application.delivery.DeliveryRecords;
 import io.github.ythibos.edi.application.delivery.Forges;
 import io.github.ythibos.edi.application.port.Forge;
@@ -52,6 +53,7 @@ public class PublishStage {
     private final ValidationStore validations;
     private final WorkerContext context;
     private final Git git;
+    private final BaseOnTheForge baseOnTheForge;
     private final PublishCheck publishCheck;
     private final Forges forges;
     private final DeliveryRecords records;
@@ -59,11 +61,12 @@ public class PublishStage {
     private final PinnedWorktrees worktrees;
     private final TransactionTemplate transaction;
 
-    public PublishStage(ValidationStore validations, WorkerContext context, Git git, PublishCheck publishCheck, Forges forges, DeliveryRecords records,
-            FinishedStages finishedStages, PinnedWorktrees worktrees, TransactionTemplate transaction) {
+    public PublishStage(ValidationStore validations, WorkerContext context, Git git, BaseOnTheForge baseOnTheForge, PublishCheck publishCheck,
+            Forges forges, DeliveryRecords records, FinishedStages finishedStages, PinnedWorktrees worktrees, TransactionTemplate transaction) {
         this.validations = validations;
         this.context = context;
         this.git = git;
+        this.baseOnTheForge = baseOnTheForge;
         this.publishCheck = publishCheck;
         this.forges = forges;
         this.records = records;
@@ -113,7 +116,8 @@ public class PublishStage {
         publishCheck.requireACleanText(clone, text);
         DraftProposal proposal = new DraftProposal(workplace.dispatch().branch(), validation.target(), text.title(), text.description(),
                 composed.releaseLabel());
-        publishCheck.requireACleanPush(clone, new RevisionRange(validation.outgoing()), git.pushUrlOf(clone, ORIGIN), validation.head());
+        String base = baseOnTheForge.fetchedFor(workplace.project(), validation.target());
+        publishCheck.requireACleanPush(clone, new RevisionRange(base + ".." + validation.head()), git.pushUrlOf(clone, ORIGIN), validation.head());
         requireTheBoundAccountOf(workplace);
         Optional<OpenRequest> open = records.openRequestFrom(workplace).map(request -> asAPersonLeftIt(workplace, request, text));
         open.ifPresent(request -> publishCheck.requireACleanText(clone, request.text()));

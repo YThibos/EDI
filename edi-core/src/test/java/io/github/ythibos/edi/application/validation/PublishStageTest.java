@@ -186,6 +186,27 @@ class PublishStageTest {
     }
 
     @Test
+    void validatesAPassedHeadAgainToReplaceADescriptionThePublishCheckRefuses() throws IOException {
+        String head = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
+        Validation passed = validatedAndReviewed();
+        home.forge().pushed(BRANCH, head);
+        home.publishStage().publishTheValidatedHeads();
+        MergeRequestAddress request = home.deliveries().of(LAMP).orElseThrow().address();
+        readyForReview(request);
+        assertThat(home.validations().get(passed.id()).outcome()).isEqualTo(ValidationOutcome.PASSED);
+        assertThat(home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id())).id()).isEqualTo(passed.id());
+        home.forge().describes(request, new RequestText("HRN-3 Work on fit-lamp", "Ran it from /home/jdoe/projects/harness."));
+
+        Validation again = home.startValidation().validateTheCopyOf(LAMP, Actor.worker(worker.id()));
+        home.verifyTheQueuedValidations();
+        home.publishStage().publishTheValidatedHeads();
+
+        assertThat(again.id()).isNotEqualTo(passed.id());
+        assertThat(again.head()).isEqualTo(head);
+        assertThat(home.forge().textOf(registeredForge(), request).description()).startsWith("## Verification").doesNotContain("jdoe");
+    }
+
+    @Test
     void refusesADescriptionThatCarriesAnAttributionLineNamingTheLineAndPublishesNothing() throws IOException {
         committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         Files.writeString(Files.createDirectories(home.workersRoot().taskDirectory(LAMP)).resolve("report.md"),
@@ -280,6 +301,25 @@ class PublishStageTest {
         assertThat(home.forge().openedDrafts()).isEmpty();
         assertThat(home.forge().updatedTexts()).isEmpty();
         assertThat(home.forge().textOf(registeredForge(), open.address())).isEqualTo(posted);
+    }
+
+    @Test
+    void publishesNothingOfABaseThatIsGoneFromTheForgeUnjudged() throws IOException {
+        FixtureRepository upstream = FixtureRepository.at(directory.resolve("upstream/harness"));
+        upstream.branch("feature/HRN-5").write("hull.txt", "oak from acme-corp.example\n").commit("HRN-5 Lay the hull").run("checkout", "--quiet", "main");
+        Worker stacked = WorkerFixtures.dispatched(home, Task.queued(new TaskId("ring-bell"), new Intake(TaskKind.SHIP, "Ring the bell", List.of(HARNESS),
+                WorkKey.parse("HRN-6"), new BaseBranch("feature/HRN-5"), List.of(), null, null), "Ring it.", TestHome.START));
+        FixtureRepository.at(home.workersRoot().copyOf(HARNESS, stacked.id().task())).write("bell.txt", "bronze\n").commit("HRN-6 Ring the bell");
+        Validation validation = home.startValidation().validateTheCopyOf(stacked.id().task(), Actor.worker(stacked.id()));
+        home.verifyTheQueuedValidations();
+        reviewedWithoutFindings();
+        home.writing("config/publish-denylist", "acme-corp.example\n");
+        upstream.run("branch", "-D", "feature/HRN-5");
+
+        home.publishStage().publishTheValidatedHeads();
+
+        assertThat(home.validations().get(validation.id()).publish().state()).isEqualTo(StageState.FAILED);
+        assertThat(upstreamBranches()).containsExactly("main");
     }
 
     @Test
