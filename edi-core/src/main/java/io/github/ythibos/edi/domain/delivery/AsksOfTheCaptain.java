@@ -14,7 +14,7 @@ public record AsksOfTheCaptain(DeliveryNote note, WalkThroughLimit limit) {
         nothingProven().ifPresent(gaps::add);
         walkThroughTooLong().ifPresent(gaps::add);
         tooManyWords().ifPresent(gaps::add);
-        gaps.addAll(wordsNotAskedInFull());
+        wordsNotAskedInFull().ifPresent(gaps::add);
         return gaps;
     }
 
@@ -46,13 +46,20 @@ public record AsksOfTheCaptain(DeliveryNote note, WalkThroughLimit limit) {
                 + " \"Word (server): Make the folder for the tide files on the test server and name it in the application's settings.\"");
     }
 
-    private List<String> wordsNotAskedInFull() {
+    private Optional<String> wordsNotAskedInFull() {
         List<WrittenStep> steps = note.stepsAfterLanding();
-        return IntStream.range(0, steps.size())
+        List<String> leftOut = IntStream.range(0, steps.size())
                 .filter(index -> steps.get(index).kind().asksForTheCaptainsWord())
-                .mapToObj(index -> new AskedAct(steps.get(index)).gap(index + 1))
-                .flatMap(Optional::stream)
+                .filter(index -> !new AskedAct(steps.get(index)).unsaid().isEmpty())
+                .mapToObj(index -> "step " + (index + 1) + " leaves out " + inWords(new AskedAct(steps.get(index)).unsaid()))
                 .toList();
+        return leftOut.isEmpty() ? Optional.empty() : Optional.of("the captain reads where an act happens and how to undo it before he gives his word, and "
+                + String.join(", ", leftOut) + ", so write under each, indented, `- " + AskedAct.WHERE + " <the place the act changes>` and `- " + AskedAct.UNDO
+                + " <how to take it back>`, or `- " + AskedAct.UNDO + " <why nothing takes it back>`");
+    }
+
+    private static String inWords(List<String> openers) {
+        return String.join(" and ", openers.stream().map(CodeSpans::around).toList());
     }
 
     private int looks() {

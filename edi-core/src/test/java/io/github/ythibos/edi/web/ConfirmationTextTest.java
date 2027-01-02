@@ -27,6 +27,7 @@ import io.github.ythibos.edi.application.worker.SteerWorker;
 import io.github.ythibos.edi.application.worker.StopWorker.StoppedWorker;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.delivery.AnswerToAnAsk;
 import io.github.ythibos.edi.domain.delivery.Delivery;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
@@ -323,6 +324,30 @@ class ConfirmationTextTest {
         assertThat(text.text(new Confirmation.StepPutBack(step))).isEqualTo("step:lantern:1 is back on the captain's list, and only his own tick closes it.\n");
     }
 
+    @Test
+    void saysWhatTheCaptainsAnswerToAnAskLeavesToDo() {
+        CallKey.OfAStep ask = new CallKey.OfAStep(LANTERN, 1);
+
+        assertThat(text.text(new Confirmation.AskAnswered(ask, AnswerToAnAsk.DO_IT))).isEqualTo(
+                "Recorded the captain's word on step:lantern:1, for that one act; you do it and tick it with its evidence.\n");
+        assertThat(text.text(new Confirmation.AskAnswered(ask, AnswerToAnAsk.MYSELF))).isEqualTo(
+                "step:lantern:1 is the captain's own to do, and stays on his list until he ticks it.\n");
+        assertThat(text.text(new Confirmation.AskAnswered(ask, AnswerToAnAsk.NOT_NOW))).isEqualTo(
+                "step:lantern:1 waits as a quiet line on the sitrep page until the captain answers it again.\n");
+    }
+
+    @Test
+    void namesTheAsksOfAMergeApartFromWhatTheCaptainDoes() {
+        List<StepAfterLanding> steps = List.of(new StepAfterLanding(LANTERN, 1, new WrittenStep(StepKind.WORD, "server", "Restart the gateway.", List.of())));
+        MergedWork work = new MergedWork(LANTERN, null, new CleanUp(true, null, false), Optional.empty(), steps, List.of(), Optional.empty());
+
+        assertThat(text.text(new Confirmation.MergedWorkFollowedUp(work))).isEqualTo("""
+                The captain merged lantern locally; lantern is cleaned up and done.
+                Asks for the captain's word, each an entry of its own on the sitrep page; do one only once he says do it, which wakes you:
+                  step:lantern:1  Word (server): Restart the gateway.
+                """);
+    }
+
     private static StepCheck checkOfTheLantern(String verdict) {
         return StepCheck.reported("lantern --test", "the flame burns", verdict, PresenterFixtures.AT);
     }
@@ -340,7 +365,7 @@ class ConfirmationTextTest {
                 The captain merged lantern locally; lantern is cleaned up and done.
                 The captain's to do after the merge, until he says he did each one; close one with edi tick <call> and his cited message, and check yourself, with edi step checked <call>, each one a command can answer:
                   step:lantern:1  Run the simulator script.
-                Its ticket HRN-3 holds 2 steps open in all; close every one with edi tick ticket:HRN-3 and his cited message.
+                Its ticket HRN-3 holds 2 steps open in its entry; close every one with edi tick ticket:HRN-3 and his cited message.
                 """);
     }
 
@@ -366,7 +391,7 @@ class ConfirmationTextTest {
         assertThat(text.text(new Confirmation.MergedWorkFollowedUp(new MergedWork(LANTERN, null, new CleanUp(true, null, false), Optional.empty(), List.of(),
                 List.of(), Optional.of(ticket))))).isEqualTo("""
                 The captain merged lantern locally; lantern is cleaned up and done.
-                Its ticket HRN-3 holds 1 step open in all; close every one with edi tick ticket:HRN-3 and his cited message.
+                Its ticket HRN-3 holds 1 step open in its entry; close every one with edi tick ticket:HRN-3 and his cited message.
                 """);
     }
 

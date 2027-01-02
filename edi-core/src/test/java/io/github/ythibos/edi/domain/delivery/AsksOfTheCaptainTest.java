@@ -58,11 +58,11 @@ class AsksOfTheCaptainTest {
     void refusesAnAskThatDoesNotSayWhereItActsAndHowToUndoItNamingWhatItLeavesOut() {
         String ask = "## After the merge\n\n1. Look (looks): See the lamp light up at the quay.\n2. Word (server): Restart the gateway on the test server.\n";
 
-        assertThat(gapsOf(ask + PROVEN, THREE)).containsExactly("step 2 after the merge asks for the captain's word and leaves out `Where:` and `Undo:`, so write"
-                + " under it, indented, `- Where: <the place the act changes>` and `- Undo: <how to take it back>`, or `- Undo: <why nothing takes it back>`, since he"
-                + " reads both before he says do it");
+        assertThat(gapsOf(ask + PROVEN, THREE)).containsExactly("the captain reads where an act happens and how to undo it before he gives his word, and"
+                + " step 2 leaves out `Where:` and `Undo:`, so write under each, indented, `- Where: <the place the act changes>` and `- Undo: <how to take it back>`,"
+                + " or `- Undo: <why nothing takes it back>`");
         assertThat(gapsOf(ask + "   - where: the test server\n   - Undo:\n" + PROVEN, THREE)).singleElement().asString()
-                .startsWith("step 2 after the merge asks for the captain's word and leaves out `Undo:`, so write under it");
+                .contains("and step 2 leaves out `Undo:`, so write under each");
     }
 
     private static List<String> gapsOf(String note, WalkThroughLimit limit) {

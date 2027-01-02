@@ -80,7 +80,7 @@ public class CheckSteps {
 
     private Optional<String> whyItIsTheCaptainsAlone(CallKey.OfAStep step) {
         return switch (stepsAfterLanding.standingOf(step)) {
-            case PutBack _ -> Optional.of("The captain put " + step + " back on his list after your check, so only his own tick closes it.");
+            case PutBack _ -> Optional.of("The captain put " + step + " back on his list after your check, so leave it until he ticks it, or says do it to an ask for his word.");
             case TheCaptainsToDo _ -> Optional.of("The captain does " + step + " himself, so only his own tick closes it.");
             case PutOff _ -> Optional.of("The captain said not now to " + step + ", so leave it until he says do it.");
             case Waiting _, FailedItsCheck _, NotChecked _, WordGiven _, TickedByTheCaptain _, TickedOnACheck _, Replaced _ -> Optional.empty();

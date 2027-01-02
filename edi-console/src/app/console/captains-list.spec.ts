@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { CaptainsList } from './captains-list';
 import { entriesOf } from './captains-list-entries';
-import { DecisionCard, MergedDelivery, Sitrep, StepPiece, TaskLinks } from './sitrep';
+import { Ask, DecisionCard, MergedDelivery, Sitrep, StepPiece, TaskLinks } from './sitrep';
 import { quietTicket, ticketOfSevenSlicesInTwoProjects, walkThroughWaitingOn } from './merged-deliveries.fixture';
 import { sitrepFixture } from './sitrep.fixture';
 
@@ -73,6 +73,27 @@ const REVIEW_WITHOUT_STEPS = {
   url: 'https://github.com/example-owner/harness/pull/14',
   afterLanding: { steps: [], landingOrder: null },
   stoppedOnAnErrorAt: null,
+};
+
+const ASK: Ask = {
+  title: 'Keep the tide files',
+  projects: ['harbour'],
+  step: {
+    call: 'step:tide-files:2',
+    task: 'tide-files',
+    number: 2,
+    kind: 'word',
+    reason: 'server',
+    text: 'Make the folder for the tide files.',
+    pieces: [prose('Make the folder for the tide files.')],
+    checklist: ['keep it empty'],
+    done: false,
+    check: null,
+  },
+  where: [prose('the data disk of the test server')],
+  undo: [prose('remove the folder')],
+  answer: null,
+  notes: ['The old files stay.'],
 };
 
 describe('CaptainsList', () => {
@@ -271,21 +292,20 @@ describe('CaptainsList', () => {
     expect(settled).toBe(1);
   });
 
-  it('groups what to look at before what needs a word, each step with its reason in front of it', async () => {
+  it('groups what to look at before the checks, each step with its reason in front of it', async () => {
     const ticket = ticketOfSevenSlicesInTwoProjects();
-    const [first, second, third] = ticket.steps;
+    const [first, second] = ticket.steps;
     const steps = [
       { ...first, kind: 'look' as const, reason: 'signed in' },
-      { ...second, kind: 'word' as const, reason: 'server' },
-      { ...third, kind: 'check' as const },
+      { ...second, kind: 'check' as const },
     ];
     const list = await listed(sitrepFixture({ decisions: [], tickets: [{ ...ticket, steps }] }));
 
     await toggle(list, 'ticket:HRB-36');
 
-    expect(texts(list, '.sr-entry__body .sr-entry__k')).toEqual(['To look at', 'Your word', 'Checks']);
-    expect(texts(list, '.sr-box__kind')).toEqual(['look (signed in)', 'your word (server)', 'check']);
-    expect(texts(list, '.sr-entry__sub')[0]).toContain('1 thing to look at · 1 ask for your word · 1 check · 7 slices merged · 0 of 3 done');
+    expect(texts(list, '.sr-entry__body .sr-entry__k')).toEqual(['To look at', 'Checks']);
+    expect(texts(list, '.sr-box__kind')).toEqual(['look (signed in)', 'check']);
+    expect(texts(list, '.sr-entry__sub')[0]).toContain('1 thing to look at · 1 check · 7 slices merged · 0 of 2 done');
   });
 
   it('shows a step listed before kinds existed after the to-dos, under its slice\'s name', async () => {
@@ -354,9 +374,9 @@ describe('CaptainsList', () => {
     expect(list.querySelectorAll('.sr-marks__mark--done')).toHaveLength(5);
   });
 
-  it('shows what needs his word of a ticket at work as its own entry beside the quiet walk-through, each opening alone', async () => {
+  it('shows the to-dos of a ticket at work as their own entry beside the quiet walk-through, each opening alone', async () => {
     const ticket = ticketOfSevenSlicesInTwoProjects();
-    const asks = { ...ticket, steps: ticket.steps.filter((step) => step.kind === 'do').map((step) => ({ ...step, kind: 'word' as const, reason: 'server' })) };
+    const asks = { ...ticket, steps: ticket.steps.filter((step) => step.kind === 'do') };
     const list = await listed(sitrepFixture({ decisions: [], tickets: [asks], quietTickets: [walkThroughWaitingOn(ticket)] }));
 
     expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['your word', 'walk-through']);
@@ -412,6 +432,87 @@ describe('CaptainsList', () => {
     expect(texts(list, '.sr-entry__sub')).toEqual(['2 tests · 1 to-do · 0 of 3 done · harness']);
   });
 
+  it('asks for his word in an entry of its own, after the boxes and before the quiet lines, that says what, where and how to undo it', async () => {
+    const ticket = ticketOfSevenSlicesInTwoProjects();
+    const list = await listed(sitrepFixture({ decisions: [], tickets: [ticket], asks: [ASK], quietTickets: [{ ...quietTicket(ticket), call: 'ticket:HRB-37' }] }));
+    const entry = list.querySelectorAll<HTMLElement>('.sr-entry')[1];
+
+    expect(texts(list, '.sr-entry__line > .sr-badge')).toEqual(['walk-through', 'your word', 'waits on slices']);
+    expect(text(entry, '.sr-entry__title')).toBe('Make the folder for the tide files.');
+    expect(texts(entry, '.sr-entry__sub')).toEqual(['server · after the merge of Keep the tide files · harbour']);
+    expect(texts(entry, '.sr-ask__k')).toEqual(['where', 'undo']);
+    expect(texts(entry, '.sr-ask__v')).toEqual(['the data disk of the test server', 'remove the folder']);
+    expect(texts(entry, '.sr-ask__checklist li')).toEqual(['keep it empty']);
+    expect(texts(entry, '.sr-ask__offers button')).toEqual(['Do it', 'I do it myself', 'Not now']);
+    expect(texts(entry, '.sr-ask__notes li')).toEqual(['The old files stay.']);
+    expect(entry.querySelector('.sr-entry__tick')).toBeNull();
+    expect(entry.querySelector('button.sr-entry__toggle')).toBeNull();
+  });
+
+  it.each([
+    ['Do it', 'do-it'],
+    ['I do it myself', 'myself'],
+    ['Not now', 'not-now'],
+  ])('records "%s" as his answer to that one ask', async (label, answer) => {
+    const list = await listed(sitrepFixture({ decisions: [], asks: [ASK] }));
+
+    await offer(list, label);
+    expect(Array.from(list.querySelectorAll<HTMLButtonElement>('.sr-ask__offers button')).every((button) => button.disabled)).toBe(true);
+    const request = http.expectOne('/api/calls/step%3Atide-files%3A2/answer');
+    expect(request.request.body).toEqual({ answer });
+    request.flush('Recorded.\n');
+
+    expect(settled).toBe(1);
+  });
+
+  it('keeps an act he does himself on the list with a tick and the other two answers', async () => {
+    const list = await listed(sitrepFixture({ decisions: [], asks: [{ ...ASK, answer: 'myself' }] }));
+
+    expect(text(list, '.sr-entry__stops')).toBe('you do it yourself, so tick it once it is done');
+    expect(texts(list, '.sr-ask__offers button')).toEqual(['Do it', 'Not now']);
+
+    list.querySelector<HTMLInputElement>('.sr-entry__tick')!.click();
+    await fixture.whenStable();
+    http.expectOne('/api/calls/step%3Atide-files%3A2/tick').flush("Ticked step:tide-files:2 off the captain's list.\n");
+
+    expect(settled).toBe(1);
+  });
+
+  it('keeps an ask he said not now to as a quiet line under a heading of its own, with the other two answers', async () => {
+    const quiet = quietTicket(ticketOfSevenSlicesInTwoProjects());
+    const list = await listed(sitrepFixture({ decisions: [], quietTickets: [quiet], asksPutOff: [{ ...ASK, answer: 'not-now' }] }));
+    const entry = list.querySelectorAll<HTMLElement>('.sr-entry')[1];
+
+    expect(texts(list, '.sr-list__quiet-head')).toEqual(['Nothing yours now · waits on slices still to merge', 'You said not now · waits until you answer it again']);
+    expect(entry.classList).toContain('sr-entry--quiet');
+    expect(texts(entry, '.sr-badge')).toEqual(['your word']);
+    expect(texts(entry, 'app-waits-on .sr-waits')).toEqual(['on you']);
+    expect(texts(entry, '.sr-ask__offers button')).toEqual(['Do it', 'I do it myself']);
+    expect(entry.querySelector('.sr-entry__tick')).toBeNull();
+  });
+
+  it('says what the delivery note leaves unsaid, and what the last try of the act found', async () => {
+    const at = '2026-10-15T05:30:00Z';
+    const check = { outcome: 'put-back' as const, command: 'ls /data', answer: 'tides', because: null, at };
+    const list = await listed(sitrepFixture({ decisions: [], asks: [{ ...ASK, where: [], undo: [], step: { ...ASK.step, check } }] }));
+
+    expect(texts(list, '.sr-ask__unsaid')).toEqual(['the delivery note does not say', 'the delivery note does not say']);
+    expect(texts(list, '.sr-evidence__command')).toEqual(['ls /data']);
+    expect(texts(list, '.sr-evidence__because')).toEqual(['You put it back, so I leave it until you answer.']);
+  });
+
+  it('says why an answer to an ask did not land, and offers the answers again', async () => {
+    const list = await listed(sitrepFixture({ decisions: [], asks: [ASK] }));
+
+    await offer(list, 'Do it');
+    http.expectOne('/api/calls/step%3Atide-files%3A2/answer').flush('tide-files has no open step 2.\n', { status: 409, statusText: 'Conflict' });
+    await fixture.whenStable();
+
+    expect(text(list, '.sr-ask__refusal')).toContain('tide-files has no open step 2.');
+    expect(list.querySelector<HTMLButtonElement>('.sr-ask__offers button')!.disabled).toBe(false);
+    expect(settled).toBe(0);
+  });
+
   it('says why a tick did not land', async () => {
     const list = await listed(sitrepFixture({ decisions: [], mergedDeliveries: [LAMP_STEPS] }));
 
@@ -438,6 +539,13 @@ describe('CaptainsList', () => {
     fixture.componentRef.setInput('generated', sitrep.generated);
     await fixture.whenStable();
     return fixture.nativeElement;
+  }
+
+  async function offer(list: HTMLElement, label: string): Promise<void> {
+    Array.from(list.querySelectorAll<HTMLButtonElement>('.sr-ask__offers button'))
+      .find((button) => button.textContent?.trim() === label)!
+      .click();
+    await fixture.whenStable();
   }
 
   async function toggle(list: HTMLElement, key: string): Promise<void> {

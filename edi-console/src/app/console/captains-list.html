@@ -104,7 +104,6 @@
                 }
                 {{ entry.ask.step.reason }} · after the merge of <a class="sr-row__open" [routerLink]="['/task', entry.ask.step.task]">{{ entry.ask.title }}</a> · {{ projectsOf(entry.ask.projects, entry.ask.step.task) }}
               </div>
-              <app-ask-entry [ask]="entry.ask" [links]="links()[entry.ask.step.task]" [zone]="zone()" [generated]="generated()" (settled)="settled.emit()" />
             }
           </div>
           <app-waits-on [waitsOn]="waitsOn(entry)" />
@@ -137,6 +136,11 @@
             <span class="sr-entry__toggle sr-entry__toggle--none" aria-hidden="true"></span>
           }
         </div>
+        @if (isOnYourWord(entry)) {
+          <div class="sr-entry__body">
+            <app-ask-entry [ask]="entry.ask" [links]="links()[entry.ask.step.task]" [zone]="zone()" [generated]="generated()" (settled)="settled.emit()" />
+          </div>
+        }
         @if (expanded() === entry.key) {
           <div class="sr-entry__body">
             @if (entry.kind === 'decision') {
