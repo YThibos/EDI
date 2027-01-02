@@ -40,6 +40,8 @@ import io.github.ythibos.edi.domain.task.TaskSize;
 import io.github.ythibos.edi.testing.ExampleHome;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkerFixtures;
+import java.util.regex.Pattern;
+import java.util.regex.Matcher;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -59,6 +61,7 @@ class UrgentWorkTest {
     private static final String REFUSED_UNREAD = "The priority of fit-lamp's item could not be read, and it would run on claude-sonnet-5-5 at high, below"
             + " claude-opus-5-5 at high, which the dispatch rules name for urgent work, so nothing was launched. Trying again is enough once its repository"
             + " answers.";
+    private static final Pattern MODEL_IN_THE_BRIEF = Pattern.compile("- Model: claude-(?<model>\\w+)-5-5 at (?<effort>\\w+)(?<choice>.*)");
 
     @TempDir
     private Path directory;
@@ -222,16 +225,19 @@ class UrgentWorkTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
-            # task     | category      | override | word  | not urgent | urgent  | not readable
-            fit-lamp   | documentation |          | false | sonnet     | sonnet  | sonnet
-            fit-lamp   | bugfix        |          | false | sonnet     | opus    | refused
-            fit-lamp   | bugfix        | effort   | false | sonnet     | opus    | refused
-            fit-lamp   | bugfix        | effort   | true  | sonnet     | opus    | refused
-            fit-anchor | bugfix        |          | false | opus       | opus    | opus
-            fit-lamp   | bugfix        | opus     | false | opus       | opus    | opus
-            fit-lamp   | bugfix        | sonnet   | false | sonnet     | refused | refused
-            fit-lamp   | bugfix        | sonnet   | true  | sonnet     | sonnet  | sonnet
-            """)
+            # task     | category      | override          | word  | not urgent    | urgent                  | not readable
+            fit-lamp   | documentation |                   | false | sonnet low    | sonnet low              | sonnet low
+            fit-lamp   | documentation | sonnet            | false | sonnet high   | sonnet high             | sonnet high
+            fit-lamp   | bugfix        |                   | false | sonnet high   | opus high               | trying again
+            fit-lamp   | bugfix        |                   | true  | sonnet high   | opus high               | trying again
+            fit-lamp   | bugfix        | effort for sonnet | false | sonnet medium | opus medium             | trying again
+            fit-lamp   | bugfix        | effort for sonnet | true  | sonnet medium | opus medium             | trying again
+            fit-anchor | bugfix        |                   | false | opus high     | opus high               | opus high
+            fit-anchor | bugfix        | effort for opus   | false | opus medium   | opus medium             | opus medium
+            fit-lamp   | bugfix        | opus              | false | opus high     | opus high               | opus high
+            fit-lamp   | bugfix        | sonnet            | false | sonnet high   | the captain's word      | trying again
+            fit-lamp   | bugfix        | sonnet            | true  | sonnet high   | sonnet high on the word | sonnet high on the word
+            """, quoteCharacter = '"')
     void holdsEveryLaunchToTheTableOfTheRecord(String task, String category, String override, boolean word, String notUrgent, String urgent,
             String notReadable) {
         home.storingWithTheirItemsRead(List.of(WorkerFixtures.sizedShip("fit-anchor", "EDI", "EDI-3", TaskSize.M)));
@@ -240,11 +246,11 @@ class UrgentWorkTest {
         }
         DispatchRequest request = new DispatchRequest(new CategoryId(category), "", List.of(), overrideTo(override));
 
-        assertThat(modelFor(task, request)).isEqualTo(notUrgent);
+        assertThat(runsOnOrAsksFor(task, request)).isEqualTo(notUrgent);
         labelled("priority-1-urgent");
-        assertThat(modelFor(task, request)).isEqualTo(urgent);
+        assertThat(runsOnOrAsksFor(task, request)).isEqualTo(urgent);
         home.forge().answersNoIssues();
-        assertThat(modelFor(task, request)).isEqualTo(notReadable);
+        assertThat(runsOnOrAsksFor(task, request)).isEqualTo(notReadable);
     }
 
     @Test
@@ -300,26 +306,34 @@ class UrgentWorkTest {
         assertThat(home.forge().issueListings()).isZero();
     }
 
-    private static CaptainOverride overrideTo(String override) {
-        return switch (override) {
-            case null -> null;
-            case "effort" -> CaptainOverride.ofTheEffortAlone(SONNET_HIGH, "high will do");
-            case "opus" -> new CaptainOverride(OPUS_HIGH, "the strongest model");
-            default -> ON_SONNET;
-        };
+    private void labelled(String priority) {
+        home.forge().holdsTheIssue(new RegisteredForge(new ForgeRepository(ForgeKind.GITHUB, "github.com", "example-owner/EDI"), "example-owner"),
+                new OpenIssue("EDI-3 Fit the lamp", List.of("backlog", priority)));
     }
 
-    private String modelFor(String task, DispatchRequest request) {
-        try {
-            String brief = home.dispatchTask().previewBrief(TaskReference.parse(task), request, CallingSession.UNNAMED);
-            return brief.contains("- Model: claude-opus-5-5 at high") ? "opus" : "sonnet";
-        } catch (Refusal refused) {
-            return "refused";
-        }
+    private static DispatchRequest bugfix(CaptainOverride captainsOverride) {
+        return new DispatchRequest(CategoryId.BUGFIX, "", List.of(), captainsOverride);
     }
 
     private DispatchOutcome dispatched(CaptainOverride captainsOverride, CallingSession session) {
         return home.dispatchTask().dispatch(new TaskReference.ById(LAMP), bugfix(captainsOverride), session, Actor.PRIMARY);
+    }
+
+    private DispatchOutcome dispatchedAgain(CaptainOverride captainsOverride) {
+        home.runtime().closeEveryWindow();
+        return dispatched(captainsOverride, CallingSession.UNNAMED);
+    }
+
+    private CallingSession primarySession() {
+        UUID session = UUID.randomUUID();
+        home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
+        return new CallingSession(session);
+    }
+
+    private void captainSays(CallingSession session, String words, CaptainWordAct act) {
+        home.primaryHooks().promptSubmitted(session.id(), null, PromptId.UNNAMED, words, null);
+        int typed = home.captainMessages().sentIn(session.id()).messages().getLast().number();
+        home.captainsWord().record(session, new Citation.WholeMessage(typed), new TaskReference.ById(LAMP), null, act, Actor.PRIMARY);
     }
 
     private void recoveredFromAnOutageWith(RouteChange change) {
@@ -335,29 +349,33 @@ class UrgentWorkTest {
         home.recoverFromOutage().answer(1, RecoveryAction.FRESH, change, Actor.PRIMARY);
     }
 
-    private DispatchOutcome dispatchedAgain(CaptainOverride captainsOverride) {
-        home.runtime().closeEveryWindow();
-        return dispatched(captainsOverride, CallingSession.UNNAMED);
+    private static CaptainOverride overrideTo(String override) {
+        return switch (override) {
+            case null -> null;
+            case "effort for sonnet" -> CaptainOverride.ofTheEffortAlone(new Route(SONNET_HIGH.model(), EffortLevel.MEDIUM), "medium will do");
+            case "effort for opus" -> CaptainOverride.ofTheEffortAlone(new Route(OPUS_HIGH.model(), EffortLevel.MEDIUM), "medium will do");
+            case "opus" -> new CaptainOverride(OPUS_HIGH, "the strongest model");
+            case "sonnet" -> ON_SONNET;
+            default -> throw new IllegalArgumentException("No override is called " + override + ".");
+        };
     }
 
-    private static DispatchRequest bugfix(CaptainOverride captainsOverride) {
-        return new DispatchRequest(CategoryId.BUGFIX, "", List.of(), captainsOverride);
+    private String runsOnOrAsksFor(String task, DispatchRequest request) {
+        try {
+            return modelNamedIn(home.dispatchTask().previewBrief(TaskReference.parse(task), request, CallingSession.UNNAMED));
+        } catch (Refusal refused) {
+            return whatItAsksFor(refused);
+        }
     }
 
-    private void labelled(String priority) {
-        home.forge().holdsTheIssue(new RegisteredForge(new ForgeRepository(ForgeKind.GITHUB, "github.com", "example-owner/EDI"), "example-owner"),
-                new OpenIssue("EDI-3 Fit the lamp", List.of("backlog", priority)));
+    private static String modelNamedIn(String brief) {
+        Matcher model = MODEL_IN_THE_BRIEF.matcher(brief);
+        assertThat(model.find()).isTrue();
+        return model.group("model") + " " + model.group("effort") + (model.group("choice").contains("on the captain's word") ? " on the word" : "");
     }
 
-    private CallingSession primarySession() {
-        UUID session = UUID.randomUUID();
-        home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        return new CallingSession(session);
-    }
-
-    private void captainSays(CallingSession session, String words, CaptainWordAct act) {
-        home.primaryHooks().promptSubmitted(session.id(), null, PromptId.UNNAMED, words, null);
-        int typed = home.captainMessages().sentIn(session.id()).messages().getLast().number();
-        home.captainsWord().record(session, new Citation.WholeMessage(typed), new TaskReference.ById(LAMP), null, act, Actor.PRIMARY);
+    private static String whatItAsksFor(Refusal refused) {
+        assertThat(refused.rule()).isEqualTo(Rule.URGENT_MODEL);
+        return refused.getMessage().contains("could not be read") ? "trying again" : "the captain's word";
     }
 }
